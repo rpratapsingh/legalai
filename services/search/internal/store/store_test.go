@@ -1,0 +1,164 @@
+package store
+
+import (
+	"context"
+	"crypto/ed25519"
+	"hash/fnv"
+	"net"
+	"net/http"
+	"os"
+	"strings"
+	"testing"
+	"time"
+
+	"github.com/google/uuid"
+	"github.com/jackc/pgx/v5"
+	"google.golang.org/grpc"
+	"google.golang.org/grpc/codes"
+	"google.golang.org/grpc/credentials/insecure"
+	"google.golang.org/grpc/status"
+	"google.golang.org/grpc/test/bufconn"
+
+	mpb "legalai.local/legalai/contracts/gen/go/modelgwv1"
+	pb "legalai.local/legalai/contracts/gen/go/searchv1"
+	"legalai.local/legalai/libs/go/authz"
+	"legalai.local/legalai/libs/go/osearch"
+	"legalai.local/legalai/libs/go/tenantdb"
+	"legalai.local/legalai/libs/go/testdb"
+	coredb "legalai.local/legalai/services/core/migrations"
+	"legalai.local/legalai/services/search/migrations"
+)
+
+type words struct{ mpb.ModelGatewayServiceClient }
+
+func (words) Embed(_ context.Context, in *mpb.EmbedRequest, _ ...grpc.CallOption) (*mpb.EmbedResponse, error) {
+	out := &mpb.EmbedResponse{}
+	for _, t := range in.Texts {
+		v := make([]float32, vectorSize)
+		v[0] = 0.01
+		for _, w := range strings.Fields(strings.ToLower(t)) {
+			h := fnv.New32()
+			h.Write([]byte(w))
+			v[1+h.Sum32()%(vectorSize-1)]++
+		}
+		out.Vectors = append(out.Vectors, &mpb.Vector{Values: v})
+	}
+	return out, nil
+}
+
+func TestDocumentsStayInTheirProject(t *testing.T) {
+	ctx := context.Background()
+	adminURL, app := testdb.NewWith(t, "app_search", testdb.Set{Schema: "core", Files: coredb.FS}, testdb.Set{Schema: "search", Files: migrations.FS})
+	db, err := tenantdb.Open(ctx, app, "")
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(db.Close)
+	admin, err := pgx.Connect(ctx, adminURL)
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { admin.Close(ctx) })
+	sql := func(q string, a ...any) {
+		t.Helper()
+		if _, err := admin.Exec(ctx, q, a...); err != nil {
+			t.Fatal(err)
+		}
+	}
+	firm, asha, bilal, client, p1, p2 := uuid.New(), uuid.New(), uuid.New(), uuid.New(), uuid.New(), uuid.New()
+	sql("INSERT INTO core.firms VALUES ($1,'F')", firm)
+	sql("INSERT INTO core.users (id,firm_id,email) VALUES ($1,$3,'a@example.test'),($2,$3,'b@example.test')", asha, bilal, firm)
+	sql("INSERT INTO core.clients (id,firm_id,name,created_by) VALUES ($1,$2,'C',$3)", client, firm, asha)
+	for _, p := range []uuid.UUID{p1, p2} {
+		sql("INSERT INTO core.projects (id,firm_id,client_id,name,kind) VALUES ($1,$2,$3,'P','litigation')", p, firm, client)
+		sql("INSERT INTO core.project_members VALUES ($1,$2,$3,'owner')", firm, p, asha)
+	}
+	sql("INSERT INTO core.project_members VALUES ($1,$2,$3,'viewer')", firm, p2, bilal)
+
+	url := os.Getenv("TEST_OPENSEARCH_URL")
+	if url == "" {
+		url = "http://127.0.0.1:9200"
+	}
+	s := &Server{DB: db, Search: osearch.New(url), Models: words{}, Index: "test-" + uuid.NewString()}
+	if err := s.EnsureIndex(ctx); err != nil {
+		t.Fatalf("OpenSearch is not reachable; run `make up`: %v", err)
+	}
+	t.Cleanup(func() { _ = s.Search.Do(ctx, http.MethodDelete, "/"+s.Index, nil, nil) })
+	pub, key, _ := ed25519.GenerateKey(nil)
+	l := bufconn.Listen(1 << 20)
+	g := grpc.NewServer(grpc.UnaryInterceptor(authz.RequireGRPC(pub)))
+	pb.RegisterSearchServiceServer(g, s)
+	go func() { _ = g.Serve(l) }()
+	t.Cleanup(g.Stop)
+	conn, err := grpc.NewClient("passthrough:///x", grpc.WithTransportCredentials(insecure.NewCredentials()), grpc.WithContextDialer(func(c context.Context, _ string) (net.Conn, error) { return l.DialContext(c) }))
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { conn.Close() })
+	c := pb.NewSearchServiceClient(conn)
+	as := func(u uuid.UUID) context.Context {
+		token, _ := authz.Issue(key, firm, u, time.Now())
+		scope, err := authz.Verify(pub, token)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return authz.Pass(ctx, scope)
+	}
+	put := func(u, project uuid.UUID, name, text string) error {
+		_, err := c.PutPassages(as(u), &pb.PutPassagesRequest{ProjectId: project.String(), DocumentId: uuid.NewSHA1(project, []byte(name)).String(), DocumentName: name,
+			Passages: []*pb.NewPassage{{Ordinal: 0, Page: 1, Text: text}, {Ordinal: 1, Page: 2, Text: "A second page about something else entirely."}}})
+		return err
+	}
+	find := func(u, project uuid.UUID, q string) []*pb.Passage {
+		t.Helper()
+		r, err := c.SearchProject(as(u), &pb.SearchProjectRequest{ProjectId: project.String(), Query: q, Limit: 10})
+		if err != nil {
+			t.Fatal(err)
+		}
+		return r.Passages
+	}
+	for range 2 { // the second time changes nothing
+		if err := put(asha, p1, "letter.pdf", "The secret settlement figure is ninety lakh rupees."); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if err := put(asha, p2, "notice.pdf", "The notice was served under section 138 on the fourth of March."); err != nil {
+		t.Fatal(err)
+	}
+	if err := put(asha, p2, "हिंदी.pdf", "अपीलकर्ता को सेवा से हटा दिया गया था और उसने अपील की।"); err != nil {
+		t.Fatal(err)
+	}
+	if got := find(asha, p1, "settlement figure"); len(got) != 2 || got[0].DocumentName != "letter.pdf" || got[0].Page != 1 {
+		t.Errorf("own project: %v", got)
+	}
+	// The same person, asking in another of their projects, must not see it.
+	for _, u := range []uuid.UUID{asha, bilal} {
+		for _, p := range find(u, p2, "secret settlement figure ninety lakh") {
+			if strings.Contains(p.Text, "ninety") {
+				t.Error("a passage crossed from one project to another")
+			}
+		}
+	}
+	if got := find(asha, p2, "u/s 138"); len(got) == 0 || !strings.Contains(got[0].Text, "fourth of March") {
+		t.Errorf("section search: %v", got)
+	}
+	if got := find(asha, p2, "अपीलकर्ता सेवा"); len(got) == 0 || got[0].DocumentName != "हिंदी.pdf" {
+		t.Errorf("hindi search: %v", got)
+	}
+	secret := find(asha, p1, "settlement")[0].Id
+	if r, err := c.GetContext(as(asha), &pb.GetContextRequest{Id: secret}); err != nil || len(r.Passages) != 2 {
+		t.Errorf("context: %v %v", r, err)
+	}
+	if r, err := c.GetContext(as(bilal), &pb.GetContextRequest{Id: secret}); err != nil || len(r.Passages) != 0 {
+		t.Errorf("a stranger opened a passage by its id: %v %v", r, err)
+	}
+	if _, err := c.SearchProject(as(bilal), &pb.SearchProjectRequest{ProjectId: p1.String(), Query: "x", Limit: 5}); status.Code(err) != codes.NotFound {
+		t.Errorf("a stranger searched a project: %v", err)
+	}
+	if err := put(bilal, p2, "x.pdf", "viewers cannot add documents here"); status.Code(err) != codes.NotFound {
+		t.Errorf("a viewer added a document: %v", err)
+	}
+	if _, err := c.SearchProject(ctx, &pb.SearchProjectRequest{ProjectId: p1.String(), Query: "x", Limit: 5}); status.Code(err) != codes.Unauthenticated {
+		t.Errorf("a call without an identity: %v", err)
+	}
+}

@@ -1,0 +1,46 @@
+# Starter set, drafted by engineering from judgments in the local sample.
+# NOT YET REVIEWED BY A LAWYER. Scores show change between versions, not legal quality.
+# Case names stay in quotes: without them YAML reads 1999_2_989_997 as a number.
+reviewed: false
+questions:
+  - { ask: "Can a State keep a law alive by issuing the same ordinance again and again without going to the legislature?", find: ["1987_1_798_818"] }
+  - { ask: "Does dearness allowance count when working out an employee's gratuity?", find: ["1999_2_989_997"] }
+  - { ask: "Who has to prove an adoption when it is used to defeat the natural heirs?", find: ["1983_1_851_870"] }
+  - { ask: "How much weight does a court give to the statement of a dying person?", find: ["1983_2_605_613"] }
+  - { ask: "What sort of evidence is enough to corroborate an accomplice?", find: ["1988_1_745_760"] }
+  - { ask: "Is an acquittal automatic when the police informant also investigated the drugs case?", find: ["2020_9_245_302"] }
+  - { ask: "What must a court consider before granting a temporary injunction?", find: ["2011_13_109_121"] }
+  - { ask: "Can a court executing a decree change its terms or add to them?", find: ["2008_13_525_528", "S_1994_4_617_627"] }
+  - { ask: "When will a court order votes in an election to be counted again?", find: ["S_2006_7_721_737"] }
+  - { ask: "Can a buyer who broke the contract still get specific performance?", find: ["2023_3_244_281"] }
+  - { ask: "What guides the court when one parent seeks custody of a child through habeas corpus?", find: ["2005_3_946_951"] }
+  - { ask: "If another person was wrongly given a benefit, can I demand the same benefit under the right to equality?", find: ["2009_4_866_924"] }
+  - { ask: "Can a landlord evict a tenant because a family member needs the premises?", find: ["2002_3_1078_1097"] }
+  - { ask: "Is the law that created debt recovery tribunals for banks constitutionally valid?", find: ["2002_2_450_476"] }
+  - { ask: "Can a suit refiled in the correct court be treated as a continuation of the earlier one?", find: ["2013_10_466_479"] }
+  - { ask: "Can a right of pre-emption be lost by standing by and letting the buyer build?", find: ["S_1990_1_349_354"] }
+  - { ask: "Does an audit party's view on a question of law allow a completed income tax assessment to be reopened?", find: ["1980_1_442_455"] }
+  - { ask: "Are the sections that impose a tax read more strictly than those that only deal with collecting it?", find: ["S_1994_3_750_761"] }
+  - { ask: "Must an employee facing a disciplinary charge be given the documents relied on against him?", find: ["S_1994_5_269_273"] }
+  - { ask: "Can a university cancel a student's candidature for a defect it should have noticed in the admission form?", find: ["1976_2_722_730"] }
+  - { ask: "Should schools teach children about protecting the environment?", find: ["1988_2_530_555"] }
+  - { ask: "When a new rule replacing an old one is struck down, does the old rule come back?", find: ["1977_1_1002_1016"] }
+  - { ask: "Is preventive detention a punishment?", find: ["2019_8_1153_1179"] }
+  - { ask: "Can legitimate expectation defeat a change made in the public interest?", find: ["2015_5_643_669"] }
+  - { ask: "Which law fixes the penalty for a late wealth tax return when the law changed after the due date?", find: ["1981_3_419_434"] }
+  - { ask: "Does the Insolvency and Bankruptcy Code prevail over a winding up case already pending in the High Court?", find: ["2020_13_783_811"] }
+  - { ask: "Can a dispute between a landlord and a licensee of premises in Bombay be sent to arbitration?", find: ["1981_2_466_484"] }
+  - { ask: "Can the identity of a child who survived sexual abuse be disclosed?", find: ["2018_14_755_790"] }
+  - { ask: "Can two accused men's bail be cancelled when lab reports on the seized tablets did not show a banned drug?", find: ["2021_9_551_559"] }
+  - { ask: "What presumption arises once the signature on a cheque is admitted?", find: ["2023_1_809_822"] }
+  - { ask: "What happens to a government job obtained on a false caste certificate?", find: ["2023_6_590_600"] }
+  - { ask: "Should compensation for a death in a road accident be based on gross or net income?", find: ["2014_6_577_588"] }
+  - { ask: "Is an agreement to build and sell flats a works contract for sales tax?", find: ["2013_17_667_758"] }
+  - { ask: "Does lodging the FIR promptly make a false story less likely?", find: ["2010_2_1133_1144"] }
+  - { ask: "Can interest be withheld on late payment of gratuity?", find: ["2003_1_832_838"] }
+# Outside the sample or outside the law. The right result is to show nothing.
+unanswerable:
+  - "What is the current GST rate on solar water heaters?"
+  - "What did the Supreme Court decide yesterday about electric scooters?"
+  - "Who won the arbitration between Zorblat Industries and Quimby Holdings?"
+  - "What is the filing fee for a trademark in Iceland?"

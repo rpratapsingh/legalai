@@ -1,0 +1,12 @@
+# Nothing private or bulky reaches an image.
+.env
+**/*.local.env
+.git
+data
+bin
+**/node_modules
+**/.venv
+**/dist
+**/__pycache__
+**/.terraform
+**/*.tfstate*

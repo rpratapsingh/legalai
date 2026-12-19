@@ -1,0 +1,40 @@
+syntax = "proto3";
+package legalai.corpus.v1;
+option go_package = "legalai.local/legalai/contracts/gen/go/corpusv1;corpusv1";
+
+// Public law. Requests are never stored or logged, because a search can reveal
+// what a lawyer is working on.
+service CorpusService {
+  rpc SearchLaw(SearchLawRequest) returns (SearchLawResponse);
+  rpc GetPassages(GetPassagesRequest) returns (GetPassagesResponse);
+  // The passage with the ones just before and after it, in reading order.
+  rpc GetContext(GetContextRequest) returns (GetContextResponse);
+}
+message SearchLawRequest {
+  // Product code leaves this unset. Evaluations use it to compare methods.
+  enum Method { METHOD_UNSPECIFIED = 0; METHOD_KEYWORD = 1; METHOD_MEANING = 2; }
+  string query = 1;
+  int32 limit = 2;
+  Method method = 3;
+}
+message SearchLawResponse {
+  repeated Passage passages = 1;
+  bool keyword_only = 2; // meaning search was unavailable, so results may miss cases
+}
+message GetPassagesRequest { repeated string ids = 1; }
+message GetPassagesResponse { repeated Passage passages = 1; } // in the order asked; unknown ids are left out
+message GetContextRequest { string id = 1; }
+message GetContextResponse { repeated Passage passages = 1; } // empty when the id is unknown
+message Passage {
+  string source_id = 11; // the judgment's name in the open dataset, for example 1989_1_1000_1011
+  string id = 1;
+  string judgment_id = 2;
+  string title = 3;
+  repeated string citations = 4; // standard forms, for example INSC:1989:88
+  string decided = 5;            // YYYY-MM-DD
+  int32 bench_size = 6;
+  int32 paragraph = 7;           // 0 when the judgment has no paragraph numbers
+  int32 page_from = 8;
+  int32 page_to = 9;
+  string text = 10;
+}

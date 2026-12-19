@@ -1,0 +1,132 @@
+"""Builds and runs every service. Ctrl-C stops them all; so does any one failing.
+
+`dev.py restart research web` rebuilds and restarts only those.
+`dev.py crash docproc` kills one without warning and starts it again, to test recovery.
+"""
+import os
+import pathlib
+import signal
+import socket
+import subprocess
+import sys
+import time
+
+root = pathlib.Path(__file__).resolve().parents[2]
+os.chdir(root)
+wish, own_pid = root / "data/logs/restart", root / "data/logs/dev.pid"
+if sys.argv[1:2] in (["restart"], ["crash"]):
+    wish.write_text(" ".join(sys.argv[1:]))
+    os.kill(int(own_pid.read_text()), signal.SIGHUP)
+    while wish.exists():
+        time.sleep(0.1)
+    sys.exit((root / "data/logs/restart.result").read_text() != "ok")
+subprocess.run([sys.executable, "infra/local/setup_env.py"], check=True)
+env = dict(os.environ)
+for line in pathlib.Path(".env").read_text().splitlines():
+    if "=" in line and not line.startswith("#"):
+        name, value = line.split("=", 1)
+        env[name] = value.split(" #")[0].strip()
+
+SERVICES = {
+    "modelgw": (["bin/modelgw"], env["MODELGW_ADDR"]),
+    "corpus": (["bin/corpus", "serve"], env["CORPUS_ADDR"]),
+    "core": (["bin/core"], env["CORE_ADDR"]),
+    "research": (["bin/research"], env["RESEARCH_ADDR"]),
+    "search": (["bin/search"], env["SEARCH_ADDR"]),
+    "ingest": (["bin/ingest"], None),  # these two wait for work and listen on nothing
+    "docproc": (["services/docproc/.venv/bin/python", "-m", "docproc.worker"], None),
+    "agents": (["bin/agents"], env["AGENTS_ADDR"]),
+    "web": (["pnpm", "--dir", "apps/web", "dev"], "127.0.0.1:5173"),
+}
+GO = [name for name in SERVICES if name not in ("web", "docproc")]
+FOLDER = {"docproc": "services/docproc"}
+
+
+def listening(address):
+    host, port = address.rsplit(":", 1)
+    with socket.socket() as s:
+        s.settimeout(0.3)
+        return s.connect_ex((host, int(port))) == 0
+
+
+busy = [name for name, (_, address) in SERVICES.items() if address and listening(address)]
+if busy:
+    sys.exit(f"already running: {', '.join(busy)}. Stop them first.")
+MIGRATES = ("core", "corpus", "research", "search", "agents")
+
+
+def build(names):
+    subprocess.run(["go", "build", "-o", "bin/", *(f"./services/{n}/cmd/{n}" for n in names)], check=True)
+
+
+build(GO)
+for step in (["bin/core", "migrate"], ["bin/core", "seed-local"], ["bin/corpus", "migrate"], ["bin/research", "migrate"], ["bin/search", "migrate"], ["bin/agents", "migrate"],
+             ["services/docproc/.venv/bin/python", "infra/local/buckets.py"]):
+    subprocess.run(step, env=env, check=True)
+key = subprocess.run(["bin/core", "public-key"], env=env, check=True, capture_output=True, text=True)
+env["SCOPE_PUBLIC_KEY"] = key.stdout.strip()
+
+logs = root / "data" / "logs"
+logs.mkdir(parents=True, exist_ok=True)
+signal.signal(signal.SIGTERM, lambda *_: sys.exit(0))
+running = {}
+
+
+def start(name):
+    command = SERVICES[name][0]
+    command = [str(root / command[0]) if "/" in command[0] else command[0], *command[1:]]
+    running[name] = subprocess.Popen(command, env=env, cwd=FOLDER.get(name, "."), stdout=open(logs / f"{name}.log", "a"), stderr=subprocess.STDOUT)
+
+
+def restart(*_):
+    """A failed build leaves the running service alone."""
+    result = "failed"
+    try:
+        how, *names = wish.read_text().split()
+        assert names and all(n in SERVICES for n in names), f"choose from {list(SERVICES)}"
+        if go := [n for n in names if n in GO and how == "restart"]:
+            build(go)
+        for n in names:
+            if n in MIGRATES and how == "restart":
+                subprocess.run([f"bin/{n}", "migrate"], env=env, check=True)
+        for n in names:
+            running[n].kill() if how == "crash" else running[n].terminate()
+            running[n].wait()
+            start(n)
+            while SERVICES[n][1] and not listening(SERVICES[n][1]) and running[n].poll() is None:
+                time.sleep(0.05)
+        print(how, *names, flush=True)
+        result = "ok"
+    except Exception as error:  # noqa: BLE001
+        print("restart failed:", error, flush=True)
+    (logs / "restart.result").write_text(result)
+    wish.unlink(missing_ok=True)
+
+
+own_pid.write_text(str(os.getpid()))
+wish.unlink(missing_ok=True)
+signal.signal(signal.SIGHUP, restart)
+for name in SERVICES:
+    (logs / f"{name}.log").write_text("")
+try:
+    for name in SERVICES:
+        start(name)
+    give_up = time.time() + 30
+    while not all(listening(address) for _, address in SERVICES.values() if address):
+        if time.time() > give_up or any(p.poll() is not None for p in running.values()):
+            break
+        time.sleep(0.1)
+    else:
+        print("ready: open http://127.0.0.1:8080 (logs are in data/logs)", flush=True)
+    while all(p.poll() is None for p in running.values()):
+        time.sleep(0.5)
+    stopped = [n for n, p in running.items() if p.poll() is not None]
+    sys.exit(f"stopped: {', '.join(stopped)}. See data/logs.")
+except KeyboardInterrupt:
+    pass
+finally:
+    for p in running.values():
+        if p.poll() is None:
+            p.terminate()
+    for p in running.values():
+        p.wait()

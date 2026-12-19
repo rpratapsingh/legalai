@@ -1,0 +1,50 @@
+# Local stand-ins for the AWS services. Every port is bound to this computer only.
+name: legalai
+services:
+  postgres:
+    image: postgres:17.12-alpine
+    environment: { POSTGRES_PASSWORD: local-only, POSTGRES_DB: legalai }
+    ports: ["127.0.0.1:5432:5432"]
+    volumes: ["pg:/var/lib/postgresql/data", "./postgres:/docker-entrypoint-initdb.d:ro"]
+    healthcheck: { test: ["CMD", "pg_isready", "-h", "127.0.0.1", "-U", "postgres", "-d", "legalai"], interval: 3s, retries: 30 }
+    mem_limit: 512m
+  opensearch:
+    image: opensearchproject/opensearch:2.19.9
+    environment:
+      discovery.type: single-node
+      DISABLE_SECURITY_PLUGIN: "true"   # local only
+      DISABLE_INSTALL_DEMO_CONFIG: "true"
+      OPENSEARCH_JAVA_OPTS: -Xms1g -Xmx1g
+    ports: ["127.0.0.1:9200:9200"]
+    volumes: ["os:/usr/share/opensearch/data"]
+    healthcheck: { test: ["CMD-SHELL", "curl -fs localhost:9200/_cluster/health"], interval: 5s, retries: 40 }
+    mem_limit: 2g
+  valkey:
+    image: valkey/valkey:9.2.2-alpine
+    ports: ["127.0.0.1:6379:6379"]
+    healthcheck: { test: ["CMD", "valkey-cli", "ping"], interval: 3s, retries: 20 }
+    mem_limit: 128m
+  temporal:
+    image: temporalio/temporal:1.11.0
+    command: ["server", "start-dev", "--ip", "0.0.0.0"]   # in memory; production uses Postgres
+    ports: ["127.0.0.1:7233:7233", "127.0.0.1:8233:8233"]
+    mem_limit: 512m
+  s3:
+    image: chrislusf/seaweedfs:4.58
+    command: ["server", "-dir=/data", "-volume.max=100", "-s3", "-s3.config=/etc/seaweedfs/s3.json"]
+    ports: ["127.0.0.1:8333:8333"]
+    volumes: ["s3:/data", "./seaweedfs/s3.json:/etc/seaweedfs/s3.json:ro"]
+    mem_limit: 512m
+  signin:
+    image: dexidp/dex:v2.46.1-alpine
+    command: ["dex", "serve", "/etc/dex/config.yaml"]
+    ports: ["127.0.0.1:5556:5556"]
+    volumes: ["./dex/config.yaml:/etc/dex/config.yaml:ro"]
+    mem_limit: 128m
+  gateway:
+    image: envoyproxy/envoy:distroless-v1.40.2
+    command: ["-c", "/etc/envoy/envoy.yaml"]
+    ports: ["127.0.0.1:8080:8080"]
+    volumes: ["./envoy/envoy.yaml:/etc/envoy/envoy.yaml:ro"]
+    mem_limit: 128m
+volumes: { pg: {}, os: {}, s3: {} }

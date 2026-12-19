@@ -1,0 +1,25 @@
+# First day
+
+1. `make setup`, then `make up`, then `make check-stack`.
+2. `make load-sample` fetches about 1,000 public Supreme Court judgments. Embedding them takes about 40 minutes on an M3.
+3. `make dev`, then open http://127.0.0.1:8080. Sign in as `asha@example.test` with the password `local-only`.
+4. `make test` runs every test. `make test-flow` uses the product through the real gateway, and kills services on the way.
+
+Changing the chart or Terraform? `make infra-check` takes seconds. `make images cluster-up cluster-test` runs the product on a throwaway cluster, and `make cluster-down` deletes it. Image builds fill the container engine's disk over time; `docker-buildx prune` frees it.
+
+While working: `make restart S="research web"` rebuilds only those. Logs are in `data/logs`.
+
+## What to expect from local answers
+The local models are tiny. They show that the parts work together, not how good the answers are. Two things look like bugs and are not:
+- About half of the questions about judgments end with "nothing found", because the model misquotes its source and the checker removes the paragraph.
+- The chronology sorts nearly every date as an event.
+
+## Where things are
+| You want to change | Look in |
+|---|---|
+| Who can see what | `services/core/migrations`, then the row rules in each service's own migrations |
+| How an answer is written and checked | `services/research/internal/answer`, `internal/verifier` |
+| How a file is read | `services/ingest/internal/reading` (order of steps), `services/docproc` (text and OCR) |
+| A long task | `recipes/` (what it does), `services/agents/internal/runs` (how it runs) |
+| Which model does a job | `config/models.*.yaml` |
+| What one service says to another | `contracts/`, then `go generate ./...` and `pnpm run generate` |

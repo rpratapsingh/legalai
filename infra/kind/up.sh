@@ -1,0 +1,58 @@
+#!/usr/bin/env bash
+# Installs the chart on a throwaway cluster. Needs `make up` and `make images`.
+# It keeps its own kubeconfig, so your other clusters are never touched.
+set -euo pipefail
+cd "$(dirname "$0")/../.."
+mkdir -p data/kind
+export KUBECONFIG=$PWD/data/kind/kubeconfig
+# A full disk turns the local search index read-only, so stop before that.
+free=$(docker run --rm --entrypoint df temporalio/temporal:1.11.0 -Pk / | awk 'NR==2{print int($4/1048576)}')
+if [ "$free" -lt 12 ]; then echo "only ${free} GB is free in the container engine, and this needs 12"; exit 1; fi
+
+SERVICES="agents core corpus ingest modelgw research search docproc"
+
+if ! kind get clusters 2>/dev/null | grep -qx legalai; then
+  kind create cluster --name legalai --kubeconfig "$KUBECONFIG" --wait 120s
+fi
+for s in $SERVICES; do kind load docker-image "legalai/$s:dev" --name legalai; done
+# Only OpenSearch is shared with the local stack, under its own index names.
+docker network connect legalai_default legalai-control-plane 2>/dev/null || true
+search=$(docker inspect -f '{{(index .NetworkSettings.Networks "legalai_default").IPAddress}}' "$(docker ps -qf name=opensearch)")
+
+helm upgrade --install gateway oci://docker.io/envoyproxy/gateway-helm --version v1.10.1 -n envoy-gateway-system --create-namespace --wait --timeout 5m >/dev/null
+for ns in legalai deps; do kubectl create namespace $ns --dry-run=client -o yaml | kubectl apply -f - >/dev/null; done
+config() { kubectl create configmap "$@" -n deps --dry-run=client -o yaml | kubectl apply -f - >/dev/null; }
+config roles --from-file=infra/local/postgres/01-roles.sql
+config s3 --from-file=infra/local/seaweedfs/s3.json
+sed -e 's#http://127.0.0.1:5556/dex#http://signin.deps:5556/dex#' -e 's#http://127.0.0.1:8080/#http://legalai-gateway.envoy-gateway-system/#' infra/local/dex/config.yaml > data/kind/dex.yaml
+config signin --from-file=config.yaml=data/kind/dex.yaml
+config flow --from-file=infra/local/person.py --from-file=infra/local/samples.py --from-file=infra/local/buckets.py $(for t in infra/local/test_*.py; do echo --from-file=$t; done)
+kubectl apply -f infra/kind/deps.yaml >/dev/null
+kubectl -n deps wait --for=condition=Available deployment --all --timeout=180s >/dev/null
+kubectl -n deps wait --for=condition=Ready pod/person --timeout=120s >/dev/null
+
+# The signing seed is made here and lives only in this cluster.
+if ! kubectl -n legalai get secret legalai >/dev/null 2>&1; then
+  db() { echo "postgres://$1:local-only@postgres.deps:5432/legalai?sslmode=disable"; }
+  args=(--from-literal=SCOPE_SIGNING_SEED="$(openssl rand -base64 32)" --from-literal=OIDC_CLIENT_SECRET=local-only
+        --from-literal=S3_ACCESS_KEY=local --from-literal=S3_SECRET_KEY=local-only
+        --from-literal=DB_MIGRATE_URL="$(db migrator)" --from-literal=DB_WRITE_URL="$(db app_core)" --from-literal=DB_READ_URL="$(db app_core)" --from-literal=CORPUS_DB_URL="$(db app_corpus)")
+  for s in research agents search; do
+    S=$(echo $s | tr a-z A-Z)
+    args+=(--from-literal="${S}_DB_WRITE_URL=$(db app_$s)" --from-literal="${S}_DB_READ_URL=$(db app_$s)")
+  done
+  kubectl -n legalai create secret generic legalai "${args[@]}" >/dev/null
+fi
+seed=$(kubectl -n legalai get secret legalai -o jsonpath='{.data.SCOPE_SIGNING_SEED}' | base64 -d)
+public=$(docker run --rm -e SCOPE_SIGNING_SEED="$seed" legalai/core:dev public-key)
+
+helm upgrade --install legalai infra/helm/legalai -n legalai -f infra/kind/values.yaml --timeout 5m --wait \
+  --set-string settings.SCOPE_PUBLIC_KEY="$public" --set settings.OPENSEARCH_URL="http://$search:9200" --set "outside.opensearch.cidrs={$search/32}" "$@" >/dev/null
+kubectl -n deps exec person -- python buckets.py
+kubectl -n legalai run seed --rm -i --quiet --restart=Never --image=legalai/core:dev --image-pull-policy=Never --overrides='{"spec":{"containers":[{"name":"seed","image":"legalai/core:dev","imagePullPolicy":"Never","args":["seed-local"],"env":[{"name":"LEGALAI_ENV","value":"local"},{"name":"DB_MIGRATE_URL","valueFrom":{"secretKeyRef":{"name":"legalai","key":"DB_MIGRATE_URL"}}}]}]}}'
+# The tag never changes here, so running copies must be told to take the new image.
+kubectl -n legalai rollout restart deployment >/dev/null
+for d in $(kubectl -n legalai get deploy -o name); do kubectl -n legalai rollout status "$d" --timeout=180s >/dev/null; done
+kubectl -n legalai wait --for=condition=Available deployment --all --timeout=180s >/dev/null
+kubectl wait -n legalai --for=condition=Programmed gateway/legalai --timeout=60s >/dev/null || true
+echo "the chart is installed and every service is ready"

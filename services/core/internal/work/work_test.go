@@ -1,0 +1,93 @@
+package work
+
+import (
+	"context"
+	"crypto/ed25519"
+	"testing"
+	"time"
+
+	"github.com/google/uuid"
+	"github.com/jackc/pgx/v5"
+	"google.golang.org/grpc"
+	"google.golang.org/grpc/codes"
+	"google.golang.org/grpc/metadata"
+	"google.golang.org/grpc/status"
+
+	pb "legalai.local/legalai/contracts/gen/go/corev1"
+	"legalai.local/legalai/libs/go/authz"
+	"legalai.local/legalai/libs/go/tenantdb"
+	"legalai.local/legalai/libs/go/testdb"
+	"legalai.local/legalai/services/core/migrations"
+)
+
+func TestWorkLastsOnlyAsLongAsAccess(t *testing.T) {
+	ctx := context.Background()
+	adminURL, app := testdb.New(t, "app_core", migrations.FS)
+	db, err := tenantdb.Open(ctx, app, "")
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(db.Close)
+	admin, err := pgx.Connect(ctx, adminURL)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer admin.Close(ctx)
+	sql := func(q string, a ...any) {
+		t.Helper()
+		if _, err := admin.Exec(ctx, q, a...); err != nil {
+			t.Fatal(err)
+		}
+	}
+	firm, asha, bilal, client, project := uuid.New(), uuid.New(), uuid.New(), uuid.New(), uuid.New()
+	sql("INSERT INTO core.firms VALUES ($1,'F')", firm)
+	sql("INSERT INTO core.users (id,firm_id,email) VALUES ($1,$3,'a@example.test'),($2,$3,'b@example.test')", asha, bilal, firm)
+	sql("INSERT INTO core.clients (id,firm_id,name,created_by) VALUES ($1,$2,'C',$3)", client, firm, asha)
+	sql("INSERT INTO core.projects (id,firm_id,client_id,name,kind) VALUES ($1,$2,$3,'P','litigation')", project, firm, client)
+	sql("INSERT INTO core.project_members VALUES ($1,$2,$3,'owner')", firm, project, asha)
+	pub, key, _ := ed25519.GenerateKey(nil)
+	s := &Server{DB: db, Key: key}
+	// as makes a call through the same guard the real server uses.
+	as := func(user uuid.UUID, method string, call func(context.Context) error) error {
+		c := ctx
+		if user != uuid.Nil {
+			token, _ := authz.Issue(key, firm, user, time.Now())
+			c = metadata.NewIncomingContext(ctx, metadata.Pairs("x-legalai-scope", token))
+		}
+		_, err := Guard(pub)(c, nil, &grpc.UnaryServerInfo{FullMethod: method}, func(c context.Context, _ any) (any, error) { return nil, call(c) })
+		return err
+	}
+	id := uuid.NewString()
+	start := func(user uuid.UUID, id string) error {
+		return as(user, pb.ProjectService_StartWork_FullMethodName, func(c context.Context) error {
+			_, err := s.StartWork(c, &pb.StartWorkRequest{WorkId: id, ProjectId: project.String()})
+			return err
+		})
+	}
+	want := func(what string, err error, code codes.Code) {
+		t.Helper()
+		if status.Code(err) != code {
+			t.Errorf("%s: got %v, want %v", what, err, code)
+		}
+	}
+	want("no identity", start(uuid.Nil, id), codes.Unauthenticated)
+	want("a colleague without access", start(bilal, id), codes.NotFound)
+	want("the owner", start(asha, id), codes.OK)
+	want("the owner again", start(asha, id), codes.OK)
+	sql("INSERT INTO core.project_members VALUES ($1,$2,$3,'editor')", firm, project, bilal)
+	want("an editor taking over someone else's work", start(bilal, id), codes.NotFound)
+	open := func(id string) error { _, err := s.OpenWork(ctx, &pb.OpenWorkRequest{WorkId: id}); return err }
+	want("open", open(id), codes.OK)
+	want("unknown work", open(uuid.NewString()), codes.NotFound)
+	sql("UPDATE core.project_members SET role='viewer' WHERE user_id=$1", asha)
+	want("after becoming a viewer", open(id), codes.NotFound)
+	sql("UPDATE core.project_members SET role='owner' WHERE user_id=$1", asha)
+	sql("UPDATE core.work SET expires_at=now()")
+	want("after it expired", open(id), codes.NotFound)
+	sql("UPDATE core.work SET expires_at=now()+interval '1 day'")
+	for range 2 {
+		_, err = s.EndWork(ctx, &pb.EndWorkRequest{WorkId: id})
+		want("end", err, codes.OK)
+	}
+	want("after it ended", open(id), codes.NotFound)
+}

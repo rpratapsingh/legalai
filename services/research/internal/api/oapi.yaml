@@ -1,0 +1,4 @@
+package: api
+output: gen.go
+generate: { models: true, chi-server: true, strict-server: true }
+output-options: { exclude-operation-ids: [streamAnswer] }

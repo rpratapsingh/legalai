@@ -1,0 +1,19 @@
+# Written by lawyers and engineers. Raise the version with every change.
+name: chronology
+version: 1
+title: Chronology
+goal: List the dates written in the project's documents, each with the sentence it comes from.
+job: date_sorting
+limits:
+  files: 500              # refuse more than this, rather than leaving some out
+  ask_above_pages: 200    # show the plan and wait for a lawyer above this
+  model_calls: 4000       # at this point stop sorting and keep what is done
+  parallel: 4
+  batch: 10               # dates sent to the model together
+rules: |
+  Each source gives one date and the sentence around it, from a document in a legal matter.
+  Sort each source into one kind:
+  event: something that happened, such as a payment, a letter, a meeting or a breach.
+  deadline: something that must be done by that date, or a date when a right or an agreement ends.
+  reference: the date only identifies something else, such as a law, a judgment, a form or a notification.
+  If you are not sure, choose event. Return every source once.

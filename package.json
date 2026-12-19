@@ -1,0 +1,15 @@
+{
+  "name": "legalai",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "generate": "pnpm -r run generate",
+    "check": "pnpm -r run check",
+    "test": "pnpm -r run test",
+    "build": "pnpm -r run build"
+  },
+  "devDependencies": {
+    "typescript": "^7.1.2"
+  },
+  "packageManager": "pnpm@12.30.1"
+}

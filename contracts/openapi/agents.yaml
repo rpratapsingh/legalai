@@ -1,0 +1,71 @@
+openapi: 3.0.3
+info: { title: legalAI agents, version: 0.1.0, description: "Long tasks inside one project, and what they found. A hidden item always answers 404." }
+paths:
+  /v1/waiting:
+    get:
+      operationId: listWaiting
+      description: Plans that need this person's decision, across all their projects.
+      responses: { "200": { description: ok, content: { application/json: { schema: { $ref: "#/components/schemas/RunList" } } } } }
+  /v1/projects/{projectId}/runs:
+    parameters: [{ $ref: "#/components/parameters/ProjectId" }]
+    get: { operationId: listRuns, description: The latest 20., responses: { "200": { description: ok, content: { application/json: { schema: { $ref: "#/components/schemas/RunList" } } } } } }
+    post:
+      operationId: startRun
+      description: Sending the same id again does not start a second run.
+      requestBody: { required: true, content: { application/json: { schema: { $ref: "#/components/schemas/NewRun" } } } }
+      responses: { "202": { description: started } }
+  /v1/runs/{runId}:
+    parameters: [{ $ref: "#/components/parameters/RunId" }]
+    get: { operationId: getRun, responses: { "200": { description: ok, content: { application/json: { schema: { $ref: "#/components/schemas/RunDetail" } } } } } }
+  /v1/runs/{runId}/approve:
+    parameters: [{ $ref: "#/components/parameters/RunId" }]
+    post: { operationId: approveRun, responses: { "202": { description: accepted } } }
+  /v1/runs/{runId}/stop:
+    parameters: [{ $ref: "#/components/parameters/RunId" }]
+    post: { operationId: stopRun, description: What was already found is kept., responses: { "202": { description: accepted } } }
+  /v1/projects/{projectId}/dates:
+    parameters: [{ $ref: "#/components/parameters/ProjectId" }]
+    get: { operationId: listDates, responses: { "200": { description: ok, content: { application/json: { schema: { $ref: "#/components/schemas/DateList" } } } } } }
+  /v1/dates/{itemId}/review:
+    parameters: [{ $ref: "#/components/parameters/ItemId" }]
+    put: { operationId: reviewDate, requestBody: { required: true, content: { application/json: { schema: { $ref: "#/components/schemas/Decision" } } } }, responses: { "204": { description: saved } } }
+  /v1/projects/{projectId}/findings:
+    parameters: [{ $ref: "#/components/parameters/ProjectId" }]
+    get: { operationId: listFindings, responses: { "200": { description: ok, content: { application/json: { schema: { $ref: "#/components/schemas/FindingList" } } } } } }
+  /v1/findings/{itemId}/review:
+    parameters: [{ $ref: "#/components/parameters/ItemId" }]
+    put: { operationId: reviewFinding, requestBody: { required: true, content: { application/json: { schema: { $ref: "#/components/schemas/Decision" } } } }, responses: { "204": { description: saved } } }
+components:
+  parameters:
+    ProjectId: { name: projectId, in: path, required: true, schema: { type: string, format: uuid } }
+    RunId: { name: runId, in: path, required: true, schema: { type: string, format: uuid } }
+    ItemId: { name: itemId, in: path, required: true, schema: { type: string, format: uuid } }
+  schemas:
+    Review: { type: string, enum: [open, confirmed, dismissed] }
+    Decision: { type: object, required: [review], properties: { review: { $ref: "#/components/schemas/Review" } } }
+    NewRun:
+      type: object
+      required: [id, recipe]
+      properties: { id: { type: string, format: uuid }, recipe: { type: string, enum: [chronology] }, planFirst: { type: boolean, description: Show the plan and wait, even for a small job. } }
+    RunStatus: { type: string, enum: [planning, waiting, working, finished, stopped, failed] }
+    Run:
+      type: object
+      required: [id, projectId, title, status, problem, files, pages, filesDone, modelCalls, createdAt]
+      properties: { id: { type: string, format: uuid }, projectId: { type: string, format: uuid }, title: { type: string }, status: { $ref: "#/components/schemas/RunStatus" }, problem: { type: string }, files: { type: integer }, pages: { type: integer }, filesDone: { type: integer }, modelCalls: { type: integer }, createdAt: { type: string, format: date-time } }
+    RunList: { type: object, required: [runs], properties: { runs: { type: array, items: { $ref: "#/components/schemas/Run" } } } }
+    Part:
+      type: object
+      required: [id, documentName, pages, status, note, dates]
+      properties: { id: { type: string, format: uuid }, documentName: { type: string }, pages: { type: integer }, status: { type: string, enum: [waiting, reading, sorting, done, partial, failed, stopped] }, note: { type: string }, dates: { type: integer } }
+    RunDetail: { type: object, required: [run, parts], properties: { run: { $ref: "#/components/schemas/Run" }, parts: { type: array, items: { $ref: "#/components/schemas/Part" } } } }
+    FoundDate:
+      type: object
+      description: The date and the sentence are exactly as the document has them.
+      required: [id, day, noYear, written, sentence, kind, review, documentName, passageId, page]
+      properties: { id: { type: string, format: uuid }, day: { type: string, description: "YYYY-MM-DD. When noYear is true the year here means nothing." }, noYear: { type: boolean }, written: { type: string }, sentence: { type: string }, kind: { type: string, enum: [unsorted, event, deadline, reference] }, review: { $ref: "#/components/schemas/Review" }, documentName: { type: string }, passageId: { type: string, format: uuid }, page: { type: integer } }
+    DateList: { type: object, required: [dates], properties: { dates: { type: array, items: { $ref: "#/components/schemas/FoundDate" } } } }
+    Finding:
+      type: object
+      required: [id, kind, review, date]
+      properties: { id: { type: string, format: uuid }, kind: { type: string, enum: [possible_deadline, year_missing] }, review: { $ref: "#/components/schemas/Review" }, date: { $ref: "#/components/schemas/FoundDate" } }
+    FindingList: { type: object, required: [findings], properties: { findings: { type: array, items: { $ref: "#/components/schemas/Finding" } } } }

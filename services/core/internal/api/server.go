@@ -1,0 +1,246 @@
+package api
+
+import (
+	"context"
+	"crypto/ed25519"
+	"encoding/json"
+	"errors"
+	"log/slog"
+	"net/http"
+	"path/filepath"
+	"strings"
+
+	"github.com/go-chi/chi/v5"
+	"github.com/google/uuid"
+	"github.com/jackc/pgx/v5"
+	"github.com/jackc/pgx/v5/pgconn"
+
+	"legalai.local/legalai/libs/go/authz"
+	"legalai.local/legalai/libs/go/files"
+	"legalai.local/legalai/libs/go/tenantdb"
+)
+
+// Files gives out upload links, and Jobs starts reading what was uploaded.
+type Files interface {
+	UploadURL(ctx context.Context, key string, size int64) (string, error)
+}
+type Jobs interface {
+	ReadDocument(ctx context.Context, document uuid.UUID) error
+}
+
+type server struct {
+	db    *tenantdb.DB
+	files Files
+	jobs  Jobs
+}
+
+var errInvalid = errors.New("invalid input")
+
+// New returns the API. Every route needs a scope signed by core itself, so
+// reaching this port without passing the gateway gives nothing.
+func New(db *tenantdb.DB, f Files, j Jobs, key ed25519.PublicKey) http.Handler {
+	r := chi.NewRouter()
+	r.Use(authz.Require(key))
+	strict := NewStrictHandlerWithOptions(&server{db, f, j}, nil, StrictHTTPServerOptions{
+		RequestErrorHandlerFunc:  func(w http.ResponseWriter, _ *http.Request, _ error) { problem(w, 400, "the request is not valid") },
+		ResponseErrorHandlerFunc: fail,
+	})
+	return HandlerWithOptions(strict, ChiServerOptions{BaseRouter: r,
+		ErrorHandlerFunc: func(w http.ResponseWriter, _ *http.Request, _ error) { problem(w, 400, "the request is not valid") }})
+}
+
+func problem(w http.ResponseWriter, code int, msg string) {
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(code)
+	_ = json.NewEncoder(w).Encode(map[string]string{"error": msg})
+}
+
+func fail(w http.ResponseWriter, r *http.Request, err error) {
+	var pg *pgconn.PgError
+	errors.As(err, &pg)
+	switch {
+	case errors.Is(err, pgx.ErrNoRows), pg != nil && (pg.Code == "P0002" || pg.Code == "42501"): // the row rules refused it
+		problem(w, http.StatusNotFound, "not found")
+	case errors.Is(err, errInvalid), pg != nil && (pg.Code == "23514" || pg.Code == "23503"):
+		problem(w, http.StatusBadRequest, "the request is not valid")
+	default:
+		// The error may quote stored values, so only its kind is logged.
+		code := ""
+		if pg != nil {
+			code = pg.Code
+		}
+		slog.ErrorContext(r.Context(), "request failed", "route", chi.RouteContext(r.Context()).RoutePattern(), "pg_code", code)
+		problem(w, http.StatusInternalServerError, "something went wrong")
+	}
+}
+
+var who = authz.From
+
+func clean(s *string, limit int, required bool) (string, error) {
+	if s == nil {
+		s = new(string)
+	}
+	v := strings.TrimSpace(*s)
+	if len([]rune(v)) > limit || required && v == "" || strings.ContainsRune(v, 0) {
+		return "", errInvalid
+	}
+	return v, nil
+}
+
+func (s *server) GetMe(ctx context.Context, _ GetMeRequestObject) (GetMeResponseObject, error) {
+	var m Me
+	err := s.db.Write(ctx, who(ctx), func(tx pgx.Tx) error {
+		return tx.QueryRow(ctx, `SELECT u.id, u.email, u.is_admin, f.name FROM core.users u JOIN core.firms f ON f.id=u.firm_id WHERE u.id=core.me()`).
+			Scan(&m.Id, &m.Email, &m.IsAdmin, &m.Firm)
+	})
+	return GetMe200JSONResponse(m), err
+}
+
+// Lists and single items are permission decisions, so they use the writer.
+func (s *server) ListClients(ctx context.Context, _ ListClientsRequestObject) (ListClientsResponseObject, error) {
+	var out []Client
+	err := s.db.Write(ctx, who(ctx), func(tx pgx.Tx) error {
+		rows, err := tx.Query(ctx, `SELECT c.id, c.name, (SELECT count(*) FROM core.projects p WHERE p.client_id=c.id) FROM core.clients c ORDER BY lower(c.name), c.id`)
+		if err != nil {
+			return err
+		}
+		out, err = pgx.CollectRows(rows, pgx.RowToStructByPos[Client])
+		return err
+	})
+	return ListClients200JSONResponse{Clients: out}, err
+}
+
+func (s *server) CreateClient(ctx context.Context, r CreateClientRequestObject) (CreateClientResponseObject, error) {
+	name, err := clean(&r.Body.Name, 200, true)
+	if err != nil {
+		return nil, err
+	}
+	c := Client{Id: uuid.Must(uuid.NewV7()), Name: name}
+	me := who(ctx)
+	err = s.db.Write(ctx, me, func(tx pgx.Tx) error {
+		if _, err := tx.Exec(ctx, `INSERT INTO core.clients (id,firm_id,name,created_by) VALUES ($1,$2,$3,$4)`, c.Id, me.FirmID(), name, me.UserID()); err != nil {
+			return err
+		}
+		_, err := tx.Exec(ctx, `INSERT INTO core.audit_events (firm_id,user_id,action,detail) VALUES ($1,$2,'client.created',jsonb_build_object('client',$3::uuid))`, me.FirmID(), me.UserID(), c.Id)
+		return err
+	})
+	return CreateClient201JSONResponse(c), err
+}
+
+const projectColumns = `SELECT p.id, p.client_id, c.name, p.name, p.kind, p.status, a.role, p.opposing_party, p.court, p.case_number
+	FROM core.projects p JOIN core.clients c ON c.firm_id=p.firm_id AND c.id=p.client_id
+	JOIN core.project_access a ON a.firm_id=p.firm_id AND a.project_id=p.id AND a.user_id=core.me()`
+
+func scanProject(row pgx.CollectableRow) (p Project, err error) {
+	err = row.Scan(&p.Id, &p.ClientId, &p.ClientName, &p.Name, &p.Kind, &p.Status, &p.Role, &p.OpposingParty, &p.Court, &p.CaseNumber)
+	return p, err
+}
+
+func (s *server) ListProjects(ctx context.Context, _ ListProjectsRequestObject) (ListProjectsResponseObject, error) {
+	var out []Project
+	err := s.db.Write(ctx, who(ctx), func(tx pgx.Tx) error {
+		rows, err := tx.Query(ctx, projectColumns+` ORDER BY lower(c.name), c.id, p.created_at DESC, p.id`)
+		if err != nil {
+			return err
+		}
+		out, err = pgx.CollectRows(rows, scanProject)
+		return err
+	})
+	return ListProjects200JSONResponse{Projects: out}, err
+}
+
+func (s *server) GetProject(ctx context.Context, r GetProjectRequestObject) (GetProjectResponseObject, error) {
+	var out Project
+	err := s.db.Write(ctx, who(ctx), func(tx pgx.Tx) error {
+		rows, err := tx.Query(ctx, projectColumns+` WHERE p.id=$1`, r.ProjectId)
+		if err != nil {
+			return err
+		}
+		out, err = pgx.CollectExactlyOneRow(rows, scanProject)
+		return err
+	})
+	return GetProject200JSONResponse(out), err
+}
+
+func (s *server) CreateProject(ctx context.Context, r CreateProjectRequestObject) (CreateProjectResponseObject, error) {
+	b := r.Body
+	name, e1 := clean(&b.Name, 200, true)
+	opposing, e2 := clean(b.OpposingParty, 200, false)
+	court, e3 := clean(b.Court, 200, false)
+	number, e4 := clean(b.CaseNumber, 100, false)
+	if err := errors.Join(e1, e2, e3, e4); err != nil {
+		return nil, err
+	}
+	out := CreatedProject{Id: uuid.Must(uuid.NewV7())}
+	err := s.db.Write(ctx, who(ctx), func(tx pgx.Tx) error {
+		return tx.QueryRow(ctx, `SELECT core.create_project($1,$2,$3,$4,$5,$6,$7)`, out.Id, b.ClientId, name, string(b.Kind), opposing, court, number).Scan(&out.PossibleConflict)
+	})
+	return CreateProject201JSONResponse(out), err
+}
+
+func (s *server) member(ctx context.Context, project, user uuid.UUID, role *string) error {
+	return s.db.Write(ctx, who(ctx), func(tx pgx.Tx) error {
+		_, err := tx.Exec(ctx, `SELECT core.set_member($1,$2,$3)`, project, user, role)
+		return err
+	})
+}
+
+func (s *server) SetMember(ctx context.Context, r SetMemberRequestObject) (SetMemberResponseObject, error) {
+	role := string(r.Body.Role)
+	return SetMember204Response{}, s.member(ctx, r.ProjectId, r.UserId, &role)
+}
+
+func (s *server) RemoveMember(ctx context.Context, r RemoveMemberRequestObject) (RemoveMemberResponseObject, error) {
+	return RemoveMember204Response{}, s.member(ctx, r.ProjectId, r.UserId, nil)
+}
+
+const maxUpload = 200 << 20
+
+func (s *server) ListDocuments(ctx context.Context, r ListDocumentsRequestObject) (ListDocumentsResponseObject, error) {
+	var out []Document
+	err := s.db.Write(ctx, who(ctx), func(tx pgx.Tx) error {
+		var one int
+		if err := tx.QueryRow(ctx, `SELECT 1 FROM core.projects WHERE id=$1`, r.ProjectId).Scan(&one); err != nil {
+			return err
+		}
+		rows, err := tx.Query(ctx, `SELECT id, name, bytes, CASE WHEN late THEN 'failed' ELSE status END, CASE WHEN late THEN 'The upload didn''t finish. Upload the file again.' ELSE problem END, pages, warnings, created_at
+			FROM (SELECT *, status='uploading' AND created_at < now() - interval '1 hour' AS late FROM core.documents WHERE project_id=$1) d ORDER BY created_at DESC, id`, r.ProjectId)
+		if err != nil {
+			return err
+		}
+		out, err = pgx.CollectRows(rows, func(row pgx.CollectableRow) (d Document, err error) {
+			return d, row.Scan(&d.Id, &d.Name, &d.Bytes, &d.Status, &d.Problem, &d.Pages, &d.Warnings, &d.CreatedAt)
+		})
+		return err
+	})
+	return ListDocuments200JSONResponse{Documents: out}, err
+}
+
+func (s *server) CreateDocument(ctx context.Context, r CreateDocumentRequestObject) (CreateDocumentResponseObject, error) {
+	name, err := clean(&r.Body.Name, 255, true)
+	if ext := strings.ToLower(filepath.Ext(name)); err != nil || ext != ".pdf" && ext != ".docx" || r.Body.Bytes < 1 || r.Body.Bytes > maxUpload {
+		return nil, errInvalid
+	}
+	id, me := uuid.Must(uuid.NewV7()), who(ctx)
+	if err := s.db.Write(ctx, me, func(tx pgx.Tx) error {
+		_, err := tx.Exec(ctx, `INSERT INTO core.documents (id,firm_id,project_id,name,bytes,uploaded_by) VALUES ($1,$2,$3,$4,$5,$6)`, id, me.FirmID(), r.ProjectId, name, r.Body.Bytes, me.UserID())
+		if err == nil {
+			_, err = tx.Exec(ctx, `INSERT INTO core.audit_events (firm_id,user_id,project_id,action,detail) VALUES ($1,$2,$3,'document.added',jsonb_build_object('document',$4::uuid))`, me.FirmID(), me.UserID(), r.ProjectId, id)
+		}
+		return err
+	}); err != nil {
+		return nil, err
+	}
+	url, err := s.files.UploadURL(ctx, files.Key(me.FirmID(), r.ProjectId, id, "original"), r.Body.Bytes)
+	return CreateDocument201JSONResponse{Id: id, UploadUrl: url}, err
+}
+
+func (s *server) DocumentUploaded(ctx context.Context, r DocumentUploadedRequestObject) (DocumentUploadedResponseObject, error) {
+	if err := s.db.Write(ctx, who(ctx), func(tx pgx.Tx) error {
+		var one int
+		return tx.QueryRow(ctx, `SELECT 1 FROM core.documents WHERE id=$1 AND project_id=$2 AND core.can_edit(project_id)`, r.DocumentId, r.ProjectId).Scan(&one)
+	}); err != nil {
+		return nil, err
+	}
+	return DocumentUploaded202Response{}, s.jobs.ReadDocument(ctx, r.DocumentId)
+}

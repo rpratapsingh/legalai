@@ -1,0 +1,44 @@
+// Shared by the web app and the add-ins. Types come from contracts/openapi.
+import createClient from "openapi-fetch";
+import type { components as Agents, paths as AgentsPaths } from "./agents.gen";
+import type { components as Core, paths as CorePaths } from "./core.gen";
+import type { components as Research, paths as ResearchPaths } from "./research.gen";
+
+export type Me = Core["schemas"]["Me"];
+export type Client = Core["schemas"]["Client"];
+export type Project = Core["schemas"]["Project"];
+export type NewProject = Core["schemas"]["NewProject"];
+export type Kind = Core["schemas"]["Kind"];
+export type Document = Core["schemas"]["Document"];
+export type LookIn = NonNullable<Research["schemas"]["NewQuestion"]["lookIn"]>;
+export type ThreadSummary = Research["schemas"]["ThreadSummary"];
+export type Thread = Research["schemas"]["Thread"];
+export type Question = Research["schemas"]["Question"];
+export type Paragraph = Research["schemas"]["Paragraph"];
+export type Source = Research["schemas"]["Source"];
+export type Ending = Research["schemas"]["Ending"];
+export type Run = Agents["schemas"]["Run"];
+export type RunDetail = Agents["schemas"]["RunDetail"];
+export type FoundDate = Agents["schemas"]["FoundDate"];
+export type Finding = Agents["schemas"]["Finding"];
+export type Review = Agents["schemas"]["Review"];
+export type PassageView = Research["schemas"]["PassageView"];
+
+export class ApiError extends Error {
+  constructor(readonly status: number) {
+    super(`request failed (${status})`);
+  }
+}
+
+const origin = globalThis.location?.origin ?? "";
+export const core = createClient<CorePaths>({ baseUrl: `${origin}/api/core`, fetch: (r) => globalThis.fetch(r) });
+export const research = createClient<ResearchPaths>({ baseUrl: `${origin}/api/research`, fetch: (r) => globalThis.fetch(r) });
+
+export const agents = createClient<AgentsPaths>({ baseUrl: `${origin}/api/agents`, fetch: (r) => globalThis.fetch(r) });
+
+/** Returns the data, or throws an ApiError carrying only the status. */
+export async function read<T>(call: Promise<{ data?: T; response: Response }>): Promise<T> {
+  const { data, response } = await call;
+  if (!response.ok) throw new ApiError(response.status);
+  return data as T;
+}

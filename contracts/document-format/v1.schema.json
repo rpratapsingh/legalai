@@ -1,0 +1,21 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Extracted document, version 1",
+  "description": "What docproc gives to Go. Docling types never appear here, so a Docling upgrade cannot break Go.",
+  "type": "object",
+  "required": ["format_version", "source_sha256", "pages", "warnings"],
+  "properties": {
+    "format_version": { "const": 1 },
+    "source_sha256": { "type": "string", "pattern": "^[0-9a-f]{64}$" },
+    "pages": { "type": "array", "items": {
+      "type": "object",
+      "required": ["number", "method", "text"],
+      "properties": {
+        "number": { "type": "integer", "minimum": 1 },
+        "method": { "enum": ["text_layer", "ocr", "unreadable"] },
+        "text": { "type": "string" },
+        "confidence": { "type": "number", "minimum": 0, "maximum": 1 }
+      } } },
+    "warnings": { "type": "array", "items": { "type": "string" } }
+  }
+}

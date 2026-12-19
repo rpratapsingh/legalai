@@ -1,0 +1,58 @@
+// Package recipes holds the task recipes the agents service can run. They are
+// part of the build, so a run always matches a reviewed version.
+package recipes
+
+import (
+	"embed"
+	"errors"
+	"fmt"
+	"path"
+
+	"github.com/goccy/go-yaml"
+)
+
+//go:embed *.yaml
+var files embed.FS
+
+type Recipe struct {
+	Name    string `yaml:"name"`
+	Version int    `yaml:"version"`
+	Title   string `yaml:"title"`
+	Goal    string `yaml:"goal"`
+	Job     string `yaml:"job"`
+	Rules   string `yaml:"rules"`
+	Limits  Limits `yaml:"limits"`
+}
+
+type Limits struct {
+	Files         int `yaml:"files"`
+	AskAbovePages int `yaml:"ask_above_pages"`
+	ModelCalls    int `yaml:"model_calls"`
+	Parallel      int `yaml:"parallel"`
+	Batch         int `yaml:"batch"`
+}
+
+// Load reads and checks every recipe, so a mistake stops the service at start.
+func Load() (map[string]Recipe, error) {
+	names, err := files.ReadDir(".")
+	if err != nil {
+		return nil, err
+	}
+	out := map[string]Recipe{}
+	for _, n := range names {
+		raw, err := files.ReadFile(n.Name())
+		if err != nil {
+			return nil, err
+		}
+		var r Recipe
+		if err := yaml.UnmarshalWithOptions(raw, &r, yaml.Strict()); err != nil {
+			return nil, fmt.Errorf("recipe %s: %w", n.Name(), err)
+		}
+		l := r.Limits
+		if r.Name+".yaml" != path.Base(n.Name()) || r.Version < 1 || r.Title == "" || r.Job == "" || r.Rules == "" || min(l.Files, l.AskAbovePages, l.ModelCalls, l.Parallel, l.Batch) < 1 {
+			return nil, errors.New("recipe " + n.Name() + " has a wrong name or a missing setting")
+		}
+		out[r.Name] = r
+	}
+	return out, nil
+}

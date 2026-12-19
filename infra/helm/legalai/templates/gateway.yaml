@@ -1,0 +1,66 @@
+{{- if .Values.gateway.enabled }}
+# The only way in. It mirrors infra/local/envoy/envoy.yaml.
+apiVersion: gateway.networking.k8s.io/v1
+kind: Gateway
+metadata: { name: legalai }
+spec:
+  gatewayClassName: {{ .Values.gateway.className }}
+  {{- if .Values.gateway.service }}
+  infrastructure: { parametersRef: { group: gateway.envoyproxy.io, kind: EnvoyProxy, name: legalai } }
+  {{- end }}
+  listeners: [{ name: http, protocol: HTTP, port: 80{{ with .Values.gateway.host }}, hostname: {{ . | quote }}{{ end }} }]
+---
+# Sign-in is the only route that needs no session.
+apiVersion: gateway.networking.k8s.io/v1
+kind: HTTPRoute
+metadata: { name: sign-in }
+spec:
+  parentRefs: [{ name: legalai }]
+  rules:
+    - matches: [{ path: { type: PathPrefix, value: /api/core/v1/auth/ } }]
+      filters:
+        - { type: RequestHeaderModifier, requestHeaderModifier: { remove: [x-legalai-scope] } }
+        - { type: URLRewrite, urlRewrite: { path: { type: ReplacePrefixMatch, replacePrefixMatch: /v1/auth/ } } }
+      backendRefs: [{ name: core-http, port: 8081 }]
+---
+apiVersion: gateway.networking.k8s.io/v1
+kind: HTTPRoute
+metadata: { name: app }
+spec:
+  parentRefs: [{ name: legalai }]
+  rules:
+    {{- range $path, $to := dict "core" (dict "name" "core-http" "port" 8081) "research" (dict "name" "research" "port" 8082) "agents" (dict "name" "agents" "port" 8083) }}
+    # Only /v1 is public, so an internal path can never be reached from here.
+    - matches: [{ path: { type: PathPrefix, value: /api/{{ $path }}/v1/ } }]
+      filters: [{ type: URLRewrite, urlRewrite: { path: { type: ReplacePrefixMatch, replacePrefixMatch: /v1/ } } }]
+      timeouts: { request: 0s }   # streams send a heartbeat every 15 seconds
+      backendRefs: [{ name: {{ $to.name }}, port: {{ $to.port }} }]
+    {{- end }}
+---
+apiVersion: gateway.envoyproxy.io/v1alpha1
+kind: SecurityPolicy
+metadata: { name: session }
+spec:
+  targetRefs: [{ group: gateway.networking.k8s.io, kind: HTTPRoute, name: app }]
+  extAuth:
+    failOpen: false   # if core is down, nobody gets in
+    headersToExtAuth: [cookie, authorization]
+    http: { backendRefs: [{ name: core-session, port: 9081 }], path: /internal/session, headersToBackend: [x-legalai-scope] }
+---
+apiVersion: gateway.envoyproxy.io/v1alpha1
+kind: ClientTrafficPolicy
+metadata: { name: limits }
+spec:
+  targetRefs: [{ group: gateway.networking.k8s.io, kind: Gateway, name: legalai }]
+  path: { escapedSlashesAction: RejectRequest, disableMergeSlashes: false }
+  timeout: { http: { requestReceivedTimeout: 30s } }
+  # A caller can never supply the internal identity.
+  headers: { earlyRequestHeaders: { remove: [x-legalai-scope] } }
+{{- with .Values.gateway.service }}
+---
+apiVersion: gateway.envoyproxy.io/v1alpha1
+kind: EnvoyProxy
+metadata: { name: legalai }
+spec: { provider: { type: Kubernetes, kubernetes: { envoyService: {{ toJson . }} } } }
+{{- end }}
+{{- end }}

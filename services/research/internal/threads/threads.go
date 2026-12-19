@@ -1,0 +1,228 @@
+// Package threads stores questions and runs their answers. Progress lives in
+// the database, so any copy of the service can stream or stop any answer.
+package threads
+
+import (
+	"context"
+	"encoding/json"
+	"errors"
+	"log/slog"
+	"sync"
+	"time"
+
+	"github.com/google/uuid"
+	"github.com/jackc/pgx/v5"
+
+	"legalai.local/legalai/libs/go/authz"
+	"legalai.local/legalai/libs/go/tenantdb"
+	"legalai.local/legalai/services/research/internal/answer"
+)
+
+type Runner interface {
+	Run(ctx context.Context, q answer.Question, out answer.Out) (answer.Result, error)
+}
+
+type Source struct {
+	Kind      string   `json:"kind"`
+	PassageID string   `json:"passageId"`
+	Title     string   `json:"title"`
+	Citations []string `json:"citations"`
+	Decided   string   `json:"decided"`
+	Paragraph int      `json:"paragraph"`
+	Page      int      `json:"page"`
+}
+
+type Paragraph struct {
+	Number  int      `json:"number"`
+	Text    string   `json:"text"`
+	Sources []Source `json:"sources"`
+}
+
+type Ending struct {
+	Status      string `json:"status"`
+	Removed     int    `json:"removed"`
+	KeywordOnly bool   `json:"keywordOnly"`
+}
+
+const (
+	Running = "running"
+	Stopped = "stopped"
+	Failed  = "failed"
+)
+
+type Service struct {
+	DB     *tenantdb.DB
+	Engine Runner
+	// Grace is how long an answer goes on with nobody watching. Beat is how
+	// often the writer reports in; three missed beats mean it has died.
+	Grace, Beat, Limit time.Duration
+
+	running sync.WaitGroup
+	quit    context.Context
+	stopAll context.CancelFunc
+}
+
+func New(db *tenantdb.DB, e Runner) *Service {
+	s := &Service{DB: db, Engine: e, Grace: time.Minute, Beat: 2 * time.Second, Limit: 5 * time.Minute}
+	s.quit, s.stopAll = context.WithCancel(context.Background())
+	return s
+}
+
+// Close lets running answers finish until ctx ends, then stops them.
+func (s *Service) Close(ctx context.Context) {
+	done := make(chan struct{})
+	go func() { s.running.Wait(); close(done) }()
+	select {
+	case <-done:
+	case <-ctx.Done():
+		s.stopAll()
+		<-done
+	}
+}
+
+type Ask struct {
+	ID, Project uuid.UUID
+	Thread      *uuid.UUID
+	Text        string
+	Confirmed   bool
+	LookIn      string // both, files or law
+}
+
+// Start saves the question and begins the answer. A repeated ID changes nothing.
+func (s *Service) Start(ctx context.Context, who authz.AccessScope, a Ask) (thread uuid.UUID, err error) {
+	fresh := false
+	err = s.DB.Write(ctx, who, func(tx pgx.Tx) error {
+		var project, by uuid.UUID
+		err := tx.QueryRow(ctx, `SELECT thread_id, project_id, asked_by FROM research.questions WHERE id=$1`, a.ID).Scan(&thread, &project, &by)
+		if err == nil {
+			if project != a.Project || by != who.UserID() {
+				return pgx.ErrNoRows
+			}
+			return nil
+		}
+		if !errors.Is(err, pgx.ErrNoRows) {
+			return err
+		}
+		if a.Thread != nil {
+			thread = *a.Thread
+		} else {
+			thread = uuid.Must(uuid.NewV7())
+			title := []rune(a.Text)
+			if len(title) > 80 {
+				title = append(title[:79], '…')
+			}
+			if _, err := tx.Exec(ctx, `INSERT INTO research.threads (id,firm_id,project_id,title,created_by) VALUES ($1,$2,$3,$4,$5)`, thread, who.FirmID(), a.Project, string(title), who.UserID()); err != nil {
+				return err
+			}
+		}
+		fresh = true
+		_, err = tx.Exec(ctx, `INSERT INTO research.questions (id,firm_id,project_id,thread_id,asked_by,body,confirmed,look_in) VALUES ($1,$2,$3,$4,$5,$6,$7,$8)`,
+			a.ID, who.FirmID(), a.Project, thread, who.UserID(), a.Text, a.Confirmed, a.LookIn)
+		return err
+	})
+	if err == nil && fresh {
+		s.running.Add(1)
+		go s.run(who, a)
+	}
+	return thread, err
+}
+
+func (s *Service) run(who authz.AccessScope, a Ask) {
+	defer s.running.Done()
+	ctx, cancel := context.WithTimeout(s.quit, s.Limit)
+	defer cancel()
+	go s.watch(ctx, cancel, who, a.ID)
+	n := 0
+	began := time.Now()
+	r, err := s.Engine.Run(ctx, answer.Question{Text: a.Text, Confirmed: a.Confirmed, LookIn: a.LookIn, Project: a.Project.String(), Who: who}, answer.Out{
+		Status: func(string) error { return nil },
+		Paragraph: func(text string, used []answer.Source) error {
+			sources := make([]Source, len(used))
+			for i, p := range used {
+				sources[i] = Source{string(p.Kind), p.ID, p.Title, append([]string{}, p.Citations...), p.Decided, p.Paragraph, p.Page}
+			}
+			raw, err := json.Marshal(sources)
+			if err != nil {
+				return err
+			}
+			n++
+			// The row rules check access again here, before anyone can see it.
+			return s.DB.Write(ctx, who, func(tx pgx.Tx) error {
+				_, err := tx.Exec(ctx, `INSERT INTO research.paragraphs (question_id,ordinal,firm_id,project_id,body,sources) VALUES ($1,$2,$3,$4,$5,$6)`,
+					a.ID, n, who.FirmID(), a.Project, text, raw)
+				return err
+			})
+		},
+	})
+	status := string(r.Outcome)
+	if err != nil {
+		status = Failed
+	}
+	// Counts only: never the question or the answer.
+	slog.Info("answer finished", "status", status, "shown", n, "removed", r.Reasons, "bad_reply", r.BadReply, "ms", time.Since(began).Milliseconds())
+	end, done := context.WithTimeout(context.Background(), 10*time.Second)
+	defer done()
+	if err := s.DB.Write(end, who, func(tx pgx.Tx) error {
+		_, err := tx.Exec(end, `UPDATE research.questions SET status=$2, removed=$3, keyword_only=$4, finished_at=clock_timestamp() WHERE id=$1 AND status='running'`, a.ID, status, r.Removed, r.KeywordOnly)
+		return err
+	}); err != nil {
+		slog.Error("could not save the end of an answer")
+	}
+}
+
+// watch reports that the writer is alive, and cancels it when the person
+// stopped it, lost access, or went away.
+func (s *Service) watch(ctx context.Context, cancel context.CancelFunc, who authz.AccessScope, id uuid.UUID) {
+	tick := time.NewTicker(s.Beat)
+	defer tick.Stop()
+	for {
+		select {
+		case <-ctx.Done():
+			return
+		case <-tick.C:
+		}
+		goOn := false
+		err := s.DB.Write(ctx, who, func(tx pgx.Tx) error {
+			return tx.QueryRow(ctx, `UPDATE research.questions SET beat_at=clock_timestamp() WHERE id=$1 AND status='running' RETURNING viewed_at > clock_timestamp()-$2::interval`, id, s.Grace).Scan(&goOn)
+		})
+		if errors.Is(err, pgx.ErrNoRows) || err == nil && !goOn {
+			cancel()
+			return
+		}
+	}
+}
+
+func (s *Service) Stop(ctx context.Context, who authz.AccessScope, id uuid.UUID) error {
+	return s.DB.Write(ctx, who, func(tx pgx.Tx) error {
+		var one int
+		if err := tx.QueryRow(ctx, `SELECT 1 FROM research.questions WHERE id=$1`, id).Scan(&one); err != nil {
+			return err
+		}
+		_, err := tx.Exec(ctx, `UPDATE research.questions SET status='stopped', finished_at=clock_timestamp() WHERE id=$1 AND status='running'`, id)
+		return err
+	})
+}
+
+// Next returns paragraphs after the given number and, once finished, the end.
+// Access is checked every time it is called.
+func (s *Service) Next(ctx context.Context, who authz.AccessScope, id uuid.UUID, after int) (out []Paragraph, end *Ending, err error) {
+	err = s.DB.Write(ctx, who, func(tx pgx.Tx) error {
+		// Status first: a paragraph saved between the two reads is then still found.
+		var e Ending
+		if err := tx.QueryRow(ctx, `UPDATE research.questions SET viewed_at=clock_timestamp(),
+			status=CASE WHEN status='running' AND beat_at < clock_timestamp()-$2::interval THEN 'failed' ELSE status END WHERE id=$1 RETURNING status, removed, keyword_only`,
+			id, 3*s.Beat+5*time.Second).Scan(&e.Status, &e.Removed, &e.KeywordOnly); err != nil {
+			return err
+		}
+		rows, err := tx.Query(ctx, `SELECT ordinal, body, sources FROM research.paragraphs WHERE question_id=$1 AND ordinal>$2 ORDER BY ordinal`, id, after)
+		if err != nil {
+			return err
+		}
+		out, err = pgx.CollectRows(rows, pgx.RowToStructByPos[Paragraph])
+		if e.Status != Running {
+			end = &e
+		}
+		return err
+	})
+	return out, end, err
+}

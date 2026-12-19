@@ -1,0 +1,91 @@
+{{- range $name, $s := .Values.services }}
+{{- $d := $.Values.defaults }}
+---
+apiVersion: v1
+kind: ServiceAccount
+metadata: { name: {{ $name }}, labels: { app: {{ $name }} } }
+automountServiceAccountToken: false
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata: { name: {{ $name }}, labels: { app: {{ $name }} } }
+spec:
+  {{- if not (or $s.scale (and $s.queue $.Values.scaleOnQueue)) }}
+  replicas: {{ $s.replicas }}
+  {{- end }}
+  selector: { matchLabels: { app: {{ $name }} } }
+  strategy: { rollingUpdate: { maxUnavailable: 0, maxSurge: 1 } }
+  template:
+    metadata: { labels: { app: {{ $name }}, part-of: legalai } }
+    spec:
+      serviceAccountName: {{ $name }}
+      automountServiceAccountToken: false
+      enableServiceLinks: false
+      terminationGracePeriodSeconds: {{ $s.graceSeconds | default $d.graceSeconds }}
+      securityContext: {{ include "legalai.podLocked" $ }}
+      {{- with $.Values.priorityClass }}
+      priorityClassName: {{ . }}
+      {{- end }}
+      {{- if and $s.sandbox $.Values.runtimeClass }}
+      runtimeClassName: {{ $.Values.runtimeClass }}
+      {{- end }}
+      containers:
+        - name: {{ $name }}
+          image: "{{ $.Values.image.registry }}/{{ $s.image | default $name }}:{{ $.Values.image.tag }}"
+          imagePullPolicy: {{ $.Values.image.pullPolicy }}
+          {{- with $s.args }}
+          args: {{ toJson . }}
+          {{- end }}
+          env:
+            {{- include "legalai.env" (dict "root" $ "service" $s) | nindent 12 }}
+          ports:
+            - { name: health, containerPort: {{ $.Values.healthPort }} }
+            {{- range $port, $n := $s.ports }}
+            - { name: {{ $port }}, containerPort: {{ $n }} }
+            {{- end }}
+          securityContext: {{ include "legalai.locked" $ }}
+          resources: {{ toJson ($s.resources | default $d.resources) }}
+          startupProbe: { httpGet: { path: /livez, port: health }, periodSeconds: 2, failureThreshold: 60 }
+          livenessProbe: { httpGet: { path: /livez, port: health }, periodSeconds: 10, failureThreshold: 3 }
+          readinessProbe: { httpGet: { path: /readyz, port: health }, periodSeconds: 3, failureThreshold: 1 }
+          lifecycle: { preStop: { sleep: { seconds: {{ $d.drainSeconds }} } } }
+          volumeMounts: [{ name: tmp, mountPath: /tmp }]
+      volumes: [{ name: tmp, emptyDir: { sizeLimit: {{ $s.tmp | default $d.tmp }} } }]
+{{- range $port, $n := $s.ports }}
+---
+# No cluster address, so gRPC callers see every copy and spread their calls.
+apiVersion: v1
+kind: Service
+metadata: { name: {{ if eq (len $s.ports) 1 }}{{ $name }}{{ else }}{{ $name }}-{{ $port }}{{ end }}, labels: { app: {{ $name }} } }
+spec: { clusterIP: None, selector: { app: {{ $name }} }, ports: [{ name: {{ $port }}, port: {{ $n }}, targetPort: {{ $port }}{{ if eq $port "grpc" }}, appProtocol: kubernetes.io/h2c{{ end }} }] }
+{{- end }}
+{{- if gt (int $s.replicas) 1 }}
+---
+apiVersion: policy/v1
+kind: PodDisruptionBudget
+metadata: { name: {{ $name }} }
+spec: { maxUnavailable: 1, selector: { matchLabels: { app: {{ $name }} } } }
+{{- end }}
+{{- with $s.scale }}
+---
+apiVersion: autoscaling/v2
+kind: HorizontalPodAutoscaler
+metadata: { name: {{ $name }} }
+spec:
+  scaleTargetRef: { apiVersion: apps/v1, kind: Deployment, name: {{ $name }} }
+  minReplicas: {{ $s.replicas }}
+  maxReplicas: {{ .max }}
+  metrics: [{ type: Resource, resource: { name: cpu, target: { type: Utilization, averageUtilization: {{ .cpu }} } } }]
+{{- end }}
+{{- if and $s.queue $.Values.scaleOnQueue }}
+---
+apiVersion: keda.sh/v1alpha1
+kind: ScaledObject
+metadata: { name: {{ $name }} }
+spec:
+  scaleTargetRef: { name: {{ $name }} }
+  minReplicaCount: {{ $s.replicas }}
+  maxReplicaCount: {{ $s.queue.max }}
+  triggers: [{ type: temporal, metadata: { endpoint: {{ $.Values.settings.TEMPORAL_ADDR | quote }}, namespace: default, taskQueue: {{ $s.queue.name }}, targetQueueSize: "5" } }]
+{{- end }}
+{{- end }}

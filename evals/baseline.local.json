@@ -1,0 +1,26 @@
+{
+  "profile": "local",
+  "search": {
+    "both": {
+      "top1": 0.6,
+      "top10": 0.9714285714285714,
+      "top3": 0.8285714285714286
+    },
+    "keyword": {
+      "top1": 0.5714285714285714,
+      "top10": 0.9428571428571428,
+      "top3": 0.8285714285714286
+    },
+    "meaning": {
+      "top1": 0.6571428571428571,
+      "top10": 0.9714285714285714,
+      "top3": 0.8571428571428571
+    }
+  },
+  "wrongly_refused": 0,
+  "off_topic_allowed": 0.25,
+  "answered": 0.4857142857142857,
+  "cites_right_case": 0.37142857142857144,
+  "answered_the_unanswerable": 0,
+  "fabricated_sources": 0
+}

@@ -1,0 +1,244 @@
+// Package api is the HTTP side of the agents service.
+package api
+
+import (
+	"context"
+	"crypto/ed25519"
+	"encoding/json"
+	"errors"
+	"log/slog"
+	"net/http"
+	"time"
+
+	"github.com/go-chi/chi/v5"
+	"github.com/google/uuid"
+	"github.com/jackc/pgx/v5"
+	"github.com/jackc/pgx/v5/pgconn"
+	"google.golang.org/grpc/codes"
+	"google.golang.org/grpc/status"
+
+	corepb "legalai.local/legalai/contracts/gen/go/corev1"
+	"legalai.local/legalai/libs/go/authz"
+	"legalai.local/legalai/libs/go/tenantdb"
+	"legalai.local/legalai/recipes"
+)
+
+// Starter runs the long part. Only IDs and the words "go" and "stop" pass through it.
+type Starter interface {
+	Start(ctx context.Context, run uuid.UUID) error
+	Decide(ctx context.Context, run uuid.UUID, choice string) error
+}
+
+var (
+	errInvalid = errors.New("invalid input")
+	errGone    = pgx.ErrNoRows
+)
+
+type server struct {
+	db      *tenantdb.DB
+	core    corepb.ProjectServiceClient
+	jobs    Starter
+	recipes map[string]recipes.Recipe
+}
+
+func New(db *tenantdb.DB, core corepb.ProjectServiceClient, jobs Starter, r map[string]recipes.Recipe, key ed25519.PublicKey) http.Handler {
+	router := chi.NewRouter()
+	router.Use(http.NewCrossOriginProtection().Handler, authz.Require(key))
+	bad := func(w http.ResponseWriter, _ *http.Request, _ error) { problem(w, 400, "the request is not valid") }
+	return HandlerWithOptions(NewStrictHandlerWithOptions(&server{db, core, jobs, r}, nil, StrictHTTPServerOptions{RequestErrorHandlerFunc: bad, ResponseErrorHandlerFunc: fail}),
+		ChiServerOptions{BaseRouter: router, ErrorHandlerFunc: bad})
+}
+
+func problem(w http.ResponseWriter, code int, msg string) {
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(code)
+	_ = json.NewEncoder(w).Encode(map[string]string{"error": msg})
+}
+
+func fail(w http.ResponseWriter, r *http.Request, err error) {
+	var pg *pgconn.PgError
+	errors.As(err, &pg)
+	switch {
+	case errors.Is(err, pgx.ErrNoRows), pg != nil && pg.Code == "42501", status.Code(err) == codes.NotFound:
+		problem(w, http.StatusNotFound, "not found")
+	case errors.Is(err, errInvalid), pg != nil && pg.Code == "23505":
+		problem(w, http.StatusBadRequest, "the request is not valid")
+	default:
+		slog.ErrorContext(r.Context(), "request failed", "route", chi.RouteContext(r.Context()).RoutePattern())
+		problem(w, http.StatusInternalServerError, "something went wrong")
+	}
+}
+
+func (s *server) StartRun(ctx context.Context, r StartRunRequestObject) (StartRunResponseObject, error) {
+	recipe, ok := s.recipes[string(r.Body.Recipe)]
+	if !ok || r.Body.Id == uuid.Nil {
+		return nil, errInvalid
+	}
+	who := authz.From(ctx)
+	// Each step is safe to repeat, so a person who tries again completes the start.
+	if _, err := s.core.StartWork(authz.Pass(ctx, who), &corepb.StartWorkRequest{WorkId: r.Body.Id.String(), ProjectId: r.ProjectId.String()}); err != nil {
+		return nil, err
+	}
+	if err := s.db.Write(ctx, who, func(tx pgx.Tx) error {
+		_, err := tx.Exec(ctx, `INSERT INTO agents.runs (id,firm_id,project_id,started_by,recipe,recipe_version,ask_first) VALUES ($1,$2,$3,$4,$5,$6,$7) ON CONFLICT (id) DO NOTHING`,
+			r.Body.Id, who.FirmID(), r.ProjectId, who.UserID(), recipe.Name, recipe.Version, r.Body.PlanFirst != nil && *r.Body.PlanFirst)
+		return err
+	}); err != nil {
+		return nil, err
+	}
+	return StartRun202Response{}, s.jobs.Start(ctx, r.Body.Id)
+}
+
+// A start that never reached Temporal must not look busy for ever.
+const runSQL = `SELECT r.id, r.project_id, r.recipe, CASE WHEN late THEN 'failed' ELSE r.status END, CASE WHEN late THEN 'This task did not start. Start it again.' ELSE r.problem END, r.files, r.pages,
+	(SELECT count(*) FROM agents.parts p WHERE p.run_id=r.id AND p.status NOT IN ('waiting','reading','sorting')), r.model_calls, r.created_at
+	FROM (SELECT *, status='planning' AND created_at < now() - interval '15 minutes' AS late FROM agents.runs) r `
+
+func (s *server) runs(ctx context.Context, tx pgx.Tx, where string, args ...any) ([]Run, error) {
+	rows, err := tx.Query(ctx, runSQL+where, args...)
+	if err != nil {
+		return nil, err
+	}
+	return pgx.CollectRows(rows, func(row pgx.CollectableRow) (r Run, err error) {
+		err = row.Scan(&r.Id, &r.ProjectId, &r.Title, &r.Status, &r.Problem, &r.Files, &r.Pages, &r.FilesDone, &r.ModelCalls, &r.CreatedAt)
+		r.Title = s.recipes[r.Title].Title
+		return r, err
+	})
+}
+
+func visible(ctx context.Context, tx pgx.Tx, project uuid.UUID) error {
+	var one int
+	return tx.QueryRow(ctx, `SELECT 1 FROM core.project_access WHERE project_id=$1`, project).Scan(&one)
+}
+
+func (s *server) ListWaiting(ctx context.Context, _ ListWaitingRequestObject) (ListWaitingResponseObject, error) {
+	var out []Run
+	err := s.db.Write(ctx, authz.From(ctx), func(tx pgx.Tx) (err error) {
+		out, err = s.runs(ctx, tx, `WHERE r.status='waiting' AND core.can_edit(r.project_id) ORDER BY r.created_at LIMIT 50`)
+		return err
+	})
+	return ListWaiting200JSONResponse{Runs: out}, err
+}
+
+func (s *server) ListRuns(ctx context.Context, r ListRunsRequestObject) (ListRunsResponseObject, error) {
+	var out []Run
+	err := s.db.Write(ctx, authz.From(ctx), func(tx pgx.Tx) (err error) {
+		if err = visible(ctx, tx, r.ProjectId); err == nil {
+			out, err = s.runs(ctx, tx, `WHERE r.project_id=$1 ORDER BY r.created_at DESC LIMIT 20`, r.ProjectId)
+		}
+		return err
+	})
+	return ListRuns200JSONResponse{Runs: out}, err
+}
+
+func (s *server) GetRun(ctx context.Context, r GetRunRequestObject) (GetRunResponseObject, error) {
+	var out RunDetail
+	err := s.db.Write(ctx, authz.From(ctx), func(tx pgx.Tx) error {
+		found, err := s.runs(ctx, tx, `WHERE r.id=$1`, r.RunId)
+		if err != nil {
+			return err
+		}
+		if len(found) == 0 {
+			return errGone
+		}
+		out.Run = found[0]
+		rows, err := tx.Query(ctx, `SELECT id, document_name, pages, status, note, dates FROM agents.parts WHERE run_id=$1 ORDER BY position`, r.RunId)
+		if err != nil {
+			return err
+		}
+		out.Parts, err = pgx.CollectRows(rows, func(row pgx.CollectableRow) (p Part, err error) {
+			return p, row.Scan(&p.Id, &p.DocumentName, &p.Pages, &p.Status, &p.Note, &p.Dates)
+		})
+		return err
+	})
+	return GetRun200JSONResponse(out), err
+}
+
+func (s *server) ApproveRun(ctx context.Context, r ApproveRunRequestObject) (ApproveRunResponseObject, error) {
+	who := authz.From(ctx)
+	if err := s.db.Write(ctx, who, func(tx pgx.Tx) error {
+		var one int
+		return tx.QueryRow(ctx, `UPDATE agents.runs SET approved_by=$2 WHERE id=$1 AND status='waiting' RETURNING 1`, r.RunId, who.UserID()).Scan(&one)
+	}); err != nil {
+		return nil, err
+	}
+	return ApproveRun202Response{}, s.jobs.Decide(ctx, r.RunId, "go")
+}
+
+func (s *server) StopRun(ctx context.Context, r StopRunRequestObject) (StopRunResponseObject, error) {
+	if err := s.db.Write(ctx, authz.From(ctx), func(tx pgx.Tx) error {
+		var one int
+		return tx.QueryRow(ctx, `SELECT 1 FROM agents.runs WHERE id=$1 AND status IN ('planning','waiting','working') AND core.can_edit(project_id)`, r.RunId).Scan(&one)
+	}); err != nil {
+		return nil, err
+	}
+	return StopRun202Response{}, s.jobs.Decide(ctx, r.RunId, "stop")
+}
+
+const dateColumns = `d.id, d.day, d.no_year, d.written, d.sentence, d.kind, d.review, d.document_name, d.passage_id, d.page`
+
+func dateInto(d *FoundDate, day *time.Time) []any {
+	return []any{&d.Id, day, &d.NoYear, &d.Written, &d.Sentence, &d.Kind, &d.Review, &d.DocumentName, &d.PassageId, &d.Page}
+}
+
+func (s *server) ListDates(ctx context.Context, r ListDatesRequestObject) (ListDatesResponseObject, error) {
+	var out []FoundDate
+	err := s.db.Write(ctx, authz.From(ctx), func(tx pgx.Tx) error {
+		if err := visible(ctx, tx, r.ProjectId); err != nil {
+			return err
+		}
+		rows, err := tx.Query(ctx, `SELECT `+dateColumns+` FROM agents.dates d WHERE d.project_id=$1 ORDER BY d.no_year, d.day, d.document_name, d.position`, r.ProjectId)
+		if err != nil {
+			return err
+		}
+		out, err = pgx.CollectRows(rows, func(row pgx.CollectableRow) (d FoundDate, err error) {
+			var day time.Time
+			err = row.Scan(dateInto(&d, &day)...)
+			d.Day = day.Format(time.DateOnly)
+			return d, err
+		})
+		return err
+	})
+	return ListDates200JSONResponse{Dates: out}, err
+}
+
+func (s *server) ListFindings(ctx context.Context, r ListFindingsRequestObject) (ListFindingsResponseObject, error) {
+	var out []Finding
+	err := s.db.Write(ctx, authz.From(ctx), func(tx pgx.Tx) error {
+		if err := visible(ctx, tx, r.ProjectId); err != nil {
+			return err
+		}
+		rows, err := tx.Query(ctx, `SELECT f.id, f.kind, f.review, `+dateColumns+` FROM agents.findings f JOIN agents.dates d ON d.id=f.date_id
+			WHERE f.project_id=$1 ORDER BY f.kind, d.no_year, d.day, d.position`, r.ProjectId) // possible deadlines come first
+		if err != nil {
+			return err
+		}
+		out, err = pgx.CollectRows(rows, func(row pgx.CollectableRow) (f Finding, err error) {
+			var day time.Time
+			err = row.Scan(append([]any{&f.Id, &f.Kind, &f.Review}, dateInto(&f.Date, &day)...)...)
+			f.Date.Day = day.Format(time.DateOnly)
+			return f, err
+		})
+		return err
+	})
+	return ListFindings200JSONResponse{Findings: out}, err
+}
+
+func (s *server) review(ctx context.Context, table string, id uuid.UUID, d Review) error {
+	if d != "open" && d != "confirmed" && d != "dismissed" {
+		return errInvalid
+	}
+	who := authz.From(ctx)
+	return s.db.Write(ctx, who, func(tx pgx.Tx) error {
+		var one int
+		return tx.QueryRow(ctx, `UPDATE agents.`+table+` SET review=$2, reviewed_by=$3, reviewed_at=now() WHERE id=$1 RETURNING 1`, id, d, who.UserID()).Scan(&one)
+	})
+}
+
+func (s *server) ReviewDate(ctx context.Context, r ReviewDateRequestObject) (ReviewDateResponseObject, error) {
+	return ReviewDate204Response{}, s.review(ctx, "dates", r.ItemId, r.Body.Review)
+}
+
+func (s *server) ReviewFinding(ctx context.Context, r ReviewFindingRequestObject) (ReviewFindingResponseObject, error) {
+	return ReviewFinding204Response{}, s.review(ctx, "findings", r.ItemId, r.Body.Review)
+}

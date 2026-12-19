@@ -1,0 +1,142 @@
+import { core, type LookIn, type PassageView, type Project, type Question, read, research, type Source, type Thread } from "@legalai/api-client";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { type FormEvent, type KeyboardEvent, useEffect, useRef, useState } from "react";
+import { caseTitle, citation, day, place } from "./format";
+import { Button, Label, Problem, Waiting } from "./ui";
+import { useAnswer } from "./useAnswer";
+
+type Asked = { text: string; confirmed?: boolean; lookIn?: LookIn };
+
+const places: Record<LookIn, string> = { both: "Case files and law", files: "Case files only", law: "Law only" };
+
+/** Asks in a thread, or starts one. A retry after a failure reuses the same id,
+ *  so the question can never be asked twice. */
+export function useAsk(projectId: string, threadId: string | undefined, done: (threadId: string) => void) {
+  const queries = useQueryClient();
+  const attempt = useRef<{ key: string; id: string }>(undefined);
+  return useMutation({
+    mutationFn: ({ text, confirmed = false, lookIn = "both" }: Asked) => {
+      const key = JSON.stringify([projectId, threadId, text, confirmed, lookIn]);
+      if (attempt.current?.key !== key) attempt.current = { key, id: crypto.randomUUID() };
+      return read(research.POST("/v1/projects/{projectId}/questions", { params: { path: { projectId } }, body: { id: attempt.current.id, threadId, text, confirmed, lookIn } }));
+    },
+    onSuccess: async (r) => {
+      attempt.current = undefined;
+      await Promise.all([queries.invalidateQueries({ queryKey: ["thread", r.threadId] }), queries.invalidateQueries({ queryKey: ["threads", projectId] })]);
+      done(r.threadId);
+    },
+  });
+}
+
+export function AskBox({ label, onAsk, busy, error }: { label: string; onAsk: (text: string, lookIn: LookIn) => Promise<unknown>; busy: boolean; error: unknown }) {
+  const [text, setText] = useState("");
+  const [lookIn, setLookIn] = useState<LookIn>("both");
+  const send = async (e?: FormEvent) => {
+    e?.preventDefault();
+    if (!text.trim() || busy) return;
+    try { await onAsk(text.trim(), lookIn); setText(""); } catch { /* shown below; the text is kept */ }
+  };
+  const keys = (e: KeyboardEvent) => { if (e.key === "Enter" && !e.shiftKey && !e.nativeEvent.isComposing) { e.preventDefault(); void send(); } };
+  return (
+    <form onSubmit={send}>
+      {error ? <Problem error={error} /> : null}
+      <div className="rounded-lg border border-line p-3">
+        <textarea aria-label={label} placeholder={label} rows={2} maxLength={2000} value={text} onChange={(e) => setText(e.target.value)} onKeyDown={keys} className="block w-full resize-none bg-transparent outline-none" />
+        <div className="mt-2 flex items-center justify-between"><label className="text-sm text-soft">Look in <select value={lookIn} onChange={(e) => setLookIn(e.target.value as LookIn)} className="rounded border border-line bg-page px-1.5 py-1 text-ink">{(Object.keys(places) as LookIn[]).map((p) => <option key={p} value={p}>{places[p]}</option>)}</select></label><Button type="submit" disabled={busy || !text.trim()}>{busy ? "Sending…" : "Ask"}</Button></div>
+      </div>
+    </form>
+  );
+}
+
+export function QuestionBlock({ question, onSource, onConfirm, onEnd, onStop }: { question: Question; onSource: (s: Source) => void; onConfirm: () => void; onEnd: () => void; onStop: () => void }) {
+  const a = useAnswer(question, onEnd);
+  const n = a.paragraphs.length;
+  return (
+    <article className="mb-8">
+      <h2 className="mb-4 ml-auto w-fit max-w-[85%] whitespace-pre-wrap rounded-lg bg-side px-4 py-3 text-[15px] font-normal">{question.text}</h2>
+      {a.paragraphs.map((p) => (
+        <div key={p.number} className="mb-4">
+          <p className="m-0">{p.text}</p>
+          <ul className="mt-2 flex list-none flex-wrap gap-2 p-0">
+            {p.sources.map((s) => (
+              <li key={s.passageId}>
+                <button type="button" onClick={() => onSource(s)} className="cursor-pointer rounded border border-line bg-page px-2 py-1 text-left text-xs text-ink hover:bg-side">
+                  {s.kind === "file" ? `${s.title}, ${place(s)}` : `${caseTitle(s.title)}, ${citation(s.citations[0] ?? "")}, ${place(s)}`}
+                </button>
+              </li>
+            ))}
+          </ul>
+        </div>
+      ))}
+      <div role="status" className="text-sm text-soft">
+        {a.lost && <p>The connection to this answer was closed. Reload the page to check your access.</p>}
+        {!a.lost && a.status === "running" && <div className="flex items-center gap-3"><span>{n ? "Checking the next point against its source…" : "Reading judgments and checking sources…"}</span><Button quiet onClick={onStop}>Stop</Button></div>}
+        {a.status === "nothing_found" && <p>No answer that we could support with a source. Try naming the Act, the section or the key facts.</p>}
+        {a.status === "refused" && <p>This isn't something legalAI does. It helps with legal research, case files, drafting and contracts.</p>}
+        {a.status === "needs_confirmation" && <div className="flex flex-wrap items-center gap-3"><span>Is this question for your matter?</span><Button quiet onClick={onConfirm}>Yes, it's for my matter</Button></div>}
+        {a.status === "stopped" && <p>Stopped. Anything shown above was already checked.</p>}
+        {a.status === "failed" && <p>The answer couldn't be finished. Anything shown above was already checked. Ask again to retry.</p>}
+        {a.removed > 0 && <p className="mt-1">{a.removed} {a.removed === 1 ? "point" : "points"} removed: no supporting source found.</p>}
+        {a.keywordOnly && <p className="mt-1">Only exact words were searched this time, so some cases may be missing.</p>}
+      </div>
+    </article>
+  );
+}
+
+export function SourcePanel({ projectId, source, onClose }: { projectId: string; source: Source; onClose: () => void }) {
+  const isFile = source.kind === "file";
+  const view = useQuery<PassageView>({ queryKey: ["passage", source.kind, source.passageId], queryFn: () => isFile
+    ? read(research.GET("/v1/projects/{projectId}/file-passages/{passageId}", { params: { path: { projectId, passageId: source.passageId } } }))
+    : read(research.GET("/v1/passages/{passageId}", { params: { path: { passageId: source.passageId } } })), staleTime: Infinity });
+  const heading = useRef<HTMLHeadingElement>(null);
+  const cited = useRef<HTMLElement>(null);
+  useEffect(() => { heading.current?.focus({ preventScroll: true }); }, [source.passageId]);
+  // Show the cited words first. What comes before them is one scroll up.
+  useEffect(() => { if (view.data) cited.current?.scrollIntoView?.({ block: "start" }); }, [view.data, source.passageId]);
+  return (
+    <aside aria-label="Source" onKeyDown={(e) => e.key === "Escape" && onClose()} className="flex w-[380px] shrink-0 flex-col border-l border-line">
+      <div className="border-b border-line p-5 pb-3">
+      <div className="flex items-start justify-between gap-3"><h2 ref={heading} tabIndex={-1} className="m-0 text-base font-semibold outline-none">{isFile ? source.title : caseTitle(source.title)}</h2><Button quiet aria-label="Close source" onClick={onClose}>Close</Button></div>
+      <p className="my-1 text-sm text-soft">{isFile ? "Document in this project. It shows what the document says, not what is proved." : source.citations.map(citation).join(" · ")}</p>
+      {view.data && !isFile && <><p className="my-1 text-sm text-soft">Supreme Court · {view.data.benchSize} {view.data.benchSize === 1 ? "judge" : "judges"} · {day(view.data.decided)}</p><p className="mt-2"><Label look="warn">Later treatment not checked yet</Label></p></>}
+      </div>
+      <div className="flex-1 overflow-y-auto px-5 pb-5">
+      {view.isPending && <Waiting>Opening the source…</Waiting>}
+      {view.error && <Problem error={view.error} retry={() => void view.refetch()} />}
+      {view.data && <>
+        {view.data.passages.map((p) => {
+          const isCited = p.id === source.passageId;
+          return <section key={p.id} ref={isCited ? cited : undefined} className={isCited ? "my-3 scroll-mt-3 border-l-2 border-accent bg-tint px-3 py-2" : "my-3 px-3 text-soft"}><p className="m-0 mb-1 text-xs">{isCited ? "Cited passage · " : ""}{place(p)}</p><p className="m-0 text-sm">{p.text}</p></section>;
+        })}
+      </>}
+      </div>
+    </aside>
+  );
+}
+
+export function ThreadView({ project, threadId }: { project: Project; threadId: string }) {
+  const queries = useQueryClient();
+  const [source, setSource] = useState<Source>();
+  const thread = useQuery<Thread>({ queryKey: ["thread", threadId], queryFn: () => read(research.GET("/v1/threads/{threadId}", { params: { path: { threadId } } })) });
+  const ask = useAsk(project.id, threadId, () => undefined);
+  const refresh = () => void queries.invalidateQueries({ queryKey: ["thread", threadId] });
+  const stop = useMutation({ mutationFn: (questionId: string) => read(research.POST("/v1/questions/{questionId}/stop", { params: { path: { questionId } } })), onSuccess: refresh });
+  useEffect(() => setSource(undefined), [threadId]);
+  const running = thread.data?.questions.some((q) => q.status === "running") ?? false;
+  return (
+    <div className="flex min-h-0 flex-1">
+      <div className="flex min-w-0 flex-1 flex-col">
+        <div className="flex-1 overflow-y-auto px-8 py-6"><div className="mx-auto max-w-[760px]">
+          {thread.isPending && <Waiting>Opening the thread…</Waiting>}
+          {thread.error && <Problem error={thread.error} retry={() => void thread.refetch()} />}
+          {stop.error && <Problem error={stop.error} />}
+          {thread.data?.questions.map((q) => <QuestionBlock key={q.id} question={q} onSource={setSource} onEnd={refresh} onStop={() => stop.mutate(q.id)} onConfirm={() => ask.mutate({ text: q.text, confirmed: true })} />)}
+        </div></div>
+        {thread.data && project.role !== "viewer" && project.status === "active" && <div className="px-8 pb-6"><div className="mx-auto max-w-[760px]"><AskBox label="Reply in this thread" busy={ask.isPending || running} error={ask.error} onAsk={(text, lookIn) => ask.mutateAsync({ text, lookIn })} /></div></div>}
+      </div>
+      {source && <SourcePanel projectId={project.id} source={source} onClose={() => setSource(undefined)} />}
+    </div>
+  );
+}
+
+export const projectQuery = (id: string) => ({ queryKey: ["project", id], queryFn: () => read<Project>(core.GET("/v1/projects/{projectId}", { params: { path: { projectId: id } } })) });

@@ -1,0 +1,61 @@
+#!/usr/bin/env bash
+# Checks the chart on the cluster made by up.sh.
+set -uo pipefail
+cd "$(dirname "$0")/../.."
+export KUBECONFIG=$PWD/data/kind/kubeconfig
+out=data/kind/out; mkdir -p "$out"
+failed=0
+check() { if [ "$2" = "$3" ]; then echo "ok    $1"; else echo "FAIL  $1: got $2, want $3"; failed=1; fi; }
+person() { kubectl -n deps exec person -- "$@"; }
+
+# Says whether one pod can open a connection: reach <namespace> <pod> <host> <port>
+reach() { kubectl -n "$1" exec "$2" -- python -c "
+import socket, sys
+try: socket.create_connection((sys.argv[1], int(sys.argv[2])), 4).close(); print('open')
+except OSError: print('blocked')" "$3" "$4" 2>/dev/null; }
+search=$(kubectl -n legalai get deploy search -o jsonpath='{.spec.template.spec.containers[0].env[?(@.name=="OPENSEARCH_URL")].value}' | sed 's#http://##; s#:.*##')
+
+network() {
+  # Each blocked line has an open twin, so a wrong address cannot pass as a block.
+  check "the file reader reaches its queue" "$(reach legalai deploy/docproc temporal.deps 7233)" open
+  check "the file reader cannot reach the database" "$(reach legalai deploy/docproc postgres.deps 5432)" blocked
+  check "the database is there for others" "$(reach deps person postgres.deps 5432)" open
+  check "the file reader cannot reach search" "$(reach legalai deploy/docproc "$search" 9200)" blocked
+  check "the search index is there for others" "$(reach deps person "$search" 9200)" open
+  check "the file reader cannot reach the identity service" "$(reach legalai deploy/docproc core-grpc 9089)" blocked
+  check "an outsider cannot reach the identity service" "$(reach deps person core-grpc.legalai 9089)" blocked
+  check "an outsider cannot reach the model gateway" "$(reach deps person modelgw.legalai 9086)" blocked
+  check "an outsider cannot go around the API gateway" "$(reach deps person core-http.legalai 8081)" blocked
+  check "the API gateway is open" "$(reach deps person legalai-gateway.envoy-gateway-system 80)" open
+}
+# The newest scripts, every time.
+tar -C infra/local -cf - person.py samples.py test_signin.py test_research.py test_upload.py test_chronology.py | kubectl -n deps exec -i person -- sh -c 'mkdir -p /tmp/flow && tar -C /tmp/flow -xf -'
+flow() { person python "/tmp/flow/test_$1.py" > "$out/$1.txt" 2>&1; echo $? > "$out/$1.code"; }
+
+# These do not disturb each other. The next two do, so they take turns.
+network > "$out/network.txt" & flow signin & flow research & wait
+cat "$out/network.txt"; grep -q FAIL "$out/network.txt" && failed=1
+flow upload
+flow chronology
+for t in signin research upload chronology; do
+  check "product flow: $t, $(grep -c '^ok' "$out/$t.txt") checks" "$(cat "$out/$t.code")" 0
+  grep -E '^FAIL|Error|gave up' "$out/$t.txt" | head -5
+done
+
+busy=0
+for p in $(kubectl -n legalai get pods -l app=modelgw -o name); do [ "$(kubectl -n legalai logs "$p" | grep -c '"model call"')" -gt 0 ] && busy=$((busy + 1)); done
+check "both copies of the model gateway got work" "$busy" 2
+
+kubectl -n deps exec -i person -- sh -c 'cat > /tmp/test_update.py' < infra/kind/test_update.py
+kubectl -n deps exec person -- sh -c 'PYTHONPATH=/tmp/flow python /tmp/test_update.py' > "$out/update.txt" 2>&1 & user=$!
+until grep -qE "started|Error" "$out/update.txt" 2>/dev/null; do sleep 0.2; done
+kubectl -n legalai rollout restart deployment >/dev/null
+kubectl -n legalai wait --for=condition=Available deployment --all --timeout=180s >/dev/null
+for d in $(kubectl -n legalai get deploy -o name); do kubectl -n legalai rollout status "$d" --timeout=180s >/dev/null || failed=1; done
+kubectl -n deps exec person -- touch /tmp/update-finished
+wait $user; code=$?
+check "every service replaced while in use: $(tail -1 "$out/update.txt")" "$code" 0
+
+crashes=$(kubectl -n legalai get pods -o jsonpath='{range .items[*]}{.status.containerStatuses[0].restartCount}{"\n"}{end}' | paste -sd+ - | bc)
+check "no service crashed by itself" "$crashes" 0
+exit $failed

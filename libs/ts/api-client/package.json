@@ -1,0 +1,16 @@
+{
+  "name": "@legalai/api-client",
+  "private": true,
+  "type": "module",
+  "exports": "./src/index.ts",
+  "scripts": {
+    "generate": "openapi-typescript ../../../contracts/openapi/core.yaml -o src/core.gen.ts && openapi-typescript ../../../contracts/openapi/research.yaml -o src/research.gen.ts && openapi-typescript ../../../contracts/openapi/agents.yaml -o src/agents.gen.ts"
+  },
+  "dependencies": {
+    "openapi-fetch": "^0.17.0"
+  },
+  "devDependencies": {
+    "openapi-typescript": "^7.13.0",
+    "typescript": "^5.9.3"
+  }
+}

@@ -1,0 +1,51 @@
+syntax = "proto3";
+package legalai.core.v1;
+option go_package = "legalai.local/legalai/contracts/gen/go/corev1;corev1";
+
+// For background jobs. A job knows only a document's ID. It asks for the right
+// to continue at every step, so losing access stops the work.
+service DocumentJobService {
+  rpc OpenJob(OpenJobRequest) returns (OpenJobResponse);
+  rpc ReportProgress(ReportProgressRequest) returns (ReportProgressResponse);
+}
+message OpenJobRequest { string document_id = 1; }
+message OpenJobResponse {
+  string scope = 1; // a signed identity that lasts one minute
+  string firm_id = 2;
+  string project_id = 3;
+  string name = 4;
+  int64 bytes = 5;
+}
+message ReportProgressRequest {
+  string document_id = 1;
+  string status = 2;
+  string problem = 3; // shown to the lawyer
+  int32 pages = 4;
+  repeated string warnings = 5;
+}
+message ReportProgressResponse {}
+
+// For the agents service. WorkService hands out the identity of the person who
+// started a task, and only for that task.
+service WorkService {
+  rpc OpenWork(OpenWorkRequest) returns (OpenWorkResponse);
+  rpc EndWork(EndWorkRequest) returns (EndWorkResponse);
+}
+message OpenWorkRequest { string work_id = 1; }
+message OpenWorkResponse {
+  string scope = 1; // a signed identity that lasts one minute
+  string project_id = 2;
+}
+message EndWorkRequest { string work_id = 1; }
+message EndWorkResponse {}
+
+// Every call here carries a signed identity.
+service ProjectService {
+  rpc StartWork(StartWorkRequest) returns (StartWorkResponse);
+  rpc ListReadyDocuments(ListReadyDocumentsRequest) returns (ListReadyDocumentsResponse);
+}
+message StartWorkRequest { string work_id = 1; string project_id = 2; }
+message StartWorkResponse {}
+message ListReadyDocumentsRequest { string project_id = 1; }
+message ListReadyDocumentsResponse { repeated ReadyDocument documents = 1; }
+message ReadyDocument { string id = 1; string name = 2; int32 pages = 3; }

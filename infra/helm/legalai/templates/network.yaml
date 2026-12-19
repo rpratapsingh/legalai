@@ -1,0 +1,62 @@
+# Nothing may talk to anything unless it is listed in values.yaml.
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata: { name: deny-all }
+spec: { podSelector: { matchLabels: { part-of: legalai } }, policyTypes: [Ingress, Egress] }
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata: { name: names }
+spec:
+  podSelector: { matchLabels: { part-of: legalai } }
+  policyTypes: [Egress]
+  egress:
+    - to: [{ namespaceSelector: { matchLabels: { kubernetes.io/metadata.name: kube-system } }, podSelector: { matchLabels: { k8s-app: kube-dns } } }]
+      ports: [{ protocol: UDP, port: 53 }, { protocol: TCP, port: 53 }]
+---
+# Changing tables needs the database and nothing else.
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata: { name: migrate }
+spec:
+  podSelector: { matchLabels: { app: migrate } }
+  policyTypes: [Egress]
+  egress:
+    {{- include "legalai.outside" .Values.outside.postgres | nindent 4 }}
+{{- range $name, $s := .Values.services }}
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata: { name: {{ $name }} }
+spec:
+  podSelector: { matchLabels: { app: {{ $name }} } }
+  policyTypes: [Ingress, Egress]
+  ingress:
+    {{- range $port, $callers := $s.callers }}
+    - ports: [{ port: {{ $port }} }]
+      from:
+        {{- range $callers }}
+        {{- if eq . "gateway" }}
+        - { namespaceSelector: { matchLabels: { kubernetes.io/metadata.name: envoy-gateway-system } } }
+        {{- else }}
+        - { podSelector: { matchLabels: { app: {{ . }} } } }
+        {{- end }}
+        {{- end }}
+    {{- end }}
+  egress:
+    {{- range $s.reaches }}
+    {{- $there := index $.Values.services . }}
+    {{- $out := index $.Values.outside . }}
+    {{- if $there }}
+    {{- /* Both sides must agree, or the call is blocked and nothing says why. */}}
+    {{- $welcome := false }}
+    {{- range $there.callers }}{{- if has $name . }}{{- $welcome = true }}{{- end }}{{- end }}
+    {{- if not $welcome }}{{- fail (printf "%s reaches %s, but %s does not list it under callers" $name . .) }}{{- end }}
+    - to: [{ podSelector: { matchLabels: { app: {{ . }} } } }]
+    {{- else if $out }}
+    {{- include "legalai.outside" $out | nindent 4 }}
+    {{- else }}
+    {{- fail (printf "%s reaches %q, which is neither a service nor listed under outside" $name .) }}
+    {{- end }}
+    {{- end }}
+{{- end }}

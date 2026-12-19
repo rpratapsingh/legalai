@@ -1,0 +1,103 @@
+import type { Question } from "@legalai/api-client";
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { act, cleanup, render, renderHook, screen, waitFor } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
+import { afterEach, beforeEach, expect, test, vi } from "vitest";
+import { AskBox, QuestionBlock, useAsk } from "./thread";
+
+class Stream extends EventTarget {
+  static CLOSED = 2;
+  static all: Stream[] = [];
+  readyState = 1;
+  onerror?: () => void;
+  constructor(readonly url: string) { super(); Stream.all.push(this); }
+  close() { this.readyState = Stream.CLOSED; }
+  send(event: string, data: unknown) { act(() => void this.dispatchEvent(new MessageEvent(event, { data: JSON.stringify(data) }))); }
+}
+beforeEach(() => { Stream.all = []; vi.stubGlobal("EventSource", Stream); });
+afterEach(() => { cleanup(); vi.unstubAllGlobals(); });
+
+const source = { kind: "law" as const, passageId: "p1", title: "A versus B", citations: ["INSC:2022:1212"], decided: "2022-11-18", paragraph: 22, page: 118 };
+const para = (number: number, text: string) => ({ number, text, sources: [source] });
+const question = (over: Partial<Question> = {}): Question => ({ id: "q1", text: "What is the law?", status: "running", removed: 0, keywordOnly: false, paragraphs: [], ...over });
+const show = (q: Question, over = {}) => render(<QuestionBlock question={q} onSource={vi.fn()} onConfirm={vi.fn()} onEnd={vi.fn()} onStop={vi.fn()} {...over} />);
+
+test("paragraphs appear as they arrive, once each and in order", () => {
+  const onEnd = vi.fn();
+  show(question(), { onEnd });
+  const s = Stream.all[0]!;
+  s.send("paragraph", para(2, "Second."));
+  s.send("paragraph", para(1, "First."));
+  s.send("paragraph", para(1, "First."));
+  expect(screen.getAllByText(/^(First|Second)\.$/).map((e) => e.textContent)).toEqual(["First.", "Second."]);
+  s.send("end", { status: "answered", removed: 2, keywordOnly: false });
+  expect(screen.getByText(/2 points removed/)).toBeTruthy();
+  expect(screen.queryByText("Stop")).toBeNull();
+  expect(s.readyState).toBe(Stream.CLOSED);
+  expect(onEnd).toHaveBeenCalledOnce();
+});
+
+test("a source opens from its citation", async () => {
+  const onSource = vi.fn();
+  show(question({ status: "answered", paragraphs: [para(1, "First.")] }), { onSource });
+  await userEvent.click(screen.getByRole("button", { name: "A v. B, 2022 INSC 1212, para 22" }));
+  expect(onSource).toHaveBeenCalledWith(source);
+  expect(Stream.all).toHaveLength(0);
+});
+
+test("a case file is named as a file, never as a judgment", () => {
+  show(question({ status: "answered", paragraphs: [{ number: 1, text: "Sixty days.", sources: [{ ...source, kind: "file", title: "Supply AGREEMENT.pdf", citations: [], paragraph: 0, page: 3 }] }] }));
+  expect(screen.getByRole("button", { name: "Supply AGREEMENT.pdf, page 3" })).toBeTruthy();
+});
+
+test("the question says where to look", async () => {
+  const onAsk = vi.fn(async () => undefined);
+  render(<AskBox label="Ask" busy={false} error={null} onAsk={onAsk} />);
+  await userEvent.selectOptions(screen.getByLabelText("Look in"), "files");
+  await userEvent.type(screen.getByLabelText("Ask"), "Notice period?{enter}");
+  expect(onAsk).toHaveBeenCalledWith("Notice period?", "files");
+});
+
+test("text from a document is shown as text, never run as a page", () => {
+  const { container } = show(question({ status: "answered", paragraphs: [para(1, '<img src="https://evil.example/leak">')] }));
+  expect(container.querySelector("img")).toBeNull();
+  expect(screen.getByText(/evil\.example/)).toBeTruthy();
+});
+
+test.each([["refused", /isn't something legalAI does/], ["nothing_found", /could support with a source/], ["failed", /couldn't be finished/], ["stopped", /Stopped/]] as const)("%s is explained", (status, text) => {
+  show(question({ status }));
+  expect(screen.getByText(text)).toBeTruthy();
+});
+
+test("losing access is explained and leaves nothing spinning", () => {
+  show(question());
+  const s = Stream.all[0]!;
+  s.readyState = Stream.CLOSED;
+  act(() => s.onerror?.());
+  expect(screen.getByText(/connection to this answer was closed/)).toBeTruthy();
+  expect(screen.queryByText("Stop")).toBeNull();
+});
+
+test("a failed question keeps its text", async () => {
+  render(<AskBox label="Ask" busy={false} error={null} onAsk={() => Promise.reject(new Error("offline"))} />);
+  await userEvent.type(screen.getByLabelText("Ask"), "My long question{enter}");
+  expect((screen.getByLabelText("Ask") as HTMLTextAreaElement).value).toBe("My long question");
+});
+
+test("trying again after a failure reuses the same question id", async () => {
+  const ids: string[] = [];
+  let fail = true;
+  vi.stubGlobal("fetch", vi.fn(async (r: Request) => {
+    ids.push((await r.json()).id);
+    const body = fail ? "{}" : JSON.stringify({ questionId: ids.at(-1), threadId: "t1" });
+    return new Response(body, { status: fail ? 500 : 202, headers: { "Content-Type": "application/json" } });
+  }));
+  const { result } = renderHook(() => useAsk("p", "t1", vi.fn()), { wrapper: ({ children }) => <QueryClientProvider client={new QueryClient()}>{children}</QueryClientProvider> });
+  await act(() => result.current.mutateAsync({ text: "same" }).catch(() => undefined));
+  fail = false;
+  await act(() => result.current.mutateAsync({ text: "same" }));
+  await act(() => result.current.mutateAsync({ text: "same" }));
+  await waitFor(() => expect(ids).toHaveLength(3));
+  expect(ids[0]).toBe(ids[1]);
+  expect(ids[2]).not.toBe(ids[1]);
+});

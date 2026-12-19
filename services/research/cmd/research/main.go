@@ -1,0 +1,106 @@
+// Command research answers questions inside projects.
+// `research migrate` updates its tables; run it after `core migrate`.
+package main
+
+import (
+	"context"
+	"crypto/ed25519"
+	"database/sql"
+	"encoding/base64"
+	"errors"
+	"log/slog"
+	"net/http"
+	"os"
+	"os/signal"
+	"strconv"
+	"syscall"
+	"time"
+
+	_ "github.com/jackc/pgx/v5/stdlib"
+	"github.com/pressly/goose/v3"
+
+	cpb "legalai.local/legalai/contracts/gen/go/corpusv1"
+	mpb "legalai.local/legalai/contracts/gen/go/modelgwv1"
+	spb "legalai.local/legalai/contracts/gen/go/searchv1"
+	"legalai.local/legalai/libs/go/health"
+	"legalai.local/legalai/libs/go/rpc"
+	"legalai.local/legalai/libs/go/tenantdb"
+	"legalai.local/legalai/services/research/internal/answer"
+	"legalai.local/legalai/services/research/internal/api"
+	"legalai.local/legalai/services/research/internal/threads"
+	"legalai.local/legalai/services/research/migrations"
+)
+
+func main() {
+	slog.SetDefault(slog.New(slog.NewJSONHandler(os.Stdout, nil)).With("service", "research"))
+	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
+	defer stop()
+	run := serve
+	if len(os.Args) > 1 && os.Args[1] == "migrate" {
+		run = migrate
+	}
+	if err := run(ctx); err != nil {
+		slog.Error("stopped", "error", err.Error())
+		os.Exit(1)
+	}
+}
+
+func migrate(ctx context.Context) error {
+	db, err := sql.Open("pgx", os.Getenv("DB_MIGRATE_URL"))
+	if err != nil {
+		return err
+	}
+	defer db.Close()
+	p, err := goose.NewProvider(goose.DialectPostgres, db, migrations.FS, goose.WithTableName("research.migrations"))
+	if err != nil {
+		return err
+	}
+	_, err = p.Up(ctx)
+	return err
+}
+
+func serve(ctx context.Context) error {
+	key, err := base64.StdEncoding.DecodeString(os.Getenv("SCOPE_PUBLIC_KEY"))
+	if err != nil || len(key) != ed25519.PublicKeySize {
+		return errors.New("SCOPE_PUBLIC_KEY is missing; get it from `core public-key`")
+	}
+	db, err := tenantdb.Open(ctx, os.Getenv("RESEARCH_DB_WRITE_URL"), os.Getenv("RESEARCH_DB_READ_URL"))
+	if err != nil {
+		return err
+	}
+	defer db.Close()
+	law, err := rpc.Dial(os.Getenv("CORPUS_ADDR"))
+	if err != nil {
+		return err
+	}
+	defer law.Close()
+	models, err := rpc.Dial(os.Getenv("MODELGW_ADDR"))
+	if err != nil {
+		return err
+	}
+	defer models.Close()
+	search, err := rpc.Dial(os.Getenv("SEARCH_ADDR"))
+	if err != nil {
+		return err
+	}
+	defer search.Close()
+	files := spb.NewSearchServiceClient(search)
+	sources, _ := strconv.Atoi(os.Getenv("ANSWER_SOURCES"))
+	library := cpb.NewCorpusServiceClient(law)
+	t := threads.New(db, &answer.Engine{Law: library, Files: files, Models: mpb.NewModelGatewayServiceClient(models), Sources: sources})
+	s := &http.Server{Addr: os.Getenv("RESEARCH_ADDR"), Handler: api.New(t, library, files, key), ReadHeaderTimeout: 5 * time.Second, ReadTimeout: 15 * time.Second, WriteTimeout: 30 * time.Second, IdleTimeout: 2 * time.Minute}
+	errs := make(chan error, 1)
+	go func() { errs <- s.ListenAndServe() }()
+	health.Ready(ctx)
+	slog.Info("ready")
+	select {
+	case err = <-errs:
+	case <-ctx.Done():
+		err = nil
+	}
+	bye, cancel := context.WithTimeout(context.Background(), 60*time.Second)
+	defer cancel()
+	_ = s.Shutdown(bye)
+	t.Close(bye)
+	return err
+}

@@ -1,0 +1,71 @@
+name: ci
+on:
+  pull_request:
+  push: { branches: [main] }
+permissions: { contents: read }
+concurrency: { group: "ci-${{ github.ref }}", cancel-in-progress: "${{ github.event_name == 'pull_request' }}" }
+
+jobs:
+  go:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-go@v7
+        with: { go-version-file: go.mod }
+      # The same Postgres and roles as local development, so access rules are tested for real.
+      - run: docker compose -f infra/local/compose.yaml up -d --wait postgres opensearch
+      - run: go vet ./...
+      - run: test -z "$(gofmt -l services libs recipes)"
+      - name: Generated code matches the contracts
+        run: go generate ./... && git diff --exit-code
+      - run: go test -race -count=1 ./...
+
+  infra:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+      # The rules of a cell, tested against a simulated AWS. No account is used.
+      - run: |
+          tf() { docker run --rm -v "$PWD/infra/terraform:/work" -w "/work/$1" hashicorp/terraform:1.17.3 "${@:2}"; }
+          tf . fmt -recursive -check
+          tf cells/example init -backend=false -input=false && tf cells/example validate
+          tf modules/cell init -backend=false -input=false && tf modules/cell test
+      - run: helm lint infra/helm/legalai --set secretName=legalai && helm template legalai infra/helm/legalai --set secretName=legalai >/dev/null
+
+  # Builds every image, installs the chart on a real cluster and uses the product.
+  cluster:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v7
+      - run: docker compose -f infra/local/compose.yaml up -d --wait opensearch
+      - run: make images
+      - run: infra/kind/up.sh
+      - run: infra/kind/test.sh
+
+  docproc:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    defaults: { run: { working-directory: services/docproc } }
+    steps:
+      - uses: actions/checkout@v7
+      - uses: astral-sh/setup-uv@v10.4.2
+      - run: uv sync --locked
+      - run: uv run pytest -q
+
+  web:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+      - uses: pnpm/action-setup@v6.1.1
+      - uses: actions/setup-node@v7.2.0
+        with: { node-version: 24, cache: pnpm }
+      - run: pnpm install --frozen-lockfile
+      - name: Generated types match the contracts
+        run: pnpm run generate && git diff --exit-code
+      - run: pnpm run check
+      - run: pnpm run test
+      - run: pnpm run build

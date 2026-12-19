@@ -1,0 +1,4 @@
+version: v2
+plugins:
+  - { local: [go, tool, protoc-gen-go], out: gen/go, opt: "module=legalai.local/legalai/contracts/gen/go" }
+  - { local: [go, tool, protoc-gen-go-grpc], out: gen/go, opt: "module=legalai.local/legalai/contracts/gen/go" }

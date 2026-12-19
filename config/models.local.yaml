@@ -1,0 +1,18 @@
+# Code names the job; this file names the model. Local quality is not a measure of the product.
+profile: local
+defaults: { provider: ollama, timeout_seconds: 120, max_parallel: 2 }
+routes:
+  legal_reasoning: { model: "qwen3:1.7b", max_output_tokens: 1024 }
+  research_answer: { model: "qwen3:1.7b", max_output_tokens: 1024 }
+  drafting:        { model: "qwen3:1.7b", max_output_tokens: 2048 }
+  agent_lead:      { model: "qwen3:1.7b", max_output_tokens: 1024, needs: [tools] }
+  claim_support:   { model: "qwen3:1.7b", max_output_tokens: 64, needs: [json] }
+  # The smaller model is the better filter: the larger one let twice as many
+  # unrelated requests through and refused a question about a murder case.
+  scope_check:     { model: "qwen3:0.6b", max_output_tokens: 64, needs: [json] }
+  query_rewrite:   { model: "qwen3:1.7b", max_output_tokens: 128, needs: [json] }
+  date_sorting:    { model: "qwen3:1.7b", max_output_tokens: 512, needs: [json] }
+  embedding:       { model: "qwen3-embedding:0.6b", dimensions: 1024 }
+  rerank:          { provider: none }
+  ocr:             { provider: docproc, model: rapidocr }
+  vision_ocr:      { provider: none }

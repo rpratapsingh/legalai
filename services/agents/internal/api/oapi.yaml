@@ -1,0 +1,3 @@
+package: api
+output: gen.go
+generate: { models: true, chi-server: true, strict-server: true }

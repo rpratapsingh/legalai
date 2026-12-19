@@ -1,0 +1,147 @@
+// Command agents runs long tasks. `agents api` and `agents work` run one half
+// each, so they can scale apart; `agents` runs both.
+// `agents migrate` updates its tables; run it after `core migrate`.
+package main
+
+import (
+	"context"
+	"crypto/ed25519"
+	"database/sql"
+	"encoding/base64"
+	"errors"
+	"log/slog"
+	"net/http"
+	"os"
+	"os/signal"
+	"syscall"
+	"time"
+
+	"github.com/google/uuid"
+	_ "github.com/jackc/pgx/v5/stdlib"
+	"github.com/pressly/goose/v3"
+	enums "go.temporal.io/api/enums/v1"
+	"go.temporal.io/sdk/client"
+	"go.temporal.io/sdk/worker"
+	"go.temporal.io/sdk/workflow"
+	"google.golang.org/grpc"
+
+	corepb "legalai.local/legalai/contracts/gen/go/corev1"
+	mpb "legalai.local/legalai/contracts/gen/go/modelgwv1"
+	spb "legalai.local/legalai/contracts/gen/go/searchv1"
+	"legalai.local/legalai/libs/go/health"
+	"legalai.local/legalai/libs/go/rpc"
+	"legalai.local/legalai/libs/go/tenantdb"
+	"legalai.local/legalai/recipes"
+	"legalai.local/legalai/services/agents/internal/api"
+	"legalai.local/legalai/services/agents/internal/runs"
+	"legalai.local/legalai/services/agents/migrations"
+)
+
+func main() {
+	slog.SetDefault(slog.New(slog.NewJSONHandler(os.Stdout, nil)).With("service", "agents"))
+	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
+	defer stop()
+	what := "both"
+	if len(os.Args) > 1 {
+		what = os.Args[1]
+	}
+	var err error
+	switch what {
+	case "migrate":
+		err = migrate(ctx)
+	case "both", "api", "work":
+		err = serve(ctx, what != "work", what != "api")
+	default:
+		err = errors.New("choose api, work or migrate")
+	}
+	if err != nil {
+		slog.Error("stopped", "error", err.Error())
+		os.Exit(1)
+	}
+}
+
+func migrate(ctx context.Context) error {
+	db, err := sql.Open("pgx", os.Getenv("DB_MIGRATE_URL"))
+	if err != nil {
+		return err
+	}
+	defer db.Close()
+	p, err := goose.NewProvider(goose.DialectPostgres, db, migrations.FS, goose.WithTableName("agents.migrations"))
+	if err != nil {
+		return err
+	}
+	_, err = p.Up(ctx)
+	return err
+}
+
+type starter struct{ client.Client }
+
+func (s starter) Start(ctx context.Context, run uuid.UUID) error {
+	_, err := s.ExecuteWorkflow(ctx, client.StartWorkflowOptions{ID: "run-" + run.String(), TaskQueue: runs.Queue,
+		WorkflowIDReusePolicy: enums.WORKFLOW_ID_REUSE_POLICY_REJECT_DUPLICATE, WorkflowIDConflictPolicy: enums.WORKFLOW_ID_CONFLICT_POLICY_USE_EXISTING}, runs.WorkflowName, run.String())
+	return err
+}
+
+func (s starter) Decide(ctx context.Context, run uuid.UUID, choice string) error {
+	return s.SignalWorkflow(ctx, "run-"+run.String(), "", runs.Decide, choice)
+}
+
+func serve(ctx context.Context, web, work bool) error {
+	key, err := base64.StdEncoding.DecodeString(os.Getenv("SCOPE_PUBLIC_KEY"))
+	if err != nil || len(key) != ed25519.PublicKeySize {
+		return errors.New("SCOPE_PUBLIC_KEY is missing; get it from `core public-key`")
+	}
+	known, err := recipes.Load()
+	if err != nil {
+		return err
+	}
+	db, err := tenantdb.Open(ctx, os.Getenv("AGENTS_DB_WRITE_URL"), os.Getenv("AGENTS_DB_READ_URL"))
+	if err != nil {
+		return err
+	}
+	defer db.Close()
+	links := map[string]*grpc.ClientConn{}
+	for _, name := range []string{"CORE_GRPC_ADDR", "SEARCH_ADDR", "MODELGW_ADDR"} {
+		c, err := rpc.Dial(os.Getenv(name), grpc.WithDefaultCallOptions(grpc.MaxCallRecvMsgSize(16<<20)))
+		if err != nil {
+			return err
+		}
+		defer c.Close()
+		links[name] = c
+	}
+	core := corepb.NewProjectServiceClient(links["CORE_GRPC_ADDR"])
+	t, err := client.Dial(client.Options{HostPort: os.Getenv("TEMPORAL_ADDR"), Logger: slog.Default()})
+	if err != nil {
+		return err
+	}
+	defer t.Close()
+	if work {
+		w := worker.New(t, runs.Queue, worker.Options{MaxConcurrentActivityExecutionSize: 8, WorkerStopTimeout: 20 * time.Second})
+		w.RegisterWorkflowWithOptions(runs.RunRecipe, workflow.RegisterOptions{Name: runs.WorkflowName})
+		w.RegisterWorkflowWithOptions(runs.RunPart, workflow.RegisterOptions{Name: runs.PartName})
+		w.RegisterActivity(&runs.Activities{DB: db, Work: corepb.NewWorkServiceClient(links["CORE_GRPC_ADDR"]), Projects: core, Files: spb.NewSearchServiceClient(links["SEARCH_ADDR"]),
+			Models: mpb.NewModelGatewayServiceClient(links["MODELGW_ADDR"]), Recipes: known, Public: key})
+		if err := w.Start(); err != nil {
+			return err
+		}
+		defer w.Stop()
+	}
+	errs := make(chan error, 1)
+	if web {
+		s := &http.Server{Addr: os.Getenv("AGENTS_ADDR"), Handler: api.New(db, core, starter{t}, known, key), ReadHeaderTimeout: 5 * time.Second, ReadTimeout: 15 * time.Second, WriteTimeout: 30 * time.Second, IdleTimeout: 2 * time.Minute}
+		go func() { errs <- s.ListenAndServe() }()
+		defer func() {
+			bye, cancel := context.WithTimeout(context.Background(), 20*time.Second)
+			defer cancel()
+			_ = s.Shutdown(bye)
+		}()
+	}
+	health.Ready(ctx)
+	slog.Info("ready", "recipes", len(known))
+	select {
+	case err = <-errs:
+		return err
+	case <-ctx.Done():
+		return nil
+	}
+}

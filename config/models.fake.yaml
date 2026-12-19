@@ -1,0 +1,16 @@
+# Fixed answers for tests. Free, instant and always the same.
+profile: fake
+defaults: { provider: fake, timeout_seconds: 5 }
+routes:
+  legal_reasoning: { model: fake }
+  research_answer: { model: fake }
+  drafting:        { model: fake }
+  agent_lead:      { model: fake, needs: [tools] }
+  claim_support:   { model: fake, needs: [json] }
+  scope_check:     { model: fake, needs: [json] }
+  query_rewrite:   { model: fake, needs: [json] }
+  date_sorting:    { model: fake, needs: [json] }
+  embedding:       { model: fake, dimensions: 1024 }
+  rerank:          { provider: none }
+  ocr:             { provider: docproc, model: rapidocr }
+  vision_ocr:      { provider: none }

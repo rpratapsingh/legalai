@@ -1,0 +1,66 @@
+openapi: 3.0.3
+info: { title: legalAI core, version: 0.1.0, description: "Clients, projects and who may see them. A hidden item always answers 404." }
+paths:
+  /v1/me:
+    get: { operationId: getMe, responses: { "200": { description: ok, content: { application/json: { schema: { $ref: "#/components/schemas/Me" } } } } } }
+  /v1/clients:
+    get: { operationId: listClients, responses: { "200": { description: ok, content: { application/json: { schema: { $ref: "#/components/schemas/ClientList" } } } } } }
+    post:
+      operationId: createClient
+      requestBody: { required: true, content: { application/json: { schema: { $ref: "#/components/schemas/NewClient" } } } }
+      responses: { "201": { description: created, content: { application/json: { schema: { $ref: "#/components/schemas/Client" } } } } }
+  /v1/projects:
+    get: { operationId: listProjects, responses: { "200": { description: ok, content: { application/json: { schema: { $ref: "#/components/schemas/ProjectList" } } } } } }
+    post:
+      operationId: createProject
+      requestBody: { required: true, content: { application/json: { schema: { $ref: "#/components/schemas/NewProject" } } } }
+      responses: { "201": { description: created, content: { application/json: { schema: { $ref: "#/components/schemas/CreatedProject" } } } } }
+  /v1/projects/{projectId}:
+    parameters: [{ $ref: "#/components/parameters/ProjectId" }]
+    get: { operationId: getProject, responses: { "200": { description: ok, content: { application/json: { schema: { $ref: "#/components/schemas/Project" } } } } } }
+  /v1/projects/{projectId}/members/{userId}:
+    parameters: [{ $ref: "#/components/parameters/ProjectId" }, { name: userId, in: path, required: true, schema: { type: string, format: uuid } }]
+    put:
+      operationId: setMember
+      requestBody: { required: true, content: { application/json: { schema: { type: object, required: [role], properties: { role: { $ref: "#/components/schemas/Role" } } } } } }
+      responses: { "204": { description: saved } }
+    delete: { operationId: removeMember, responses: { "204": { description: removed } } }
+  /v1/projects/{projectId}/documents:
+    parameters: [{ $ref: "#/components/parameters/ProjectId" }]
+    get: { operationId: listDocuments, responses: { "200": { description: ok, content: { application/json: { schema: { $ref: "#/components/schemas/DocumentList" } } } } } }
+    post:
+      operationId: createDocument
+      description: "Step 1 of an upload. Send the file with PUT to uploadUrl, then call uploaded."
+      requestBody: { required: true, content: { application/json: { schema: { $ref: "#/components/schemas/NewDocument" } } } }
+      responses: { "201": { description: created, content: { application/json: { schema: { $ref: "#/components/schemas/Upload" } } } } }
+  /v1/projects/{projectId}/documents/{documentId}/uploaded:
+    parameters: [{ $ref: "#/components/parameters/ProjectId" }, { name: documentId, in: path, required: true, schema: { type: string, format: uuid } }]
+    post: { operationId: documentUploaded, description: Step 2. Starts reading the file. Calling it again changes nothing., responses: { "202": { description: started } } }
+components:
+  parameters:
+    ProjectId: { name: projectId, in: path, required: true, schema: { type: string, format: uuid } }
+  schemas:
+    Role: { type: string, enum: [owner, editor, viewer] }
+    Kind: { type: string, enum: [litigation, due_diligence, contract, advisory] }
+    Me: { type: object, required: [id, email, isAdmin, firm], properties: { id: { type: string, format: uuid }, email: { type: string }, isAdmin: { type: boolean }, firm: { type: string } } }
+    NewClient: { type: object, required: [name], properties: { name: { type: string, minLength: 1, maxLength: 200 } } }
+    Client: { type: object, required: [id, name, projectCount], properties: { id: { type: string, format: uuid }, name: { type: string }, projectCount: { type: integer, description: Only projects this person can open. } } }
+    ClientList: { type: object, required: [clients], properties: { clients: { type: array, items: { $ref: "#/components/schemas/Client" } } } }
+    NewProject:
+      type: object
+      required: [clientId, name, kind]
+      properties: { clientId: { type: string, format: uuid }, name: { type: string, minLength: 1, maxLength: 200 }, kind: { $ref: "#/components/schemas/Kind" }, opposingParty: { type: string, maxLength: 200 }, court: { type: string, maxLength: 200 }, caseNumber: { type: string, maxLength: 100 } }
+    CreatedProject: { type: object, required: [id, possibleConflict], properties: { id: { type: string, format: uuid }, possibleConflict: { type: boolean, description: The opposing party may already be a client. Never says which one. } } }
+    Project:
+      type: object
+      required: [id, clientId, clientName, name, kind, status, role, opposingParty, court, caseNumber]
+      properties: { id: { type: string, format: uuid }, clientId: { type: string, format: uuid }, clientName: { type: string }, name: { type: string }, kind: { $ref: "#/components/schemas/Kind" }, status: { type: string }, role: { $ref: "#/components/schemas/Role" }, opposingParty: { type: string }, court: { type: string }, caseNumber: { type: string } }
+    NewDocument: { type: object, required: [name, bytes], properties: { name: { type: string, minLength: 1, maxLength: 255 }, bytes: { type: integer, format: int64, minimum: 1 } } }
+    Upload: { type: object, required: [id, uploadUrl], properties: { id: { type: string, format: uuid }, uploadUrl: { type: string } } }
+    DocumentStatus: { type: string, enum: [uploading, checking, reading, indexing, ready, failed] }
+    Document:
+      type: object
+      required: [id, name, bytes, status, problem, pages, warnings, createdAt]
+      properties: { id: { type: string, format: uuid }, name: { type: string }, bytes: { type: integer, format: int64 }, status: { $ref: "#/components/schemas/DocumentStatus" }, problem: { type: string }, pages: { type: integer }, warnings: { type: array, items: { type: string } }, createdAt: { type: string, format: date-time } }
+    DocumentList: { type: object, required: [documents], properties: { documents: { type: array, items: { $ref: "#/components/schemas/Document" } } } }
+    ProjectList: { type: object, required: [projects], properties: { projects: { type: array, items: { $ref: "#/components/schemas/Project" } } } }

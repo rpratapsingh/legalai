@@ -1,0 +1,105 @@
+"""Takes reading jobs from Temporal. It knows where a file is, and nothing about
+whose it is. It can reach only Temporal and file storage."""
+import asyncio
+import json
+import os
+import signal
+import sys
+import tempfile
+from dataclasses import dataclass
+from pathlib import Path
+
+import boto3
+from botocore.config import Config
+from temporalio import activity
+from temporalio.client import Client
+from temporalio.exceptions import ApplicationError
+from temporalio.worker import Worker
+
+from docproc import one
+
+QUEUE = "docproc"
+
+
+@dataclass
+class Extracted:
+    pages: int
+
+
+def storage():
+    keys = {}
+    if os.environ.get("S3_ACCESS_KEY"):
+        keys = {"aws_access_key_id": os.environ["S3_ACCESS_KEY"], "aws_secret_access_key": os.environ["S3_SECRET_KEY"]}
+    path_style = Config(s3={"addressing_style": "path"}) if os.environ.get("S3_ENDPOINT") else None
+    return boto3.client("s3", endpoint_url=os.environ.get("S3_ENDPOINT") or None, region_name=os.environ["S3_REGION"], config=path_style, **keys)
+
+
+class Reader:
+    def __init__(self) -> None:
+        self.s3 = storage()
+        self.bucket = os.environ["S3_DOCUMENTS_BUCKET"]
+
+    @activity.defn(name="ExtractText")
+    async def extract(self, prefix: str) -> Extracted:
+        with tempfile.TemporaryDirectory(prefix="docproc-") as folder:
+            source, target = Path(folder, "in"), Path(folder, "out.json")
+            await asyncio.to_thread(self.s3.download_file, self.bucket, prefix + "original", str(source))
+            child = await asyncio.create_subprocess_exec(
+                sys.executable, "-m", "docproc.one", str(source), str(target),
+                # No storage keys or settings reach the process that opens the file.
+                env={k: v for k, v in os.environ.items() if k in ("PATH", "HOME", "OCR_ENGINE", "LANG", "TMPDIR")},
+                cwd=Path(__file__).resolve().parents[1],
+                stdout=asyncio.subprocess.DEVNULL, stderr=asyncio.subprocess.DEVNULL, start_new_session=True)
+            try:
+                while True:
+                    activity.heartbeat()
+                    try:
+                        code = await asyncio.wait_for(asyncio.shield(child.wait()), timeout=5)
+                        break
+                    except asyncio.TimeoutError:
+                        continue
+            finally:
+                if child.returncode is None:
+                    os.killpg(child.pid, signal.SIGKILL)
+                    await child.wait()
+            if code == one.PASSWORD:
+                raise ApplicationError("password", type="BadFile", non_retryable=True)
+            if code == one.DAMAGED:
+                raise ApplicationError("damaged", type="BadFile", non_retryable=True)
+            if code != 0:
+                raise ApplicationError("the reader stopped")  # tried again a few times
+            pages = len(json.loads(target.read_text())["pages"])
+            await asyncio.to_thread(self.s3.upload_file, str(target), self.bucket, prefix + "text.json")
+            return Extracted(pages)
+
+
+async def health(stop: asyncio.Event) -> None:
+    """Answers the cluster's checks, like libs/go/health. Not ready once stopping."""
+    if not (address := os.environ.get("HEALTH_ADDR")):
+        return
+
+    async def answer(reader, writer):
+        line = await reader.readline()
+        bad = stop.is_set() and b"/readyz" in line
+        writer.write(b"HTTP/1.1 503 Stopping\r\n" if bad else b"HTTP/1.1 200 OK\r\n")
+        writer.write(b"Content-Length: 0\r\nConnection: close\r\n\r\n")
+        await writer.drain()
+        writer.close()
+
+    host, port = address.rsplit(":", 1)
+    await asyncio.start_server(answer, host or None, int(port))
+
+
+async def main() -> None:
+    client = await Client.connect(os.environ["TEMPORAL_ADDR"])
+    stop = asyncio.Event()
+    for s in (signal.SIGTERM, signal.SIGINT):
+        asyncio.get_running_loop().add_signal_handler(s, stop.set)
+    async with Worker(client, task_queue=QUEUE, activities=[Reader().extract], max_concurrent_activities=int(os.environ.get("DOCPROC_PARALLEL", "2"))):
+        await health(stop)
+        print("ready", flush=True)
+        await stop.wait()
+
+
+if __name__ == "__main__":
+    asyncio.run(main())

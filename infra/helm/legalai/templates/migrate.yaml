@@ -1,0 +1,25 @@
+# Tables change before the new version starts. Core goes first, because the
+# others read its access view. Every change also works with the old version.
+{{- $order := list "core" "corpus" "research" "search" "agents" }}
+apiVersion: batch/v1
+kind: Job
+metadata:
+  name: migrate
+  annotations: { helm.sh/hook: "pre-install,pre-upgrade", helm.sh/hook-delete-policy: "before-hook-creation,hook-succeeded" }
+spec:
+  backoffLimit: 3
+  activeDeadlineSeconds: 900
+  template:
+    metadata: { labels: { app: migrate, part-of: legalai } }
+    spec:
+      restartPolicy: Never
+      automountServiceAccountToken: false
+      enableServiceLinks: false
+      securityContext: {{ include "legalai.podLocked" . }}
+      # One after another, in this order. The last one is the job itself.
+      initContainers:
+        {{- range initial $order }}
+        {{- include "legalai.migrate" (dict "root" $ "name" .) | nindent 8 }}
+        {{- end }}
+      containers:
+        {{- include "legalai.migrate" (dict "root" $ "name" (last $order)) | nindent 8 }}

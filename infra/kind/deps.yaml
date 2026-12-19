@@ -1,0 +1,136 @@
+# Stand-ins for what AWS provides. Nothing here is kept, and every password is
+# for this throwaway cluster only.
+apiVersion: gateway.networking.k8s.io/v1
+kind: GatewayClass
+metadata: { name: envoy-gateway }
+spec: { controllerName: gateway.envoyproxy.io/gatewayclass-controller }
+---
+apiVersion: v1
+kind: Service
+metadata: { name: postgres, namespace: deps }
+spec: { selector: { app: postgres }, ports: [{ port: 5432 }] }
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata: { name: postgres, namespace: deps }
+spec:
+  selector: { matchLabels: { app: postgres } }
+  template:
+    metadata: { labels: { app: postgres } }
+    spec:
+      enableServiceLinks: false   # else names like S3_PORT confuse the programs
+      containers:
+        - name: postgres
+          image: postgres:17.12-alpine
+          env: [{ name: POSTGRES_PASSWORD, value: local-only }, { name: POSTGRES_DB, value: legalai }]
+          readinessProbe: { exec: { command: [pg_isready, -h, 127.0.0.1, -U, postgres, -d, legalai] }, periodSeconds: 2 }
+          resources: { limits: { memory: 384Mi } }
+          volumeMounts: [{ name: roles, mountPath: /docker-entrypoint-initdb.d }]
+      volumes: [{ name: roles, configMap: { name: roles } }]
+---
+apiVersion: v1
+kind: Service
+metadata: { name: temporal, namespace: deps }
+spec: { selector: { app: temporal }, ports: [{ port: 7233 }] }
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata: { name: temporal, namespace: deps }
+spec:
+  selector: { matchLabels: { app: temporal } }
+  template:
+    metadata: { labels: { app: temporal } }
+    spec:
+      enableServiceLinks: false   # else names like S3_PORT confuse the programs
+      containers:
+        - name: temporal
+          image: temporalio/temporal:1.11.0
+          args: [server, start-dev, --ip, 0.0.0.0, --headless]
+          readinessProbe: { tcpSocket: { port: 7233 }, periodSeconds: 2 }
+          resources: { limits: { memory: 384Mi } }
+---
+apiVersion: v1
+kind: Service
+metadata: { name: s3, namespace: deps }
+spec: { selector: { app: s3 }, ports: [{ port: 8333 }] }
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata: { name: s3, namespace: deps }
+spec:
+  selector: { matchLabels: { app: s3 } }
+  template:
+    metadata: { labels: { app: s3 } }
+    spec:
+      enableServiceLinks: false   # else names like S3_PORT confuse the programs
+      containers:
+        - name: s3
+          image: chrislusf/seaweedfs:4.58
+          args: [server, -dir=/data, -s3, -s3.config=/etc/seaweedfs/s3.json]
+          readinessProbe: { tcpSocket: { port: 8333 }, periodSeconds: 2 }
+          resources: { limits: { memory: 384Mi } }
+          volumeMounts: [{ name: users, mountPath: /etc/seaweedfs }, { name: data, mountPath: /data }]
+      volumes: [{ name: users, configMap: { name: s3 } }, { name: data, emptyDir: {} }]
+---
+apiVersion: v1
+kind: Service
+metadata: { name: signin, namespace: deps }
+spec: { selector: { app: signin }, ports: [{ port: 5556 }] }
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata: { name: signin, namespace: deps }
+spec:
+  selector: { matchLabels: { app: signin } }
+  template:
+    metadata: { labels: { app: signin } }
+    spec:
+      enableServiceLinks: false   # else names like S3_PORT confuse the programs
+      containers:
+        - name: signin
+          image: dexidp/dex:v2.46.1-alpine
+          args: [dex, serve, /etc/dex/config.yaml]
+          readinessProbe: { tcpSocket: { port: 5556 }, periodSeconds: 2 }
+          resources: { limits: { memory: 128Mi } }
+          volumeMounts: [{ name: config, mountPath: /etc/dex }]
+      volumes: [{ name: config, configMap: { name: signin } }]
+---
+# A person's computer, outside the product's own network rules. It may kill
+# copies of services, to test recovery.
+apiVersion: v1
+kind: ServiceAccount
+metadata: { name: person, namespace: deps }
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: Role
+metadata: { name: crash, namespace: legalai }
+rules: [{ apiGroups: [""], resources: [pods], verbs: [deletecollection] }]
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: RoleBinding
+metadata: { name: crash, namespace: legalai }
+roleRef: { apiGroup: rbac.authorization.k8s.io, kind: Role, name: crash }
+subjects: [{ kind: ServiceAccount, name: person, namespace: deps }]
+---
+apiVersion: v1
+kind: Pod
+metadata: { name: person, namespace: deps }
+spec:
+  serviceAccountName: person
+  terminationGracePeriodSeconds: 1
+  containers:
+    - name: person
+      image: legalai/docproc:dev   # has Python and what the sample files need
+      imagePullPolicy: Never
+      command: [sleep, infinity]
+      workingDir: /flow
+      env:
+        - { name: LEGALAI_URL, value: "http://legalai-gateway.envoy-gateway-system" }
+        - { name: S3_ENDPOINT, value: "http://s3.deps:8333" }
+        - { name: S3_REGION, value: ap-south-1 }
+        - { name: S3_ACCESS_KEY, value: local }
+        - { name: S3_SECRET_KEY, value: local-only }
+        - { name: S3_QUARANTINE_BUCKET, value: legalai-quarantine }
+        - { name: S3_DOCUMENTS_BUCKET, value: legalai-documents }
+      volumeMounts: [{ name: flow, mountPath: /flow }]
+  volumes: [{ name: flow, configMap: { name: flow } }]

@@ -1,0 +1,21 @@
+# Replace the team names once the GitHub organisation exists.
+# Two approvals are required (branch rule) for permissions, migrations, verifier and infrastructure..
+/services/core/        @legalai/core
+/services/ingest/      @legalai/documents
+/services/docproc/     @legalai/documents
+/services/search/      @legalai/search
+/services/corpus/      @legalai/search
+/services/research/    @legalai/ai
+/services/agents/      @legalai/ai
+/services/modelgw/     @legalai/ai
+/recipes/               @legalai/ai
+/evals/                 @legalai/ai
+/apps/                  @legalai/web
+/libs/ts/               @legalai/web
+/infra/                 @legalai/platform
+/services/control/      @legalai/platform
+/.github/               @legalai/platform
+/libs/go/authz/         @legalai/core @legalai/security
+/libs/go/tenantdb/      @legalai/core @legalai/security
+**/migrations/         @legalai/core @legalai/platform
+/services/research/internal/verifier/ @legalai/ai @legalai/security

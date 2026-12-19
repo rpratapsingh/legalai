@@ -1,0 +1,53 @@
+# Homebrew installs buildx as its own program; Docker Desktop and CI have it as a plugin.
+BUILDX := $(shell command -v docker-buildx || echo docker buildx) build --load
+SHELL := /bin/bash
+export PATH := /opt/homebrew/bin:$(PATH)
+COMPOSE := docker-compose -f infra/local/compose.yaml
+
+.PHONY: help setup up down check-stack test dev restart test-flow test-signin load-sample evals
+help:        ## Show commands
+	@grep -hE '^[a-z-]+:.*##' $(MAKEFILE_LIST) | sed 's/:.*##/\t/' | column -t -s $$'\t'
+setup:       ## Create .env and start the container engine
+	@python3 infra/local/setup_env.py
+	@colima status >/dev/null 2>&1 || colima start --cpu 4 --memory 6 --disk 60
+up: setup    ## Start the local stack and wait until it is healthy
+	$(COMPOSE) up -d --wait
+down:        ## Stop the local stack (data is kept)
+	$(COMPOSE) down
+check-stack: ## Check every local service answers
+	@bash infra/local/check.sh
+test:        ## Run all Go checks and tests (needs `make up`)
+	go vet ./... && go test ./...
+dev:         ## Build and run every service (needs `make up` and Ollama)
+	python3 infra/local/dev.py
+restart:     ## Rebuild and restart some services: make restart S="research web"
+	python3 infra/local/dev.py restart $(S)
+images:      ## Build a container image for every service
+	for s in agents core corpus ingest modelgw research search; do $(BUILDX) -f infra/docker/go.Dockerfile --build-arg SERVICE=$$s -t legalai/$$s:dev . || exit 1; done
+	$(BUILDX) -f infra/docker/docproc.Dockerfile -t legalai/docproc:dev .
+cluster-up:  ## Install the chart on a throwaway local cluster (needs `make up` and `make images`)
+	infra/kind/up.sh
+cluster-test: ## Run the flows, network, crash and live update checks in that cluster
+	infra/kind/test.sh
+cluster-down: ## Delete the throwaway cluster and everything in it
+	kind delete cluster --name legalai
+infra-check: ## Check the Terraform module and the chart. Nothing reaches AWS
+	terraform fmt -recursive -check infra/terraform
+	cd infra/terraform/cells/example && terraform init -backend=false -input=false >/dev/null && terraform validate
+	cd infra/terraform/modules/cell && terraform init -backend=false -input=false >/dev/null && terraform test
+	helm lint infra/helm/legalai --set secretName=legalai
+	helm template legalai infra/helm/legalai --set secretName=legalai >/dev/null
+test-flow:   ## Use the whole product through the real gateway (needs `make dev`)
+	python3 infra/local/test_signin.py && python3 infra/local/test_research.py
+	cd infra/local && MUST_ANSWER=1 ../../services/docproc/.venv/bin/python test_upload.py
+	cd infra/local && ../../services/docproc/.venv/bin/python test_chronology.py
+evals:       ## Measure search, guardrails and answers against evals/ (needs `make dev`)
+	go build -o bin/evals ./services/research/cmd/evals
+	set -a; . ./.env; set +a; ./bin/evals
+load-sample: ## Download, extract and load about 1,000 public judgments
+	go run ./services/corpus/cmd/fetch-sample
+	cd services/docproc && uv run python -m docproc.extract ../../data/sc-sample ../../data/sc-text
+	go build -o bin/corpus ./services/corpus/cmd/corpus
+	set -a; . ./.env; set +a; ./bin/corpus migrate && ./bin/corpus load data/sc-sample data/sc-text
+test-signin: ## Sign in through the real gateway and test access (needs `make dev`)
+	python3 infra/local/test_signin.py
