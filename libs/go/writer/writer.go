@@ -1,0 +1,211 @@
+// Package writer turns passages into checked paragraphs. Each one is verified
+// while the model is still writing the next, and nothing unchecked leaves here.
+package writer
+
+import (
+	"context"
+	"encoding/json"
+	"errors"
+	"fmt"
+	"io"
+	"slices"
+	"strings"
+
+	"golang.org/x/sync/errgroup"
+
+	mpb "legalai.local/legalai/contracts/gen/go/modelgwv1"
+	"legalai.local/legalai/libs/go/verifier"
+)
+
+const maxParagraphs = 12
+
+type Kind string
+
+const (
+	Law  Kind = "law"  // a judgment, the same for everyone
+	File Kind = "file" // a document in this project
+)
+
+// Source is a passage an answer may rest on.
+type Source struct {
+	Kind            Kind
+	ID, Title, Text string
+	Citations       []string
+	Decided         string
+	Paragraph, Page int
+	SourceID        string // the judgment's name in the open dataset, for evaluations
+}
+
+// Show receives each paragraph that passed every check, in order.
+type Show func(text string, sources []Source) error
+
+type Result struct {
+	Shown, Removed int
+	Reasons        map[verifier.Reason]int // why paragraphs were removed; never their text
+	BadReply       bool                    // the model did not keep to the agreed shape
+	Retried        bool                    // the first reply failed its checks, so this is the second
+}
+
+type Writer struct{ Models mpb.ModelGatewayServiceClient }
+
+const rules = `You help lawyers in India research the law and work on their case files.
+Each source says whether it is a judgment or a document from the case. Judgments show what the law is. Case documents show only what that document says, so never present their claims as proven facts or as law.
+Answer only from the sources. Each source has a label such as S1.
+Write short paragraphs. For each one give the labels it relies on, and an exact quote of 6 to 30 words copied from one of them.
+Never write a case name, a citation or a section number that is not in the sources. Never write labels inside the text.
+If the sources do not answer the question, return an empty list.`
+
+const schema = `{"type":"object","properties":{"paragraphs":{"type":"array","maxItems":12,"items":{"type":"object","properties":{"text":{"type":"string"},"sources":{"type":"array","items":{"type":"string"}},"quote":{"type":"string"}},"required":["text","sources","quote"]}}},"required":["paragraphs"]}`
+
+// Write answers the question from these passages and nothing else. It tries once
+// more only when nothing was shown and the fault was in the form. Asking again
+// after "not supported" would push the model to insist.
+func (w Writer) Write(ctx context.Context, question string, passages []Source, show Show) (Result, error) {
+	first, err := w.once(ctx, question, passages, show, "")
+	if err != nil || first.Shown > 0 || !badForm(first.Reasons) {
+		return first, err
+	}
+	second, err := w.once(ctx, question, passages, show, again)
+	second.Retried = true
+	return second, err
+}
+
+const again = "\n\nAn earlier reply could not be used, because its quote was not copied exactly or its labels were wrong. Copy a shorter quote, word for word and without leaving anything out, from the source you rely on."
+
+func badForm(why map[verifier.Reason]int) bool {
+	return why[verifier.QuoteMissing]+why[verifier.UnknownSource]+why[verifier.NoSource]+why[verifier.WroteCitation] > 0
+}
+
+func (w Writer) once(ctx context.Context, question string, passages []Source, show Show, more string) (Result, error) {
+	res := Result{Reasons: map[verifier.Reason]int{}}
+	given, byLabel := map[string]string{}, map[string]Source{}
+	var sources []*mpb.Source
+	for i, p := range passages {
+		label := fmt.Sprintf("S%d", i+1)
+		given[label], byLabel[label] = p.Text, p
+		what := map[Kind]string{Law: "Judgment of the Supreme Court", File: "Document from the case"}[p.Kind]
+		sources = append(sources, &mpb.Source{Id: label, Text: "(" + what + ")\n" + p.Text})
+	}
+	support := func(c context.Context, claim string, used map[string]string) (verifier.Verdict, error) {
+		var s []*mpb.Source
+		for _, src := range sources {
+			if _, ok := used[src.Id]; ok {
+				s = append(s, src)
+			}
+		}
+		reply, err := Ask(c, w.Models, "claim_support", verifier.SupportRules, s, "Question:\n"+question+"\n\nClaim:\n"+claim, verifier.SupportSchema)
+		if err != nil {
+			return verifier.Verdict{}, err
+		}
+		return verifier.ParseVerdict(reply)
+	}
+
+	g, gctx := errgroup.WithContext(ctx)
+	pr, pw := io.Pipe()
+	written := make(chan verifier.Paragraph, maxParagraphs)
+	badReply := false   // written by step 2, read after every step has ended
+	g.Go(func() error { // 1. the model writes
+		err := stream(gctx, w.Models, &mpb.GenerateRequest{Job: "research_answer", Rules: rules, Sources: sources, JsonSchema: schema,
+			Turns: []*mpb.Turn{{Role: mpb.Turn_ROLE_USER, Text: "Question:\n" + question + more}}}, pw)
+		pw.CloseWithError(err)
+		return err
+	})
+	g.Go(func() error { // 2. paragraphs are picked up as soon as each is complete
+		defer close(written)
+		err := paragraphs(pr, func(p verifier.Paragraph) error {
+			select {
+			case written <- p:
+				return nil
+			case <-gctx.Done():
+				return gctx.Err()
+			}
+		})
+		// A reply cut short still gave complete paragraphs. Keep those.
+		_, _ = io.Copy(io.Discard, pr)
+		if gctx.Err() != nil {
+			return gctx.Err()
+		}
+		if errors.Is(err, errUnreadable) {
+			badReply = true
+			return nil
+		}
+		return err
+	})
+	g.Go(func() error { // 3. each is checked, then shown
+		for p := range written {
+			slices.Sort(p.Sources)
+			p.Sources = slices.Compact(p.Sources)
+			p.Text = verifier.WithoutLabels(p.Text, given) // before the check, so what is checked is what is shown
+			why, err := verifier.Check(gctx, p, given, support)
+			if err != nil {
+				return err
+			}
+			if why != verifier.OK {
+				res.Removed++
+				res.Reasons[why]++
+				continue
+			}
+			var used []Source
+			for _, s := range p.Sources {
+				used = append(used, byLabel[s])
+			}
+			if err := show(strings.TrimSpace(p.Text), used); err != nil {
+				return err
+			}
+			res.Shown++
+		}
+		return nil
+	})
+	err := g.Wait()
+	pr.Close()
+	res.BadReply = badReply
+	return res, err
+}
+
+var errUnreadable = errors.New("writer: the model's reply was not in the agreed shape")
+
+// paragraphs reads {"paragraphs":[...]} and hands over each item when it ends.
+func paragraphs(r io.Reader, each func(verifier.Paragraph) error) error {
+	d := json.NewDecoder(r)
+	for _, want := range []json.Token{json.Delim('{'), "paragraphs", json.Delim('[')} {
+		if tok, err := d.Token(); err != nil || tok != want {
+			return errUnreadable
+		}
+	}
+	for n := 0; d.More(); n++ {
+		var p verifier.Paragraph
+		if n >= maxParagraphs || d.Decode(&p) != nil {
+			return errUnreadable
+		}
+		if err := each(p); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+func stream(ctx context.Context, models mpb.ModelGatewayServiceClient, in *mpb.GenerateRequest, w io.Writer) error {
+	s, err := models.Generate(ctx, in)
+	if err != nil {
+		return err
+	}
+	for {
+		m, err := s.Recv()
+		if errors.Is(err, io.EOF) {
+			return nil
+		}
+		if err != nil {
+			return err
+		}
+		if _, err := io.WriteString(w, m.GetDelta()); err != nil {
+			return err
+		}
+	}
+}
+
+// Ask makes one model call and returns the whole reply.
+func Ask(ctx context.Context, models mpb.ModelGatewayServiceClient, job, rules string, sources []*mpb.Source, user, schema string) (string, error) {
+	var b strings.Builder
+	err := stream(ctx, models, &mpb.GenerateRequest{Job: job, Rules: rules, Sources: sources, JsonSchema: schema, Turns: []*mpb.Turn{{Role: mpb.Turn_ROLE_USER, Text: user}}}, &b)
+	return b.String(), err
+}

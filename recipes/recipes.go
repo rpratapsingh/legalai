@@ -56,3 +56,50 @@ func Load() (map[string]Recipe, error) {
 	}
 	return out, nil
 }
+
+//go:embed agents/*.yaml
+var agentFiles embed.FS
+
+// Agent is a recipe in which the model chooses the steps. It can use only the
+// tools named here.
+type Agent struct {
+	Name    string      `yaml:"name"`
+	Version int         `yaml:"version"`
+	Title   string      `yaml:"title"`
+	Job     string      `yaml:"job"`
+	Tools   []string    `yaml:"tools"`
+	Rules   string      `yaml:"rules"`
+	Limits  AgentLimits `yaml:"limits"`
+}
+
+type AgentLimits struct {
+	Turns     int `yaml:"turns"`
+	Calls     int `yaml:"calls"`
+	Minutes   int `yaml:"minutes"`
+	Questions int `yaml:"questions"`
+	Parallel  int `yaml:"parallel"`
+}
+
+func LoadAgents() (map[string]Agent, error) {
+	names, err := agentFiles.ReadDir("agents")
+	if err != nil {
+		return nil, err
+	}
+	out := map[string]Agent{}
+	for _, n := range names {
+		raw, err := agentFiles.ReadFile("agents/" + n.Name())
+		if err != nil {
+			return nil, err
+		}
+		var r Agent
+		if err := yaml.UnmarshalWithOptions(raw, &r, yaml.Strict()); err != nil {
+			return nil, fmt.Errorf("recipe %s: %w", n.Name(), err)
+		}
+		l := r.Limits
+		if r.Name+".yaml" != n.Name() || r.Version < 1 || r.Title == "" || r.Job == "" || r.Rules == "" || len(r.Tools) == 0 || min(l.Turns, l.Calls, l.Minutes, l.Questions, l.Parallel) < 1 {
+			return nil, errors.New("recipe " + n.Name() + " has a wrong name or a missing setting")
+		}
+		out[r.Name] = r
+	}
+	return out, nil
+}

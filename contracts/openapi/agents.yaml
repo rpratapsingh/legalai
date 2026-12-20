@@ -4,8 +4,8 @@ paths:
   /v1/waiting:
     get:
       operationId: listWaiting
-      description: Plans that need this person's decision, across all their projects.
-      responses: { "200": { description: ok, content: { application/json: { schema: { $ref: "#/components/schemas/RunList" } } } } }
+      description: Plans and questions that need this person, across all their projects.
+      responses: { "200": { description: ok, content: { application/json: { schema: { $ref: "#/components/schemas/WaitingList" } } } } }
   /v1/projects/{projectId}/runs:
     parameters: [{ $ref: "#/components/parameters/ProjectId" }]
     get: { operationId: listRuns, description: The latest 20., responses: { "200": { description: ok, content: { application/json: { schema: { $ref: "#/components/schemas/RunList" } } } } } }
@@ -35,8 +35,45 @@ paths:
   /v1/findings/{itemId}/review:
     parameters: [{ $ref: "#/components/parameters/ItemId" }]
     put: { operationId: reviewFinding, requestBody: { required: true, content: { application/json: { schema: { $ref: "#/components/schemas/Decision" } } } }, responses: { "204": { description: saved } } }
+  /v1/projects/{projectId}/tasks:
+    parameters: [{ $ref: "#/components/parameters/ProjectId" }]
+    post:
+      operationId: startTask
+      description: A request the agent works through, choosing its own steps. Sending the same id again does not start a second one.
+      requestBody: { required: true, content: { application/json: { schema: { $ref: "#/components/schemas/NewTask" } } } }
+      responses: { "202": { description: started, content: { application/json: { schema: { $ref: "#/components/schemas/StartedTask" } } } } }
+  /v1/projects/{projectId}/threads/{threadId}/tasks:
+    parameters: [{ $ref: "#/components/parameters/ProjectId" }, { name: threadId, in: path, required: true, schema: { type: string, format: uuid } }]
+    get: { operationId: listTasks, description: "Every task in a thread with all that was shown, oldest first.", responses: { "200": { description: ok, content: { application/json: { schema: { $ref: "#/components/schemas/TaskList" } } } } } }
+  /v1/tasks/{taskId}/events:
+    parameters: [{ $ref: "#/components/parameters/TaskId" }]
+    get:
+      operationId: streamTask
+      description: "Server-sent events. `change` carries a TaskEvent and its number as the event id; `end` carries a TaskEnding. Reconnect with Last-Event-ID to continue."
+      responses: { "200": { description: ok, content: { text/event-stream: { schema: { type: string } } } } }
+  /v1/tasks/{taskId}/stop:
+    parameters: [{ $ref: "#/components/parameters/TaskId" }]
+    post: { operationId: stopTask, description: What was already shown is kept., responses: { "202": { description: accepted } } }
+  /v1/tasks/{taskId}/messages:
+    parameters: [{ $ref: "#/components/parameters/TaskId" }]
+    post:
+      operationId: addMessage
+      description: Adds something while the task works. The agent reads it before its next turn. 404 once the task has ended.
+      requestBody: { required: true, content: { application/json: { schema: { $ref: "#/components/schemas/NewMessage" } } } }
+      responses: { "202": { description: accepted } }
+  /v1/tasks/{taskId}/replies:
+    parameters: [{ $ref: "#/components/parameters/TaskId" }]
+    post:
+      operationId: replyToTask
+      description: Answers the question the agent is waiting on.
+      requestBody: { required: true, content: { application/json: { schema: { $ref: "#/components/schemas/NewReply" } } } }
+      responses: { "202": { description: accepted } }
+  /v1/steps/{stepId}:
+    parameters: [{ name: stepId, in: path, required: true, schema: { type: string, format: uuid } }]
+    get: { operationId: getStep, description: What one step gave back., responses: { "200": { description: ok, content: { application/json: { schema: { $ref: "#/components/schemas/StepDetail" } } } } } }
 components:
   parameters:
+    TaskId: { name: taskId, in: path, required: true, schema: { type: string, format: uuid } }
     ProjectId: { name: projectId, in: path, required: true, schema: { type: string, format: uuid } }
     RunId: { name: runId, in: path, required: true, schema: { type: string, format: uuid } }
     ItemId: { name: itemId, in: path, required: true, schema: { type: string, format: uuid } }
@@ -53,6 +90,47 @@ components:
       required: [id, projectId, title, status, problem, files, pages, filesDone, modelCalls, createdAt]
       properties: { id: { type: string, format: uuid }, projectId: { type: string, format: uuid }, title: { type: string }, status: { $ref: "#/components/schemas/RunStatus" }, problem: { type: string }, files: { type: integer }, pages: { type: integer }, filesDone: { type: integer }, modelCalls: { type: integer }, createdAt: { type: string, format: date-time } }
     RunList: { type: object, required: [runs], properties: { runs: { type: array, items: { $ref: "#/components/schemas/Run" } } } }
+    WaitingList: { type: object, required: [runs, tasks], properties: { runs: { type: array, items: { $ref: "#/components/schemas/Run" } }, tasks: { type: array, items: { $ref: "#/components/schemas/WaitingTask" } } } }
+    WaitingTask: { type: object, required: [id, projectId, threadId, question], properties: { id: { type: string, format: uuid }, projectId: { type: string, format: uuid }, threadId: { type: string, format: uuid }, question: { type: string } } }
+    NewTask:
+      type: object
+      required: [id, text]
+      properties: { id: { type: string, format: uuid }, threadId: { type: string, format: uuid, description: Leave out to start a new thread. }, text: { type: string, minLength: 1, maxLength: 4000 }, confirmed: { type: boolean, description: The person said this is for their matter. } }
+    StartedTask: { type: object, required: [taskId, threadId], properties: { taskId: { type: string, format: uuid }, threadId: { type: string, format: uuid } } }
+    NewMessage: { type: object, required: [id, text], properties: { id: { type: string, format: uuid }, text: { type: string, minLength: 1, maxLength: 2000 } } }
+    NewReply: { type: object, required: [questionId, text], properties: { questionId: { type: string, format: uuid }, text: { type: string, minLength: 1, maxLength: 2000 } } }
+    TaskStatus: { type: string, enum: [working, waiting, answered, nothing_found, refused, needs_confirmation, stopped, failed] }
+    Task:
+      type: object
+      required: [id, text, status, problem, removed, createdAt, seconds, events]
+      properties: { id: { type: string, format: uuid }, text: { type: string }, status: { $ref: "#/components/schemas/TaskStatus" }, problem: { type: string }, removed: { type: integer, description: Paragraphs left out because no source supported them. }, createdAt: { type: string, format: date-time }, seconds: { type: integer, description: How long it has taken. }, events: { type: array, items: { $ref: "#/components/schemas/TaskEvent" } } }
+    TaskList: { type: object, required: [tasks], properties: { tasks: { type: array, items: { $ref: "#/components/schemas/Task" } } } }
+    TaskEnding: { type: object, required: [status, problem, removed, seconds], properties: { status: { $ref: "#/components/schemas/TaskStatus" }, problem: { type: string }, removed: { type: integer }, seconds: { type: integer } } }
+    TaskEvent:
+      type: object
+      description: |
+        One thing the lawyer sees. Only the part named by kind is set. A step comes twice, when it starts and
+        when it ends, with the same id. A note is the agent's own words and was not checked against a source.
+      required: [number, kind]
+      properties:
+        number: { type: integer }
+        kind: { type: string, enum: [step, note, plan, message, question, reply, paragraph] }
+        step: { $ref: "#/components/schemas/TaskStep" }
+        text: { type: string, description: "For a note, message, reply or paragraph." }
+        plan: { type: array, items: { $ref: "#/components/schemas/PlanStep" } }
+        question: { $ref: "#/components/schemas/TaskQuestion" }
+        sources: { type: array, items: { $ref: "#/components/schemas/TaskSource" } }
+    TaskStep: { type: object, required: [id, tool, now, done, status], properties: { id: { type: string }, tool: { type: string }, now: { type: string, description: The title while it runs. }, done: { type: string, description: The title afterwards. }, status: { type: string, enum: [running, done, failed] }, summary: { type: string }, found: { type: integer, description: Passages that can be opened. } } }
+    PlanStep: { type: object, required: [text, state], properties: { text: { type: string }, state: { type: string, enum: [todo, doing, done] } } }
+    TaskQuestion: { type: object, required: [id, text, choices], properties: { id: { type: string }, text: { type: string }, choices: { type: array, items: { type: string } } } }
+    TaskSource:
+      type: object
+      description: The same shape as a source in the research service.
+      required: [kind, passageId, title, citations, decided, paragraph, page]
+      properties: { later: { $ref: "#/components/schemas/LaterMark" }, kind: { type: string, enum: [law, file] }, passageId: { type: string }, title: { type: string }, citations: { type: array, items: { type: string } }, decided: { type: string }, paragraph: { type: integer }, page: { type: integer } }
+    LaterKind: { type: string, enum: [overruled, superseded, partly_overruled, per_incuriam, disapproved, referred, doubted] }
+    LaterMark: { type: object, required: [checked], properties: { checked: { type: boolean }, kind: { $ref: "#/components/schemas/LaterKind" }, confirmed: { type: boolean } } }
+    StepDetail: { type: object, required: [id, text, sources], properties: { id: { type: string }, text: { type: string, description: What our own code told the agent. }, sources: { type: array, items: { $ref: "#/components/schemas/TaskSource" } } } }
     Part:
       type: object
       required: [id, documentName, pages, status, note, dates]

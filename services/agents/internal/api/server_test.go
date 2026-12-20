@@ -15,6 +15,8 @@ import (
 	"google.golang.org/grpc"
 
 	corepb "legalai.local/legalai/contracts/gen/go/corev1"
+	cpb "legalai.local/legalai/contracts/gen/go/corpusv1"
+	rpb "legalai.local/legalai/contracts/gen/go/researchv1"
 	"legalai.local/legalai/libs/go/authz"
 	"legalai.local/legalai/libs/go/tenantdb"
 	"legalai.local/legalai/libs/go/testdb"
@@ -29,7 +31,28 @@ func (core) StartWork(context.Context, *corepb.StartWorkRequest, ...grpc.CallOpt
 	return &corepb.StartWorkResponse{}, nil // the row rules must hold even if core let this through
 }
 
+type threads struct{ rpb.ThreadServiceClient }
+
+func (threads) OpenThread(context.Context, *rpb.OpenThreadRequest, ...grpc.CallOption) (*rpb.OpenThreadResponse, error) {
+	return &rpb.OpenThreadResponse{}, nil
+}
+
+type law struct{ cpb.CorpusServiceClient }
+
+func (law) GetTreatment(_ context.Context, in *cpb.GetTreatmentRequest, _ ...grpc.CallOption) (*cpb.GetTreatmentResponse, error) {
+	return &cpb.GetTreatmentResponse{JudgmentsChecked: 9, ByPassage: map[string]*cpb.Treatment{in.PassageIds[0]: {Negative: []*cpb.LaterEvent{{Kind: "doubted"}}}}}, nil
+}
+
 type log struct{ lines []string }
+
+func (l *log) StartTask(context.Context, uuid.UUID, int) error {
+	l.lines = append(l.lines, "task")
+	return nil
+}
+func (l *log) Tell(_ context.Context, _ uuid.UUID, what string) error {
+	l.lines = append(l.lines, "tell "+what)
+	return nil
+}
 
 func (l *log) Start(context.Context, uuid.UUID) error { l.lines = append(l.lines, "start"); return nil }
 func (l *log) Decide(_ context.Context, _ uuid.UUID, c string) error {
@@ -67,9 +90,13 @@ func TestWhoCanDoWhat(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
+	agents, err := recipes.LoadAgents()
+	if err != nil {
+		t.Fatal(err)
+	}
 	pub, key, _ := ed25519.GenerateKey(nil)
 	jobs := &log{}
-	srv := httptest.NewServer(New(db, core{}, jobs, known, pub))
+	srv := httptest.NewServer(New(Needs{DB: db, Core: core{}, Threads: threads{}, Law: law{}, Jobs: jobs, Recipes: known, Agents: agents, Key: pub}))
 	t.Cleanup(srv.Close)
 	call := func(who uuid.UUID, want int, method, path, body string) string {
 		t.Helper()

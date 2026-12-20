@@ -20,6 +20,7 @@ settings:
   SEARCH_ADDR: dns:///search:9085
   MODELGW_ADDR: dns:///modelgw:9086
   CORPUS_ADDR: dns:///corpus:9087
+  RESEARCH_GRPC_ADDR: dns:///research-grpc:9082
 
 # Each service: the ports it listens on, who may call it, the settings and
 # secrets it receives, and where it may connect. Anything not listed is blocked.
@@ -35,9 +36,9 @@ services:
     migrate: true
   research:
     replicas: 2
-    ports: { http: 8082 }
-    listen: { RESEARCH_ADDR: http }
-    callers: { http: [gateway] }
+    ports: { http: 8082, grpc: 9082 }
+    listen: { RESEARCH_ADDR: http, RESEARCH_GRPC_ADDR: grpc }
+    callers: { http: [gateway], grpc: [agents, agents-worker] }
     settings: [CORPUS_ADDR, MODELGW_ADDR, SEARCH_ADDR, ANSWER_SOURCES, SCOPE_PUBLIC_KEY]
     secrets: [RESEARCH_DB_WRITE_URL, RESEARCH_DB_READ_URL]
     reaches: [postgres, corpus, modelgw, search]
@@ -50,17 +51,17 @@ services:
     ports: { http: 8083 }
     listen: { AGENTS_ADDR: http }
     callers: { http: [gateway] }
-    settings: [CORE_GRPC_ADDR, SEARCH_ADDR, MODELGW_ADDR, TEMPORAL_ADDR, SCOPE_PUBLIC_KEY]
+    settings: [CORE_GRPC_ADDR, SEARCH_ADDR, MODELGW_ADDR, CORPUS_ADDR, RESEARCH_GRPC_ADDR, TEMPORAL_ADDR, SCOPE_PUBLIC_KEY]
     secrets: [AGENTS_DB_WRITE_URL, AGENTS_DB_READ_URL]
-    reaches: [postgres, core, temporal]
+    reaches: [postgres, core, temporal, corpus, research]
     migrate: true
   agents-worker:
     image: agents
     replicas: 2
     args: [work]
-    settings: [CORE_GRPC_ADDR, SEARCH_ADDR, MODELGW_ADDR, TEMPORAL_ADDR, SCOPE_PUBLIC_KEY]
+    settings: [CORE_GRPC_ADDR, SEARCH_ADDR, MODELGW_ADDR, CORPUS_ADDR, RESEARCH_GRPC_ADDR, TEMPORAL_ADDR, TASK_SOURCES, SCOPE_PUBLIC_KEY]
     secrets: [AGENTS_DB_WRITE_URL, AGENTS_DB_READ_URL]
-    reaches: [postgres, core, temporal, search, modelgw]
+    reaches: [postgres, core, temporal, search, modelgw, corpus, research]
     queue: { name: agents, max: 20 }
   ingest:
     replicas: 2
@@ -96,7 +97,7 @@ services:
     args: [serve]
     ports: { grpc: 9087 }
     listen: { CORPUS_ADDR: grpc }
-    callers: { grpc: [research] }
+    callers: { grpc: [research, agents, agents-worker] }
     settings: [MODELGW_ADDR, OPENSEARCH_URL, LAW_INDEX]
     secrets: [CORPUS_DB_URL]
     reaches: [postgres, opensearch, modelgw]

@@ -21,6 +21,7 @@ import (
 	cpb "legalai.local/legalai/contracts/gen/go/corpusv1"
 	spb "legalai.local/legalai/contracts/gen/go/searchv1"
 	"legalai.local/legalai/libs/go/authz"
+	"legalai.local/legalai/libs/go/later"
 	"legalai.local/legalai/services/research/internal/threads"
 )
 
@@ -148,7 +149,7 @@ func (s *server) GetPassage(ctx context.Context, r GetPassageRequestObject) (Get
 	}
 	p := found.Passages[0]
 	out := PassageView{Title: p.Title, Citations: p.Citations, Decided: p.Decided, BenchSize: int(p.BenchSize)}
-	out.Later = laterTreatment(s.treatment(ctx, []string{r.PassageId.String()}), r.PassageId.String())
+	out.Later = laterTreatment(later.Read(ctx, s.law, []string{r.PassageId.String()}), r.PassageId.String())
 	for _, p := range found.Passages {
 		out.Passages = append(out.Passages, PassageText{Id: p.Id, Paragraph: int(p.Paragraph), Page: int(p.PageFrom), Text: p.Text})
 	}

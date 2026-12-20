@@ -9,6 +9,7 @@ import (
 	"encoding/base64"
 	"errors"
 	"log/slog"
+	"net"
 	"net/http"
 	"os"
 	"os/signal"
@@ -18,10 +19,13 @@ import (
 
 	_ "github.com/jackc/pgx/v5/stdlib"
 	"github.com/pressly/goose/v3"
+	"google.golang.org/grpc"
 
 	cpb "legalai.local/legalai/contracts/gen/go/corpusv1"
 	mpb "legalai.local/legalai/contracts/gen/go/modelgwv1"
+	rpb "legalai.local/legalai/contracts/gen/go/researchv1"
 	spb "legalai.local/legalai/contracts/gen/go/searchv1"
+	"legalai.local/legalai/libs/go/authz"
 	"legalai.local/legalai/libs/go/health"
 	"legalai.local/legalai/libs/go/rpc"
 	"legalai.local/legalai/libs/go/tenantdb"
@@ -89,8 +93,17 @@ func serve(ctx context.Context) error {
 	library := cpb.NewCorpusServiceClient(law)
 	t := threads.New(db, &answer.Engine{Law: library, Files: files, Models: mpb.NewModelGatewayServiceClient(models), Sources: sources})
 	s := &http.Server{Addr: os.Getenv("RESEARCH_ADDR"), Handler: api.New(t, library, files, key), ReadHeaderTimeout: 5 * time.Second, ReadTimeout: 15 * time.Second, WriteTimeout: 30 * time.Second, IdleTimeout: 2 * time.Minute}
-	errs := make(chan error, 1)
+	// For the agents service only. No route from outside leads here.
+	l, err := net.Listen("tcp", os.Getenv("RESEARCH_GRPC_ADDR"))
+	if err != nil {
+		return err
+	}
+	g := rpc.NewServer(grpc.UnaryInterceptor(authz.RequireGRPC(key)))
+	rpb.RegisterThreadServiceServer(g, &threads.Server{Threads: t})
+	defer g.GracefulStop()
+	errs := make(chan error, 2)
 	go func() { errs <- s.ListenAndServe() }()
+	go func() { errs <- g.Serve(l) }()
 	health.Ready(ctx)
 	slog.Info("ready")
 	select {
