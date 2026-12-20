@@ -255,7 +255,7 @@ func TestShare(t *testing.T) {
 	}
 	for _, c := range [][5]int{{8, 20, 20, 4, 4}, {8, 1, 20, 1, 7}, {8, 20, 1, 7, 1}, {3, 9, 9, 2, 1}, {8, 0, 0, 0, 0}, {8, 2, 1, 2, 1}} {
 		f, l := 0, 0
-		for _, s := range share(c[0], make(File, c[1]), make(Law, c[2])) {
+		for _, s := range share(c[0], make(File, c[1]), make(Law, c[2]), 0, 0) {
 			if s.Kind == File {
 				f++
 			} else {
@@ -274,5 +274,71 @@ func TestAFailedSearchIsNotBlamedOnTheQuestion(t *testing.T) {
 	_, r, err := run(t, law{err: errors.New("down")}, "tell me more about it", false, func(*mpb.GenerateRequest) ([]any, error) { return []any{never}, nil })
 	if err == nil || r.Outcome == NeedsConfirm {
 		t.Fatalf("outcome %q, error %v", r.Outcome, err)
+	}
+}
+
+func TestTheSideBesideThePointGetsFewerPlaces(t *testing.T) {
+	list := func(k Kind) (out []Source) {
+		for range 9 {
+			out = append(out, Source{Kind: k})
+		}
+		return out
+	}
+	for _, c := range []struct {
+		limit               int
+		fileClose, lawClose float64
+		files               int
+		first               Kind
+	}{
+		{3, 0.68, 0.85, 1, Law},  // a question of law in a project about something else
+		{8, 0.68, 0.85, 2, Law},  // never none
+		{3, 0.72, 0.82, 2, File}, // not clear enough to act on
+		{8, 0.90, 0.74, 6, File}, // a question only the files can answer
+		{8, 0, 0.85, 4, File},    // meaning search was down for one side
+	} {
+		got, files := share(c.limit, list(File), list(Law), c.fileClose, c.lawClose), 0
+		for _, s := range got {
+			if s.Kind == File {
+				files++
+			}
+		}
+		if len(got) != c.limit || files != c.files || got[0].Kind != c.first {
+			t.Errorf("%+v gave %d places, %d files, first %s", c, len(got), files, got[0].Kind)
+		}
+	}
+}
+
+// replies plays one written answer after another and counts them.
+func replies(verdict string, texts ...string) (func(*mpb.GenerateRequest) ([]any, error), *int) {
+	n := 0
+	return func(in *mpb.GenerateRequest) ([]any, error) {
+		if in.Job == "claim_support" {
+			return []any{verdict}, nil
+		}
+		n++
+		return []any{`{"paragraphs":[` + texts[min(n, len(texts))-1] + `]}`}, nil
+	}, &n
+}
+
+func TestAMisquoteGetsOneMoreTry(t *testing.T) {
+	const yes, no = `{"verdict":"supported","answers_question":true}`, `{"verdict":"not_supported","answers_question":true}`
+	wrong, right := para("No order, no power.", "S1", "had full power to withhold gratuity"), para("No order, no power.", "S1", "had no power to withhold gratuity")
+	for name, c := range map[string]struct {
+		verdict string
+		texts   []string
+		tries   int
+		outcome Outcome
+		removed int
+	}{
+		"the second reply is right": {yes, []string{wrong, right}, 2, Answered, 0},
+		"both are wrong":            {yes, []string{wrong}, 2, NothingFound, 1},
+		"something was shown":       {yes, []string{wrong + "," + right}, 1, Answered, 1},
+		"the claim has no support":  {no, []string{right}, 1, NothingFound, 1},
+	} {
+		say, tries := replies(c.verdict, c.texts...)
+		_, r, err := run(t, found, question, false, say)
+		if err != nil || *tries != c.tries || r.Outcome != c.outcome || r.Removed != c.removed || r.Retried != (c.tries == 2) {
+			t.Errorf("%s: %d tries, %+v, %v", name, *tries, r, err)
+		}
 	}
 }

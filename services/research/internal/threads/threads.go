@@ -159,7 +159,7 @@ func (s *Service) run(who authz.AccessScope, a Ask) {
 		status = Failed
 	}
 	// Counts only: never the question or the answer.
-	slog.Info("answer finished", "status", status, "shown", n, "removed", r.Reasons, "bad_reply", r.BadReply, "ms", time.Since(began).Milliseconds())
+	slog.Info("answer finished", "status", status, "shown", n, "removed", r.Reasons, "bad_reply", r.BadReply, "retried", r.Retried, "ms", time.Since(began).Milliseconds())
 	end, done := context.WithTimeout(context.Background(), 10*time.Second)
 	defer done()
 	if err := s.DB.Write(end, who, func(tx pgx.Tx) error {

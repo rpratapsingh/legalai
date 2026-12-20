@@ -116,7 +116,7 @@ func TestLoadSearchAndReload(t *testing.T) {
 	}
 	top := func(q, want string) string {
 		t.Helper()
-		found, keywordOnly, err := l.SearchLaw(ctx, words{}, q, 5, 0)
+		found, keywordOnly, _, err := l.SearchLaw(ctx, words{}, q, 5, 0)
 		if err != nil || keywordOnly || len(found) == 0 {
 			t.Fatalf("%q: %v %v %v", q, found, keywordOnly, err)
 		}
@@ -132,7 +132,7 @@ func TestLoadSearchAndReload(t *testing.T) {
 	}
 	// Meaning alone must find the right one. With wrong vectors this is chance.
 	for q, want := range map[string]string{"workman sacked without any inquiry": "GAMMA v. DELTA", "cheque returned unpaid": "ALPHA v. BETA"} {
-		found, _, err := l.SearchLaw(ctx, words{}, q, 2, cpb.SearchLawRequest_METHOD_MEANING)
+		found, _, _, err := l.SearchLaw(ctx, words{}, q, 2, cpb.SearchLawRequest_METHOD_MEANING)
 		if err != nil || len(found) != 2 || found[0].Title != want {
 			t.Errorf("%q by meaning: %v %v", q, found, err)
 		}
@@ -141,7 +141,7 @@ func TestLoadSearchAndReload(t *testing.T) {
 	top("1989 INSC 1", "ALPHA v. BETA")
 	top("2017 (10) SCC 1", "ALPHA v. BETA")
 	old := top("workman sacked without any inquiry", "GAMMA v. DELTA")
-	found, keywordOnly, err := l.SearchLaw(ctx, words{down: true}, "workman inquiry", 5, 0)
+	found, keywordOnly, _, err := l.SearchLaw(ctx, words{down: true}, "workman inquiry", 5, 0)
 	if err != nil || !keywordOnly || len(found) == 0 {
 		t.Errorf("with the model down: %v %v %v", found, keywordOnly, err)
 	}
@@ -163,16 +163,16 @@ func TestLoadSearchAndReload(t *testing.T) {
 }
 
 func TestMerge(t *testing.T) {
-	a, b := []hit{{"x", 2}, {"both", 2}}, []hit{{"y", 2}, {"both", 2}}
+	a, b := []hit{{"x", 2, 0}, {"both", 2, 0}}, []hit{{"y", 2, 0}, {"both", 2, 0}}
 	if got := merge(10, a, b); got[0] != "both" || len(got) != 3 {
 		t.Errorf("a passage found both ways should lead: %v", got)
 	}
-	if got := merge(1, []hit{{"two", 2}, {"five", 5}}); got[0] != "five" {
+	if got := merge(1, []hit{{"two", 2, 0}, {"five", 5, 0}}); got[0] != "five" {
 		t.Errorf("a larger bench should win a close call: %v", got)
 	}
 	far := make([]hit, 20)
 	for i := range far {
-		far[i] = hit{fmt.Sprint("r", i), 2}
+		far[i] = hit{fmt.Sprint("r", i), 2, 0}
 	}
 	far[19].bench = 9
 	if got := merge(1, far); got[0] != "r0" {
