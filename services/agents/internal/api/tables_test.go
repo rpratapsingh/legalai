@@ -228,6 +228,36 @@ func TestWhoCanUseATable(t *testing.T) {
 		t.Error("a file was given without a line in the log")
 	}
 
+	// Problems: who may look for them, and who may decide.
+	issue, hunt := uuid.New(), "/projects/"+project.String()+"/issues"
+	sql("INSERT INTO agents.issues (id,firm_id,project_id,kind,serious,title,sources,found_by) VALUES ($1,$2,$3,'contradiction','high','They disagree on the rent.',$4,'run')", issue, firm, project,
+		`[{"passageId":"a","title":"lease.pdf","page":1,"quote":"Rs. 25,000"},{"passageId":"b","title":"scan.pdf","page":1,"quote":"Rs. 20,000"}]`)
+	if _, err := admin.Exec(ctx, "INSERT INTO agents.issues (id,firm_id,project_id,kind,serious,title,sources,found_by) VALUES ($1,$2,$3,'contradiction','high','x','[{}]','run')", uuid.New(), firm, project); err == nil {
+		t.Error("a contradiction with one source was stored")
+	}
+	looking := `{"id":"` + uuid.NewString() + `"}`
+	call(stranger, 404, "GET", hunt, "")
+	call(viewer, 404, "POST", hunt, looking)
+	call(stranger, 404, "POST", hunt, looking)
+	call(owner, 202, "POST", hunt, looking)
+	call(owner, 202, "POST", hunt, looking)
+	call(owner, 400, "POST", hunt, `{"id":"`+uuid.NewString()+`"}`) // one at a time
+	decide := "/issues/" + issue.String() + "/review"
+	call(viewer, 404, "PUT", decide, `{"review":"accepted"}`)
+	call(owner, 400, "PUT", decide, `{"review":"perhaps"}`)
+	call(owner, 204, "PUT", decide, `{"review":"accepted"}`)
+	if got := call(viewer, 200, "GET", hunt, ""); !strings.Contains(got, `"review":"accepted"`) || strings.Count(got, `"quote"`) != 2 || !strings.Contains(got, `"status":"working"`) {
+		t.Errorf("the problems: %s", got)
+	}
+	written.down = false
+	if book, err := excelize.OpenReader(strings.NewReader(call(viewer, 200, "GET", "/projects/"+project.String()+"/findings/export?as=excel", ""))); err != nil {
+		t.Error(err)
+	} else if dates, _ := book.GetRows("Dates to check"); len(dates) != 2 || dates[1][1] != "Ends 29 March 2024 (worked out by us)" {
+		t.Errorf("the dates to check are %q", dates)
+	} else if rows, _ := book.GetRows("Problems"); len(rows) != 6 || rows[5][4] != "Accepted by a lawyer" || !strings.Contains(rows[5][3], "“Rs. 20,000” (scan.pdf, page 1)") {
+		t.Errorf("the export holds %q", rows)
+	}
+
 	// A new column or file reads only the new cells. Nothing new tries the failed ones.
 	grow := func(who uuid.UUID, want int, more string) string {
 		t.Helper()

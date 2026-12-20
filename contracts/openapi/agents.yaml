@@ -143,6 +143,23 @@ paths:
       operationId: exportFindings
       description: "The findings. Written to the activity log first."
       responses: { "200": { description: the file, headers: { Content-Disposition: { schema: { type: string } } }, content: { application/octet-stream: { schema: { type: string, format: binary } } } } }
+  /v1/projects/{projectId}/issues:
+    parameters: [{ $ref: "#/components/parameters/ProjectId" }]
+    get: { operationId: listIssues, description: "Problems found in this matter's files, the most serious first, and the latest run that looked for them.", responses: { "200": { description: ok, content: { application/json: { schema: { $ref: "#/components/schemas/IssueList" } } } } } }
+    post:
+      operationId: findIssues
+      description: Reads every file and compares them. 400 while another run works. Sending the same id again starts it once.
+      requestBody: { required: true, content: { application/json: { schema: { type: object, required: [id], properties: { id: { type: string, format: uuid } } } } } }
+      responses: { "202": { description: started } }
+  /v1/issue-runs/{runId}/stop:
+    parameters: [{ $ref: "#/components/parameters/RunId" }]
+    post: { operationId: stopIssues, responses: { "202": { description: stopping } } }
+  /v1/issues/{itemId}/review:
+    parameters: [{ $ref: "#/components/parameters/ItemId" }]
+    put:
+      operationId: reviewIssue
+      requestBody: { required: true, content: { application/json: { schema: { type: object, required: [review], properties: { review: { $ref: "#/components/schemas/IssueReview" } } } } } }
+      responses: { "204": { description: saved } }
 components:
   parameters:
     As: { name: as, in: query, required: true, schema: { type: string, enum: [excel, word] } }
@@ -258,3 +275,8 @@ components:
     CellDetail: { type: object, required: [cell, note, removed, points, edits], properties: { cell: { $ref: "#/components/schemas/Cell" }, note: { type: string }, removed: { type: integer, description: Answers left out because their quote or source did not hold up. }, points: { type: array, items: { $ref: "#/components/schemas/CellPoint" } }, edits: { type: array, items: { $ref: "#/components/schemas/CellEdit" } } } }
     CellReview: { type: object, required: [action], properties: { action: { type: string, enum: [confirmed, corrected, reopened] }, text: { type: string, maxLength: 2000, description: Needed for corrected. } } }
     ProposedTable: { type: object, description: "A table the agent suggests. It exists once someone creates it with this id.", required: [id, title, columns, files], properties: { id: { type: string, format: uuid }, title: { type: string }, columns: { type: array, items: { $ref: "#/components/schemas/ColumnQuestion" } }, files: { type: array, items: { type: object, required: [id, name], properties: { id: { type: string, format: uuid }, name: { type: string } } } } } }
+    IssueReview: { type: string, enum: [open, accepted, dismissed] }
+    IssueSource: { type: object, required: [passageId, title, page, quote], properties: { passageId: { type: string }, title: { type: string, description: The file. }, page: { type: integer }, quote: { type: string } } }
+    Issue: { type: object, required: [id, kind, serious, title, sources, foundBy, review], properties: { id: { type: string, format: uuid }, kind: { type: string, enum: [risk, missing_paper, contradiction] }, serious: { type: string, enum: [high, medium, low] }, title: { type: string }, sources: { type: array, description: A contradiction has two or more., items: { $ref: "#/components/schemas/IssueSource" } }, foundBy: { type: string, enum: [run, agent] }, review: { $ref: "#/components/schemas/IssueReview" } } }
+    IssueRun: { type: object, required: [id, status, problem, leftOut, createdAt, files, filesDone, notRead], properties: { id: { type: string, format: uuid }, status: { type: string, enum: [working, done, stopped, failed] }, problem: { type: string }, leftOut: { type: integer, description: Statements that were not compared because there were too many. }, createdAt: { type: string, format: date-time }, files: { type: integer }, filesDone: { type: integer }, notRead: { type: array, items: { type: string } } } }
+    IssueList: { type: object, required: [issues], properties: { issues: { type: array, items: { $ref: "#/components/schemas/Issue" } }, run: { $ref: "#/components/schemas/IssueRun" } } }

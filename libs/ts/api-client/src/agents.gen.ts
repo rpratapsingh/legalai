@@ -570,6 +570,62 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/projects/{projectId}/issues": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                projectId: components["parameters"]["ProjectId"];
+            };
+            cookie?: never;
+        };
+        /** @description Problems found in this matter's files, the most serious first, and the latest run that looked for them. */
+        get: operations["listIssues"];
+        put?: never;
+        /** @description Reads every file and compares them. 400 while another run works. Sending the same id again starts it once. */
+        post: operations["findIssues"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/issue-runs/{runId}/stop": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                runId: components["parameters"]["RunId"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["stopIssues"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/issues/{itemId}/review": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                itemId: components["parameters"]["ItemId"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put: operations["reviewIssue"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -1022,6 +1078,47 @@ export interface components {
                 id: string;
                 name: string;
             }[];
+        };
+        /** @enum {string} */
+        IssueReview: "open" | "accepted" | "dismissed";
+        IssueSource: {
+            passageId: string;
+            /** @description The file. */
+            title: string;
+            page: number;
+            quote: string;
+        };
+        Issue: {
+            /** Format: uuid */
+            id: string;
+            /** @enum {string} */
+            kind: "risk" | "missing_paper" | "contradiction";
+            /** @enum {string} */
+            serious: "high" | "medium" | "low";
+            title: string;
+            /** @description A contradiction has two or more. */
+            sources: components["schemas"]["IssueSource"][];
+            /** @enum {string} */
+            foundBy: "run" | "agent";
+            review: components["schemas"]["IssueReview"];
+        };
+        IssueRun: {
+            /** Format: uuid */
+            id: string;
+            /** @enum {string} */
+            status: "working" | "done" | "stopped" | "failed";
+            problem: string;
+            /** @description Statements that were not compared because there were too many. */
+            leftOut: number;
+            /** Format: date-time */
+            createdAt: string;
+            files: number;
+            filesDone: number;
+            notRead: string[];
+        };
+        IssueList: {
+            issues: components["schemas"]["Issue"][];
+            run?: components["schemas"]["IssueRun"];
         };
     };
     responses: never;
@@ -1787,6 +1884,101 @@ export interface operations {
                 content: {
                     "application/octet-stream": string;
                 };
+            };
+        };
+    };
+    listIssues: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                projectId: components["parameters"]["ProjectId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description ok */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["IssueList"];
+                };
+            };
+        };
+    };
+    findIssues: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                projectId: components["parameters"]["ProjectId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    /** Format: uuid */
+                    id: string;
+                };
+            };
+        };
+        responses: {
+            /** @description started */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    stopIssues: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                runId: components["parameters"]["RunId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description stopping */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    reviewIssue: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                itemId: components["parameters"]["ItemId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    review: components["schemas"]["IssueReview"];
+                };
+            };
+        };
+        responses: {
+            /** @description saved */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
         };
     };

@@ -1,10 +1,12 @@
 import type { Project, WorkItem } from "@legalai/api-client";
 import { useQuery } from "@tanstack/react-query";
+import { useState } from "react";
 import { Link, Outlet, useNavigate, useParams } from "@tanstack/react-router";
 import { Dates, Findings } from "./chronology";
 import { canEdit, useThreads, useWaiting, useWork, waitsIn } from "./data";
 import { Documents } from "./documents";
 import { day, kinds } from "./format";
+import { Issues } from "./issues";
 import { Page } from "./shell";
 import { Tables, TableView } from "./tables";
 import { took } from "./task";
@@ -58,7 +60,10 @@ export function TablePage() {
 }
 export function FindingsTab() {
   const project = useQuery(projectQuery(useProjectId()));
-  return project.data ? <Findings key={project.data.id} project={project.data} /> : null;
+  const [dates, setDates] = useState(false);
+  if (!project.data) return null;
+  const switcher = <div role="group" aria-label="What to show" className="mb-5 flex gap-1">{[false, true].map((d) => <button key={String(d)} type="button" aria-pressed={d === dates} onClick={() => setDates(d)} className={`cursor-pointer rounded border px-2.5 py-1 text-[13px] ${d === dates ? "border-ink bg-page font-medium text-ink" : "border-line bg-page text-soft hover:bg-side"}`}>{d ? "Dates to check" : "Problems"}</button>)}</div>;
+  return dates ? <div className="flex min-h-0 flex-1 flex-col"><div className="px-5 pt-7 md:px-9"><div className="mx-auto max-w-[960px]">{switcher}</div></div><Findings key={project.data.id} project={project.data} /></div> : <Issues key={project.data.id} project={project.data} switcher={switcher} />;
 }
 
 const ended: Record<WorkItem["status"], { text: string; look: Look }> = {

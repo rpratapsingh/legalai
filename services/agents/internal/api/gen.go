@@ -164,6 +164,111 @@ func (e FoundDateKind) Valid() bool {
 	}
 }
 
+// Defines values for IssueFoundBy.
+const (
+	IssueFoundByAgent IssueFoundBy = "agent"
+	IssueFoundByRun   IssueFoundBy = "run"
+)
+
+// Valid indicates whether the value is a known member of the IssueFoundBy enum.
+func (e IssueFoundBy) Valid() bool {
+	switch e {
+	case IssueFoundByAgent:
+		return true
+	case IssueFoundByRun:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for IssueKind.
+const (
+	Contradiction IssueKind = "contradiction"
+	MissingPaper  IssueKind = "missing_paper"
+	Risk          IssueKind = "risk"
+)
+
+// Valid indicates whether the value is a known member of the IssueKind enum.
+func (e IssueKind) Valid() bool {
+	switch e {
+	case Contradiction:
+		return true
+	case MissingPaper:
+		return true
+	case Risk:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for IssueSerious.
+const (
+	High   IssueSerious = "high"
+	Low    IssueSerious = "low"
+	Medium IssueSerious = "medium"
+)
+
+// Valid indicates whether the value is a known member of the IssueSerious enum.
+func (e IssueSerious) Valid() bool {
+	switch e {
+	case High:
+		return true
+	case Low:
+		return true
+	case Medium:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for IssueReview.
+const (
+	IssueReviewAccepted  IssueReview = "accepted"
+	IssueReviewDismissed IssueReview = "dismissed"
+	IssueReviewOpen      IssueReview = "open"
+)
+
+// Valid indicates whether the value is a known member of the IssueReview enum.
+func (e IssueReview) Valid() bool {
+	switch e {
+	case IssueReviewAccepted:
+		return true
+	case IssueReviewDismissed:
+		return true
+	case IssueReviewOpen:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for IssueRunStatus.
+const (
+	IssueRunStatusDone    IssueRunStatus = "done"
+	IssueRunStatusFailed  IssueRunStatus = "failed"
+	IssueRunStatusStopped IssueRunStatus = "stopped"
+	IssueRunStatusWorking IssueRunStatus = "working"
+)
+
+// Valid indicates whether the value is a known member of the IssueRunStatus enum.
+func (e IssueRunStatus) Valid() bool {
+	switch e {
+	case IssueRunStatusDone:
+		return true
+	case IssueRunStatusFailed:
+		return true
+	case IssueRunStatusStopped:
+		return true
+	case IssueRunStatusWorking:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for LaterKind.
 const (
 	Disapproved     LaterKind = "disapproved"
@@ -669,6 +774,64 @@ type FoundDate struct {
 // FoundDateKind defines model for FoundDate.Kind.
 type FoundDateKind string
 
+// Issue defines model for Issue.
+type Issue struct {
+	FoundBy IssueFoundBy       `json:"foundBy"`
+	Id      openapi_types.UUID `json:"id"`
+	Kind    IssueKind          `json:"kind"`
+	Review  IssueReview        `json:"review"`
+	Serious IssueSerious       `json:"serious"`
+
+	// Sources A contradiction has two or more.
+	Sources []IssueSource `json:"sources"`
+	Title   string        `json:"title"`
+}
+
+// IssueFoundBy defines model for Issue.FoundBy.
+type IssueFoundBy string
+
+// IssueKind defines model for Issue.Kind.
+type IssueKind string
+
+// IssueSerious defines model for Issue.Serious.
+type IssueSerious string
+
+// IssueList defines model for IssueList.
+type IssueList struct {
+	Issues []Issue   `json:"issues"`
+	Run    *IssueRun `json:"run,omitempty"`
+}
+
+// IssueReview defines model for IssueReview.
+type IssueReview string
+
+// IssueRun defines model for IssueRun.
+type IssueRun struct {
+	CreatedAt time.Time          `json:"createdAt"`
+	Files     int                `json:"files"`
+	FilesDone int                `json:"filesDone"`
+	Id        openapi_types.UUID `json:"id"`
+
+	// LeftOut Statements that were not compared because there were too many.
+	LeftOut int            `json:"leftOut"`
+	NotRead []string       `json:"notRead"`
+	Problem string         `json:"problem"`
+	Status  IssueRunStatus `json:"status"`
+}
+
+// IssueRunStatus defines model for IssueRun.Status.
+type IssueRunStatus string
+
+// IssueSource defines model for IssueSource.
+type IssueSource struct {
+	Page      int    `json:"page"`
+	PassageId string `json:"passageId"`
+	Quote     string `json:"quote"`
+
+	// Title The file.
+	Title string `json:"title"`
+}
+
 // LaterKind defines model for LaterKind.
 type LaterKind string
 
@@ -1104,6 +1267,11 @@ type TableId = openapi_types.UUID
 // TaskId defines model for TaskId.
 type TaskId = openapi_types.UUID
 
+// ReviewIssueJSONBody defines body for ReviewIssue for application/json ContentType.
+type ReviewIssueJSONBody struct {
+	Review IssueReview `json:"review"`
+}
+
 // ExportDatesParams defines parameters for ExportDates.
 type ExportDatesParams struct {
 	As As `form:"as" json:"as"`
@@ -1112,6 +1280,11 @@ type ExportDatesParams struct {
 // ExportFindingsParams defines parameters for ExportFindings.
 type ExportFindingsParams struct {
 	As As `form:"as" json:"as"`
+}
+
+// FindIssuesJSONBody defines body for FindIssues for application/json ContentType.
+type FindIssuesJSONBody struct {
+	Id openapi_types.UUID `json:"id"`
 }
 
 // ExportTableParams defines parameters for ExportTable.
@@ -1128,6 +1301,9 @@ type ReviewDateJSONRequestBody = Decision
 // ReviewFindingJSONRequestBody defines body for ReviewFinding for application/json ContentType.
 type ReviewFindingJSONRequestBody = Decision
 
+// ReviewIssueJSONRequestBody defines body for ReviewIssue for application/json ContentType.
+type ReviewIssueJSONRequestBody ReviewIssueJSONBody
+
 // ReviewLimitJSONRequestBody defines body for ReviewLimit for application/json ContentType.
 type ReviewLimitJSONRequestBody = Decision
 
@@ -1136,6 +1312,9 @@ type SetLimitStartJSONRequestBody = LimitStart
 
 // AskPartJSONRequestBody defines body for AskPart for application/json ContentType.
 type AskPartJSONRequestBody = NewPartVersion
+
+// FindIssuesJSONRequestBody defines body for FindIssues for application/json ContentType.
+type FindIssuesJSONRequestBody FindIssuesJSONBody
 
 // StartRunJSONRequestBody defines body for StartRun for application/json ContentType.
 type StartRunJSONRequestBody = NewRun
@@ -1170,6 +1349,12 @@ type ServerInterface interface {
 	// (PUT /v1/findings/{itemId}/review)
 	ReviewFinding(w http.ResponseWriter, r *http.Request, itemId ItemId)
 
+	// (POST /v1/issue-runs/{runId}/stop)
+	StopIssues(w http.ResponseWriter, r *http.Request, runId RunId)
+
+	// (PUT /v1/issues/{itemId}/review)
+	ReviewIssue(w http.ResponseWriter, r *http.Request, itemId ItemId)
+
 	// (PUT /v1/limits/{itemId}/review)
 	ReviewLimit(w http.ResponseWriter, r *http.Request, itemId ItemId)
 
@@ -1193,6 +1378,12 @@ type ServerInterface interface {
 
 	// (GET /v1/projects/{projectId}/findings/export)
 	ExportFindings(w http.ResponseWriter, r *http.Request, projectId ProjectId, params ExportFindingsParams)
+
+	// (GET /v1/projects/{projectId}/issues)
+	ListIssues(w http.ResponseWriter, r *http.Request, projectId ProjectId)
+
+	// (POST /v1/projects/{projectId}/issues)
+	FindIssues(w http.ResponseWriter, r *http.Request, projectId ProjectId)
 
 	// (GET /v1/projects/{projectId}/runs)
 	ListRuns(w http.ResponseWriter, r *http.Request, projectId ProjectId)
@@ -1278,6 +1469,16 @@ func (_ Unimplemented) ReviewFinding(w http.ResponseWriter, r *http.Request, ite
 	w.WriteHeader(http.StatusNotImplemented)
 }
 
+// (POST /v1/issue-runs/{runId}/stop)
+func (_ Unimplemented) StopIssues(w http.ResponseWriter, r *http.Request, runId RunId) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// (PUT /v1/issues/{itemId}/review)
+func (_ Unimplemented) ReviewIssue(w http.ResponseWriter, r *http.Request, itemId ItemId) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
 // (PUT /v1/limits/{itemId}/review)
 func (_ Unimplemented) ReviewLimit(w http.ResponseWriter, r *http.Request, itemId ItemId) {
 	w.WriteHeader(http.StatusNotImplemented)
@@ -1315,6 +1516,16 @@ func (_ Unimplemented) ListFindings(w http.ResponseWriter, r *http.Request, proj
 
 // (GET /v1/projects/{projectId}/findings/export)
 func (_ Unimplemented) ExportFindings(w http.ResponseWriter, r *http.Request, projectId ProjectId, params ExportFindingsParams) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// (GET /v1/projects/{projectId}/issues)
+func (_ Unimplemented) ListIssues(w http.ResponseWriter, r *http.Request, projectId ProjectId) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// (POST /v1/projects/{projectId}/issues)
+func (_ Unimplemented) FindIssues(w http.ResponseWriter, r *http.Request, projectId ProjectId) {
 	w.WriteHeader(http.StatusNotImplemented)
 }
 
@@ -1522,6 +1733,58 @@ func (siw *ServerInterfaceWrapper) ReviewFinding(w http.ResponseWriter, r *http.
 
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		siw.Handler.ReviewFinding(w, r, itemId)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// StopIssues operation middleware
+func (siw *ServerInterfaceWrapper) StopIssues(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "runId" -------------
+	var runId RunId
+
+	err = runtime.BindStyledParameterWithOptions("simple", "runId", chi.URLParam(r, "runId"), &runId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "runId", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.StopIssues(w, r, runId)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// ReviewIssue operation middleware
+func (siw *ServerInterfaceWrapper) ReviewIssue(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "itemId" -------------
+	var itemId ItemId
+
+	err = runtime.BindStyledParameterWithOptions("simple", "itemId", chi.URLParam(r, "itemId"), &itemId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "itemId", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ReviewIssue(w, r, itemId)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -1762,6 +2025,58 @@ func (siw *ServerInterfaceWrapper) ExportFindings(w http.ResponseWriter, r *http
 
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		siw.Handler.ExportFindings(w, r, projectId, params)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// ListIssues operation middleware
+func (siw *ServerInterfaceWrapper) ListIssues(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "projectId" -------------
+	var projectId ProjectId
+
+	err = runtime.BindStyledParameterWithOptions("simple", "projectId", chi.URLParam(r, "projectId"), &projectId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "projectId", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ListIssues(w, r, projectId)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// FindIssues operation middleware
+func (siw *ServerInterfaceWrapper) FindIssues(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "projectId" -------------
+	var projectId ProjectId
+
+	err = runtime.BindStyledParameterWithOptions("simple", "projectId", chi.URLParam(r, "projectId"), &projectId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "projectId", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.FindIssues(w, r, projectId)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -2502,6 +2817,18 @@ func HandlerWithOptions(si ServerInterface, options ChiServerOptions) http.Handl
 	r.Group(func(r chi.Router) {
 		r.Get(options.BaseURL+"/v1/projects/{projectId}/findings/export", wrapper.ExportFindings)
 	})
+	r.Group(func(r chi.Router) {
+		r.Get(options.BaseURL+"/v1/projects/{projectId}/issues", wrapper.ListIssues)
+	})
+	r.Group(func(r chi.Router) {
+		r.Post(options.BaseURL+"/v1/projects/{projectId}/issues", wrapper.FindIssues)
+	})
+	r.Group(func(r chi.Router) {
+		r.Post(options.BaseURL+"/v1/issue-runs/{runId}/stop", wrapper.StopIssues)
+	})
+	r.Group(func(r chi.Router) {
+		r.Put(options.BaseURL+"/v1/issues/{itemId}/review", wrapper.ReviewIssue)
+	})
 
 	return r
 }
@@ -2575,6 +2902,39 @@ type ReviewFinding204Response struct {
 }
 
 func (response ReviewFinding204Response) VisitReviewFindingResponse(w http.ResponseWriter) error {
+	w.WriteHeader(204)
+	return nil
+}
+
+type StopIssuesRequestObject struct {
+	RunId RunId `json:"runId"`
+}
+
+type StopIssuesResponseObject interface {
+	VisitStopIssuesResponse(w http.ResponseWriter) error
+}
+
+type StopIssues202Response struct {
+}
+
+func (response StopIssues202Response) VisitStopIssuesResponse(w http.ResponseWriter) error {
+	w.WriteHeader(202)
+	return nil
+}
+
+type ReviewIssueRequestObject struct {
+	ItemId ItemId `json:"itemId"`
+	Body   *ReviewIssueJSONRequestBody
+}
+
+type ReviewIssueResponseObject interface {
+	VisitReviewIssueResponse(w http.ResponseWriter) error
+}
+
+type ReviewIssue204Response struct {
+}
+
+func (response ReviewIssue204Response) VisitReviewIssueResponse(w http.ResponseWriter) error {
 	w.WriteHeader(204)
 	return nil
 }
@@ -2780,6 +3140,45 @@ func (response ExportFindings200ApplicationoctetStreamResponse) VisitExportFindi
 	}
 	_, err := io.Copy(w, response.Body)
 	return err
+}
+
+type ListIssuesRequestObject struct {
+	ProjectId ProjectId `json:"projectId"`
+}
+
+type ListIssuesResponseObject interface {
+	VisitListIssuesResponse(w http.ResponseWriter) error
+}
+
+type ListIssues200JSONResponse IssueList
+
+func (response ListIssues200JSONResponse) VisitListIssuesResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type FindIssuesRequestObject struct {
+	ProjectId ProjectId `json:"projectId"`
+	Body      *FindIssuesJSONRequestBody
+}
+
+type FindIssuesResponseObject interface {
+	VisitFindIssuesResponse(w http.ResponseWriter) error
+}
+
+type FindIssues202Response struct {
+}
+
+func (response FindIssues202Response) VisitFindIssuesResponse(w http.ResponseWriter) error {
+	w.WriteHeader(202)
+	return nil
 }
 
 type ListRunsRequestObject struct {
@@ -3209,6 +3608,12 @@ type StrictServerInterface interface {
 	// (PUT /v1/findings/{itemId}/review)
 	ReviewFinding(ctx context.Context, request ReviewFindingRequestObject) (ReviewFindingResponseObject, error)
 
+	// (POST /v1/issue-runs/{runId}/stop)
+	StopIssues(ctx context.Context, request StopIssuesRequestObject) (StopIssuesResponseObject, error)
+
+	// (PUT /v1/issues/{itemId}/review)
+	ReviewIssue(ctx context.Context, request ReviewIssueRequestObject) (ReviewIssueResponseObject, error)
+
 	// (PUT /v1/limits/{itemId}/review)
 	ReviewLimit(ctx context.Context, request ReviewLimitRequestObject) (ReviewLimitResponseObject, error)
 
@@ -3232,6 +3637,12 @@ type StrictServerInterface interface {
 
 	// (GET /v1/projects/{projectId}/findings/export)
 	ExportFindings(ctx context.Context, request ExportFindingsRequestObject) (ExportFindingsResponseObject, error)
+
+	// (GET /v1/projects/{projectId}/issues)
+	ListIssues(ctx context.Context, request ListIssuesRequestObject) (ListIssuesResponseObject, error)
+
+	// (POST /v1/projects/{projectId}/issues)
+	FindIssues(ctx context.Context, request FindIssuesRequestObject) (FindIssuesResponseObject, error)
 
 	// (GET /v1/projects/{projectId}/runs)
 	ListRuns(ctx context.Context, request ListRunsRequestObject) (ListRunsResponseObject, error)
@@ -3454,6 +3865,65 @@ func (sh *strictHandler) ReviewFinding(w http.ResponseWriter, r *http.Request, i
 		sh.options.ResponseErrorHandlerFunc(w, r, err)
 	} else if validResponse, ok := response.(ReviewFindingResponseObject); ok {
 		if err := validResponse.VisitReviewFindingResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// StopIssues operation middleware
+func (sh *strictHandler) StopIssues(w http.ResponseWriter, r *http.Request, runId RunId) {
+	var request StopIssuesRequestObject
+
+	request.RunId = runId
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.StopIssues(ctx, request.(StopIssuesRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "StopIssues")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(StopIssuesResponseObject); ok {
+		if err := validResponse.VisitStopIssuesResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// ReviewIssue operation middleware
+func (sh *strictHandler) ReviewIssue(w http.ResponseWriter, r *http.Request, itemId ItemId) {
+	var request ReviewIssueRequestObject
+
+	request.ItemId = itemId
+
+	var body ReviewIssueJSONRequestBody
+	if err := runtime.BindJSONBody(r, &body); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.ReviewIssue(ctx, request.(ReviewIssueRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "ReviewIssue")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(ReviewIssueResponseObject); ok {
+		if err := validResponse.VisitReviewIssueResponse(w); err != nil {
 			sh.options.ResponseErrorHandlerFunc(w, r, err)
 		}
 	} else if response != nil {
@@ -3685,6 +4155,65 @@ func (sh *strictHandler) ExportFindings(w http.ResponseWriter, r *http.Request, 
 		sh.options.ResponseErrorHandlerFunc(w, r, err)
 	} else if validResponse, ok := response.(ExportFindingsResponseObject); ok {
 		if err := validResponse.VisitExportFindingsResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// ListIssues operation middleware
+func (sh *strictHandler) ListIssues(w http.ResponseWriter, r *http.Request, projectId ProjectId) {
+	var request ListIssuesRequestObject
+
+	request.ProjectId = projectId
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.ListIssues(ctx, request.(ListIssuesRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "ListIssues")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(ListIssuesResponseObject); ok {
+		if err := validResponse.VisitListIssuesResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// FindIssues operation middleware
+func (sh *strictHandler) FindIssues(w http.ResponseWriter, r *http.Request, projectId ProjectId) {
+	var request FindIssuesRequestObject
+
+	request.ProjectId = projectId
+
+	var body FindIssuesJSONRequestBody
+	if err := runtime.BindJSONBody(r, &body); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.FindIssues(ctx, request.(FindIssuesRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "FindIssues")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(FindIssuesResponseObject); ok {
+		if err := validResponse.VisitFindIssuesResponse(w); err != nil {
 			sh.options.ResponseErrorHandlerFunc(w, r, err)
 		}
 	} else if response != nil {

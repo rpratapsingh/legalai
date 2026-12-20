@@ -145,3 +145,33 @@ func LoadTable() (t Table, err error) {
 	}
 	return t, nil
 }
+
+//go:embed issues/find_issues.yaml
+var issuesFile []byte
+
+// Issues is the recipe that looks for problems: one rule for reading a file, and
+// one for comparing what different files say.
+type Issues struct {
+	Name    string       `yaml:"name"`
+	Version int          `yaml:"version"`
+	Job     string       `yaml:"job"`
+	Read    string       `yaml:"read"`
+	Compare string       `yaml:"compare"`
+	Limits  IssuesLimits `yaml:"limits"`
+}
+
+type IssuesLimits struct {
+	Files      int `yaml:"files"`
+	Statements int `yaml:"statements"`
+	Parallel   int `yaml:"parallel"`
+}
+
+func LoadIssues() (r Issues, err error) {
+	if err = yaml.UnmarshalWithOptions(issuesFile, &r, yaml.Strict()); err != nil {
+		return r, fmt.Errorf("recipe find_issues: %w", err)
+	}
+	if r.Name != "find_issues" || r.Version < 1 || r.Job == "" || r.Read == "" || r.Compare == "" || min(r.Limits.Files, r.Limits.Statements, r.Limits.Parallel) < 1 {
+		return r, errors.New("recipe find_issues has a missing setting")
+	}
+	return r, nil
+}
