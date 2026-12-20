@@ -62,7 +62,7 @@ func (s *Server) StartWork(ctx context.Context, in *pb.StartWorkRequest) (*pb.St
 	if errors.Join(e1, e2) != nil {
 		return nil, status.Error(codes.InvalidArgument, "send a work and a project ID")
 	}
-	if in.Kind != "" && !slices.Contains([]string{"task", "part", "table", "dates", "problems", "draft"}, in.Kind) {
+	if in.Kind != "" && !slices.Contains([]string{"task", "part", "table", "dates", "problems", "draft", "contract"}, in.Kind) {
 		return nil, status.Error(codes.InvalidArgument, "say what is started")
 	}
 	who := authz.From(ctx)
@@ -112,7 +112,7 @@ func (s *Server) ListReadyDocuments(ctx context.Context, in *pb.ListReadyDocumen
 // RecordExport is for anyone who can see the matter, viewers too.
 func (s *Server) RecordExport(ctx context.Context, in *pb.RecordExportRequest) (*pb.RecordExportResponse, error) {
 	project, err := uuid.Parse(in.ProjectId)
-	known := (in.What == "table" || in.What == "chronology" || in.What == "findings") && (in.Format == "excel" || in.Format == "word") || in.What == "draft" && in.Format == "word"
+	known := (in.What == "table" || in.What == "chronology" || in.What == "findings" || in.What == "contract") && (in.Format == "excel" || in.Format == "word") || in.What == "draft" && in.Format == "word"
 	if _, bad := uuid.Parse(in.ItemId); err != nil || !known || in.ItemId != "" && bad != nil {
 		return nil, status.Error(codes.InvalidArgument, "say which matter, what and in which format")
 	}

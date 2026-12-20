@@ -180,6 +180,37 @@ func LoadDraft() (d Draft, err error) {
 	return d, nil
 }
 
+//go:embed contracts/review_contract.yaml
+var contractFile []byte
+
+// Contract is the recipe that holds a contract against a playbook: one rule for
+// finding what the contract says on a topic, and one for judging it.
+type Contract struct {
+	Name    string         `yaml:"name"`
+	Version int            `yaml:"version"`
+	Job     string         `yaml:"job"`
+	Judge   string         `yaml:"judge_job"`
+	Read    string         `yaml:"read"`
+	Compare string         `yaml:"compare"`
+	Change  string         `yaml:"change"`
+	Limits  ContractLimits `yaml:"limits"`
+}
+
+type ContractLimits struct {
+	Parallel int `yaml:"parallel"`
+	Sources  int `yaml:"sources"`
+}
+
+func LoadContract() (r Contract, err error) {
+	if err = yaml.UnmarshalWithOptions(contractFile, &r, yaml.Strict()); err != nil {
+		return r, fmt.Errorf("recipe review_contract: %w", err)
+	}
+	if r.Name != "review_contract" || r.Version < 1 || r.Job == "" || r.Judge == "" || r.Read == "" || r.Compare == "" || r.Change == "" || min(r.Limits.Parallel, r.Limits.Sources) < 1 {
+		return r, errors.New("recipe review_contract has a missing setting")
+	}
+	return r, nil
+}
+
 //go:embed issues/find_issues.yaml
 var issuesFile []byte
 
