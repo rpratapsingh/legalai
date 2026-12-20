@@ -99,3 +99,22 @@ def add(person, docs, name, data):
         assert r.status == 200
     assert person.call("POST", f"{docs}/{up['id']}/uploaded")[0] == 202
     return up["id"]
+
+
+def long_pdf(pages):
+    """A typed file with many pages. Each page is a list of lines."""
+    safe = lambda line: line.replace("\\", "\\\\").replace("(", "\\(").replace(")", "\\)")
+    n = len(pages)
+    parts = ["<< /Type /Catalog /Pages 2 0 R >>", f"<< /Type /Pages /Kids [{' '.join(f'{4 + 2 * i} 0 R' for i in range(n))}] /Count {n} >>",
+             "<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>"]
+    for i, lines in enumerate(pages):
+        body = "BT /F1 11 Tf 60 790 Td 15 TL " + " ".join(f"({safe(line)}) Tj T*" for line in lines) + " ET"
+        parts += [f"<< /Type /Page /Parent 2 0 R /MediaBox [0 0 595 842] /Contents {5 + 2 * i} 0 R /Resources << /Font << /F1 3 0 R >> >> >>",
+                  f"<< /Length {len(body)} >>\nstream\n{body}\nendstream"]
+    out, places = bytearray(b"%PDF-1.4\n"), []
+    for k, part in enumerate(parts, 1):
+        places.append(len(out))
+        out += f"{k} 0 obj\n{part}\nendobj\n".encode()
+    table = len(out)
+    out += f"xref\n0 {len(parts) + 1}\n0000000000 65535 f \n".encode() + b"".join(f"{p:010} 00000 n \n".encode() for p in places)
+    return bytes(out) + f"trailer << /Size {len(parts) + 1} /Root 1 0 R >>\nstartxref\n{table}\n%%EOF".encode()

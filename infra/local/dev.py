@@ -26,6 +26,7 @@ for line in pathlib.Path(".env").read_text().splitlines():
     if "=" in line and not line.startswith("#"):
         name, value = line.split("=", 1)
         env[name] = value.split(" #")[0].strip()
+env["MODEL_PROFILE"] = os.environ.get("MODEL_PROFILE", env["MODEL_PROFILE"])  # `MODEL_PROFILE=big make dev` for the big test
 
 SERVICES = {
     "modelgw": (["bin/modelgw"], env["MODELGW_ADDR"]),

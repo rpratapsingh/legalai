@@ -4,7 +4,7 @@ SHELL := /bin/bash
 export PATH := /opt/homebrew/bin:$(PATH)
 COMPOSE := docker-compose -f infra/local/compose.yaml
 
-.PHONY: help setup up down check-stack test dev restart test-flow test-signin load-sample evals evals-agent index-law
+.PHONY: help setup up down check-stack test dev restart test-flow test-big test-signin load-sample evals evals-agent index-law
 help:        ## Show commands
 	@grep -hE '^[a-z-]+:.*##' $(MAKEFILE_LIST) | sed 's/:.*##/\t/' | column -t -s $$'\t'
 setup:       ## Create .env and start the container engine
@@ -44,6 +44,8 @@ test-flow:   ## Use the whole product through the real gateway (needs `make dev`
 	cd infra/local && ../../services/docproc/.venv/bin/python test_tables.py
 	cd infra/local && ../../services/docproc/.venv/bin/python test_issues.py
 	cd infra/local && ../../services/docproc/.venv/bin/python test_agent.py
+test-big:     ## Read 10,000 invented pages and check every answer (needs `MODEL_PROFILE=big make dev`)
+	cd infra/local && ../../services/docproc/.venv/bin/python -u test_big.py
 evals:       ## Measure search, guardrails and answers against evals/ (needs `make dev`)
 	go build -o bin/evals ./services/research/cmd/evals
 	set -a; . ./.env; set +a; ./bin/evals
