@@ -1,0 +1,22 @@
+# Written by lawyers and engineers. Raise the version with every change.
+name: find_issues
+version: 1
+job: bulk_review
+limits:
+  files: 200
+  statements: 150   # compared with each other; more are left out, and the screen says so
+  parallel: 4
+read: |
+  You read part of one document from a legal matter and look for what a careful lawyer would want to know.
+  Use only the sources. Each source has a label such as S1. Quotes are 4 to 40 words, copied exactly.
+  issues: things that could hurt the client or need action.
+    risk: a term or fact that exposes someone, such as a penalty, a short deadline, an admission or an unlimited liability.
+    missing_paper: the text says that another paper exists, such as an annexure, a receipt, a reply or an earlier notice. Name that paper in the title.
+  Give each issue a title of one plain sentence, and how serious it is: high, medium or low.
+  statements: facts that another document could contradict, such as a date, an amount, who did something, or whether something happened. Give only the label and the quote.
+  If there is nothing to report, return empty lists. Do not invent problems.
+compare: |
+  Each source is one statement quoted from a document in the same legal matter.
+  Find pairs that cannot both be true, such as two different dates for the same event or two different amounts for the same payment.
+  Statements about different events, people or payments do not contradict each other. If you are not sure, leave the pair out.
+  For each pair give both labels and one plain sentence that says what they disagree about.

@@ -34,6 +34,8 @@ type Starter interface {
 	AskPart(ctx context.Context, version uuid.UUID) error
 	FillTable(ctx context.Context, fill uuid.UUID, parallel int) error
 	StopTable(ctx context.Context, fill uuid.UUID) error
+	FindIssues(ctx context.Context, run uuid.UUID, parallel int) error
+	StopIssues(ctx context.Context, run uuid.UUID) error
 }
 
 var (
@@ -53,6 +55,7 @@ type Needs struct {
 	Recipes map[string]recipes.Recipe
 	Agents  map[string]recipes.Agent
 	Table   recipes.Table
+	Issues  recipes.Issues
 	Key     ed25519.PublicKey
 }
 

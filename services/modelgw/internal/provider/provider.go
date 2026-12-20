@@ -121,6 +121,10 @@ func played(p Prompt) string {
 		b, _ := json.Marshal(map[string]any{"answers": []map[string]string{{"answer": "Yes, it begins: " + quote, "source": m[1], "quote": quote}}})
 		return string(b)
 	}
+	if strings.Contains(string(p.Schema), `"issues"`) { // one reading of the search for problems
+		b, _ := json.Marshal(map[string]any{"issues": []map[string]string{{"kind": "risk", "title": "The file begins with words worth a look.", "serious": "low", "source": m[1], "quote": quote}}, "statements": []map[string]string{{"source": m[1], "quote": quote}}})
+		return string(b)
+	}
 	if !strings.Contains(string(p.Schema), `"paragraphs"`) {
 		return "{}"
 	}

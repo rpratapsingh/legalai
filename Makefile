@@ -42,6 +42,7 @@ test-flow:   ## Use the whole product through the real gateway (needs `make dev`
 	cd infra/local && MUST_ANSWER=1 ../../services/docproc/.venv/bin/python test_upload.py
 	cd infra/local && ../../services/docproc/.venv/bin/python test_chronology.py
 	cd infra/local && ../../services/docproc/.venv/bin/python test_tables.py
+	cd infra/local && ../../services/docproc/.venv/bin/python test_issues.py
 	cd infra/local && ../../services/docproc/.venv/bin/python test_agent.py
 evals:       ## Measure search, guardrails and answers against evals/ (needs `make dev`)
 	go build -o bin/evals ./services/research/cmd/evals

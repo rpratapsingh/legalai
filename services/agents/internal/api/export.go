@@ -235,6 +235,8 @@ func (s *server) ExportDates(ctx context.Context, r ExportDatesRequestObject) (E
 	return ExportDates200ApplicationoctetStreamResponse{Body: body, ContentLength: size, Headers: ExportDates200ResponseHeaders{ContentDisposition: &name}}, nil
 }
 
+func itoa(n int) string { return strconv.Itoa(n) }
+
 func (s *server) ExportFindings(ctx context.Context, r ExportFindingsRequestObject) (ExportFindingsResponseObject, error) {
 	got, err := s.ListFindings(ctx, ListFindingsRequestObject{ProjectId: r.ProjectId})
 	if err != nil {
@@ -250,7 +252,13 @@ func (s *server) ExportFindings(ctx context.Context, r ExportFindingsRequestObje
 			}
 			g.Rows = append(g.Rows, []office.Cell{office.Text(findings[f.Kind]), foundDay(f.Date), office.Text(f.Date.Sentence), office.Text(f.Date.DocumentName), office.Text(strconv.Itoa(f.Date.Page)), office.Text(reviews[f.Review])})
 		}
-		return office.Report{Title: "Findings", Notes: []string{made(), fmt.Sprintf("%d findings that a lawyer dismissed are left out.", left)}, Grids: []office.Grid{g}}, nil
+		more, err := s.ListIssues(ctx, ListIssuesRequestObject{ProjectId: r.ProjectId})
+		if err != nil {
+			return office.Report{}, err
+		}
+		problems, gone := issueGrid(more.(ListIssues200JSONResponse).Issues)
+		g.Name = "Dates to check"
+		return office.Report{Title: "Findings", Notes: []string{made(), fmt.Sprintf("%d findings that a lawyer dismissed are left out.", left+gone)}, Grids: []office.Grid{problems, g}}, nil
 	})
 	if err != nil {
 		return nil, err
