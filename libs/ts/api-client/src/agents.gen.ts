@@ -187,6 +187,63 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/projects/{projectId}/work": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                projectId: components["parameters"]["ProjectId"];
+            };
+            cookie?: never;
+        };
+        /** @description The latest 50 tasks of a matter, newest first, without what was shown. */
+        get: operations["listWork"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/parts/{partId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                partId: components["parameters"]["PartId"];
+            };
+            cookie?: never;
+        };
+        /** @description One file's reading, with every version and question. */
+        get: operations["getPart"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/parts/{partId}/versions": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                partId: components["parameters"]["PartId"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** @description A question changes nothing. An improvement reads the file again, and the new version is used from then on if it finds something. 400 while another one is being read. */
+        post: operations["askPart"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/projects/{projectId}/threads/{threadId}/tasks": {
         parameters: {
             query?: never;
@@ -412,7 +469,8 @@ export interface components {
         TaskEvent: {
             number: number;
             /** @enum {string} */
-            kind: "step" | "note" | "plan" | "message" | "question" | "reply" | "paragraph";
+            kind: "step" | "note" | "plan" | "message" | "question" | "reply" | "paragraph" | "part";
+            part?: components["schemas"]["TaskPart"];
             step?: components["schemas"]["TaskStep"];
             /** @description For a note, message, reply or paragraph. */
             text?: string;
@@ -434,6 +492,74 @@ export interface components {
             about?: string;
             /** @description Passages that can be opened. */
             found?: number;
+        };
+        /** @enum {string} */
+        ReadingStatus: "queued" | "working" | "reported" | "nothing" | "refused" | "failed" | "stopped";
+        TaskPart: {
+            id: string;
+            title: string;
+            status: components["schemas"]["ReadingStatus"];
+            /** @description Checked points. */
+            found: number;
+            version: number;
+        };
+        PartPoint: {
+            text: string;
+            sources: components["schemas"]["TaskSource"][];
+        };
+        PartVersion: {
+            /** Format: uuid */
+            id: string;
+            /** @enum {string} */
+            kind: "first" | "question" | "improve";
+            asked: string;
+            status: components["schemas"]["ReadingStatus"];
+            removed: number;
+            /** Format: date-time */
+            createdAt: string;
+            points: components["schemas"]["PartPoint"][];
+        };
+        PartDetail: {
+            /** Format: uuid */
+            id: string;
+            /** Format: uuid */
+            taskId: string;
+            /** Format: uuid */
+            threadId: string;
+            /** Format: uuid */
+            projectId: string;
+            title: string;
+            covers: string;
+            /**
+             * Format: uuid
+             * @description The version in use.
+             */
+            current?: string;
+            versions: components["schemas"]["PartVersion"][];
+        };
+        NewPartVersion: {
+            /** Format: uuid */
+            id: string;
+            /** @enum {string} */
+            kind: "question" | "improve";
+            text: string;
+        };
+        WorkItem: {
+            /** Format: uuid */
+            id: string;
+            /** Format: uuid */
+            threadId: string;
+            text: string;
+            status: components["schemas"]["TaskStatus"];
+            /** Format: date-time */
+            createdAt: string;
+            seconds: number;
+            steps: number;
+            parts: number;
+            partsOver: number;
+        };
+        WorkList: {
+            work: components["schemas"]["WorkItem"][];
         };
         PlanStep: {
             text: string;
@@ -518,6 +644,7 @@ export interface components {
     };
     responses: never;
     parameters: {
+        PartId: string;
         TaskId: string;
         ProjectId: string;
         RunId: string;
@@ -772,6 +899,74 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["StartedTask"];
                 };
+            };
+        };
+    };
+    listWork: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                projectId: components["parameters"]["ProjectId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description ok */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WorkList"];
+                };
+            };
+        };
+    };
+    getPart: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                partId: components["parameters"]["PartId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description ok */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PartDetail"];
+                };
+            };
+        };
+    };
+    askPart: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                partId: components["parameters"]["PartId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["NewPartVersion"];
+            };
+        };
+        responses: {
+            /** @description started */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
         };
     };

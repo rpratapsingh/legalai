@@ -1,13 +1,14 @@
-import type { Source, Task, TaskEnding, TaskEvent, TaskStep } from "@legalai/api-client";
+import type { Source, Task, TaskEnding, TaskEvent, TaskPart, TaskStep } from "@legalai/api-client";
 import { useEffect, useRef, useState } from "react";
 
 type Item = { number: number } & ({ kind: "step"; step: TaskStep } | { kind: "note" | "message" | "reply"; text: string } | { kind: "question"; id: string; text: string; choices: string[]; open: boolean });
-export type View = { items: Item[]; plan: { text: string; state: "todo" | "doing" | "done" }[]; paragraphs: { number: number; text: string; sources: Source[] }[]; steps: number };
+export type View = { items: Item[]; plan: { text: string; state: "todo" | "doing" | "done" }[]; paragraphs: { number: number; text: string; sources: Source[] }[]; steps: number; parts: TaskPart[] };
 
 /** Puts events in the order they happened. A step comes twice, when it starts
  *  and when it ends, and stays where it started. */
 export function view(events: TaskEvent[]): View {
   const items: Item[] = [], paragraphs: View["paragraphs"] = [];
+  const parts = new Map<string, TaskPart>(); // keeps the order they were made in
   let plan: View["plan"] = [];
   for (const e of [...events].sort((a, b) => a.number - b.number)) {
     if (e.kind === "step" && e.step) {
@@ -15,6 +16,7 @@ export function view(events: TaskEvent[]): View {
       if (at < 0) items.push({ number: e.number, kind: "step", step });
       else items[at] = { number: items[at]!.number, kind: "step", step };
     } else if (e.kind === "plan" && e.plan) plan = e.plan;
+    else if (e.kind === "part" && e.part) parts.set(e.part.id, e.part);
     else if (e.kind === "question" && e.question) items.push({ number: e.number, kind: "question", ...e.question, open: true });
     else if (e.kind === "paragraph" && e.text && e.sources) paragraphs.push({ number: e.number, text: e.text, sources: e.sources });
     else if ((e.kind === "note" || e.kind === "message" || e.kind === "reply") && e.text) {
@@ -23,7 +25,7 @@ export function view(events: TaskEvent[]): View {
       items.push({ number: e.number, kind: e.kind, text: e.text });
     }
   }
-  return { items, plan, paragraphs, steps: items.filter((x) => x.kind === "step").length };
+  return { items, plan, paragraphs, steps: items.filter((x) => x.kind === "step").length, parts: [...parts.values()] };
 }
 
 export type Live = { events: TaskEvent[]; status: Task["status"]; problem: string; removed: number; seconds: number; lost: boolean };

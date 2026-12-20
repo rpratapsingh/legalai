@@ -1,6 +1,6 @@
 // Parts shared by the web app and, later, the Word and Google Docs add-ins.
 // They know nothing about matters, models or the API.
-import { ArrowUp, X } from "lucide-react";
+import { ArrowLeft, ArrowUp, X } from "lucide-react";
 import type { ButtonHTMLAttributes, InputHTMLAttributes, ReactNode } from "react";
 
 export { ArrowLeft, ArrowUpDown, Check, ChevronDown, Circle, CircleDot, ChevronRight, Flag, LayoutGrid, LoaderCircle, Menu, Paperclip, Search, SquarePen, TriangleAlert } from "lucide-react";
@@ -37,11 +37,11 @@ export const Dot = ({ children }: { children: string }) => <span title={children
 export const Mark = ({ size = 18 }: { size?: number }) => <svg aria-hidden="true" width={size} height={size} viewBox="0 0 18 18" className="shrink-0"><rect width="18" height="18" rx="2" className="fill-act" /><path d="M5 4.5v9h8" fill="none" strokeWidth="2" className="stroke-on-act" /><rect x="10" y="4.5" width="3" height="3" className="fill-accent" /></svg>;
 
 /** The column on the right that opens a source or one part of the work. */
-export function Panel({ label, title, top, children, onClose }: { label: string; title: ReactNode; top?: ReactNode; children: ReactNode; onClose: () => void }) {
+export function Panel({ label, title, top, children, onClose, onBack }: { label: string; onBack?: () => void; title: ReactNode; top?: ReactNode; children: ReactNode; onClose: () => void }) {
   return (
     <aside aria-label={label} onKeyDown={(e) => e.key === "Escape" && onClose()} className="flex w-[380px] max-w-full shrink-0 flex-col border-l border-line bg-page max-lg:fixed max-lg:inset-y-0 max-lg:right-0 max-lg:z-20">
       <div className="border-b border-line px-5 py-3">
-        <div className="flex items-start justify-between gap-3">{title}<button type="button" aria-label={`Close ${label.toLowerCase()}`} onClick={onClose} className="cursor-pointer rounded border border-line bg-page p-1.5 text-soft hover:bg-side"><X size={14} aria-hidden /></button></div>
+        <div className="flex items-start gap-3">{onBack && <button type="button" aria-label="Back" onClick={onBack} className="cursor-pointer rounded border border-line bg-page p-1.5 text-soft hover:bg-side"><ArrowLeft size={14} aria-hidden /></button>}<div className="min-w-0 flex-1">{title}</div><button type="button" aria-label={`Close ${label.toLowerCase()}`} onClick={onClose} className="cursor-pointer rounded border border-line bg-page p-1.5 text-soft hover:bg-side"><X size={14} aria-hidden /></button></div>
         {top}
       </div>
       <div className="flex-1 overflow-y-auto px-5 pb-5">{children}</div>

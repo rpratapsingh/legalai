@@ -13,6 +13,9 @@ func TestOurLabelsAreNeverShown(t *testing.T) {
 		"The S1 says so.":                           "The source says so.",
 		"Payment is due under S9 of the contract.":  "Payment is due under S9 of the contract.",
 		"Section 138 and BS1 stay, and so does s1.": "Section 138 and BS1 stay, and so does s1.",
+		"S1: 14 March 2024, the notice was sent.":   "14 March 2024, the notice was sent.",
+		"S2 - The loom stopped.":                    "The loom stopped.",
+		"S9: not ours.":                             "S9: not ours.",
 		"Nothing to change.":                        "Nothing to change.",
 	} {
 		if got := WithoutLabels(in, given); got != want {

@@ -42,6 +42,19 @@ paths:
       description: A request the agent works through, choosing its own steps. Sending the same id again does not start a second one.
       requestBody: { required: true, content: { application/json: { schema: { $ref: "#/components/schemas/NewTask" } } } }
       responses: { "202": { description: started, content: { application/json: { schema: { $ref: "#/components/schemas/StartedTask" } } } } }
+  /v1/projects/{projectId}/work:
+    parameters: [{ $ref: "#/components/parameters/ProjectId" }]
+    get: { operationId: listWork, description: "The latest 50 tasks of a matter, newest first, without what was shown.", responses: { "200": { description: ok, content: { application/json: { schema: { $ref: "#/components/schemas/WorkList" } } } } } }
+  /v1/parts/{partId}:
+    parameters: [{ $ref: "#/components/parameters/PartId" }]
+    get: { operationId: getPart, description: "One file's reading, with every version and question.", responses: { "200": { description: ok, content: { application/json: { schema: { $ref: "#/components/schemas/PartDetail" } } } } } }
+  /v1/parts/{partId}/versions:
+    parameters: [{ $ref: "#/components/parameters/PartId" }]
+    post:
+      operationId: askPart
+      description: A question changes nothing. An improvement reads the file again, and the new version is used from then on if it finds something. 400 while another one is being read.
+      requestBody: { required: true, content: { application/json: { schema: { $ref: "#/components/schemas/NewPartVersion" } } } }
+      responses: { "202": { description: started } }
   /v1/projects/{projectId}/threads/{threadId}/tasks:
     parameters: [{ $ref: "#/components/parameters/ProjectId" }, { name: threadId, in: path, required: true, schema: { type: string, format: uuid } }]
     get: { operationId: listTasks, description: "Every task in a thread with all that was shown, oldest first.", responses: { "200": { description: ok, content: { application/json: { schema: { $ref: "#/components/schemas/TaskList" } } } } } }
@@ -73,6 +86,7 @@ paths:
     get: { operationId: getStep, description: What one step gave back., responses: { "200": { description: ok, content: { application/json: { schema: { $ref: "#/components/schemas/StepDetail" } } } } } }
 components:
   parameters:
+    PartId: { name: partId, in: path, required: true, schema: { type: string, format: uuid } }
     TaskId: { name: taskId, in: path, required: true, schema: { type: string, format: uuid } }
     ProjectId: { name: projectId, in: path, required: true, schema: { type: string, format: uuid } }
     RunId: { name: runId, in: path, required: true, schema: { type: string, format: uuid } }
@@ -114,13 +128,22 @@ components:
       required: [number, kind]
       properties:
         number: { type: integer }
-        kind: { type: string, enum: [step, note, plan, message, question, reply, paragraph] }
+        kind: { type: string, enum: [step, note, plan, message, question, reply, paragraph, part] }
+        part: { $ref: "#/components/schemas/TaskPart" }
         step: { $ref: "#/components/schemas/TaskStep" }
         text: { type: string, description: "For a note, message, reply or paragraph." }
         plan: { type: array, items: { $ref: "#/components/schemas/PlanStep" } }
         question: { $ref: "#/components/schemas/TaskQuestion" }
         sources: { type: array, items: { $ref: "#/components/schemas/TaskSource" } }
     TaskStep: { type: object, required: [id, tool, now, done, status], properties: { id: { type: string }, tool: { type: string }, now: { type: string, description: The title while it runs. }, done: { type: string, description: The title afterwards. }, status: { type: string, enum: [running, done, failed] }, summary: { type: string }, about: { type: string, description: The judgment it read. }, found: { type: integer, description: Passages that can be opened. } } }
+    ReadingStatus: { type: string, enum: [queued, working, reported, nothing, refused, failed, stopped] }
+    TaskPart: { type: object, required: [id, title, status, found, version], properties: { id: { type: string }, title: { type: string }, status: { $ref: "#/components/schemas/ReadingStatus" }, found: { type: integer, description: Checked points. }, version: { type: integer } } }
+    PartPoint: { type: object, required: [text, sources], properties: { text: { type: string }, sources: { type: array, items: { $ref: "#/components/schemas/TaskSource" } } } }
+    PartVersion: { type: object, required: [id, kind, asked, status, removed, createdAt, points], properties: { id: { type: string, format: uuid }, kind: { type: string, enum: [first, question, improve] }, asked: { type: string }, status: { $ref: "#/components/schemas/ReadingStatus" }, removed: { type: integer }, createdAt: { type: string, format: date-time }, points: { type: array, items: { $ref: "#/components/schemas/PartPoint" } } } }
+    PartDetail: { type: object, required: [id, taskId, threadId, projectId, title, covers, versions], properties: { id: { type: string, format: uuid }, taskId: { type: string, format: uuid }, threadId: { type: string, format: uuid }, projectId: { type: string, format: uuid }, title: { type: string }, covers: { type: string }, current: { type: string, format: uuid, description: The version in use. }, versions: { type: array, items: { $ref: "#/components/schemas/PartVersion" } } } }
+    NewPartVersion: { type: object, required: [id, kind, text], properties: { id: { type: string, format: uuid }, kind: { type: string, enum: [question, improve] }, text: { type: string, minLength: 1, maxLength: 1000 } } }
+    WorkItem: { type: object, required: [id, threadId, text, status, createdAt, seconds, steps, parts, partsOver], properties: { id: { type: string, format: uuid }, threadId: { type: string, format: uuid }, text: { type: string }, status: { $ref: "#/components/schemas/TaskStatus" }, createdAt: { type: string, format: date-time }, seconds: { type: integer }, steps: { type: integer }, parts: { type: integer }, partsOver: { type: integer } } }
+    WorkList: { type: object, required: [work], properties: { work: { type: array, items: { $ref: "#/components/schemas/WorkItem" } } } }
     PlanStep: { type: object, required: [text, state], properties: { text: { type: string }, state: { type: string, enum: [todo, doing, done] } } }
     TaskQuestion: { type: object, required: [id, text, choices], properties: { id: { type: string }, text: { type: string }, choices: { type: array, items: { type: string } } } }
     TaskSource:

@@ -4,6 +4,7 @@
 package tasks
 
 import (
+	"cmp"
 	"time"
 
 	"go.temporal.io/sdk/temporal"
@@ -15,6 +16,7 @@ import (
 
 const (
 	WorkflowName  = "RunTask"
+	TalkName      = "RunPartTalk"
 	Prefix        = "Task" // goes before each step's name, since recipes have a Finish too
 	Signal        = "task"
 	Stop, Replied = "stop", "replied"
@@ -121,15 +123,64 @@ func useTools(ctx workflow.Context, task string, ids []string, parallel int) (as
 		workflow.Go(ctx, func(c workflow.Context) {
 			defer all.Done()
 			defer slots.Release(1)
-			waits := false
-			if e := workflow.ExecuteActivity(steps(c, 5*time.Minute, temporalx.DeadAfter, 5), Prefix+"UseTool", task, id).Get(c, &waits); e != nil {
+			var used Used
+			if e := workflow.ExecuteActivity(steps(c, 5*time.Minute, temporalx.DeadAfter, 5), Prefix+"UseTool", task, id).Get(c, &used); e != nil {
 				err = e
+				return
 			}
-			asks = asks || waits
+			asks = asks || used.Waits
+			if len(used.Parts) > 0 {
+				if e := readParts(c, task, id, used.Parts, parallel); e != nil {
+					err = e
+				}
+			}
 		})
 	}
 	all.Wait(ctx)
 	return asks, err
+}
+
+// readParts reads every file and then gives the agent one result. A file that
+// cannot be read does not stop the others.
+func readParts(ctx workflow.Context, task, step string, parts []string, parallel int) error {
+	slots, all := workflow.NewSemaphore(ctx, int64(max(parallel, 1))), workflow.NewWaitGroup(ctx)
+	var lost error
+	for _, part := range parts {
+		if err := slots.Acquire(ctx, 1); err != nil || lost != nil {
+			break
+		}
+		all.Add(1)
+		workflow.Go(ctx, func(c workflow.Context) {
+			defer all.Done()
+			defer slots.Release(1)
+			if err := readPart(c, task, part); job.Is(err, job.NoAccess) {
+				lost = err
+			}
+		})
+	}
+	all.Wait(ctx)
+	if lost != nil || ctx.Err() != nil {
+		return cmp.Or(lost, ctx.Err())
+	}
+	return workflow.ExecuteActivity(steps(ctx, 10*time.Minute, temporalx.DeadAfter, 8), Prefix+"Gather", task, step).Get(ctx, nil)
+}
+
+func readPart(ctx workflow.Context, work, version string) error {
+	err := workflow.ExecuteActivity(steps(ctx, 6*time.Hour, temporalx.DeadAfter, 5), Prefix+"ReadPart", work, version).Get(ctx, nil)
+	if err == nil || job.Is(err, job.NoAccess) || temporal.IsCanceledError(err) {
+		return err
+	}
+	return workflow.ExecuteActivity(steps(ctx, temporalx.DeadAfter, 0, 8), Prefix+"PartFailed", work, version).Get(ctx, nil)
+}
+
+// RunPartTalk answers a question about one part, or improves it, after the task.
+func RunPartTalk(ctx workflow.Context, version string) error {
+	if err := readPart(ctx, version, version); job.Is(err, job.NoAccess) {
+		return workflow.ExecuteActivity(steps(ctx, temporalx.DeadAfter, 0, 20), Prefix+"Abandon", version).Get(ctx, nil)
+	} else if err != nil {
+		return err
+	}
+	return workflow.ExecuteActivity(steps(ctx, temporalx.DeadAfter, 0, 20), Prefix+"EndTalk", version).Get(ctx, nil)
 }
 
 func failed(stopped bool) string {

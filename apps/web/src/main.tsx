@@ -4,7 +4,7 @@ import { createRootRoute, createRoute, createRouter, Outlet, RouterProvider } fr
 import { StrictMode } from "react";
 import { createRoot } from "react-dom/client";
 import { useMe } from "./data";
-import { DatesTab, DocumentsTab, FindingsTab, MatterLayout, ThreadPage, ThreadsTab } from "./matter";
+import { DatesTab, DocumentsTab, FindingsTab, MatterLayout, ThreadPage, ThreadsTab, WorkTab } from "./matter";
 import { Page, Shell } from "./shell";
 import "./styles.css";
 import { applyTheme, savedTheme } from "./theme";
@@ -36,8 +36,9 @@ const threads = createRoute({ getParentRoute: () => matter, path: "/", component
 const documents = createRoute({ getParentRoute: () => matter, path: "/documents", component: DocumentsTab });
 const dates = createRoute({ getParentRoute: () => matter, path: "/dates", component: DatesTab });
 const findings = createRoute({ getParentRoute: () => matter, path: "/findings", component: FindingsTab });
+const work = createRoute({ getParentRoute: () => matter, path: "/work", component: WorkTab });
 const thread = createRoute({ getParentRoute: () => matter, path: "/threads/$threadId", component: ThreadPage });
-const router = createRouter({ routeTree: root.addChildren([home, start, client, matter.addChildren([threads, documents, dates, findings, thread])]) });
+const router = createRouter({ routeTree: root.addChildren([home, start, client, matter.addChildren([threads, work, documents, dates, findings, thread])]) });
 declare module "@tanstack/react-router" { interface Register { router: typeof router } }
 
 applyTheme(savedTheme());

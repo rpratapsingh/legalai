@@ -9,6 +9,7 @@ import (
 
 var (
 	labelAside = regexp.MustCompile(`\s*[(\[]\s*S\d{1,2}(?:\s*(?:,|and)\s*S\d{1,2})*\s*[)\]]`)
+	labelFirst = regexp.MustCompile(`(?m)^\s*S\d{1,2}\s*[:–—-]\s+`) // "S1: 14 March 2024"
 	label      = regexp.MustCompile(`\b(?:[Ss]ource\s+)?S\d{1,2}\b`)
 )
 
@@ -25,12 +26,13 @@ func WithoutLabels(text string, given map[string]string) string {
 		}
 		return true
 	}
-	text = labelAside.ReplaceAllStringFunc(text, func(s string) string {
+	drop := func(s string) string {
 		if ours(s) {
 			return ""
 		}
 		return s
-	})
+	}
+	text = labelAside.ReplaceAllStringFunc(labelFirst.ReplaceAllStringFunc(text, drop), drop)
 	var out strings.Builder
 	last := 0
 	for _, at := range label.FindAllStringIndex(text, -1) {

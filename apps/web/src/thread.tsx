@@ -5,7 +5,9 @@ import { type FormEvent, type KeyboardEvent, type ReactNode, useEffect, useRef, 
 import { canEdit, useTasks, useThreads } from "./data";
 import { caseTitle, citation, day, laterLabel, laterMark, place } from "./format";
 import { AttachFiles } from "./documents";
+import { PartPanel, partsDone } from "./parts";
 import { TaskBlock, useTell } from "./task";
+import { view } from "./useTask";
 import { Button, Label, Mark, Panel, Problem, Send, TriangleAlert, Waiting } from "./ui";
 import { useAnswer } from "./useAnswer";
 
@@ -174,26 +176,30 @@ export function SourcePanel({ projectId, source, onClose }: { projectId: string;
 export function ThreadView({ project, threadId }: { project: Project; threadId: string }) {
   const queries = useQueryClient();
   const [source, setSource] = useState<Source>();
+  const [part, setPart] = useState<string>(); // an open part, or "all" for the list
   const thread = useQuery<Thread>({ queryKey: ["thread", threadId], queryFn: () => read(research.GET("/v1/threads/{threadId}", { params: { path: { threadId } } })) });
   const threads = useThreads(project.id);
   const ask = useAsk(project.id, threadId, () => undefined);
   const tasks = useTasks(project.id, threadId);
   const refresh = () => void Promise.all(["thread", "tasks"].map((k) => queries.invalidateQueries({ queryKey: [k, threadId] })));
   const stop = useMutation({ mutationFn: (questionId: string) => read(research.POST("/v1/questions/{questionId}/stop", { params: { path: { questionId } } })), onSuccess: refresh });
-  useEffect(() => setSource(undefined), [threadId]);
+  useEffect(() => { setSource(undefined); setPart(undefined); }, [threadId]);
   const title = threads.data?.find((t) => t.id === threadId)?.title ?? thread.data?.title ?? "Thread";
   const running = thread.data?.questions.some((q) => q.status === "running") ?? false;
   const active = tasks.data?.find((x) => x.status === "working" || x.status === "waiting");
   // The agent says when it asks something or goes on, before the list is read again.
   const [asks, setAsks] = useState<string>();
   const tell = useTell(active?.id ?? "");
+  const parts = tasks.data?.flatMap((x) => view(x.events).parts) ?? [];
+  const openPart = (id: string) => { setSource(undefined); setPart(id); };
   const turns = [...(thread.data?.questions.map((q) => ({ at: q.askedAt, q, task: undefined })) ?? []), ...(tasks.data?.map((task) => ({ at: task.createdAt, q: undefined, task })) ?? [])].sort((a, b) => a.at.localeCompare(b.at));
   return (
     <div className="flex min-h-0 flex-1">
       <div className="flex min-w-0 flex-1 flex-col">
-        <header className="border-b border-line px-5 py-3 md:px-8">
+        <header className="flex items-center justify-between gap-4 border-b border-line px-5 py-3 md:px-8"><div className="min-w-0">
           <p className="m-0 truncate"><Link to="/projects/$projectId" params={{ projectId: project.id }} className="text-soft no-underline hover:underline">{project.name}</Link> <span aria-hidden="true" className="text-soft">/</span> <span className="font-semibold">{title}</span></p>
-          <p className="m-0 text-xs text-soft">{project.clientName}</p>
+          <p className="m-0 text-xs text-soft">{project.clientName}{parts.length > 0 && ` · ${partsDone(parts)}`}</p>
+          </div>{parts.length > 0 && <Button quiet className="shrink-0" onClick={() => openPart("all")}>Parts of this work · {parts.length}</Button>}
         </header>
         <div className="flex-1 overflow-y-auto px-5 py-6 md:px-8"><div className="mx-auto max-w-[760px]">
           {thread.isPending && <Waiting>Opening the thread…</Waiting>}
@@ -201,13 +207,14 @@ export function ThreadView({ project, threadId }: { project: Project; threadId: 
           {stop.error && <Problem error={stop.error} />}
           {tasks.error && <Problem error={tasks.error} retry={() => void tasks.refetch()} />}
           {turns.map(({ q, task }) => q ? <QuestionBlock key={q.id} question={q} onSource={setSource} onEnd={refresh} onStop={() => stop.mutate(q.id)} onConfirm={() => ask.mutate({ text: q.text, confirmed: true })} />
-            : <TaskBlock key={task.id} task={task} canEdit={canEdit(project)} onSource={setSource} onEnd={refresh} onAsks={setAsks} onConfirm={() => ask.mutate({ text: task.text, confirmed: true, work: true })} />)}
+            : <TaskBlock key={task.id} task={task} canEdit={canEdit(project)} onSource={setSource} onEnd={refresh} onAsks={setAsks} onPart={openPart} onConfirm={() => ask.mutate({ text: task.text, confirmed: true, work: true })} />)}
         </div></div>
         {thread.data && canEdit(project) && <div className="px-5 pb-5 md:px-8"><div className="mx-auto max-w-[760px]">{active
           ? <AskBox key="tell" plain project={project} label={asks ? "Answer the question above" : "Add something while it works"} busy={tell.isPending} error={tell.error} onAsk={(text) => tell.mutateAsync({ text, questionId: asks })} />
           : <AskBox key="ask" project={project} label="Reply in this thread" busy={ask.isPending || running} error={ask.error} onAsk={(text, lookIn, work) => ask.mutateAsync({ text, lookIn, work })} />}</div></div>}
       </div>
-      {source && <SourcePanel projectId={project.id} source={source} onClose={() => setSource(undefined)} />}
+      {source ? <SourcePanel projectId={project.id} source={source} onClose={() => setSource(undefined)} />
+        : part && <PartPanel open={part} parts={parts} canEdit={canEdit(project)} onOpen={setPart} onSource={setSource} onClose={() => setPart(undefined)} onChanged={refresh} />}
     </div>
   );
 }

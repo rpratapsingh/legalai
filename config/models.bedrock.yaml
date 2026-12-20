@@ -17,6 +17,7 @@ routes:
   research_answer: { model: UNCONFIRMED, intended: Claude Sonnet 5, max_output_tokens: 12000, effort: medium, context_tokens: 200000 }
   drafting:        { model: UNCONFIRMED, intended: Claude Opus 5, max_output_tokens: 32000, effort: high, context_tokens: 200000 }
   agent_lead:      { model: UNCONFIRMED, intended: Claude Opus 5, max_output_tokens: 16000, effort: high, context_tokens: 200000, needs: [tools] }
+  bulk_review:     { model: UNCONFIRMED, intended: Claude Haiku 4.5, max_output_tokens: 4096, context_tokens: 200000, needs: [json] }
   claim_support:   { model: UNCONFIRMED, intended: Claude Sonnet 5, max_output_tokens: 256, thinking: "off", needs: [json] }
   scope_check:     { model: UNCONFIRMED, intended: Claude Haiku 4.5, max_output_tokens: 256, needs: [json] }
   query_rewrite:   { model: UNCONFIRMED, intended: Claude Haiku 4.5, max_output_tokens: 512, needs: [json] }

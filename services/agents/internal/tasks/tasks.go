@@ -67,6 +67,8 @@ type task struct {
 	body                      string
 	confirmed, full, reminded bool
 	turns, calls, heard       int
+	segment, segments         int   // where this conversation starts, and which one it is
+	kept                      []int // passages it was started with
 	created                   time.Time
 	recipe                    recipes.Agent
 }
@@ -78,8 +80,8 @@ func (a *Activities) load(ctx context.Context, id string) (t task, err error) {
 	}
 	var recipe string
 	if err = a.save(ctx, t.who, "reading the task", func(tx pgx.Tx) error {
-		return tx.QueryRow(ctx, `SELECT thread_id, body, confirmed, full_context, reminded, turns, calls, heard, created_at, recipe FROM agents.tasks WHERE id=$1`, id).
-			Scan(&t.thread, &t.body, &t.confirmed, &t.full, &t.reminded, &t.turns, &t.calls, &t.heard, &t.created, &recipe)
+		return tx.QueryRow(ctx, `SELECT thread_id, body, confirmed, full_context, reminded, turns, calls, heard, created_at, recipe, segment_from, segments, kept FROM agents.tasks WHERE id=$1`, id).
+			Scan(&t.thread, &t.body, &t.confirmed, &t.full, &t.reminded, &t.turns, &t.calls, &t.heard, &t.created, &recipe, &t.segment, &t.segments, &t.kept)
 	}); err != nil {
 		return t, err
 	}
@@ -144,19 +146,29 @@ func (a *Activities) Think(ctx context.Context, id string, n int) (Turn, error) 
 	if err != nil {
 		return Turn{}, err
 	}
-	if len(history) > 2*n+1 {
+	if len(history) > 2*n+1-t.segment {
 		return a.after(ctx, t, n)
 	}
 	l := t.recipe.Limits
-	if t.full || t.turns >= l.Turns || t.calls >= l.Calls || time.Since(t.created) > time.Duration(l.Minutes)*time.Minute {
+	if t.full && t.segments >= l.Segments || t.turns >= l.Turns || t.calls >= l.Calls || time.Since(t.created) > time.Duration(l.Minutes)*time.Minute {
 		return Turn{Done: true}, nil
 	}
-	if len(history) == 2*n {
-		told, err := a.told(ctx, t, n)
+	if len(history) == 2*n-t.segment {
+		told, err := a.told(ctx, &t, n)
 		if err != nil {
 			return Turn{}, err
 		}
+		if t.segment == 2*n {
+			history = nil // a fresh conversation
+		}
 		history = append(history, told)
+	}
+	var kept []*mpb.Source
+	if err := a.save(ctx, t.who, "reading the passages", func(tx pgx.Tx) (err error) {
+		kept, err = sources(ctx, tx, t.id, t.kept)
+		return err
+	}); err != nil {
+		return Turn{}, err
 	}
 	offer, err := offered(t.recipe.Tools)
 	if err != nil {
@@ -169,7 +181,7 @@ func (a *Activities) Think(ctx context.Context, id string, n int) (Turn, error) 
 	}); err != nil {
 		return Turn{}, err
 	}
-	said, use, err := a.generate(ctx, &mpb.GenerateRequest{Job: t.recipe.Job, Rules: t.recipe.Rules, Tools: offer, Turns: history})
+	said, use, err := a.generate(ctx, &mpb.GenerateRequest{Job: t.recipe.Job, Rules: t.recipe.Rules, Tools: offer, Sources: kept, Turns: history})
 	if err != nil {
 		return Turn{}, job.Plain("the model call", err)
 	}
@@ -224,7 +236,7 @@ func (a *Activities) generate(ctx context.Context, in *mpb.GenerateRequest) (*mp
 // history is everything said so far. It is only ever added to.
 func (a *Activities) history(ctx context.Context, t task) (out []*mpb.Turn, err error) {
 	err = a.save(ctx, t.who, "reading the conversation", func(tx pgx.Tx) error {
-		rows, err := tx.Query(ctx, `SELECT content FROM agents.turns WHERE task_id=$1 ORDER BY number`, t.id)
+		rows, err := tx.Query(ctx, `SELECT content FROM agents.turns WHERE task_id=$1 AND number>=$2 ORDER BY number`, t.id, t.segment)
 		if err != nil {
 			return err
 		}
@@ -251,21 +263,28 @@ func addTurn(ctx context.Context, tx pgx.Tx, t task, number int, turn *mpb.Turn)
 }
 
 // told writes what the model is told next: the request, or the results of its
-// tools and anything the lawyer added meanwhile.
-func (a *Activities) told(ctx context.Context, t task, n int) (*mpb.Turn, error) {
+// tools and anything the lawyer added meanwhile. When its memory is full, it is
+// told everything that matters again and starts afresh.
+func (a *Activities) told(ctx context.Context, t *task, n int) (*mpb.Turn, error) {
 	turn := &mpb.Turn{Role: mpb.Turn_ROLE_USER}
 	say := func(s string) {
 		turn.Blocks = append(turn.Blocks, &mpb.Block{Kind: &mpb.Block_Text{Text: s}})
 	}
 	if n == 0 {
-		earlier, err := a.earlier(ctx, t)
+		earlier, err := a.earlier(ctx, *t)
 		if err != nil {
 			return nil, err
 		}
 		say(earlier + "The lawyer asks:\n" + t.body)
 	}
 	err := a.save(ctx, t.who, "saving the turn", func(tx pgx.Tx) error {
-		if n > 0 {
+		if t.full {
+			again, err := a.fresh(ctx, tx, t, n)
+			if err != nil {
+				return err
+			}
+			say(again)
+		} else if n > 0 {
 			rows, err := tx.Query(ctx, `SELECT call_id, status, result, labels FROM agents.steps WHERE task_id=$1 AND turn=$2 ORDER BY position`, t.id, n-1)
 			if err != nil {
 				return err
@@ -309,7 +328,7 @@ func (a *Activities) told(ctx context.Context, t task, n int) (*mpb.Turn, error)
 		if _, err := tx.Exec(ctx, `UPDATE agents.tasks SET heard=$2 WHERE id=$1`, t.id, heard); err != nil {
 			return err
 		}
-		return addTurn(ctx, tx, t, 2*n, turn)
+		return addTurn(ctx, tx, *t, 2*n, turn)
 	})
 	return turn, err
 }
@@ -338,7 +357,13 @@ func (a *Activities) earlier(ctx context.Context, t task) (string, error) {
 			return err
 		}
 		var q, answer string
-		_, err = pgx.ForEachRow(rows, []any{&q, &answer}, func() error { add(q, answer); return nil })
+		if _, err = pgx.ForEachRow(rows, []any{&q, &answer}, func() error { add(q, answer); return nil }); err != nil {
+			return err
+		}
+		said, err := partsSaid(ctx, tx, t.thread)
+		if said != "" {
+			b.WriteString("Parts of earlier work reported:\n" + said + "\n")
+		}
 		return err
 	})
 	if b.Len() == 0 {
@@ -444,13 +469,18 @@ func (a *Activities) after(ctx context.Context, t task, n int) (out Turn, err er
 	return out, err
 }
 
-// UseTool runs one tool and saves what it found. True means it asked the lawyer
-// something, and the task now waits.
-func (a *Activities) UseTool(ctx context.Context, id, step string) (bool, error) {
+// Used is what a tool call led to, apart from its result.
+type Used struct {
+	Waits bool     // it asked the lawyer something
+	Parts []string // files to be read before its result is known
+}
+
+// UseTool runs one tool and saves what it found.
+func (a *Activities) UseTool(ctx context.Context, id, step string) (Used, error) {
 	defer temporalx.KeepAlive(ctx)()
 	t, err := a.load(ctx, id)
 	if err != nil {
-		return false, err
+		return Used{}, err
 	}
 	var name, raw, state string
 	allowed := true
@@ -466,7 +496,7 @@ func (a *Activities) UseTool(ctx context.Context, id, step string) (bool, error)
 		_, err = tx.Exec(ctx, `UPDATE agents.steps SET status='running' WHERE id=$1`, step)
 		return err
 	}); err != nil || state == "done" || state == "failed" || state == "waiting" {
-		return state == "waiting", err
+		return Used{Waits: state == "waiting"}, err
 	}
 	c := call{task: id, project: t.project, who: t.who}
 	tl, known := tools[name]
@@ -478,20 +508,27 @@ func (a *Activities) UseTool(ctx context.Context, id, step string) (bool, error)
 		err = wrong("The limit for this task was reached. Finish with what you have.")
 	}
 	if err == nil && name == "ask_lawyer" {
-		return a.ask(ctx, t, step, c.input)
+		waits, err := a.ask(ctx, t, step, c.input)
+		return Used{Waits: waits}, err
 	}
 	if err == nil && name == "update_plan" {
-		return false, a.plan(ctx, t, step, c.input)
+		return Used{}, a.plan(ctx, t, step, c.input)
 	}
 	shown := map[string]any{"id": step, "tool": name}
 	if known && tl.title != nil && err == nil {
 		shown["now"], shown["done"] = tl.title(c.input)
 		started := map[string]any{"step": merge(shown, "status", "running")}
 		if err := a.save(ctx, t.who, "showing the step", func(tx pgx.Tx) error { return t.show(ctx, tx, "step:"+step, "step", started) }); err != nil {
-			return false, err
+			return Used{}, err
 		}
 	}
 	var out outcome
+	if err == nil && name == "review_documents" {
+		var parts []string
+		if parts, out, err = a.split(ctx, t, step, c.input); len(parts) > 0 {
+			return Used{Parts: parts}, err // its result comes from Gather
+		}
+	}
 	if err == nil && tl.run != nil {
 		out, err = tl.run(a, ctx, c)
 	}
@@ -506,13 +543,13 @@ func (a *Activities) UseTool(ctx context.Context, id, step string) (bool, error)
 	default:
 		plain := job.Plain("the tool "+name, err)
 		if job.Is(plain, job.NoAccess) || ctx.Err() != nil || activity.GetInfo(ctx).Attempt < tries {
-			return false, plain
+			return Used{}, plain
 		}
 		// One broken tool should not cost the lawyer the whole task.
 		slog.WarnContext(ctx, "a tool kept failing", "tool", name)
 		state, out = "failed", outcome{text: "This tool is not working at the moment. Go on without it.", summary: "Not available at the moment"}
 	}
-	return false, a.finishStep(ctx, t, step, state, out, shown)
+	return Used{}, a.finishStep(ctx, t, step, state, out, shown)
 }
 
 func code(err error) codes.Code { return status.Code(err) }
@@ -535,8 +572,12 @@ func (a *Activities) finishStep(ctx context.Context, t task, step, state string,
 			return err
 		}
 		labels, size := []int{}, 0
-		for rank, p := range out.found {
-			if size += len(p.Text); size > longestResult && rank > 0 {
+		for i, p := range out.found {
+			rank := i
+			if out.ranks != nil {
+				rank = out.ranks[i]
+			}
+			if size += len(p.Text); size > longestResult && i > 0 {
 				out.text += " The rest was too long to show."
 				break
 			}
@@ -676,13 +717,9 @@ func (a *Activities) Write(ctx context.Context, id string) (string, error) {
 	n := 0
 	began := time.Now()
 	r, err := writer.Writer{Models: a.Models}.Write(ctx, question, found, func(text string, used []writer.Source) error {
-		list := []map[string]any{}
-		for _, s := range used {
-			list = append(list, map[string]any{"kind": s.Kind, "passageId": s.ID, "title": s.Title, "citations": append([]string{}, s.Citations...), "decided": s.Decided, "paragraph": s.Paragraph, "page": s.Page})
-		}
 		n++
 		return a.save(ctx, t.who, "saving a paragraph", func(tx pgx.Tx) error {
-			return t.show(ctx, tx, fmt.Sprintf("paragraph:%d", n), "paragraph", map[string]any{"text": text, "sources": list})
+			return t.show(ctx, tx, fmt.Sprintf("paragraph:%d", n), "paragraph", map[string]any{"text": text, "sources": list(used)})
 		})
 	})
 	// Counts only: never the question or the answer.
@@ -714,6 +751,10 @@ func (a *Activities) Finish(ctx context.Context, id, state string) error {
 	}
 	if err := a.save(ctx, who, "saving the end", func(tx pgx.Tx) error {
 		_, err := tx.Exec(ctx, `UPDATE agents.tasks SET status=$2, problem=$3, finished_at=clock_timestamp() WHERE id=$1 AND status IN ('working','waiting')`, id, state, problem)
+		if err != nil {
+			return err
+		}
+		_, err = tx.Exec(ctx, `UPDATE agents.part_versions SET status='stopped', finished_at=clock_timestamp() WHERE kind='first' AND status IN ('queued','working') AND part_id IN (SELECT id FROM agents.task_parts WHERE task_id=$1)`, id)
 		return err
 	}); err != nil {
 		return err

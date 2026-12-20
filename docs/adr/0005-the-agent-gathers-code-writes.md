@@ -10,4 +10,10 @@
 
 **Crashes.** Each model turn and each tool call is one Temporal step, saved in our own database before the next begins. A step that runs twice finds its first result. Temporal holds only IDs.
 
-**Known limits.** When the model's memory is three quarters full, the task stops gathering and answers with what it has. A wrong choice of search words still gives a weak answer, so the steps can be opened and judged.
+**Parts.** A job over many files is split, one part for each file. A part reads its whole file and reports only points that passed the same checks. Asking a part changes nothing. Improving it makes a new version, which later answers in the thread use. An answer already given is never changed behind the lawyer's back.
+
+**Long tasks.** When the model's memory is three quarters full, the work goes on in a fresh conversation that holds the request, the plan, the notes and the passages that matter most. This can happen four times; after that it answers with what it has. No saved turn is ever edited.
+
+**Silence is not a point.** A sentence that only says the sources do not mention something is removed. A few passages cannot prove that a file is silent.
+
+**Known limits.** The answer is written from a limited number of passages, so a comparison of many files can miss one; the parts show what each file said. A wrong choice of search words still gives a weak answer, so the steps can be opened and judged.

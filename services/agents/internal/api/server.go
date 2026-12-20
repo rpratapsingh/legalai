@@ -31,6 +31,7 @@ type Starter interface {
 	Decide(ctx context.Context, run uuid.UUID, choice string) error
 	StartTask(ctx context.Context, task uuid.UUID, parallel int) error
 	Tell(ctx context.Context, task uuid.UUID, what string) error
+	AskPart(ctx context.Context, version uuid.UUID) error
 }
 
 var (
