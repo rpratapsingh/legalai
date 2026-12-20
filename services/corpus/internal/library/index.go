@@ -29,7 +29,12 @@ var ErrRunning = errors.New("library: this index is already being filled")
 //
 // The index holds what is needed to find a passage, and Postgres holds the text.
 // So neither the text nor the vector is stored in it a second time, and searches
-// use vectors of one byte a number. Before that a passage took 18 KB.
+// use vectors of one byte a number. A passage takes about 6 KB; it was 18.
+//
+// Two copies are easy to miss. Leaving fields out of _source makes OpenSearch keep
+// the whole document for recovery instead, and a vector also gets doc values. We
+// need neither: a lost index is filled again from Postgres, and nothing sorts by or
+// scripts over a vector.
 func (l *Library) EnsureIndex(ctx context.Context) error {
 	if l.Index == "" {
 		return errors.New("library: LAW_INDEX is not set")
@@ -42,10 +47,10 @@ func (l *Library) EnsureIndex(ctx context.Context) error {
 	keyword, text, number := map[string]any{"type": "keyword"}, map[string]any{"type": "text", "analyzer": "english"}, map[string]any{"type": "integer"}
 	return l.Search.Do(ctx, http.MethodPut, "/"+l.Index, map[string]any{
 		"settings": map[string]any{"index": map[string]any{"knn": true, "number_of_shards": 1, "number_of_replicas": 0}},
-		"mappings": map[string]any{"dynamic": "strict", "_source": map[string]any{"excludes": []string{"vector", "body"}}, "properties": map[string]any{
+		"mappings": map[string]any{"dynamic": "strict", "_source": map[string]any{"excludes": []string{"vector", "body"}, "recovery_source_enabled": false}, "properties": map[string]any{
 			"judgment_id": keyword, "title": text, "citations": keyword, "cites": keyword, "sections": keyword, "body": text,
 			"court": keyword, "bench_size": number, "decided": map[string]any{"type": "date"}, "paragraph": number, "page": number, "embedding_model": keyword,
-			"vector": map[string]any{"type": "knn_vector", "dimension": VectorSize, "method": map[string]any{"name": "hnsw", "engine": "lucene", "space_type": "cosinesimil",
+			"vector": map[string]any{"type": "knn_vector", "dimension": VectorSize, "doc_values": false, "method": map[string]any{"name": "hnsw", "engine": "lucene", "space_type": "cosinesimil",
 				"parameters": map[string]any{"encoder": map[string]any{"name": "sq"}}}},
 		}},
 	}, nil)
