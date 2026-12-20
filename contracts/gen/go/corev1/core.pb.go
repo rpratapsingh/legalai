@@ -1009,11 +1009,431 @@ func (*FinishErasingResponse) Descriptor() ([]byte, []int) {
 	return file_legalai_core_v1_core_proto_rawDescGZIP(), []int{18}
 }
 
+type ListApprovedRequest struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Kind          string                 `protobuf:"bytes,1,opt,name=kind,proto3" json:"kind,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *ListApprovedRequest) Reset() {
+	*x = ListApprovedRequest{}
+	mi := &file_legalai_core_v1_core_proto_msgTypes[19]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ListApprovedRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ListApprovedRequest) ProtoMessage() {}
+
+func (x *ListApprovedRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_legalai_core_v1_core_proto_msgTypes[19]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ListApprovedRequest.ProtoReflect.Descriptor instead.
+func (*ListApprovedRequest) Descriptor() ([]byte, []int) {
+	return file_legalai_core_v1_core_proto_rawDescGZIP(), []int{19}
+}
+
+func (x *ListApprovedRequest) GetKind() string {
+	if x != nil {
+		return x.Kind
+	}
+	return ""
+}
+
+type ListApprovedResponse struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Items         []*LibraryItem         `protobuf:"bytes,1,rep,name=items,proto3" json:"items,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *ListApprovedResponse) Reset() {
+	*x = ListApprovedResponse{}
+	mi := &file_legalai_core_v1_core_proto_msgTypes[20]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ListApprovedResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ListApprovedResponse) ProtoMessage() {}
+
+func (x *ListApprovedResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_legalai_core_v1_core_proto_msgTypes[20]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ListApprovedResponse.ProtoReflect.Descriptor instead.
+func (*ListApprovedResponse) Descriptor() ([]byte, []int) {
+	return file_legalai_core_v1_core_proto_rawDescGZIP(), []int{20}
+}
+
+func (x *ListApprovedResponse) GetItems() []*LibraryItem {
+	if x != nil {
+		return x.Items
+	}
+	return nil
+}
+
+type LibraryItem struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Id            string                 `protobuf:"bytes,1,opt,name=id,proto3" json:"id,omitempty"`
+	VersionId     string                 `protobuf:"bytes,2,opt,name=version_id,json=versionId,proto3" json:"version_id,omitempty"`
+	Kind          string                 `protobuf:"bytes,3,opt,name=kind,proto3" json:"kind,omitempty"`
+	Title         string                 `protobuf:"bytes,4,opt,name=title,proto3" json:"title,omitempty"`
+	About         string                 `protobuf:"bytes,5,opt,name=about,proto3" json:"about,omitempty"`
+	Number        int32                  `protobuf:"varint,6,opt,name=number,proto3" json:"number,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *LibraryItem) Reset() {
+	*x = LibraryItem{}
+	mi := &file_legalai_core_v1_core_proto_msgTypes[21]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *LibraryItem) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*LibraryItem) ProtoMessage() {}
+
+func (x *LibraryItem) ProtoReflect() protoreflect.Message {
+	mi := &file_legalai_core_v1_core_proto_msgTypes[21]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use LibraryItem.ProtoReflect.Descriptor instead.
+func (*LibraryItem) Descriptor() ([]byte, []int) {
+	return file_legalai_core_v1_core_proto_rawDescGZIP(), []int{21}
+}
+
+func (x *LibraryItem) GetId() string {
+	if x != nil {
+		return x.Id
+	}
+	return ""
+}
+
+func (x *LibraryItem) GetVersionId() string {
+	if x != nil {
+		return x.VersionId
+	}
+	return ""
+}
+
+func (x *LibraryItem) GetKind() string {
+	if x != nil {
+		return x.Kind
+	}
+	return ""
+}
+
+func (x *LibraryItem) GetTitle() string {
+	if x != nil {
+		return x.Title
+	}
+	return ""
+}
+
+func (x *LibraryItem) GetAbout() string {
+	if x != nil {
+		return x.About
+	}
+	return ""
+}
+
+func (x *LibraryItem) GetNumber() int32 {
+	if x != nil {
+		return x.Number
+	}
+	return 0
+}
+
+type ReadApprovedRequest struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Id            string                 `protobuf:"bytes,1,opt,name=id,proto3" json:"id,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *ReadApprovedRequest) Reset() {
+	*x = ReadApprovedRequest{}
+	mi := &file_legalai_core_v1_core_proto_msgTypes[22]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ReadApprovedRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ReadApprovedRequest) ProtoMessage() {}
+
+func (x *ReadApprovedRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_legalai_core_v1_core_proto_msgTypes[22]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ReadApprovedRequest.ProtoReflect.Descriptor instead.
+func (*ReadApprovedRequest) Descriptor() ([]byte, []int) {
+	return file_legalai_core_v1_core_proto_rawDescGZIP(), []int{22}
+}
+
+func (x *ReadApprovedRequest) GetId() string {
+	if x != nil {
+		return x.Id
+	}
+	return ""
+}
+
+type ReadApprovedResponse struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Item          *LibraryItem           `protobuf:"bytes,1,opt,name=item,proto3" json:"item,omitempty"`
+	Sections      []*LibrarySection      `protobuf:"bytes,2,rep,name=sections,proto3" json:"sections,omitempty"`
+	Text          string                 `protobuf:"bytes,3,opt,name=text,proto3" json:"text,omitempty"`
+	Rules         []*LibraryRule         `protobuf:"bytes,4,rep,name=rules,proto3" json:"rules,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *ReadApprovedResponse) Reset() {
+	*x = ReadApprovedResponse{}
+	mi := &file_legalai_core_v1_core_proto_msgTypes[23]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ReadApprovedResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ReadApprovedResponse) ProtoMessage() {}
+
+func (x *ReadApprovedResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_legalai_core_v1_core_proto_msgTypes[23]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ReadApprovedResponse.ProtoReflect.Descriptor instead.
+func (*ReadApprovedResponse) Descriptor() ([]byte, []int) {
+	return file_legalai_core_v1_core_proto_rawDescGZIP(), []int{23}
+}
+
+func (x *ReadApprovedResponse) GetItem() *LibraryItem {
+	if x != nil {
+		return x.Item
+	}
+	return nil
+}
+
+func (x *ReadApprovedResponse) GetSections() []*LibrarySection {
+	if x != nil {
+		return x.Sections
+	}
+	return nil
+}
+
+func (x *ReadApprovedResponse) GetText() string {
+	if x != nil {
+		return x.Text
+	}
+	return ""
+}
+
+func (x *ReadApprovedResponse) GetRules() []*LibraryRule {
+	if x != nil {
+		return x.Rules
+	}
+	return nil
+}
+
+type LibrarySection struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Heading       string                 `protobuf:"bytes,1,opt,name=heading,proto3" json:"heading,omitempty"`
+	Text          string                 `protobuf:"bytes,2,opt,name=text,proto3" json:"text,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *LibrarySection) Reset() {
+	*x = LibrarySection{}
+	mi := &file_legalai_core_v1_core_proto_msgTypes[24]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *LibrarySection) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*LibrarySection) ProtoMessage() {}
+
+func (x *LibrarySection) ProtoReflect() protoreflect.Message {
+	mi := &file_legalai_core_v1_core_proto_msgTypes[24]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use LibrarySection.ProtoReflect.Descriptor instead.
+func (*LibrarySection) Descriptor() ([]byte, []int) {
+	return file_legalai_core_v1_core_proto_rawDescGZIP(), []int{24}
+}
+
+func (x *LibrarySection) GetHeading() string {
+	if x != nil {
+		return x.Heading
+	}
+	return ""
+}
+
+func (x *LibrarySection) GetText() string {
+	if x != nil {
+		return x.Text
+	}
+	return ""
+}
+
+type LibraryRule struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Topic         string                 `protobuf:"bytes,1,opt,name=topic,proto3" json:"topic,omitempty"`
+	Position      string                 `protobuf:"bytes,2,opt,name=position,proto3" json:"position,omitempty"`
+	Fallback      string                 `protobuf:"bytes,3,opt,name=fallback,proto3" json:"fallback,omitempty"`
+	Never         string                 `protobuf:"bytes,4,opt,name=never,proto3" json:"never,omitempty"`
+	Clause        string                 `protobuf:"bytes,5,opt,name=clause,proto3" json:"clause,omitempty"`
+	Required      bool                   `protobuf:"varint,6,opt,name=required,proto3" json:"required,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *LibraryRule) Reset() {
+	*x = LibraryRule{}
+	mi := &file_legalai_core_v1_core_proto_msgTypes[25]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *LibraryRule) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*LibraryRule) ProtoMessage() {}
+
+func (x *LibraryRule) ProtoReflect() protoreflect.Message {
+	mi := &file_legalai_core_v1_core_proto_msgTypes[25]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use LibraryRule.ProtoReflect.Descriptor instead.
+func (*LibraryRule) Descriptor() ([]byte, []int) {
+	return file_legalai_core_v1_core_proto_rawDescGZIP(), []int{25}
+}
+
+func (x *LibraryRule) GetTopic() string {
+	if x != nil {
+		return x.Topic
+	}
+	return ""
+}
+
+func (x *LibraryRule) GetPosition() string {
+	if x != nil {
+		return x.Position
+	}
+	return ""
+}
+
+func (x *LibraryRule) GetFallback() string {
+	if x != nil {
+		return x.Fallback
+	}
+	return ""
+}
+
+func (x *LibraryRule) GetNever() string {
+	if x != nil {
+		return x.Never
+	}
+	return ""
+}
+
+func (x *LibraryRule) GetClause() string {
+	if x != nil {
+		return x.Clause
+	}
+	return ""
+}
+
+func (x *LibraryRule) GetRequired() bool {
+	if x != nil {
+		return x.Required
+	}
+	return false
+}
+
 type RecordExportRequest struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
 	ProjectId     string                 `protobuf:"bytes,1,opt,name=project_id,json=projectId,proto3" json:"project_id,omitempty"`
-	What          string                 `protobuf:"bytes,2,opt,name=what,proto3" json:"what,omitempty"`                   // table, chronology or findings
-	ItemId        string                 `protobuf:"bytes,3,opt,name=item_id,json=itemId,proto3" json:"item_id,omitempty"` // the table; empty for the others
+	What          string                 `protobuf:"bytes,2,opt,name=what,proto3" json:"what,omitempty"`                   // table, chronology, findings or draft
+	ItemId        string                 `protobuf:"bytes,3,opt,name=item_id,json=itemId,proto3" json:"item_id,omitempty"` // the table or draft; empty for the others
 	Format        string                 `protobuf:"bytes,4,opt,name=format,proto3" json:"format,omitempty"`               // excel or word
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
@@ -1021,7 +1441,7 @@ type RecordExportRequest struct {
 
 func (x *RecordExportRequest) Reset() {
 	*x = RecordExportRequest{}
-	mi := &file_legalai_core_v1_core_proto_msgTypes[19]
+	mi := &file_legalai_core_v1_core_proto_msgTypes[26]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1033,7 +1453,7 @@ func (x *RecordExportRequest) String() string {
 func (*RecordExportRequest) ProtoMessage() {}
 
 func (x *RecordExportRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_legalai_core_v1_core_proto_msgTypes[19]
+	mi := &file_legalai_core_v1_core_proto_msgTypes[26]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1046,7 +1466,7 @@ func (x *RecordExportRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use RecordExportRequest.ProtoReflect.Descriptor instead.
 func (*RecordExportRequest) Descriptor() ([]byte, []int) {
-	return file_legalai_core_v1_core_proto_rawDescGZIP(), []int{19}
+	return file_legalai_core_v1_core_proto_rawDescGZIP(), []int{26}
 }
 
 func (x *RecordExportRequest) GetProjectId() string {
@@ -1085,7 +1505,7 @@ type RecordExportResponse struct {
 
 func (x *RecordExportResponse) Reset() {
 	*x = RecordExportResponse{}
-	mi := &file_legalai_core_v1_core_proto_msgTypes[20]
+	mi := &file_legalai_core_v1_core_proto_msgTypes[27]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1097,7 +1517,7 @@ func (x *RecordExportResponse) String() string {
 func (*RecordExportResponse) ProtoMessage() {}
 
 func (x *RecordExportResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_legalai_core_v1_core_proto_msgTypes[20]
+	mi := &file_legalai_core_v1_core_proto_msgTypes[27]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1110,7 +1530,7 @@ func (x *RecordExportResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use RecordExportResponse.ProtoReflect.Descriptor instead.
 func (*RecordExportResponse) Descriptor() ([]byte, []int) {
-	return file_legalai_core_v1_core_proto_rawDescGZIP(), []int{20}
+	return file_legalai_core_v1_core_proto_rawDescGZIP(), []int{27}
 }
 
 // kind is what the activity log says was started: task, part, table, dates or problems.
@@ -1125,7 +1545,7 @@ type StartWorkRequest struct {
 
 func (x *StartWorkRequest) Reset() {
 	*x = StartWorkRequest{}
-	mi := &file_legalai_core_v1_core_proto_msgTypes[21]
+	mi := &file_legalai_core_v1_core_proto_msgTypes[28]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1137,7 +1557,7 @@ func (x *StartWorkRequest) String() string {
 func (*StartWorkRequest) ProtoMessage() {}
 
 func (x *StartWorkRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_legalai_core_v1_core_proto_msgTypes[21]
+	mi := &file_legalai_core_v1_core_proto_msgTypes[28]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1150,7 +1570,7 @@ func (x *StartWorkRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use StartWorkRequest.ProtoReflect.Descriptor instead.
 func (*StartWorkRequest) Descriptor() ([]byte, []int) {
-	return file_legalai_core_v1_core_proto_rawDescGZIP(), []int{21}
+	return file_legalai_core_v1_core_proto_rawDescGZIP(), []int{28}
 }
 
 func (x *StartWorkRequest) GetWorkId() string {
@@ -1182,7 +1602,7 @@ type StartWorkResponse struct {
 
 func (x *StartWorkResponse) Reset() {
 	*x = StartWorkResponse{}
-	mi := &file_legalai_core_v1_core_proto_msgTypes[22]
+	mi := &file_legalai_core_v1_core_proto_msgTypes[29]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1194,7 +1614,7 @@ func (x *StartWorkResponse) String() string {
 func (*StartWorkResponse) ProtoMessage() {}
 
 func (x *StartWorkResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_legalai_core_v1_core_proto_msgTypes[22]
+	mi := &file_legalai_core_v1_core_proto_msgTypes[29]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1207,7 +1627,7 @@ func (x *StartWorkResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use StartWorkResponse.ProtoReflect.Descriptor instead.
 func (*StartWorkResponse) Descriptor() ([]byte, []int) {
-	return file_legalai_core_v1_core_proto_rawDescGZIP(), []int{22}
+	return file_legalai_core_v1_core_proto_rawDescGZIP(), []int{29}
 }
 
 type ListReadyDocumentsRequest struct {
@@ -1219,7 +1639,7 @@ type ListReadyDocumentsRequest struct {
 
 func (x *ListReadyDocumentsRequest) Reset() {
 	*x = ListReadyDocumentsRequest{}
-	mi := &file_legalai_core_v1_core_proto_msgTypes[23]
+	mi := &file_legalai_core_v1_core_proto_msgTypes[30]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1231,7 +1651,7 @@ func (x *ListReadyDocumentsRequest) String() string {
 func (*ListReadyDocumentsRequest) ProtoMessage() {}
 
 func (x *ListReadyDocumentsRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_legalai_core_v1_core_proto_msgTypes[23]
+	mi := &file_legalai_core_v1_core_proto_msgTypes[30]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1244,7 +1664,7 @@ func (x *ListReadyDocumentsRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListReadyDocumentsRequest.ProtoReflect.Descriptor instead.
 func (*ListReadyDocumentsRequest) Descriptor() ([]byte, []int) {
-	return file_legalai_core_v1_core_proto_rawDescGZIP(), []int{23}
+	return file_legalai_core_v1_core_proto_rawDescGZIP(), []int{30}
 }
 
 func (x *ListReadyDocumentsRequest) GetProjectId() string {
@@ -1263,7 +1683,7 @@ type ListReadyDocumentsResponse struct {
 
 func (x *ListReadyDocumentsResponse) Reset() {
 	*x = ListReadyDocumentsResponse{}
-	mi := &file_legalai_core_v1_core_proto_msgTypes[24]
+	mi := &file_legalai_core_v1_core_proto_msgTypes[31]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1275,7 +1695,7 @@ func (x *ListReadyDocumentsResponse) String() string {
 func (*ListReadyDocumentsResponse) ProtoMessage() {}
 
 func (x *ListReadyDocumentsResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_legalai_core_v1_core_proto_msgTypes[24]
+	mi := &file_legalai_core_v1_core_proto_msgTypes[31]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1288,7 +1708,7 @@ func (x *ListReadyDocumentsResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListReadyDocumentsResponse.ProtoReflect.Descriptor instead.
 func (*ListReadyDocumentsResponse) Descriptor() ([]byte, []int) {
-	return file_legalai_core_v1_core_proto_rawDescGZIP(), []int{24}
+	return file_legalai_core_v1_core_proto_rawDescGZIP(), []int{31}
 }
 
 func (x *ListReadyDocumentsResponse) GetDocuments() []*ReadyDocument {
@@ -1310,7 +1730,7 @@ type ReadyDocument struct {
 
 func (x *ReadyDocument) Reset() {
 	*x = ReadyDocument{}
-	mi := &file_legalai_core_v1_core_proto_msgTypes[25]
+	mi := &file_legalai_core_v1_core_proto_msgTypes[32]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1322,7 +1742,7 @@ func (x *ReadyDocument) String() string {
 func (*ReadyDocument) ProtoMessage() {}
 
 func (x *ReadyDocument) ProtoReflect() protoreflect.Message {
-	mi := &file_legalai_core_v1_core_proto_msgTypes[25]
+	mi := &file_legalai_core_v1_core_proto_msgTypes[32]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1335,7 +1755,7 @@ func (x *ReadyDocument) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ReadyDocument.ProtoReflect.Descriptor instead.
 func (*ReadyDocument) Descriptor() ([]byte, []int) {
-	return file_legalai_core_v1_core_proto_rawDescGZIP(), []int{25}
+	return file_legalai_core_v1_core_proto_rawDescGZIP(), []int{32}
 }
 
 func (x *ReadyDocument) GetId() string {
@@ -1438,7 +1858,36 @@ const file_legalai_core_v1_core_proto_rawDesc = "" +
 	"\x14FinishErasingRequest\x12\x1f\n" +
 	"\vdeletion_id\x18\x01 \x01(\tR\n" +
 	"deletionId\"\x17\n" +
-	"\x15FinishErasingResponse\"y\n" +
+	"\x15FinishErasingResponse\")\n" +
+	"\x13ListApprovedRequest\x12\x12\n" +
+	"\x04kind\x18\x01 \x01(\tR\x04kind\"J\n" +
+	"\x14ListApprovedResponse\x122\n" +
+	"\x05items\x18\x01 \x03(\v2\x1c.legalai.core.v1.LibraryItemR\x05items\"\x94\x01\n" +
+	"\vLibraryItem\x12\x0e\n" +
+	"\x02id\x18\x01 \x01(\tR\x02id\x12\x1d\n" +
+	"\n" +
+	"version_id\x18\x02 \x01(\tR\tversionId\x12\x12\n" +
+	"\x04kind\x18\x03 \x01(\tR\x04kind\x12\x14\n" +
+	"\x05title\x18\x04 \x01(\tR\x05title\x12\x14\n" +
+	"\x05about\x18\x05 \x01(\tR\x05about\x12\x16\n" +
+	"\x06number\x18\x06 \x01(\x05R\x06number\"%\n" +
+	"\x13ReadApprovedRequest\x12\x0e\n" +
+	"\x02id\x18\x01 \x01(\tR\x02id\"\xcd\x01\n" +
+	"\x14ReadApprovedResponse\x120\n" +
+	"\x04item\x18\x01 \x01(\v2\x1c.legalai.core.v1.LibraryItemR\x04item\x12;\n" +
+	"\bsections\x18\x02 \x03(\v2\x1f.legalai.core.v1.LibrarySectionR\bsections\x12\x12\n" +
+	"\x04text\x18\x03 \x01(\tR\x04text\x122\n" +
+	"\x05rules\x18\x04 \x03(\v2\x1c.legalai.core.v1.LibraryRuleR\x05rules\">\n" +
+	"\x0eLibrarySection\x12\x18\n" +
+	"\aheading\x18\x01 \x01(\tR\aheading\x12\x12\n" +
+	"\x04text\x18\x02 \x01(\tR\x04text\"\xa5\x01\n" +
+	"\vLibraryRule\x12\x14\n" +
+	"\x05topic\x18\x01 \x01(\tR\x05topic\x12\x1a\n" +
+	"\bposition\x18\x02 \x01(\tR\bposition\x12\x1a\n" +
+	"\bfallback\x18\x03 \x01(\tR\bfallback\x12\x14\n" +
+	"\x05never\x18\x04 \x01(\tR\x05never\x12\x16\n" +
+	"\x06clause\x18\x05 \x01(\tR\x06clause\x12\x1a\n" +
+	"\brequired\x18\x06 \x01(\bR\brequired\"y\n" +
 	"\x13RecordExportRequest\x12\x1d\n" +
 	"\n" +
 	"project_id\x18\x01 \x01(\tR\tprojectId\x12\x12\n" +
@@ -1479,7 +1928,10 @@ const file_legalai_core_v1_core_proto_rawDesc = "" +
 	"\x0eProjectService\x12R\n" +
 	"\tStartWork\x12!.legalai.core.v1.StartWorkRequest\x1a\".legalai.core.v1.StartWorkResponse\x12m\n" +
 	"\x12ListReadyDocuments\x12*.legalai.core.v1.ListReadyDocumentsRequest\x1a+.legalai.core.v1.ListReadyDocumentsResponse\x12[\n" +
-	"\fRecordExport\x12$.legalai.core.v1.RecordExportRequest\x1a%.legalai.core.v1.RecordExportResponseB6Z4legalai.local/legalai/contracts/gen/go/corev1;corev1b\x06proto3"
+	"\fRecordExport\x12$.legalai.core.v1.RecordExportRequest\x1a%.legalai.core.v1.RecordExportResponse2\xca\x01\n" +
+	"\x0eLibraryService\x12[\n" +
+	"\fListApproved\x12$.legalai.core.v1.ListApprovedRequest\x1a%.legalai.core.v1.ListApprovedResponse\x12[\n" +
+	"\fReadApproved\x12$.legalai.core.v1.ReadApprovedRequest\x1a%.legalai.core.v1.ReadApprovedResponseB6Z4legalai.local/legalai/contracts/gen/go/corev1;corev1b\x06proto3"
 
 var (
 	file_legalai_core_v1_core_proto_rawDescOnce sync.Once
@@ -1493,7 +1945,7 @@ func file_legalai_core_v1_core_proto_rawDescGZIP() []byte {
 	return file_legalai_core_v1_core_proto_rawDescData
 }
 
-var file_legalai_core_v1_core_proto_msgTypes = make([]protoimpl.MessageInfo, 26)
+var file_legalai_core_v1_core_proto_msgTypes = make([]protoimpl.MessageInfo, 33)
 var file_legalai_core_v1_core_proto_goTypes = []any{
 	(*OpenJobRequest)(nil),             // 0: legalai.core.v1.OpenJobRequest
 	(*OpenJobResponse)(nil),            // 1: legalai.core.v1.OpenJobResponse
@@ -1514,46 +1966,61 @@ var file_legalai_core_v1_core_proto_goTypes = []any{
 	(*SaveCountsResponse)(nil),         // 16: legalai.core.v1.SaveCountsResponse
 	(*FinishErasingRequest)(nil),       // 17: legalai.core.v1.FinishErasingRequest
 	(*FinishErasingResponse)(nil),      // 18: legalai.core.v1.FinishErasingResponse
-	(*RecordExportRequest)(nil),        // 19: legalai.core.v1.RecordExportRequest
-	(*RecordExportResponse)(nil),       // 20: legalai.core.v1.RecordExportResponse
-	(*StartWorkRequest)(nil),           // 21: legalai.core.v1.StartWorkRequest
-	(*StartWorkResponse)(nil),          // 22: legalai.core.v1.StartWorkResponse
-	(*ListReadyDocumentsRequest)(nil),  // 23: legalai.core.v1.ListReadyDocumentsRequest
-	(*ListReadyDocumentsResponse)(nil), // 24: legalai.core.v1.ListReadyDocumentsResponse
-	(*ReadyDocument)(nil),              // 25: legalai.core.v1.ReadyDocument
+	(*ListApprovedRequest)(nil),        // 19: legalai.core.v1.ListApprovedRequest
+	(*ListApprovedResponse)(nil),       // 20: legalai.core.v1.ListApprovedResponse
+	(*LibraryItem)(nil),                // 21: legalai.core.v1.LibraryItem
+	(*ReadApprovedRequest)(nil),        // 22: legalai.core.v1.ReadApprovedRequest
+	(*ReadApprovedResponse)(nil),       // 23: legalai.core.v1.ReadApprovedResponse
+	(*LibrarySection)(nil),             // 24: legalai.core.v1.LibrarySection
+	(*LibraryRule)(nil),                // 25: legalai.core.v1.LibraryRule
+	(*RecordExportRequest)(nil),        // 26: legalai.core.v1.RecordExportRequest
+	(*RecordExportResponse)(nil),       // 27: legalai.core.v1.RecordExportResponse
+	(*StartWorkRequest)(nil),           // 28: legalai.core.v1.StartWorkRequest
+	(*StartWorkResponse)(nil),          // 29: legalai.core.v1.StartWorkResponse
+	(*ListReadyDocumentsRequest)(nil),  // 30: legalai.core.v1.ListReadyDocumentsRequest
+	(*ListReadyDocumentsResponse)(nil), // 31: legalai.core.v1.ListReadyDocumentsResponse
+	(*ReadyDocument)(nil),              // 32: legalai.core.v1.ReadyDocument
 }
 var file_legalai_core_v1_core_proto_depIdxs = []int32{
 	8,  // 0: legalai.core.v1.RecordUsageRequest.used:type_name -> legalai.core.v1.Used
-	25, // 1: legalai.core.v1.ListReadyDocumentsResponse.documents:type_name -> legalai.core.v1.ReadyDocument
-	0,  // 2: legalai.core.v1.DocumentJobService.OpenJob:input_type -> legalai.core.v1.OpenJobRequest
-	2,  // 3: legalai.core.v1.DocumentJobService.ReportProgress:input_type -> legalai.core.v1.ReportProgressRequest
-	4,  // 4: legalai.core.v1.WorkService.OpenWork:input_type -> legalai.core.v1.OpenWorkRequest
-	6,  // 5: legalai.core.v1.WorkService.EndWork:input_type -> legalai.core.v1.EndWorkRequest
-	9,  // 6: legalai.core.v1.UsageService.RecordUsage:input_type -> legalai.core.v1.RecordUsageRequest
-	11, // 7: legalai.core.v1.DeletionService.ListDue:input_type -> legalai.core.v1.ListDueRequest
-	13, // 8: legalai.core.v1.DeletionService.StartErasing:input_type -> legalai.core.v1.StartErasingRequest
-	15, // 9: legalai.core.v1.DeletionService.SaveCounts:input_type -> legalai.core.v1.SaveCountsRequest
-	17, // 10: legalai.core.v1.DeletionService.FinishErasing:input_type -> legalai.core.v1.FinishErasingRequest
-	21, // 11: legalai.core.v1.ProjectService.StartWork:input_type -> legalai.core.v1.StartWorkRequest
-	23, // 12: legalai.core.v1.ProjectService.ListReadyDocuments:input_type -> legalai.core.v1.ListReadyDocumentsRequest
-	19, // 13: legalai.core.v1.ProjectService.RecordExport:input_type -> legalai.core.v1.RecordExportRequest
-	1,  // 14: legalai.core.v1.DocumentJobService.OpenJob:output_type -> legalai.core.v1.OpenJobResponse
-	3,  // 15: legalai.core.v1.DocumentJobService.ReportProgress:output_type -> legalai.core.v1.ReportProgressResponse
-	5,  // 16: legalai.core.v1.WorkService.OpenWork:output_type -> legalai.core.v1.OpenWorkResponse
-	7,  // 17: legalai.core.v1.WorkService.EndWork:output_type -> legalai.core.v1.EndWorkResponse
-	10, // 18: legalai.core.v1.UsageService.RecordUsage:output_type -> legalai.core.v1.RecordUsageResponse
-	12, // 19: legalai.core.v1.DeletionService.ListDue:output_type -> legalai.core.v1.ListDueResponse
-	14, // 20: legalai.core.v1.DeletionService.StartErasing:output_type -> legalai.core.v1.StartErasingResponse
-	16, // 21: legalai.core.v1.DeletionService.SaveCounts:output_type -> legalai.core.v1.SaveCountsResponse
-	18, // 22: legalai.core.v1.DeletionService.FinishErasing:output_type -> legalai.core.v1.FinishErasingResponse
-	22, // 23: legalai.core.v1.ProjectService.StartWork:output_type -> legalai.core.v1.StartWorkResponse
-	24, // 24: legalai.core.v1.ProjectService.ListReadyDocuments:output_type -> legalai.core.v1.ListReadyDocumentsResponse
-	20, // 25: legalai.core.v1.ProjectService.RecordExport:output_type -> legalai.core.v1.RecordExportResponse
-	14, // [14:26] is the sub-list for method output_type
-	2,  // [2:14] is the sub-list for method input_type
-	2,  // [2:2] is the sub-list for extension type_name
-	2,  // [2:2] is the sub-list for extension extendee
-	0,  // [0:2] is the sub-list for field type_name
+	21, // 1: legalai.core.v1.ListApprovedResponse.items:type_name -> legalai.core.v1.LibraryItem
+	21, // 2: legalai.core.v1.ReadApprovedResponse.item:type_name -> legalai.core.v1.LibraryItem
+	24, // 3: legalai.core.v1.ReadApprovedResponse.sections:type_name -> legalai.core.v1.LibrarySection
+	25, // 4: legalai.core.v1.ReadApprovedResponse.rules:type_name -> legalai.core.v1.LibraryRule
+	32, // 5: legalai.core.v1.ListReadyDocumentsResponse.documents:type_name -> legalai.core.v1.ReadyDocument
+	0,  // 6: legalai.core.v1.DocumentJobService.OpenJob:input_type -> legalai.core.v1.OpenJobRequest
+	2,  // 7: legalai.core.v1.DocumentJobService.ReportProgress:input_type -> legalai.core.v1.ReportProgressRequest
+	4,  // 8: legalai.core.v1.WorkService.OpenWork:input_type -> legalai.core.v1.OpenWorkRequest
+	6,  // 9: legalai.core.v1.WorkService.EndWork:input_type -> legalai.core.v1.EndWorkRequest
+	9,  // 10: legalai.core.v1.UsageService.RecordUsage:input_type -> legalai.core.v1.RecordUsageRequest
+	11, // 11: legalai.core.v1.DeletionService.ListDue:input_type -> legalai.core.v1.ListDueRequest
+	13, // 12: legalai.core.v1.DeletionService.StartErasing:input_type -> legalai.core.v1.StartErasingRequest
+	15, // 13: legalai.core.v1.DeletionService.SaveCounts:input_type -> legalai.core.v1.SaveCountsRequest
+	17, // 14: legalai.core.v1.DeletionService.FinishErasing:input_type -> legalai.core.v1.FinishErasingRequest
+	28, // 15: legalai.core.v1.ProjectService.StartWork:input_type -> legalai.core.v1.StartWorkRequest
+	30, // 16: legalai.core.v1.ProjectService.ListReadyDocuments:input_type -> legalai.core.v1.ListReadyDocumentsRequest
+	26, // 17: legalai.core.v1.ProjectService.RecordExport:input_type -> legalai.core.v1.RecordExportRequest
+	19, // 18: legalai.core.v1.LibraryService.ListApproved:input_type -> legalai.core.v1.ListApprovedRequest
+	22, // 19: legalai.core.v1.LibraryService.ReadApproved:input_type -> legalai.core.v1.ReadApprovedRequest
+	1,  // 20: legalai.core.v1.DocumentJobService.OpenJob:output_type -> legalai.core.v1.OpenJobResponse
+	3,  // 21: legalai.core.v1.DocumentJobService.ReportProgress:output_type -> legalai.core.v1.ReportProgressResponse
+	5,  // 22: legalai.core.v1.WorkService.OpenWork:output_type -> legalai.core.v1.OpenWorkResponse
+	7,  // 23: legalai.core.v1.WorkService.EndWork:output_type -> legalai.core.v1.EndWorkResponse
+	10, // 24: legalai.core.v1.UsageService.RecordUsage:output_type -> legalai.core.v1.RecordUsageResponse
+	12, // 25: legalai.core.v1.DeletionService.ListDue:output_type -> legalai.core.v1.ListDueResponse
+	14, // 26: legalai.core.v1.DeletionService.StartErasing:output_type -> legalai.core.v1.StartErasingResponse
+	16, // 27: legalai.core.v1.DeletionService.SaveCounts:output_type -> legalai.core.v1.SaveCountsResponse
+	18, // 28: legalai.core.v1.DeletionService.FinishErasing:output_type -> legalai.core.v1.FinishErasingResponse
+	29, // 29: legalai.core.v1.ProjectService.StartWork:output_type -> legalai.core.v1.StartWorkResponse
+	31, // 30: legalai.core.v1.ProjectService.ListReadyDocuments:output_type -> legalai.core.v1.ListReadyDocumentsResponse
+	27, // 31: legalai.core.v1.ProjectService.RecordExport:output_type -> legalai.core.v1.RecordExportResponse
+	20, // 32: legalai.core.v1.LibraryService.ListApproved:output_type -> legalai.core.v1.ListApprovedResponse
+	23, // 33: legalai.core.v1.LibraryService.ReadApproved:output_type -> legalai.core.v1.ReadApprovedResponse
+	20, // [20:34] is the sub-list for method output_type
+	6,  // [6:20] is the sub-list for method input_type
+	6,  // [6:6] is the sub-list for extension type_name
+	6,  // [6:6] is the sub-list for extension extendee
+	0,  // [0:6] is the sub-list for field type_name
 }
 
 func init() { file_legalai_core_v1_core_proto_init() }
@@ -1567,9 +2034,9 @@ func file_legalai_core_v1_core_proto_init() {
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_legalai_core_v1_core_proto_rawDesc), len(file_legalai_core_v1_core_proto_rawDesc)),
 			NumEnums:      0,
-			NumMessages:   26,
+			NumMessages:   33,
 			NumExtensions: 0,
-			NumServices:   5,
+			NumServices:   6,
 		},
 		GoTypes:           file_legalai_core_v1_core_proto_goTypes,
 		DependencyIndexes: file_legalai_core_v1_core_proto_depIdxs,

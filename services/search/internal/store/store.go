@@ -131,8 +131,17 @@ func (s *Server) SearchProject(ctx context.Context, in *pb.SearchProjectRequest)
 	}); err != nil {
 		return nil, hide(ctx, "access", err)
 	}
+	files := make([]uuid.UUID, len(in.DocumentIds))
+	for i, d := range in.DocumentIds {
+		if files[i], err = uuid.Parse(d); err != nil || len(files) > 1000 {
+			return nil, status.Error(codes.InvalidArgument, "send up to 1000 file IDs")
+		}
+	}
 	// Inside both searches, before ranking, so nothing about other projects shows.
 	only := []any{map[string]any{"term": map[string]any{"firm_id": who.FirmID()}}, map[string]any{"term": map[string]any{"project_id": project}}}
+	if len(files) > 0 {
+		only = append(only, map[string]any{"terms": map[string]any{"document_id": files}})
+	}
 	if len(trashed) > 0 {
 		only = append(only, map[string]any{"bool": map[string]any{"must_not": map[string]any{"terms": map[string]any{"document_id": trashed}}}})
 	}

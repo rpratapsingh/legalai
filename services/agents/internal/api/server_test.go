@@ -57,6 +57,14 @@ func (l *log) FillTable(context.Context, uuid.UUID, int) error {
 	l.lines = append(l.lines, "fill")
 	return nil
 }
+func (l *log) WriteDraft(context.Context, uuid.UUID, int) error {
+	l.lines = append(l.lines, "write")
+	return nil
+}
+func (l *log) StopDraft(context.Context, uuid.UUID) error {
+	l.lines = append(l.lines, "stop draft")
+	return nil
+}
 func (l *log) FindIssues(context.Context, uuid.UUID, int) error {
 	l.lines = append(l.lines, "issues")
 	return nil

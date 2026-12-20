@@ -131,6 +131,63 @@ paths:
       operationId: exportTable
       description: "A review table with its sources and what a lawyer decided. Written to the activity log first."
       responses: { "200": { description: the file, headers: { Content-Disposition: { schema: { type: string } } }, content: { application/octet-stream: { schema: { type: string, format: binary } } } } }
+  /v1/projects/{projectId}/drafts:
+    parameters: [{ $ref: "#/components/parameters/ProjectId" }]
+    get: { operationId: listDrafts, responses: { "200": { description: ok, content: { application/json: { schema: { $ref: "#/components/schemas/DraftList" } } } } } }
+    post:
+      operationId: createDraft
+      description: "Makes the outline from the approved version of a template. Nothing is written yet. Sending the same id again makes one draft."
+      requestBody: { required: true, content: { application/json: { schema: { $ref: "#/components/schemas/NewDraft" } } } }
+      responses: { "204": { description: made } }
+  /v1/drafts/{draftId}:
+    parameters: [{ $ref: "#/components/parameters/DraftId" }]
+    get: { operationId: getDraft, responses: { "200": { description: ok, content: { application/json: { schema: { $ref: "#/components/schemas/Draft" } } } } } }
+  /v1/drafts/{draftId}/outline:
+    parameters: [{ $ref: "#/components/parameters/DraftId" }]
+    put:
+      operationId: setDraftOutline
+      description: "The whole outline in its new order. A section that is left out is taken out of the draft, and its words are kept."
+      requestBody: { required: true, content: { application/json: { schema: { $ref: "#/components/schemas/DraftOutline" } } } }
+      responses: { "204": { description: saved } }
+  /v1/drafts/{draftId}/write:
+    parameters: [{ $ref: "#/components/parameters/DraftId" }]
+    post:
+      operationId: writeDraft
+      description: "Writes these sections, or with none every section that is not written. A section written again gets a new version, and the old one is kept."
+      requestBody: { required: true, content: { application/json: { schema: { $ref: "#/components/schemas/DraftWriting" } } } }
+      responses: { "202": { description: started } }
+  /v1/drafts/{draftId}/stop:
+    parameters: [{ $ref: "#/components/parameters/DraftId" }]
+    post: { operationId: stopDraft, responses: { "202": { description: stopping } } }
+  /v1/drafts/{draftId}/ready:
+    parameters: [{ $ref: "#/components/parameters/DraftId" }]
+    put:
+      operationId: setDraftReady
+      description: "400 while something is open. Any later change takes it back."
+      requestBody: { required: true, content: { application/json: { schema: { $ref: "#/components/schemas/DraftReady" } } } }
+      responses: { "204": { description: saved } }
+  /v1/draft-sections/{sectionId}/versions:
+    parameters: [{ $ref: "#/components/parameters/SectionId" }]
+    get: { operationId: listSectionVersions, responses: { "200": { description: ok, content: { application/json: { schema: { $ref: "#/components/schemas/SectionVersions" } } } } } }
+    put: { operationId: useSectionVersion, requestBody: { required: true, content: { application/json: { schema: { $ref: "#/components/schemas/SectionVersionChoice" } } } }, responses: { "204": { description: saved } } }
+  /v1/draft-sections/{sectionId}/blocks:
+    parameters: [{ $ref: "#/components/parameters/SectionId" }]
+    post: { operationId: addDraftBlock, requestBody: { required: true, content: { application/json: { schema: { $ref: "#/components/schemas/NewDraftBlock" } } } }, responses: { "204": { description: saved } } }
+  /v1/draft-blocks/{blockId}:
+    parameters: [{ $ref: "#/components/parameters/BlockId" }]
+    get: { operationId: getDraftBlock, description: What people did with it., responses: { "200": { description: ok, content: { application/json: { schema: { $ref: "#/components/schemas/DraftBlockHistory" } } } } } }
+    put:
+      operationId: changeDraftBlock
+      description: "Edit it, confirm a mark, take that back, or take it out. Earlier words are kept."
+      requestBody: { required: true, content: { application/json: { schema: { $ref: "#/components/schemas/DraftBlockChange" } } } }
+      responses: { "204": { description: saved } }
+  /v1/draft-blocks/{blockId}/source:
+    parameters: [{ $ref: "#/components/parameters/BlockId" }]
+    post:
+      operationId: findDraftSource
+      description: "Looks for a file or a judgment that says what this says. The words stay as they are."
+      requestBody: { required: true, content: { application/json: { schema: { $ref: "#/components/schemas/NewDraftSearch" } } } }
+      responses: { "202": { description: started } }
   /v1/projects/{projectId}/dates/export:
     parameters: [{ $ref: "#/components/parameters/ProjectId" }, { $ref: "#/components/parameters/As" }]
     get:
@@ -180,6 +237,9 @@ components:
   parameters:
     As: { name: as, in: query, required: true, schema: { type: string, enum: [excel, word] } }
     TableId: { name: tableId, in: path, required: true, schema: { type: string, format: uuid } }
+    DraftId: { name: draftId, in: path, required: true, schema: { type: string, format: uuid } }
+    SectionId: { name: sectionId, in: path, required: true, schema: { type: string, format: uuid } }
+    BlockId: { name: blockId, in: path, required: true, schema: { type: string, format: uuid } }
     PartId: { name: partId, in: path, required: true, schema: { type: string, format: uuid } }
     TaskId: { name: taskId, in: path, required: true, schema: { type: string, format: uuid } }
     ProjectId: { name: projectId, in: path, required: true, schema: { type: string, format: uuid } }
@@ -291,6 +351,27 @@ components:
     CellDetail: { type: object, required: [cell, note, removed, points, edits], properties: { cell: { $ref: "#/components/schemas/Cell" }, note: { type: string }, removed: { type: integer, description: Answers left out because their quote or source did not hold up. }, points: { type: array, items: { $ref: "#/components/schemas/CellPoint" } }, edits: { type: array, items: { $ref: "#/components/schemas/CellEdit" } } } }
     CellReview: { type: object, required: [action], properties: { action: { type: string, enum: [confirmed, corrected, reopened] }, text: { type: string, maxLength: 2000, description: Needed for corrected. } } }
     ProposedTable: { type: object, description: "A table the agent suggests. It exists once someone creates it with this id.", required: [id, title, columns, files], properties: { id: { type: string, format: uuid }, title: { type: string }, columns: { type: array, items: { $ref: "#/components/schemas/ColumnQuestion" } }, files: { type: array, items: { type: object, required: [id, name], properties: { id: { type: string, format: uuid }, name: { type: string } } } } } }
+    NewDraft: { type: object, required: [id, title, templateId], properties: { id: { type: string, format: uuid }, title: { type: string, maxLength: 200 }, templateId: { type: string, format: uuid }, documents: { type: array, maxItems: 200, description: The files it may draw on. All when left out., items: { type: string, format: uuid } } } }
+    DraftSummary: { type: object, required: [id, title, template, createdAt, open, working, ready, written], properties: { id: { type: string, format: uuid }, title: { type: string }, template: { type: string }, createdAt: { type: string, format: date-time }, open: { type: integer, description: How much must be settled before it is ready. }, working: { type: boolean }, ready: { type: boolean }, written: { type: boolean } } }
+    DraftList: { type: object, required: [drafts], properties: { drafts: { type: array, items: { $ref: "#/components/schemas/DraftSummary" } } } }
+    DraftBlockKind: { type: string, enum: [template, sourced, check, lawyer] }
+    DraftSource: { type: object, required: [kind, passageId, title, citations, decided, paragraph, page, quote], properties: { kind: { type: string, enum: [law, file, act] }, passageId: { type: string }, title: { type: string }, citations: { type: array, items: { type: string } }, decided: { type: string }, paragraph: { type: integer }, page: { type: integer }, quote: { type: string } } }
+    DraftBlock: { type: object, description: "template is the firm's wording, sourced passed the checks, check is open until a lawyer settles it, lawyer was written by a person", required: [id, kind, text, note, confirmed, sources], properties: { id: { type: string, format: uuid }, kind: { $ref: "#/components/schemas/DraftBlockKind" }, text: { type: string }, note: { type: string }, confirmed: { type: boolean }, sources: { type: array, items: { $ref: "#/components/schemas/DraftSource" } } } }
+    DraftSection: { type: object, required: [id, heading, template, ask, status, version, note, leftOut, blocks], properties: { id: { type: string, format: uuid }, heading: { type: string }, template: { type: string }, ask: { type: string }, status: { type: string, enum: [planned, queued, writing, written, failed, stopped] }, version: { type: integer }, note: { type: string }, leftOut: { type: integer, description: What was removed because it did not hold up. }, blocks: { type: array, items: { $ref: "#/components/schemas/DraftBlock" } } } }
+    DraftFile: { type: object, required: [documentId, name], properties: { documentId: { type: string, format: uuid }, name: { type: string } } }
+    Draft: { type: object, required: [id, projectId, title, template, createdAt, working, ready, open, files, sections], properties: { id: { type: string, format: uuid }, projectId: { type: string, format: uuid }, title: { type: string }, template: { type: string }, createdAt: { type: string, format: date-time }, working: { type: boolean }, searching: { type: string, format: uuid, description: The block a source is being looked for. }, ready: { type: boolean }, open: { type: integer }, files: { type: array, items: { $ref: "#/components/schemas/DraftFile" } }, sections: { type: array, items: { $ref: "#/components/schemas/DraftSection" } } } }
+    OutlineSection: { type: object, required: [id, heading, ask], properties: { id: { type: string, format: uuid }, heading: { type: string, maxLength: 200 }, ask: { type: string, maxLength: 2000, description: What it should hold beyond the template's words. } } }
+    DraftOutline: { type: object, required: [sections], properties: { sections: { type: array, minItems: 1, maxItems: 60, items: { $ref: "#/components/schemas/OutlineSection" } } } }
+    DraftWriting: { type: object, required: [id], properties: { id: { type: string, format: uuid }, sections: { type: array, maxItems: 60, items: { type: string, format: uuid } } } }
+    DraftReady: { type: object, required: [ready], properties: { ready: { type: boolean } } }
+    SectionVersion: { type: object, required: [version, inUse, madeAt, blocks], properties: { version: { type: integer }, inUse: { type: boolean }, madeAt: { type: string, format: date-time }, blocks: { type: array, items: { $ref: "#/components/schemas/DraftBlock" } } } }
+    SectionVersions: { type: object, required: [versions], properties: { versions: { type: array, items: { $ref: "#/components/schemas/SectionVersion" } } } }
+    SectionVersionChoice: { type: object, required: [version], properties: { version: { type: integer } } }
+    NewDraftBlock: { type: object, required: [id, text], properties: { id: { type: string, format: uuid }, after: { type: string, format: uuid, description: At the start when left out. }, text: { type: string, maxLength: 20000 } } }
+    DraftBlockChange: { type: object, required: [action], properties: { action: { type: string, enum: [edited, confirmed, reopened, removed] }, text: { type: string, maxLength: 20000, description: Needed for edited. } } }
+    NewDraftSearch: { type: object, required: [id], properties: { id: { type: string, format: uuid } } }
+    DraftEdit: { type: object, required: [action, before, mine, at], properties: { action: { type: string, enum: [edited, confirmed, reopened, removed, added] }, before: { type: string }, mine: { type: boolean }, at: { type: string, format: date-time } } }
+    DraftBlockHistory: { type: object, required: [edits], properties: { edits: { type: array, items: { $ref: "#/components/schemas/DraftEdit" } } } }
     IssueReview: { type: string, enum: [open, accepted, dismissed] }
     IssueSource: { type: object, required: [passageId, title, page, quote], properties: { passageId: { type: string }, title: { type: string, description: The file. }, page: { type: integer }, quote: { type: string } } }
     Issue: { type: object, required: [id, kind, serious, title, sources, foundBy, review], properties: { id: { type: string, format: uuid }, kind: { type: string, enum: [risk, missing_paper, contradiction] }, serious: { type: string, enum: [high, medium, low] }, title: { type: string }, sources: { type: array, description: A contradiction has two or more., items: { $ref: "#/components/schemas/IssueSource" } }, foundBy: { type: string, enum: [run, agent] }, review: { $ref: "#/components/schemas/IssueReview" } } }

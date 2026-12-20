@@ -51,6 +51,10 @@ type Result struct {
 type Writer struct {
 	Models mpb.ModelGatewayServiceClient
 	Job    string // which route writes; "research_answer" when empty
+	Rules  string // what the model is told; the rules for an answer when empty
+	// Unsourced receives wording that has no source but names none either. Only a
+	// draft keeps it, marked for a lawyer to check. Without it, it is removed.
+	Unsourced func(text string) error
 }
 
 const rules = `You help lawyers in India research the law and work on their case files.
@@ -67,7 +71,7 @@ const schema = `{"type":"object","properties":{"paragraphs":{"type":"array","max
 // after "not supported" would push the model to insist.
 func (w Writer) Write(ctx context.Context, question string, passages []Source, show Show) (Result, error) {
 	first, err := w.once(ctx, question, passages, show, "")
-	if err != nil || first.Shown > 0 || !badForm(first.Reasons) {
+	if err != nil || first.Shown > 0 || w.Unsourced != nil || !badForm(first.Reasons) {
 		return first, err
 	}
 	second, err := w.once(ctx, question, passages, show, again)
@@ -98,7 +102,7 @@ func (w Writer) once(ctx context.Context, question string, passages []Source, sh
 	written := make(chan verifier.Paragraph, maxParagraphs)
 	badReply := false   // written by step 2, read after every step has ended
 	g.Go(func() error { // 1. the model writes
-		err := stream(gctx, w.Models, &mpb.GenerateRequest{Job: cmp.Or(w.Job, "research_answer"), Rules: rules, Sources: sources, JsonSchema: schema,
+		err := stream(gctx, w.Models, &mpb.GenerateRequest{Job: cmp.Or(w.Job, "research_answer"), Rules: cmp.Or(w.Rules, rules), Sources: sources, JsonSchema: schema,
 			Turns: []*mpb.Turn{{Role: mpb.Turn_ROLE_USER, Text: "Question:\n" + question + more}}}, pw)
 		pw.CloseWithError(err)
 		return err
@@ -132,6 +136,12 @@ func (w Writer) once(ctx context.Context, question string, passages []Source, sh
 			why, err := verifier.Check(gctx, p, given, support)
 			if err != nil {
 				return err
+			}
+			if w.Unsourced != nil && (why == verifier.NoSource || why == verifier.NotSupported || why == verifier.CouldNotVerify) && verifier.MayStand(p.Text) {
+				if err := w.Unsourced(strings.TrimSpace(p.Text)); err != nil {
+					return err
+				}
+				continue
 			}
 			if why != verifier.OK {
 				res.Removed++

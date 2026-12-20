@@ -15,7 +15,7 @@ service SearchService {
 message NewPassage { int32 ordinal = 1; int32 page = 2; string text = 3; }
 message PutPassagesRequest { string project_id = 1; string document_id = 2; string document_name = 3; repeated NewPassage passages = 4; }
 message PutPassagesResponse {}
-message SearchProjectRequest { string project_id = 1; string query = 2; int32 limit = 3; }
+message SearchProjectRequest { string project_id = 1; string query = 2; int32 limit = 3; repeated string document_ids = 4; /* only these files; empty for all */ }
 message SearchProjectResponse {
   repeated Passage passages = 1;
   bool keyword_only = 2;

@@ -30,12 +30,13 @@ type Server struct {
 	Key ed25519.PrivateKey
 }
 
-// Guard asks for an identity on every ProjectService call. The job services hand
+// Guard asks for an identity on every ProjectService and LibraryService call. The job services hand
 // identities out, so they cannot ask for one.
 func Guard(key ed25519.PublicKey) grpc.UnaryServerInterceptor {
 	need := authz.RequireGRPC(key)
 	return func(ctx context.Context, in any, info *grpc.UnaryServerInfo, next grpc.UnaryHandler) (any, error) {
-		if strings.HasPrefix(info.FullMethod, "/"+pb.ProjectService_ServiceDesc.ServiceName+"/") {
+		service, _, _ := strings.Cut(strings.TrimPrefix(info.FullMethod, "/"), "/")
+		if service == pb.ProjectService_ServiceDesc.ServiceName || service == pb.LibraryService_ServiceDesc.ServiceName {
 			return need(ctx, in, info, next)
 		}
 		return next(ctx, in)
@@ -61,7 +62,7 @@ func (s *Server) StartWork(ctx context.Context, in *pb.StartWorkRequest) (*pb.St
 	if errors.Join(e1, e2) != nil {
 		return nil, status.Error(codes.InvalidArgument, "send a work and a project ID")
 	}
-	if in.Kind != "" && !slices.Contains([]string{"task", "part", "table", "dates", "problems"}, in.Kind) {
+	if in.Kind != "" && !slices.Contains([]string{"task", "part", "table", "dates", "problems", "draft"}, in.Kind) {
 		return nil, status.Error(codes.InvalidArgument, "say what is started")
 	}
 	who := authz.From(ctx)
@@ -111,7 +112,7 @@ func (s *Server) ListReadyDocuments(ctx context.Context, in *pb.ListReadyDocumen
 // RecordExport is for anyone who can see the matter, viewers too.
 func (s *Server) RecordExport(ctx context.Context, in *pb.RecordExportRequest) (*pb.RecordExportResponse, error) {
 	project, err := uuid.Parse(in.ProjectId)
-	known := (in.What == "table" || in.What == "chronology" || in.What == "findings") && (in.Format == "excel" || in.Format == "word")
+	known := (in.What == "table" || in.What == "chronology" || in.What == "findings") && (in.Format == "excel" || in.Format == "word") || in.What == "draft" && in.Format == "word"
 	if _, bad := uuid.Parse(in.ItemId); err != nil || !known || in.ItemId != "" && bad != nil {
 		return nil, status.Error(codes.InvalidArgument, "say which matter, what and in which format")
 	}

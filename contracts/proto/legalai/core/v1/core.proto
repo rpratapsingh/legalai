@@ -80,10 +80,23 @@ service ProjectService {
   // Writes to the activity log that this person takes a file out of the matter. No file is given without it.
   rpc RecordExport(RecordExportRequest) returns (RecordExportResponse);
 }
+// The firm's own wording. Only what was approved and is in use, so a suggestion
+// or a retired item can never reach a draft or the AI.
+service LibraryService {
+  rpc ListApproved(ListApprovedRequest) returns (ListApprovedResponse);
+  rpc ReadApproved(ReadApprovedRequest) returns (ReadApprovedResponse);
+}
+message ListApprovedRequest { string kind = 1; } // template, clause or playbook; empty for all
+message ListApprovedResponse { repeated LibraryItem items = 1; }
+message LibraryItem { string id = 1; string version_id = 2; string kind = 3; string title = 4; string about = 5; int32 number = 6; }
+message ReadApprovedRequest { string id = 1; }
+message ReadApprovedResponse { LibraryItem item = 1; repeated LibrarySection sections = 2; string text = 3; repeated LibraryRule rules = 4; }
+message LibrarySection { string heading = 1; string text = 2; }
+message LibraryRule { string topic = 1; string position = 2; string fallback = 3; string never = 4; string clause = 5; bool required = 6; }
 message RecordExportRequest {
   string project_id = 1;
-  string what = 2;    // table, chronology or findings
-  string item_id = 3; // the table; empty for the others
+  string what = 2;    // table, chronology, findings or draft
+  string item_id = 3; // the table or draft; empty for the others
   string format = 4;  // excel or word
 }
 message RecordExportResponse {}

@@ -248,7 +248,7 @@ func said(action, about string, d logDetail) string {
 	case "files.searched":
 		return "Searched the files"
 	case "work.started":
-		return map[string]string{"task": "Started a longer task", "part": "Asked a part of a task again", "table": "Started filling a table", "dates": "Started looking for dates", "problems": "Started looking for problems"}[d.Kind] + map[bool]string{true: "Started work", false: ""}[d.Kind == ""]
+		return map[string]string{"task": "Started a longer task", "part": "Asked a part of a task again", "table": "Started filling a table", "dates": "Started looking for dates", "problems": "Started looking for problems", "draft": "Started writing a draft"}[d.Kind] + map[bool]string{true: "Started work", false: ""}[d.Kind == ""]
 	case "document.added":
 		return "Uploaded a file"
 	case "document.opened":
@@ -317,7 +317,7 @@ func said(action, about string, d logDetail) string {
 	case "folder.deleted":
 		return "Deleted a folder"
 	case "file.exported":
-		return "Saved " + or(map[string]string{"table": "a table", "chronology": "the chronology", "findings": "the findings"}[d.What], "a file") + " as " + or(map[string]string{"excel": "Excel", "word": "Word"}[d.Format], "a file")
+		return "Saved " + or(map[string]string{"table": "a table", "chronology": "the chronology", "findings": "the findings", "draft": "a draft"}[d.What], "a file") + " as " + or(map[string]string{"excel": "Excel", "word": "Word"}[d.Format], "a file")
 	case "log.opened":
 		return "Opened the activity log"
 	case "log.exported":

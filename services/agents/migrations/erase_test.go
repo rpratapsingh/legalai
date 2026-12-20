@@ -151,3 +151,31 @@ func TestErasingAMatterLeavesTheOthers(t *testing.T) {
 		t.Error("an unknown deletion erased something")
 	}
 }
+
+// A draft keeps its words when a file it used is erased, but loses the quote and
+// must be checked again. It is no longer ready.
+func TestErasingAFileReopensTheDraftsThatUsedIt(t *testing.T) {
+	w := setup(t)
+	passage, draft, section, run := uuid.New(), uuid.New(), uuid.New(), uuid.New()
+	w.sql("INSERT INTO agents.drafts (id,firm_id,project_id,title,item_id,version_id,template,recipe_version,started_by) VALUES ($1,$2,$3,'D',$1,$1,'T',1,$4)", draft, w.firm, w.project, w.asha)
+	w.sql("INSERT INTO agents.draft_files VALUES ($1,$2,$3,$4,'zanzibar.pdf')", draft, w.firm, w.project, w.doc)
+	w.sql("INSERT INTO agents.draft_runs (id,firm_id,project_id,draft_id,started_by,status) VALUES ($1,$2,$3,$4,$5,'done')", run, w.firm, w.project, draft, w.asha)
+	w.sql("INSERT INTO agents.draft_sections (id,firm_id,project_id,draft_id,position,heading,version,status) VALUES ($1,$2,$3,$4,1,'H',1,'written')", section, w.firm, w.project, draft)
+	w.sql("INSERT INTO agents.draft_blocks (id,firm_id,project_id,section_id,version,position,kind,text,sources) VALUES ($1,$2,$3,$4,1,1,'sourced','The rent is due.',jsonb_build_array(jsonb_build_object('passageId',$5::text,'title','zanzibar.pdf','quote','zanzibar'))), ($6,$2,$3,$4,1,2,'template','Firm words.','[]')", uuid.New(), w.firm, w.project, section, passage, uuid.New())
+	w.sql("INSERT INTO agents.draft_edits (firm_id,project_id,draft_id,action,made_by) VALUES ($1,$2,$3,'ready',$4)", w.firm, w.project, draft, w.asha)
+	w.sql("UPDATE agents.drafts SET ready_by=$1, ready_at=now()", w.asha)
+	id, ids := w.deletion(&w.doc, "erasing"), []string{passage.String()}
+	if n := w.number("SELECT agents.erase($1,$2,true)", id, ids); n != 2 {
+		t.Errorf("counted %d", n)
+	}
+	w.sql("SELECT agents.erase($1,$2,false)", id, ids)
+	if n := w.number("SELECT count(*) FROM agents.draft_blocks b, agents.drafts d WHERE d.ready_at IS NULL AND (b.kind='template' OR b.kind='check' AND b.text='The rent is due.' AND b.sources::text LIKE '%Erased file%' AND b.sources::text NOT LIKE '%zanzibar%')"); n != 2 || w.number("SELECT agents.erase($1,$2,true)", id, ids) != 0 {
+		t.Errorf("%d blocks are as they should be", n)
+	}
+	w.sql("DELETE FROM core.deletions")
+	whole := w.deletion(nil, "erasing")
+	w.sql("SELECT agents.erase($1,'{}',false)", whole)
+	if n := w.number("SELECT (SELECT count(*) FROM agents.drafts)+(SELECT count(*) FROM agents.draft_sections)+(SELECT count(*) FROM agents.draft_blocks)+(SELECT count(*) FROM agents.draft_runs)+(SELECT count(*) FROM agents.draft_edits)"); n != 0 {
+		t.Errorf("%d rows of the matter are left", n)
+	}
+}

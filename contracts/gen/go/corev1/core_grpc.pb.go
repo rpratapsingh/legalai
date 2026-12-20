@@ -829,3 +829,149 @@ var ProjectService_ServiceDesc = grpc.ServiceDesc{
 	Streams:  []grpc.StreamDesc{},
 	Metadata: "legalai/core/v1/core.proto",
 }
+
+const (
+	LibraryService_ListApproved_FullMethodName = "/legalai.core.v1.LibraryService/ListApproved"
+	LibraryService_ReadApproved_FullMethodName = "/legalai.core.v1.LibraryService/ReadApproved"
+)
+
+// LibraryServiceClient is the client API for LibraryService service.
+//
+// For semantics around ctx use and closing/ending streaming RPCs, please refer to https://pkg.go.dev/google.golang.org/grpc/?tab=doc#ClientConn.NewStream.
+//
+// The firm's own wording. Only what was approved and is in use, so a suggestion
+// or a retired item can never reach a draft or the AI.
+type LibraryServiceClient interface {
+	ListApproved(ctx context.Context, in *ListApprovedRequest, opts ...grpc.CallOption) (*ListApprovedResponse, error)
+	ReadApproved(ctx context.Context, in *ReadApprovedRequest, opts ...grpc.CallOption) (*ReadApprovedResponse, error)
+}
+
+type libraryServiceClient struct {
+	cc grpc.ClientConnInterface
+}
+
+func NewLibraryServiceClient(cc grpc.ClientConnInterface) LibraryServiceClient {
+	return &libraryServiceClient{cc}
+}
+
+func (c *libraryServiceClient) ListApproved(ctx context.Context, in *ListApprovedRequest, opts ...grpc.CallOption) (*ListApprovedResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(ListApprovedResponse)
+	err := c.cc.Invoke(ctx, LibraryService_ListApproved_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *libraryServiceClient) ReadApproved(ctx context.Context, in *ReadApprovedRequest, opts ...grpc.CallOption) (*ReadApprovedResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(ReadApprovedResponse)
+	err := c.cc.Invoke(ctx, LibraryService_ReadApproved_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+// LibraryServiceServer is the server API for LibraryService service.
+// All implementations must embed UnimplementedLibraryServiceServer
+// for forward compatibility.
+//
+// The firm's own wording. Only what was approved and is in use, so a suggestion
+// or a retired item can never reach a draft or the AI.
+type LibraryServiceServer interface {
+	ListApproved(context.Context, *ListApprovedRequest) (*ListApprovedResponse, error)
+	ReadApproved(context.Context, *ReadApprovedRequest) (*ReadApprovedResponse, error)
+	mustEmbedUnimplementedLibraryServiceServer()
+}
+
+// UnimplementedLibraryServiceServer must be embedded to have
+// forward compatible implementations.
+//
+// NOTE: this should be embedded by value instead of pointer to avoid a nil
+// pointer dereference when methods are called.
+type UnimplementedLibraryServiceServer struct{}
+
+func (UnimplementedLibraryServiceServer) ListApproved(context.Context, *ListApprovedRequest) (*ListApprovedResponse, error) {
+	return nil, status.Error(codes.Unimplemented, "method ListApproved not implemented")
+}
+func (UnimplementedLibraryServiceServer) ReadApproved(context.Context, *ReadApprovedRequest) (*ReadApprovedResponse, error) {
+	return nil, status.Error(codes.Unimplemented, "method ReadApproved not implemented")
+}
+func (UnimplementedLibraryServiceServer) mustEmbedUnimplementedLibraryServiceServer() {}
+func (UnimplementedLibraryServiceServer) testEmbeddedByValue()                        {}
+
+// UnsafeLibraryServiceServer may be embedded to opt out of forward compatibility for this service.
+// Use of this interface is not recommended, as added methods to LibraryServiceServer will
+// result in compilation errors.
+type UnsafeLibraryServiceServer interface {
+	mustEmbedUnimplementedLibraryServiceServer()
+}
+
+func RegisterLibraryServiceServer(s grpc.ServiceRegistrar, srv LibraryServiceServer) {
+	// If the following call panics, it indicates UnimplementedLibraryServiceServer was
+	// embedded by pointer and is nil.  This will cause panics if an
+	// unimplemented method is ever invoked, so we test this at initialization
+	// time to prevent it from happening at runtime later due to I/O.
+	if t, ok := srv.(interface{ testEmbeddedByValue() }); ok {
+		t.testEmbeddedByValue()
+	}
+	s.RegisterService(&LibraryService_ServiceDesc, srv)
+}
+
+func _LibraryService_ListApproved_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(ListApprovedRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(LibraryServiceServer).ListApproved(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: LibraryService_ListApproved_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(LibraryServiceServer).ListApproved(ctx, req.(*ListApprovedRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _LibraryService_ReadApproved_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(ReadApprovedRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(LibraryServiceServer).ReadApproved(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: LibraryService_ReadApproved_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(LibraryServiceServer).ReadApproved(ctx, req.(*ReadApprovedRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+// LibraryService_ServiceDesc is the grpc.ServiceDesc for LibraryService service.
+// It's only intended for direct use with grpc.RegisterService,
+// and not to be introspected or modified (even as a copy)
+var LibraryService_ServiceDesc = grpc.ServiceDesc{
+	ServiceName: "legalai.core.v1.LibraryService",
+	HandlerType: (*LibraryServiceServer)(nil),
+	Methods: []grpc.MethodDesc{
+		{
+			MethodName: "ListApproved",
+			Handler:    _LibraryService_ListApproved_Handler,
+		},
+		{
+			MethodName: "ReadApproved",
+			Handler:    _LibraryService_ReadApproved_Handler,
+		},
+	},
+	Streams:  []grpc.StreamDesc{},
+	Metadata: "legalai/core/v1/core.proto",
+}
