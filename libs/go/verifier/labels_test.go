@@ -1,4 +1,4 @@
-package answer
+package verifier
 
 import "testing"
 
@@ -15,7 +15,7 @@ func TestOurLabelsAreNeverShown(t *testing.T) {
 		"Section 138 and BS1 stay, and so does s1.": "Section 138 and BS1 stay, and so does s1.",
 		"Nothing to change.":                        "Nothing to change.",
 	} {
-		if got := withoutLabels(in, given); got != want {
+		if got := WithoutLabels(in, given); got != want {
 			t.Errorf("%q became %q, want %q", in, got, want)
 		}
 	}

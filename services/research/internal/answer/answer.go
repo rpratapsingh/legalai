@@ -18,8 +18,8 @@ import (
 	mpb "legalai.local/legalai/contracts/gen/go/modelgwv1"
 	spb "legalai.local/legalai/contracts/gen/go/searchv1"
 	"legalai.local/legalai/libs/go/authz"
-	"legalai.local/legalai/services/research/internal/guard"
-	"legalai.local/legalai/services/research/internal/verifier"
+	"legalai.local/legalai/libs/go/guard"
+	"legalai.local/legalai/libs/go/verifier"
 )
 
 const defaultSources, maxParagraphs = 8, 12
@@ -268,7 +268,7 @@ func (e *Engine) write(ctx context.Context, question string, passages []Source, 
 		for p := range written {
 			slices.Sort(p.Sources)
 			p.Sources = slices.Compact(p.Sources)
-			p.Text = withoutLabels(p.Text, given) // before the check, so what is checked is what is shown
+			p.Text = verifier.WithoutLabels(p.Text, given) // before the check, so what is checked is what is shown
 			why, err := verifier.Check(gctx, p, given, support)
 			if err != nil {
 				return err

@@ -28,10 +28,10 @@ import (
 
 	cpb "legalai.local/legalai/contracts/gen/go/corpusv1"
 	mpb "legalai.local/legalai/contracts/gen/go/modelgwv1"
+	"legalai.local/legalai/libs/go/guard"
 	"legalai.local/legalai/libs/go/rpc"
+	"legalai.local/legalai/libs/go/verifier"
 	"legalai.local/legalai/services/research/internal/answer"
-	"legalai.local/legalai/services/research/internal/guard"
-	"legalai.local/legalai/services/research/internal/verifier"
 )
 
 type researchSet struct {
