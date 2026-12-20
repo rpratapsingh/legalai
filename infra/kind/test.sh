@@ -58,4 +58,9 @@ check "every service replaced while in use: $(tail -1 "$out/update.txt")" "$code
 
 crashes=$(kubectl -n legalai get pods -o jsonpath='{range .items[*]}{.status.containerStatuses[0].restartCount}{"\n"}{end}' | paste -sd+ - | bc)
 check "no service crashed by itself" "$crashes" 0
+if [ "$crashes" != 0 ]; then
+  kubectl -n legalai get pods -o jsonpath='{range .items[*]}{.metadata.name}{" "}{.status.containerStatuses[0].restartCount}{"\n"}{end}' | while read -r p n; do
+    [ "$n" = 0 ] || { echo "      $p restarted $n times. Its last words:"; kubectl -n legalai logs "$p" --previous </dev/null | tail -5 | cut -c1-400; }
+  done
+fi
 exit $failed

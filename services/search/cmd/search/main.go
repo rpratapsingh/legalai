@@ -73,7 +73,7 @@ func serve(ctx context.Context) error {
 	}
 	defer models.Close()
 	s := &store.Server{DB: db, Search: osearch.New(os.Getenv("OPENSEARCH_URL")), Models: mpb.NewModelGatewayServiceClient(models), Index: os.Getenv("FIRM_INDEX")}
-	if err := s.EnsureIndex(ctx); err != nil {
+	if err := health.Reach(ctx, "the search index", s.EnsureIndex); err != nil {
 		return err
 	}
 	l, err := net.Listen("tcp", os.Getenv("SEARCH_ADDR"))

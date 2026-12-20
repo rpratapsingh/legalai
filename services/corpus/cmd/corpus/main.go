@@ -160,7 +160,7 @@ func serve(ctx context.Context) error {
 	g := rpc.NewServer()
 	law := &library.Library{DB: db, Search: osearch.New(os.Getenv("OPENSEARCH_URL")), Index: os.Getenv("LAW_INDEX")}
 	// A new installation has no judgments yet. It should find nothing, not fail.
-	if err := law.EnsureIndex(ctx); err != nil {
+	if err := health.Reach(ctx, "the search index", law.EnsureIndex); err != nil {
 		return err
 	}
 	cpb.RegisterCorpusServiceServer(g, &library.Server{Models: pb.NewModelGatewayServiceClient(conn), Library: law})
