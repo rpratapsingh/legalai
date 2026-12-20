@@ -53,6 +53,14 @@ func (l *log) AskPart(context.Context, uuid.UUID) error {
 	l.lines = append(l.lines, "part")
 	return nil
 }
+func (l *log) FillTable(context.Context, uuid.UUID, int) error {
+	l.lines = append(l.lines, "fill")
+	return nil
+}
+func (l *log) StopTable(context.Context, uuid.UUID) error {
+	l.lines = append(l.lines, "stop table")
+	return nil
+}
 func (l *log) Tell(_ context.Context, _ uuid.UUID, what string) error {
 	l.lines = append(l.lines, "tell "+what)
 	return nil

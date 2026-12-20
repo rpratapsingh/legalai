@@ -43,6 +43,12 @@ export type FoundDate = Agents["schemas"]["FoundDate"];
 export type DateList = Agents["schemas"]["DateList"];
 export type TimeLimit = Agents["schemas"]["TimeLimit"];
 export type Finding = Agents["schemas"]["Finding"];
+export type TableSummary = Agents["schemas"]["TableSummary"];
+export type TableSuggestions = Agents["schemas"]["TableSuggestions"];
+export type ColumnQuestion = Agents["schemas"]["ColumnQuestion"];
+export type ReviewTable = Agents["schemas"]["Table"];
+export type TableCell = Agents["schemas"]["Cell"];
+export type CellDetail = Agents["schemas"]["CellDetail"];
 export type Review = Agents["schemas"]["Review"];
 export type PassageView = Research["schemas"]["PassageView"];
 

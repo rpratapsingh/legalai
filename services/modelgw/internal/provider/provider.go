@@ -113,10 +113,17 @@ func played(p Prompt) string {
 		return `{"verdict":"supported","answers_question":true}`
 	}
 	m := firstSource.FindStringSubmatch(p.System)
-	if m == nil || !strings.Contains(string(p.Schema), `"paragraphs"`) {
+	if m == nil {
 		return "{}"
 	}
 	quote := strings.TrimSpace(m[2])
+	if strings.Contains(string(p.Schema), `"answers"`) { // one cell of a review table
+		b, _ := json.Marshal(map[string]any{"answers": []map[string]string{{"answer": "Yes, it begins: " + quote, "source": m[1], "quote": quote}}})
+		return string(b)
+	}
+	if !strings.Contains(string(p.Schema), `"paragraphs"`) {
+		return "{}"
+	}
 	b, _ := json.Marshal(map[string]any{"paragraphs": []map[string]any{{"text": "The source begins with these words: " + quote, "sources": []string{m[1]}, "quote": quote}}})
 	return string(b)
 }

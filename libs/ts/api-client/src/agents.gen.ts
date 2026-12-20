@@ -397,6 +397,116 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/table-suggestions": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** @description Questions to start a review table with, by kind of matter, and the limits. */
+        get: operations["suggestColumns"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/projects/{projectId}/tables": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                projectId: components["parameters"]["ProjectId"];
+            };
+            cookie?: never;
+        };
+        get: operations["listTables"];
+        put?: never;
+        /** @description Sending the same id again makes one table. */
+        post: operations["createTable"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/tables/{tableId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                tableId: components["parameters"]["TableId"];
+            };
+            cookie?: never;
+        };
+        get: operations["getTable"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/tables/{tableId}/fills": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                tableId: components["parameters"]["TableId"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** @description Adds columns or files and reads only the new cells. With neither, it reads the cells that failed or were stopped. */
+        post: operations["growTable"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/tables/{tableId}/stop": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                tableId: components["parameters"]["TableId"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["stopTable"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/cells/{cellId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                cellId: string;
+            };
+            cookie?: never;
+        };
+        get: operations["getCell"];
+        /** @description Confirm a cell, correct it, or take that back. What the AI found is always kept. */
+        put: operations["reviewCell"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -716,9 +826,131 @@ export interface components {
         FindingList: {
             findings: components["schemas"]["Finding"][];
         };
+        /** @enum {string} */
+        ColumnKind: "text" | "yes_no" | "date" | "amount" | "choice";
+        ColumnQuestion: {
+            title: string;
+            question: string;
+            kind: components["schemas"]["ColumnKind"];
+            choices?: string[];
+        };
+        TableSuggestions: {
+            byKind: {
+                [key: string]: components["schemas"]["ColumnQuestion"][];
+            };
+            files: number;
+            columns: number;
+            /** @description Files times questions in one table. */
+            cells: number;
+        };
+        NewTable: {
+            /** Format: uuid */
+            id: string;
+            title: string;
+            columns: components["schemas"]["ColumnQuestion"][];
+            /** @description Every file that can be read when left out. */
+            documents?: string[];
+        };
+        TableGrowth: {
+            /** Format: uuid */
+            id: string;
+            columns?: components["schemas"]["ColumnQuestion"][];
+            documents?: string[];
+        };
+        TableSummary: {
+            /** Format: uuid */
+            id: string;
+            title: string;
+            /** Format: date-time */
+            createdAt: string;
+            files: number;
+            columns: number;
+            cells: number;
+            read: number;
+            /** @description Cells a lawyer should look at: unclear, failed or stopped. */
+            toCheck: number;
+            working: boolean;
+        };
+        TableList: {
+            tables: components["schemas"]["TableSummary"][];
+        };
+        TableColumn: {
+            /** Format: uuid */
+            id: string;
+            title: string;
+            question: string;
+            kind: components["schemas"]["ColumnKind"];
+            choices: string[];
+        };
+        TableRow: {
+            /** Format: uuid */
+            documentId: string;
+            name: string;
+            pages: number;
+        };
+        /** @enum {string} */
+        CellStatus: "queued" | "reading" | "found" | "not_found" | "check" | "failed" | "stopped";
+        Cell: {
+            /** Format: uuid */
+            id: string;
+            /** Format: uuid */
+            columnId: string;
+            /** Format: uuid */
+            documentId: string;
+            status: components["schemas"]["CellStatus"];
+            /** @description What the AI found. Dates are YYYY-MM-DD and amounts are written INR 250000. */
+            answer: string;
+            /** @description For sorting; empty for text. */
+            value: string;
+            /** @description What a lawyer wrote instead. */
+            edited?: string;
+            confirmed: boolean;
+        };
+        Table: {
+            /** Format: uuid */
+            id: string;
+            /** Format: uuid */
+            projectId: string;
+            title: string;
+            /** Format: date-time */
+            createdAt: string;
+            working: boolean;
+            columns: components["schemas"]["TableColumn"][];
+            rows: components["schemas"]["TableRow"][];
+            cells: components["schemas"]["Cell"][];
+        };
+        CellPoint: {
+            answer: string;
+            quote: string;
+            passageId: string;
+            page: number;
+        };
+        CellEdit: {
+            /** @enum {string} */
+            action: "confirmed" | "corrected" | "reopened";
+            text: string;
+            mine: boolean;
+            /** Format: date-time */
+            at: string;
+        };
+        CellDetail: {
+            cell: components["schemas"]["Cell"];
+            note: string;
+            /** @description Answers left out because their quote or source did not hold up. */
+            removed: number;
+            points: components["schemas"]["CellPoint"][];
+            edits: components["schemas"]["CellEdit"][];
+        };
+        CellReview: {
+            /** @enum {string} */
+            action: "confirmed" | "corrected" | "reopened";
+            /** @description Needed for corrected. */
+            text?: string;
+        };
     };
     responses: never;
     parameters: {
+        TableId: string;
         PartId: string;
         TaskId: string;
         ProjectId: string;
@@ -1225,6 +1457,184 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["StepDetail"];
                 };
+            };
+        };
+    };
+    suggestColumns: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description ok */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TableSuggestions"];
+                };
+            };
+        };
+    };
+    listTables: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                projectId: components["parameters"]["ProjectId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description ok */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TableList"];
+                };
+            };
+        };
+    };
+    createTable: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                projectId: components["parameters"]["ProjectId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["NewTable"];
+            };
+        };
+        responses: {
+            /** @description started */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    getTable: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                tableId: components["parameters"]["TableId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description ok */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Table"];
+                };
+            };
+        };
+    };
+    growTable: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                tableId: components["parameters"]["TableId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["TableGrowth"];
+            };
+        };
+        responses: {
+            /** @description started */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    stopTable: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                tableId: components["parameters"]["TableId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description stopping */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    getCell: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                cellId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description ok */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CellDetail"];
+                };
+            };
+        };
+    };
+    reviewCell: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                cellId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CellReview"];
+            };
+        };
+        responses: {
+            /** @description saved */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
         };
     };

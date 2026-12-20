@@ -15,6 +15,108 @@ import (
 	openapi_types "github.com/oapi-codegen/runtime/types"
 )
 
+// Defines values for CellEditAction.
+const (
+	CellEditActionConfirmed CellEditAction = "confirmed"
+	CellEditActionCorrected CellEditAction = "corrected"
+	CellEditActionReopened  CellEditAction = "reopened"
+)
+
+// Valid indicates whether the value is a known member of the CellEditAction enum.
+func (e CellEditAction) Valid() bool {
+	switch e {
+	case CellEditActionConfirmed:
+		return true
+	case CellEditActionCorrected:
+		return true
+	case CellEditActionReopened:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for CellReviewAction.
+const (
+	CellReviewActionConfirmed CellReviewAction = "confirmed"
+	CellReviewActionCorrected CellReviewAction = "corrected"
+	CellReviewActionReopened  CellReviewAction = "reopened"
+)
+
+// Valid indicates whether the value is a known member of the CellReviewAction enum.
+func (e CellReviewAction) Valid() bool {
+	switch e {
+	case CellReviewActionConfirmed:
+		return true
+	case CellReviewActionCorrected:
+		return true
+	case CellReviewActionReopened:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for CellStatus.
+const (
+	CellStatusCheck    CellStatus = "check"
+	CellStatusFailed   CellStatus = "failed"
+	CellStatusFound    CellStatus = "found"
+	CellStatusNotFound CellStatus = "not_found"
+	CellStatusQueued   CellStatus = "queued"
+	CellStatusReading  CellStatus = "reading"
+	CellStatusStopped  CellStatus = "stopped"
+)
+
+// Valid indicates whether the value is a known member of the CellStatus enum.
+func (e CellStatus) Valid() bool {
+	switch e {
+	case CellStatusCheck:
+		return true
+	case CellStatusFailed:
+		return true
+	case CellStatusFound:
+		return true
+	case CellStatusNotFound:
+		return true
+	case CellStatusQueued:
+		return true
+	case CellStatusReading:
+		return true
+	case CellStatusStopped:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for ColumnKind.
+const (
+	Amount ColumnKind = "amount"
+	Choice ColumnKind = "choice"
+	Date   ColumnKind = "date"
+	Text   ColumnKind = "text"
+	YesNo  ColumnKind = "yes_no"
+)
+
+// Valid indicates whether the value is a known member of the ColumnKind enum.
+func (e ColumnKind) Valid() bool {
+	switch e {
+	case Amount:
+		return true
+	case Choice:
+		return true
+	case Date:
+		return true
+	case Text:
+		return true
+	case YesNo:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for FindingKind.
 const (
 	FindingKindPossibleDeadline FindingKind = "possible_deadline"
@@ -236,19 +338,19 @@ func (e ReadingStatus) Valid() bool {
 
 // Defines values for Review.
 const (
-	Confirmed Review = "confirmed"
-	Dismissed Review = "dismissed"
-	Open      Review = "open"
+	ReviewConfirmed Review = "confirmed"
+	ReviewDismissed Review = "dismissed"
+	ReviewOpen      Review = "open"
 )
 
 // Valid indicates whether the value is a known member of the Review enum.
 func (e Review) Valid() bool {
 	switch e {
-	case Confirmed:
+	case ReviewConfirmed:
 		return true
-	case Dismissed:
+	case ReviewDismissed:
 		return true
-	case Open:
+	case ReviewOpen:
 		return true
 	default:
 		return false
@@ -420,6 +522,78 @@ func (e TimeLimitStartFrom) Valid() bool {
 	}
 }
 
+// Cell defines model for Cell.
+type Cell struct {
+	// Answer What the AI found. Dates are YYYY-MM-DD and amounts are written INR 250000.
+	Answer     string             `json:"answer"`
+	ColumnId   openapi_types.UUID `json:"columnId"`
+	Confirmed  bool               `json:"confirmed"`
+	DocumentId openapi_types.UUID `json:"documentId"`
+
+	// Edited What a lawyer wrote instead.
+	Edited *string            `json:"edited,omitempty"`
+	Id     openapi_types.UUID `json:"id"`
+	Status CellStatus         `json:"status"`
+
+	// Value For sorting; empty for text.
+	Value string `json:"value"`
+}
+
+// CellDetail defines model for CellDetail.
+type CellDetail struct {
+	Cell   Cell        `json:"cell"`
+	Edits  []CellEdit  `json:"edits"`
+	Note   string      `json:"note"`
+	Points []CellPoint `json:"points"`
+
+	// Removed Answers left out because their quote or source did not hold up.
+	Removed int `json:"removed"`
+}
+
+// CellEdit defines model for CellEdit.
+type CellEdit struct {
+	Action CellEditAction `json:"action"`
+	At     time.Time      `json:"at"`
+	Mine   bool           `json:"mine"`
+	Text   string         `json:"text"`
+}
+
+// CellEditAction defines model for CellEdit.Action.
+type CellEditAction string
+
+// CellPoint defines model for CellPoint.
+type CellPoint struct {
+	Answer    string `json:"answer"`
+	Page      int    `json:"page"`
+	PassageId string `json:"passageId"`
+	Quote     string `json:"quote"`
+}
+
+// CellReview defines model for CellReview.
+type CellReview struct {
+	Action CellReviewAction `json:"action"`
+
+	// Text Needed for corrected.
+	Text *string `json:"text,omitempty"`
+}
+
+// CellReviewAction defines model for CellReview.Action.
+type CellReviewAction string
+
+// CellStatus defines model for CellStatus.
+type CellStatus string
+
+// ColumnKind defines model for ColumnKind.
+type ColumnKind string
+
+// ColumnQuestion defines model for ColumnQuestion.
+type ColumnQuestion struct {
+	Choices  *[]string  `json:"choices,omitempty"`
+	Kind     ColumnKind `json:"kind"`
+	Question string     `json:"question"`
+	Title    string     `json:"title"`
+}
+
 // DateList defines model for DateList.
 type DateList struct {
 	Dates  []FoundDate `json:"dates"`
@@ -521,6 +695,16 @@ type NewRun struct {
 
 // NewRunRecipe defines model for NewRun.Recipe.
 type NewRunRecipe string
+
+// NewTable defines model for NewTable.
+type NewTable struct {
+	Columns []ColumnQuestion `json:"columns"`
+
+	// Documents Every file that can be read when left out.
+	Documents *[]openapi_types.UUID `json:"documents,omitempty"`
+	Id        openapi_types.UUID    `json:"id"`
+	Title     string                `json:"title"`
+}
 
 // NewTask defines model for NewTask.
 type NewTask struct {
@@ -637,6 +821,71 @@ type StepDetail struct {
 
 	// Text What our own code told the agent.
 	Text string `json:"text"`
+}
+
+// Table defines model for Table.
+type Table struct {
+	Cells     []Cell             `json:"cells"`
+	Columns   []TableColumn      `json:"columns"`
+	CreatedAt time.Time          `json:"createdAt"`
+	Id        openapi_types.UUID `json:"id"`
+	ProjectId openapi_types.UUID `json:"projectId"`
+	Rows      []TableRow         `json:"rows"`
+	Title     string             `json:"title"`
+	Working   bool               `json:"working"`
+}
+
+// TableColumn defines model for TableColumn.
+type TableColumn struct {
+	Choices  []string           `json:"choices"`
+	Id       openapi_types.UUID `json:"id"`
+	Kind     ColumnKind         `json:"kind"`
+	Question string             `json:"question"`
+	Title    string             `json:"title"`
+}
+
+// TableGrowth defines model for TableGrowth.
+type TableGrowth struct {
+	Columns   *[]ColumnQuestion     `json:"columns,omitempty"`
+	Documents *[]openapi_types.UUID `json:"documents,omitempty"`
+	Id        openapi_types.UUID    `json:"id"`
+}
+
+// TableList defines model for TableList.
+type TableList struct {
+	Tables []TableSummary `json:"tables"`
+}
+
+// TableRow defines model for TableRow.
+type TableRow struct {
+	DocumentId openapi_types.UUID `json:"documentId"`
+	Name       string             `json:"name"`
+	Pages      int                `json:"pages"`
+}
+
+// TableSuggestions defines model for TableSuggestions.
+type TableSuggestions struct {
+	ByKind map[string][]ColumnQuestion `json:"byKind"`
+
+	// Cells Files times questions in one table.
+	Cells   int `json:"cells"`
+	Columns int `json:"columns"`
+	Files   int `json:"files"`
+}
+
+// TableSummary defines model for TableSummary.
+type TableSummary struct {
+	Cells     int                `json:"cells"`
+	Columns   int                `json:"columns"`
+	CreatedAt time.Time          `json:"createdAt"`
+	Files     int                `json:"files"`
+	Id        openapi_types.UUID `json:"id"`
+	Read      int                `json:"read"`
+	Title     string             `json:"title"`
+
+	// ToCheck Cells a lawyer should look at: unclear, failed or stopped.
+	ToCheck int  `json:"toCheck"`
+	Working bool `json:"working"`
 }
 
 // Task defines model for Task.
@@ -809,8 +1058,14 @@ type ProjectId = openapi_types.UUID
 // RunId defines model for RunId.
 type RunId = openapi_types.UUID
 
+// TableId defines model for TableId.
+type TableId = openapi_types.UUID
+
 // TaskId defines model for TaskId.
 type TaskId = openapi_types.UUID
+
+// ReviewCellJSONRequestBody defines body for ReviewCell for application/json ContentType.
+type ReviewCellJSONRequestBody = CellReview
 
 // ReviewDateJSONRequestBody defines body for ReviewDate for application/json ContentType.
 type ReviewDateJSONRequestBody = Decision
@@ -830,8 +1085,14 @@ type AskPartJSONRequestBody = NewPartVersion
 // StartRunJSONRequestBody defines body for StartRun for application/json ContentType.
 type StartRunJSONRequestBody = NewRun
 
+// CreateTableJSONRequestBody defines body for CreateTable for application/json ContentType.
+type CreateTableJSONRequestBody = NewTable
+
 // StartTaskJSONRequestBody defines body for StartTask for application/json ContentType.
 type StartTaskJSONRequestBody = NewTask
+
+// GrowTableJSONRequestBody defines body for GrowTable for application/json ContentType.
+type GrowTableJSONRequestBody = TableGrowth
 
 // AddMessageJSONRequestBody defines body for AddMessage for application/json ContentType.
 type AddMessageJSONRequestBody = NewMessage
@@ -841,6 +1102,12 @@ type ReplyToTaskJSONRequestBody = NewReply
 
 // ServerInterface represents all server handlers.
 type ServerInterface interface {
+
+	// (GET /v1/cells/{cellId})
+	GetCell(w http.ResponseWriter, r *http.Request, cellId openapi_types.UUID)
+
+	// (PUT /v1/cells/{cellId})
+	ReviewCell(w http.ResponseWriter, r *http.Request, cellId openapi_types.UUID)
 
 	// (PUT /v1/dates/{itemId}/review)
 	ReviewDate(w http.ResponseWriter, r *http.Request, itemId ItemId)
@@ -872,6 +1139,12 @@ type ServerInterface interface {
 	// (POST /v1/projects/{projectId}/runs)
 	StartRun(w http.ResponseWriter, r *http.Request, projectId ProjectId)
 
+	// (GET /v1/projects/{projectId}/tables)
+	ListTables(w http.ResponseWriter, r *http.Request, projectId ProjectId)
+
+	// (POST /v1/projects/{projectId}/tables)
+	CreateTable(w http.ResponseWriter, r *http.Request, projectId ProjectId)
+
 	// (POST /v1/projects/{projectId}/tasks)
 	StartTask(w http.ResponseWriter, r *http.Request, projectId ProjectId)
 
@@ -893,6 +1166,18 @@ type ServerInterface interface {
 	// (GET /v1/steps/{stepId})
 	GetStep(w http.ResponseWriter, r *http.Request, stepId openapi_types.UUID)
 
+	// (GET /v1/table-suggestions)
+	SuggestColumns(w http.ResponseWriter, r *http.Request)
+
+	// (GET /v1/tables/{tableId})
+	GetTable(w http.ResponseWriter, r *http.Request, tableId TableId)
+
+	// (POST /v1/tables/{tableId}/fills)
+	GrowTable(w http.ResponseWriter, r *http.Request, tableId TableId)
+
+	// (POST /v1/tables/{tableId}/stop)
+	StopTable(w http.ResponseWriter, r *http.Request, tableId TableId)
+
 	// (POST /v1/tasks/{taskId}/messages)
 	AddMessage(w http.ResponseWriter, r *http.Request, taskId TaskId)
 
@@ -908,6 +1193,16 @@ type ServerInterface interface {
 
 // Unimplemented server implementation that returns http.StatusNotImplemented for each endpoint.
 type Unimplemented struct{}
+
+// (GET /v1/cells/{cellId})
+func (_ Unimplemented) GetCell(w http.ResponseWriter, r *http.Request, cellId openapi_types.UUID) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// (PUT /v1/cells/{cellId})
+func (_ Unimplemented) ReviewCell(w http.ResponseWriter, r *http.Request, cellId openapi_types.UUID) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
 
 // (PUT /v1/dates/{itemId}/review)
 func (_ Unimplemented) ReviewDate(w http.ResponseWriter, r *http.Request, itemId ItemId) {
@@ -959,6 +1254,16 @@ func (_ Unimplemented) StartRun(w http.ResponseWriter, r *http.Request, projectI
 	w.WriteHeader(http.StatusNotImplemented)
 }
 
+// (GET /v1/projects/{projectId}/tables)
+func (_ Unimplemented) ListTables(w http.ResponseWriter, r *http.Request, projectId ProjectId) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// (POST /v1/projects/{projectId}/tables)
+func (_ Unimplemented) CreateTable(w http.ResponseWriter, r *http.Request, projectId ProjectId) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
 // (POST /v1/projects/{projectId}/tasks)
 func (_ Unimplemented) StartTask(w http.ResponseWriter, r *http.Request, projectId ProjectId) {
 	w.WriteHeader(http.StatusNotImplemented)
@@ -994,6 +1299,26 @@ func (_ Unimplemented) GetStep(w http.ResponseWriter, r *http.Request, stepId op
 	w.WriteHeader(http.StatusNotImplemented)
 }
 
+// (GET /v1/table-suggestions)
+func (_ Unimplemented) SuggestColumns(w http.ResponseWriter, r *http.Request) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// (GET /v1/tables/{tableId})
+func (_ Unimplemented) GetTable(w http.ResponseWriter, r *http.Request, tableId TableId) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// (POST /v1/tables/{tableId}/fills)
+func (_ Unimplemented) GrowTable(w http.ResponseWriter, r *http.Request, tableId TableId) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// (POST /v1/tables/{tableId}/stop)
+func (_ Unimplemented) StopTable(w http.ResponseWriter, r *http.Request, tableId TableId) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
 // (POST /v1/tasks/{taskId}/messages)
 func (_ Unimplemented) AddMessage(w http.ResponseWriter, r *http.Request, taskId TaskId) {
 	w.WriteHeader(http.StatusNotImplemented)
@@ -1022,6 +1347,58 @@ type ServerInterfaceWrapper struct {
 }
 
 type MiddlewareFunc func(http.Handler) http.Handler
+
+// GetCell operation middleware
+func (siw *ServerInterfaceWrapper) GetCell(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "cellId" -------------
+	var cellId openapi_types.UUID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "cellId", chi.URLParam(r, "cellId"), &cellId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "cellId", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.GetCell(w, r, cellId)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// ReviewCell operation middleware
+func (siw *ServerInterfaceWrapper) ReviewCell(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "cellId" -------------
+	var cellId openapi_types.UUID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "cellId", chi.URLParam(r, "cellId"), &cellId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "cellId", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ReviewCell(w, r, cellId)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
 
 // ReviewDate operation middleware
 func (siw *ServerInterfaceWrapper) ReviewDate(w http.ResponseWriter, r *http.Request) {
@@ -1283,6 +1660,58 @@ func (siw *ServerInterfaceWrapper) StartRun(w http.ResponseWriter, r *http.Reque
 	handler.ServeHTTP(w, r)
 }
 
+// ListTables operation middleware
+func (siw *ServerInterfaceWrapper) ListTables(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "projectId" -------------
+	var projectId ProjectId
+
+	err = runtime.BindStyledParameterWithOptions("simple", "projectId", chi.URLParam(r, "projectId"), &projectId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "projectId", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ListTables(w, r, projectId)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// CreateTable operation middleware
+func (siw *ServerInterfaceWrapper) CreateTable(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "projectId" -------------
+	var projectId ProjectId
+
+	err = runtime.BindStyledParameterWithOptions("simple", "projectId", chi.URLParam(r, "projectId"), &projectId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "projectId", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.CreateTable(w, r, projectId)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
 // StartTask operation middleware
 func (siw *ServerInterfaceWrapper) StartTask(w http.ResponseWriter, r *http.Request) {
 
@@ -1465,6 +1894,98 @@ func (siw *ServerInterfaceWrapper) GetStep(w http.ResponseWriter, r *http.Reques
 
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		siw.Handler.GetStep(w, r, stepId)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// SuggestColumns operation middleware
+func (siw *ServerInterfaceWrapper) SuggestColumns(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.SuggestColumns(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// GetTable operation middleware
+func (siw *ServerInterfaceWrapper) GetTable(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "tableId" -------------
+	var tableId TableId
+
+	err = runtime.BindStyledParameterWithOptions("simple", "tableId", chi.URLParam(r, "tableId"), &tableId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "tableId", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.GetTable(w, r, tableId)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// GrowTable operation middleware
+func (siw *ServerInterfaceWrapper) GrowTable(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "tableId" -------------
+	var tableId TableId
+
+	err = runtime.BindStyledParameterWithOptions("simple", "tableId", chi.URLParam(r, "tableId"), &tableId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "tableId", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.GrowTable(w, r, tableId)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// StopTable operation middleware
+func (siw *ServerInterfaceWrapper) StopTable(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "tableId" -------------
+	var tableId TableId
+
+	err = runtime.BindStyledParameterWithOptions("simple", "tableId", chi.URLParam(r, "tableId"), &tableId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "tableId", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.StopTable(w, r, tableId)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -1743,8 +2264,71 @@ func HandlerWithOptions(si ServerInterface, options ChiServerOptions) http.Handl
 	r.Group(func(r chi.Router) {
 		r.Get(options.BaseURL+"/v1/steps/{stepId}", wrapper.GetStep)
 	})
+	r.Group(func(r chi.Router) {
+		r.Get(options.BaseURL+"/v1/table-suggestions", wrapper.SuggestColumns)
+	})
+	r.Group(func(r chi.Router) {
+		r.Get(options.BaseURL+"/v1/projects/{projectId}/tables", wrapper.ListTables)
+	})
+	r.Group(func(r chi.Router) {
+		r.Post(options.BaseURL+"/v1/projects/{projectId}/tables", wrapper.CreateTable)
+	})
+	r.Group(func(r chi.Router) {
+		r.Get(options.BaseURL+"/v1/tables/{tableId}", wrapper.GetTable)
+	})
+	r.Group(func(r chi.Router) {
+		r.Post(options.BaseURL+"/v1/tables/{tableId}/fills", wrapper.GrowTable)
+	})
+	r.Group(func(r chi.Router) {
+		r.Post(options.BaseURL+"/v1/tables/{tableId}/stop", wrapper.StopTable)
+	})
+	r.Group(func(r chi.Router) {
+		r.Get(options.BaseURL+"/v1/cells/{cellId}", wrapper.GetCell)
+	})
+	r.Group(func(r chi.Router) {
+		r.Put(options.BaseURL+"/v1/cells/{cellId}", wrapper.ReviewCell)
+	})
 
 	return r
+}
+
+type GetCellRequestObject struct {
+	CellId openapi_types.UUID `json:"cellId"`
+}
+
+type GetCellResponseObject interface {
+	VisitGetCellResponse(w http.ResponseWriter) error
+}
+
+type GetCell200JSONResponse CellDetail
+
+func (response GetCell200JSONResponse) VisitGetCellResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ReviewCellRequestObject struct {
+	CellId openapi_types.UUID `json:"cellId"`
+	Body   *ReviewCellJSONRequestBody
+}
+
+type ReviewCellResponseObject interface {
+	VisitReviewCellResponse(w http.ResponseWriter) error
+}
+
+type ReviewCell204Response struct {
+}
+
+func (response ReviewCell204Response) VisitReviewCellResponse(w http.ResponseWriter) error {
+	w.WriteHeader(204)
+	return nil
 }
 
 type ReviewDateRequestObject struct {
@@ -1937,6 +2521,45 @@ func (response StartRun202Response) VisitStartRunResponse(w http.ResponseWriter)
 	return nil
 }
 
+type ListTablesRequestObject struct {
+	ProjectId ProjectId `json:"projectId"`
+}
+
+type ListTablesResponseObject interface {
+	VisitListTablesResponse(w http.ResponseWriter) error
+}
+
+type ListTables200JSONResponse TableList
+
+func (response ListTables200JSONResponse) VisitListTablesResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type CreateTableRequestObject struct {
+	ProjectId ProjectId `json:"projectId"`
+	Body      *CreateTableJSONRequestBody
+}
+
+type CreateTableResponseObject interface {
+	VisitCreateTableResponse(w http.ResponseWriter) error
+}
+
+type CreateTable202Response struct {
+}
+
+func (response CreateTable202Response) VisitCreateTableResponse(w http.ResponseWriter) error {
+	w.WriteHeader(202)
+	return nil
+}
+
 type StartTaskRequestObject struct {
 	ProjectId ProjectId `json:"projectId"`
 	Body      *StartTaskJSONRequestBody
@@ -2081,6 +2704,82 @@ func (response GetStep200JSONResponse) VisitGetStepResponse(w http.ResponseWrite
 	return err
 }
 
+type SuggestColumnsRequestObject struct {
+}
+
+type SuggestColumnsResponseObject interface {
+	VisitSuggestColumnsResponse(w http.ResponseWriter) error
+}
+
+type SuggestColumns200JSONResponse TableSuggestions
+
+func (response SuggestColumns200JSONResponse) VisitSuggestColumnsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetTableRequestObject struct {
+	TableId TableId `json:"tableId"`
+}
+
+type GetTableResponseObject interface {
+	VisitGetTableResponse(w http.ResponseWriter) error
+}
+
+type GetTable200JSONResponse Table
+
+func (response GetTable200JSONResponse) VisitGetTableResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GrowTableRequestObject struct {
+	TableId TableId `json:"tableId"`
+	Body    *GrowTableJSONRequestBody
+}
+
+type GrowTableResponseObject interface {
+	VisitGrowTableResponse(w http.ResponseWriter) error
+}
+
+type GrowTable202Response struct {
+}
+
+func (response GrowTable202Response) VisitGrowTableResponse(w http.ResponseWriter) error {
+	w.WriteHeader(202)
+	return nil
+}
+
+type StopTableRequestObject struct {
+	TableId TableId `json:"tableId"`
+}
+
+type StopTableResponseObject interface {
+	VisitStopTableResponse(w http.ResponseWriter) error
+}
+
+type StopTable202Response struct {
+}
+
+func (response StopTable202Response) VisitStopTableResponse(w http.ResponseWriter) error {
+	w.WriteHeader(202)
+	return nil
+}
+
 type AddMessageRequestObject struct {
 	TaskId TaskId `json:"taskId"`
 	Body   *AddMessageJSONRequestBody
@@ -2155,6 +2854,12 @@ func (response ListWaiting200JSONResponse) VisitListWaitingResponse(w http.Respo
 // StrictServerInterface represents all server handlers.
 type StrictServerInterface interface {
 
+	// (GET /v1/cells/{cellId})
+	GetCell(ctx context.Context, request GetCellRequestObject) (GetCellResponseObject, error)
+
+	// (PUT /v1/cells/{cellId})
+	ReviewCell(ctx context.Context, request ReviewCellRequestObject) (ReviewCellResponseObject, error)
+
 	// (PUT /v1/dates/{itemId}/review)
 	ReviewDate(ctx context.Context, request ReviewDateRequestObject) (ReviewDateResponseObject, error)
 
@@ -2185,6 +2890,12 @@ type StrictServerInterface interface {
 	// (POST /v1/projects/{projectId}/runs)
 	StartRun(ctx context.Context, request StartRunRequestObject) (StartRunResponseObject, error)
 
+	// (GET /v1/projects/{projectId}/tables)
+	ListTables(ctx context.Context, request ListTablesRequestObject) (ListTablesResponseObject, error)
+
+	// (POST /v1/projects/{projectId}/tables)
+	CreateTable(ctx context.Context, request CreateTableRequestObject) (CreateTableResponseObject, error)
+
 	// (POST /v1/projects/{projectId}/tasks)
 	StartTask(ctx context.Context, request StartTaskRequestObject) (StartTaskResponseObject, error)
 
@@ -2205,6 +2916,18 @@ type StrictServerInterface interface {
 
 	// (GET /v1/steps/{stepId})
 	GetStep(ctx context.Context, request GetStepRequestObject) (GetStepResponseObject, error)
+
+	// (GET /v1/table-suggestions)
+	SuggestColumns(ctx context.Context, request SuggestColumnsRequestObject) (SuggestColumnsResponseObject, error)
+
+	// (GET /v1/tables/{tableId})
+	GetTable(ctx context.Context, request GetTableRequestObject) (GetTableResponseObject, error)
+
+	// (POST /v1/tables/{tableId}/fills)
+	GrowTable(ctx context.Context, request GrowTableRequestObject) (GrowTableResponseObject, error)
+
+	// (POST /v1/tables/{tableId}/stop)
+	StopTable(ctx context.Context, request StopTableRequestObject) (StopTableResponseObject, error)
 
 	// (POST /v1/tasks/{taskId}/messages)
 	AddMessage(ctx context.Context, request AddMessageRequestObject) (AddMessageResponseObject, error)
@@ -2259,6 +2982,65 @@ type strictHandler struct {
 	ssi         StrictServerInterface
 	middlewares []StrictMiddlewareFunc
 	options     StrictHTTPServerOptions
+}
+
+// GetCell operation middleware
+func (sh *strictHandler) GetCell(w http.ResponseWriter, r *http.Request, cellId openapi_types.UUID) {
+	var request GetCellRequestObject
+
+	request.CellId = cellId
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.GetCell(ctx, request.(GetCellRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "GetCell")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(GetCellResponseObject); ok {
+		if err := validResponse.VisitGetCellResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// ReviewCell operation middleware
+func (sh *strictHandler) ReviewCell(w http.ResponseWriter, r *http.Request, cellId openapi_types.UUID) {
+	var request ReviewCellRequestObject
+
+	request.CellId = cellId
+
+	var body ReviewCellJSONRequestBody
+	if err := runtime.BindJSONBody(r, &body); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.ReviewCell(ctx, request.(ReviewCellRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "ReviewCell")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(ReviewCellResponseObject); ok {
+		if err := validResponse.VisitReviewCellResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
 }
 
 // ReviewDate operation middleware
@@ -2563,6 +3345,65 @@ func (sh *strictHandler) StartRun(w http.ResponseWriter, r *http.Request, projec
 	}
 }
 
+// ListTables operation middleware
+func (sh *strictHandler) ListTables(w http.ResponseWriter, r *http.Request, projectId ProjectId) {
+	var request ListTablesRequestObject
+
+	request.ProjectId = projectId
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.ListTables(ctx, request.(ListTablesRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "ListTables")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(ListTablesResponseObject); ok {
+		if err := validResponse.VisitListTablesResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// CreateTable operation middleware
+func (sh *strictHandler) CreateTable(w http.ResponseWriter, r *http.Request, projectId ProjectId) {
+	var request CreateTableRequestObject
+
+	request.ProjectId = projectId
+
+	var body CreateTableJSONRequestBody
+	if err := runtime.BindJSONBody(r, &body); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.CreateTable(ctx, request.(CreateTableRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "CreateTable")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(CreateTableResponseObject); ok {
+		if err := validResponse.VisitCreateTableResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
 // StartTask operation middleware
 func (sh *strictHandler) StartTask(w http.ResponseWriter, r *http.Request, projectId ProjectId) {
 	var request StartTaskRequestObject
@@ -2746,6 +3587,115 @@ func (sh *strictHandler) GetStep(w http.ResponseWriter, r *http.Request, stepId 
 		sh.options.ResponseErrorHandlerFunc(w, r, err)
 	} else if validResponse, ok := response.(GetStepResponseObject); ok {
 		if err := validResponse.VisitGetStepResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// SuggestColumns operation middleware
+func (sh *strictHandler) SuggestColumns(w http.ResponseWriter, r *http.Request) {
+	var request SuggestColumnsRequestObject
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.SuggestColumns(ctx, request.(SuggestColumnsRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "SuggestColumns")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(SuggestColumnsResponseObject); ok {
+		if err := validResponse.VisitSuggestColumnsResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// GetTable operation middleware
+func (sh *strictHandler) GetTable(w http.ResponseWriter, r *http.Request, tableId TableId) {
+	var request GetTableRequestObject
+
+	request.TableId = tableId
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.GetTable(ctx, request.(GetTableRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "GetTable")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(GetTableResponseObject); ok {
+		if err := validResponse.VisitGetTableResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// GrowTable operation middleware
+func (sh *strictHandler) GrowTable(w http.ResponseWriter, r *http.Request, tableId TableId) {
+	var request GrowTableRequestObject
+
+	request.TableId = tableId
+
+	var body GrowTableJSONRequestBody
+	if err := runtime.BindJSONBody(r, &body); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.GrowTable(ctx, request.(GrowTableRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "GrowTable")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(GrowTableResponseObject); ok {
+		if err := validResponse.VisitGrowTableResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// StopTable operation middleware
+func (sh *strictHandler) StopTable(w http.ResponseWriter, r *http.Request, tableId TableId) {
+	var request StopTableRequestObject
+
+	request.TableId = tableId
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.StopTable(ctx, request.(StopTableRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "StopTable")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(StopTableResponseObject); ok {
+		if err := validResponse.VisitStopTableResponse(w); err != nil {
 			sh.options.ResponseErrorHandlerFunc(w, r, err)
 		}
 	} else if response != nil {

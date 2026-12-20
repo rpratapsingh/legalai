@@ -1,0 +1,41 @@
+# Written by lawyers and engineers. Raise the version with every change.
+name: review_table
+version: 1
+job: bulk_review
+limits:
+  files: 200       # rows in one table
+  columns: 20
+  cells: 2000      # files times questions; each cell is one reading of one file
+  parallel: 4
+rules: |
+  You read part of one document from a legal matter and answer one question about it.
+  Answer only from the sources. Each source has a label such as S1.
+  Give a short answer, the label of the source it rests on, and an exact quote of 4 to 40 words copied from that source.
+  Say what the document says. It may be wrong or disputed, so never present it as proven.
+  If the sources do not answer the question, return an empty list. The answer may be in another part of the document.
+suggestions:
+  contract:
+    - { title: Parties, question: "Who are the parties to this document?", kind: text }
+    - { title: Date, question: "On what date was this document made?", kind: date }
+    - { title: Term, question: "How long does the agreement last and when does it end?", kind: text }
+    - { title: Notice to end, question: "How much notice must a party give to end the agreement?", kind: text }
+    - { title: Liability limit, question: "What is the highest amount a party can be liable for?", kind: amount }
+    - { title: Arbitration, question: "Does the document send disputes to arbitration?", kind: yes_no }
+    - { title: Governing law, question: "Which law governs the agreement and which courts are named?", kind: text }
+  due_diligence:
+    - { title: Parties, question: "Who are the parties to this document?", kind: text }
+    - { title: Date, question: "On what date was this document made?", kind: date }
+    - { title: Change of control, question: "Does a change of ownership or control need consent or end the document?", kind: yes_no }
+    - { title: Assignment, question: "May a party transfer its rights without the other's consent?", kind: yes_no }
+    - { title: Amount, question: "What is the main amount payable under this document?", kind: amount }
+    - { title: Breach, question: "Does the document mention a breach, a default or a dispute?", kind: text }
+  litigation:
+    - { title: Date, question: "What is the date of this document?", kind: date }
+    - { title: From and to, question: "Who wrote this document and to whom?", kind: text }
+    - { title: What it says, question: "What is the main point this document makes?", kind: text }
+    - { title: Amount claimed, question: "What amount does the document claim or admit?", kind: amount }
+    - { title: Admission, question: "Does the writer admit a fact that helps the other side?", kind: text }
+  advisory:
+    - { title: Subject, question: "What is this document about?", kind: text }
+    - { title: Date, question: "What is the date of this document?", kind: date }
+    - { title: Duties, question: "What must someone do under this document and by when?", kind: text }

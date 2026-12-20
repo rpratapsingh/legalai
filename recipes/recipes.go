@@ -105,3 +105,43 @@ func LoadAgents() (map[string]Agent, error) {
 	}
 	return out, nil
 }
+
+//go:embed tables/review_table.yaml
+var tableFile []byte
+
+// Table is the recipe for review tables: one question for each column, asked of
+// one file at a time.
+type Table struct {
+	Name        string                `yaml:"name"`
+	Version     int                   `yaml:"version"`
+	Job         string                `yaml:"job"`
+	Rules       string                `yaml:"rules"`
+	Limits      TableLimits           `yaml:"limits"`
+	Suggestions map[string][]Question `yaml:"suggestions"` // by kind of matter
+}
+
+type TableLimits struct {
+	Files    int `yaml:"files"`
+	Columns  int `yaml:"columns"`
+	Cells    int `yaml:"cells"`
+	Parallel int `yaml:"parallel"`
+}
+
+// Question is one column.
+type Question struct {
+	Title    string   `yaml:"title"`
+	Question string   `yaml:"question"`
+	Kind     string   `yaml:"kind"`
+	Choices  []string `yaml:"choices"`
+}
+
+func LoadTable() (t Table, err error) {
+	if err = yaml.UnmarshalWithOptions(tableFile, &t, yaml.Strict()); err != nil {
+		return t, fmt.Errorf("recipe review_table: %w", err)
+	}
+	l := t.Limits
+	if t.Name != "review_table" || t.Version < 1 || t.Job == "" || t.Rules == "" || min(l.Files, l.Columns, l.Cells, l.Parallel) < 1 || len(t.Suggestions) == 0 {
+		return t, errors.New("recipe review_table has a missing setting")
+	}
+	return t, nil
+}
