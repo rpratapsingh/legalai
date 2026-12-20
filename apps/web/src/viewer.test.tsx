@@ -43,7 +43,7 @@ test("a cited passage opens its file at its page, with the words to mark", async
   const { fetched } = open("/projects/p/file?passage=x");
   expect(await screen.findByText("picture of page 4")).toBeTruthy();
   expect(pdf.drawn.at(-1)).toEqual({ page: 4, cited: "on sixty days notice" });
-  expect(screen.queryByRole("status")).toBeNull();
+  await waitFor(() => expect(screen.queryByRole("status")).toBeNull()); // "Drawing the page…" goes just after the picture appears
   const got = fetched.find((f) => f.url.startsWith("http://storage"));
   expect(got?.init).toMatchObject({ credentials: "omit", referrerPolicy: "no-referrer" });
 });
@@ -70,7 +70,7 @@ test("a scan shows the page and the words beside it", async () => {
   Object.assign(pdf, { hasText: false, marked: false });
   open("/projects/p/file?passage=x");
   expect(await screen.findByText("picture of page 4")).toBeTruthy();
-  expect(screen.getByRole("status").textContent).toMatch(/This page is a scan.*on sixty days notice/);
+  await waitFor(() => expect(screen.getByRole("status").textContent).toMatch(/This page is a scan.*on sixty days notice/));
 });
 
 test("a Word file is only ever text, with the cited words marked", async () => {
