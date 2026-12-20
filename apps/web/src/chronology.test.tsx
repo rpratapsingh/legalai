@@ -1,9 +1,9 @@
-import type { FoundDate, Project, Run } from "@legalai/api-client";
+import type { Finding, FoundDate, Project, Run } from "@legalai/api-client";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { cleanup, render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, expect, test, vi } from "vitest";
-import { Dates, Findings, when } from "./chronology";
+import { Dates, Findings, pick, when } from "./chronology";
 
 afterEach(() => { cleanup(); vi.unstubAllGlobals(); });
 const project = (role: Project["role"]): Project => ({ id: "p", clientId: "c", clientName: "C", name: "P", kind: "contract", status: "active", role, opposingParty: "", court: "", caseNumber: "" });
@@ -56,4 +56,14 @@ test("viewers see dates and findings but cannot decide or start anything", async
   show(<><Dates project={project("viewer")} /><Findings project={project("viewer")} /></>);
   expect(await screen.findByText("Possible deadline: 14 Mar 2024")).toBeTruthy();
   for (const name of ["Confirm", "Dismiss", "Build chronology"]) expect(screen.queryByText(name)).toBeNull();
+});
+
+test("findings are searched, filtered and put in order of seriousness", () => {
+  const finding = (id: string, kind: Finding["kind"], review: Finding["review"], day: string, sentence: string): Finding => ({ id, kind, review, date: date({ id, day, sentence }) });
+  const all = [finding("a", "year_missing", "open", "2000-02-02", "The loom stopped."), finding("b", "possible_deadline", "confirmed", "2024-05-01", "Pay by 1 May."), finding("c", "possible_deadline", "open", "2024-03-01", "Reply by 1 March.")];
+  const ids = (...a: Parameters<typeof pick> extends [unknown, ...infer R] ? R : never) => pick(all, ...a).map((f) => f.id).join("");
+  expect(ids("", false, "serious")).toBe("cba");
+  expect(ids("", false, "date")).toBe("acb");
+  expect(ids("", true, "serious")).toBe("ca");
+  expect(ids("LOOM", false, "serious")).toBe("a");
 });
