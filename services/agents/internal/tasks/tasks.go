@@ -48,7 +48,8 @@ type Activities struct {
 	Threads  rpb.ThreadServiceClient
 	Models   mpb.ModelGatewayServiceClient
 	Recipes  map[string]recipes.Agent
-	Sources  int // 0 means 16. Small models do better with fewer.
+	Sources  int           // 0 means 16. Small models do better with fewer.
+	Table    recipes.Table // the limits of a table it may propose
 }
 
 func (a *Activities) open(ctx context.Context, id string) (authz.AccessScope, uuid.UUID, error) {
@@ -460,7 +461,7 @@ func (a *Activities) after(ctx context.Context, t task, n int) (out Turn, err er
 		// something meanwhile or it never looked anything up.
 		var unheard, looked, reminded bool
 		if err := tx.QueryRow(ctx, `SELECT EXISTS (SELECT 1 FROM agents.events e WHERE e.task_id=t.id AND e.kind='message' AND e.number>t.heard),
-			EXISTS (SELECT 1 FROM agents.task_passages p WHERE p.task_id=t.id), t.reminded FROM agents.tasks t WHERE t.id=$1`, t.id).Scan(&unheard, &looked, &reminded); err != nil {
+			EXISTS (SELECT 1 FROM agents.task_passages p WHERE p.task_id=t.id) OR EXISTS (SELECT 1 FROM agents.events e WHERE e.task_id=t.id AND e.kind='table'), t.reminded FROM agents.tasks t WHERE t.id=$1`, t.id).Scan(&unheard, &looked, &reminded); err != nil {
 			return err
 		}
 		out.Done = !unheard && (looked || reminded)
@@ -516,6 +517,9 @@ func (a *Activities) UseTool(ctx context.Context, id, step string) (Used, error)
 	}
 	if err == nil && name == "update_plan" {
 		return Used{}, a.plan(ctx, t, step, c.input)
+	}
+	if err == nil && name == "propose_table" {
+		return Used{}, a.proposeTable(ctx, t, step, c.input)
 	}
 	shown := map[string]any{"id": step, "tool": name}
 	if known && tl.title != nil && err == nil {
@@ -684,10 +688,10 @@ func (a *Activities) Write(ctx context.Context, id string) (string, error) {
 	if limit <= 0 {
 		limit = defaultSources
 	}
-	question, written := t.body, 0
+	question, written, proposed := t.body, 0, false
 	var found []writer.Source
 	if err := a.save(ctx, t.who, "reading what was found", func(tx pgx.Tx) error {
-		if err := tx.QueryRow(ctx, `SELECT count(*) FROM agents.events WHERE task_id=$1 AND kind='paragraph'`, id).Scan(&written); err != nil {
+		if err := tx.QueryRow(ctx, `SELECT count(*) FILTER (WHERE kind='paragraph'), count(*) FILTER (WHERE kind='table')>0 FROM agents.events WHERE task_id=$1`, id).Scan(&written, &proposed); err != nil {
 			return err
 		}
 		rows, err := tx.Query(ctx, `SELECT CASE kind WHEN 'reply' THEN 'The lawyer answered: ' ELSE 'The lawyer added: ' END || (data->>'text') FROM agents.events WHERE task_id=$1 AND kind IN ('message','reply') ORDER BY number`, id)
@@ -715,6 +719,9 @@ func (a *Activities) Write(ctx context.Context, id string) (string, error) {
 		return "answered", nil
 	}
 	if len(found) == 0 {
+		if proposed { // the table is the answer
+			return "answered", nil
+		}
 		return "nothing_found", nil
 	}
 	n := 0
@@ -736,7 +743,7 @@ func (a *Activities) Write(ctx context.Context, id string) (string, error) {
 	}); err != nil {
 		return "", err
 	}
-	if r.Shown == 0 {
+	if r.Shown == 0 && !proposed {
 		return "nothing_found", nil
 	}
 	return "answered", nil

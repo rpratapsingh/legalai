@@ -4,6 +4,7 @@ import { useEffect, useRef, useState } from "react";
 import { caseTitle } from "./format";
 import { PartList } from "./parts";
 import { SectionNotesView } from "./sections";
+import { ProposedTableCard } from "./tables";
 import { Outcome, Paragraphs, SourceButton, Turn } from "./thread";
 import { Button, Check, ChevronRight, Circle, CircleDot, LoaderCircle, Problem, TriangleAlert } from "./ui";
 import { isOpen, useTask, view } from "./useTask";
@@ -52,7 +53,7 @@ const planIcon = { done: <Check size={13} className="text-ok" aria-label="Done" 
 
 /** A request the agent works through. Step titles come from our own code, made
  *  from the real tool call, so they cannot claim work that was not done. */
-export function TaskBlock({ task, canEdit, onSource, onConfirm, onEnd, onAsks, onPart }: { task: Task; canEdit: boolean; onSource: (s: Source) => void; onConfirm: () => void; onEnd: () => void; onAsks: (questionId?: string) => void; onPart: (partId: string) => void }) {
+export function TaskBlock({ projectId, task, canEdit, onSource, onConfirm, onEnd, onAsks, onPart }: { projectId: string; task: Task; canEdit: boolean; onSource: (s: Source) => void; onConfirm: () => void; onEnd: () => void; onAsks: (questionId?: string) => void; onPart: (partId: string) => void }) {
   const queries = useQueryClient();
   const a = useTask(task, () => { void queries.invalidateQueries({ queryKey: ["waiting"] }); onEnd(); });
   const v = view(a.events);
@@ -85,6 +86,7 @@ export function TaskBlock({ task, canEdit, onSource, onConfirm, onEnd, onAsks, o
       {open ? items : v.items.length > 0 && <details className="mb-3 text-[13px]"><summary className="cursor-pointer text-soft">Worked through {steps(v.steps)} in {took(a.seconds)}</summary><div className="mt-2">{items}</div></details>}
       {asked?.kind === "question" && canEdit && asked.choices.length > 0 && <div className="my-2 flex flex-wrap gap-2">{asked.choices.map((c, i) => <Button key={c} quiet={i > 0} disabled={tell.isPending || tell.isSuccess} onClick={() => tell.mutate({ text: c, questionId: asked.id })}>{c}</Button>)}</div>}
       {v.parts.length > 0 && <PartList parts={v.parts} onOpen={onPart} />}
+      {v.tables.map((t) => <ProposedTableCard key={t.id} projectId={projectId} table={t} canEdit={canEdit} />)}
       {v.paragraphs.length > 0 && <div className="mt-3"><Paragraphs all={v.paragraphs} onSource={onSource} /></div>}
       {a.status === "answered" && <SectionNotesView text={[task.text, ...v.paragraphs.map((p) => p.text)].join("\n")} />}
       <div role="status" className="text-sm text-soft">

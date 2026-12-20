@@ -394,6 +394,7 @@ const (
 	TaskEventKindQuestion  TaskEventKind = "question"
 	TaskEventKindReply     TaskEventKind = "reply"
 	TaskEventKindStep      TaskEventKind = "step"
+	TaskEventKindTable     TaskEventKind = "table"
 )
 
 // Valid indicates whether the value is a known member of the TaskEventKind enum.
@@ -414,6 +415,8 @@ func (e TaskEventKind) Valid() bool {
 	case TaskEventKindReply:
 		return true
 	case TaskEventKindStep:
+		return true
+	case TaskEventKindTable:
 		return true
 	default:
 		return false
@@ -736,6 +739,17 @@ type PlanStep struct {
 // PlanStepState defines model for PlanStep.State.
 type PlanStepState string
 
+// ProposedTable A table the agent suggests. It exists once someone creates it with this id.
+type ProposedTable struct {
+	Columns []ColumnQuestion `json:"columns"`
+	Files   []struct {
+		Id   openapi_types.UUID `json:"id"`
+		Name string             `json:"name"`
+	} `json:"files"`
+	Id    openapi_types.UUID `json:"id"`
+	Title string             `json:"title"`
+}
+
 // ReadingStatus defines model for ReadingStatus.
 type ReadingStatus string
 
@@ -876,6 +890,9 @@ type TaskEvent struct {
 	Question *TaskQuestion `json:"question,omitempty"`
 	Sources  *[]TaskSource `json:"sources,omitempty"`
 	Step     *TaskStep     `json:"step,omitempty"`
+
+	// Table A table the agent suggests. It exists once someone creates it with this id.
+	Table *ProposedTable `json:"table,omitempty"`
 
 	// Text For a note, message, reply or paragraph.
 	Text *string `json:"text,omitempty"`
