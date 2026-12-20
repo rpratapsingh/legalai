@@ -26,6 +26,8 @@ network() {
   check "an outsider cannot reach the identity service" "$(reach deps person core-grpc.legalai 9089)" blocked
   check "an outsider cannot reach the model gateway" "$(reach deps person modelgw.legalai 9086)" blocked
   check "an outsider cannot reach the file opener" "$(reach deps person ingest.legalai 9084)" blocked
+  check "the file reader cannot reach the malware scanner" "$(reach legalai deploy/docproc scanner.deps 3310)" blocked
+  check "the malware scanner is there for others" "$(reach deps person scanner.deps 3310)" open
   check "an outsider cannot go around the API gateway" "$(reach deps person core-http.legalai 8081)" blocked
   check "the API gateway is open" "$(reach deps person legalai-gateway.envoy-gateway-system 80)" open
 }

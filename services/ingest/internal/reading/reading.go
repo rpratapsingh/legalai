@@ -10,6 +10,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"log/slog"
 	"strings"
 	"time"
 
@@ -24,7 +25,9 @@ import (
 	"legalai.local/legalai/libs/go/authz"
 	"legalai.local/legalai/libs/go/files"
 	"legalai.local/legalai/libs/go/temporalx"
+	"legalai.local/legalai/services/ingest/internal/scan"
 	"legalai.local/legalai/services/ingest/internal/split"
+	"legalai.local/legalai/services/ingest/internal/unlock"
 )
 
 // Part of the contract with core and docproc.
@@ -36,8 +39,10 @@ const (
 
 	badFile  = "BadFile"  // the lawyer must act; the reason is a code below
 	noAccess = "NoAccess" // the person was removed; stop quietly
+	notYet   = "NotYet"   // the scanner gave no answer; the file waits
 
 	needsPassword = "password" // docproc's word for a locked file
+	malware       = "malware"
 )
 
 // Problems are codes in Temporal and plain words only in our own database.
@@ -46,6 +51,8 @@ var problems = map[string]string{
 	"type":        "This isn't a real PDF or Word file.",
 	"too_big":     "This file unpacks to more than we can read safely.",
 	needsPassword: "", // a state of its own, not a failure
+	malware:       "This file was stopped because it contains malware. Nobody can open it.",
+	"unscanned":   "This file is too large or too complex to check for malware, so it was not opened.",
 	"damaged":     "This file is damaged and can't be opened.",
 	"unreadable":  "We couldn't read any text in this file.",
 	"":            "Something went wrong while reading this file. Upload it again.",
@@ -62,7 +69,21 @@ func ReadDocument(ctx workflow.Context, document string) error {
 			RetryPolicy: &temporal.RetryPolicy{InitialInterval: time.Second, MaximumInterval: time.Minute, MaximumAttempts: 8, NonRetryableErrorTypes: []string{badFile, noAccess}}})
 	}
 	var a *Activities
-	err := workflow.ExecuteActivity(step(5*time.Minute, temporalx.DeadAfter, Queue), a.Check, document).Get(ctx, nil)
+	var err error
+	// With no answer from the scanner the file waits here, for days if need be.
+	// It is never let through, and the lawyer still sees it being checked.
+	for wait := 2 * time.Second; ; wait = min(2*wait, time.Minute) {
+		err = workflow.ExecuteActivity(step(10*time.Minute, temporalx.DeadAfter, Queue), a.Check, document).Get(ctx, nil)
+		if kind(err) != notYet {
+			break
+		}
+		if err := workflow.Sleep(ctx, wait); err != nil {
+			return err
+		}
+		if workflow.GetInfo(ctx).GetContinueAsNewSuggested() {
+			return workflow.NewContinueAsNewError(ctx, WorkflowName, document) // a long wait fills the history
+		}
+	}
 	var prefix string
 	if err == nil {
 		err = workflow.ExecuteActivity(step(temporalx.DeadAfter, 0, Queue), a.Place, document).Get(ctx, &prefix)
@@ -78,22 +99,42 @@ func ReadDocument(ctx workflow.Context, document string) error {
 	if err == nil {
 		return nil
 	}
-	var app *temporal.ApplicationError
-	if errors.As(err, &app) && app.Type() == noAccess {
+	if kind(err) == noAccess {
 		return nil
 	}
 	reason := ""
-	if app != nil && app.Type() == badFile {
+	var app *temporal.ApplicationError
+	if errors.As(err, &app) && app.Type() == badFile {
 		reason = app.Message()
+	}
+	if reason == malware {
+		// A step of its own, so a crash cannot delete the file and forget why. The
+		// lawyer is told even if deleting keeps failing. Without access to the
+		// project there is no one to tell.
+		if err := workflow.ExecuteActivity(step(temporalx.DeadAfter, 0, Queue), a.Remove, document).Get(ctx, nil); kind(err) == noAccess {
+			return nil
+		} else if err != nil {
+			workflow.GetLogger(ctx).Error("an infected file could not be deleted", "document", document)
+		}
 	}
 	return workflow.ExecuteActivity(step(temporalx.DeadAfter, 0, Queue), a.Fail, document, reason).Get(ctx, nil)
 }
 
+// kind is our own name for why a step ended, if it has one.
+func kind(err error) string {
+	var app *temporal.ApplicationError
+	if errors.As(err, &app) {
+		return app.Type()
+	}
+	return ""
+}
+
 type Activities struct {
-	Core   corepb.DocumentJobServiceClient
-	Search searchpb.SearchServiceClient
-	Files  *files.Store
-	Public ed25519.PublicKey
+	Core    corepb.DocumentJobServiceClient
+	Search  searchpb.SearchServiceClient
+	Files   *files.Store
+	Scanner scan.Scanner
+	Public  ed25519.PublicKey
 }
 
 func bad(code string) error { return temporal.NewNonRetryableApplicationError(code, badFile, nil) }
@@ -123,8 +164,9 @@ func (a *Activities) report(ctx context.Context, in *corepb.ReportProgressReques
 	return nil
 }
 
-// Check looks at the file before anything opens it, then moves it out of
-// quarantine. The name is never trusted.
+// Check scans the file for malware, looks at what it really is, and only then
+// makes it the document's original. Nothing else may open a file before this, and
+// docproc can read nothing but an original. The name is never trusted.
 func (a *Activities) Check(ctx context.Context, document string) error {
 	defer temporalx.KeepAlive(ctx)()
 	job, prefix, err := a.open(ctx, document)
@@ -134,25 +176,84 @@ func (a *Activities) Check(ctx context.Context, document string) error {
 	if err := a.report(ctx, &corepb.ReportProgressRequest{DocumentId: document, Status: "checking"}); err != nil {
 		return err
 	}
-	data, err := a.Files.Get(ctx, a.Files.Quarantine, prefix+"original", job.Bytes)
-	if errors.Is(err, files.ErrTooLarge) || err == nil && int64(len(data)) != job.Bytes {
-		return bad("size")
+	if err := a.Scanner.Ready(ctx); err != nil {
+		return waits(document, err)
 	}
+	// The file is fetched once, and those bytes are what is scanned and kept. The
+	// upload link still works for some minutes, so the stored copy can change.
+	from, data, err := a.fetch(ctx, prefix, job.Bytes)
 	if err != nil {
-		// A repeat after the move finds it already in place. So does the run after
-		// an unlock, whose copy never went through quarantine.
-		if moved, again := a.Files.Get(ctx, a.Files.Documents, prefix+"original", job.Bytes); again == nil && int64(len(moved)) == job.Bytes {
-			return nil
-		}
-		return errors.New("the upload is not in storage yet")
+		return err
+	}
+	found, err := a.Scanner.Scan(ctx, scan.File{Bucket: from.bucket, Key: from.key, Data: data})
+	if err != nil {
+		return waits(document, err)
+	}
+	switch found.State {
+	case scan.Clean:
+	case scan.Infected:
+		slog.Warn("malware stopped", "document", document, "malware", found.Name)
+		return bad(malware)
+	case scan.TooBig:
+		slog.Warn("a file is beyond the scanner's limits", "document", document, "limit", found.Name)
+		return bad("unscanned")
+	default:
+		return waits(document, errors.New("the malware scanner gave no result"))
 	}
 	if code := inspect(data); code != "" {
 		return bad(code)
 	}
-	if err := a.Files.Put(ctx, a.Files.Documents, prefix+"original", bytes.NewReader(data)); err != nil {
+	original := place{a.Files.Documents, prefix + "original"}
+	if from == original {
+		return nil
+	}
+	if err := a.Files.Put(ctx, original.bucket, original.key, bytes.NewReader(data)); err != nil {
 		return errors.New("could not store the file")
 	}
-	return a.Files.Delete(ctx, a.Files.Quarantine, prefix+"original")
+	if err := a.Files.Delete(ctx, from.bucket, from.key); err != nil {
+		return errors.New("could not clear the unchecked copy")
+	}
+	return nil
+}
+
+// waits ends this try. The workflow tries again for as long as it takes.
+func waits(document string, err error) error {
+	slog.Warn("a file is waiting for the malware scanner", "document", document, "error", err.Error())
+	return temporal.NewNonRetryableApplicationError("the malware scanner gave no answer", notYet, nil)
+}
+
+type place struct{ bucket, key string }
+
+// fetch finds the file: an upload in quarantine, a copy that a password has just
+// unlocked, or, when an earlier try stopped halfway, the original itself.
+func (a *Activities) fetch(ctx context.Context, prefix string, size int64) (place, []byte, error) {
+	places := []place{{a.Files.Quarantine, prefix + "original"}, {a.Files.Documents, prefix + unlock.Unchecked}, {a.Files.Documents, prefix + "original"}}
+	wrongSize := false
+	for i, at := range places {
+		data, err := a.Files.Get(ctx, at.bucket, at.key, size)
+		if err == nil && int64(len(data)) == size {
+			return at, data, nil
+		}
+		wrongSize = wrongSize || i == 0 && (err == nil || errors.Is(err, files.ErrTooLarge))
+	}
+	if wrongSize {
+		return place{}, nil, bad("size")
+	}
+	return place{}, nil, errors.New("the upload is not in storage yet")
+}
+
+// Remove deletes every copy of an infected file, the locked one it came from too.
+func (a *Activities) Remove(ctx context.Context, document string) error {
+	_, prefix, err := a.open(ctx, document)
+	if err != nil {
+		return err
+	}
+	for _, at := range []place{{a.Files.Quarantine, "original"}, {a.Files.Documents, unlock.Unchecked}, {a.Files.Documents, "original"}, {a.Files.Documents, "locked"}} {
+		if err := a.Files.Delete(ctx, at.bucket, prefix+at.key); err != nil {
+			return errors.New("could not delete an infected file")
+		}
+	}
+	return nil
 }
 
 const maxUnpacked, maxEntries, maxRatio = 1 << 30, 10_000, 200

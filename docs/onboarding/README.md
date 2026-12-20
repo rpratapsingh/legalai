@@ -8,6 +8,8 @@
 
 Changing the chart or Terraform? `make infra-check` takes seconds. `make images cluster-up cluster-test` runs the product on a throwaway cluster, and `make cluster-down` deletes it. Image builds fill the container engine's disk over time; `docker-buildx prune` frees it.
 
+Uploads are not scanned for malware locally, because the scanner needs about 1 GB. To turn it on, see `scanner` in `infra/local/compose.yaml`.
+
 While working: `make restart S="research web"` rebuilds only those. Logs are in `data/logs`.
 
 ## What to expect from local answers
@@ -22,6 +24,7 @@ The local models are tiny. They show that the parts work together, not how good 
 | How an answer is written and checked | `services/research/internal/answer`, `internal/verifier` |
 | How a file is read | `services/ingest/internal/reading` (order of steps), `services/docproc` (text and OCR) |
 | Folders, search and passwords in Documents | `services/core/internal/api/vault.go` (who may do it), `services/ingest/internal/unlock` (opening a locked file), `apps/web/src/documents.tsx` |
+| How a file is scanned for malware | `services/ingest/internal/scan` (the scanner), `reading.go` (what happens next) |
 | How a file is shown | `apps/web/src/viewer.tsx` (the page), `pdf.ts` (pdf.js), `marks.ts` (finding the cited words) |
 | What the agent can do | `recipes/agents` (rules and limits), `services/agents/internal/tasks` (tools and loop), `apps/web/src/task.tsx` (how it is shown) |
 | A long task | `recipes/` (what it does), `services/agents/internal/runs` (how it runs) |
