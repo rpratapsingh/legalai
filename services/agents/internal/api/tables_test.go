@@ -106,6 +106,7 @@ func TestWhoCanUseATable(t *testing.T) {
 	good := new(column("amount", "")+","+column("choice", `,"choices":["Mumbai","Delhi"]`), two)
 	call(stranger, 404, "POST", base, good)
 	call(viewer, 404, "POST", base, good)
+	call(stranger, 404, "POST", base, new(column("poem", ""), two)) // hidden comes before wrong
 	for name, body := range map[string]string{
 		"no column": new("", two), "an unknown kind": new(column("poem", ""), two), "one choice": new(column("choice", `,"choices":["a"]`), two),
 		"a choice twice": new(column("choice", `,"choices":["a","A"]`), two), "no choices": new(column("choice", ""), two), "no title": strings.Replace(good, "Leases", " ", 1),

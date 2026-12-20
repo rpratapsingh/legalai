@@ -177,6 +177,14 @@ func (s *server) GrowTable(ctx context.Context, r GrowTableRequestObject) (GrowT
 // new table. Every ID comes from the request's own, so sending it twice does it once.
 func (s *server) fill(ctx context.Context, project, table, fill uuid.UUID, title string, asked []ColumnQuestion, documents *[]uuid.UUID) error {
 	who := authz.From(ctx)
+	// First of all: a matter this person cannot edit is "not found", whatever else
+	// is wrong with the request.
+	if err := s.DB.Write(ctx, who, func(tx pgx.Tx) error {
+		var one int
+		return tx.QueryRow(ctx, `SELECT 1 WHERE core.can_edit($1)`, project).Scan(&one)
+	}); err != nil {
+		return err
+	}
 	columns, err := s.columns(asked)
 	if err != nil {
 		return err

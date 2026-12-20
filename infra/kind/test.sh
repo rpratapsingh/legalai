@@ -29,7 +29,7 @@ network() {
   check "the API gateway is open" "$(reach deps person legalai-gateway.envoy-gateway-system 80)" open
 }
 # The newest scripts, every time.
-tar -C infra/local -cf - person.py samples.py checks.py test_signin.py test_research.py test_upload.py test_chronology.py test_agent.py | kubectl -n deps exec -i person -- sh -c 'mkdir -p /tmp/flow && tar -C /tmp/flow -xf -'
+tar -C infra/local -cf - person.py samples.py checks.py test_signin.py test_research.py test_upload.py test_chronology.py test_tables.py test_agent.py | kubectl -n deps exec -i person -- sh -c 'mkdir -p /tmp/flow && tar -C /tmp/flow -xf -'
 flow() { person python "/tmp/flow/test_$1.py" > "$out/$1.txt" 2>&1; echo $? > "$out/$1.code"; }
 
 # These do not disturb each other. The next two do, so they take turns.
@@ -37,8 +37,9 @@ network > "$out/network.txt" & flow signin & flow research & wait
 cat "$out/network.txt"; grep -q FAIL "$out/network.txt" && failed=1
 flow upload
 flow chronology
+flow tables
 flow agent
-for t in signin research upload chronology agent; do
+for t in signin research upload chronology tables agent; do
   check "product flow: $t, $(grep -c '^ok' "$out/$t.txt") checks" "$(cat "$out/$t.code")" 0
   grep -E '^FAIL|Error|gave up' "$out/$t.txt" | head -5
 done
