@@ -91,19 +91,7 @@ func (w Writer) once(ctx context.Context, question string, passages []Source, sh
 		what := map[Kind]string{Law: "Judgment of the Supreme Court", File: "Document from the case", Act: "Section of an Act, as it stood on " + p.Decided}[p.Kind]
 		sources = append(sources, &mpb.Source{Id: label, Text: "(" + what + ")\n" + p.Text})
 	}
-	support := func(c context.Context, claim string, used map[string]string) (verifier.Verdict, error) {
-		var s []*mpb.Source
-		for _, src := range sources {
-			if _, ok := used[src.Id]; ok {
-				s = append(s, src)
-			}
-		}
-		reply, err := Ask(c, w.Models, "claim_support", verifier.SupportRules, s, "Question:\n"+question+"\n\nClaim:\n"+claim, verifier.SupportSchema)
-		if err != nil {
-			return verifier.Verdict{}, err
-		}
-		return verifier.ParseVerdict(reply)
-	}
+	support := Support(w.Models, question, sources)
 
 	g, gctx := errgroup.WithContext(ctx)
 	pr, pw := io.Pipe()
@@ -213,4 +201,21 @@ func Ask(ctx context.Context, models mpb.ModelGatewayServiceClient, job, rules s
 	var b strings.Builder
 	err := stream(ctx, models, &mpb.GenerateRequest{Job: job, Rules: rules, Sources: sources, JsonSchema: schema, Turns: []*mpb.Turn{{Role: mpb.Turn_ROLE_USER, Text: user}}}, &b)
 	return b.String(), err
+}
+
+// Support asks the model that checks claims whether the sources used back one.
+func Support(models mpb.ModelGatewayServiceClient, question string, sources []*mpb.Source) verifier.Support {
+	return func(ctx context.Context, claim string, used map[string]string) (verifier.Verdict, error) {
+		var s []*mpb.Source
+		for _, src := range sources {
+			if _, ok := used[src.Id]; ok {
+				s = append(s, src)
+			}
+		}
+		reply, err := Ask(ctx, models, "claim_support", verifier.SupportRules, s, "Question:\n"+question+"\n\nClaim:\n"+claim, verifier.SupportSchema)
+		if err != nil {
+			return verifier.Verdict{}, err
+		}
+		return verifier.ParseVerdict(reply)
+	}
 }

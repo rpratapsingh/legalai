@@ -82,13 +82,14 @@ func (s *Server) ListReadyDocuments(ctx context.Context, in *pb.ListReadyDocumen
 	}
 	out := &pb.ListReadyDocumentsResponse{}
 	if err := s.DB.Write(ctx, authz.From(ctx), func(tx pgx.Tx) error {
-		rows, err := tx.Query(ctx, `SELECT id::text, name, pages FROM core.documents WHERE project_id=$1 AND status='ready' ORDER BY created_at, id`, project)
+		rows, err := tx.Query(ctx, `SELECT id::text, name, pages, ARRAY(SELECT (regexp_match(w, '^page ([0-9]+): could not be read'))[1]::int FROM jsonb_array_elements_text(warnings) w WHERE w ~ '^page [0-9]+: could not be read')
+			FROM core.documents WHERE project_id=$1 AND status='ready' ORDER BY created_at, id`, project)
 		if err != nil {
 			return err
 		}
 		out.Documents, err = pgx.CollectRows(rows, func(row pgx.CollectableRow) (*pb.ReadyDocument, error) {
 			d := &pb.ReadyDocument{}
-			return d, row.Scan(&d.Id, &d.Name, &d.Pages)
+			return d, row.Scan(&d.Id, &d.Name, &d.Pages, &d.UnreadPages)
 		})
 		return err
 	}); err != nil {

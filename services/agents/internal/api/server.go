@@ -32,6 +32,8 @@ type Starter interface {
 	StartTask(ctx context.Context, task uuid.UUID, parallel int) error
 	Tell(ctx context.Context, task uuid.UUID, what string) error
 	AskPart(ctx context.Context, version uuid.UUID) error
+	FillTable(ctx context.Context, fill uuid.UUID, parallel int) error
+	StopTable(ctx context.Context, fill uuid.UUID) error
 }
 
 var (
@@ -50,6 +52,7 @@ type Needs struct {
 	Jobs    Starter
 	Recipes map[string]recipes.Recipe
 	Agents  map[string]recipes.Agent
+	Table   recipes.Table
 	Key     ed25519.PublicKey
 }
 

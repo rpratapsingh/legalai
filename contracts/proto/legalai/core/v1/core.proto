@@ -48,4 +48,9 @@ message StartWorkRequest { string work_id = 1; string project_id = 2; }
 message StartWorkResponse {}
 message ListReadyDocumentsRequest { string project_id = 1; }
 message ListReadyDocumentsResponse { repeated ReadyDocument documents = 1; }
-message ReadyDocument { string id = 1; string name = 2; int32 pages = 3; }
+message ReadyDocument {
+  string id = 1;
+  string name = 2;
+  int32 pages = 3;
+  repeated int32 unread_pages = 4; // nobody could read these, so nothing can be said about them
+}

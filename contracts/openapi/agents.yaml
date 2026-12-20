@@ -84,8 +84,40 @@ paths:
   /v1/steps/{stepId}:
     parameters: [{ name: stepId, in: path, required: true, schema: { type: string, format: uuid } }]
     get: { operationId: getStep, description: What one step gave back., responses: { "200": { description: ok, content: { application/json: { schema: { $ref: "#/components/schemas/StepDetail" } } } } } }
+  /v1/table-suggestions:
+    get: { operationId: suggestColumns, description: "Questions to start a review table with, by kind of matter, and the limits.", responses: { "200": { description: ok, content: { application/json: { schema: { $ref: "#/components/schemas/TableSuggestions" } } } } } }
+  /v1/projects/{projectId}/tables:
+    parameters: [{ $ref: "#/components/parameters/ProjectId" }]
+    get: { operationId: listTables, responses: { "200": { description: ok, content: { application/json: { schema: { $ref: "#/components/schemas/TableList" } } } } } }
+    post:
+      operationId: createTable
+      description: Sending the same id again makes one table.
+      requestBody: { required: true, content: { application/json: { schema: { $ref: "#/components/schemas/NewTable" } } } }
+      responses: { "202": { description: started } }
+  /v1/tables/{tableId}:
+    parameters: [{ $ref: "#/components/parameters/TableId" }]
+    get: { operationId: getTable, responses: { "200": { description: ok, content: { application/json: { schema: { $ref: "#/components/schemas/Table" } } } } } }
+  /v1/tables/{tableId}/fills:
+    parameters: [{ $ref: "#/components/parameters/TableId" }]
+    post:
+      operationId: growTable
+      description: "Adds columns or files and reads only the new cells. With neither, it reads the cells that failed or were stopped."
+      requestBody: { required: true, content: { application/json: { schema: { $ref: "#/components/schemas/TableGrowth" } } } }
+      responses: { "202": { description: started } }
+  /v1/tables/{tableId}/stop:
+    parameters: [{ $ref: "#/components/parameters/TableId" }]
+    post: { operationId: stopTable, responses: { "202": { description: stopping } } }
+  /v1/cells/{cellId}:
+    parameters: [{ name: cellId, in: path, required: true, schema: { type: string, format: uuid } }]
+    get: { operationId: getCell, responses: { "200": { description: ok, content: { application/json: { schema: { $ref: "#/components/schemas/CellDetail" } } } } } }
+    put:
+      operationId: reviewCell
+      description: "Confirm a cell, correct it, or take that back. What the AI found is always kept."
+      requestBody: { required: true, content: { application/json: { schema: { $ref: "#/components/schemas/CellReview" } } } }
+      responses: { "204": { description: saved } }
 components:
   parameters:
+    TableId: { name: tableId, in: path, required: true, schema: { type: string, format: uuid } }
     PartId: { name: partId, in: path, required: true, schema: { type: string, format: uuid } }
     TaskId: { name: taskId, in: path, required: true, schema: { type: string, format: uuid } }
     ProjectId: { name: projectId, in: path, required: true, schema: { type: string, format: uuid } }
@@ -170,3 +202,19 @@ components:
       required: [id, kind, review, date]
       properties: { id: { type: string, format: uuid }, kind: { type: string, enum: [possible_deadline, year_missing] }, review: { $ref: "#/components/schemas/Review" }, date: { $ref: "#/components/schemas/FoundDate" } }
     FindingList: { type: object, required: [findings], properties: { findings: { type: array, items: { $ref: "#/components/schemas/Finding" } } } }
+    ColumnKind: { type: string, enum: [text, yes_no, date, amount, choice] }
+    ColumnQuestion: { type: object, required: [title, question, kind], properties: { title: { type: string, maxLength: 80 }, question: { type: string, maxLength: 500 }, kind: { $ref: "#/components/schemas/ColumnKind" }, choices: { type: array, maxItems: 8, items: { type: string, maxLength: 60 } } } }
+    TableSuggestions: { type: object, required: [byKind, files, columns, cells], properties: { byKind: { type: object, additionalProperties: { type: array, items: { $ref: "#/components/schemas/ColumnQuestion" } } }, files: { type: integer }, columns: { type: integer }, cells: { type: integer, description: Files times questions in one table. } } }
+    NewTable: { type: object, required: [id, title, columns], properties: { id: { type: string, format: uuid }, title: { type: string, maxLength: 120 }, columns: { type: array, minItems: 1, maxItems: 20, items: { $ref: "#/components/schemas/ColumnQuestion" } }, documents: { type: array, maxItems: 200, description: Every file that can be read when left out., items: { type: string, format: uuid } } } }
+    TableGrowth: { type: object, required: [id], properties: { id: { type: string, format: uuid }, columns: { type: array, maxItems: 20, items: { $ref: "#/components/schemas/ColumnQuestion" } }, documents: { type: array, maxItems: 200, items: { type: string, format: uuid } } } }
+    TableSummary: { type: object, required: [id, title, createdAt, files, columns, cells, read, toCheck, working], properties: { id: { type: string, format: uuid }, title: { type: string }, createdAt: { type: string, format: date-time }, files: { type: integer }, columns: { type: integer }, cells: { type: integer }, read: { type: integer }, toCheck: { type: integer, description: "Cells a lawyer should look at: unclear, failed or stopped." }, working: { type: boolean } } }
+    TableList: { type: object, required: [tables], properties: { tables: { type: array, items: { $ref: "#/components/schemas/TableSummary" } } } }
+    TableColumn: { type: object, required: [id, title, question, kind, choices], properties: { id: { type: string, format: uuid }, title: { type: string }, question: { type: string }, kind: { $ref: "#/components/schemas/ColumnKind" }, choices: { type: array, items: { type: string } } } }
+    TableRow: { type: object, required: [documentId, name, pages], properties: { documentId: { type: string, format: uuid }, name: { type: string }, pages: { type: integer } } }
+    CellStatus: { type: string, enum: [queued, reading, found, not_found, check, failed, stopped] }
+    Cell: { type: object, required: [id, columnId, documentId, status, answer, value, confirmed], properties: { id: { type: string, format: uuid }, columnId: { type: string, format: uuid }, documentId: { type: string, format: uuid }, status: { $ref: "#/components/schemas/CellStatus" }, answer: { type: string, description: "What the AI found. Dates are YYYY-MM-DD and amounts are written INR 250000." }, value: { type: string, description: For sorting; empty for text. }, edited: { type: string, description: What a lawyer wrote instead. }, confirmed: { type: boolean } } }
+    Table: { type: object, required: [id, projectId, title, createdAt, working, columns, rows, cells], properties: { id: { type: string, format: uuid }, projectId: { type: string, format: uuid }, title: { type: string }, createdAt: { type: string, format: date-time }, working: { type: boolean }, columns: { type: array, items: { $ref: "#/components/schemas/TableColumn" } }, rows: { type: array, items: { $ref: "#/components/schemas/TableRow" } }, cells: { type: array, items: { $ref: "#/components/schemas/Cell" } } } }
+    CellPoint: { type: object, required: [answer, quote, passageId, page], properties: { answer: { type: string }, quote: { type: string }, passageId: { type: string }, page: { type: integer } } }
+    CellEdit: { type: object, required: [action, text, mine, at], properties: { action: { type: string, enum: [confirmed, corrected, reopened] }, text: { type: string }, mine: { type: boolean }, at: { type: string, format: date-time } } }
+    CellDetail: { type: object, required: [cell, note, removed, points, edits], properties: { cell: { $ref: "#/components/schemas/Cell" }, note: { type: string }, removed: { type: integer, description: Answers left out because their quote or source did not hold up. }, points: { type: array, items: { $ref: "#/components/schemas/CellPoint" } }, edits: { type: array, items: { $ref: "#/components/schemas/CellEdit" } } } }
+    CellReview: { type: object, required: [action], properties: { action: { type: string, enum: [confirmed, corrected, reopened] }, text: { type: string, maxLength: 2000, description: Needed for corrected. } } }
