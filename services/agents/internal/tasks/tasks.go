@@ -559,7 +559,7 @@ func (a *Activities) finishStep(ctx context.Context, t task, step, state string,
 		if shown["done"] == nil {
 			return nil // it never started, so there is nothing to show
 		}
-		return t.show(ctx, tx, "end:"+step, "step", map[string]any{"step": merge(shown, "status", state, "summary", out.summary, "found", len(labels))})
+		return t.show(ctx, tx, "end:"+step, "step", map[string]any{"step": merge(shown, "status", state, "summary", out.summary, "about", out.about, "found", len(labels))})
 	})
 }
 

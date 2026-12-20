@@ -3,7 +3,7 @@
 import { ArrowUp, X } from "lucide-react";
 import type { ButtonHTMLAttributes, InputHTMLAttributes, ReactNode } from "react";
 
-export { ArrowLeft, ArrowUpDown, ChevronDown, ChevronRight, Flag, LayoutGrid, Menu, Paperclip, Search, SquarePen, TriangleAlert } from "lucide-react";
+export { ArrowLeft, ArrowUpDown, Check, ChevronDown, Circle, CircleDot, ChevronRight, Flag, LayoutGrid, LoaderCircle, Menu, Paperclip, Search, SquarePen, TriangleAlert } from "lucide-react";
 
 export function Button({ quiet, className = "", ...rest }: ButtonHTMLAttributes<HTMLButtonElement> & { quiet?: boolean }) {
   const look = quiet ? "border border-line bg-page text-ink hover:bg-side" : "border border-act bg-act text-on-act hover:opacity-85";

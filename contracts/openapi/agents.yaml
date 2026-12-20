@@ -120,7 +120,7 @@ components:
         plan: { type: array, items: { $ref: "#/components/schemas/PlanStep" } }
         question: { $ref: "#/components/schemas/TaskQuestion" }
         sources: { type: array, items: { $ref: "#/components/schemas/TaskSource" } }
-    TaskStep: { type: object, required: [id, tool, now, done, status], properties: { id: { type: string }, tool: { type: string }, now: { type: string, description: The title while it runs. }, done: { type: string, description: The title afterwards. }, status: { type: string, enum: [running, done, failed] }, summary: { type: string }, found: { type: integer, description: Passages that can be opened. } } }
+    TaskStep: { type: object, required: [id, tool, now, done, status], properties: { id: { type: string }, tool: { type: string }, now: { type: string, description: The title while it runs. }, done: { type: string, description: The title afterwards. }, status: { type: string, enum: [running, done, failed] }, summary: { type: string }, about: { type: string, description: The judgment it read. }, found: { type: integer, description: Passages that can be opened. } } }
     PlanStep: { type: object, required: [text, state], properties: { text: { type: string }, state: { type: string, enum: [todo, doing, done] } } }
     TaskQuestion: { type: object, required: [id, text, choices], properties: { id: { type: string }, text: { type: string }, choices: { type: array, items: { type: string } } } }
     TaskSource:

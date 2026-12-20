@@ -211,6 +211,7 @@ type PassageView struct {
 
 // Question defines model for Question.
 type Question struct {
+	AskedAt     time.Time          `json:"askedAt"`
 	Id          openapi_types.UUID `json:"id"`
 	KeywordOnly bool               `json:"keywordOnly"`
 	Paragraphs  []Paragraph        `json:"paragraphs"`

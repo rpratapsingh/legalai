@@ -54,6 +54,7 @@ type Step struct {
 // summary is our own words for the lawyer, and found is evidence.
 type outcome struct {
 	text, summary string
+	about         string // the judgment it concerns, from our own library
 	found         []writer.Source
 }
 
@@ -308,7 +309,9 @@ func (a *Activities) readJudgment(ctx context.Context, c call) (outcome, error) 
 	for _, p := range r.Passages {
 		found = append(found, fromLaw(p))
 	}
-	return passages(found), nil
+	out := passages(found)
+	out.about = s.Title
+	return out, nil
 }
 
 func (a *Activities) checkTreatment(ctx context.Context, c call) (outcome, error) {
@@ -322,10 +325,10 @@ func (a *Activities) checkTreatment(ctx context.Context, c call) (outcome, error
 	}
 	t, ok := r.ByPassage[s.ID]
 	if !ok || r.JudgmentsChecked == 0 {
-		return outcome{text: "Later treatment has not been checked for this judgment. Do not assume it still stands.", summary: "Not checked"}, nil
+		return outcome{text: "Later treatment has not been checked for this judgment. Do not assume it still stands.", summary: "Not checked", about: s.Title}, nil
 	}
 	if len(t.Negative) == 0 {
-		return outcome{text: fmt.Sprintf("No negative treatment was found in our library of %d judgments. That does not prove the judgment is safe to rely on.", r.JudgmentsChecked), summary: "No negative treatment found in our library"}, nil
+		return outcome{text: fmt.Sprintf("No negative treatment was found in our library of %d judgments. That does not prove the judgment is safe to rely on.", r.JudgmentsChecked), summary: "No negative treatment found in our library", about: s.Title}, nil
 	}
 	var b strings.Builder
 	for _, e := range t.Negative {
@@ -344,7 +347,7 @@ func (a *Activities) checkTreatment(ctx context.Context, c call) (outcome, error
 	if err != nil {
 		return outcome{}, err
 	}
-	out := outcome{text: "Later judgments:" + b.String(), summary: "Possible negative treatment found"}
+	out := outcome{text: "Later judgments:" + b.String(), summary: "Possible negative treatment found", about: s.Title}
 	if t.Negative[0].Confirmed {
 		out.summary = "Negative treatment found"
 	}

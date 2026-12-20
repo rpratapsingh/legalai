@@ -2,7 +2,7 @@ import type { Project } from "@legalai/api-client";
 import { useQuery } from "@tanstack/react-query";
 import { Link, Outlet, useNavigate, useParams } from "@tanstack/react-router";
 import { Dates, Findings } from "./chronology";
-import { canEdit, useThreads, useWaiting } from "./data";
+import { canEdit, useThreads, useWaiting, waitsIn } from "./data";
 import { Documents } from "./documents";
 import { day, kinds } from "./format";
 import { Page } from "./shell";
@@ -22,7 +22,7 @@ export function MatterLayout() {
   if (project.error) return <Page><Problem error={project.error} /></Page>;
   if (threadId) return <Outlet />;
   const p = project.data;
-  const waits = waiting.data?.some((r) => r.projectId === projectId) ?? false;
+  const waits = waitsIn(waiting.data, projectId);
   const tabs = [["/projects/$projectId", "Threads"], ["/projects/$projectId/findings", "Findings"], ["/projects/$projectId/documents", "Documents"], ["/projects/$projectId/dates", "Dates"]] as const;
   return <>
     <header className="px-5 pt-6 md:px-9"><div className="mx-auto max-w-[960px]">
@@ -31,7 +31,7 @@ export function MatterLayout() {
         <div className="min-w-0"><h1 className="m-0 flex items-center gap-2 text-2xl font-semibold tracking-tight">{p.name}{p.status !== "active" && <Label>Closed</Label>}</h1><p className="m-0 mt-0.5 text-soft">{about(p)}</p></div>
         {canEdit(p) && <Link to="/new" search={{ matter: p.id }} className="inline-flex shrink-0 items-center gap-1.5 rounded bg-act px-3 py-1.5 text-[13px] font-medium text-on-act no-underline hover:opacity-85"><SquarePen size={14} aria-hidden />New thread</Link>}
       </div>
-      <nav aria-label="Matter" className="mt-4 flex gap-5 border-b border-line">{tabs.map(([to, name]) => <Link key={to} to={to} params={{ projectId }} activeOptions={{ exact: true }} className="-mb-px flex items-center gap-1.5 border-b-2 border-transparent pb-2 text-soft no-underline hover:text-ink" activeProps={{ className: "border-b-accent! font-medium text-ink!" }}>{name}{name === "Dates" && waits && <Dot>Waiting for you</Dot>}</Link>)}</nav>
+      <nav aria-label="Matter" className="mt-4 flex gap-5 border-b border-line">{tabs.map(([to, name]) => <Link key={to} to={to} params={{ projectId }} activeOptions={{ exact: true }} className="-mb-px flex items-center gap-1.5 border-b-2 border-transparent pb-2 text-soft no-underline hover:text-ink" activeProps={{ className: "border-b-accent! font-medium text-ink!" }}>{name}{(name === "Dates" ? waits.dates : name === "Threads" && waits.threads) && <Dot>Waiting for you</Dot>}</Link>)}</nav>
     </div></header>
     <Outlet />
   </>;
@@ -59,7 +59,7 @@ export function ThreadsTab() {
   const p = project.data;
   return (
     <Page>
-      {p && canEdit(p) && <div className="mb-7"><AskBox project={p} label={`Ask about ${p.name}`} busy={ask.isPending} error={ask.error} onAsk={(text, lookIn) => ask.mutateAsync({ text, lookIn })} /></div>}
+      {p && canEdit(p) && <div className="mb-7"><AskBox project={p} label={`Ask about ${p.name}`} busy={ask.isPending} error={ask.error} onAsk={(text, lookIn, work) => ask.mutateAsync({ text, lookIn, work })} /></div>}
       {threads.isPending && <Waiting>Loading threads…</Waiting>}
       {threads.error && <Problem error={threads.error} retry={() => void threads.refetch()} />}
       {threads.data?.length === 0 && <p className="text-soft">Your questions and their answers will be kept here.</p>}

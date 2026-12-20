@@ -430,6 +430,8 @@ export interface components {
             /** @enum {string} */
             status: "running" | "done" | "failed";
             summary?: string;
+            /** @description The judgment it read. */
+            about?: string;
             /** @description Passages that can be opened. */
             found?: number;
         };

@@ -541,6 +541,9 @@ type TaskStatus string
 
 // TaskStep defines model for TaskStep.
 type TaskStep struct {
+	// About The judgment it read.
+	About *string `json:"about,omitempty"`
+
 	// Done The title afterwards.
 	Done string `json:"done"`
 

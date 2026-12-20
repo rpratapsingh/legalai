@@ -6,6 +6,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"regexp"
 	"slices"
 	"strings"
 
@@ -86,7 +87,7 @@ type Fake struct{}
 func (Fake) Generate(_ context.Context, _ routes.Route, p Prompt, emit Emit) (Usage, error) {
 	last := p.Messages[len(p.Messages)-1].Text()
 	if p.Schema != nil {
-		return Usage{Input: 1, Output: 1}, emit(Event{Text: "{}"})
+		return Usage{Input: 1, Output: 1}, emit(Event{Text: played(p)})
 	}
 	if len(p.Tools) > 0 {
 		return Usage{Input: int64(len(p.System) / 4), Output: 8}, emit(nextStep(p))
@@ -101,6 +102,23 @@ func (Fake) Generate(_ context.Context, _ routes.Route, p Prompt, emit Emit) (Us
 		}
 	}
 	return Usage{Input: int64(len(p.System) / 4), Output: int64(len(words))}, nil
+}
+
+var firstSource = regexp.MustCompile(`<source id="([^"]+)">\n(?:\([^)\n]*\)\n)?((?:\S+\s+){5,9})`)
+
+// played fills the two forms an answer needs, so tests cover the whole path: a
+// paragraph quoting the first source, and a check that accepts it.
+func played(p Prompt) string {
+	if strings.Contains(string(p.Schema), `"verdict"`) {
+		return `{"verdict":"supported","answers_question":true}`
+	}
+	m := firstSource.FindStringSubmatch(p.System)
+	if m == nil || !strings.Contains(string(p.Schema), `"paragraphs"`) {
+		return "{}"
+	}
+	quote := strings.TrimSpace(m[2])
+	b, _ := json.Marshal(map[string]any{"paragraphs": []map[string]any{{"text": "The source begins with these words: " + quote, "sources": []string{m[1]}, "quote": quote}}})
+	return string(b)
 }
 
 func nextStep(p Prompt) Event {
