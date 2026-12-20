@@ -1,4 +1,4 @@
-# 9. Erasing asks the database what it may erase
+# 10. Erasing asks the database what it may erase
 
 ## Why
 Thirty days after a matter was deleted, a background job must remove it from four
