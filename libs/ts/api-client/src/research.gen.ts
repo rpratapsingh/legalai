@@ -135,6 +135,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/section-notes": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** @description What the old or new criminal code sections named in a text became, or replaced. Nothing is stored, so an old answer shows what is known now. */
+        post: operations["sectionNotes"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -265,6 +282,38 @@ export interface components {
             projectId: string;
             title: string;
             questions: components["schemas"]["Question"][];
+        };
+        SectionNotes: {
+            /** @description False when the lookup could not be made. Nothing may then be said about these sections. */
+            checked: boolean;
+            notes: components["schemas"]["SectionNote"][];
+            rules: components["schemas"]["CodeRule"][];
+        };
+        SectionNote: {
+            code: string;
+            section: string;
+            /** @description The section is of an old code. */
+            old: boolean;
+            otherCode: string;
+            /** @description Empty when there is no counterpart. */
+            others: components["schemas"]["OtherSection"][];
+            /** @description A lawyer has checked every row. Otherwise this is a draft. */
+            confirmed: boolean;
+            /** @description A lawyer rejected a row, so this may not be everything. */
+            incomplete: boolean;
+        };
+        OtherSection: {
+            section: string;
+            topic: string;
+            /** @description What changed. */
+            note: string;
+        };
+        CodeRule: {
+            oldCode: string;
+            newCode: string;
+            /** @description Which cases stay under the old code. Empty when a lawyer rejected the rule, and it is then not settled. */
+            rule: string;
+            confirmed: boolean;
         };
     };
     responses: never;
@@ -431,6 +480,32 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["PassageView"];
+                };
+            };
+        };
+    };
+    sectionNotes: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    text: string;
+                };
+            };
+        };
+        responses: {
+            /** @description ok */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SectionNotes"];
                 };
             };
         };

@@ -27,13 +27,17 @@ type hit struct {
 // SearchLaw looks for the words and for the meaning at the same time, merges
 // the two lists by rank, and reads the final text from Postgres.
 func (l *Library) SearchLaw(ctx context.Context, models pb.ModelGatewayServiceClient, query string, limit int, method cpb.SearchLawRequest_Method) (found []*cpb.Passage, keywordOnly bool, closeness float64, err error) {
+	also, err := l.otherCode(ctx, query)
+	if err != nil {
+		return nil, false, 0, err
+	}
 	var words, meaning []hit
 	g, gctx := errgroup.WithContext(ctx)
-	g.Go(func() (err error) { words, err = l.find(gctx, keywordQuery(query)); return err })
+	g.Go(func() (err error) { words, err = l.find(gctx, keywordQuery(query, also)); return err })
 	g.Go(func() error {
 		c, cancel := context.WithTimeout(gctx, 8*time.Second)
 		defer cancel()
-		r, err := models.Embed(c, &pb.EmbedRequest{Job: "embedding", Texts: []string{query}, Query: true})
+		r, err := models.Embed(c, &pb.EmbedRequest{Job: "embedding", Texts: []string{query + also.meaning()}, Query: true})
 		if err != nil || len(r.Vectors) != 1 {
 			keywordOnly = true // say so, rather than fail the whole search
 			return gctx.Err()
@@ -58,15 +62,27 @@ func (l *Library) SearchLaw(ctx context.Context, models pb.ModelGatewayServiceCl
 	return found, keywordOnly, closeness, err
 }
 
-func keywordQuery(q string) map[string]any {
+func keywordQuery(q string, also counterparts) map[string]any {
 	should := []any{
 		map[string]any{"match": map[string]any{"body": map[string]any{"query": q}}},
 		map[string]any{"match_phrase": map[string]any{"body": map[string]any{"query": q, "slop": 3, "boost": 2}}},
 		map[string]any{"match": map[string]any{"title": map[string]any{"query": q, "operator": "and", "boost": 4}}},
 	}
-	if s := citation.Sections(q); len(s) > 0 {
+	// A section named with its code must not match section 103 of some other Act
+	// as strongly. Most judgments still write the bare number, so that counts a little.
+	s, coded := citation.Sections(q), []string{}
+	for _, r := range citation.CodeSections(q) {
+		s = slices.DeleteFunc(s, func(x string) bool { return x == r.Section })
+		coded = append(coded, r.Section)
+		should = append(should, inCode(r.Code, []string{r.Section}, namedSection))
+	}
+	if len(coded) > 0 {
+		should = append(should, map[string]any{"constant_score": map[string]any{"filter": map[string]any{"terms": map[string]any{"sections": coded}}, "boost": 1}})
+	}
+	if len(s) > 0 {
 		should = append(should, map[string]any{"constant_score": map[string]any{"filter": map[string]any{"terms": map[string]any{"sections": s}}, "boost": 6}})
 	}
+	should = append(should, also.clauses()...)
 	var keys []string
 	for _, c := range citation.Find(q) {
 		keys = append(keys, c.Key)

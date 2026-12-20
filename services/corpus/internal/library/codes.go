@@ -22,7 +22,6 @@ import (
 var (
 	ErrNoCode    = errors.New("library: that code is not loaded")
 	ErrNoSection = errors.New("library: no section was named")
-	ErrNoMapping = errors.New("library: no such mapping")
 )
 
 type LoadedCodes struct{ Codes, Sections, Rows, Open int }
@@ -228,46 +227,76 @@ func (l *Library) Counterparts(ctx context.Context, code, text string) (CodeChan
 	return c, out, err
 }
 
-// CodeReview is one line of the review queue: a rule on older cases, or a row.
+// CodeReview is one line of the review queue: a row, or a rule on older cases,
+// which has no sections.
 type CodeReview struct {
-	ID                               uuid.UUID
-	Where, Kind, Topic, Note         string
-	OldSource, NewSource, OldEdition string
+	ID                   uuid.UUID
+	State, Kind          string
+	OldCode, OldSection  string
+	NewCode, NewSection  string
+	Topic, Note          string
+	OldSource, NewSource string // where the text was read; for a rule, NewSource is the section it rests on
+	OldPage, NewPage     int
+	OldEdition           string
 }
 
-// WaitingCodes is the review queue. The rules come first, then the rows that say
-// something changed, since a mistake there does the most harm.
-func (l *Library) WaitingCodes(ctx context.Context, limit int) ([]CodeReview, error) {
-	rows, err := l.DB.Query(ctx, `SELECT id, place, kind, topic, note, old_source, new_source, edition FROM (
-		SELECT 0 AS turn, 0 AS at, c.id, c.old_code||' to '||c.new_code AS place, 'rule' AS kind, 'Which cases stay under the old code' AS topic, c.rule AS note, '' AS old_source, c.rule_source AS new_source, '' AS edition
-			FROM corpus.code_changes c WHERE c.review='open'
+// QueueCodes lists rows in one state and counts every state. The rules come
+// first, then the rows that say something changed, since a mistake there does the
+// most harm.
+func (l *Library) QueueCodes(ctx context.Context, state string, limit int) ([]CodeReview, map[string]int, error) {
+	rows, err := l.DB.Query(ctx, `SELECT id, review, kind, old_code, old_section, new_code, new_section, topic, note, old_source, new_source, old_page, new_page, edition FROM (
+		SELECT 0 AS turn, 0 AS at, c.id, c.review, 'rule' AS kind, c.old_code, '' AS old_section, c.new_code, '' AS new_section, 'Which cases stay under the old code' AS topic, c.rule AS note,
+			'' AS old_source, c.rule_source AS new_source, 0 AS old_page, 0 AS new_page, '' AS edition FROM corpus.code_changes c WHERE c.review=$1
 		UNION ALL
-		SELECT CASE WHEN m.kind IN ('same','merged') AND m.note='' THEN 2 ELSE 1 END, (substring(coalesce(o.number,n.number) FROM '^[0-9]+'))::int, m.id, `+sides+`, m.kind, m.topic, m.note,
-			coalesce(oc.source_url||' page '||o.page,''), coalesce(nc.source_url||' page '||n.page,''), coalesce(oc.edition,'')
-			FROM corpus.provision_mappings m `+joins+` LEFT JOIN corpus.codes oc ON oc.code=o.code LEFT JOIN corpus.codes nc ON nc.code=n.code WHERE m.review='open') q
-		ORDER BY turn, at, place LIMIT $1`, limit)
+		SELECT CASE WHEN m.kind IN ('same','merged') AND m.note='' THEN 2 ELSE 1 END, (substring(coalesce(o.number,n.number) FROM '^[0-9]+'))::int, m.id, m.review, m.kind,
+			ch.old_code, coalesce(o.number||o.sub,''), ch.new_code, coalesce(n.number||n.sub,''), m.topic, m.note, oc.source_url, nc.source_url, coalesce(o.page,0), coalesce(n.page,0), oc.edition
+			FROM corpus.provision_mappings m `+joins+` JOIN corpus.code_changes ch ON o.code=ch.old_code OR n.code=ch.new_code
+			JOIN corpus.codes oc ON oc.code=ch.old_code JOIN corpus.codes nc ON nc.code=ch.new_code WHERE m.review=$1) q
+		ORDER BY turn, old_code DESC, at, old_section, new_section LIMIT $2`, state, limit)
+	if err != nil {
+		return nil, nil, err
+	}
+	out, err := pgx.CollectRows(rows, pgx.RowToStructByPos[CodeReview])
+	if err != nil {
+		return nil, nil, err
+	}
+	rows, err = l.DB.Query(ctx, `SELECT review, count(*) FROM (SELECT review FROM corpus.provision_mappings UNION ALL SELECT review FROM corpus.code_changes) q GROUP BY 1`)
+	if err != nil {
+		return nil, nil, err
+	}
+	counts, name, n := map[string]int{}, "", 0
+	_, err = pgx.ForEachRow(rows, []any{&name, &n}, func() error { counts[name] = n; return nil })
+	return out, counts, err
+}
+
+// DecideCode records a reviewer's decision on a row or a rule. "open" takes it
+// back. All of them are kept.
+func (l *Library) DecideCode(ctx context.Context, which uuid.UUID, decision, note, who string) error {
+	if err := sound(decision, who); err != nil {
+		return err
+	}
+	return pgx.BeginFunc(ctx, l.DB, func(tx pgx.Tx) error {
+		for _, table := range []string{"provision_mappings", "code_changes"} {
+			done, err := tx.Exec(ctx, `UPDATE corpus.`+table+` SET review=$2, reviewed_by=CASE WHEN $2='open' THEN '' ELSE $3 END, reviewed_at=CASE WHEN $2='open' THEN NULL ELSE now() END WHERE id=$1`, which, decision, who)
+			if err != nil {
+				return err
+			}
+			if done.RowsAffected() > 0 {
+				_, err = tx.Exec(ctx, `INSERT INTO corpus.code_decisions (item_id,decision,note,reviewer) VALUES ($1,$2,$3,$4)`, which, decision, note, who)
+				return err
+			}
+		}
+		return ErrNotFound
+	})
+}
+
+// CodeHistory is what was decided about a row or a rule, the newest first.
+func (l *Library) CodeHistory(ctx context.Context, which uuid.UUID) ([]Decision, error) {
+	rows, err := l.DB.Query(ctx, `SELECT decision, note, reviewer, at FROM corpus.code_decisions WHERE item_id=$1 ORDER BY id DESC LIMIT 50`, which)
 	if err != nil {
 		return nil, err
 	}
-	return pgx.CollectRows(rows, pgx.RowToStructByPos[CodeReview])
-}
-
-// ReviewCode records a lawyer's decision on a row or a rule. It can be changed later.
-func (l *Library) ReviewCode(ctx context.Context, which uuid.UUID, confirm bool, who string) error {
-	if strings.TrimSpace(who) == "" {
-		return errors.New("library: say who reviewed it")
-	}
-	state := "rejected"
-	if confirm {
-		state = "confirmed"
-	}
-	for _, table := range []string{"provision_mappings", "code_changes"} {
-		done, err := l.DB.Exec(ctx, `UPDATE corpus.`+table+` SET review=$2, reviewed_by=$3, reviewed_at=now() WHERE id=$1`, which, state, who)
-		if err != nil || done.RowsAffected() > 0 {
-			return err
-		}
-	}
-	return ErrNoMapping
+	return pgx.CollectRows(rows, pgx.RowToStructByPos[Decision])
 }
 
 // KnownCodes is the test set in evals/codes.yaml. Sections are written "IPC 302".

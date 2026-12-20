@@ -61,3 +61,23 @@ test("a smaller bench is pointed out", async () => {
   expect(await screen.findByText(/may not have had the power/)).toBeTruthy();
   expect(screen.getByText("Noted in, without saying by whom")).toBeTruthy();
 });
+
+test("rows on the criminal codes have a queue of their own", async () => {
+  const sent: string[] = [];
+  const row = { id: "r1", state: "open", kind: "merged", topic: "Cheating to obtain property", note: "", oldEdition: "", old: { code: "IPC", section: "420", page: 90, source: "https://old.example/ipc.pdf" }, new: { code: "BNS", section: "318(4)", page: 80, source: "https://new.example/bns.pdf" } };
+  vi.stubGlobal("fetch", vi.fn(async (r: Request) => {
+    const json = (body: unknown) => new Response(JSON.stringify(body), { headers: { "Content-Type": "application/json" } });
+    const path = new URL(r.url).pathname;
+    if (r.method === "POST") { sent.push(`${path.split("/v1/")[1]} ${(await r.json()).decision}`); row.state = "confirmed"; return new Response(null, { status: 204 }); }
+    if (path.endsWith("/review-codes")) return json({ items: new URL(r.url).searchParams.get("state") === row.state ? [row] : [], open: 1, confirmed: 0, rejected: 0 });
+    if (path.endsWith("/r1")) return json({ history: [] });
+    return json({ items: [], open: 0, confirmed: 0, rejected: 0 });
+  }));
+  render(<QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}><Review me={{ id: "u", email: "reviewer@example.test", isAdmin: false, isReviewer: true, firm: "Law review" }} /></QueryClientProvider>);
+  await userEvent.click(screen.getByRole("button", { name: "Criminal codes" }));
+  expect(await screen.findByText("Was this section merged here?")).toBeTruthy();
+  expect(screen.getByText("IPC 420 to BNS 318(4)")).toBeTruthy();
+  expect(screen.getAllByRole("link", { name: "Official text" })[0]!.getAttribute("href")).toBe("https://old.example/ipc.pdf#page=90");
+  await userEvent.keyboard("c");
+  await waitFor(() => expect(sent).toEqual(["review-codes/r1 confirmed"]));
+});

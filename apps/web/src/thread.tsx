@@ -4,6 +4,7 @@ import { Link } from "@tanstack/react-router";
 import { type FormEvent, type KeyboardEvent, type ReactNode, useEffect, useRef, useState } from "react";
 import { canEdit, useTasks, useThreads } from "./data";
 import { caseTitle, citation, day, laterLabel, laterMark, place } from "./format";
+import { SectionNotesView } from "./sections";
 import { AttachFiles } from "./documents";
 import { PartPanel, partsDone } from "./parts";
 import { TaskBlock, useTell } from "./task";
@@ -116,6 +117,7 @@ export function QuestionBlock({ question, onSource, onConfirm, onEnd, onStop }: 
         {a.lost && <p>The connection to this answer was closed. Reload the page to check your access.</p>}
         {!a.lost && a.status === "running" && <div className="flex items-center gap-3"><span>{a.paragraphs.length ? "Checking the next point against its source…" : "Reading judgments and checking sources…"}</span><Button quiet onClick={onStop}>Stop</Button></div>}
         <Outcome status={a.status} removed={a.removed} onConfirm={onConfirm} />
+        {a.status === "answered" && <SectionNotesView text={[question.text, ...a.paragraphs.map((p) => p.text)].join("\n")} />}
         {a.keywordOnly && <p className="mt-1">Only exact words were searched this time, so some cases may be missing.</p>}
       </div>
     </Turn>

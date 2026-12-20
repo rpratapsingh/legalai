@@ -120,6 +120,16 @@ func (e Status) Valid() bool {
 	}
 }
 
+// CodeRule defines model for CodeRule.
+type CodeRule struct {
+	Confirmed bool   `json:"confirmed"`
+	NewCode   string `json:"newCode"`
+	OldCode   string `json:"oldCode"`
+
+	// Rule Which cases stay under the old code. Empty when a lawyer rejected the rule, and it is then not settled.
+	Rule string `json:"rule"`
+}
+
 // Judgment defines model for Judgment.
 type Judgment struct {
 	BenchSize int      `json:"benchSize"`
@@ -182,6 +192,14 @@ type NewQuestion struct {
 // NewQuestionLookIn Where to look. Both when left out.
 type NewQuestionLookIn string
 
+// OtherSection defines model for OtherSection.
+type OtherSection struct {
+	// Note What changed.
+	Note    string `json:"note"`
+	Section string `json:"section"`
+	Topic   string `json:"topic"`
+}
+
 // Paragraph defines model for Paragraph.
 type Paragraph struct {
 	Number  int      `json:"number"`
@@ -218,6 +236,33 @@ type Question struct {
 	Removed     int                `json:"removed"`
 	Status      Status             `json:"status"`
 	Text        string             `json:"text"`
+}
+
+// SectionNote defines model for SectionNote.
+type SectionNote struct {
+	Code string `json:"code"`
+
+	// Confirmed A lawyer has checked every row. Otherwise this is a draft.
+	Confirmed bool `json:"confirmed"`
+
+	// Incomplete A lawyer rejected a row, so this may not be everything.
+	Incomplete bool `json:"incomplete"`
+
+	// Old The section is of an old code.
+	Old       bool   `json:"old"`
+	OtherCode string `json:"otherCode"`
+
+	// Others Empty when there is no counterpart.
+	Others  []OtherSection `json:"others"`
+	Section string         `json:"section"`
+}
+
+// SectionNotes defines model for SectionNotes.
+type SectionNotes struct {
+	// Checked False when the lookup could not be made. Nothing may then be said about these sections.
+	Checked bool          `json:"checked"`
+	Notes   []SectionNote `json:"notes"`
+	Rules   []CodeRule    `json:"rules"`
 }
 
 // Source defines model for Source.
@@ -274,8 +319,16 @@ type ProjectId = openapi_types.UUID
 // QuestionId defines model for QuestionId.
 type QuestionId = openapi_types.UUID
 
+// SectionNotesJSONBody defines body for SectionNotes for application/json ContentType.
+type SectionNotesJSONBody struct {
+	Text string `json:"text"`
+}
+
 // AskJSONRequestBody defines body for Ask for application/json ContentType.
 type AskJSONRequestBody = NewQuestion
+
+// SectionNotesJSONRequestBody defines body for SectionNotes for application/json ContentType.
+type SectionNotesJSONRequestBody SectionNotesJSONBody
 
 // ServerInterface represents all server handlers.
 type ServerInterface interface {
@@ -294,6 +347,9 @@ type ServerInterface interface {
 
 	// (POST /v1/questions/{questionId}/stop)
 	Stop(w http.ResponseWriter, r *http.Request, questionId QuestionId)
+
+	// (POST /v1/section-notes)
+	SectionNotes(w http.ResponseWriter, r *http.Request)
 
 	// (GET /v1/threads/{threadId})
 	GetThread(w http.ResponseWriter, r *http.Request, threadId openapi_types.UUID)
@@ -324,6 +380,11 @@ func (_ Unimplemented) ListThreads(w http.ResponseWriter, r *http.Request, proje
 
 // (POST /v1/questions/{questionId}/stop)
 func (_ Unimplemented) Stop(w http.ResponseWriter, r *http.Request, questionId QuestionId) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// (POST /v1/section-notes)
+func (_ Unimplemented) SectionNotes(w http.ResponseWriter, r *http.Request) {
 	w.WriteHeader(http.StatusNotImplemented)
 }
 
@@ -471,6 +532,20 @@ func (siw *ServerInterfaceWrapper) Stop(w http.ResponseWriter, r *http.Request) 
 
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		siw.Handler.Stop(w, r, questionId)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// SectionNotes operation middleware
+func (siw *ServerInterfaceWrapper) SectionNotes(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.SectionNotes(w, r)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -638,6 +713,9 @@ func HandlerWithOptions(si ServerInterface, options ChiServerOptions) http.Handl
 	r.Group(func(r chi.Router) {
 		r.Get(options.BaseURL+"/v1/projects/{projectId}/file-passages/{passageId}", wrapper.GetFilePassage)
 	})
+	r.Group(func(r chi.Router) {
+		r.Post(options.BaseURL+"/v1/section-notes", wrapper.SectionNotes)
+	})
 
 	return r
 }
@@ -748,6 +826,28 @@ func (response Stop204Response) VisitStopResponse(w http.ResponseWriter) error {
 	return nil
 }
 
+type SectionNotesRequestObject struct {
+	Body *SectionNotesJSONRequestBody
+}
+
+type SectionNotesResponseObject interface {
+	VisitSectionNotesResponse(w http.ResponseWriter) error
+}
+
+type SectionNotes200JSONResponse SectionNotes
+
+func (response SectionNotes200JSONResponse) VisitSectionNotesResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
 type GetThreadRequestObject struct {
 	ThreadId openapi_types.UUID `json:"threadId"`
 }
@@ -787,6 +887,9 @@ type StrictServerInterface interface {
 
 	// (POST /v1/questions/{questionId}/stop)
 	Stop(ctx context.Context, request StopRequestObject) (StopResponseObject, error)
+
+	// (POST /v1/section-notes)
+	SectionNotes(ctx context.Context, request SectionNotesRequestObject) (SectionNotesResponseObject, error)
 
 	// (GET /v1/threads/{threadId})
 	GetThread(ctx context.Context, request GetThreadRequestObject) (GetThreadResponseObject, error)
@@ -965,6 +1068,37 @@ func (sh *strictHandler) Stop(w http.ResponseWriter, r *http.Request, questionId
 		sh.options.ResponseErrorHandlerFunc(w, r, err)
 	} else if validResponse, ok := response.(StopResponseObject); ok {
 		if err := validResponse.VisitStopResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// SectionNotes operation middleware
+func (sh *strictHandler) SectionNotes(w http.ResponseWriter, r *http.Request) {
+	var request SectionNotesRequestObject
+
+	var body SectionNotesJSONRequestBody
+	if err := runtime.BindJSONBody(r, &body); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.SectionNotes(ctx, request.(SectionNotesRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "SectionNotes")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(SectionNotesResponseObject); ok {
+		if err := validResponse.VisitSectionNotesResponse(w); err != nil {
 			sh.options.ResponseErrorHandlerFunc(w, r, err)
 		}
 	} else if response != nil {

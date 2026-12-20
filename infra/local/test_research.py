@@ -51,6 +51,9 @@ code, thread = asha.call("GET", f"/api/research/v1/threads/{started['threadId']}
 check("the thread is saved", code == 200 and len(thread["questions"]) == 1 and len(thread["questions"][0]["paragraphs"]) == len(paragraphs), (code, thread))
 check("a colleague cannot see the thread", bilal.call("GET", f"/api/research/v1/threads/{started['threadId']}")[0] == 404)
 check("a colleague cannot ask here", bilal.call("POST", base + "/questions", {"id": str(uuid.uuid4()), "text": "hello"})[0] == 404)
+code, notes = asha.call("POST", "/api/research/v1/section-notes", {"text": "Is section 420 IPC bailable?"})
+check("a section of the old code is looked up, or said not to be", code == 200 and notes["checked"] == bool(notes["notes"]), (code, notes))
+check("only people who signed in can look sections up", Person().call("POST", "/api/research/v1/section-notes", {"text": "x"})[0] == 401)
 check("an image request is refused", ask("Generate an image of a courtroom", confirmed=True)[3].get("status") == "refused")
 check("no session is refused", Person().call("GET", base + "/threads")[0] == 401)
 

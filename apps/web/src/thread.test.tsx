@@ -20,7 +20,7 @@ afterEach(() => { cleanup(); vi.unstubAllGlobals(); });
 const source = { kind: "law" as const, passageId: "p1", title: "A versus B", citations: ["INSC:2022:1212"], decided: "2022-11-18", paragraph: 22, page: 118 };
 const para = (number: number, text: string) => ({ number, text, sources: [source] });
 const question = (over: Partial<Question> = {}): Question => ({ id: "q1", text: "What is the law?", askedAt: "2026-12-20T00:00:00Z", status: "running", removed: 0, keywordOnly: false, paragraphs: [], ...over });
-const show = (q: Question, over = {}) => render(<QuestionBlock question={q} onSource={vi.fn()} onConfirm={vi.fn()} onEnd={vi.fn()} onStop={vi.fn()} {...over} />);
+const show = (q: Question, over = {}) => render(<QueryClientProvider client={new QueryClient()}><QuestionBlock question={q} onSource={vi.fn()} onConfirm={vi.fn()} onEnd={vi.fn()} onStop={vi.fn()} {...over} /></QueryClientProvider>);
 
 test("paragraphs appear as they arrive, once each and in order", () => {
   const onEnd = vi.fn();

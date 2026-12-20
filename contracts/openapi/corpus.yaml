@@ -13,6 +13,17 @@ paths:
       description: "Confirm or reject, or open again to undo. What lawyers see changes at once, in old threads too."
       requestBody: { required: true, content: { application/json: { schema: { $ref: "#/components/schemas/NewDecision" } } } }
       responses: { "204": { description: saved } }
+  /v1/review-codes:
+    parameters:
+      - { name: state, in: query, schema: { $ref: "#/components/schemas/State" } }
+    get: { operationId: listCodeReview, description: "The next 50 rows on the old and new criminal codes: first the rules on older cases, then rows that say something changed.", responses: { "200": { description: ok, content: { application/json: { schema: { $ref: "#/components/schemas/CodeQueue" } } } } } }
+  /v1/review-codes/{itemId}:
+    parameters: [{ name: itemId, in: path, required: true, schema: { type: string, format: uuid } }]
+    get: { operationId: codeHistory, description: What was decided about this row so far., responses: { "200": { description: ok, content: { application/json: { schema: { $ref: "#/components/schemas/CodeHistory" } } } } } }
+    post:
+      operationId: decideCode
+      requestBody: { required: true, content: { application/json: { schema: { $ref: "#/components/schemas/NewDecision" } } } }
+      responses: { "204": { description: saved } }
 components:
   schemas:
     State: { type: string, enum: [open, confirmed, rejected] }
@@ -27,3 +38,10 @@ components:
     Decision: { type: object, required: [decision, note, mine, at], properties: { decision: { $ref: "#/components/schemas/State" }, note: { type: string }, mine: { type: boolean }, at: { type: string, format: date-time } } }
     ItemDetail: { type: object, required: [item, sentence, passages, history], properties: { item: { $ref: "#/components/schemas/Item" }, sentence: { type: string }, passages: { type: array, items: { $ref: "#/components/schemas/Text" } }, history: { type: array, items: { $ref: "#/components/schemas/Decision" } } } }
     NewDecision: { type: object, required: [decision], properties: { decision: { $ref: "#/components/schemas/State" }, note: { type: string, maxLength: 2000 } } }
+    CodeSide: { type: object, required: [code, section, page, source], properties: { code: { type: string }, section: { type: string, description: Empty when there is no such side, or for a rule. }, page: { type: integer }, source: { type: string, description: Where the text was read. } } }
+    CodeItem:
+      type: object
+      required: [id, state, kind, old, new, topic, note, oldEdition]
+      properties: { id: { type: string, format: uuid }, state: { $ref: "#/components/schemas/State" }, kind: { type: string, enum: [rule, same, changed, split, merged, dropped, new] }, old: { $ref: "#/components/schemas/CodeSide" }, new: { $ref: "#/components/schemas/CodeSide" }, topic: { type: string }, note: { type: string }, oldEdition: { type: string } }
+    CodeQueue: { type: object, required: [items, open, confirmed, rejected], properties: { items: { type: array, items: { $ref: "#/components/schemas/CodeItem" } }, open: { type: integer }, confirmed: { type: integer }, rejected: { type: integer } } }
+    CodeHistory: { type: object, required: [history], properties: { history: { type: array, items: { $ref: "#/components/schemas/Decision" } } } }

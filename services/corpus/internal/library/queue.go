@@ -3,6 +3,7 @@ package library
 import (
 	"context"
 	"errors"
+	"strings"
 	"time"
 
 	"github.com/google/uuid"
@@ -106,11 +107,8 @@ func (l *Library) Open(ctx context.Context, id uuid.UUID) (e Entry, around []*cp
 // Decide records what a reviewer decided. "open" takes a decision back. All of
 // them are kept.
 func (l *Library) Decide(ctx context.Context, id uuid.UUID, decision, note, who string) error {
-	if who == "" {
-		return errors.New("library: say who reviewed it")
-	}
-	if decision != "confirmed" && decision != "rejected" && decision != "open" {
-		return errors.New("library: decide confirmed, rejected or open")
+	if err := sound(decision, who); err != nil {
+		return err
 	}
 	return pgx.BeginFunc(ctx, l.DB, func(tx pgx.Tx) error {
 		done, err := tx.Exec(ctx, `UPDATE corpus.treatments SET review=$2, reviewed_by=CASE WHEN $2='open' THEN '' ELSE $3 END, reviewed_at=CASE WHEN $2='open' THEN NULL ELSE now() END WHERE id=$1`, id, decision, who)
@@ -123,4 +121,14 @@ func (l *Library) Decide(ctx context.Context, id uuid.UUID, decision, note, who 
 		_, err = tx.Exec(ctx, `INSERT INTO corpus.decisions (treatment_id,decision,note,reviewer) VALUES ($1,$2,$3,$4)`, id, decision, note, who)
 		return err
 	})
+}
+
+func sound(decision, who string) error {
+	if strings.TrimSpace(who) == "" {
+		return errors.New("library: say who reviewed it")
+	}
+	if decision != "confirmed" && decision != "rejected" && decision != "open" {
+		return errors.New("library: decide confirmed, rejected or open")
+	}
+	return nil
 }

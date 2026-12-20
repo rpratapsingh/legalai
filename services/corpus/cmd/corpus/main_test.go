@@ -4,9 +4,11 @@ import (
 	"context"
 	"testing"
 
+	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
 
 	"legalai.local/legalai/libs/go/testdb"
+	"legalai.local/legalai/services/corpus/internal/library"
 	"legalai.local/legalai/services/corpus/migrations"
 )
 
@@ -25,7 +27,6 @@ func TestCriminalCodeCommands(t *testing.T) {
 	}
 	do("load-codes", "services/corpus/codes")
 	do("score-codes")
-	do("review-codes")
 	db, err := pgx.Connect(ctx, admin)
 	if err != nil {
 		t.Fatal(err)
@@ -43,7 +44,11 @@ func TestCriminalCodeCommands(t *testing.T) {
 	if err := db.QueryRow(ctx, `SELECT id FROM corpus.provision_mappings LIMIT 1`).Scan(&one); err != nil {
 		t.Fatal(err)
 	}
-	do("review-codes", one, "confirm", "A Lawyer")
+	if err := withLibrary(ctx, func(l *library.Library) error {
+		return l.DecideCode(ctx, uuid.MustParse(one), "confirmed", "", "A Lawyer")
+	}); err != nil {
+		t.Fatal(err)
+	}
 	do("load-codes", "services/corpus/codes")
 	var by string
 	if err := db.QueryRow(ctx, `SELECT reviewed_by FROM corpus.provision_mappings WHERE id=$1`, one).Scan(&by); err != nil || by != "A Lawyer" {
