@@ -3,6 +3,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useEffect, useRef, useState } from "react";
 import { caseTitle } from "./format";
 import { PartList } from "./parts";
+import { SectionNotesView } from "./sections";
 import { Outcome, Paragraphs, SourceButton, Turn } from "./thread";
 import { Button, Check, ChevronRight, Circle, CircleDot, LoaderCircle, Problem, TriangleAlert } from "./ui";
 import { isOpen, useTask, view } from "./useTask";
@@ -85,6 +86,7 @@ export function TaskBlock({ task, canEdit, onSource, onConfirm, onEnd, onAsks, o
       {asked?.kind === "question" && canEdit && asked.choices.length > 0 && <div className="my-2 flex flex-wrap gap-2">{asked.choices.map((c, i) => <Button key={c} quiet={i > 0} disabled={tell.isPending || tell.isSuccess} onClick={() => tell.mutate({ text: c, questionId: asked.id })}>{c}</Button>)}</div>}
       {v.parts.length > 0 && <PartList parts={v.parts} onOpen={onPart} />}
       {v.paragraphs.length > 0 && <div className="mt-3"><Paragraphs all={v.paragraphs} onSource={onSource} /></div>}
+      {a.status === "answered" && <SectionNotesView text={[task.text, ...v.paragraphs.map((p) => p.text)].join("\n")} />}
       <div role="status" className="text-sm text-soft">
         {a.lost && <p>The connection to this work was closed. Reload the page to check your access.</p>}
         {a.status === "working" && !a.lost && v.paragraphs.length > 0 && <p>Checking the next point against its source…</p>}

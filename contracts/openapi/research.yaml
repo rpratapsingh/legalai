@@ -35,6 +35,12 @@ paths:
       operationId: getFilePassage
       description: A cited passage from this project's documents, with the passages just before and after it.
       responses: { "200": { description: ok, content: { application/json: { schema: { $ref: "#/components/schemas/PassageView" } } } } }
+  /v1/section-notes:
+    post:
+      operationId: sectionNotes
+      description: "What the old or new criminal code sections named in a text became, or replaced. Nothing is stored, so an old answer shows what is known now."
+      requestBody: { required: true, content: { application/json: { schema: { type: object, required: [text], properties: { text: { type: string, maxLength: 60000 } } } } } }
+      responses: { "200": { description: ok, content: { application/json: { schema: { $ref: "#/components/schemas/SectionNotes" } } } } }
 components:
   parameters:
     ProjectId: { name: projectId, in: path, required: true, schema: { type: string, format: uuid } }
@@ -80,3 +86,13 @@ components:
       required: [id, text, askedAt, status, removed, keywordOnly, paragraphs]
       properties: { id: { type: string, format: uuid }, text: { type: string }, askedAt: { type: string, format: date-time }, status: { $ref: "#/components/schemas/Status" }, removed: { type: integer }, keywordOnly: { type: boolean }, paragraphs: { type: array, items: { $ref: "#/components/schemas/Paragraph" } } }
     Thread: { type: object, required: [id, projectId, title, questions], properties: { id: { type: string, format: uuid }, projectId: { type: string, format: uuid }, title: { type: string }, questions: { type: array, items: { $ref: "#/components/schemas/Question" } } } }
+    SectionNotes:
+      type: object
+      required: [checked, notes, rules]
+      properties: { checked: { type: boolean, description: False when the lookup could not be made. Nothing may then be said about these sections. }, notes: { type: array, items: { $ref: "#/components/schemas/SectionNote" } }, rules: { type: array, items: { $ref: "#/components/schemas/CodeRule" } } }
+    SectionNote:
+      type: object
+      required: [code, section, old, otherCode, others, confirmed, incomplete]
+      properties: { code: { type: string }, section: { type: string }, old: { type: boolean, description: The section is of an old code. }, otherCode: { type: string }, others: { type: array, description: Empty when there is no counterpart., items: { $ref: "#/components/schemas/OtherSection" } }, confirmed: { type: boolean, description: A lawyer has checked every row. Otherwise this is a draft. }, incomplete: { type: boolean, description: "A lawyer rejected a row, so this may not be everything." } }
+    OtherSection: { type: object, required: [section, topic, note], properties: { section: { type: string }, topic: { type: string }, note: { type: string, description: What changed. } } }
+    CodeRule: { type: object, required: [oldCode, newCode, rule, confirmed], properties: { oldCode: { type: string }, newCode: { type: string }, rule: { type: string, description: "Which cases stay under the old code. Empty when a lawyer rejected the rule, and it is then not settled." }, confirmed: { type: boolean } } }

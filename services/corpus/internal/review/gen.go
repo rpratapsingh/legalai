@@ -16,33 +16,66 @@ import (
 	openapi_types "github.com/oapi-codegen/runtime/types"
 )
 
+// Defines values for CodeItemKind.
+const (
+	CodeItemKindChanged CodeItemKind = "changed"
+	CodeItemKindDropped CodeItemKind = "dropped"
+	CodeItemKindMerged  CodeItemKind = "merged"
+	CodeItemKindNew     CodeItemKind = "new"
+	CodeItemKindRule    CodeItemKind = "rule"
+	CodeItemKindSame    CodeItemKind = "same"
+	CodeItemKindSplit   CodeItemKind = "split"
+)
+
+// Valid indicates whether the value is a known member of the CodeItemKind enum.
+func (e CodeItemKind) Valid() bool {
+	switch e {
+	case CodeItemKindChanged:
+		return true
+	case CodeItemKindDropped:
+		return true
+	case CodeItemKindMerged:
+		return true
+	case CodeItemKindNew:
+		return true
+	case CodeItemKindRule:
+		return true
+	case CodeItemKindSame:
+		return true
+	case CodeItemKindSplit:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for Kind.
 const (
-	Disapproved     Kind = "disapproved"
-	Doubted         Kind = "doubted"
-	Overruled       Kind = "overruled"
-	PartlyOverruled Kind = "partly_overruled"
-	PerIncuriam     Kind = "per_incuriam"
-	Referred        Kind = "referred"
-	Superseded      Kind = "superseded"
+	KindDisapproved     Kind = "disapproved"
+	KindDoubted         Kind = "doubted"
+	KindOverruled       Kind = "overruled"
+	KindPartlyOverruled Kind = "partly_overruled"
+	KindPerIncuriam     Kind = "per_incuriam"
+	KindReferred        Kind = "referred"
+	KindSuperseded      Kind = "superseded"
 )
 
 // Valid indicates whether the value is a known member of the Kind enum.
 func (e Kind) Valid() bool {
 	switch e {
-	case Disapproved:
+	case KindDisapproved:
 		return true
-	case Doubted:
+	case KindDoubted:
 		return true
-	case Overruled:
+	case KindOverruled:
 		return true
-	case PartlyOverruled:
+	case KindPartlyOverruled:
 		return true
-	case PerIncuriam:
+	case KindPerIncuriam:
 		return true
-	case Referred:
+	case KindReferred:
 		return true
-	case Superseded:
+	case KindSuperseded:
 		return true
 	default:
 		return false
@@ -51,19 +84,19 @@ func (e Kind) Valid() bool {
 
 // Defines values for State.
 const (
-	Confirmed State = "confirmed"
-	Open      State = "open"
-	Rejected  State = "rejected"
+	StateConfirmed State = "confirmed"
+	StateOpen      State = "open"
+	StateRejected  State = "rejected"
 )
 
 // Valid indicates whether the value is a known member of the State enum.
 func (e State) Valid() bool {
 	switch e {
-	case Confirmed:
+	case StateConfirmed:
 		return true
-	case Open:
+	case StateOpen:
 		return true
-	case Rejected:
+	case StateRejected:
 		return true
 	default:
 		return false
@@ -76,6 +109,46 @@ type Case struct {
 	Citations []string `json:"citations"`
 	Decided   string   `json:"decided"`
 	Title     string   `json:"title"`
+}
+
+// CodeHistory defines model for CodeHistory.
+type CodeHistory struct {
+	History []Decision `json:"history"`
+}
+
+// CodeItem defines model for CodeItem.
+type CodeItem struct {
+	Id         openapi_types.UUID `json:"id"`
+	Kind       CodeItemKind       `json:"kind"`
+	New        CodeSide           `json:"new"`
+	Note       string             `json:"note"`
+	Old        CodeSide           `json:"old"`
+	OldEdition string             `json:"oldEdition"`
+	State      State              `json:"state"`
+	Topic      string             `json:"topic"`
+}
+
+// CodeItemKind defines model for CodeItem.Kind.
+type CodeItemKind string
+
+// CodeQueue defines model for CodeQueue.
+type CodeQueue struct {
+	Confirmed int        `json:"confirmed"`
+	Items     []CodeItem `json:"items"`
+	Open      int        `json:"open"`
+	Rejected  int        `json:"rejected"`
+}
+
+// CodeSide defines model for CodeSide.
+type CodeSide struct {
+	Code string `json:"code"`
+	Page int    `json:"page"`
+
+	// Section Empty when there is no such side
+	Section string `json:"section"`
+
+	// Source Where the text was read.
+	Source string `json:"source"`
 }
 
 // Decision defines model for Decision.
@@ -142,6 +215,14 @@ type ListReviewParams struct {
 	State *State `form:"state,omitempty" json:"state,omitempty"`
 }
 
+// ListCodeReviewParams defines parameters for ListCodeReview.
+type ListCodeReviewParams struct {
+	State *State `form:"state,omitempty" json:"state,omitempty"`
+}
+
+// DecideCodeJSONRequestBody defines body for DecideCode for application/json ContentType.
+type DecideCodeJSONRequestBody = NewDecision
+
 // DecideJSONRequestBody defines body for Decide for application/json ContentType.
 type DecideJSONRequestBody = NewDecision
 
@@ -150,6 +231,15 @@ type ServerInterface interface {
 
 	// (GET /v1/review)
 	ListReview(w http.ResponseWriter, r *http.Request, params ListReviewParams)
+
+	// (GET /v1/review-codes)
+	ListCodeReview(w http.ResponseWriter, r *http.Request, params ListCodeReviewParams)
+
+	// (GET /v1/review-codes/{itemId})
+	CodeHistory(w http.ResponseWriter, r *http.Request, itemId openapi_types.UUID)
+
+	// (POST /v1/review-codes/{itemId})
+	DecideCode(w http.ResponseWriter, r *http.Request, itemId openapi_types.UUID)
 
 	// (GET /v1/review/{itemId})
 	GetReview(w http.ResponseWriter, r *http.Request, itemId openapi_types.UUID)
@@ -163,6 +253,21 @@ type Unimplemented struct{}
 
 // (GET /v1/review)
 func (_ Unimplemented) ListReview(w http.ResponseWriter, r *http.Request, params ListReviewParams) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// (GET /v1/review-codes)
+func (_ Unimplemented) ListCodeReview(w http.ResponseWriter, r *http.Request, params ListCodeReviewParams) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// (GET /v1/review-codes/{itemId})
+func (_ Unimplemented) CodeHistory(w http.ResponseWriter, r *http.Request, itemId openapi_types.UUID) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// (POST /v1/review-codes/{itemId})
+func (_ Unimplemented) DecideCode(w http.ResponseWriter, r *http.Request, itemId openapi_types.UUID) {
 	w.WriteHeader(http.StatusNotImplemented)
 }
 
@@ -209,6 +314,91 @@ func (siw *ServerInterfaceWrapper) ListReview(w http.ResponseWriter, r *http.Req
 
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		siw.Handler.ListReview(w, r, params)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// ListCodeReview operation middleware
+func (siw *ServerInterfaceWrapper) ListCodeReview(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params ListCodeReviewParams
+
+	// ------------- Optional query parameter "state" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "state", r.URL.Query(), &params.State, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "state"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "state", Err: err})
+		}
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ListCodeReview(w, r, params)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// CodeHistory operation middleware
+func (siw *ServerInterfaceWrapper) CodeHistory(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "itemId" -------------
+	var itemId openapi_types.UUID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "itemId", chi.URLParam(r, "itemId"), &itemId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "itemId", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.CodeHistory(w, r, itemId)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// DecideCode operation middleware
+func (siw *ServerInterfaceWrapper) DecideCode(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "itemId" -------------
+	var itemId openapi_types.UUID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "itemId", chi.URLParam(r, "itemId"), &itemId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "itemId", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.DecideCode(w, r, itemId)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -393,6 +583,15 @@ func HandlerWithOptions(si ServerInterface, options ChiServerOptions) http.Handl
 	r.Group(func(r chi.Router) {
 		r.Post(options.BaseURL+"/v1/review/{itemId}", wrapper.Decide)
 	})
+	r.Group(func(r chi.Router) {
+		r.Get(options.BaseURL+"/v1/review-codes", wrapper.ListCodeReview)
+	})
+	r.Group(func(r chi.Router) {
+		r.Get(options.BaseURL+"/v1/review-codes/{itemId}", wrapper.CodeHistory)
+	})
+	r.Group(func(r chi.Router) {
+		r.Post(options.BaseURL+"/v1/review-codes/{itemId}", wrapper.DecideCode)
+	})
 
 	return r
 }
@@ -417,6 +616,67 @@ func (response ListReview200JSONResponse) VisitListReviewResponse(w http.Respons
 	w.WriteHeader(200)
 	_, err := buf.WriteTo(w)
 	return err
+}
+
+type ListCodeReviewRequestObject struct {
+	Params ListCodeReviewParams
+}
+
+type ListCodeReviewResponseObject interface {
+	VisitListCodeReviewResponse(w http.ResponseWriter) error
+}
+
+type ListCodeReview200JSONResponse CodeQueue
+
+func (response ListCodeReview200JSONResponse) VisitListCodeReviewResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type CodeHistoryRequestObject struct {
+	ItemId openapi_types.UUID `json:"itemId"`
+}
+
+type CodeHistoryResponseObject interface {
+	VisitCodeHistoryResponse(w http.ResponseWriter) error
+}
+
+type CodeHistory200JSONResponse CodeHistory
+
+func (response CodeHistory200JSONResponse) VisitCodeHistoryResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type DecideCodeRequestObject struct {
+	ItemId openapi_types.UUID `json:"itemId"`
+	Body   *DecideCodeJSONRequestBody
+}
+
+type DecideCodeResponseObject interface {
+	VisitDecideCodeResponse(w http.ResponseWriter) error
+}
+
+type DecideCode204Response struct {
+}
+
+func (response DecideCode204Response) VisitDecideCodeResponse(w http.ResponseWriter) error {
+	w.WriteHeader(204)
+	return nil
 }
 
 type GetReviewRequestObject struct {
@@ -463,6 +723,15 @@ type StrictServerInterface interface {
 
 	// (GET /v1/review)
 	ListReview(ctx context.Context, request ListReviewRequestObject) (ListReviewResponseObject, error)
+
+	// (GET /v1/review-codes)
+	ListCodeReview(ctx context.Context, request ListCodeReviewRequestObject) (ListCodeReviewResponseObject, error)
+
+	// (GET /v1/review-codes/{itemId})
+	CodeHistory(ctx context.Context, request CodeHistoryRequestObject) (CodeHistoryResponseObject, error)
+
+	// (POST /v1/review-codes/{itemId})
+	DecideCode(ctx context.Context, request DecideCodeRequestObject) (DecideCodeResponseObject, error)
 
 	// (GET /v1/review/{itemId})
 	GetReview(ctx context.Context, request GetReviewRequestObject) (GetReviewResponseObject, error)
@@ -532,6 +801,91 @@ func (sh *strictHandler) ListReview(w http.ResponseWriter, r *http.Request, para
 		sh.options.ResponseErrorHandlerFunc(w, r, err)
 	} else if validResponse, ok := response.(ListReviewResponseObject); ok {
 		if err := validResponse.VisitListReviewResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// ListCodeReview operation middleware
+func (sh *strictHandler) ListCodeReview(w http.ResponseWriter, r *http.Request, params ListCodeReviewParams) {
+	var request ListCodeReviewRequestObject
+
+	request.Params = params
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.ListCodeReview(ctx, request.(ListCodeReviewRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "ListCodeReview")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(ListCodeReviewResponseObject); ok {
+		if err := validResponse.VisitListCodeReviewResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// CodeHistory operation middleware
+func (sh *strictHandler) CodeHistory(w http.ResponseWriter, r *http.Request, itemId openapi_types.UUID) {
+	var request CodeHistoryRequestObject
+
+	request.ItemId = itemId
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.CodeHistory(ctx, request.(CodeHistoryRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "CodeHistory")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(CodeHistoryResponseObject); ok {
+		if err := validResponse.VisitCodeHistoryResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// DecideCode operation middleware
+func (sh *strictHandler) DecideCode(w http.ResponseWriter, r *http.Request, itemId openapi_types.UUID) {
+	var request DecideCodeRequestObject
+
+	request.ItemId = itemId
+
+	var body DecideCodeJSONRequestBody
+	if err := runtime.BindJSONBody(r, &body); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.DecideCode(ctx, request.(DecideCodeRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "DecideCode")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(DecideCodeResponseObject); ok {
+		if err := validResponse.VisitDecideCodeResponse(w); err != nil {
 			sh.options.ResponseErrorHandlerFunc(w, r, err)
 		}
 	} else if response != nil {

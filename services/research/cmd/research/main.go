@@ -55,7 +55,7 @@ func migrate(ctx context.Context) error {
 		return err
 	}
 	defer db.Close()
-	p, err := goose.NewProvider(goose.DialectPostgres, db, migrations.FS, goose.WithTableName("research.migrations"))
+	p, err := goose.NewProvider(goose.DialectPostgres, db, migrations.FS, goose.WithTableName("research.migrations"), goose.WithAllowOutofOrder(true))
 	if err != nil {
 		return err
 	}

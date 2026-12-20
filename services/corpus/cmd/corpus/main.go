@@ -18,7 +18,6 @@ import (
 	"time"
 
 	"github.com/goccy/go-yaml"
-	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5/pgxpool"
 	_ "github.com/jackc/pgx/v5/stdlib"
 	"github.com/pressly/goose/v3"
@@ -51,7 +50,7 @@ func run(ctx context.Context, args []string) error {
 			return err
 		}
 		defer db.Close()
-		p, err := goose.NewProvider(goose.DialectPostgres, db, migrations.FS, goose.WithTableName("corpus.migrations"))
+		p, err := goose.NewProvider(goose.DialectPostgres, db, migrations.FS, goose.WithTableName("corpus.migrations"), goose.WithAllowOutofOrder(true))
 		if err != nil {
 			return err
 		}
@@ -129,26 +128,6 @@ func run(ctx context.Context, args []string) error {
 			fmt.Printf("%d codes, %d sections, %d rows; %d rows still wait for a lawyer\n", c.Codes, c.Sections, c.Rows, c.Open)
 			return nil
 		})
-	case len(args) == 1 && args[0] == "review-codes":
-		return withLibrary(ctx, func(l *library.Library) error {
-			found, err := l.WaitingCodes(ctx, 20)
-			for _, x := range found {
-				fmt.Printf("%s\n  %s (%s): %s\n", x.ID, x.Where, x.Kind, x.Topic)
-				for _, line := range []string{x.Note, x.OldSource, x.OldEdition, x.NewSource} {
-					if line != "" {
-						fmt.Println("  " + line)
-					}
-				}
-				fmt.Println()
-			}
-			return err
-		})
-	case len(args) == 4 && args[0] == "review-codes" && (args[2] == "confirm" || args[2] == "reject"):
-		which, err := uuid.Parse(args[1])
-		if err != nil {
-			return err
-		}
-		return withLibrary(ctx, func(l *library.Library) error { return l.ReviewCode(ctx, which, args[2] == "confirm", args[3]) })
 	case len(args) == 1 && args[0] == "score-codes":
 		raw, err := os.ReadFile("evals/codes.yaml")
 		if err != nil {
@@ -170,7 +149,7 @@ func run(ctx context.Context, args []string) error {
 			return nil
 		})
 	}
-	return errors.New("usage: corpus serve | corpus migrate | corpus load <metadata folder> <text folder> | corpus index [-most-cited n] | corpus check-treatment | corpus score-treatment | corpus load-codes <folder> | corpus review-codes [<id> confirm|reject <your name>] | corpus score-codes")
+	return errors.New("usage: corpus serve | corpus migrate | corpus load <metadata folder> <text folder> | corpus index [-most-cited n] | corpus check-treatment | corpus score-treatment | corpus load-codes <folder> | corpus score-codes")
 }
 
 func withLibrary(ctx context.Context, do func(*library.Library) error) error {

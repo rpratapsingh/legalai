@@ -12,6 +12,7 @@ export type NewProject = Core["schemas"]["NewProject"];
 export type Kind = Core["schemas"]["Kind"];
 export type Document = Core["schemas"]["Document"];
 export type LookIn = NonNullable<Research["schemas"]["NewQuestion"]["lookIn"]>;
+export type SectionNotes = Research["schemas"]["SectionNotes"];
 export type ThreadSummary = Research["schemas"]["ThreadSummary"];
 export type Thread = Research["schemas"]["Thread"];
 export type Question = Research["schemas"]["Question"];
@@ -45,6 +46,9 @@ export type ReviewQueue = Corpus["schemas"]["Queue"];
 export type ReviewItem = Corpus["schemas"]["Item"];
 export type ReviewDetail = Corpus["schemas"]["ItemDetail"];
 export type ReviewState = Corpus["schemas"]["State"];
+export type CodeQueue = Corpus["schemas"]["CodeQueue"];
+export type CodeItem = Corpus["schemas"]["CodeItem"];
+export type ReviewDecision = Corpus["schemas"]["Decision"];
 
 export class ApiError extends Error {
   constructor(readonly status: number) {

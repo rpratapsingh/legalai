@@ -10,12 +10,15 @@ import (
 
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
+	"google.golang.org/grpc/codes"
+	"google.golang.org/grpc/status"
 
 	corepb "legalai.local/legalai/contracts/gen/go/corev1"
 	cpb "legalai.local/legalai/contracts/gen/go/corpusv1"
 	mpb "legalai.local/legalai/contracts/gen/go/modelgwv1"
 	spb "legalai.local/legalai/contracts/gen/go/searchv1"
 	"legalai.local/legalai/libs/go/authz"
+	"legalai.local/legalai/libs/go/citation"
 	"legalai.local/legalai/libs/go/verifier"
 	"legalai.local/legalai/libs/go/writer"
 	"legalai.local/legalai/recipes"
@@ -43,6 +46,8 @@ type input struct {
 	Steps     []Step   `json:"steps"`
 	Question  string   `json:"question"`
 	Choices   []string `json:"choices"`
+	Code      string   `json:"code"`
+	Sections  string   `json:"sections"`
 }
 
 // Step is one line of the plan the lawyer sees.
@@ -108,6 +113,22 @@ var tools = map[string]tool{
 	"search_law":            {"Find passages in judgments of the Supreme Court of India.", one("query", "The legal point in a few plain words."), asked("Searching the judgments", "Searched the judgments"), (*Activities).searchLaw},
 	"read_judgment":         {"Read what comes just before and after a passage from a judgment.", one("source", "The passage's label, such as S3."), still("Reading more of a judgment", "Read more of a judgment"), (*Activities).readJudgment},
 	"check_later_treatment": {"Find out whether later judgments overruled or doubted the judgment a passage comes from.", one("source", "The passage's label, such as S3."), still("Checking what later judgments did", "Checked what later judgments did"), (*Activities).checkTreatment},
+	"map_section": {"Find out what sections of the old criminal codes became in the new ones, or the reverse. The old codes are IPC, CRPC and IEA (Evidence Act); the new ones are BNS, BNSS and BSA.",
+		`{"type":"object","properties":{"code":{"type":"string","enum":["IPC","CRPC","IEA","BNS","BNSS","BSA"],"description":"The code the sections are in."},"sections":{"type":"string","description":"The section numbers, such as 302 or 498A, 34."}},"required":["code","sections"],"additionalProperties":false}`,
+		func(in input) (string, string) {
+			at := "the criminal codes"
+			if refs := citation.CodeSections("sections " + in.Sections + " " + strings.ToUpper(in.Code)); len(refs) > 0 { // only numbers and a code we know
+				at = "section"
+				if len(refs) > 1 {
+					at = "sections"
+				}
+				for i, r := range refs {
+					at += strings.Repeat(",", min(i, 1)) + " " + r.Section
+				}
+				at += " " + refs[0].Code
+			}
+			return "Looking up " + at, "Looked up " + at
+		}, (*Activities).mapSection},
 	"review_documents": {"Ask one question of many files at once. Each file is read in full by a part of its own, and you get the checked points. Use it when every file matters; use search_files to find one fact.",
 		`{"type":"object","properties":{"question":{"type":"string","description":"What to look for, complete in itself."},"documents":{"type":"array","items":{"type":"string"},"description":"File names as listed. Every file when left out."}},"required":["question"],"additionalProperties":false}`,
 		func(in input) (string, string) {
@@ -362,6 +383,63 @@ func (a *Activities) checkTreatment(ctx context.Context, c call) (outcome, error
 	}
 	for _, x := range p.Passages {
 		out.found = append(out.found, fromLaw(x))
+	}
+	return out, nil
+}
+
+// mapSection answers in our own words, from a table made by us. It is a pointer
+// for more searching and not evidence, so it has no label to cite.
+func (a *Activities) mapSection(ctx context.Context, c call) (outcome, error) {
+	r, err := a.Law.GetCounterparts(ctx, &cpb.GetCounterpartsRequest{Code: c.input.Code, Text: c.input.Sections})
+	switch status.Code(err) {
+	case codes.OK:
+	case codes.InvalidArgument:
+		return outcome{}, wrong("Send a code and its section numbers, such as IPC and 302.")
+	case codes.NotFound:
+		return outcome{text: "There is no table for that code.", summary: "Not available"}, nil
+	default:
+		return outcome{}, err
+	}
+	old := strings.EqualFold(strings.TrimSpace(c.input.Code), r.OldCode.GetCode())
+	mine, other := r.NewCode.GetCode(), r.OldCode.GetCode()
+	if old {
+		mine, other = other, mine
+	}
+	var b strings.Builder
+	found, draft := 0, false
+	for _, x := range r.Sections {
+		if !x.Known {
+			fmt.Fprintf(&b, "\nSection %s is not in our copy of the %s.", x.Section, mine)
+			continue
+		}
+		for _, p := range x.Counterparts {
+			from, to := p.NewSection, p.OldSection
+			if old {
+				from, to = to, from
+			}
+			found++
+			draft = draft || !p.Confirmed
+			if to == "" {
+				fmt.Fprintf(&b, "\nSection %s %s has no counterpart in the %s: %s.", from, mine, other, p.Topic)
+			} else {
+				fmt.Fprintf(&b, "\nSection %s %s corresponds to section %s %s: %s.", from, mine, to, other, p.Topic)
+			}
+			if p.Note != "" {
+				b.WriteString(" " + p.Note)
+			}
+		}
+		if x.Incomplete {
+			fmt.Fprintf(&b, "\nPart of what we had on section %s was rejected by a lawyer, so this may not be everything.", x.Section)
+		}
+	}
+	if found > 0 && r.Rule != "" {
+		b.WriteString("\n" + r.Rule)
+		draft = draft || !r.RuleConfirmed
+	}
+	out := outcome{text: strings.TrimSpace(b.String()), summary: count(found, "counterpart")}
+	if draft {
+		out.text += "\nThis is a draft that no lawyer has reviewed. Use it to search, not as authority."
+		out.summary += ", not yet reviewed"
 	}
 	return out, nil
 }

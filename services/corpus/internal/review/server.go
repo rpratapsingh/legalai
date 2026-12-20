@@ -29,6 +29,9 @@ type Library interface {
 	Queue(ctx context.Context, state string, limit int) ([]library.Entry, map[string]int, error)
 	Open(ctx context.Context, id uuid.UUID) (library.Entry, []*cpb.Passage, []library.Decision, error)
 	Decide(ctx context.Context, id uuid.UUID, decision, note, who string) error
+	QueueCodes(ctx context.Context, state string, limit int) ([]library.CodeReview, map[string]int, error)
+	CodeHistory(ctx context.Context, id uuid.UUID) ([]library.Decision, error)
+	DecideCode(ctx context.Context, id uuid.UUID, decision, note, who string) error
 }
 
 type server struct{ law Library }
@@ -95,24 +98,66 @@ func (s *server) GetReview(ctx context.Context, r GetReviewRequestObject) (GetRe
 	if err != nil {
 		return nil, err
 	}
-	out := ItemDetail{Item: item(e), Sentence: e.Sentence, Passages: []Text{}, History: []Decision{}}
+	out := ItemDetail{Item: item(e), Sentence: e.Sentence, Passages: []Text{}, History: decided(ctx, history)}
 	for _, p := range around {
 		out.Passages = append(out.Passages, Text{Paragraph: int(p.Paragraph), Page: int(p.PageFrom), Text: p.Text, Found: p.Id == e.Passage.String()})
-	}
-	me := authz.From(ctx).UserID().String()
-	for _, d := range history {
-		out.History = append(out.History, Decision{Decision: State(d.Decision), Note: d.Note, Mine: d.Reviewer == me, At: d.At})
 	}
 	return GetReview200JSONResponse(out), nil
 }
 
-func (s *server) Decide(ctx context.Context, r DecideRequestObject) (DecideResponseObject, error) {
-	note := ""
-	if r.Body.Note != nil {
-		note = strings.TrimSpace(*r.Body.Note)
+func decided(ctx context.Context, history []library.Decision) []Decision {
+	me, out := authz.From(ctx).UserID().String(), []Decision{}
+	for _, d := range history {
+		out = append(out, Decision{Decision: State(d.Decision), Note: d.Note, Mine: d.Reviewer == me, At: d.At})
 	}
-	if !known(r.Body.Decision) || utf8.RuneCountInString(note) > 2000 {
-		return nil, errInvalid
+	return out
+}
+
+func noted(d *NewDecision) (string, error) {
+	note := ""
+	if d.Note != nil {
+		note = strings.TrimSpace(*d.Note)
+	}
+	if !known(d.Decision) || utf8.RuneCountInString(note) > 2000 {
+		return "", errInvalid
+	}
+	return note, nil
+}
+
+func (s *server) Decide(ctx context.Context, r DecideRequestObject) (DecideResponseObject, error) {
+	note, err := noted(r.Body)
+	if err != nil {
+		return nil, err
 	}
 	return Decide204Response{}, s.law.Decide(ctx, r.ItemId, string(r.Body.Decision), note, authz.From(ctx).UserID().String())
+}
+
+func (s *server) ListCodeReview(ctx context.Context, r ListCodeReviewRequestObject) (ListCodeReviewResponseObject, error) {
+	state := State("open")
+	if r.Params.State != nil {
+		state = *r.Params.State
+	}
+	if !known(state) {
+		return nil, errInvalid
+	}
+	all, counts, err := s.law.QueueCodes(ctx, string(state), page)
+	out := CodeQueue{Items: []CodeItem{}, Open: counts["open"], Confirmed: counts["confirmed"], Rejected: counts["rejected"]}
+	for _, x := range all {
+		out.Items = append(out.Items, CodeItem{Id: x.ID, State: State(x.State), Kind: CodeItemKind(x.Kind), Topic: x.Topic, Note: x.Note, OldEdition: x.OldEdition,
+			Old: CodeSide{Code: x.OldCode, Section: x.OldSection, Page: x.OldPage, Source: x.OldSource}, New: CodeSide{Code: x.NewCode, Section: x.NewSection, Page: x.NewPage, Source: x.NewSource}})
+	}
+	return ListCodeReview200JSONResponse(out), err
+}
+
+func (s *server) CodeHistory(ctx context.Context, r CodeHistoryRequestObject) (CodeHistoryResponseObject, error) {
+	history, err := s.law.CodeHistory(ctx, r.ItemId)
+	return CodeHistory200JSONResponse{History: decided(ctx, history)}, err
+}
+
+func (s *server) DecideCode(ctx context.Context, r DecideCodeRequestObject) (DecideCodeResponseObject, error) {
+	note, err := noted(r.Body)
+	if err != nil {
+		return nil, err
+	}
+	return DecideCode204Response{}, s.law.DecideCode(ctx, r.ItemId, string(r.Body.Decision), note, authz.From(ctx).UserID().String())
 }

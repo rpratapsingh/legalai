@@ -42,6 +42,44 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/review-codes": {
+        parameters: {
+            query?: {
+                state?: components["schemas"]["State"];
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** @description The next 50 rows on the old and new criminal codes: first the rules on older cases, then rows that say something changed. */
+        get: operations["listCodeReview"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/review-codes/{itemId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                itemId: string;
+            };
+            cookie?: never;
+        };
+        /** @description What was decided about this row so far. */
+        get: operations["codeHistory"];
+        put?: never;
+        post: operations["decideCode"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -98,6 +136,35 @@ export interface components {
             decision: components["schemas"]["State"];
             note?: string;
         };
+        CodeSide: {
+            code: string;
+            /** @description Empty when there is no such side */
+            section: string;
+            page: number;
+            /** @description Where the text was read. */
+            source: string;
+        };
+        CodeItem: {
+            /** Format: uuid */
+            id: string;
+            state: components["schemas"]["State"];
+            /** @enum {string} */
+            kind: "rule" | "same" | "changed" | "split" | "merged" | "dropped" | "new";
+            old: components["schemas"]["CodeSide"];
+            new: components["schemas"]["CodeSide"];
+            topic: string;
+            note: string;
+            oldEdition: string;
+        };
+        CodeQueue: {
+            items: components["schemas"]["CodeItem"][];
+            open: number;
+            confirmed: number;
+            rejected: number;
+        };
+        CodeHistory: {
+            history: components["schemas"]["Decision"][];
+        };
     };
     responses: never;
     parameters: never;
@@ -152,6 +219,74 @@ export interface operations {
         };
     };
     decide: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                itemId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["NewDecision"];
+            };
+        };
+        responses: {
+            /** @description saved */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    listCodeReview: {
+        parameters: {
+            query?: {
+                state?: components["schemas"]["State"];
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description ok */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CodeQueue"];
+                };
+            };
+        };
+    };
+    codeHistory: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                itemId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description ok */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CodeHistory"];
+                };
+            };
+        };
+    };
+    decideCode: {
         parameters: {
             query?: never;
             header?: never;

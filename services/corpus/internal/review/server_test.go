@@ -44,6 +44,16 @@ func (l *law) Decide(_ context.Context, id uuid.UUID, decision, note, who string
 	return nil
 }
 
+func (l *law) QueueCodes(_ context.Context, state string, _ int) ([]library.CodeReview, map[string]int, error) {
+	return []library.CodeReview{{ID: l.entry.ID, State: state, Kind: "new", OldCode: "IPC", NewCode: "BNS", NewSection: "111", Topic: "Organised crime"}}, map[string]int{"open": 7}, l.err
+}
+func (l *law) CodeHistory(context.Context, uuid.UUID) ([]library.Decision, error) {
+	return []library.Decision{{Decision: "confirmed", Reviewer: "someone else"}}, nil
+}
+func (l *law) DecideCode(ctx context.Context, id uuid.UUID, decision, note, who string) error {
+	return l.Decide(ctx, id, "code "+decision, note, who)
+}
+
 func TestOnlyAReviewerReviews(t *testing.T) {
 	pub, key, _ := ed25519.GenerateKey(nil)
 	me := uuid.New()
@@ -89,6 +99,21 @@ func TestOnlyAReviewerReviews(t *testing.T) {
 	call(ours, 204, "POST", one, `{"decision":"confirmed","note":" Read it. "}`)
 	if want := "confirmed Read it. " + me.String(); len(l.saved) != 1 || l.saved[0] != want {
 		t.Errorf("saved %q, want %q", l.saved, want)
+	}
+	// The rows on the criminal codes follow the same rules.
+	codes := "-codes" + one
+	call(lawyer, 404, "GET", "-codes", "")
+	call(lawyer, 404, "POST", codes, `{"decision":"confirmed"}`)
+	if got := call(ours, 200, "GET", "-codes", ""); !strings.Contains(got, `"open":7`) || !strings.Contains(got, `"section":"111"`) {
+		t.Errorf("the code queue gave %s", got)
+	}
+	if got := call(ours, 200, "GET", codes, ""); !strings.Contains(got, `"mine":false`) || strings.Contains(got, "someone else") {
+		t.Errorf("the history gave %s", got)
+	}
+	call(ours, 400, "POST", codes, `{"decision":"maybe"}`)
+	call(ours, 204, "POST", codes, `{"decision":"rejected"}`)
+	if len(l.saved) != 2 || l.saved[1] != "code rejected  "+me.String() {
+		t.Errorf("saved %q", l.saved)
 	}
 	l.err = errors.New("down")
 	call(ours, 500, "GET", "", "")

@@ -117,20 +117,20 @@ func TestCodesFromLoadToReview(t *testing.T) {
 		t.Errorf("an unknown section is not a dropped one: %+v", s)
 	}
 
-	queue, err := l.WaitingCodes(ctx, 20)
-	if err != nil || len(queue) != 9 || queue[0].Kind != "rule" || queue[8].Kind != "merged" && queue[8].Kind != "same" {
+	queue, counts, err := l.QueueCodes(ctx, "open", 20)
+	if err != nil || len(queue) != 9 || counts["open"] != 9 || queue[0].Kind != "rule" || queue[8].Kind != "merged" && queue[8].Kind != "same" {
 		t.Fatalf("the rule comes first and plain rows last: %+v %v", queue, err)
 	}
 	half := look("OLD", "3").Found[0].ID
 	whole := look("OLD", "2").Found[0].ID
-	if err := l.ReviewCode(ctx, whole, true, " "); err == nil {
+	if err := l.DecideCode(ctx, whole, "confirmed", "", " "); err == nil {
 		t.Error("a review needs a name")
 	}
-	if err := l.ReviewCode(ctx, uuid.New(), true, "A Lawyer"); err != ErrNoMapping {
+	if err := l.DecideCode(ctx, uuid.New(), "confirmed", "", "A Lawyer"); err != ErrNotFound {
 		t.Errorf("got %v", err)
 	}
-	for which, confirm := range map[uuid.UUID]bool{whole: true, half: false, queue[0].ID: true} {
-		if err := l.ReviewCode(ctx, which, confirm, "A Lawyer"); err != nil {
+	for which, decision := range map[uuid.UUID]string{whole: "confirmed", half: "rejected", queue[0].ID: "confirmed"} {
+		if err := l.DecideCode(ctx, which, decision, "Read it.", "A Lawyer"); err != nil {
 			t.Fatal(err)
 		}
 	}
@@ -147,6 +147,19 @@ func TestCodesFromLoadToReview(t *testing.T) {
 		}
 	}
 	reviewed()
+	// Taken back, a row waits again and what was decided is kept.
+	if err := l.DecideCode(ctx, whole, "open", "", "A Lawyer"); err != nil {
+		t.Fatal(err)
+	}
+	if h, err := l.CodeHistory(ctx, whole); err != nil || len(h) != 2 || h[0].Decision != "open" || h[1].Note != "Read it." {
+		t.Errorf("history %+v, %v", h, err)
+	}
+	if err := l.DecideCode(ctx, whole, "confirmed", "", "A Lawyer"); err != nil {
+		t.Fatal(err)
+	}
+	if done, counts, err := l.QueueCodes(ctx, "confirmed", 20); err != nil || len(done) != 2 || counts["confirmed"] != 2 || counts["rejected"] != 1 || done[1].OldSection != "2" || done[1].OldPage != 2 || done[1].NewSource == "" {
+		t.Errorf("confirmed %+v, %v, %v", done, counts, err)
+	}
 	if c, err := load(codePair()); err != nil || c.Open != 6 {
 		t.Fatalf("loading the same file again keeps every decision: %+v %v", c, err)
 	}
@@ -166,7 +179,7 @@ func TestCodesFromLoadToReview(t *testing.T) {
 
 	// Section 1 now goes to 1(1), so the confirmed row would disappear.
 	gone := look("OLD", "1").Found[0].ID
-	if err := l.ReviewCode(ctx, gone, true, "A Lawyer"); err != nil {
+	if err := l.DecideCode(ctx, gone, "confirmed", "", "A Lawyer"); err != nil {
 		t.Fatal(err)
 	}
 	p.Rows[0].New = &codes.Place{Number: "1", Sub: "(1)"}
@@ -176,7 +189,7 @@ func TestCodesFromLoadToReview(t *testing.T) {
 	if s := look("OLD", "1"); !s.Found[0].Confirmed {
 		t.Error("a refused load must change nothing")
 	}
-	if err := l.ReviewCode(ctx, gone, false, "A Lawyer"); err != nil {
+	if err := l.DecideCode(ctx, gone, "rejected", "", "A Lawyer"); err != nil {
 		t.Fatal(err)
 	}
 	if _, err := load(p); err != nil {
