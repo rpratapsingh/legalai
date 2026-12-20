@@ -1,9 +1,11 @@
 package library
 
 import (
+	"cmp"
 	"context"
 	"net/http"
 	"slices"
+	"strconv"
 	"strings"
 	"time"
 
@@ -19,9 +21,9 @@ import (
 const candidates, rankConstant = 50, 60
 
 type hit struct {
-	id    string
-	bench int
-	score float64 // compares only with the same kind of query
+	id, judgment string
+	bench, year  int
+	score        float64 // compares only with the same kind of query
 }
 
 // SearchLaw looks for the words and for the meaning at the same time, merges
@@ -57,7 +59,11 @@ func (l *Library) SearchLaw(ctx context.Context, models pb.ModelGatewayServiceCl
 	case cpb.SearchLawRequest_METHOD_MEANING:
 		words = nil
 	}
-	ids := merge(limit, words, meaning)
+	fallen, err := l.fallen(ctx, words, meaning)
+	if err != nil {
+		return nil, false, 0, err
+	}
+	ids := merge(limit, fallen, words, meaning)
 	found, err = l.Passages(ctx, ids)
 	return found, keywordOnly, closeness, err
 }
@@ -102,43 +108,79 @@ func (l *Library) find(ctx context.Context, query map[string]any) ([]hit, error)
 				ID     string  `json:"_id"`
 				Score  float64 `json:"_score"`
 				Source struct {
-					Bench int `json:"bench_size"`
+					Judgment string `json:"judgment_id"`
+					Bench    int    `json:"bench_size"`
+					Decided  string `json:"decided"`
 				} `json:"_source"`
 			}
 		}
 	}
-	if err := l.Search.Do(ctx, http.MethodPost, "/"+l.Index+"/_search", map[string]any{"size": candidates, "_source": []string{"bench_size"}, "query": query}, &r); err != nil {
+	if err := l.Search.Do(ctx, http.MethodPost, "/"+l.Index+"/_search", map[string]any{"size": candidates, "_source": []string{"judgment_id", "bench_size", "decided"}, "query": query}, &r); err != nil {
 		return nil, err
 	}
 	out := make([]hit, len(r.Hits.Hits))
 	for i, h := range r.Hits.Hits {
-		out[i] = hit{h.ID, h.Source.Bench, h.Score}
+		year, _ := strconv.Atoi(h.Source.Decided[:min(len(h.Source.Decided), 4)])
+		out[i] = hit{h.ID, h.Source.Judgment, h.Source.Bench, year, h.Score}
 	}
 	return out, nil
 }
 
-// merge adds 1/(60+rank) from each list. A larger bench gets a small lift: it
-// can decide between close results but cannot rescue an unrelated one.
-func merge(limit int, lists ...[]hit) []string {
-	score, order := map[string]float64{}, []string{}
+// Measured on two indexes with the 35 questions in evals/research.yaml, where
+// every lift larger than these found fewer of the right cases. They separate
+// close results and cannot rescue an unrelated one.
+const (
+	perJudgment = 2     // passages of one judgment in a result; more crowd out other cases
+	benchLift   = 0.003 // for each judge above two, up to nine
+	laterLift   = 0.05  // for the newest judgments, less for older ones
+)
+
+// merge adds 1/(60+rank) from each list. Larger and later benches get a small
+// lift, and a judgment that has fallen gets only its share.
+func merge(limit int, fallen map[string]float64, lists ...[]hit) []string {
+	score, of, order := map[string]float64{}, map[string]string{}, []string{}
 	for _, list := range lists {
 		for rank, h := range list {
 			if _, seen := score[h.id]; !seen {
 				order = append(order, h.id)
+				of[h.id] = h.judgment
 			}
-			score[h.id] += (1 + 0.02*float64(min(max(h.bench-2, 0), 7))) / float64(rankConstant+rank+1)
+			worth := 1 + benchLift*float64(min(max(h.bench-2, 0), 7)) + laterLift*float64(min(max(h.year-1950, 0), 75))/75
+			if share, ok := fallen[h.judgment]; ok {
+				worth *= share
+			}
+			score[h.id] += worth / float64(rankConstant+rank+1)
 		}
 	}
-	slices.SortStableFunc(order, func(a, b string) int {
-		switch {
-		case score[a] > score[b]:
-			return -1
-		case score[a] < score[b]:
-			return 1
-		}
-		return strings.Compare(a, b)
+	slices.SortFunc(order, func(a, b string) int { return cmp.Or(cmp.Compare(score[b], score[a]), strings.Compare(a, b)) })
+	shown := map[string]int{}
+	order = slices.DeleteFunc(order, func(id string) bool {
+		shown[of[id]]++
+		return of[id] != "" && shown[of[id]] > perJudgment
 	})
 	return order[:min(limit, len(order))]
+}
+
+// fallen gives the share that is left to judgments a lawyer confirmed as
+// overruled or weakened. They stay in the results with their mark, because a
+// lawyer may be looking for exactly that. A finding nobody reviewed moves nothing.
+func (l *Library) fallen(ctx context.Context, lists ...[]hit) (map[string]float64, error) {
+	var ids []string
+	for _, list := range lists {
+		for _, h := range list {
+			if h.judgment != "" && !slices.Contains(ids, h.judgment) {
+				ids = append(ids, h.judgment)
+			}
+		}
+	}
+	rows, err := l.DB.Query(ctx, `SELECT cited_id::text, min(CASE WHEN kind IN ('overruled','superseded','per_incuriam') THEN 0.8 ELSE 0.92 END)::float8
+		FROM corpus.treatments WHERE cited_id = ANY($1::uuid[]) AND review='confirmed' AND kind = ANY($2) GROUP BY 1`, ids, negative)
+	if err != nil {
+		return nil, err
+	}
+	out, judgment, share := map[string]float64{}, "", 0.0
+	_, err = pgx.ForEachRow(rows, []any{&judgment, &share}, func() error { out[judgment] = share; return nil })
+	return out, err
 }
 
 // Passages reads passages from Postgres, the only text we ever quote. Older

@@ -75,6 +75,9 @@ func TestTreatmentFromLoadToReview(t *testing.T) {
 	if len(got) != 1 || got[0].Kind != "overruled" || got[0].Confirmed || got[0].By == nil || got[0].By.ID != got[0].In.ID || got[0].By.Bench != 3 {
 		t.Fatalf("one event, in the words of the judgment that did it: %+v", got)
 	}
+	if f, err := l.fallen(ctx, []hit{{id: "p", judgment: got[0].Cited.String()}}); err != nil || len(f) != 0 {
+		t.Errorf("a finding nobody reviewed moved a judgment: %v %v", f, err)
+	}
 	queue, _, err := l.Queue(ctx, "open", 10)
 	if err != nil || len(queue) != 2 {
 		t.Fatalf("both sentences wait for review: %d %v", len(queue), err)
@@ -115,6 +118,9 @@ func TestTreatmentFromLoadToReview(t *testing.T) {
 	}
 	if err := l.Decide(ctx, got[0].ID, "confirmed", "", "A Lawyer"); err != nil {
 		t.Fatal(err)
+	}
+	if f, err := l.fallen(ctx, []hit{{id: "p", judgment: got[0].Cited.String()}, {id: "q", judgment: got[0].In.ID.String()}}); err != nil || len(f) != 1 || f[got[0].Cited.String()] != 0.8 {
+		t.Errorf("only the judgment that was overruled falls in search: %v %v", f, err)
 	}
 	check() // running it again must keep the lawyer's decision
 	if got := look().Later; len(got) != 1 || !got[0].Confirmed {

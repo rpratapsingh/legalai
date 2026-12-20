@@ -165,20 +165,35 @@ func TestLoadSearchAndReload(t *testing.T) {
 }
 
 func TestMerge(t *testing.T) {
-	a, b := []hit{{"x", 2, 0}, {"both", 2, 0}}, []hit{{"y", 2, 0}, {"both", 2, 0}}
-	if got := merge(10, a, b); got[0] != "both" || len(got) != 3 {
+	one := func(id string, bench, year int) hit {
+		return hit{id: id, judgment: "of " + id, bench: bench, year: year}
+	}
+	a, b := []hit{one("x", 2, 2000), one("both", 2, 2000)}, []hit{one("y", 2, 2000), one("both", 2, 2000)}
+	if got := merge(10, nil, a, b); got[0] != "both" || len(got) != 3 {
 		t.Errorf("a passage found both ways should lead: %v", got)
 	}
-	if got := merge(1, []hit{{"two", 2, 0}, {"five", 5, 0}}); got[0] != "five" {
+	if got := merge(1, nil, []hit{one("a two", 2, 2000)}, []hit{one("five", 5, 2000)}); got[0] != "five" {
 		t.Errorf("a larger bench should win a close call: %v", got)
+	}
+	if got := merge(1, nil, []hit{one("a old", 2, 1951)}, []hit{one("new", 2, 2024)}); got[0] != "new" {
+		t.Errorf("a later judgment should win a close call: %v", got)
 	}
 	far := make([]hit, 20)
 	for i := range far {
-		far[i] = hit{fmt.Sprint("r", i), 2, 0}
+		far[i] = one(fmt.Sprint("r", i), 2, 1951)
 	}
-	far[19].bench = 9
-	if got := merge(1, far); got[0] != "r0" {
-		t.Errorf("a large bench lifted an unrelated case: %v", got)
+	far[19].bench, far[19].year = 9, 2025
+	if got := merge(1, nil, far); got[0] != "r0" {
+		t.Errorf("a large and late bench lifted an unrelated case: %v", got)
+	}
+	// One long judgment must not fill the whole result.
+	same := []hit{{id: "p1", judgment: "long"}, {id: "p2", judgment: "long"}, {id: "p3", judgment: "long"}, {id: "other", judgment: "other"}}
+	if got := fmt.Sprint(merge(3, nil, same)); got != "[p1 p2 other]" {
+		t.Errorf("got %s", got)
+	}
+	// A judgment that has fallen comes lower, and is still there.
+	if got := fmt.Sprint(merge(3, map[string]float64{"of x": 0.8}, []hit{one("x", 2, 2000), one("y", 2, 2000), one("z", 2, 2000)})); got != "[y z x]" {
+		t.Errorf("got %s", got)
 	}
 }
 
