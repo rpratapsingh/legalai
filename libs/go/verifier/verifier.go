@@ -31,6 +31,7 @@ const (
 	NotSupported   Reason = "source does not support the claim"
 	OffTopic       Reason = "does not answer the question"
 	CouldNotVerify Reason = "could not be verified"
+	OnlyAbsence    Reason = "says only that the sources are silent"
 )
 
 // Verdict is a separate model call's view of one claim. Both must hold: a true
@@ -41,7 +42,10 @@ type Verdict struct{ Supported, Relevant bool }
 type Support func(ctx context.Context, claim string, sources map[string]string) (Verdict, error)
 
 var (
-	quoted   = regexp.MustCompile(`["“”]([^"“”]{12,})["“”]`)
+	quoted = regexp.MustCompile(`["“”]([^"“”]{12,})["“”]`)
+	// Finding nothing in a few passages does not show that a file is silent. A
+	// sentence about "the agreement" is about the document and stays.
+	silent   = regexp.MustCompile(`(?i)\b(?:sources?|passages?|(?:provided|given|available) (?:documents?|files?|texts?|information|judgments?))\b[^.;]{0,30}\b(?:(?:do|does|did)(?:n't| not)|(?:is|are) silent|(?:contains?|has|have|provides?|gives?) no)\b|\bno (?:information|mention)\b[^.;]{0,60}\b(?:sources?|passages?|provided)\b`)
 	caseName = regexp.MustCompile(`\b[A-Z][\w.&']*(?:\s+(?:[A-Z][\w.&']*|of|and|the|&))*\s+(?:v|vs|versus)\.?\s+(?:the\s+)?[A-Z]`)
 )
 
@@ -61,6 +65,9 @@ func Check(ctx context.Context, p Paragraph, given map[string]string, support Su
 			return UnknownSource, nil
 		}
 		used[s] = text
+	}
+	if silent.MatchString(p.Text) {
+		return OnlyAbsence, nil
 	}
 	if len(citation.Find(p.Text)) > 0 || caseName.MatchString(p.Text) {
 		return WroteCitation, nil

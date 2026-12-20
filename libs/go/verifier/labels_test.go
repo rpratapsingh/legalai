@@ -13,10 +13,31 @@ func TestOurLabelsAreNeverShown(t *testing.T) {
 		"The S1 says so.":                           "The source says so.",
 		"Payment is due under S9 of the contract.":  "Payment is due under S9 of the contract.",
 		"Section 138 and BS1 stay, and so does s1.": "Section 138 and BS1 stay, and so does s1.",
+		"S1: 14 March 2024, the notice was sent.":   "14 March 2024, the notice was sent.",
+		"S2 - The loom stopped.":                    "The loom stopped.",
+		"S9: not ours.":                             "S9: not ours.",
 		"Nothing to change.":                        "Nothing to change.",
 	} {
 		if got := WithoutLabels(in, given); got != want {
 			t.Errorf("%q became %q, want %q", in, got, want)
 		}
+	}
+}
+
+func TestAWorkingNoteNamesNoCase(t *testing.T) {
+	given := map[string]string{"S1": ""}
+	for in, want := range map[string]string{
+		"The notice gives fifteen days (S1). I will check the law.":       "The notice gives fifteen days. I will check the law.",
+		"Alpha Mills v. State of Example settles it. I will read it now.": "I will read it now.",
+		"See 2022 INSC 1212. Next, the dates.":                            "Next, the dates.",
+		"Ram v. Shyam":                                                    "",
+		"Mr. Rao signed for Example Ltd. on page 2. Then I stop.":         "Mr. Rao signed for Example Ltd. on page 2. Then I stop.",
+	} {
+		if got := Note(in, given, 200); got != want {
+			t.Errorf("%q became %q, want %q", in, got, want)
+		}
+	}
+	if got := Note("one two three four", nil, 8); got != "one two…" {
+		t.Errorf("not shortened: %q", got)
 	}
 }

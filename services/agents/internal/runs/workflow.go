@@ -3,7 +3,6 @@
 package runs
 
 import (
-	"errors"
 	"time"
 
 	enums "go.temporal.io/api/enums/v1"
@@ -11,6 +10,7 @@ import (
 	"go.temporal.io/sdk/workflow"
 
 	"legalai.local/legalai/libs/go/temporalx"
+	"legalai.local/legalai/services/agents/internal/job"
 )
 
 const (
@@ -20,8 +20,8 @@ const (
 	Decide       = "decide" // the signal a lawyer's choice arrives on
 	Go, Stop     = "go", "stop"
 
-	noAccess = "NoAccess" // the person can no longer edit the project
-	refused  = "Refused"  // trying again cannot help
+	noAccess = job.NoAccess
+	refused  = "Refused" // trying again cannot help
 
 	waitForLawyer = 7 * 24 * time.Hour
 )
@@ -41,10 +41,7 @@ func steps(ctx workflow.Context, limit, beat time.Duration, tries int32) workflo
 		RetryPolicy: &temporal.RetryPolicy{InitialInterval: time.Second, MaximumInterval: time.Minute, MaximumAttempts: tries, NonRetryableErrorTypes: []string{noAccess, refused}}})
 }
 
-func is(err error, kind string) bool {
-	var app *temporal.ApplicationError
-	return errors.As(err, &app) && app.Type() == kind
-}
+var is = job.Is
 
 // RunRecipe plans, asks when the job is large, then reads each document in its
 // own part. Stopping keeps what was already found.

@@ -16,6 +16,8 @@ Legal AI for Indian law firms. Order of things: firm → client → project → 
 8. Code names a job (`claim_support`), never a model. Models live in `config/`.
 9. A background job asks core for the person's identity at every step. Never keep one, and never use a service account for project data.
 10. An error that reaches Temporal or a log says which step failed, never what the document says.
+11. An agent tool only reads, and never takes a project or a person from the model. Anything that changes something is proposed to a lawyer and saved by our code.
+12. Claude runs on the India route only. Never use a model name that starts with `global.`
 
 ## Where code goes
 - Go by default. Python only in `services/docproc` and for model work. TypeScript in `apps` and `libs/ts`.

@@ -28,7 +28,7 @@ test("recent matters are the newest, and the open one is never missing", () => {
 });
 
 test("each matter carries its client, and one that waits says so in words", async () => {
-  show("/", { "/api/core/v1/clients": { clients: [{ id: "c", name: "Example Client", projectCount: 2 }] }, "/api/core/v1/projects": { projects: [project(1), project(2, "Other Client")] }, "/api/agents/v1/waiting": { runs: [{ projectId: "02" }] } });
+  show("/", { "/api/core/v1/clients": { clients: [{ id: "c", name: "Example Client", projectCount: 2 }] }, "/api/core/v1/projects": { projects: [project(1), project(2, "Other Client")] }, "/api/agents/v1/waiting": { runs: [], tasks: [{ projectId: "02" }] } });
   const two = (await screen.findByText("Matter 2")).closest("a")!, one = screen.getByText("Matter 1").closest("a")!;
   expect(within(two).getByText("Other Client")).toBeTruthy();
   expect(await within(two).findByText("Waiting for you")).toBeTruthy();

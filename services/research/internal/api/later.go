@@ -2,65 +2,34 @@ package api
 
 import (
 	"context"
-	"log/slog"
-	"time"
+	"slices"
 
 	cpb "legalai.local/legalai/contracts/gen/go/corpusv1"
+	"legalai.local/legalai/libs/go/later"
 )
 
-// treatment asks the law library what happened later to these passages'
-// judgments. It is never stored with an answer: what is known changes, and an
-// old thread must show today's answer. Nil means the check could not be made.
-func (s *server) treatment(ctx context.Context, passages []string) *cpb.GetTreatmentResponse {
-	if len(passages) == 0 {
-		return nil
-	}
-	ctx, cancel := context.WithTimeout(ctx, 3*time.Second)
-	defer cancel()
-	r, err := s.law.GetTreatment(ctx, &cpb.GetTreatmentRequest{PassageIds: passages})
-	if err != nil {
-		if ctx.Err() == nil {
-			slog.ErrorContext(ctx, "later treatment could not be read")
-		}
-		return nil
-	}
-	if r.JudgmentsChecked == 0 {
-		return nil
-	}
-	return r
-}
-
-// addLater marks every judgment among the sources, in batches the library takes.
+// addLater marks every judgment among the sources.
 func (s *server) addLater(ctx context.Context, paragraphs []Paragraph) {
 	var ids []string
-	seen := map[string]bool{}
 	for _, p := range paragraphs {
 		for _, x := range p.Sources {
-			if x.Kind == "law" && !seen[x.PassageId] {
-				seen[x.PassageId] = true
+			if x.Kind == "law" && !slices.Contains(ids, x.PassageId) {
 				ids = append(ids, x.PassageId)
 			}
 		}
 	}
-	known := map[string]*cpb.Treatment{}
-	for from := 0; from < len(ids); from += 200 {
-		if r := s.treatment(ctx, ids[from:min(from+200, len(ids))]); r != nil {
-			for id, t := range r.ByPassage {
-				known[id] = t
-			}
-		}
-	}
+	marks := later.Marks(ctx, s.law, ids)
 	for i := range paragraphs {
 		for j := range paragraphs[i].Sources {
 			x := &paragraphs[i].Sources[j]
 			if x.Kind != "law" {
 				continue
 			}
-			t, ok := known[x.PassageId]
-			x.Later = &LaterSummary{Checked: ok}
-			if ok && len(t.Negative) > 0 {
-				kind, confirmed := LaterKind(t.Negative[0].Kind), t.Negative[0].Confirmed
-				x.Later.Kind, x.Later.Confirmed = &kind, &confirmed
+			m := marks[x.PassageId]
+			x.Later = &LaterSummary{Checked: m.Checked}
+			if m.Kind != "" {
+				kind := LaterKind(m.Kind)
+				x.Later.Kind, x.Later.Confirmed = &kind, &m.Confirmed
 			}
 		}
 	}

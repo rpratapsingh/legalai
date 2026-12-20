@@ -251,6 +251,8 @@ export interface components {
             /** Format: uuid */
             id: string;
             text: string;
+            /** Format: date-time */
+            askedAt: string;
             status: components["schemas"]["Status"];
             removed: number;
             keywordOnly: boolean;

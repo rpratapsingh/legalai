@@ -107,11 +107,7 @@ func (s *Service) Start(ctx context.Context, who authz.AccessScope, a Ask) (thre
 			thread = *a.Thread
 		} else {
 			thread = uuid.Must(uuid.NewV7())
-			title := []rune(a.Text)
-			if len(title) > 80 {
-				title = append(title[:79], '…')
-			}
-			if _, err := tx.Exec(ctx, `INSERT INTO research.threads (id,firm_id,project_id,title,created_by) VALUES ($1,$2,$3,$4,$5)`, thread, who.FirmID(), a.Project, string(title), who.UserID()); err != nil {
+			if _, err := tx.Exec(ctx, `INSERT INTO research.threads (id,firm_id,project_id,title,created_by) VALUES ($1,$2,$3,$4,$5)`, thread, who.FirmID(), a.Project, title(a.Text), who.UserID()); err != nil {
 				return err
 			}
 		}

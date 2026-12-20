@@ -1,0 +1,10 @@
+{
+  "answerable": 11,
+  "right_source": 7,
+  "wrong_source": 1,
+  "no_answer": 3,
+  "unanswerable": 2,
+  "answered_anyway": 0,
+  "unfinished": 0,
+  "steps": 20
+}

@@ -6,6 +6,7 @@ routes:
   research_answer: { model: fake }
   drafting:        { model: fake }
   agent_lead:      { model: fake, needs: [tools] }
+  bulk_review:     { model: fake, needs: [json] }
   claim_support:   { model: fake, needs: [json] }
   scope_check:     { model: fake, needs: [json] }
   query_rewrite:   { model: fake, needs: [json] }

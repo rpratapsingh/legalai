@@ -26,7 +26,7 @@ config roles --from-file=infra/local/postgres/01-roles.sql
 config s3 --from-file=infra/local/seaweedfs/s3.json
 sed -e 's#http://127.0.0.1:5556/dex#http://signin.deps:5556/dex#' -e 's#http://127.0.0.1:8080/#http://legalai-gateway.envoy-gateway-system/#' infra/local/dex/config.yaml > data/kind/dex.yaml
 config signin --from-file=config.yaml=data/kind/dex.yaml
-config flow --from-file=infra/local/person.py --from-file=infra/local/samples.py --from-file=infra/local/buckets.py $(for t in infra/local/test_*.py; do echo --from-file=$t; done)
+config flow --from-file=infra/local/person.py --from-file=infra/local/samples.py --from-file=infra/local/checks.py --from-file=infra/local/buckets.py $(for t in infra/local/test_*.py; do echo --from-file=$t; done)
 kubectl apply -f infra/kind/deps.yaml >/dev/null
 kubectl -n deps wait --for=condition=Available deployment --all --timeout=180s >/dev/null
 kubectl -n deps wait --for=condition=Ready pod/person --timeout=120s >/dev/null

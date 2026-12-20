@@ -13,10 +13,7 @@ import (
 
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
-	"github.com/jackc/pgx/v5/pgconn"
 	"go.temporal.io/sdk/temporal"
-	"google.golang.org/grpc/codes"
-	"google.golang.org/grpc/status"
 
 	corepb "legalai.local/legalai/contracts/gen/go/corev1"
 	mpb "legalai.local/legalai/contracts/gen/go/modelgwv1"
@@ -26,6 +23,7 @@ import (
 	"legalai.local/legalai/libs/go/tenantdb"
 	"legalai.local/legalai/recipes"
 	"legalai.local/legalai/services/agents/internal/dates"
+	"legalai.local/legalai/services/agents/internal/job"
 )
 
 var namespace = uuid.MustParse("6a2f7f0e-3b0c-4a57-9c0e-0d8f5f1f4e21")
@@ -47,42 +45,16 @@ type Activities struct {
 	Public   ed25519.PublicKey
 }
 
-// plain hides the details of an error from Temporal, which must not hold text
-// from a document.
-func plain(what string, err error) error {
-	if err == nil {
-		return nil
-	}
-	var app *temporal.ApplicationError
-	if errors.As(err, &app) {
-		return err
-	}
-	var pg *pgconn.PgError
-	if errors.Is(err, pgx.ErrNoRows) || status.Code(err) == codes.NotFound || errors.As(err, &pg) && pg.Code == "42501" {
-		return temporal.NewNonRetryableApplicationError("stopped", noAccess, nil)
-	}
-	if errors.Is(err, context.Canceled) || status.Code(err) == codes.Canceled {
-		return context.Canceled
-	}
-	return errors.New(what + " failed")
+var plain = job.Plain
+
+func (a *Activities) base() job.Base { return job.Base{DB: a.DB, Work: a.Work, Public: a.Public} }
+
+func (a *Activities) open(ctx context.Context, run string) (authz.AccessScope, uuid.UUID, error) {
+	return a.base().Open(ctx, run)
 }
 
-// open asks core again at every step, so losing access stops the work.
-func (a *Activities) open(ctx context.Context, run string) (who authz.AccessScope, project uuid.UUID, err error) {
-	job, err := a.Work.OpenWork(ctx, &corepb.OpenWorkRequest{WorkId: run})
-	if err != nil {
-		return who, project, plain("opening the task", err)
-	}
-	if who, err = authz.Verify(a.Public, job.Scope); err != nil {
-		return who, project, errors.New("the identity was not accepted")
-	}
-	project, err = uuid.Parse(job.ProjectId)
-	return who, project, err
-}
-
-// save runs one short transaction. No model is ever called inside it.
 func (a *Activities) save(ctx context.Context, who authz.AccessScope, what string, do func(pgx.Tx) error) error {
-	return plain(what, a.DB.Write(ctx, who, do))
+	return a.base().Save(ctx, who, what, do)
 }
 
 func (a *Activities) Plan(ctx context.Context, run string) (Plan, error) {

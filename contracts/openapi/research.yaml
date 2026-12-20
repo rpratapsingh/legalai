@@ -77,6 +77,6 @@ components:
     Ending: { type: object, required: [status, removed, keywordOnly], properties: { status: { $ref: "#/components/schemas/Status" }, removed: { type: integer, description: Paragraphs left out because their source did not hold up. }, keywordOnly: { type: boolean } } }
     Question:
       type: object
-      required: [id, text, status, removed, keywordOnly, paragraphs]
-      properties: { id: { type: string, format: uuid }, text: { type: string }, status: { $ref: "#/components/schemas/Status" }, removed: { type: integer }, keywordOnly: { type: boolean }, paragraphs: { type: array, items: { $ref: "#/components/schemas/Paragraph" } } }
+      required: [id, text, askedAt, status, removed, keywordOnly, paragraphs]
+      properties: { id: { type: string, format: uuid }, text: { type: string }, askedAt: { type: string, format: date-time }, status: { $ref: "#/components/schemas/Status" }, removed: { type: integer }, keywordOnly: { type: boolean }, paragraphs: { type: array, items: { $ref: "#/components/schemas/Paragraph" } } }
     Thread: { type: object, required: [id, projectId, title, questions], properties: { id: { type: string, format: uuid }, projectId: { type: string, format: uuid }, title: { type: string }, questions: { type: array, items: { $ref: "#/components/schemas/Question" } } } }
