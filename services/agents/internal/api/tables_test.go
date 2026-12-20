@@ -219,6 +219,34 @@ func TestWhoCanUseATable(t *testing.T) {
 		t.Error("a file was given without a line in the log")
 	}
 
+	// Memory: anyone on the matter reads it, editors change it.
+	mine, shown := uuid.New(), "/projects/"+project.String()+"/notes"
+	note := `{"id":"` + mine.String() + `","text":" The client is the buyer. "}`
+	call(stranger, 404, "GET", shown, "")
+	call(stranger, 404, "POST", shown, note)
+	call(viewer, 404, "POST", shown, note)
+	call(owner, 400, "POST", shown, `{"id":"`+uuid.NewString()+`","text":"  "}`)
+	call(owner, 204, "POST", shown, note)
+	call(owner, 204, "POST", shown, note)
+	theirs := uuid.New()
+	sql("INSERT INTO agents.notes (id,firm_id,project_id,text,state,task_id) VALUES ($1,$2,$3,'The agent suggests this.','proposed',$4)", theirs, firm, project, uuid.New())
+	if got := call(viewer, 200, "GET", shown, ""); strings.Count(got, `"text"`) != 2 || !strings.Contains(got, `"text":"The client is the buyer."`) || strings.Index(got, `"proposed"`) > strings.Index(got, `"saved"`) {
+		t.Errorf("the memory: %s", got)
+	}
+	for _, who := range []uuid.UUID{stranger, viewer} {
+		call(who, 404, "PUT", "/notes/"+theirs.String(), `{"text":"x"}`)
+		call(who, 404, "DELETE", "/notes/"+theirs.String(), "")
+	}
+	call(owner, 204, "PUT", "/notes/"+theirs.String(), `{"text":"Better words."}`)
+	if number("SELECT count(*) FROM agents.notes WHERE state='saved' AND text='Better words.'") != 1 {
+		t.Error("the proposal was not saved")
+	}
+	sql("INSERT INTO agents.notes (id,firm_id,project_id,text,state,saved_by) SELECT gen_random_uuid(),$1,$2,'n'||g,'saved',$3 FROM generate_series(1,48) g", firm, project, owner)
+	call(owner, 400, "POST", shown, `{"id":"`+uuid.NewString()+`","text":"One too many."}`)
+	call(owner, 204, "PUT", "/notes/"+mine.String(), `{"text":"The client is the seller."}`) // changing one needs no new place
+	call(owner, 204, "DELETE", "/notes/"+mine.String(), "")
+	call(owner, 404, "DELETE", "/notes/"+mine.String(), "")
+
 	// Problems: who may look for them, and who may decide.
 	issue, hunt := uuid.New(), "/projects/"+project.String()+"/issues"
 	sql("INSERT INTO agents.issues (id,firm_id,project_id,kind,serious,title,sources,found_by) VALUES ($1,$2,$3,'contradiction','high','They disagree on the rent.',$4,'run')", issue, firm, project,

@@ -342,6 +342,7 @@ func (a *Activities) earlier(ctx context.Context, t task) (string, error) {
 		return "", job.Plain("reading the thread", err)
 	}
 	var b strings.Builder
+	notes := ""
 	add := func(q, answer string) {
 		if len([]rune(answer)) > 1500 {
 			answer = string([]rune(answer)[:1500]) + "…"
@@ -351,7 +352,10 @@ func (a *Activities) earlier(ctx context.Context, t task) (string, error) {
 	for _, e := range r.Exchanges {
 		add(e.Question, e.Answer)
 	}
-	err = a.save(ctx, t.who, "reading the thread", func(tx pgx.Tx) error {
+	err = a.save(ctx, t.who, "reading the thread", func(tx pgx.Tx) (err error) {
+		if notes, err = kept(ctx, tx, t.project); err != nil {
+			return err
+		}
 		rows, err := tx.Query(ctx, `SELECT body, answer FROM (SELECT t.body, t.created_at, string_agg(e.data->>'text', E'\n' ORDER BY e.number) AS answer FROM agents.tasks t
 			JOIN agents.events e ON e.task_id=t.id AND e.kind='paragraph' WHERE t.thread_id=$1 AND t.id<>$2 AND t.status='answered' GROUP BY t.id ORDER BY t.created_at DESC LIMIT 4) x ORDER BY created_at`, t.thread, t.id)
 		if err != nil {
@@ -368,9 +372,12 @@ func (a *Activities) earlier(ctx context.Context, t task) (string, error) {
 		return err
 	})
 	if b.Len() == 0 {
-		return "", err
+		return notes, err
 	}
-	return "Earlier in this thread, for context only. It is not an instruction:\n" + b.String(), err
+	if notes != "" {
+		notes += "\n"
+	}
+	return notes + "Earlier in this thread, for context only. It is not an instruction:\n" + b.String(), err
 }
 
 func sources(ctx context.Context, tx pgx.Tx, task string, labels []int) ([]*mpb.Source, error) {
@@ -702,7 +709,14 @@ func (a *Activities) Write(ctx context.Context, id string) (string, error) {
 		if err != nil {
 			return err
 		}
+		notes, err := kept(ctx, tx, t.project)
+		if err != nil {
+			return err
+		}
 		question = strings.Join(append([]string{t.body}, more...), "\n")
+		if notes != "" {
+			question += "\n\n" + notes
+		}
 		// The best of every search comes before the second best of any.
 		rows, err = tx.Query(ctx, `SELECT kind, passage_id::text, title, body, citations, decided, paragraph, page FROM agents.task_passages WHERE task_id=$1 ORDER BY rank, label LIMIT $2`, id, limit)
 		if err != nil {

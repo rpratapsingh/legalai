@@ -404,9 +404,13 @@ func list(used []writer.Source) []map[string]any {
 // plan, what was noted, the last results, and the passages worth keeping.
 func (a *Activities) fresh(ctx context.Context, tx pgx.Tx, t *task, n int) (string, error) {
 	var b strings.Builder
-	b.WriteString("This work began earlier and goes on here.\nThe lawyer asked:\n" + t.body)
+	memory, err := kept(ctx, tx, t.project)
+	if err != nil {
+		return "", err
+	}
+	b.WriteString(memory + "This work began earlier and goes on here.\nThe lawyer asked:\n" + t.body)
 	var plan []byte
-	err := tx.QueryRow(ctx, `SELECT data->'plan' FROM agents.events WHERE task_id=$1 AND kind='plan' ORDER BY number DESC LIMIT 1`, t.id).Scan(&plan)
+	err = tx.QueryRow(ctx, `SELECT data->'plan' FROM agents.events WHERE task_id=$1 AND kind='plan' ORDER BY number DESC LIMIT 1`, t.id).Scan(&plan)
 	if err != nil && !errors.Is(err, pgx.ErrNoRows) {
 		return "", err
 	}
