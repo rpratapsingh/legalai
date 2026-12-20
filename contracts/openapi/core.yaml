@@ -25,6 +25,53 @@ paths:
       requestBody: { required: true, content: { application/json: { schema: { type: object, required: [role], properties: { role: { $ref: "#/components/schemas/Role" } } } } } }
       responses: { "204": { description: saved } }
     delete: { operationId: removeMember, responses: { "204": { description: removed } } }
+  /v1/projects/{projectId}/access:
+    parameters: [{ $ref: "#/components/parameters/ProjectId" }]
+    get: { operationId: getAccess, description: Who is on this matter. Everyone on it can see this., responses: { "200": { description: ok, content: { application/json: { schema: { $ref: "#/components/schemas/Access" } } } } } }
+  /v1/projects/{projectId}/groups/{groupId}:
+    parameters: [{ $ref: "#/components/parameters/ProjectId" }, { name: groupId, in: path, required: true, schema: { type: string, format: uuid } }]
+    put:
+      operationId: setGroupRole
+      requestBody: { required: true, content: { application/json: { schema: { type: object, required: [role], properties: { role: { $ref: "#/components/schemas/Role" } } } } } }
+      responses: { "204": { description: saved } }
+    delete: { operationId: removeGroupRole, responses: { "204": { description: removed } } }
+  /v1/people:
+    get: { operationId: listPeople, description: "Colleagues. Only an admin also sees those who were deactivated.", responses: { "200": { description: ok, content: { application/json: { schema: { $ref: "#/components/schemas/PeopleList" } } } } } }
+    post:
+      operationId: addPerson
+      description: For admins. 409 when the address cannot be added.
+      requestBody: { required: true, content: { application/json: { schema: { $ref: "#/components/schemas/NewPerson" } } } }
+      responses: { "204": { description: added } }
+  /v1/people/{userId}:
+    parameters: [{ name: userId, in: path, required: true, schema: { type: string, format: uuid } }]
+    put:
+      operationId: changePerson
+      description: "For admins. Deactivating signs the person out everywhere. 400 when it would leave the firm without an admin."
+      requestBody: { required: true, content: { application/json: { schema: { $ref: "#/components/schemas/PersonChange" } } } }
+      responses: { "204": { description: saved } }
+  /v1/groups:
+    get: { operationId: listGroups, responses: { "200": { description: ok, content: { application/json: { schema: { $ref: "#/components/schemas/GroupList" } } } } } }
+  /v1/groups/{groupId}:
+    parameters: [{ name: groupId, in: path, required: true, schema: { type: string, format: uuid } }]
+    put:
+      operationId: saveGroup
+      description: For admins. Makes the group, or gives it another name. 409 when the name is taken.
+      requestBody: { required: true, content: { application/json: { schema: { type: object, required: [name], properties: { name: { type: string, minLength: 1, maxLength: 100 } } } } } }
+      responses: { "204": { description: saved } }
+    delete: { operationId: deleteGroup, description: For admins. Its people lose what they could open only through it., responses: { "204": { description: deleted } } }
+  /v1/groups/{groupId}/members/{userId}:
+    parameters: [{ name: groupId, in: path, required: true, schema: { type: string, format: uuid } }, { name: userId, in: path, required: true, schema: { type: string, format: uuid } }]
+    put: { operationId: addToGroup, responses: { "204": { description: saved } } }
+    delete: { operationId: removeFromGroup, responses: { "204": { description: removed } } }
+  /v1/matters-without-owner:
+    get: { operationId: listOrphans, description: For admins. Matters that nobody can manage any more. Names only., responses: { "200": { description: ok, content: { application/json: { schema: { $ref: "#/components/schemas/OrphanList" } } } } } }
+  /v1/matters-without-owner/{projectId}:
+    parameters: [{ $ref: "#/components/parameters/ProjectId" }]
+    post:
+      operationId: giveOwner
+      description: For admins, who cannot choose themselves.
+      requestBody: { required: true, content: { application/json: { schema: { type: object, required: [userId], properties: { userId: { type: string, format: uuid } } } } } }
+      responses: { "204": { description: saved } }
   /v1/projects/{projectId}/documents:
     parameters: [{ $ref: "#/components/parameters/ProjectId" }]
     get: { operationId: listDocuments, responses: { "200": { description: ok, content: { application/json: { schema: { $ref: "#/components/schemas/DocumentList" } } } } } }
@@ -125,3 +172,14 @@ components:
     DocumentHits: { type: object, required: [hits, keywordOnly], properties: { hits: { type: array, items: { $ref: "#/components/schemas/DocumentHit" } }, keywordOnly: { type: boolean, description: Only exact words were searched this time. } } }
     DocumentList: { type: object, required: [documents], properties: { documents: { type: array, items: { $ref: "#/components/schemas/Document" } } } }
     ProjectList: { type: object, required: [projects], properties: { projects: { type: array, items: { $ref: "#/components/schemas/Project" } } } }
+    PersonInfo: { type: object, required: [id, name, email, isAdmin, active], properties: { id: { type: string, format: uuid }, name: { type: string }, email: { type: string }, isAdmin: { type: boolean }, active: { type: boolean } } }
+    PeopleList: { type: object, required: [people], properties: { people: { type: array, items: { $ref: "#/components/schemas/PersonInfo" } } } }
+    NewPerson: { type: object, required: [id, email, name, isAdmin], properties: { id: { type: string, format: uuid }, email: { type: string, maxLength: 254 }, name: { type: string, maxLength: 100 }, isAdmin: { type: boolean } } }
+    PersonChange: { type: object, required: [name, isAdmin, active], properties: { name: { type: string, maxLength: 100 }, isAdmin: { type: boolean }, active: { type: boolean } } }
+    Group: { type: object, required: [id, name, members], properties: { id: { type: string, format: uuid }, name: { type: string }, members: { type: array, items: { type: string, format: uuid } } } }
+    GroupList: { type: object, required: [groups], properties: { groups: { type: array, items: { $ref: "#/components/schemas/Group" } } } }
+    AccessPerson: { type: object, required: [id, name, email, role], properties: { id: { type: string, format: uuid }, name: { type: string }, email: { type: string }, role: { $ref: "#/components/schemas/Role" } } }
+    AccessGroup: { type: object, required: [id, name, role, members], properties: { id: { type: string, format: uuid }, name: { type: string }, role: { $ref: "#/components/schemas/Role" }, members: { type: integer } } }
+    Access: { type: object, required: [people, groups], properties: { people: { type: array, items: { $ref: "#/components/schemas/AccessPerson" } }, groups: { type: array, items: { $ref: "#/components/schemas/AccessGroup" } } } }
+    Orphan: { type: object, required: [id, name, clientName], properties: { id: { type: string, format: uuid }, name: { type: string }, clientName: { type: string } } }
+    OrphanList: { type: object, required: [matters], properties: { matters: { type: array, items: { $ref: "#/components/schemas/Orphan" } } } }

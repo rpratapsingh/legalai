@@ -1,0 +1,83 @@
+import type { Access, Group, PersonInfo, Project } from "@legalai/api-client";
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { cleanup, render, screen, waitFor, within } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
+import { afterEach, expect, test, vi } from "vitest";
+import { MatterPeople } from "./access";
+import { ControlCenter } from "./control";
+
+afterEach(() => { cleanup(); vi.unstubAllGlobals(); });
+const boss: PersonInfo = { id: "b", name: "Boss", email: "boss@f.test", isAdmin: true, active: true };
+const omar: PersonInfo = { id: "o", name: "", email: "omar@f.test", isAdmin: false, active: true };
+const tax: Group = { id: "g", name: "Tax", members: ["o"] };
+function serve(answers: Record<string, unknown>, status = 204) {
+  const sent: string[] = [];
+  vi.stubGlobal("fetch", vi.fn(async (r: Request) => {
+    const path = new URL(r.url).pathname.split("/v1")[1]!;
+    if (r.method !== "GET") { sent.push(`${r.method} ${path} ${await r.text()}`.trim()); return new Response(status === 204 ? null : "{}", { status }); }
+    return new Response(JSON.stringify(answers[path] ?? {}), { headers: { "Content-Type": "application/json" } });
+  }));
+  return sent;
+}
+const show = (what: React.ReactNode) => render(<QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>{what}</QueryClientProvider>);
+const firm = (isAdmin = true) => ({ "/me": { id: "b", email: "boss@f.test", isAdmin, isReviewer: false, firm: "Sample Firm" }, "/people": { people: [boss, omar] }, "/groups": { groups: [tax] }, "/matters-without-owner": { matters: [{ id: "m", name: "Mill dispute", clientName: "Example" }] } });
+
+test("only an admin gets the control center", async () => {
+  serve(firm(false));
+  show(<ControlCenter />);
+  expect((await screen.findByRole("alert")).textContent).toMatch(/isn't here/);
+  expect(screen.queryByText("Control center")).toBeNull();
+});
+
+test("deactivating someone says what happens and asks first", async () => {
+  const sent = serve(firm());
+  show(<ControlCenter />);
+  const line = within((await screen.findByText("omar@f.test")).closest("li")!);
+  await userEvent.click(line.getByRole("button", { name: "Deactivate" }));
+  expect(sent).toEqual([]);
+  const ask = within(line.getByRole("alertdialog"));
+  expect(ask.getByText(/signed out everywhere at once/)).toBeTruthy();
+  await userEvent.click(ask.getByRole("button", { name: "Deactivate" }));
+  await waitFor(() => expect(sent).toEqual(['PUT /people/o {"name":"","isAdmin":false,"active":false}']));
+});
+
+test("the last admin cannot go, and the reason is given", async () => {
+  serve(firm(), 400);
+  show(<ControlCenter />);
+  const line = within((await screen.findByText("Boss")).closest("li")!);
+  await userEvent.click(line.getByRole("button", { name: "Remove as admin" }));
+  expect((await line.findByRole("alert")).textContent).toMatch(/at least one admin/);
+});
+
+test("a matter without an owner gets one, and never the admin", async () => {
+  const sent = serve(firm());
+  show(<ControlCenter />);
+  await userEvent.click(await screen.findByRole("button", { name: /Matters without an owner/ }));
+  const choose = await screen.findByLabelText("New owner of Mill dispute");
+  await waitFor(() => expect(within(choose).getAllByRole("option").map((o) => o.textContent)).toEqual(["Choose an owner…", "omar@f.test"]));
+  await userEvent.selectOptions(choose, "o");
+  await waitFor(() => expect(sent).toEqual(['POST /matters-without-owner/m {"userId":"o"}']));
+});
+
+const matter = (role: Project["role"]): Project => ({ id: "p", clientId: "c", clientName: "C", name: "P", kind: "contract", status: "active", role, opposingParty: "", court: "", caseNumber: "" });
+const access: Access = { people: [{ id: "b", name: "Boss", email: "boss@f.test", role: "owner" }], groups: [] };
+
+test("an owner puts a group on a matter", async () => {
+  const sent = serve({ ...firm(), "/projects/p/access": access });
+  show(<MatterPeople project={matter("owner")} />);
+  const pick = await screen.findByLabelText(/Add a colleague or a group/);
+  await waitFor(() => expect(within(pick).getByText("Tax, 1 person")).toBeTruthy());
+  await userEvent.selectOptions(pick, "group:g");
+  await userEvent.selectOptions(screen.getByLabelText("Role"), "viewer");
+  await userEvent.click(screen.getByRole("button", { name: "Add" }));
+  await waitFor(() => expect(sent).toEqual(['PUT /projects/p/groups/g {"role":"viewer"}']));
+});
+
+test("others on the matter see who is there and change nothing", async () => {
+  serve({ ...firm(), "/projects/p/access": access });
+  show(<MatterPeople project={matter("editor")} />);
+  expect(await screen.findByText("Boss")).toBeTruthy();
+  expect(screen.getByText("Owner")).toBeTruthy();
+  expect(screen.queryByRole("button")).toBeNull();
+  expect(screen.queryByRole("combobox")).toBeNull();
+});

@@ -1,0 +1,141 @@
+package api
+
+import (
+	"context"
+	"net/mail"
+	"strings"
+
+	"github.com/google/uuid"
+	"github.com/jackc/pgx/v5"
+)
+
+// The database functions decide who may do each of these. Someone who may not is
+// told "not found", like for a matter they cannot see.
+
+func (s *server) change(ctx context.Context, query string, args ...any) error {
+	return s.db.Write(ctx, who(ctx), func(tx pgx.Tx) error { _, err := tx.Exec(ctx, query, args...); return err })
+}
+
+func (s *server) ListPeople(ctx context.Context, _ ListPeopleRequestObject) (ListPeopleResponseObject, error) {
+	var out []PersonInfo
+	err := s.db.Write(ctx, who(ctx), func(tx pgx.Tx) error {
+		rows, err := tx.Query(ctx, `SELECT u.id, u.name, u.email, u.is_admin, u.active FROM core.users u WHERE NOT u.is_reviewer
+			AND (u.active OR EXISTS (SELECT 1 FROM core.users m WHERE m.id=core.me() AND m.is_admin)) ORDER BY u.active DESC, lower(coalesce(nullif(u.name,''), u.email)), u.id`)
+		if err != nil {
+			return err
+		}
+		out, err = pgx.CollectRows(rows, func(row pgx.CollectableRow) (p PersonInfo, err error) {
+			return p, row.Scan(&p.Id, &p.Name, &p.Email, &p.IsAdmin, &p.Active)
+		})
+		return err
+	})
+	return ListPeople200JSONResponse{People: out}, err
+}
+
+func (s *server) AddPerson(ctx context.Context, r AddPersonRequestObject) (AddPersonResponseObject, error) {
+	if err := s.change(ctx, `SELECT core.must_be_admin()`); err != nil { // before saying what is wrong with the form
+		return nil, err
+	}
+	name, err := clean(&r.Body.Name, 100, false)
+	address := strings.ToLower(strings.TrimSpace(r.Body.Email))
+	parsed, bad := mail.ParseAddress(address)
+	if err != nil || bad != nil || parsed.Address != address || len(address) > 254 || r.Body.Id == uuid.Nil {
+		return nil, errInvalid
+	}
+	return AddPerson204Response{}, s.change(ctx, `SELECT core.add_person($1,$2,$3,$4)`, r.Body.Id, address, name, r.Body.IsAdmin)
+}
+
+func (s *server) ChangePerson(ctx context.Context, r ChangePersonRequestObject) (ChangePersonResponseObject, error) {
+	name, err := clean(&r.Body.Name, 100, false)
+	if err != nil {
+		return nil, err
+	}
+	return ChangePerson204Response{}, s.change(ctx, `SELECT core.change_person($1,$2,$3,$4)`, r.UserId, name, r.Body.IsAdmin, r.Body.Active)
+}
+
+func (s *server) ListGroups(ctx context.Context, _ ListGroupsRequestObject) (ListGroupsResponseObject, error) {
+	var out []Group
+	err := s.db.Write(ctx, who(ctx), func(tx pgx.Tx) error {
+		rows, err := tx.Query(ctx, `SELECT g.id, g.name, ARRAY(SELECT m.user_id FROM core.group_members m WHERE m.group_id=g.id ORDER BY m.user_id) FROM core.groups g ORDER BY lower(g.name)`)
+		if err != nil {
+			return err
+		}
+		out, err = pgx.CollectRows(rows, func(row pgx.CollectableRow) (g Group, err error) { return g, row.Scan(&g.Id, &g.Name, &g.Members) })
+		return err
+	})
+	return ListGroups200JSONResponse{Groups: out}, err
+}
+
+func (s *server) SaveGroup(ctx context.Context, r SaveGroupRequestObject) (SaveGroupResponseObject, error) {
+	name, err := clean(&r.Body.Name, 100, true)
+	if err != nil {
+		return nil, err
+	}
+	return SaveGroup204Response{}, s.change(ctx, `SELECT core.save_group($1,$2)`, r.GroupId, name)
+}
+
+func (s *server) DeleteGroup(ctx context.Context, r DeleteGroupRequestObject) (DeleteGroupResponseObject, error) {
+	return DeleteGroup204Response{}, s.change(ctx, `SELECT core.delete_group($1)`, r.GroupId)
+}
+
+func (s *server) AddToGroup(ctx context.Context, r AddToGroupRequestObject) (AddToGroupResponseObject, error) {
+	return AddToGroup204Response{}, s.change(ctx, `SELECT core.set_group_member($1,$2,true)`, r.GroupId, r.UserId)
+}
+
+func (s *server) RemoveFromGroup(ctx context.Context, r RemoveFromGroupRequestObject) (RemoveFromGroupResponseObject, error) {
+	return RemoveFromGroup204Response{}, s.change(ctx, `SELECT core.set_group_member($1,$2,false)`, r.GroupId, r.UserId)
+}
+
+func (s *server) GetAccess(ctx context.Context, r GetAccessRequestObject) (GetAccessResponseObject, error) {
+	out := Access{}
+	err := s.db.Write(ctx, who(ctx), func(tx pgx.Tx) error {
+		var one int
+		if err := tx.QueryRow(ctx, `SELECT 1 FROM core.projects WHERE id=$1`, r.ProjectId).Scan(&one); err != nil {
+			return err
+		}
+		rows, err := tx.Query(ctx, `SELECT u.id, u.name, u.email, m.role FROM core.project_members m JOIN core.users u ON u.firm_id=m.firm_id AND u.id=m.user_id
+			WHERE m.project_id=$1 AND u.active ORDER BY array_position(ARRAY['owner','editor','viewer'], m.role), lower(coalesce(nullif(u.name,''), u.email))`, r.ProjectId)
+		if err != nil {
+			return err
+		}
+		if out.People, err = pgx.CollectRows(rows, func(row pgx.CollectableRow) (p AccessPerson, err error) {
+			return p, row.Scan(&p.Id, &p.Name, &p.Email, &p.Role)
+		}); err != nil {
+			return err
+		}
+		if rows, err = tx.Query(ctx, `SELECT g.id, g.name, p.role, (SELECT count(*) FROM core.group_members m WHERE m.group_id=g.id) FROM core.project_groups p JOIN core.groups g ON g.firm_id=p.firm_id AND g.id=p.group_id
+			WHERE p.project_id=$1 ORDER BY lower(g.name)`, r.ProjectId); err != nil {
+			return err
+		}
+		out.Groups, err = pgx.CollectRows(rows, func(row pgx.CollectableRow) (g AccessGroup, err error) {
+			return g, row.Scan(&g.Id, &g.Name, &g.Role, &g.Members)
+		})
+		return err
+	})
+	return GetAccess200JSONResponse(out), err
+}
+
+func (s *server) SetGroupRole(ctx context.Context, r SetGroupRoleRequestObject) (SetGroupRoleResponseObject, error) {
+	return SetGroupRole204Response{}, s.change(ctx, `SELECT core.set_group_role($1,$2,$3)`, r.ProjectId, r.GroupId, string(r.Body.Role))
+}
+
+func (s *server) RemoveGroupRole(ctx context.Context, r RemoveGroupRoleRequestObject) (RemoveGroupRoleResponseObject, error) {
+	return RemoveGroupRole204Response{}, s.change(ctx, `SELECT core.set_group_role($1,$2,NULL)`, r.ProjectId, r.GroupId)
+}
+
+func (s *server) ListOrphans(ctx context.Context, _ ListOrphansRequestObject) (ListOrphansResponseObject, error) {
+	var out []Orphan
+	err := s.db.Write(ctx, who(ctx), func(tx pgx.Tx) error {
+		rows, err := tx.Query(ctx, `SELECT project, name, client FROM core.matters_without_owner()`)
+		if err != nil {
+			return err
+		}
+		out, err = pgx.CollectRows(rows, func(row pgx.CollectableRow) (o Orphan, err error) { return o, row.Scan(&o.Id, &o.Name, &o.ClientName) })
+		return err
+	})
+	return ListOrphans200JSONResponse{Matters: out}, err
+}
+
+func (s *server) GiveOwner(ctx context.Context, r GiveOwnerRequestObject) (GiveOwnerResponseObject, error) {
+	return GiveOwner204Response{}, s.change(ctx, `SELECT core.give_owner($1,$2)`, r.ProjectId, r.Body.UserId)
+}
