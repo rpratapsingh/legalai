@@ -3,6 +3,7 @@ package api
 import (
 	"context"
 	"crypto/ed25519"
+	"errors"
 	"fmt"
 	"io"
 	"net/http"
@@ -13,6 +14,7 @@ import (
 
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
+	"github.com/xuri/excelize/v2"
 	"google.golang.org/grpc"
 
 	corepb "legalai.local/legalai/contracts/gen/go/corev1"
@@ -27,6 +29,21 @@ import (
 type shelf struct {
 	core
 	files []*corepb.ReadyDocument
+	log   *exports
+}
+
+// exports stands in for the activity log.
+type exports struct {
+	lines []string
+	down  bool
+}
+
+func (s shelf) RecordExport(_ context.Context, in *corepb.RecordExportRequest, _ ...grpc.CallOption) (*corepb.RecordExportResponse, error) {
+	if s.log.down {
+		return nil, errors.New("down")
+	}
+	s.log.lines = append(s.log.lines, in.What+" "+in.Format)
+	return &corepb.RecordExportResponse{}, nil
 }
 
 func (s shelf) ListReadyDocuments(context.Context, *corepb.ListReadyDocumentsRequest, ...grpc.CallOption) (*corepb.ListReadyDocumentsResponse, error) {
@@ -72,8 +89,8 @@ func TestWhoCanUseATable(t *testing.T) {
 	}
 	files := []*corepb.ReadyDocument{{Id: uuid.NewString(), Name: "lease.pdf", Pages: 4}, {Id: uuid.NewString(), Name: "scan.pdf", Pages: 3, UnreadPages: []int32{2, 3}}, {Id: uuid.NewString(), Name: "late.pdf", Pages: 1}}
 	pub, key, _ := ed25519.GenerateKey(nil)
-	jobs := &log{}
-	srv := httptest.NewServer(New(Needs{DB: db, Core: shelf{files: files}, Threads: threads{}, Law: law{}, Jobs: jobs, Table: recipe, Key: pub}))
+	jobs, written := &log{}, &exports{}
+	srv := httptest.NewServer(New(Needs{DB: db, Core: shelf{files: files, log: written}, Threads: threads{}, Law: law{}, Jobs: jobs, Table: recipe, Key: pub}))
 	t.Cleanup(srv.Close)
 	call := func(who uuid.UUID, want int, method, path, body string) string {
 		t.Helper()
@@ -164,6 +181,51 @@ func TestWhoCanUseATable(t *testing.T) {
 	review(owner, 204, cell, `{"action":"reopened"}`)
 	if got := call(owner, 200, "GET", "/cells/"+cell.String(), ""); strings.Contains(got, `"edited":`) || !strings.Contains(got, `"confirmed":false`) || strings.Count(got, `"mine":true`) != 3 {
 		t.Errorf("taken back, with every step kept: %s", got)
+	}
+
+	// Anyone on the matter can take the table out, and it is written down first.
+	review(owner, 204, cell, `{"action":"corrected","text":"=1+1"}`)
+	raw := call(viewer, 200, "GET", one+"/export?as=excel", "")
+	book, err := excelize.OpenReader(strings.NewReader(raw))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if rows, _ := book.GetRows("Table"); len(rows) != 7 || rows[4][1] != "Rent" || rows[5][1] != "=1+1" || rows[5][2] != "Not read" || !strings.Contains(rows[2][0], "1 of 4 answers were reviewed") {
+		t.Errorf("the sheet holds %q", rows)
+	}
+	if rows, _ := book.GetRows("Sources"); len(rows) != 5 || rows[1][4] != "Corrected by a lawyer" || !strings.Contains(rows[1][6], "“pay Rs. 25,000/-” (page 3)") {
+		t.Errorf("the sources are %q", rows)
+	}
+	if f, _ := book.GetCellFormula("Table", "B6"); f != "" {
+		t.Errorf("a lawyer's words became a formula: %s", f)
+	}
+	if doc := call(viewer, 200, "GET", one+"/export?as=word", ""); !strings.HasPrefix(doc, "PK") {
+		t.Error("that is no Word file")
+	}
+	// An end date is ours, not the document's, and the file says so.
+	limit := uuid.New()
+	sql(`INSERT INTO agents.limits (id,firm_id,project_id,document_id,document_name,passage_id,page,position,written,sentence,amount,unit,backwards,start_day,start_written,ends)
+		VALUES ($1,$2,$3,$1,'notice.pdf',$1,1,0,'within fifteen days','Pay within fifteen days of 14 March 2024.',15,'day',false,'2024-03-14','14 March 2024','2024-03-29')`, limit, firm, project)
+	sql("INSERT INTO agents.findings (id,firm_id,project_id,limit_id,kind) VALUES ($1,$2,$3,$4,'time_limit')", uuid.New(), firm, project, limit)
+	if book, err := excelize.OpenReader(strings.NewReader(call(viewer, 200, "GET", "/projects/"+project.String()+"/dates/export?as=excel", ""))); err != nil {
+		t.Error(err)
+	} else if rows, _ := book.GetRows("Time limits"); len(rows) != 2 || rows[0][3] != "Ends (worked out by us)" || rows[1][3] != "29 Mar 2024" || rows[1][5] != "notice.pdf" {
+		t.Errorf("the time limits are %q", rows)
+	}
+	call(viewer, 200, "GET", "/projects/"+project.String()+"/findings/export?as=word", "")
+	if got := strings.Join(written.lines, ", "); got != "table excel, table word, chronology excel, findings word" {
+		t.Errorf("the activity log says %s", got)
+	}
+	call(stranger, 404, "GET", one+"/export?as=excel", "")
+	call(stranger, 404, "GET", "/projects/"+project.String()+"/dates/export?as=excel", "")
+	call(stranger, 404, "GET", "/projects/"+project.String()+"/findings/export?as=excel", "")
+	call(viewer, 400, "GET", one+"/export?as=pdf", "")
+	if len(written.lines) != 4 {
+		t.Errorf("a file that was refused was logged: %v", written.lines)
+	}
+	written.down = true
+	if got := call(viewer, 500, "GET", one+"/export?as=excel", ""); strings.Contains(got, "PK") {
+		t.Error("a file was given without a line in the log")
 	}
 
 	// A new column or file reads only the new cells. Nothing new tries the failed ones.

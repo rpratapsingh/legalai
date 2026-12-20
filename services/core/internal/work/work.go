@@ -98,6 +98,28 @@ func (s *Server) ListReadyDocuments(ctx context.Context, in *pb.ListReadyDocumen
 	return out, nil
 }
 
+// RecordExport is for anyone who can see the matter, viewers too.
+func (s *Server) RecordExport(ctx context.Context, in *pb.RecordExportRequest) (*pb.RecordExportResponse, error) {
+	project, err := uuid.Parse(in.ProjectId)
+	known := (in.What == "table" || in.What == "chronology" || in.What == "findings") && (in.Format == "excel" || in.Format == "word")
+	if _, bad := uuid.Parse(in.ItemId); err != nil || !known || in.ItemId != "" && bad != nil {
+		return nil, status.Error(codes.InvalidArgument, "say which matter, what and in which format")
+	}
+	who := authz.From(ctx)
+	if err := s.DB.Write(ctx, who, func(tx pgx.Tx) error {
+		var one int
+		if err := tx.QueryRow(ctx, `SELECT 1 FROM core.project_access WHERE project_id=$1 AND user_id=core.me()`, project).Scan(&one); err != nil {
+			return err
+		}
+		_, err := tx.Exec(ctx, `INSERT INTO core.audit_events (firm_id,user_id,project_id,action,detail) VALUES ($1,$2,$3,'file.exported',jsonb_build_object('what',$4::text,'item',$5::text,'format',$6::text))`,
+			who.FirmID(), who.UserID(), project, in.What, in.ItemId, in.Format)
+		return err
+	}); err != nil {
+		return nil, hide(err)
+	}
+	return &pb.RecordExportResponse{}, nil
+}
+
 func (s *Server) open(ctx context.Context, work string) (uuid.UUID, authz.AccessScope, *pb.OpenWorkResponse, error) {
 	var who authz.AccessScope
 	id, err := uuid.Parse(work)

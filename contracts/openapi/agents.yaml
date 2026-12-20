@@ -125,8 +125,27 @@ paths:
       description: "Confirm a cell, correct it, or take that back. What the AI found is always kept."
       requestBody: { required: true, content: { application/json: { schema: { $ref: "#/components/schemas/CellReview" } } } }
       responses: { "204": { description: saved } }
+  /v1/tables/{tableId}/export:
+    parameters: [{ $ref: "#/components/parameters/TableId" }, { $ref: "#/components/parameters/As" }]
+    get:
+      operationId: exportTable
+      description: "A review table with its sources and what a lawyer decided. Written to the activity log first."
+      responses: { "200": { description: the file, headers: { Content-Disposition: { schema: { type: string } } }, content: { application/octet-stream: { schema: { type: string, format: binary } } } } }
+  /v1/projects/{projectId}/dates/export:
+    parameters: [{ $ref: "#/components/parameters/ProjectId" }, { $ref: "#/components/parameters/As" }]
+    get:
+      operationId: exportDates
+      description: "The chronology. Written to the activity log first."
+      responses: { "200": { description: the file, headers: { Content-Disposition: { schema: { type: string } } }, content: { application/octet-stream: { schema: { type: string, format: binary } } } } }
+  /v1/projects/{projectId}/findings/export:
+    parameters: [{ $ref: "#/components/parameters/ProjectId" }, { $ref: "#/components/parameters/As" }]
+    get:
+      operationId: exportFindings
+      description: "The findings. Written to the activity log first."
+      responses: { "200": { description: the file, headers: { Content-Disposition: { schema: { type: string } } }, content: { application/octet-stream: { schema: { type: string, format: binary } } } } }
 components:
   parameters:
+    As: { name: as, in: query, required: true, schema: { type: string, enum: [excel, word] } }
     TableId: { name: tableId, in: path, required: true, schema: { type: string, format: uuid } }
     PartId: { name: partId, in: path, required: true, schema: { type: string, format: uuid } }
     TaskId: { name: taskId, in: path, required: true, schema: { type: string, format: uuid } }

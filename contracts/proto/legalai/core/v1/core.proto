@@ -43,7 +43,16 @@ message EndWorkResponse {}
 service ProjectService {
   rpc StartWork(StartWorkRequest) returns (StartWorkResponse);
   rpc ListReadyDocuments(ListReadyDocumentsRequest) returns (ListReadyDocumentsResponse);
+  // Writes to the activity log that this person takes a file out of the matter. No file is given without it.
+  rpc RecordExport(RecordExportRequest) returns (RecordExportResponse);
 }
+message RecordExportRequest {
+  string project_id = 1;
+  string what = 2;    // table, chronology or findings
+  string item_id = 3; // the table; empty for the others
+  string format = 4;  // excel or word
+}
+message RecordExportResponse {}
 message StartWorkRequest { string work_id = 1; string project_id = 2; }
 message StartWorkResponse {}
 message ListReadyDocumentsRequest { string project_id = 1; }
