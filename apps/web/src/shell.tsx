@@ -1,0 +1,92 @@
+import { core, type Me, type Project, read } from "@legalai/api-client";
+import { useMutation, useQueryClient } from "@tanstack/react-query";
+import { Link, useParams } from "@tanstack/react-router";
+import { type ReactNode, useState } from "react";
+import { recent, useClients, useProjects, useThreads, useWaiting } from "./data";
+import { applyTheme, savedTheme, type Theme } from "./theme";
+import { Button, ChevronDown, ChevronRight, Dot, Eyebrow, LayoutGrid, Mark, Menu, Problem, SquarePen, Waiting } from "./ui";
+
+export const Page = ({ children }: { children: ReactNode }) => <main className="flex-1 overflow-y-auto px-5 py-7 md:px-9"><div className="mx-auto max-w-[960px]">{children}</div></main>;
+
+const row = "flex items-center gap-2.5 border-l-2 border-transparent py-1.5 pr-3 pl-3 text-[13px] text-ink no-underline hover:bg-side";
+const here = { className: "border-l-accent! bg-side font-medium" };
+
+/** The sidebar, and on a narrow screen the button that opens it. */
+export function Shell({ me, children }: { me: Me; children: ReactNode }) {
+  const [open, setOpen] = useState(false);
+  return (
+    <div className="flex h-screen max-md:flex-col">
+      <div className="flex items-center gap-2 border-b border-line px-3 py-2 md:hidden"><Button quiet aria-expanded={open} onClick={() => setOpen(!open)}><Menu size={15} aria-hidden /> Menu</Button><Mark /><span className="font-semibold">legalAI</span></div>
+      <div className={`${open ? "max-md:flex" : "max-md:hidden"} flex max-md:absolute max-md:inset-y-0 max-md:left-0 max-md:z-30 max-md:bg-page max-md:shadow-lg`} onClick={(e) => { if ((e.target as Element).closest("a")) setOpen(false); }} onKeyDown={(e) => { if (e.key === "Escape") setOpen(false); }}><Sidebar me={me} /></div>
+      {open && <div aria-hidden="true" className="fixed inset-0 z-20 bg-black/30 md:hidden" onClick={() => setOpen(false)} />}
+      <div className="flex min-h-0 min-w-0 flex-1 flex-col">{children}</div>
+    </div>
+  );
+}
+
+export function Sidebar({ me }: { me: Me }) {
+  const clients = useClients();
+  const projects = useProjects();
+  const waiting = useWaiting();
+  const { projectId } = useParams({ strict: false });
+  const total = clients.data?.length ?? 0;
+  return (
+    <nav aria-label="Main" className="flex w-[236px] shrink-0 flex-col border-r border-line">
+      <Link to="/" className="flex items-center gap-2.5 px-3.5 py-3.5 text-[15px] font-semibold text-ink no-underline"><Mark />legalAI</Link>
+      <div className="border-t border-line pt-2.5">
+        <Link to="/new" search={projectId ? { matter: projectId } : {}} className={row} activeProps={here} activeOptions={{ includeSearch: false }}><SquarePen size={15} aria-hidden className="text-soft" />New thread</Link>
+        <Link to="/" className={row} activeProps={here} activeOptions={{ exact: true }}><LayoutGrid size={15} aria-hidden className="text-soft" /><span className="flex-1">Workspaces</span>{total > 0 && <span className="text-xs text-soft">{total}<span className="sr-only"> clients</span></span>}</Link>
+      </div>
+      <div className="min-h-0 flex-1 overflow-y-auto pb-3">
+        <Eyebrow className="px-3.5 pt-5 pb-1.5">Recent matters</Eyebrow>
+        {projects.isPending && <div className="px-3.5"><Waiting>Loading…</Waiting></div>}
+        {projects.error && <div className="px-3"><Problem error={projects.error} retry={() => void projects.refetch()} /></div>}
+        {projects.data?.length === 0 && <p className="m-0 px-3.5 text-[13px] text-soft">None yet.</p>}
+        <ul className="m-0 list-none p-0">{recent(projects.data ?? [], projectId).map((p) => <Matter key={p.id} p={p} open={p.id === projectId} waits={waiting.data?.some((r) => r.projectId === p.id) ?? false} />)}</ul>
+      </div>
+      <Person me={me} />
+    </nav>
+  );
+}
+
+function Matter({ p, open, waits }: { p: Project; open: boolean; waits: boolean }) {
+  const { threadId } = useParams({ strict: false });
+  const Arrow = open ? ChevronDown : ChevronRight;
+  return (
+    <li>
+      {/* The bar marks one place only: the open thread, or the matter when none is open. */}
+      <Link to="/projects/$projectId" params={{ projectId: p.id }} className={`${row} ${open ? "font-medium" : ""} ${open && !threadId ? "border-l-accent! bg-side" : ""}`}>
+        <Arrow size={13} aria-hidden className="shrink-0 text-soft" /><span className="min-w-0 flex-1 truncate">{p.name}</span>
+        <span title={p.clientName} className="max-w-[76px] shrink-0 truncate rounded bg-side px-1.5 py-0.5 text-[11px] text-soft"><span className="sr-only">Client: </span>{p.clientName}</span>{waits && <Dot>Waiting for you</Dot>}
+      </Link>
+      {open && <Threads projectId={p.id} threadId={threadId} />}
+    </li>
+  );
+}
+
+function Threads({ projectId, threadId }: { projectId: string; threadId?: string }) {
+  const threads = useThreads(projectId);
+  if (!threads.data?.length) return null;
+  return <ul className="m-0 list-none p-0">{recent(threads.data, threadId, 8).map((t) => <li key={t.id}><Link to="/projects/$projectId/threads/$threadId" params={{ projectId, threadId: t.id }} title={t.title} className="block truncate border-l-2 border-transparent py-1 pr-3 pl-[34px] text-[13px] text-soft no-underline hover:bg-side" activeProps={{ className: "border-l-accent! bg-side font-medium text-ink!" }}>{t.title}</Link></li>)}</ul>;
+}
+
+function Person({ me }: { me: Me }) {
+  const queries = useQueryClient();
+  const [theme, setTheme] = useState<Theme>(savedTheme);
+  const out = useMutation({ mutationFn: () => read(core.POST("/v1/auth/logout" as never)), onSuccess: () => { queries.clear(); window.location.assign("/"); } });
+  const name = me.email.split("@")[0] ?? me.email;
+  const other: Theme = theme === "dark" ? "light" : "dark";
+  return (
+    <details className="group border-t border-line">
+      <summary aria-label={`Your account: ${me.email}`} className="flex cursor-pointer list-none items-center gap-2.5 px-3.5 py-3 hover:bg-side [&::-webkit-details-marker]:hidden">
+        <span aria-hidden="true" className="flex size-7 shrink-0 items-center justify-center rounded-full bg-side text-xs font-semibold uppercase">{name[0]}</span>
+        <span className="min-w-0 text-[13px] leading-tight"><span className="block truncate font-medium capitalize">{name}</span><span className="block truncate text-xs text-soft">{me.firm}</span></span>
+      </summary>
+      <div className="flex flex-col items-start gap-2 px-3.5 pb-3 text-[13px]">
+        <span className="max-w-full truncate text-soft">{me.email}</span>
+        <div className="flex flex-col items-start gap-2"><Button quiet onClick={() => { applyTheme(other); setTheme(other); }}>Use {other} colours</Button><Button quiet disabled={out.isPending} onClick={() => out.mutate()}>Sign out</Button></div>
+        {out.error && <Problem error={out.error} />}
+      </div>
+    </details>
+  );
+}

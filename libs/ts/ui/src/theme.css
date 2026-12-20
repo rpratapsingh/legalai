@@ -1,0 +1,23 @@
+/* The look of legalAI. Light unless the person chooses dark. The red accent only
+   ever means "you are here"; a state is always a word first and a colour second. */
+:root {
+  color-scheme: light;
+  --page: #fff; --side: #f3f3f3; --line: #e8e8e8; --ink: #161616; --soft: #636363; --act: #0b0b0b; --on-act: #fff;
+  --accent: #b0123a; --wait: #e3a526;
+  --ok: #1b6b3c; --ok-bg: #e7f5ec; --open: #1f5aa6; --open-bg: #e8f0fc; --warn: #7d5200; --warn-bg: #fdf2d6; --gap: #b42318; --gap-bg: #fdebea;
+}
+:root[data-theme="dark"] {
+  color-scheme: dark;
+  --page: #171717; --side: #242424; --line: #343434; --ink: #f2f2f2; --soft: #a8a8a8; --act: #f2f2f2; --on-act: #171717;
+  --accent: #ff7d9a; --wait: #e3a526;
+  --ok: #86dba0; --ok-bg: #1c3324; --open: #9cc2f5; --open-bg: #1d2c42; --warn: #f3c16f; --warn-bg: #3a2d16; --gap: #ff9d94; --gap-bg: #3f211f;
+}
+@theme inline {
+  --color-page: var(--page); --color-side: var(--side); --color-line: var(--line); --color-ink: var(--ink); --color-soft: var(--soft);
+  --color-act: var(--act); --color-on-act: var(--on-act); --color-accent: var(--accent); --color-wait: var(--wait);
+  --color-ok: var(--ok); --color-ok-bg: var(--ok-bg); --color-open: var(--open); --color-open-bg: var(--open-bg);
+  --color-warn: var(--warn); --color-warn-bg: var(--warn-bg); --color-gap: var(--gap); --color-gap-bg: var(--gap-bg);
+  --font-sans: "Helvetica Neue", Helvetica, Arial, "Noto Sans Devanagari", sans-serif;
+}
+body { margin: 0; background: var(--page); color: var(--ink); font: 14px/1.55 var(--font-sans); -webkit-font-smoothing: antialiased; }
+:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }

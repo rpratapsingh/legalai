@@ -1,0 +1,75 @@
+import type { Project } from "@legalai/api-client";
+import { useQuery } from "@tanstack/react-query";
+import { Link, Outlet, useNavigate, useParams } from "@tanstack/react-router";
+import { Dates, Findings } from "./chronology";
+import { canEdit, useThreads, useWaiting } from "./data";
+import { Documents } from "./documents";
+import { day, kinds } from "./format";
+import { Page } from "./shell";
+import { AskBox, projectQuery, ThreadView, useAsk } from "./thread";
+import { Dot, Label, Problem, SquarePen, Waiting } from "./ui";
+
+const useProjectId = () => useParams({ strict: false }).projectId ?? "";
+const about = (p: Project) => [kinds[p.kind], p.opposingParty && `against ${p.opposingParty}`, p.court, p.caseNumber].filter(Boolean).join(" · ");
+
+/** A matter's title and tabs. An open thread has a header of its own. */
+export function MatterLayout() {
+  const projectId = useProjectId();
+  const { threadId } = useParams({ strict: false });
+  const project = useQuery(projectQuery(projectId));
+  const waiting = useWaiting();
+  if (project.isPending) return <Page><Waiting>Opening the matter…</Waiting></Page>;
+  if (project.error) return <Page><Problem error={project.error} /></Page>;
+  if (threadId) return <Outlet />;
+  const p = project.data;
+  const waits = waiting.data?.some((r) => r.projectId === projectId) ?? false;
+  const tabs = [["/projects/$projectId", "Threads"], ["/projects/$projectId/findings", "Findings"], ["/projects/$projectId/documents", "Documents"], ["/projects/$projectId/dates", "Dates"]] as const;
+  return <>
+    <header className="px-5 pt-6 md:px-9"><div className="mx-auto max-w-[960px]">
+      <p className="m-0 text-[13px]"><Link to="/clients/$clientId" params={{ clientId: p.clientId }} className="text-soft no-underline hover:underline">{p.clientName}</Link></p>
+      <div className="flex items-start justify-between gap-4">
+        <div className="min-w-0"><h1 className="m-0 flex items-center gap-2 text-2xl font-semibold tracking-tight">{p.name}{p.status !== "active" && <Label>Closed</Label>}</h1><p className="m-0 mt-0.5 text-soft">{about(p)}</p></div>
+        {canEdit(p) && <Link to="/new" search={{ matter: p.id }} className="inline-flex shrink-0 items-center gap-1.5 rounded bg-act px-3 py-1.5 text-[13px] font-medium text-on-act no-underline hover:opacity-85"><SquarePen size={14} aria-hidden />New thread</Link>}
+      </div>
+      <nav aria-label="Matter" className="mt-4 flex gap-5 border-b border-line">{tabs.map(([to, name]) => <Link key={to} to={to} params={{ projectId }} activeOptions={{ exact: true }} className="-mb-px flex items-center gap-1.5 border-b-2 border-transparent pb-2 text-soft no-underline hover:text-ink" activeProps={{ className: "border-b-accent! font-medium text-ink!" }}>{name}{name === "Dates" && waits && <Dot>Waiting for you</Dot>}</Link>)}</nav>
+    </div></header>
+    <Outlet />
+  </>;
+}
+
+export function DocumentsTab() {
+  const project = useQuery(projectQuery(useProjectId()));
+  return <Page>{project.data && <Documents project={project.data} />}</Page>;
+}
+export function DatesTab() {
+  const project = useQuery(projectQuery(useProjectId()));
+  return project.data ? <Dates key={project.data.id} project={project.data} /> : null;
+}
+export function FindingsTab() {
+  const project = useQuery(projectQuery(useProjectId()));
+  return project.data ? <Findings key={project.data.id} project={project.data} /> : null;
+}
+
+export function ThreadsTab() {
+  const projectId = useProjectId();
+  const go = useNavigate();
+  const project = useQuery(projectQuery(projectId));
+  const threads = useThreads(projectId);
+  const ask = useAsk(projectId, undefined, (threadId) => void go({ to: "/projects/$projectId/threads/$threadId", params: { projectId, threadId } }));
+  const p = project.data;
+  return (
+    <Page>
+      {p && canEdit(p) && <div className="mb-7"><AskBox project={p} label={`Ask about ${p.name}`} busy={ask.isPending} error={ask.error} onAsk={(text, lookIn) => ask.mutateAsync({ text, lookIn })} /></div>}
+      {threads.isPending && <Waiting>Loading threads…</Waiting>}
+      {threads.error && <Problem error={threads.error} retry={() => void threads.refetch()} />}
+      {threads.data?.length === 0 && <p className="text-soft">Your questions and their answers will be kept here.</p>}
+      {!!threads.data?.length && <ul className="m-0 list-none border-b border-line p-0">{threads.data.map((t) => <li key={t.id}><Link to="/projects/$projectId/threads/$threadId" params={{ projectId, threadId: t.id }} className="flex justify-between gap-4 border-t border-line px-2 py-2.5 text-ink no-underline hover:bg-side"><span className="truncate">{t.title}</span><span className="shrink-0 text-[13px] text-soft">{day(t.createdAt)}</span></Link></li>)}</ul>}
+    </Page>
+  );
+}
+
+export function ThreadPage() {
+  const { threadId } = useParams({ strict: false });
+  const project = useQuery(projectQuery(useProjectId()));
+  return project.data && threadId ? <ThreadView key={threadId} project={project.data} threadId={threadId} /> : null;
+}

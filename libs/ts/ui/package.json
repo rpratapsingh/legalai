@@ -1,0 +1,10 @@
+{
+  "name": "@legalai/ui",
+  "private": true,
+  "type": "module",
+  "exports": { ".": "./src/index.tsx", "./theme.css": "./src/theme.css" },
+  "scripts": { "check": "tsc --noEmit" },
+  "dependencies": { "lucide-react": "^1.0.0" },
+  "peerDependencies": { "react": "^19.3.1" },
+  "devDependencies": { "@types/react": "^19.3.4", "react": "^19.3.1" }
+}
