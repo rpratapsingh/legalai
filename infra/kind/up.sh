@@ -26,6 +26,8 @@ config roles --from-file=infra/local/postgres/01-roles.sql
 config s3 --from-file=infra/local/seaweedfs/s3.json
 sed -e 's#http://127.0.0.1:5556/dex#http://signin.deps:5556/dex#' -e 's#http://127.0.0.1:8080/#http://legalai-gateway.envoy-gateway-system/#' infra/local/dex/config.yaml > data/kind/dex.yaml
 config signin --from-file=config.yaml=data/kind/dex.yaml
+sed -e 's#http://127.0.0.1:5557/dex#http://signin-north.deps:5556/dex#' -e 's#0.0.0.0:5557#0.0.0.0:5556#' -e 's#http://127.0.0.1:8080/#http://legalai-gateway.envoy-gateway-system/#' infra/local/dex/north.yaml > data/kind/dex-north.yaml
+config signin-north --from-file=config.yaml=data/kind/dex-north.yaml
 config flow --from-file=infra/local/person.py --from-file=infra/local/samples.py --from-file=infra/local/checks.py --from-file=infra/local/buckets.py $(for t in infra/local/test_*.py; do echo --from-file=$t; done)
 kubectl apply -f infra/kind/deps.yaml >/dev/null
 kubectl -n deps wait --for=condition=Available deployment --all --timeout=180s >/dev/null
@@ -35,6 +37,7 @@ kubectl -n deps wait --for=condition=Ready pod/person --timeout=120s >/dev/null
 if ! kubectl -n legalai get secret legalai >/dev/null 2>&1; then
   db() { echo "postgres://$1:local-only@postgres.deps:5432/legalai?sslmode=disable"; }
   args=(--from-literal=SCOPE_SIGNING_SEED="$(openssl rand -base64 32)" --from-literal=OIDC_CLIENT_SECRET=local-only
+        --from-literal=SIGNIN_PROVIDERS='[{"name":"north","issuer":"http://signin-north.deps:5556/dex","clientId":"legalai-north","clientSecret":"local-only"}]'
         --from-literal=S3_ACCESS_KEY=local --from-literal=S3_SECRET_KEY=local-only
         --from-literal=DB_MIGRATE_URL="$(db migrator)" --from-literal=DB_WRITE_URL="$(db app_core)" --from-literal=DB_READ_URL="$(db app_core)" --from-literal=CORPUS_DB_URL="$(db app_corpus)")
   for s in research agents search; do

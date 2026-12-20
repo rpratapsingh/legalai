@@ -26,7 +26,7 @@ var logKinds = map[LogKind][]string{
 	LogSignin:    {"session"},
 	LogUse:       {"matter", "question", "source", "files", "work"},
 	LogFiles:     {"document", "folder"},
-	LogAccess:    {"project", "client", "member", "group", "owner", "wall", "person", "usage"},
+	LogAccess:    {"project", "client", "member", "group", "owner", "wall", "person", "sync", "usage"},
 	LogDeletions: {"deletion", "hold"},
 	LogExports:   {"file", "log"},
 }
@@ -102,6 +102,7 @@ type logDetail struct {
 	Documents                []uuid.UUID
 	Entries, Days            int
 	Tokens                   int64
+	Added, Removed           int
 }
 
 func (s *server) page(ctx context.Context, f logFilter) (Log, error) {
@@ -179,6 +180,23 @@ func said(action, about string, d logDetail) string {
 		return "Signed in"
 	case "session.refused":
 		return "Tried to sign in after being deactivated"
+	case "session.wrong_login":
+		return "A sign-in through another login was refused"
+	case "sync.key_added":
+		return "Made a key for user sync"
+	case "sync.key_revoked":
+		return "Ended a key for user sync"
+	case "sync.person":
+		if !is(d.Active) {
+			return "User sync deactivated " + someone
+		}
+		return "User sync saved " + someone
+	case "sync.group":
+		return "User sync saved a group: " + group
+	case "sync.group_deleted":
+		return "User sync deleted a group"
+	case "sync.members":
+		return fmt.Sprintf("User sync changed a group, %d added and %d removed: %s", d.Added, d.Removed, group)
 	case "session.ended":
 		return "Signed out"
 	case "client.created":

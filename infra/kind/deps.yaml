@@ -95,6 +95,29 @@ spec:
           volumeMounts: [{ name: config, mountPath: /etc/dex }]
       volumes: [{ name: config, configMap: { name: signin } }]
 ---
+apiVersion: v1
+kind: Service
+metadata: { name: signin-north, namespace: deps }
+spec: { selector: { app: signin-north }, ports: [{ port: 5556 }] }
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata: { name: signin-north, namespace: deps }
+spec:
+  selector: { matchLabels: { app: signin-north } }
+  template:
+    metadata: { labels: { app: signin-north } }
+    spec:
+      enableServiceLinks: false   # else names like S3_PORT confuse the programs
+      containers:
+        - name: signin
+          image: dexidp/dex:v2.46.1-alpine
+          args: [dex, serve, /etc/dex/config.yaml]
+          readinessProbe: { tcpSocket: { port: 5556 }, periodSeconds: 2 }
+          resources: { limits: { memory: 128Mi } }
+          volumeMounts: [{ name: config, mountPath: /etc/dex }]
+      volumes: [{ name: config, configMap: { name: signin-north } }]
+---
 # A person's computer, outside the product's own network rules. It may kill
 # copies of services, to test recovery.
 apiVersion: v1

@@ -597,6 +597,59 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/sign-in": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** @description For admins. Which login the firm uses, which our staff set, and the keys for user sync. */
+        get: operations["getSignIn"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/sync-keys": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** @description For admins. The key is in this answer and never shown again. */
+        post: operations["addSyncKey"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/sync-keys/{keyId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                keyId: string;
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /** @description For admins. It stops working at once. */
+        delete: operations["revokeSyncKey"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/projects/{projectId}/documents": {
         parameters: {
             query?: never;
@@ -922,6 +975,8 @@ export interface components {
             projects: components["schemas"]["Project"][];
         };
         PersonInfo: {
+            /** @description The firm's directory keeps this person. */
+            synced: boolean;
             /** Format: uuid */
             id: string;
             name: string;
@@ -945,6 +1000,8 @@ export interface components {
             active: boolean;
         };
         Group: {
+            /** @description Only the firm's directory changes this group. */
+            synced: boolean;
             /** Format: uuid */
             id: string;
             name: string;
@@ -1165,6 +1222,28 @@ export interface components {
             jobs: components["schemas"]["UsageLine"][];
             people: components["schemas"]["UsageLine"][];
             matters: components["schemas"]["UsageLine"][];
+        };
+        FirmLogin: {
+            domain: string;
+            provider: string;
+        };
+        SyncKey: {
+            /** Format: uuid */
+            id: string;
+            createdBy: string;
+            /** Format: date-time */
+            createdAt: string;
+            /** Format: date-time */
+            lastUsed?: string;
+        };
+        NewSyncKey: {
+            /** Format: uuid */
+            id: string;
+            key: string;
+        };
+        SignIn: {
+            logins: components["schemas"]["FirmLogin"][];
+            keys: components["schemas"]["SyncKey"][];
         };
     };
     responses: never;
@@ -2201,6 +2280,66 @@ export interface operations {
         };
         responses: {
             /** @description saved */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    getSignIn: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description ok */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SignIn"];
+                };
+            };
+        };
+    };
+    addSyncKey: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description made */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["NewSyncKey"];
+                };
+            };
+        };
+    };
+    revokeSyncKey: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                keyId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description ended */
             204: {
                 headers: {
                     [name: string]: unknown;

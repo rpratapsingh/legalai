@@ -9,8 +9,9 @@ import { Review } from "./review";
 import { Page, Shell } from "./shell";
 import "./styles.css";
 import { ControlCenter } from "./control";
+import { SignInPage } from "./signin";
 import { applyTheme, savedTheme } from "./theme";
-import { Mark, Problem, Waiting } from "./ui";
+import { Problem, Waiting } from "./ui";
 import { FilePage, placeFrom } from "./viewer";
 import { ClientPage, NewThread, Workspaces } from "./workspaces";
 
@@ -24,7 +25,7 @@ function App() {
   const me = useMe();
   if (me.isPending) return <main className="p-10"><Waiting>Opening legalAI…</Waiting></main>;
   if (me.error instanceof ApiError && me.error.status === 401) {
-    return <main className="mx-auto mt-32 max-w-sm p-6"><Mark size={32} /><h1 className="mt-4 mb-0 text-2xl font-semibold tracking-tight">legalAI</h1><p className="mt-1 mb-6 text-soft">Legal research and case work, with every source checked.</p><a href="/api/core/v1/auth/login" className="inline-block rounded bg-act px-4 py-2 text-[13px] font-medium text-on-act no-underline">Sign in with your firm account</a></main>;
+    return <SignInPage />;
   }
   if (!me.data) return <main className="p-10"><Problem error={me.error} retry={() => void me.refetch()} /></main>;
   if (me.data.isReviewer) return <Review me={me.data} />; // our own lawyers see no firm's work

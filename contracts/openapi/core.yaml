@@ -167,6 +167,13 @@ paths:
       description: For admins. Once it is used up, new work is refused with 402 until the month ends. Running work finishes.
       requestBody: { required: true, content: { application/json: { schema: { type: object, properties: { tokens: { type: integer, format: int64, minimum: 1, description: Leave out for no limit. } } } } } }
       responses: { "204": { description: saved } }
+  /v1/sign-in:
+    get: { operationId: getSignIn, description: "For admins. Which login the firm uses, which our staff set, and the keys for user sync.", responses: { "200": { description: ok, content: { application/json: { schema: { $ref: "#/components/schemas/SignIn" } } } } } }
+  /v1/sync-keys:
+    post: { operationId: addSyncKey, description: "For admins. The key is in this answer and never shown again.", responses: { "201": { description: made, content: { application/json: { schema: { $ref: "#/components/schemas/NewSyncKey" } } } } } }
+  /v1/sync-keys/{keyId}:
+    parameters: [{ name: keyId, in: path, required: true, schema: { type: string, format: uuid } }]
+    delete: { operationId: revokeSyncKey, description: For admins. It stops working at once., responses: { "204": { description: ended } } }
   /v1/projects/{projectId}/documents:
     parameters: [{ $ref: "#/components/parameters/ProjectId" }]
     get: { operationId: listDocuments, responses: { "200": { description: ok, content: { application/json: { schema: { $ref: "#/components/schemas/DocumentList" } } } } } }
@@ -273,11 +280,11 @@ components:
     DocumentHits: { type: object, required: [hits, keywordOnly], properties: { hits: { type: array, items: { $ref: "#/components/schemas/DocumentHit" } }, keywordOnly: { type: boolean, description: Only exact words were searched this time. } } }
     DocumentList: { type: object, required: [documents], properties: { documents: { type: array, items: { $ref: "#/components/schemas/Document" } } } }
     ProjectList: { type: object, required: [projects], properties: { projects: { type: array, items: { $ref: "#/components/schemas/Project" } } } }
-    PersonInfo: { type: object, required: [id, name, email, isAdmin, active], properties: { id: { type: string, format: uuid }, name: { type: string }, email: { type: string }, isAdmin: { type: boolean }, active: { type: boolean } } }
+    PersonInfo: { type: object, required: [id, name, email, isAdmin, active, synced], properties: { synced: { type: boolean, description: The firm's directory keeps this person. }, id: { type: string, format: uuid }, name: { type: string }, email: { type: string }, isAdmin: { type: boolean }, active: { type: boolean } } }
     PeopleList: { type: object, required: [people], properties: { people: { type: array, items: { $ref: "#/components/schemas/PersonInfo" } } } }
     NewPerson: { type: object, required: [id, email, name, isAdmin], properties: { id: { type: string, format: uuid }, email: { type: string, maxLength: 254 }, name: { type: string, maxLength: 100 }, isAdmin: { type: boolean } } }
     PersonChange: { type: object, required: [name, isAdmin, active], properties: { name: { type: string, maxLength: 100 }, isAdmin: { type: boolean }, active: { type: boolean } } }
-    Group: { type: object, required: [id, name, members], properties: { id: { type: string, format: uuid }, name: { type: string }, members: { type: array, items: { type: string, format: uuid } } } }
+    Group: { type: object, required: [id, name, members, synced], properties: { synced: { type: boolean, description: Only the firm's directory changes this group. }, id: { type: string, format: uuid }, name: { type: string }, members: { type: array, items: { type: string, format: uuid } } } }
     GroupList: { type: object, required: [groups], properties: { groups: { type: array, items: { $ref: "#/components/schemas/Group" } } } }
     AccessPerson: { type: object, required: [id, name, email, role, keptOut], properties: { keptOut: { type: boolean, description: They were added and still cannot open the matter. Only an owner is told. }, id: { type: string, format: uuid }, name: { type: string }, email: { type: string }, role: { $ref: "#/components/schemas/Role" } } }
     AccessGroup: { type: object, required: [id, name, role, members, keptOut], properties: { keptOut: { type: integer, description: How many of them still cannot open the matter. Only an owner is told. }, id: { type: string, format: uuid }, name: { type: string }, role: { $ref: "#/components/schemas/Role" }, members: { type: integer } } }
@@ -310,3 +317,7 @@ components:
       type: object
       required: [month, tokens, thisMonth, jobs, people, matters]
       properties: { month: { type: string }, tokens: { type: integer, format: int64, description: Read and written by the models in that month. }, thisMonth: { type: integer, format: int64, description: What counts towards the limit now. }, limit: { type: integer, format: int64 }, jobs: { type: array, items: { $ref: "#/components/schemas/UsageLine" } }, people: { type: array, items: { $ref: "#/components/schemas/UsageLine" } }, matters: { type: array, items: { $ref: "#/components/schemas/UsageLine" } } }
+    FirmLogin: { type: object, required: [domain, provider], properties: { domain: { type: string }, provider: { type: string } } }
+    SyncKey: { type: object, required: [id, createdBy, createdAt], properties: { id: { type: string, format: uuid }, createdBy: { type: string }, createdAt: { type: string, format: date-time }, lastUsed: { type: string, format: date-time } } }
+    NewSyncKey: { type: object, required: [id, key], properties: { id: { type: string, format: uuid }, key: { type: string } } }
+    SignIn: { type: object, required: [logins, keys], properties: { logins: { type: array, items: { $ref: "#/components/schemas/FirmLogin" } }, keys: { type: array, items: { $ref: "#/components/schemas/SyncKey" } } } }

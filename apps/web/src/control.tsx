@@ -3,6 +3,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useRef, useState } from "react";
 import { Deletions, Holds, useDeletions } from "./deletions";
 import { ActivityLog } from "./log";
+import { SignInSettings } from "./signin";
 import { ModelUsage, UsageWarning } from "./usage";
 import { Walls } from "./walls";
 import { called, people, useGroups, usePeople } from "./access";
@@ -13,7 +14,7 @@ import { Button, Dot, Eyebrow, Field, Label, Problem, Waiting } from "./ui";
 const useOrphans = () => useQuery<Orphan[]>({ queryKey: ["orphans"], queryFn: async () => (await read(core.GET("/v1/matters-without-owner"))).matters });
 const taken = (e: unknown) => e instanceof ApiError && e.status === 409;
 
-type Part = "people" | "groups" | "walls" | "orphans" | "deletions" | "holds" | "usage" | "log";
+type Part = "people" | "groups" | "walls" | "orphans" | "deletions" | "holds" | "usage" | "signin" | "log";
 
 /** Where a firm's admins run the firm. Nothing here opens a matter. */
 export function ControlCenter() {
@@ -32,8 +33,8 @@ function Admin({ part, onPart, myId, firm }: { part: Part; onPart: (p: Part) => 
       <h1 className="m-0 text-2xl font-semibold tracking-tight">Control center</h1>
       <p className="mt-1 mb-5 text-soft">{firm}. Admins manage people here and cannot read matters.</p>
       {part !== "usage" && <UsageWarning onOpen={() => onPart("usage")} />}
-      <div role="group" aria-label="What to manage" className="mb-6 flex flex-wrap gap-5 border-b border-line">{([["people", "People"], ["groups", "Groups"], ["walls", "Ethical walls"], ["orphans", "Matters without an owner"], ["deletions", "Deletion"], ["holds", "Legal holds"], ["usage", "Usage"], ["log", "Activity"]] as const).map(([k, name]) => <button key={k} type="button" aria-pressed={part === k} onClick={() => onPart(k)} className={`-mb-px flex cursor-pointer items-center gap-1.5 border-0 border-b-2 bg-transparent px-0 pb-2 ${part === k ? "border-b-accent font-medium text-ink" : "border-b-transparent text-soft hover:text-ink"}`}>{name}{!!waits[k] && <Dot>{`${waits[k]} waiting`}</Dot>}</button>)}</div>
-      {part === "people" ? <PeopleList myId={myId} /> : part === "groups" ? <Groups myId={myId} /> : part === "walls" ? <Walls myId={myId} /> : part === "log" ? <ActivityLog /> : part === "deletions" ? <Deletions /> : part === "holds" ? <Holds /> : part === "usage" ? <ModelUsage /> : <Orphans myId={myId} list={orphans} />}
+      <div role="group" aria-label="What to manage" className="mb-6 flex flex-wrap gap-5 border-b border-line">{([["people", "People"], ["groups", "Groups"], ["walls", "Ethical walls"], ["orphans", "Matters without an owner"], ["deletions", "Deletion"], ["holds", "Legal holds"], ["usage", "Usage"], ["signin", "Sign-in"], ["log", "Activity"]] as const).map(([k, name]) => <button key={k} type="button" aria-pressed={part === k} onClick={() => onPart(k)} className={`-mb-px flex cursor-pointer items-center gap-1.5 border-0 border-b-2 bg-transparent px-0 pb-2 ${part === k ? "border-b-accent font-medium text-ink" : "border-b-transparent text-soft hover:text-ink"}`}>{name}{!!waits[k] && <Dot>{`${waits[k]} waiting`}</Dot>}</button>)}</div>
+      {part === "people" ? <PeopleList myId={myId} /> : part === "groups" ? <Groups myId={myId} /> : part === "walls" ? <Walls myId={myId} /> : part === "log" ? <ActivityLog /> : part === "deletions" ? <Deletions /> : part === "holds" ? <Holds /> : part === "usage" ? <ModelUsage /> : part === "signin" ? <SignInSettings /> : <Orphans myId={myId} list={orphans} />}
     </Page>
   );
 }
@@ -64,7 +65,7 @@ function PersonLine({ person: p, mine, onDone }: { person: PersonInfo; mine: boo
   return (
     <li className={`border-t border-line py-2.5 ${p.active ? "" : "text-soft"}`}>
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <span className="min-w-0"><span className="flex items-center gap-2"><span className="truncate font-medium">{called(p)}</span>{mine && <span className="text-[13px] text-soft">You</span>}{p.isAdmin && <Label look="open">Admin</Label>}{!p.active && <Label>Deactivated</Label>}</span>{p.name && <span className="block truncate text-[13px] text-soft">{p.email}</span>}</span>
+        <span className="min-w-0"><span className="flex items-center gap-2"><span className="truncate font-medium">{called(p)}</span>{mine && <span className="text-[13px] text-soft">You</span>}{p.isAdmin && <Label look="open">Admin</Label>}{!p.active && <Label>Deactivated</Label>}{p.synced && <Label>From your directory</Label>}</span>{p.name && <span className="block truncate text-[13px] text-soft">{p.email}</span>}</span>
         <span className="flex gap-2">{p.active ? <><Button quiet disabled={save.isPending} onClick={() => save.mutate({ isAdmin: !p.isAdmin })}>{p.isAdmin ? "Remove as admin" : "Make admin"}</Button>{!sure && <Button quiet onClick={() => setSure(true)}>Deactivate</Button>}</> : <Button quiet disabled={save.isPending} onClick={() => save.mutate({ active: true, isAdmin: false })}>Activate again</Button>}</span>
       </div>
       {sure && <div role="alertdialog" aria-label={`Deactivate ${called(p)}?`} className="mt-2 rounded bg-side px-3 py-2.5 text-[13px]"><p className="m-0 mb-2">{called(p)} is signed out everywhere at once, and work running for them stops. Their matters stay. Any that lose their only owner are listed under “Matters without an owner”.</p><Button disabled={save.isPending} onClick={() => save.mutate({ active: false })}>Deactivate</Button> <Button quiet onClick={() => setSure(false)}>Cancel</Button></div>}
@@ -100,10 +101,10 @@ function GroupLine({ group: g, myId, all, onDone }: { group: Group; myId: string
   const mine = g.members.includes(myId);
   return (
     <li className="border-t border-line py-3">
-      <div className="flex items-center justify-between gap-3"><span className="font-medium">{g.name} <span className="text-[13px] font-normal text-soft">{people(g.members.length)}</span></span>{!sure && !mine && <Button quiet aria-label={`Delete ${g.name}`} onClick={() => setSure(true)}>Delete</Button>}</div>
+      <div className="flex items-center justify-between gap-3"><span className="font-medium">{g.name} <span className="text-[13px] font-normal text-soft">{people(g.members.length)}{g.synced && ", kept by your directory"}</span></span>{!sure && !mine && !g.synced && <Button quiet aria-label={`Delete ${g.name}`} onClick={() => setSure(true)}>Delete</Button>}</div>
       {sure && <div role="alertdialog" aria-label={`Delete ${g.name}?`} className="mt-2 rounded bg-side px-3 py-2.5 text-[13px]"><p className="m-0 mb-2">People lose every matter they could open only through this group.</p><Button disabled={remove.isPending} onClick={() => remove.mutate()}>Delete group</Button> <Button quiet onClick={() => setSure(false)}>Cancel</Button></div>}
-      <div className="mt-2 flex flex-wrap items-center gap-2 text-[13px]">{inside.map((p) => <span key={p.id} className="inline-flex items-center gap-1 rounded bg-side py-1 pr-1 pl-2">{called(p)}{p.id !== myId && <button type="button" aria-label={`Take ${called(p)} out of ${g.name}`} disabled={move.isPending} onClick={() => move.mutate({ userId: p.id, into: false })} className="cursor-pointer border-0 bg-transparent px-1 text-soft hover:text-ink">×</button>}</span>)}
-        {free.length > 0 && <select aria-label={`Add someone to ${g.name}`} value="" disabled={move.isPending} onChange={(e) => e.target.value && move.mutate({ userId: e.target.value, into: true })} className="rounded border border-line bg-page px-2 py-1 text-soft"><option value="">Add someone…</option>{free.map((p) => <option key={p.id} value={p.id}>{called(p)}</option>)}</select>}</div>
+      <div className="mt-2 flex flex-wrap items-center gap-2 text-[13px]">{inside.map((p) => <span key={p.id} className="inline-flex items-center gap-1 rounded bg-side py-1 pr-1 pl-2">{called(p)}{p.id !== myId && !g.synced && <button type="button" aria-label={`Take ${called(p)} out of ${g.name}`} disabled={move.isPending} onClick={() => move.mutate({ userId: p.id, into: false })} className="cursor-pointer border-0 bg-transparent px-1 text-soft hover:text-ink">×</button>}</span>)}
+        {free.length > 0 && !g.synced && <select aria-label={`Add someone to ${g.name}`} value="" disabled={move.isPending} onChange={(e) => e.target.value && move.mutate({ userId: e.target.value, into: true })} className="rounded border border-line bg-page px-2 py-1 text-soft"><option value="">Add someone…</option>{free.map((p) => <option key={p.id} value={p.id}>{called(p)}</option>)}</select>}</div>
       {move.error && <Problem error={move.error} />}
       {remove.error && (remove.error instanceof ApiError && remove.error.status === 400 ? <p role="alert" className="m-0 mt-1 text-[13px] text-warn">This group cannot be deleted while an ethical wall uses it.</p> : <Problem error={remove.error} />)}
     </li>

@@ -9,6 +9,7 @@ import (
 	"database/sql"
 	"encoding/base64"
 	"errors"
+	"flag"
 	"fmt"
 	"log/slog"
 	"net"
@@ -21,6 +22,7 @@ import (
 
 	"github.com/aws/aws-sdk-go-v2/config"
 	"github.com/go-chi/chi/v5"
+	"github.com/google/uuid"
 	_ "github.com/jackc/pgx/v5/stdlib"
 	"github.com/pressly/goose/v3"
 	"go.temporal.io/sdk/client"
@@ -36,6 +38,7 @@ import (
 	"legalai.local/legalai/services/core/internal/api"
 	"legalai.local/legalai/services/core/internal/documents"
 	"legalai.local/legalai/services/core/internal/jobs"
+	"legalai.local/legalai/services/core/internal/scim"
 	"legalai.local/legalai/services/core/internal/signin"
 	"legalai.local/legalai/services/core/internal/work"
 	"legalai.local/legalai/services/core/migrations"
@@ -47,10 +50,10 @@ func main() {
 	defer stop()
 	run := serve
 	if len(os.Args) > 1 {
-		run = map[string]func(context.Context) error{"migrate": migrate, "seed-local": seedLocal, "public-key": publicKey}[os.Args[1]]
+		run = map[string]func(context.Context) error{"migrate": migrate, "seed-local": seedLocal, "public-key": publicKey, "add-firm": addFirm, "firm-login": firmLogin, "add-admin": addAdmin}[os.Args[1]]
 	}
 	if run == nil {
-		fmt.Fprintln(os.Stderr, "usage: core [migrate|seed-local|public-key]")
+		fmt.Fprintln(os.Stderr, "usage: core [migrate|seed-local|public-key|add-firm|firm-login|add-admin]")
 		os.Exit(2)
 	}
 	if err := run(ctx); err != nil {
@@ -104,10 +107,14 @@ func serve(ctx context.Context) error {
 	if err != nil || perMinute < 0 {
 		return errors.New("REQUESTS_PER_MINUTE must be a number, 0 for no limit")
 	}
+	more, err := signin.Providers(os.Getenv("SIGNIN_PROVIDERS"))
+	if err != nil {
+		return err
+	}
 	var si *signin.Handler
 	err = health.Reach(ctx, "the sign-in service", func(context.Context) error {
 		// It keeps the context it is given, so it gets the one that lasts.
-		si, err = signin.New(ctx, db, key, signin.Config{Issuer: env("OIDC_ISSUER"), ClientID: env("OIDC_CLIENT_ID"), ClientSecret: env("OIDC_CLIENT_SECRET"),
+		si, err = signin.New(ctx, db, key, signin.Config{Main: signin.Provider{Issuer: env("OIDC_ISSUER"), ClientID: env("OIDC_CLIENT_ID"), ClientSecret: env("OIDC_CLIENT_SECRET")}, More: more,
 			RedirectURL: base + "/api/core/v1/auth/callback", HomeURL: env("HOME_URL"), SecureCookies: os.Getenv("LEGALAI_ENV") != "local", PerMinute: perMinute})
 		return err
 	})
@@ -117,6 +124,8 @@ func serve(ctx context.Context) error {
 	public := chi.NewRouter()
 	public.Use(http.NewCrossOriginProtection().Handler) // other websites cannot act for a signed-in person
 	public.Get("/v1/auth/login", si.Login)
+	public.Post("/v1/auth/login", si.Login)
+	public.Mount("/v1/scim/v2", scim.New(db, perMinute)) // a firm's directory, with a key of its own
 	public.Get("/v1/auth/callback", si.Callback)
 	public.Post("/v1/auth/logout", si.Logout)
 	public.Mount("/", api.New(db, store, jobs.Starter{Temporal: temporal}, searchpb.NewSearchServiceClient(search), ingestpb.NewUnlockServiceClient(ingest), key.Public().(ed25519.PublicKey)))
@@ -207,7 +216,87 @@ func seedLocal(ctx context.Context) error {
 	if err != nil {
 		return err
 	}
+	// A second firm with a login of its own, to test that the two never mix.
+	if _, err = db.ExecContext(ctx, `INSERT INTO core.firms VALUES ('00000000-0000-4000-8000-000000000002','North Law Firm') ON CONFLICT DO NOTHING`); err == nil {
+		_, err = db.ExecContext(ctx, `INSERT INTO core.users (id, firm_id, email, is_admin) VALUES
+			('44444444-4444-4444-8444-444444444444','00000000-0000-4000-8000-000000000002','nina@north.test',true) ON CONFLICT DO NOTHING`)
+	}
+	if err == nil {
+		_, err = db.ExecContext(ctx, `INSERT INTO core.firm_logins (domain, firm_id, provider) VALUES ('example.test','00000000-0000-4000-8000-000000000001','main'),('north.test','00000000-0000-4000-8000-000000000002','north') ON CONFLICT DO NOTHING`)
+	}
+	if err != nil {
+		return err
+	}
 	_, err = db.ExecContext(ctx, `WITH f AS (INSERT INTO core.firms VALUES ('00000000-0000-4000-8000-000000000009','legalAI law review') ON CONFLICT DO NOTHING)
 		INSERT INTO core.users (id, firm_id, email, is_reviewer) VALUES ('99999999-9999-4999-8999-999999999999','00000000-0000-4000-8000-000000000009','reviewer@example.test',true) ON CONFLICT DO NOTHING`)
 	return err
+}
+
+// The three commands below are for our own staff, who run them against one cell.
+
+func asOwner(ctx context.Context, query string, args ...any) error {
+	db, err := sql.Open("pgx", env("DB_MIGRATE_URL"))
+	if err != nil {
+		return err
+	}
+	defer db.Close()
+	done, err := db.ExecContext(ctx, query, args...)
+	if err != nil {
+		return err
+	}
+	if n, err := done.RowsAffected(); err != nil || n != 1 {
+		return errors.New("nothing was changed; check the firm's ID")
+	}
+	return nil
+}
+
+func options(names ...string) (map[string]*string, error) {
+	f, out := flag.NewFlagSet("core", flag.ContinueOnError), map[string]*string{}
+	for _, n := range names {
+		out[n] = f.String(n, "", "")
+	}
+	if err := f.Parse(os.Args[2:]); err != nil {
+		return nil, err
+	}
+	for _, n := range names {
+		if *out[n] == "" {
+			return nil, fmt.Errorf("give -%s", n)
+		}
+	}
+	return out, nil
+}
+
+func addFirm(ctx context.Context) error {
+	o, err := options("name")
+	if err != nil {
+		return err
+	}
+	id := uuid.New()
+	if err := asOwner(ctx, `INSERT INTO core.firms (id, name) VALUES ($1,$2)`, id, *o["name"]); err != nil {
+		return err
+	}
+	fmt.Println(id)
+	return nil
+}
+
+// firmLogin says which login proves addresses of this domain. Check first that the
+// domain really belongs to the firm: whoever runs that login can open its accounts.
+func firmLogin(ctx context.Context) error {
+	o, err := options("firm", "domain", "provider")
+	if err != nil {
+		return err
+	}
+	return asOwner(ctx, `INSERT INTO core.firm_logins (firm_id, domain, provider) VALUES ($1,lower($2),$3)
+		ON CONFLICT (domain) DO UPDATE SET provider=EXCLUDED.provider WHERE firm_logins.firm_id=EXCLUDED.firm_id`, *o["firm"], *o["domain"], *o["provider"])
+}
+
+// addAdmin names a firm's first admin, or a new one when the last has left.
+func addAdmin(ctx context.Context) error {
+	o, err := options("firm", "email")
+	if err != nil {
+		return err
+	}
+	return asOwner(ctx, `WITH u AS (INSERT INTO core.users (id, firm_id, email, is_admin) VALUES (gen_random_uuid(),$1,lower($2),true)
+			ON CONFLICT (email) DO UPDATE SET is_admin=true, active=true WHERE users.firm_id=EXCLUDED.firm_id AND NOT users.is_reviewer RETURNING firm_id, id)
+		INSERT INTO core.audit_events (firm_id, user_id, action, detail) SELECT firm_id, id, 'person.added', jsonb_build_object('user', id, 'admin', true) FROM u`, *o["firm"], *o["email"])
 }

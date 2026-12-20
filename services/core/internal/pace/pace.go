@@ -1,4 +1,5 @@
-package signin
+// Package pace limits how many requests one caller makes.
+package pace
 
 import (
 	"sync"
@@ -7,10 +8,10 @@ import (
 	"github.com/google/uuid"
 )
 
-// pace limits how many requests one person makes, so that a broken script or a
+// Limit is for one person or one key, so that a broken script or a
 // stolen session cannot slow everyone down. Each copy of core counts by itself,
 // so the real limit is up to this many times the number of copies.
-type pace struct {
+type Limit struct {
 	perMinute float64
 	mu        sync.Mutex
 	people    map[uuid.UUID]*bucket
@@ -22,12 +23,13 @@ type bucket struct {
 	at   time.Time
 }
 
-func newPace(perMinute int) *pace {
-	return &pace{perMinute: float64(perMinute), people: map[uuid.UUID]*bucket{}}
+// New allows this many a minute. 0 means no limit.
+func New(perMinute int) *Limit {
+	return &Limit{perMinute: float64(perMinute), people: map[uuid.UUID]*bucket{}}
 }
 
-// allow fills up steadily and lets short bursts through, such as opening a page.
-func (p *pace) allow(person uuid.UUID, now time.Time) bool {
+// Allow fills up steadily and lets short bursts through, such as opening a page.
+func (p *Limit) Allow(person uuid.UUID, now time.Time) bool {
 	if p == nil || p.perMinute <= 0 {
 		return true
 	}

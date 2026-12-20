@@ -332,6 +332,12 @@ type FileTrash struct {
 	Files []TrashedFile `json:"files"`
 }
 
+// FirmLogin defines model for FirmLogin.
+type FirmLogin struct {
+	Domain   string `json:"domain"`
+	Provider string `json:"provider"`
+}
+
 // Folder defines model for Folder.
 type Folder struct {
 	Id   openapi_types.UUID `json:"id"`
@@ -353,6 +359,9 @@ type Group struct {
 	Id      openapi_types.UUID   `json:"id"`
 	Members []openapi_types.UUID `json:"members"`
 	Name    string               `json:"name"`
+
+	// Synced Only the firm's directory changes this group.
+	Synced bool `json:"synced"`
 }
 
 // GroupList defines model for GroupList.
@@ -468,6 +477,12 @@ type NewProject struct {
 	OpposingParty *string            `json:"opposingParty,omitempty"`
 }
 
+// NewSyncKey defines model for NewSyncKey.
+type NewSyncKey struct {
+	Id  openapi_types.UUID `json:"id"`
+	Key string             `json:"key"`
+}
+
 // NewWall defines model for NewWall.
 type NewWall struct {
 	ClientId  *openapi_types.UUID `json:"clientId,omitempty"`
@@ -509,6 +524,9 @@ type PersonInfo struct {
 	Id      openapi_types.UUID `json:"id"`
 	IsAdmin bool               `json:"isAdmin"`
 	Name    string             `json:"name"`
+
+	// Synced The firm's directory keeps this person.
+	Synced bool `json:"synced"`
 }
 
 // Project defines model for Project.
@@ -533,6 +551,12 @@ type ProjectList struct {
 // Role defines model for Role.
 type Role string
 
+// SignIn defines model for SignIn.
+type SignIn struct {
+	Keys   []SyncKey   `json:"keys"`
+	Logins []FirmLogin `json:"logins"`
+}
+
 // StillLocked defines model for StillLocked.
 type StillLocked struct {
 	Reason    StillLockedReason `json:"reason"`
@@ -541,6 +565,14 @@ type StillLocked struct {
 
 // StillLockedReason defines model for StillLocked.Reason.
 type StillLockedReason string
+
+// SyncKey defines model for SyncKey.
+type SyncKey struct {
+	CreatedAt time.Time          `json:"createdAt"`
+	CreatedBy string             `json:"createdBy"`
+	Id        openapi_types.UUID `json:"id"`
+	LastUsed  *time.Time         `json:"lastUsed,omitempty"`
+}
 
 // TrashedFile defines model for TrashedFile.
 type TrashedFile struct {
@@ -965,6 +997,15 @@ type ServerInterface interface {
 	// (PUT /v1/projects/{projectId}/trash/{documentId})
 	TrashFile(w http.ResponseWriter, r *http.Request, projectId ProjectId, documentId DocumentId)
 
+	// (GET /v1/sign-in)
+	GetSignIn(w http.ResponseWriter, r *http.Request)
+
+	// (POST /v1/sync-keys)
+	AddSyncKey(w http.ResponseWriter, r *http.Request)
+
+	// (DELETE /v1/sync-keys/{keyId})
+	RevokeSyncKey(w http.ResponseWriter, r *http.Request, keyId openapi_types.UUID)
+
 	// (GET /v1/trash)
 	ListTrashedMatters(w http.ResponseWriter, r *http.Request)
 
@@ -1233,6 +1274,21 @@ func (_ Unimplemented) RestoreFile(w http.ResponseWriter, r *http.Request, proje
 
 // (PUT /v1/projects/{projectId}/trash/{documentId})
 func (_ Unimplemented) TrashFile(w http.ResponseWriter, r *http.Request, projectId ProjectId, documentId DocumentId) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// (GET /v1/sign-in)
+func (_ Unimplemented) GetSignIn(w http.ResponseWriter, r *http.Request) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// (POST /v1/sync-keys)
+func (_ Unimplemented) AddSyncKey(w http.ResponseWriter, r *http.Request) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// (DELETE /v1/sync-keys/{keyId})
+func (_ Unimplemented) RevokeSyncKey(w http.ResponseWriter, r *http.Request, keyId openapi_types.UUID) {
 	w.WriteHeader(http.StatusNotImplemented)
 }
 
@@ -2774,6 +2830,60 @@ func (siw *ServerInterfaceWrapper) TrashFile(w http.ResponseWriter, r *http.Requ
 	handler.ServeHTTP(w, r)
 }
 
+// GetSignIn operation middleware
+func (siw *ServerInterfaceWrapper) GetSignIn(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.GetSignIn(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// AddSyncKey operation middleware
+func (siw *ServerInterfaceWrapper) AddSyncKey(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.AddSyncKey(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// RevokeSyncKey operation middleware
+func (siw *ServerInterfaceWrapper) RevokeSyncKey(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "keyId" -------------
+	var keyId openapi_types.UUID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "keyId", chi.URLParam(r, "keyId"), &keyId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "keyId", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.RevokeSyncKey(w, r, keyId)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
 // ListTrashedMatters operation middleware
 func (siw *ServerInterfaceWrapper) ListTrashedMatters(w http.ResponseWriter, r *http.Request) {
 
@@ -3210,6 +3320,15 @@ func HandlerWithOptions(si ServerInterface, options ChiServerOptions) http.Handl
 	})
 	r.Group(func(r chi.Router) {
 		r.Put(options.BaseURL+"/v1/usage-limit", wrapper.SetUsageLimit)
+	})
+	r.Group(func(r chi.Router) {
+		r.Get(options.BaseURL+"/v1/sign-in", wrapper.GetSignIn)
+	})
+	r.Group(func(r chi.Router) {
+		r.Post(options.BaseURL+"/v1/sync-keys", wrapper.AddSyncKey)
+	})
+	r.Group(func(r chi.Router) {
+		r.Delete(options.BaseURL+"/v1/sync-keys/{keyId}", wrapper.RevokeSyncKey)
 	})
 	r.Group(func(r chi.Router) {
 		r.Get(options.BaseURL+"/v1/projects/{projectId}/documents", wrapper.ListDocuments)
@@ -4281,6 +4400,64 @@ func (response TrashFile204Response) VisitTrashFileResponse(w http.ResponseWrite
 	return nil
 }
 
+type GetSignInRequestObject struct {
+}
+
+type GetSignInResponseObject interface {
+	VisitGetSignInResponse(w http.ResponseWriter) error
+}
+
+type GetSignIn200JSONResponse SignIn
+
+func (response GetSignIn200JSONResponse) VisitGetSignInResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type AddSyncKeyRequestObject struct {
+}
+
+type AddSyncKeyResponseObject interface {
+	VisitAddSyncKeyResponse(w http.ResponseWriter) error
+}
+
+type AddSyncKey201JSONResponse NewSyncKey
+
+func (response AddSyncKey201JSONResponse) VisitAddSyncKeyResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(201)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type RevokeSyncKeyRequestObject struct {
+	KeyId openapi_types.UUID `json:"keyId"`
+}
+
+type RevokeSyncKeyResponseObject interface {
+	VisitRevokeSyncKeyResponse(w http.ResponseWriter) error
+}
+
+type RevokeSyncKey204Response struct {
+}
+
+func (response RevokeSyncKey204Response) VisitRevokeSyncKeyResponse(w http.ResponseWriter) error {
+	w.WriteHeader(204)
+	return nil
+}
+
 type ListTrashedMattersRequestObject struct {
 }
 
@@ -4593,6 +4770,15 @@ type StrictServerInterface interface {
 
 	// (PUT /v1/projects/{projectId}/trash/{documentId})
 	TrashFile(ctx context.Context, request TrashFileRequestObject) (TrashFileResponseObject, error)
+
+	// (GET /v1/sign-in)
+	GetSignIn(ctx context.Context, request GetSignInRequestObject) (GetSignInResponseObject, error)
+
+	// (POST /v1/sync-keys)
+	AddSyncKey(ctx context.Context, request AddSyncKeyRequestObject) (AddSyncKeyResponseObject, error)
+
+	// (DELETE /v1/sync-keys/{keyId})
+	RevokeSyncKey(ctx context.Context, request RevokeSyncKeyRequestObject) (RevokeSyncKeyResponseObject, error)
 
 	// (GET /v1/trash)
 	ListTrashedMatters(ctx context.Context, request ListTrashedMattersRequestObject) (ListTrashedMattersResponseObject, error)
@@ -6009,6 +6195,80 @@ func (sh *strictHandler) TrashFile(w http.ResponseWriter, r *http.Request, proje
 		sh.options.ResponseErrorHandlerFunc(w, r, err)
 	} else if validResponse, ok := response.(TrashFileResponseObject); ok {
 		if err := validResponse.VisitTrashFileResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// GetSignIn operation middleware
+func (sh *strictHandler) GetSignIn(w http.ResponseWriter, r *http.Request) {
+	var request GetSignInRequestObject
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.GetSignIn(ctx, request.(GetSignInRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "GetSignIn")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(GetSignInResponseObject); ok {
+		if err := validResponse.VisitGetSignInResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// AddSyncKey operation middleware
+func (sh *strictHandler) AddSyncKey(w http.ResponseWriter, r *http.Request) {
+	var request AddSyncKeyRequestObject
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.AddSyncKey(ctx, request.(AddSyncKeyRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "AddSyncKey")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(AddSyncKeyResponseObject); ok {
+		if err := validResponse.VisitAddSyncKeyResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// RevokeSyncKey operation middleware
+func (sh *strictHandler) RevokeSyncKey(w http.ResponseWriter, r *http.Request, keyId openapi_types.UUID) {
+	var request RevokeSyncKeyRequestObject
+
+	request.KeyId = keyId
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.RevokeSyncKey(ctx, request.(RevokeSyncKeyRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "RevokeSyncKey")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(RevokeSyncKeyResponseObject); ok {
+		if err := validResponse.VisitRevokeSyncKeyResponse(w); err != nil {
 			sh.options.ResponseErrorHandlerFunc(w, r, err)
 		}
 	} else if response != nil {

@@ -1,4 +1,4 @@
-package signin
+package pace
 
 import (
 	"testing"
@@ -8,25 +8,25 @@ import (
 )
 
 func TestOnePersonCannotTakeEveryonesTurn(t *testing.T) {
-	p, now := newPace(60), time.Now()
+	p, now := New(60), time.Now()
 	busy, calm := uuid.New(), uuid.New()
 	through := 0
 	for range 100 {
-		if p.allow(busy, now) {
+		if p.Allow(busy, now) {
 			through++
 		}
 	}
-	if through != 60 || !p.allow(calm, now) {
+	if through != 60 || !p.Allow(calm, now) {
 		t.Errorf("%d of 100 at once went through", through)
 	}
-	if p.allow(busy, now.Add(500*time.Millisecond)) || !p.allow(busy, now.Add(2*time.Second)) {
+	if p.Allow(busy, now.Add(500*time.Millisecond)) || !p.Allow(busy, now.Add(2*time.Second)) {
 		t.Error("it should fill up by one each second")
 	}
-	p.allow(calm, now.Add(3*time.Minute))
+	p.Allow(calm, now.Add(3*time.Minute))
 	if len(p.people) != 1 {
 		t.Errorf("%d people are still remembered", len(p.people))
 	}
-	if off := newPace(0); !off.allow(busy, now) {
+	if off := New(0); !off.Allow(busy, now) {
 		t.Error("0 means no limit")
 	}
 }

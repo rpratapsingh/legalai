@@ -7,9 +7,9 @@ import { MatterPeople } from "./access";
 import { ControlCenter } from "./control";
 
 afterEach(() => { cleanup(); vi.unstubAllGlobals(); });
-const boss: PersonInfo = { id: "b", name: "Boss", email: "boss@f.test", isAdmin: true, active: true };
-const omar: PersonInfo = { id: "o", name: "", email: "omar@f.test", isAdmin: false, active: true };
-const tax: Group = { id: "g", name: "Tax", members: ["o"] };
+const boss: PersonInfo = { id: "b", name: "Boss", email: "boss@f.test", isAdmin: true, active: true, synced: false };
+const omar: PersonInfo = { id: "o", name: "", email: "omar@f.test", isAdmin: false, active: true, synced: false };
+const tax: Group = { id: "g", name: "Tax", members: ["o"], synced: false };
 function serve(answers: Record<string, unknown>, status = 204) {
   const sent: string[] = [];
   vi.stubGlobal("fetch", vi.fn(async (r: Request) => {

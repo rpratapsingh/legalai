@@ -41,6 +41,12 @@ services:
     ports: ["127.0.0.1:5556:5556"]
     volumes: ["./dex/config.yaml:/etc/dex/config.yaml:ro"]
     mem_limit: 128m
+  signin-north:   # a second firm's own login
+    image: dexidp/dex:v2.46.1-alpine
+    command: ["dex", "serve", "/etc/dex/config.yaml"]
+    ports: ["127.0.0.1:5557:5557"]
+    volumes: ["./dex/north.yaml:/etc/dex/config.yaml:ro"]
+    mem_limit: 128m
   gateway:
     image: envoyproxy/envoy:distroless-v1.40.2
     command: ["-c", "/etc/envoy/envoy.yaml"]

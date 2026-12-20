@@ -33,7 +33,7 @@ services:
     listen: { CORE_ADDR: http, CORE_INTERNAL_ADDR: session, CORE_GRPC_ADDR: grpc }
     callers: { http: [gateway], session: [gateway], grpc: [ingest, agents, agents-worker, modelgw] }
     settings: [LEGALAI_ENV, PUBLIC_URL, HOME_URL, OIDC_ISSUER, OIDC_CLIENT_ID, S3_REGION, S3_ENDPOINT, S3_QUARANTINE_BUCKET, S3_DOCUMENTS_BUCKET, TEMPORAL_ADDR, SEARCH_ADDR, INGEST_ADDR, REQUESTS_PER_MINUTE]
-    secrets: [DB_WRITE_URL, DB_READ_URL, OIDC_CLIENT_SECRET, SCOPE_SIGNING_SEED]
+    secrets: [DB_WRITE_URL, DB_READ_URL, OIDC_CLIENT_SECRET, SIGNIN_PROVIDERS, SCOPE_SIGNING_SEED]   # SIGNIN_PROVIDERS is [] when no firm has its own login
     reaches: [postgres, temporal, storage, signin, search, ingest]
     migrate: true
   research:
