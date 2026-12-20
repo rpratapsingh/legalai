@@ -132,6 +132,44 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/limits/{itemId}/start": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                itemId: components["parameters"]["ItemId"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        /** @description The lawyer gives the day a time limit runs from, and our code works out the end date. Any earlier review is opened again. 400 when we must not work the date out. */
+        put: operations["setLimitStart"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/limits/{itemId}/review": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                itemId: components["parameters"]["ItemId"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        /** @description 400 when confirmed before there is an end date, or when ends is not the end date now saved. */
+        put: operations["reviewLimit"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/projects/{projectId}/findings": {
         parameters: {
             query?: never;
@@ -477,6 +515,8 @@ export interface components {
         Review: "open" | "confirmed" | "dismissed";
         Decision: {
             review: components["schemas"]["Review"];
+            /** @description YYYY-MM-DD. The end date the lawyer saw. Needed to confirm a time limit that has one. */
+            ends?: string;
         };
         NewRun: {
             /** Format: uuid */
@@ -716,6 +756,7 @@ export interface components {
             status: "waiting" | "reading" | "sorting" | "done" | "partial" | "failed" | "stopped";
             note: string;
             dates: number;
+            limits: number;
         };
         RunDetail: {
             run: components["schemas"]["Run"];
@@ -740,14 +781,48 @@ export interface components {
         };
         DateList: {
             dates: components["schemas"]["FoundDate"][];
+            limits: components["schemas"]["TimeLimit"][];
         };
+        LimitStart: {
+            /** @description YYYY-MM-DD */
+            day: string;
+        };
+        /**
+         * @description A time limit such as "within fifteen days of receipt". The words and the sentence are exactly as the document
+         *     has them. The end date is not in the document: our code worked it out, and a lawyer must confirm it.
+         */
+        TimeLimit: {
+            /** Format: uuid */
+            id: string;
+            written: string;
+            sentence: string;
+            /** @description YYYY-MM-DD */
+            start?: string;
+            /** @enum {string} */
+            startFrom: "unknown" | "file" | "lawyer";
+            /** @description The starting date as the document writes it. */
+            startWritten: string;
+            /** @description YYYY-MM-DD */
+            ends?: string;
+            /** @description Whether an end date can be worked out once the starting date is known. */
+            canCount: boolean;
+            /** @description How the end date was counted or why it cannot be. */
+            note: string;
+            review: components["schemas"]["Review"];
+            documentName: string;
+            /** Format: uuid */
+            passageId: string;
+            page: number;
+        };
+        /** @description About a date, or about a time limit when the kind is time_limit. */
         Finding: {
             /** Format: uuid */
             id: string;
             /** @enum {string} */
-            kind: "possible_deadline" | "year_missing";
+            kind: "possible_deadline" | "year_missing" | "time_limit";
             review: components["schemas"]["Review"];
-            date: components["schemas"]["FoundDate"];
+            date?: components["schemas"]["FoundDate"];
+            limit?: components["schemas"]["TimeLimit"];
         };
         FindingList: {
             findings: components["schemas"]["Finding"][];
@@ -1052,6 +1127,54 @@ export interface operations {
         };
     };
     reviewDate: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                itemId: components["parameters"]["ItemId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["Decision"];
+            };
+        };
+        responses: {
+            /** @description saved */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    setLimitStart: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                itemId: components["parameters"]["ItemId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["LimitStart"];
+            };
+        };
+        responses: {
+            /** @description saved */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    reviewLimit: {
         parameters: {
             query?: never;
             header?: never;

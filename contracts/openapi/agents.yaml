@@ -29,6 +29,16 @@ paths:
   /v1/dates/{itemId}/review:
     parameters: [{ $ref: "#/components/parameters/ItemId" }]
     put: { operationId: reviewDate, requestBody: { required: true, content: { application/json: { schema: { $ref: "#/components/schemas/Decision" } } } }, responses: { "204": { description: saved } } }
+  /v1/limits/{itemId}/start:
+    parameters: [{ $ref: "#/components/parameters/ItemId" }]
+    put:
+      operationId: setLimitStart
+      description: The lawyer gives the day a time limit runs from, and our code works out the end date. Any earlier review is opened again. 400 when we must not work the date out.
+      requestBody: { required: true, content: { application/json: { schema: { $ref: "#/components/schemas/LimitStart" } } } }
+      responses: { "204": { description: saved } }
+  /v1/limits/{itemId}/review:
+    parameters: [{ $ref: "#/components/parameters/ItemId" }]
+    put: { operationId: reviewLimit, description: "400 when confirmed before there is an end date, or when ends is not the end date now saved.", requestBody: { required: true, content: { application/json: { schema: { $ref: "#/components/schemas/Decision" } } } }, responses: { "204": { description: saved } } }
   /v1/projects/{projectId}/findings:
     parameters: [{ $ref: "#/components/parameters/ProjectId" }]
     get: { operationId: listFindings, responses: { "200": { description: ok, content: { application/json: { schema: { $ref: "#/components/schemas/FindingList" } } } } } }
@@ -125,7 +135,7 @@ components:
     ItemId: { name: itemId, in: path, required: true, schema: { type: string, format: uuid } }
   schemas:
     Review: { type: string, enum: [open, confirmed, dismissed] }
-    Decision: { type: object, required: [review], properties: { review: { $ref: "#/components/schemas/Review" } } }
+    Decision: { type: object, required: [review], properties: { review: { $ref: "#/components/schemas/Review" }, ends: { type: string, description: "YYYY-MM-DD. The end date the lawyer saw. Needed to confirm a time limit that has one." } } }
     NewRun:
       type: object
       required: [id, recipe]
@@ -189,19 +199,28 @@ components:
     StepDetail: { type: object, required: [id, text, sources], properties: { id: { type: string }, text: { type: string, description: What our own code told the agent. }, sources: { type: array, items: { $ref: "#/components/schemas/TaskSource" } } } }
     Part:
       type: object
-      required: [id, documentName, pages, status, note, dates]
-      properties: { id: { type: string, format: uuid }, documentName: { type: string }, pages: { type: integer }, status: { type: string, enum: [waiting, reading, sorting, done, partial, failed, stopped] }, note: { type: string }, dates: { type: integer } }
+      required: [id, documentName, pages, status, note, dates, limits]
+      properties: { id: { type: string, format: uuid }, documentName: { type: string }, pages: { type: integer }, status: { type: string, enum: [waiting, reading, sorting, done, partial, failed, stopped] }, note: { type: string }, dates: { type: integer }, limits: { type: integer } }
     RunDetail: { type: object, required: [run, parts], properties: { run: { $ref: "#/components/schemas/Run" }, parts: { type: array, items: { $ref: "#/components/schemas/Part" } } } }
     FoundDate:
       type: object
       description: The date and the sentence are exactly as the document has them.
       required: [id, day, noYear, written, sentence, kind, review, documentName, passageId, page]
       properties: { id: { type: string, format: uuid }, day: { type: string, description: "YYYY-MM-DD. When noYear is true the year here means nothing." }, noYear: { type: boolean }, written: { type: string }, sentence: { type: string }, kind: { type: string, enum: [unsorted, event, deadline, reference] }, review: { $ref: "#/components/schemas/Review" }, documentName: { type: string }, passageId: { type: string, format: uuid }, page: { type: integer } }
-    DateList: { type: object, required: [dates], properties: { dates: { type: array, items: { $ref: "#/components/schemas/FoundDate" } } } }
+    DateList: { type: object, required: [dates, limits], properties: { dates: { type: array, items: { $ref: "#/components/schemas/FoundDate" } }, limits: { type: array, items: { $ref: "#/components/schemas/TimeLimit" } } } }
+    LimitStart: { type: object, required: [day], properties: { day: { type: string, description: YYYY-MM-DD } } }
+    TimeLimit:
+      type: object
+      description: |
+        A time limit such as "within fifteen days of receipt". The words and the sentence are exactly as the document
+        has them. The end date is not in the document: our code worked it out, and a lawyer must confirm it.
+      required: [id, written, sentence, startFrom, startWritten, canCount, note, review, documentName, passageId, page]
+      properties: { id: { type: string, format: uuid }, written: { type: string }, sentence: { type: string }, start: { type: string, description: YYYY-MM-DD }, startFrom: { type: string, enum: [unknown, file, lawyer] }, startWritten: { type: string, description: The starting date as the document writes it. }, ends: { type: string, description: YYYY-MM-DD }, canCount: { type: boolean, description: Whether an end date can be worked out once the starting date is known. }, note: { type: string, description: How the end date was counted or why it cannot be. }, review: { $ref: "#/components/schemas/Review" }, documentName: { type: string }, passageId: { type: string, format: uuid }, page: { type: integer } }
     Finding:
       type: object
-      required: [id, kind, review, date]
-      properties: { id: { type: string, format: uuid }, kind: { type: string, enum: [possible_deadline, year_missing] }, review: { $ref: "#/components/schemas/Review" }, date: { $ref: "#/components/schemas/FoundDate" } }
+      description: About a date, or about a time limit when the kind is time_limit.
+      required: [id, kind, review]
+      properties: { id: { type: string, format: uuid }, kind: { type: string, enum: [possible_deadline, year_missing, time_limit] }, review: { $ref: "#/components/schemas/Review" }, date: { $ref: "#/components/schemas/FoundDate" }, limit: { $ref: "#/components/schemas/TimeLimit" } }
     FindingList: { type: object, required: [findings], properties: { findings: { type: array, items: { $ref: "#/components/schemas/Finding" } } } }
     ColumnKind: { type: string, enum: [text, yes_no, date, amount, choice] }
     ColumnQuestion: { type: object, required: [title, question, kind], properties: { title: { type: string, maxLength: 80 }, question: { type: string, maxLength: 500 }, kind: { $ref: "#/components/schemas/ColumnKind" }, choices: { type: array, maxItems: 8, items: { type: string, maxLength: 60 } } } }

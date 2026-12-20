@@ -114,7 +114,7 @@ export interface paths {
             header?: never;
             path: {
                 projectId: components["parameters"]["ProjectId"];
-                documentId: string;
+                documentId: components["parameters"]["DocumentId"];
             };
             cookie?: never;
         };
@@ -123,6 +123,141 @@ export interface paths {
         /** @description Step 2. Starts reading the file. Calling it again changes nothing. */
         post: operations["documentUploaded"];
         delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/projects/{projectId}/documents/{documentId}/unlock": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                projectId: components["parameters"]["ProjectId"];
+                documentId: components["parameters"]["DocumentId"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** @description Opens a file that needs a password. The password is used once, in memory. It is never stored or logged. */
+        post: operations["unlockDocument"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/projects/{projectId}/documents/{documentId}/link": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                projectId: components["parameters"]["ProjectId"];
+                documentId: components["parameters"]["DocumentId"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** @description A link to the file itself that stops working after about a minute. */
+        post: operations["linkDocument"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/projects/{projectId}/documents/move": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                projectId: components["parameters"]["ProjectId"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** @description Moves all of them or none. */
+        post: operations["moveDocuments"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/projects/{projectId}/documents/search": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                projectId: components["parameters"]["ProjectId"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** @description Looks inside the files. It is a POST so that the words never appear in an address or its logs. */
+        post: operations["searchDocuments"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/projects/{projectId}/passages/{passageId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                projectId: components["parameters"]["ProjectId"];
+                passageId: string;
+            };
+            cookie?: never;
+        };
+        /** @description Where a cited passage is, so the viewer can open the file there. */
+        get: operations["findPassage"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/projects/{projectId}/folders": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                projectId: components["parameters"]["ProjectId"];
+            };
+            cookie?: never;
+        };
+        get: operations["listFolders"];
+        put?: never;
+        post: operations["createFolder"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/projects/{projectId}/folders/{folderId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                projectId: components["parameters"]["ProjectId"];
+                folderId: string;
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put: operations["renameFolder"];
+        post?: never;
+        delete: operations["deleteFolder"];
         options?: never;
         head?: never;
         patch?: never;
@@ -191,6 +326,8 @@ export interface components {
             name: string;
             /** Format: int64 */
             bytes: number;
+            /** Format: uuid */
+            folderId?: string;
         };
         Upload: {
             /** Format: uuid */
@@ -198,7 +335,7 @@ export interface components {
             uploadUrl: string;
         };
         /** @enum {string} */
-        DocumentStatus: "uploading" | "checking" | "reading" | "indexing" | "ready" | "failed";
+        DocumentStatus: "uploading" | "checking" | "reading" | "indexing" | "ready" | "failed" | "needs_password";
         Document: {
             /** Format: uuid */
             id: string;
@@ -211,6 +348,64 @@ export interface components {
             warnings: string[];
             /** Format: date-time */
             createdAt: string;
+            /**
+             * Format: uuid
+             * @description Left out when the file is in no folder.
+             */
+            folderId?: string;
+        };
+        Folder: {
+            /** Format: uuid */
+            id: string;
+            name: string;
+        };
+        FolderList: {
+            folders: components["schemas"]["Folder"][];
+        };
+        FolderName: {
+            name: string;
+        };
+        Move: {
+            documentIds: string[];
+            /**
+             * Format: uuid
+             * @description Leave out to take the files out of their folders.
+             */
+            folderId?: string;
+        };
+        Unlock: {
+            password: string;
+        };
+        StillLocked: {
+            /** @enum {string} */
+            reason: "wrong_password" | "unreadable";
+            triesLeft: number;
+        };
+        WaitToUnlock: {
+            minutes: number;
+        };
+        FileLink: {
+            url: string;
+            /**
+             * @description A Word file opens as the text we read from it, in contracts/document-format.
+             * @enum {string}
+             */
+            kind: "pdf" | "text";
+            name: string;
+        };
+        DocumentHit: {
+            /** Format: uuid */
+            passageId: string;
+            /** Format: uuid */
+            documentId: string;
+            name: string;
+            page: number;
+            text: string;
+        };
+        DocumentHits: {
+            hits: components["schemas"]["DocumentHit"][];
+            /** @description Only exact words were searched this time. */
+            keywordOnly: boolean;
         };
         DocumentList: {
             documents: components["schemas"]["Document"][];
@@ -222,6 +417,7 @@ export interface components {
     responses: never;
     parameters: {
         ProjectId: string;
+        DocumentId: string;
     };
     requestBodies: never;
     headers: never;
@@ -461,7 +657,7 @@ export interface operations {
             header?: never;
             path: {
                 projectId: components["parameters"]["ProjectId"];
-                documentId: string;
+                documentId: components["parameters"]["DocumentId"];
             };
             cookie?: never;
         };
@@ -469,6 +665,262 @@ export interface operations {
         responses: {
             /** @description started */
             202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    unlockDocument: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                projectId: components["parameters"]["ProjectId"];
+                documentId: components["parameters"]["DocumentId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["Unlock"];
+            };
+        };
+        responses: {
+            /** @description Unlocked, and being read. */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description It did not open. */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StillLocked"];
+                };
+            };
+            /** @description Too many wrong passwords. Nothing was tried. */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WaitToUnlock"];
+                };
+            };
+        };
+    };
+    linkDocument: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                projectId: components["parameters"]["ProjectId"];
+                documentId: components["parameters"]["DocumentId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description ok */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FileLink"];
+                };
+            };
+        };
+    };
+    moveDocuments: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                projectId: components["parameters"]["ProjectId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["Move"];
+            };
+        };
+        responses: {
+            /** @description moved */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    searchDocuments: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                projectId: components["parameters"]["ProjectId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    query: string;
+                };
+            };
+        };
+        responses: {
+            /** @description ok */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DocumentHits"];
+                };
+            };
+        };
+    };
+    findPassage: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                projectId: components["parameters"]["ProjectId"];
+                passageId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description ok */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DocumentHit"];
+                };
+            };
+        };
+    };
+    listFolders: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                projectId: components["parameters"]["ProjectId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description ok */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FolderList"];
+                };
+            };
+        };
+    };
+    createFolder: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                projectId: components["parameters"]["ProjectId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["FolderName"];
+            };
+        };
+        responses: {
+            /** @description created */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Folder"];
+                };
+            };
+            /** @description The name is taken. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    renameFolder: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                projectId: components["parameters"]["ProjectId"];
+                folderId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["FolderName"];
+            };
+        };
+        responses: {
+            /** @description renamed */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description The name is taken. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    deleteFolder: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                projectId: components["parameters"]["ProjectId"];
+                folderId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description deleted */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description The folder still has files in it. */
+            409: {
                 headers: {
                     [name: string]: unknown;
                 };
