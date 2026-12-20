@@ -54,6 +54,7 @@ type input struct {
 	On        string   `json:"on"`
 	Title     string   `json:"title"`
 	Columns   []Column `json:"columns"`
+	Note      string   `json:"note"`
 	Kind      string   `json:"kind"`
 	Serious   string   `json:"serious"`
 	Evidence  []struct {
@@ -174,6 +175,8 @@ var tools = map[string]tool{
 	"propose_finding": {"Put a problem you found on the matter's list, for a lawyer to accept or dismiss. A risk, a paper that is mentioned and not among the files, or two statements that cannot both be true.",
 		`{"type":"object","properties":{"kind":{"type":"string","enum":["risk","missing_paper","contradiction"]},"title":{"type":"string","description":"One plain sentence."},"serious":{"type":"string","enum":["high","medium","low"]},"evidence":{"type":"array","minItems":1,"maxItems":4,"items":{"type":"object","properties":{"source":{"type":"string","description":"A label such as S3, from a file."},"quote":{"type":"string","description":"4 to 40 words copied exactly."}},"required":["source","quote"],"additionalProperties":false}}},"required":["kind","title","serious","evidence"],"additionalProperties":false}`,
 		still("Proposing a finding", "Proposed a finding"), (*Activities).proposeFinding},
+	"propose_note": {"Suggest one lasting fact or preference about this matter that later work should know, such as who the client is. A lawyer decides whether to keep it.",
+		one("note", "One short sentence."), still("Proposing a note to remember", "Proposed a note to remember"), (*Activities).proposeNote},
 	"propose_table": {"Propose a review table: files as rows, one question in each column. The lawyer decides whether to make it. Use it when the lawyer wants the same facts from many files.",
 		`{"type":"object","properties":{"title":{"type":"string"},"columns":{"type":"array","minItems":1,"maxItems":20,"items":{"type":"object","properties":{"title":{"type":"string","description":"One to three words."},"question":{"type":"string","description":"One question about one file, complete in itself."},"kind":{"type":"string","enum":["text","yes_no","date","amount","choice"]},"choices":{"type":"array","items":{"type":"string"},"description":"Only for choice."}},"required":["title","question","kind"],"additionalProperties":false}},"documents":{"type":"array","items":{"type":"string"},"description":"File names as listed. Every file when left out."}},"required":["title","columns"],"additionalProperties":false}`, nil, nil},
 	"ask_lawyer": {"Ask the lawyer one question and wait for the reply. Only when the work cannot go on without it.",

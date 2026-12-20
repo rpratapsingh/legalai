@@ -134,13 +134,15 @@ func (a *Activities) ReadPart(ctx context.Context, work, version string) error {
 			return a.endPart(ctx, who, project, r, version, "refused")
 		}
 	}
+	open := false // a stop that came in the meantime must not be undone
 	if err := a.save(ctx, who, "starting the part", func(tx pgx.Tx) error {
-		if _, err := tx.Exec(ctx, `UPDATE agents.part_versions SET status='working' WHERE id=$1`, version); err != nil || r.kind != "first" {
+		done, err := tx.Exec(ctx, `UPDATE agents.part_versions SET status='working' WHERE id=$1 AND status IN ('queued','working')`, version)
+		if open = err == nil && done.RowsAffected() > 0; !open || r.kind != "first" {
 			return err
 		}
-		_, err := Show(ctx, tx, who.FirmID(), project, r.task, "part:"+version+":working", "part", partEvent(r.part, r.title, "working", 0, 1))
+		_, err = Show(ctx, tx, who.FirmID(), project, r.task, "part:"+version+":working", "part", partEvent(r.part, r.title, "working", 0, 1))
 		return err
-	}); err != nil {
+	}); err != nil || !open {
 		return err
 	}
 	batch := a.Sources
@@ -404,9 +406,13 @@ func list(used []writer.Source) []map[string]any {
 // plan, what was noted, the last results, and the passages worth keeping.
 func (a *Activities) fresh(ctx context.Context, tx pgx.Tx, t *task, n int) (string, error) {
 	var b strings.Builder
-	b.WriteString("This work began earlier and goes on here.\nThe lawyer asked:\n" + t.body)
+	memory, err := kept(ctx, tx, t.project)
+	if err != nil {
+		return "", err
+	}
+	b.WriteString(memory + "This work began earlier and goes on here.\nThe lawyer asked:\n" + t.body)
 	var plan []byte
-	err := tx.QueryRow(ctx, `SELECT data->'plan' FROM agents.events WHERE task_id=$1 AND kind='plan' ORDER BY number DESC LIMIT 1`, t.id).Scan(&plan)
+	err = tx.QueryRow(ctx, `SELECT data->'plan' FROM agents.events WHERE task_id=$1 AND kind='plan' ORDER BY number DESC LIMIT 1`, t.id).Scan(&plan)
 	if err != nil && !errors.Is(err, pgx.ErrNoRows) {
 		return "", err
 	}

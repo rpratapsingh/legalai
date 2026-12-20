@@ -335,6 +335,24 @@ func (e NewRunRecipe) Valid() bool {
 	}
 }
 
+// Defines values for NoteState.
+const (
+	Proposed NoteState = "proposed"
+	Saved    NoteState = "saved"
+)
+
+// Valid indicates whether the value is a known member of the NoteState enum.
+func (e NoteState) Valid() bool {
+	switch e {
+	case Proposed:
+		return true
+	case Saved:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for PartStatus.
 const (
 	PartStatusDone    PartStatus = "done"
@@ -903,6 +921,28 @@ type NewTask struct {
 	ThreadId *openapi_types.UUID `json:"threadId,omitempty"`
 }
 
+// Note defines model for Note.
+type Note struct {
+	ChangedAt time.Time          `json:"changedAt"`
+	FromAgent bool               `json:"fromAgent"`
+	Id        openapi_types.UUID `json:"id"`
+
+	// Mine This person saved it last.
+	Mine  bool      `json:"mine"`
+	State NoteState `json:"state"`
+	Text  string    `json:"text"`
+}
+
+// NoteState defines model for Note.State.
+type NoteState string
+
+// NoteList defines model for NoteList.
+type NoteList struct {
+	// Most How many a matter can keep.
+	Most  int    `json:"most"`
+	Notes []Note `json:"notes"`
+}
+
 // Part defines model for Part.
 type Part struct {
 	Dates        int                `json:"dates"`
@@ -1272,6 +1312,11 @@ type ReviewIssueJSONBody struct {
 	Review IssueReview `json:"review"`
 }
 
+// SaveNoteJSONBody defines body for SaveNote for application/json ContentType.
+type SaveNoteJSONBody struct {
+	Text string `json:"text"`
+}
+
 // ExportDatesParams defines parameters for ExportDates.
 type ExportDatesParams struct {
 	As As `form:"as" json:"as"`
@@ -1285,6 +1330,12 @@ type ExportFindingsParams struct {
 // FindIssuesJSONBody defines body for FindIssues for application/json ContentType.
 type FindIssuesJSONBody struct {
 	Id openapi_types.UUID `json:"id"`
+}
+
+// AddNoteJSONBody defines body for AddNote for application/json ContentType.
+type AddNoteJSONBody struct {
+	Id   openapi_types.UUID `json:"id"`
+	Text string             `json:"text"`
 }
 
 // ExportTableParams defines parameters for ExportTable.
@@ -1310,11 +1361,17 @@ type ReviewLimitJSONRequestBody = Decision
 // SetLimitStartJSONRequestBody defines body for SetLimitStart for application/json ContentType.
 type SetLimitStartJSONRequestBody = LimitStart
 
+// SaveNoteJSONRequestBody defines body for SaveNote for application/json ContentType.
+type SaveNoteJSONRequestBody SaveNoteJSONBody
+
 // AskPartJSONRequestBody defines body for AskPart for application/json ContentType.
 type AskPartJSONRequestBody = NewPartVersion
 
 // FindIssuesJSONRequestBody defines body for FindIssues for application/json ContentType.
 type FindIssuesJSONRequestBody FindIssuesJSONBody
+
+// AddNoteJSONRequestBody defines body for AddNote for application/json ContentType.
+type AddNoteJSONRequestBody AddNoteJSONBody
 
 // StartRunJSONRequestBody defines body for StartRun for application/json ContentType.
 type StartRunJSONRequestBody = NewRun
@@ -1361,6 +1418,12 @@ type ServerInterface interface {
 	// (PUT /v1/limits/{itemId}/start)
 	SetLimitStart(w http.ResponseWriter, r *http.Request, itemId ItemId)
 
+	// (DELETE /v1/notes/{noteId})
+	DeleteNote(w http.ResponseWriter, r *http.Request, noteId openapi_types.UUID)
+
+	// (PUT /v1/notes/{noteId})
+	SaveNote(w http.ResponseWriter, r *http.Request, noteId openapi_types.UUID)
+
 	// (GET /v1/parts/{partId})
 	GetPart(w http.ResponseWriter, r *http.Request, partId PartId)
 
@@ -1384,6 +1447,12 @@ type ServerInterface interface {
 
 	// (POST /v1/projects/{projectId}/issues)
 	FindIssues(w http.ResponseWriter, r *http.Request, projectId ProjectId)
+
+	// (GET /v1/projects/{projectId}/notes)
+	ListNotes(w http.ResponseWriter, r *http.Request, projectId ProjectId)
+
+	// (POST /v1/projects/{projectId}/notes)
+	AddNote(w http.ResponseWriter, r *http.Request, projectId ProjectId)
 
 	// (GET /v1/projects/{projectId}/runs)
 	ListRuns(w http.ResponseWriter, r *http.Request, projectId ProjectId)
@@ -1489,6 +1558,16 @@ func (_ Unimplemented) SetLimitStart(w http.ResponseWriter, r *http.Request, ite
 	w.WriteHeader(http.StatusNotImplemented)
 }
 
+// (DELETE /v1/notes/{noteId})
+func (_ Unimplemented) DeleteNote(w http.ResponseWriter, r *http.Request, noteId openapi_types.UUID) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// (PUT /v1/notes/{noteId})
+func (_ Unimplemented) SaveNote(w http.ResponseWriter, r *http.Request, noteId openapi_types.UUID) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
 // (GET /v1/parts/{partId})
 func (_ Unimplemented) GetPart(w http.ResponseWriter, r *http.Request, partId PartId) {
 	w.WriteHeader(http.StatusNotImplemented)
@@ -1526,6 +1605,16 @@ func (_ Unimplemented) ListIssues(w http.ResponseWriter, r *http.Request, projec
 
 // (POST /v1/projects/{projectId}/issues)
 func (_ Unimplemented) FindIssues(w http.ResponseWriter, r *http.Request, projectId ProjectId) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// (GET /v1/projects/{projectId}/notes)
+func (_ Unimplemented) ListNotes(w http.ResponseWriter, r *http.Request, projectId ProjectId) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// (POST /v1/projects/{projectId}/notes)
+func (_ Unimplemented) AddNote(w http.ResponseWriter, r *http.Request, projectId ProjectId) {
 	w.WriteHeader(http.StatusNotImplemented)
 }
 
@@ -1846,6 +1935,58 @@ func (siw *ServerInterfaceWrapper) SetLimitStart(w http.ResponseWriter, r *http.
 	handler.ServeHTTP(w, r)
 }
 
+// DeleteNote operation middleware
+func (siw *ServerInterfaceWrapper) DeleteNote(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "noteId" -------------
+	var noteId openapi_types.UUID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "noteId", chi.URLParam(r, "noteId"), &noteId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "noteId", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.DeleteNote(w, r, noteId)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// SaveNote operation middleware
+func (siw *ServerInterfaceWrapper) SaveNote(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "noteId" -------------
+	var noteId openapi_types.UUID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "noteId", chi.URLParam(r, "noteId"), &noteId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "noteId", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.SaveNote(w, r, noteId)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
 // GetPart operation middleware
 func (siw *ServerInterfaceWrapper) GetPart(w http.ResponseWriter, r *http.Request) {
 
@@ -2077,6 +2218,58 @@ func (siw *ServerInterfaceWrapper) FindIssues(w http.ResponseWriter, r *http.Req
 
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		siw.Handler.FindIssues(w, r, projectId)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// ListNotes operation middleware
+func (siw *ServerInterfaceWrapper) ListNotes(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "projectId" -------------
+	var projectId ProjectId
+
+	err = runtime.BindStyledParameterWithOptions("simple", "projectId", chi.URLParam(r, "projectId"), &projectId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "projectId", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ListNotes(w, r, projectId)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// AddNote operation middleware
+func (siw *ServerInterfaceWrapper) AddNote(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "projectId" -------------
+	var projectId ProjectId
+
+	err = runtime.BindStyledParameterWithOptions("simple", "projectId", chi.URLParam(r, "projectId"), &projectId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "projectId", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.AddNote(w, r, projectId)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -2829,6 +3022,18 @@ func HandlerWithOptions(si ServerInterface, options ChiServerOptions) http.Handl
 	r.Group(func(r chi.Router) {
 		r.Put(options.BaseURL+"/v1/issues/{itemId}/review", wrapper.ReviewIssue)
 	})
+	r.Group(func(r chi.Router) {
+		r.Get(options.BaseURL+"/v1/projects/{projectId}/notes", wrapper.ListNotes)
+	})
+	r.Group(func(r chi.Router) {
+		r.Post(options.BaseURL+"/v1/projects/{projectId}/notes", wrapper.AddNote)
+	})
+	r.Group(func(r chi.Router) {
+		r.Delete(options.BaseURL+"/v1/notes/{noteId}", wrapper.DeleteNote)
+	})
+	r.Group(func(r chi.Router) {
+		r.Put(options.BaseURL+"/v1/notes/{noteId}", wrapper.SaveNote)
+	})
 
 	return r
 }
@@ -2969,6 +3174,39 @@ type SetLimitStart204Response struct {
 }
 
 func (response SetLimitStart204Response) VisitSetLimitStartResponse(w http.ResponseWriter) error {
+	w.WriteHeader(204)
+	return nil
+}
+
+type DeleteNoteRequestObject struct {
+	NoteId openapi_types.UUID `json:"noteId"`
+}
+
+type DeleteNoteResponseObject interface {
+	VisitDeleteNoteResponse(w http.ResponseWriter) error
+}
+
+type DeleteNote204Response struct {
+}
+
+func (response DeleteNote204Response) VisitDeleteNoteResponse(w http.ResponseWriter) error {
+	w.WriteHeader(204)
+	return nil
+}
+
+type SaveNoteRequestObject struct {
+	NoteId openapi_types.UUID `json:"noteId"`
+	Body   *SaveNoteJSONRequestBody
+}
+
+type SaveNoteResponseObject interface {
+	VisitSaveNoteResponse(w http.ResponseWriter) error
+}
+
+type SaveNote204Response struct {
+}
+
+func (response SaveNote204Response) VisitSaveNoteResponse(w http.ResponseWriter) error {
 	w.WriteHeader(204)
 	return nil
 }
@@ -3178,6 +3416,45 @@ type FindIssues202Response struct {
 
 func (response FindIssues202Response) VisitFindIssuesResponse(w http.ResponseWriter) error {
 	w.WriteHeader(202)
+	return nil
+}
+
+type ListNotesRequestObject struct {
+	ProjectId ProjectId `json:"projectId"`
+}
+
+type ListNotesResponseObject interface {
+	VisitListNotesResponse(w http.ResponseWriter) error
+}
+
+type ListNotes200JSONResponse NoteList
+
+func (response ListNotes200JSONResponse) VisitListNotesResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type AddNoteRequestObject struct {
+	ProjectId ProjectId `json:"projectId"`
+	Body      *AddNoteJSONRequestBody
+}
+
+type AddNoteResponseObject interface {
+	VisitAddNoteResponse(w http.ResponseWriter) error
+}
+
+type AddNote204Response struct {
+}
+
+func (response AddNote204Response) VisitAddNoteResponse(w http.ResponseWriter) error {
+	w.WriteHeader(204)
 	return nil
 }
 
@@ -3620,6 +3897,12 @@ type StrictServerInterface interface {
 	// (PUT /v1/limits/{itemId}/start)
 	SetLimitStart(ctx context.Context, request SetLimitStartRequestObject) (SetLimitStartResponseObject, error)
 
+	// (DELETE /v1/notes/{noteId})
+	DeleteNote(ctx context.Context, request DeleteNoteRequestObject) (DeleteNoteResponseObject, error)
+
+	// (PUT /v1/notes/{noteId})
+	SaveNote(ctx context.Context, request SaveNoteRequestObject) (SaveNoteResponseObject, error)
+
 	// (GET /v1/parts/{partId})
 	GetPart(ctx context.Context, request GetPartRequestObject) (GetPartResponseObject, error)
 
@@ -3643,6 +3926,12 @@ type StrictServerInterface interface {
 
 	// (POST /v1/projects/{projectId}/issues)
 	FindIssues(ctx context.Context, request FindIssuesRequestObject) (FindIssuesResponseObject, error)
+
+	// (GET /v1/projects/{projectId}/notes)
+	ListNotes(ctx context.Context, request ListNotesRequestObject) (ListNotesResponseObject, error)
+
+	// (POST /v1/projects/{projectId}/notes)
+	AddNote(ctx context.Context, request AddNoteRequestObject) (AddNoteResponseObject, error)
 
 	// (GET /v1/projects/{projectId}/runs)
 	ListRuns(ctx context.Context, request ListRunsRequestObject) (ListRunsResponseObject, error)
@@ -3997,6 +4286,65 @@ func (sh *strictHandler) SetLimitStart(w http.ResponseWriter, r *http.Request, i
 	}
 }
 
+// DeleteNote operation middleware
+func (sh *strictHandler) DeleteNote(w http.ResponseWriter, r *http.Request, noteId openapi_types.UUID) {
+	var request DeleteNoteRequestObject
+
+	request.NoteId = noteId
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.DeleteNote(ctx, request.(DeleteNoteRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "DeleteNote")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(DeleteNoteResponseObject); ok {
+		if err := validResponse.VisitDeleteNoteResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// SaveNote operation middleware
+func (sh *strictHandler) SaveNote(w http.ResponseWriter, r *http.Request, noteId openapi_types.UUID) {
+	var request SaveNoteRequestObject
+
+	request.NoteId = noteId
+
+	var body SaveNoteJSONRequestBody
+	if err := runtime.BindJSONBody(r, &body); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.SaveNote(ctx, request.(SaveNoteRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "SaveNote")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(SaveNoteResponseObject); ok {
+		if err := validResponse.VisitSaveNoteResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
 // GetPart operation middleware
 func (sh *strictHandler) GetPart(w http.ResponseWriter, r *http.Request, partId PartId) {
 	var request GetPartRequestObject
@@ -4214,6 +4562,65 @@ func (sh *strictHandler) FindIssues(w http.ResponseWriter, r *http.Request, proj
 		sh.options.ResponseErrorHandlerFunc(w, r, err)
 	} else if validResponse, ok := response.(FindIssuesResponseObject); ok {
 		if err := validResponse.VisitFindIssuesResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// ListNotes operation middleware
+func (sh *strictHandler) ListNotes(w http.ResponseWriter, r *http.Request, projectId ProjectId) {
+	var request ListNotesRequestObject
+
+	request.ProjectId = projectId
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.ListNotes(ctx, request.(ListNotesRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "ListNotes")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(ListNotesResponseObject); ok {
+		if err := validResponse.VisitListNotesResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// AddNote operation middleware
+func (sh *strictHandler) AddNote(w http.ResponseWriter, r *http.Request, projectId ProjectId) {
+	var request AddNoteRequestObject
+
+	request.ProjectId = projectId
+
+	var body AddNoteJSONRequestBody
+	if err := runtime.BindJSONBody(r, &body); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.AddNote(ctx, request.(AddNoteRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "AddNote")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(AddNoteResponseObject); ok {
+		if err := validResponse.VisitAddNoteResponse(w); err != nil {
 			sh.options.ResponseErrorHandlerFunc(w, r, err)
 		}
 	} else if response != nil {

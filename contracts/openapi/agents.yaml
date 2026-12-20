@@ -160,6 +160,22 @@ paths:
       operationId: reviewIssue
       requestBody: { required: true, content: { application/json: { schema: { type: object, required: [review], properties: { review: { $ref: "#/components/schemas/IssueReview" } } } } } }
       responses: { "204": { description: saved } }
+  /v1/projects/{projectId}/notes:
+    parameters: [{ $ref: "#/components/parameters/ProjectId" }]
+    get: { operationId: listNotes, description: "What the AI keeps in mind about this matter: proposed notes first, then the saved ones.", responses: { "200": { description: ok, content: { application/json: { schema: { $ref: "#/components/schemas/NoteList" } } } } } }
+    post:
+      operationId: addNote
+      description: 400 when the matter already keeps the most it can.
+      requestBody: { required: true, content: { application/json: { schema: { type: object, required: [id, text], properties: { id: { type: string, format: uuid }, text: { type: string, minLength: 1, maxLength: 500 } } } } } }
+      responses: { "204": { description: saved } }
+  /v1/notes/{noteId}:
+    parameters: [{ name: noteId, in: path, required: true, schema: { type: string, format: uuid } }]
+    put:
+      operationId: saveNote
+      description: Changes a note, or saves one the agent proposed.
+      requestBody: { required: true, content: { application/json: { schema: { type: object, required: [text], properties: { text: { type: string, minLength: 1, maxLength: 500 } } } } } }
+      responses: { "204": { description: saved } }
+    delete: { operationId: deleteNote, responses: { "204": { description: gone } } }
 components:
   parameters:
     As: { name: as, in: query, required: true, schema: { type: string, enum: [excel, word] } }
@@ -280,3 +296,5 @@ components:
     Issue: { type: object, required: [id, kind, serious, title, sources, foundBy, review], properties: { id: { type: string, format: uuid }, kind: { type: string, enum: [risk, missing_paper, contradiction] }, serious: { type: string, enum: [high, medium, low] }, title: { type: string }, sources: { type: array, description: A contradiction has two or more., items: { $ref: "#/components/schemas/IssueSource" } }, foundBy: { type: string, enum: [run, agent] }, review: { $ref: "#/components/schemas/IssueReview" } } }
     IssueRun: { type: object, required: [id, status, problem, leftOut, createdAt, files, filesDone, notRead], properties: { id: { type: string, format: uuid }, status: { type: string, enum: [working, done, stopped, failed] }, problem: { type: string }, leftOut: { type: integer, description: Statements that were not compared because there were too many. }, createdAt: { type: string, format: date-time }, files: { type: integer }, filesDone: { type: integer }, notRead: { type: array, items: { type: string } } } }
     IssueList: { type: object, required: [issues], properties: { issues: { type: array, items: { $ref: "#/components/schemas/Issue" } }, run: { $ref: "#/components/schemas/IssueRun" } } }
+    Note: { type: object, required: [id, text, state, fromAgent, mine, changedAt], properties: { id: { type: string, format: uuid }, text: { type: string }, state: { type: string, enum: [proposed, saved] }, fromAgent: { type: boolean }, mine: { type: boolean, description: This person saved it last. }, changedAt: { type: string, format: date-time } } }
+    NoteList: { type: object, required: [notes, most], properties: { notes: { type: array, items: { $ref: "#/components/schemas/Note" } }, most: { type: integer, description: How many a matter can keep. } } }

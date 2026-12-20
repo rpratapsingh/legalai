@@ -7,6 +7,7 @@ import { canEdit, useThreads, useWaiting, useWork, waitsIn } from "./data";
 import { Documents } from "./documents";
 import { day, kinds } from "./format";
 import { Issues } from "./issues";
+import { Memory } from "./memory";
 import { Page } from "./shell";
 import { Tables, TableView } from "./tables";
 import { took } from "./task";
@@ -27,7 +28,7 @@ export function MatterLayout() {
   if (threadId) return <Outlet />;
   const p = project.data;
   const waits = waitsIn(waiting.data, projectId);
-  const tabs = [["/projects/$projectId", "Threads"], ["/projects/$projectId/work", "Work"], ["/projects/$projectId/tables", "Tables"], ["/projects/$projectId/findings", "Findings"], ["/projects/$projectId/documents", "Documents"], ["/projects/$projectId/dates", "Dates"]] as const;
+  const tabs = [["/projects/$projectId", "Threads"], ["/projects/$projectId/work", "Work"], ["/projects/$projectId/tables", "Tables"], ["/projects/$projectId/findings", "Findings"], ["/projects/$projectId/documents", "Documents"], ["/projects/$projectId/dates", "Dates"], ["/projects/$projectId/memory", "Memory"]] as const;
   return <>
     <header className="px-5 pt-6 md:px-9"><div className="mx-auto max-w-[960px]">
       <p className="m-0 text-[13px]"><Link to="/clients/$clientId" params={{ clientId: p.clientId }} className="text-soft no-underline hover:underline">{p.clientName}</Link></p>
@@ -48,6 +49,10 @@ export function DocumentsTab() {
 export function DatesTab() {
   const project = useQuery(projectQuery(useProjectId()));
   return project.data ? <Dates key={project.data.id} project={project.data} /> : null;
+}
+export function MemoryTab() {
+  const project = useQuery(projectQuery(useProjectId()));
+  return <Page>{project.data && <Memory key={project.data.id} project={project.data} />}</Page>;
 }
 export function TablesTab() {
   const project = useQuery(projectQuery(useProjectId()));
