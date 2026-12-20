@@ -619,7 +619,8 @@ export interface components {
         TaskEvent: {
             number: number;
             /** @enum {string} */
-            kind: "step" | "note" | "plan" | "message" | "question" | "reply" | "paragraph" | "part";
+            kind: "step" | "note" | "plan" | "message" | "question" | "reply" | "paragraph" | "part" | "table";
+            table?: components["schemas"]["ProposedTable"];
             part?: components["schemas"]["TaskPart"];
             step?: components["schemas"]["TaskStep"];
             /** @description For a note, message, reply or paragraph. */
@@ -946,6 +947,18 @@ export interface components {
             action: "confirmed" | "corrected" | "reopened";
             /** @description Needed for corrected. */
             text?: string;
+        };
+        /** @description A table the agent suggests. It exists once someone creates it with this id. */
+        ProposedTable: {
+            /** Format: uuid */
+            id: string;
+            title: string;
+            columns: components["schemas"]["ColumnQuestion"][];
+            files: {
+                /** Format: uuid */
+                id: string;
+                name: string;
+            }[];
         };
     };
     responses: never;

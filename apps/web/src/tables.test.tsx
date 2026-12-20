@@ -3,7 +3,7 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { cleanup, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, expect, test, vi } from "vitest";
-import { inWords, readings, Tables, TableView } from "./tables";
+import { inWords, ProposedTableCard, readings, Tables, TableView } from "./tables";
 
 const went = vi.fn();
 vi.mock("@tanstack/react-router", () => ({ Link: ({ children }: { children: React.ReactNode }) => <a href="/">{children}</a>, useNavigate: () => went }));
@@ -90,4 +90,21 @@ test("a new table starts with suggested questions and chosen files", async () =>
   await userEvent.click(screen.getByRole("button", { name: "Start reading" }));
   await waitFor(() => expect(went).toHaveBeenCalled());
   expect(sent[0]!.body).toMatchObject({ title: "Leases", documents: ["1"], columns: [{ title: "Term", question: "How long?", kind: "text" }] });
+});
+
+test("a table the agent proposes is made by a click, and then opens", async () => {
+  const sent: unknown[] = [];
+  vi.stubGlobal("fetch", vi.fn(async (r: Request) => {
+    if (r.method === "POST") { sent.push(await r.json()); return new Response(null, { status: 202 }); }
+    return new Response(JSON.stringify({ error: "not found" }), { status: 404, headers: { "Content-Type": "application/json" } });
+  }));
+  const proposed = { id: "s1", title: "Notices", columns: [{ title: "Date", question: "What is its date?", kind: "date" as const }], files: [{ id: "1", name: "a.pdf" }, { id: "2", name: "b.pdf" }] };
+  show(<ProposedTableCard projectId="p" table={proposed} canEdit />);
+  await userEvent.click(await screen.findByRole("button", { name: "Make this table" }));
+  expect(await screen.findByText("Open the table")).toBeTruthy();
+  expect(sent).toEqual([{ id: "s1", title: "Notices", columns: proposed.columns, documents: ["1", "2"] }]);
+  cleanup();
+  show(<ProposedTableCard projectId="p" table={proposed} canEdit={false} />);
+  await screen.findByText("Proposed table");
+  expect(screen.queryByRole("button")).toBeNull();
 });

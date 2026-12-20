@@ -52,6 +52,8 @@ type input struct {
 	Act       string   `json:"act"`
 	Section   string   `json:"section"`
 	On        string   `json:"on"`
+	Title     string   `json:"title"`
+	Columns   []Column `json:"columns"`
 }
 
 // Step is one line of the plan the lawyer sees.
@@ -163,6 +165,8 @@ var tools = map[string]tool{
 	"list_dates": {"List the dates already found in this matter's files.", none, still("Listing the dates found", "Listed the dates found"), (*Activities).listDates},
 	"update_plan": {"Show the lawyer your plan. Send the whole list each time.",
 		`{"type":"object","properties":{"steps":{"type":"array","minItems":1,"maxItems":8,"items":{"type":"object","properties":{"text":{"type":"string"},"state":{"type":"string","enum":["todo","doing","done"]}},"required":["text","state"],"additionalProperties":false}}},"required":["steps"],"additionalProperties":false}`, nil, nil},
+	"propose_table": {"Propose a review table: files as rows, one question in each column. The lawyer decides whether to make it. Use it when the lawyer wants the same facts from many files.",
+		`{"type":"object","properties":{"title":{"type":"string"},"columns":{"type":"array","minItems":1,"maxItems":20,"items":{"type":"object","properties":{"title":{"type":"string","description":"One to three words."},"question":{"type":"string","description":"One question about one file, complete in itself."},"kind":{"type":"string","enum":["text","yes_no","date","amount","choice"]},"choices":{"type":"array","items":{"type":"string"},"description":"Only for choice."}},"required":["title","question","kind"],"additionalProperties":false}},"documents":{"type":"array","items":{"type":"string"},"description":"File names as listed. Every file when left out."}},"required":["title","columns"],"additionalProperties":false}`, nil, nil},
 	"ask_lawyer": {"Ask the lawyer one question and wait for the reply. Only when the work cannot go on without it.",
 		`{"type":"object","properties":{"question":{"type":"string"},"choices":{"type":"array","maxItems":4,"items":{"type":"string"}}},"required":["question"],"additionalProperties":false}`, nil, nil},
 }

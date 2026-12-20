@@ -170,7 +170,8 @@ components:
       required: [number, kind]
       properties:
         number: { type: integer }
-        kind: { type: string, enum: [step, note, plan, message, question, reply, paragraph, part] }
+        kind: { type: string, enum: [step, note, plan, message, question, reply, paragraph, part, table] }
+        table: { $ref: "#/components/schemas/ProposedTable" }
         part: { $ref: "#/components/schemas/TaskPart" }
         step: { $ref: "#/components/schemas/TaskStep" }
         text: { type: string, description: "For a note, message, reply or paragraph." }
@@ -237,3 +238,4 @@ components:
     CellEdit: { type: object, required: [action, text, mine, at], properties: { action: { type: string, enum: [confirmed, corrected, reopened] }, text: { type: string }, mine: { type: boolean }, at: { type: string, format: date-time } } }
     CellDetail: { type: object, required: [cell, note, removed, points, edits], properties: { cell: { $ref: "#/components/schemas/Cell" }, note: { type: string }, removed: { type: integer, description: Answers left out because their quote or source did not hold up. }, points: { type: array, items: { $ref: "#/components/schemas/CellPoint" } }, edits: { type: array, items: { $ref: "#/components/schemas/CellEdit" } } } }
     CellReview: { type: object, required: [action], properties: { action: { type: string, enum: [confirmed, corrected, reopened] }, text: { type: string, maxLength: 2000, description: Needed for corrected. } } }
+    ProposedTable: { type: object, description: "A table the agent suggests. It exists once someone creates it with this id.", required: [id, title, columns, files], properties: { id: { type: string, format: uuid }, title: { type: string }, columns: { type: array, items: { $ref: "#/components/schemas/ColumnQuestion" } }, files: { type: array, items: { type: object, required: [id, name], properties: { id: { type: string, format: uuid }, name: { type: string } } } } } }

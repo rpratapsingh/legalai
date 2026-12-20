@@ -33,7 +33,7 @@ export function MatterLayout() {
         <div className="min-w-0"><h1 className="m-0 flex items-center gap-2 text-2xl font-semibold tracking-tight">{p.name}{p.status !== "active" && <Label>Closed</Label>}</h1><p className="m-0 mt-0.5 text-soft">{about(p)}</p></div>
         {canEdit(p) && <Link to="/new" search={{ matter: p.id }} className="inline-flex shrink-0 items-center gap-1.5 rounded bg-act px-3 py-1.5 text-[13px] font-medium text-on-act no-underline hover:opacity-85"><SquarePen size={14} aria-hidden />New thread</Link>}
       </div>
-      <nav aria-label="Matter" className="mt-4 flex gap-5 border-b border-line">{tabs.map(([to, name]) => <Link key={to} to={to} params={{ projectId }} activeOptions={{ exact: true }} className="-mb-px flex items-center gap-1.5 border-b-2 border-transparent pb-2 text-soft no-underline hover:text-ink" activeProps={{ className: "border-b-accent! font-medium text-ink!" }}>{name}{(name === "Dates" ? waits.dates : name === "Threads" && waits.threads) && <Dot>Waiting for you</Dot>}</Link>)}</nav>
+      <nav aria-label="Matter" className="mt-4 flex gap-5 border-b border-line">{tabs.map(([to, name]) => <Link key={to} to={to} params={{ projectId }} activeOptions={{ exact: to === "/projects/$projectId" }} className="-mb-px flex items-center gap-1.5 border-b-2 border-transparent pb-2 text-soft no-underline hover:text-ink" activeProps={{ className: "border-b-accent! font-medium text-ink!" }}>{name}{(name === "Dates" ? waits.dates : name === "Threads" && waits.threads) && <Dot>Waiting for you</Dot>}</Link>)}</nav>
     </div></header>
     <Outlet />
   </>;

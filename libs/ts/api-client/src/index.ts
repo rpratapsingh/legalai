@@ -47,6 +47,7 @@ export type TableSummary = Agents["schemas"]["TableSummary"];
 export type TableSuggestions = Agents["schemas"]["TableSuggestions"];
 export type ColumnQuestion = Agents["schemas"]["ColumnQuestion"];
 export type ReviewTable = Agents["schemas"]["Table"];
+export type ProposedTable = Agents["schemas"]["ProposedTable"];
 export type TableCell = Agents["schemas"]["Cell"];
 export type CellDetail = Agents["schemas"]["CellDetail"];
 export type Review = Agents["schemas"]["Review"];

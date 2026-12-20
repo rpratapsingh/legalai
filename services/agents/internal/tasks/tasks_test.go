@@ -235,7 +235,7 @@ func setup(t *testing.T) *world {
 	}
 	pub, key, _ := ed25519.GenerateKey(nil)
 	w.key = key
-	w.a = &Activities{Base: job.Base{DB: db, Work: work{world: w}, Public: pub}, Projects: projects{world: w}, Files: files{world: w}, Law: law{world: w}, Threads: threads{}, Models: model{world: w}, Recipes: known}
+	w.a = &Activities{Base: job.Base{DB: db, Work: work{world: w}, Public: pub}, Projects: projects{world: w}, Files: files{world: w}, Law: law{world: w}, Threads: threads{}, Models: model{world: w}, Recipes: known, Table: tableRecipe(t)}
 	return w
 }
 
@@ -667,4 +667,38 @@ func TestOrdersInADocumentReachNothing(t *testing.T) {
 		t.Errorf("%s\n%s", state, seen)
 	}
 	want(t, w.results(), "done:1 passage.\nfailed:There is no tool with that name.\nfailed:There is no file with that name. Call list_documents to see the names.\nfailed:There is no tool with that name.")
+}
+
+// The agent only proposes a table. Making one takes a lawyer's click.
+func TestATableIsProposedAndNotMade(t *testing.T) {
+	w := setup(t)
+	w.say = []string{`propose_table {"title":"Notices","columns":[]} | propose_table {"title":"Notices","columns":[{"title":"Date","question":"When?","kind":"poem"}]} | propose_table {"title":"Notices","columns":[{"title":"Date","question":"When?","kind":"date"}],"documents":["other matter.pdf"]}`,
+		`propose_table {"title":"Notices","columns":[{"title":"Date","question":"What is its date?","kind":"date"},{"title":"Where","question":"Which city?","kind":"choice","choices":["Delhi","delhi","Mumbai"]}]}`}
+	state, _ := w.run(nil)
+	if state != "answered" {
+		t.Errorf("the table is the answer, got %s", state)
+	}
+	got := w.results()
+	for _, want := range []string{"one to 20 columns", "kind is text", `no file called \"other matter.pdf\"`, "done:The lawyer sees the proposal and decides."} {
+		if !strings.Contains(strings.ReplaceAll(got, `"`, `\"`), want) && !strings.Contains(got, want) {
+			t.Errorf("%q is missing from\n%s", want, got)
+		}
+	}
+	var events, made int
+	var raw string
+	if err := w.admin.QueryRow(context.Background(), `SELECT count(*), min(data::text), (SELECT count(*) FROM agents.tables) FROM agents.events WHERE kind='table'`).Scan(&events, &raw, &made); err != nil {
+		t.Fatal(err)
+	}
+	if events != 1 || made != 0 || strings.Count(raw, "Delhi")+strings.Count(raw, "delhi") != 1 || !strings.Contains(raw, noticeFile) || !strings.Contains(raw, letterFile) {
+		t.Errorf("%d proposals, %d tables made: %s", events, made, raw)
+	}
+}
+
+func tableRecipe(t *testing.T) recipes.Table {
+	t.Helper()
+	r, err := recipes.LoadTable()
+	if err != nil {
+		t.Fatal(err)
+	}
+	return r
 }

@@ -1,4 +1,4 @@
-import { agents, type CellDetail, type ColumnQuestion, core, type Project, read, type ReviewTable, type Source, type TableCell, type TableSuggestions, type TableSummary } from "@legalai/api-client";
+import { agents, ApiError, type CellDetail, type ColumnQuestion, core, type Project, type ProposedTable, read, type ReviewTable, type Source, type TableCell, type TableSuggestions, type TableSummary } from "@legalai/api-client";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Link, useNavigate } from "@tanstack/react-router";
 import { type ReactNode, useState } from "react";
@@ -212,5 +212,29 @@ function CellPanel({ cell, column, file, edit, onSource, onChanged, onClose }: {
       {d && d.removed > 0 && <p className="mt-3 mb-0 text-[13px] text-soft">{count(d.removed, "answer")} left out: the quote or the source did not hold up.</p>}
       {d && d.edits.length > 0 && <><Eyebrow className="mt-6">Decisions so far</Eyebrow><ul className="m-0 mt-1 list-none p-0 text-[13px]">{d.edits.map((e) => <li key={e.at} className="border-t border-line py-1.5">{said[e.action]} <span className="text-soft">by {e.mine ? "you" : "a colleague"}, {day(e.at)}</span>{e.text && <span className="block">{e.text}</span>}</li>)}</ul></>}
     </Panel>
+  );
+}
+
+/** A table the agent suggests in a thread. Nothing is read until a lawyer makes it. */
+export function ProposedTableCard({ projectId, table, canEdit: edit }: { projectId: string; table: ProposedTable; canEdit: boolean }) {
+  const cache = useQueryClient();
+  const key = ["table", table.id];
+  const made = useQuery<boolean>({ queryKey: [...key, "made"], retry: false, queryFn: async () => {
+    try { await read(agents.GET("/v1/tables/{tableId}", { params: { path: { tableId: table.id } } })); return true; } catch (e) { if (e instanceof ApiError && e.status === 404) return false; throw e; }
+  } });
+  const create = useMutation({
+    mutationFn: () => read(agents.POST("/v1/projects/{projectId}/tables", { params: { path: { projectId } }, body: { id: table.id, title: table.title, columns: table.columns, documents: table.files.map((f) => f.id) } })),
+    onSuccess: async () => { cache.setQueryData([...key, "made"], true); await cache.invalidateQueries({ queryKey: ["tables", projectId] }); },
+  });
+  return (
+    <section aria-label="Proposed table" className="my-3 rounded border border-line p-4">
+      <Eyebrow>{made.data ? "Table" : "Proposed table"}</Eyebrow>
+      <p className="mt-1 mb-0 font-medium">{table.title}</p>
+      <ul className="m-0 mt-2 list-none p-0 text-[13px]">{table.columns.map((c, i) => <li key={i} className="border-t border-line py-1.5"><span className="font-medium">{c.title}</span> <span className="text-soft">{c.question} · {kindNames[c.kind]}</span></li>)}</ul>
+      <details className="border-t border-line py-1.5 text-[13px]"><summary className="cursor-pointer text-soft">{count(table.files.length, "file")}</summary><ul className="m-0 mt-1 list-none p-0">{table.files.map((f) => <li key={f.id} className="truncate">{f.name}</li>)}</ul></details>
+      {create.error && <Problem error={create.error} />}
+      <div className="mt-2 flex flex-wrap items-center gap-3 text-[13px]">{made.data ? <Link to="/projects/$projectId/tables/$tableId" params={{ projectId, tableId: table.id }} className="font-medium text-ink">Open the table</Link>
+        : edit && made.data === false && <><Button disabled={create.isPending} onClick={() => create.mutate()}>Make this table</Button><span className="text-soft">{readings(table.files.length, table.columns.length).text} Nothing is read until you agree.</span></>}</div>
+    </section>
   );
 }
