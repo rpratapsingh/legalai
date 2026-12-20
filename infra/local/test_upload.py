@@ -1,13 +1,15 @@
 """Uploads invented files through the real gateway and storage, and waits for each."""
+import io
 import os
 import sys
 import time
 import urllib.error
 import urllib.request
 import uuid
+import zipfile
 
 from person import Person
-from samples import FILES, LOCKED, PASSWORD, add
+from samples import FILES, LETTER, LOCKED, PASSWORD, add, word
 
 failures = []
 
@@ -22,10 +24,22 @@ asha, bilal = Person().sign_in("asha"), Person().sign_in("bilal")
 _, client = asha.call("POST", "/api/core/v1/clients", {"name": "Upload Test Client"})
 _, project = asha.call("POST", "/api/core/v1/projects", {"clientId": client["id"], "name": "Loom contract", "kind": "contract"})
 docs = f"/api/core/v1/projects/{project['id']}/documents"
+# EICAR is a harmless text that every scanner reports, made for tests like this.
+# It is put together here, so that no scanner reports this repository.
+EICAR = (r"X5O!P%@AP[4\PZX54(P^)7CC)7}$EICAR-" + "STANDARD-ANTIVIRUS-TEST-FILE!$H+H*").encode()
+MALWARE = {}
+if os.environ.get("SCANNING") == "on":
+    inside = io.BytesIO(word(LETTER))
+    with zipfile.ZipFile(inside, "a") as z:
+        z.writestr("word/embeddings/oleObject1.bin", EICAR)
+    MALWARE = {"malware.pdf": EICAR, "malware inside.docx": inside.getvalue()}
+else:
+    print("        scanning is off here, so malware is not tested (SCANNING=on tests it)")
 for name, (data, _) in FILES.items():
     last = add(asha, docs, name, data)
 asha.call("POST", f"{docs}/{last}/uploaded")  # a second click
 locked = add(asha, docs, "locked.pdf", LOCKED)
+stopped = {name: add(asha, docs, name, data) for name, data in MALWARE.items()}
 
 began, give_up = time.time(), time.time() + 240
 while True:
@@ -44,6 +58,10 @@ check(f"the unlocked file: {state['locked.pdf']['status']}", state["locked.pdf"]
 for name, (_, want) in FILES.items():
     d = state[name]
     check(f"{name}: {d['status']}" + (f", {d['problem']}" if d["problem"] else ""), d["status"] == want, d)
+for name, document in stopped.items():
+    d = state[name]
+    check(f"{name} is stopped: {d['problem']}", d["status"] == "failed" and "contains malware" in (d["problem"] or ""), d)
+    check(f"{name} cannot be opened", asha.call("POST", f"{docs}/{document}/link")[0] == 404)
 print(f"        all settled in {time.time() - began:.0f}s; project {project['id']}")
 base = f"/api/research/v1/projects/{project['id']}"
 # Real local models must get these right. The fake ones in CI cannot answer.

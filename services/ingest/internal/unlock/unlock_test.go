@@ -173,18 +173,21 @@ func TestUnlockKeepsTheReceivedFileAndForgetsThePassword(t *testing.T) {
 	if got, _, err := try(as(firm), "Not-The-Word"); got != pb.Outcome_OUTCOME_WRONG_PASSWORD || err != nil || len(store.now) != 1 {
 		t.Errorf("wrong password: %v %v, %d files", got, err, len(store.now))
 	}
-	store.fails = "original" // it stops halfway, and the lawyer tries again
+	store.fails = Unchecked // it stops halfway, and the lawyer tries again
 	if _, _, err := try(as(firm), "Secret-Word-7"); err == nil {
 		t.Error("a copy that was not stored was called unlocked")
 	}
 	store.fails = ""
 	for range 2 {
 		got, size, err := try(as(firm), "Secret-Word-7")
-		if got != pb.Outcome_OUTCOME_UNLOCKED || err != nil || size != int64(len(store.now[at+"original"])) {
+		if got != pb.Outcome_OUTCOME_UNLOCKED || err != nil || size != int64(len(store.now[at+Unchecked])) {
 			t.Fatalf("right password: %v, %d bytes, %v", got, size, err)
 		}
-		if !bytes.Equal(store.now[at+"locked"], received) || bytes.Contains(store.now[at+"original"], []byte("/Encrypt")) {
+		if !bytes.Equal(store.now[at+"locked"], received) || bytes.Contains(store.now[at+Unchecked], []byte("/Encrypt")) {
 			t.Error("the received file must be kept as it was, beside an unlocked copy")
+		}
+		if !bytes.Equal(store.now[at+"original"], received) {
+			t.Error("an unlocked copy became the original before it was scanned")
 		}
 	}
 	if logged.Len() == 0 || store.seen.Len() == 0 {
