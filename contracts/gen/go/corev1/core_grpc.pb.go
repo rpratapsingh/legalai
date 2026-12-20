@@ -313,6 +313,7 @@ var WorkService_ServiceDesc = grpc.ServiceDesc{
 const (
 	ProjectService_StartWork_FullMethodName          = "/legalai.core.v1.ProjectService/StartWork"
 	ProjectService_ListReadyDocuments_FullMethodName = "/legalai.core.v1.ProjectService/ListReadyDocuments"
+	ProjectService_RecordExport_FullMethodName       = "/legalai.core.v1.ProjectService/RecordExport"
 )
 
 // ProjectServiceClient is the client API for ProjectService service.
@@ -323,6 +324,8 @@ const (
 type ProjectServiceClient interface {
 	StartWork(ctx context.Context, in *StartWorkRequest, opts ...grpc.CallOption) (*StartWorkResponse, error)
 	ListReadyDocuments(ctx context.Context, in *ListReadyDocumentsRequest, opts ...grpc.CallOption) (*ListReadyDocumentsResponse, error)
+	// Writes to the activity log that this person takes a file out of the matter. No file is given without it.
+	RecordExport(ctx context.Context, in *RecordExportRequest, opts ...grpc.CallOption) (*RecordExportResponse, error)
 }
 
 type projectServiceClient struct {
@@ -353,6 +356,16 @@ func (c *projectServiceClient) ListReadyDocuments(ctx context.Context, in *ListR
 	return out, nil
 }
 
+func (c *projectServiceClient) RecordExport(ctx context.Context, in *RecordExportRequest, opts ...grpc.CallOption) (*RecordExportResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(RecordExportResponse)
+	err := c.cc.Invoke(ctx, ProjectService_RecordExport_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
 // ProjectServiceServer is the server API for ProjectService service.
 // All implementations must embed UnimplementedProjectServiceServer
 // for forward compatibility.
@@ -361,6 +374,8 @@ func (c *projectServiceClient) ListReadyDocuments(ctx context.Context, in *ListR
 type ProjectServiceServer interface {
 	StartWork(context.Context, *StartWorkRequest) (*StartWorkResponse, error)
 	ListReadyDocuments(context.Context, *ListReadyDocumentsRequest) (*ListReadyDocumentsResponse, error)
+	// Writes to the activity log that this person takes a file out of the matter. No file is given without it.
+	RecordExport(context.Context, *RecordExportRequest) (*RecordExportResponse, error)
 	mustEmbedUnimplementedProjectServiceServer()
 }
 
@@ -376,6 +391,9 @@ func (UnimplementedProjectServiceServer) StartWork(context.Context, *StartWorkRe
 }
 func (UnimplementedProjectServiceServer) ListReadyDocuments(context.Context, *ListReadyDocumentsRequest) (*ListReadyDocumentsResponse, error) {
 	return nil, status.Error(codes.Unimplemented, "method ListReadyDocuments not implemented")
+}
+func (UnimplementedProjectServiceServer) RecordExport(context.Context, *RecordExportRequest) (*RecordExportResponse, error) {
+	return nil, status.Error(codes.Unimplemented, "method RecordExport not implemented")
 }
 func (UnimplementedProjectServiceServer) mustEmbedUnimplementedProjectServiceServer() {}
 func (UnimplementedProjectServiceServer) testEmbeddedByValue()                        {}
@@ -434,6 +452,24 @@ func _ProjectService_ListReadyDocuments_Handler(srv interface{}, ctx context.Con
 	return interceptor(ctx, in, info, handler)
 }
 
+func _ProjectService_RecordExport_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(RecordExportRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(ProjectServiceServer).RecordExport(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: ProjectService_RecordExport_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(ProjectServiceServer).RecordExport(ctx, req.(*RecordExportRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
 // ProjectService_ServiceDesc is the grpc.ServiceDesc for ProjectService service.
 // It's only intended for direct use with grpc.RegisterService,
 // and not to be introspected or modified (even as a copy)
@@ -448,6 +484,10 @@ var ProjectService_ServiceDesc = grpc.ServiceDesc{
 		{
 			MethodName: "ListReadyDocuments",
 			Handler:    _ProjectService_ListReadyDocuments_Handler,
+		},
+		{
+			MethodName: "RecordExport",
+			Handler:    _ProjectService_RecordExport_Handler,
 		},
 	},
 	Streams:  []grpc.StreamDesc{},

@@ -3,6 +3,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Link, useNavigate } from "@tanstack/react-router";
 import { type ReactNode, useState } from "react";
 import { canEdit } from "./data";
+import { ExportButtons } from "./export";
 import { day } from "./format";
 import { SourcePanel } from "./thread";
 import { Button, Eyebrow, Field, Label, type Look, Panel, Problem, Waiting } from "./ui";
@@ -152,6 +153,7 @@ export function TableView({ project, tableId }: { project: Project; tableId: str
           <div className="flex flex-wrap items-center gap-2 text-[13px]">
             <label className="flex items-center gap-1.5 text-soft"><input type="checkbox" className="accent-act" checked={onlyCheck} onChange={(e) => setOnlyCheck(e.target.checked)} />Only files with something to check</label>
             {edit && <><Button quiet onClick={() => setAdding(adding === "question" ? undefined : "question")}>Add question</Button><Button quiet onClick={() => setAdding(adding === "files" ? undefined : "files")}>Add files</Button></>}
+            <ExportButtons path={`/v1/tables/${tableId}/export`} name={t.title} />
             {edit && !t.working && again > 0 && <Button disabled={grow.isPending} onClick={() => grow.mutate({})}>Read {again} again</Button>}
             {edit && t.working && <Button quiet disabled={stop.isPending || stop.isSuccess} onClick={() => stop.mutate()}>Stop</Button>}
           </div>

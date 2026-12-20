@@ -6,7 +6,9 @@ package api
 import (
 	"bytes"
 	"context"
+	"errors"
 	"fmt"
+	"io"
 	"net/http"
 	"time"
 
@@ -495,6 +497,24 @@ func (e TaskStepStatus) Valid() bool {
 	case TaskStepStatusFailed:
 		return true
 	case TaskStepStatusRunning:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for As.
+const (
+	Excel As = "excel"
+	Word  As = "word"
+)
+
+// Valid indicates whether the value is a known member of the As enum.
+func (e As) Valid() bool {
+	switch e {
+	case Excel:
+		return true
+	case Word:
 		return true
 	default:
 		return false
@@ -995,6 +1015,9 @@ type WorkList struct {
 	Work []WorkItem `json:"work"`
 }
 
+// As defines model for As.
+type As string
+
 // ItemId defines model for ItemId.
 type ItemId = openapi_types.UUID
 
@@ -1012,6 +1035,21 @@ type TableId = openapi_types.UUID
 
 // TaskId defines model for TaskId.
 type TaskId = openapi_types.UUID
+
+// ExportDatesParams defines parameters for ExportDates.
+type ExportDatesParams struct {
+	As As `form:"as" json:"as"`
+}
+
+// ExportFindingsParams defines parameters for ExportFindings.
+type ExportFindingsParams struct {
+	As As `form:"as" json:"as"`
+}
+
+// ExportTableParams defines parameters for ExportTable.
+type ExportTableParams struct {
+	As As `form:"as" json:"as"`
+}
 
 // ReviewCellJSONRequestBody defines body for ReviewCell for application/json ContentType.
 type ReviewCellJSONRequestBody = CellReview
@@ -1067,8 +1105,14 @@ type ServerInterface interface {
 	// (GET /v1/projects/{projectId}/dates)
 	ListDates(w http.ResponseWriter, r *http.Request, projectId ProjectId)
 
+	// (GET /v1/projects/{projectId}/dates/export)
+	ExportDates(w http.ResponseWriter, r *http.Request, projectId ProjectId, params ExportDatesParams)
+
 	// (GET /v1/projects/{projectId}/findings)
 	ListFindings(w http.ResponseWriter, r *http.Request, projectId ProjectId)
+
+	// (GET /v1/projects/{projectId}/findings/export)
+	ExportFindings(w http.ResponseWriter, r *http.Request, projectId ProjectId, params ExportFindingsParams)
 
 	// (GET /v1/projects/{projectId}/runs)
 	ListRuns(w http.ResponseWriter, r *http.Request, projectId ProjectId)
@@ -1108,6 +1152,9 @@ type ServerInterface interface {
 
 	// (GET /v1/tables/{tableId})
 	GetTable(w http.ResponseWriter, r *http.Request, tableId TableId)
+
+	// (GET /v1/tables/{tableId}/export)
+	ExportTable(w http.ResponseWriter, r *http.Request, tableId TableId, params ExportTableParams)
 
 	// (POST /v1/tables/{tableId}/fills)
 	GrowTable(w http.ResponseWriter, r *http.Request, tableId TableId)
@@ -1166,8 +1213,18 @@ func (_ Unimplemented) ListDates(w http.ResponseWriter, r *http.Request, project
 	w.WriteHeader(http.StatusNotImplemented)
 }
 
+// (GET /v1/projects/{projectId}/dates/export)
+func (_ Unimplemented) ExportDates(w http.ResponseWriter, r *http.Request, projectId ProjectId, params ExportDatesParams) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
 // (GET /v1/projects/{projectId}/findings)
 func (_ Unimplemented) ListFindings(w http.ResponseWriter, r *http.Request, projectId ProjectId) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// (GET /v1/projects/{projectId}/findings/export)
+func (_ Unimplemented) ExportFindings(w http.ResponseWriter, r *http.Request, projectId ProjectId, params ExportFindingsParams) {
 	w.WriteHeader(http.StatusNotImplemented)
 }
 
@@ -1233,6 +1290,11 @@ func (_ Unimplemented) SuggestColumns(w http.ResponseWriter, r *http.Request) {
 
 // (GET /v1/tables/{tableId})
 func (_ Unimplemented) GetTable(w http.ResponseWriter, r *http.Request, tableId TableId) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// (GET /v1/tables/{tableId}/export)
+func (_ Unimplemented) ExportTable(w http.ResponseWriter, r *http.Request, tableId TableId, params ExportTableParams) {
 	w.WriteHeader(http.StatusNotImplemented)
 }
 
@@ -1457,6 +1519,48 @@ func (siw *ServerInterfaceWrapper) ListDates(w http.ResponseWriter, r *http.Requ
 	handler.ServeHTTP(w, r)
 }
 
+// ExportDates operation middleware
+func (siw *ServerInterfaceWrapper) ExportDates(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "projectId" -------------
+	var projectId ProjectId
+
+	err = runtime.BindStyledParameterWithOptions("simple", "projectId", chi.URLParam(r, "projectId"), &projectId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "projectId", Err: err})
+		return
+	}
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params ExportDatesParams
+
+	// ------------- Required query parameter "as" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, true, "as", r.URL.Query(), &params.As, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "as"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "as", Err: err})
+		}
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ExportDates(w, r, projectId, params)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
 // ListFindings operation middleware
 func (siw *ServerInterfaceWrapper) ListFindings(w http.ResponseWriter, r *http.Request) {
 
@@ -1474,6 +1578,48 @@ func (siw *ServerInterfaceWrapper) ListFindings(w http.ResponseWriter, r *http.R
 
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		siw.Handler.ListFindings(w, r, projectId)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// ExportFindings operation middleware
+func (siw *ServerInterfaceWrapper) ExportFindings(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "projectId" -------------
+	var projectId ProjectId
+
+	err = runtime.BindStyledParameterWithOptions("simple", "projectId", chi.URLParam(r, "projectId"), &projectId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "projectId", Err: err})
+		return
+	}
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params ExportFindingsParams
+
+	// ------------- Required query parameter "as" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, true, "as", r.URL.Query(), &params.As, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "as"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "as", Err: err})
+		}
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ExportFindings(w, r, projectId, params)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -1809,6 +1955,48 @@ func (siw *ServerInterfaceWrapper) GetTable(w http.ResponseWriter, r *http.Reque
 
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		siw.Handler.GetTable(w, r, tableId)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// ExportTable operation middleware
+func (siw *ServerInterfaceWrapper) ExportTable(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "tableId" -------------
+	var tableId TableId
+
+	err = runtime.BindStyledParameterWithOptions("simple", "tableId", chi.URLParam(r, "tableId"), &tableId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "tableId", Err: err})
+		return
+	}
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params ExportTableParams
+
+	// ------------- Required query parameter "as" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, true, "as", r.URL.Query(), &params.As, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "as"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "as", Err: err})
+		}
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ExportTable(w, r, tableId, params)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -2157,6 +2345,15 @@ func HandlerWithOptions(si ServerInterface, options ChiServerOptions) http.Handl
 	r.Group(func(r chi.Router) {
 		r.Put(options.BaseURL+"/v1/cells/{cellId}", wrapper.ReviewCell)
 	})
+	r.Group(func(r chi.Router) {
+		r.Get(options.BaseURL+"/v1/tables/{tableId}/export", wrapper.ExportTable)
+	})
+	r.Group(func(r chi.Router) {
+		r.Get(options.BaseURL+"/v1/projects/{projectId}/dates/export", wrapper.ExportDates)
+	})
+	r.Group(func(r chi.Router) {
+		r.Get(options.BaseURL+"/v1/projects/{projectId}/findings/export", wrapper.ExportFindings)
+	})
 
 	return r
 }
@@ -2295,6 +2492,49 @@ func (response ListDates200JSONResponse) VisitListDatesResponse(w http.ResponseW
 	return err
 }
 
+type ExportDatesRequestObject struct {
+	ProjectId ProjectId `json:"projectId"`
+	Params    ExportDatesParams
+}
+
+type ExportDatesResponseObject interface {
+	VisitExportDatesResponse(w http.ResponseWriter) error
+}
+
+type ExportDates200ResponseHeaders struct {
+	ContentDisposition *string
+}
+
+type ExportDates200ApplicationoctetStreamResponse struct {
+	Body          io.Reader
+	Headers       ExportDates200ResponseHeaders
+	ContentLength int64
+}
+
+func (response ExportDates200ApplicationoctetStreamResponse) VisitExportDatesResponse(w http.ResponseWriter) error {
+
+	w.Header().Set("Content-Type", "application/octet-stream")
+	if response.ContentLength != 0 {
+		w.Header().Set("Content-Length", fmt.Sprint(response.ContentLength))
+	}
+	if response.Headers.ContentDisposition != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "Content-Disposition", *response.Headers.ContentDisposition, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header Content-Disposition: %w", err)
+			}
+			w.Header().Set("Content-Disposition", v)
+		}
+	}
+	w.WriteHeader(200)
+
+	if closer, ok := response.Body.(io.ReadCloser); ok {
+		defer closer.Close()
+	}
+	_, err := io.Copy(w, response.Body)
+	return err
+}
+
 type ListFindingsRequestObject struct {
 	ProjectId ProjectId `json:"projectId"`
 }
@@ -2314,6 +2554,49 @@ func (response ListFindings200JSONResponse) VisitListFindingsResponse(w http.Res
 	w.Header().Set("Content-Type", "application/json")
 	w.WriteHeader(200)
 	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ExportFindingsRequestObject struct {
+	ProjectId ProjectId `json:"projectId"`
+	Params    ExportFindingsParams
+}
+
+type ExportFindingsResponseObject interface {
+	VisitExportFindingsResponse(w http.ResponseWriter) error
+}
+
+type ExportFindings200ResponseHeaders struct {
+	ContentDisposition *string
+}
+
+type ExportFindings200ApplicationoctetStreamResponse struct {
+	Body          io.Reader
+	Headers       ExportFindings200ResponseHeaders
+	ContentLength int64
+}
+
+func (response ExportFindings200ApplicationoctetStreamResponse) VisitExportFindingsResponse(w http.ResponseWriter) error {
+
+	w.Header().Set("Content-Type", "application/octet-stream")
+	if response.ContentLength != 0 {
+		w.Header().Set("Content-Length", fmt.Sprint(response.ContentLength))
+	}
+	if response.Headers.ContentDisposition != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "Content-Disposition", *response.Headers.ContentDisposition, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header Content-Disposition: %w", err)
+			}
+			w.Header().Set("Content-Disposition", v)
+		}
+	}
+	w.WriteHeader(200)
+
+	if closer, ok := response.Body.(io.ReadCloser); ok {
+		defer closer.Close()
+	}
+	_, err := io.Copy(w, response.Body)
 	return err
 }
 
@@ -2582,6 +2865,49 @@ func (response GetTable200JSONResponse) VisitGetTableResponse(w http.ResponseWri
 	return err
 }
 
+type ExportTableRequestObject struct {
+	TableId TableId `json:"tableId"`
+	Params  ExportTableParams
+}
+
+type ExportTableResponseObject interface {
+	VisitExportTableResponse(w http.ResponseWriter) error
+}
+
+type ExportTable200ResponseHeaders struct {
+	ContentDisposition *string
+}
+
+type ExportTable200ApplicationoctetStreamResponse struct {
+	Body          io.Reader
+	Headers       ExportTable200ResponseHeaders
+	ContentLength int64
+}
+
+func (response ExportTable200ApplicationoctetStreamResponse) VisitExportTableResponse(w http.ResponseWriter) error {
+
+	w.Header().Set("Content-Type", "application/octet-stream")
+	if response.ContentLength != 0 {
+		w.Header().Set("Content-Length", fmt.Sprint(response.ContentLength))
+	}
+	if response.Headers.ContentDisposition != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "Content-Disposition", *response.Headers.ContentDisposition, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header Content-Disposition: %w", err)
+			}
+			w.Header().Set("Content-Disposition", v)
+		}
+	}
+	w.WriteHeader(200)
+
+	if closer, ok := response.Body.(io.ReadCloser); ok {
+		defer closer.Close()
+	}
+	_, err := io.Copy(w, response.Body)
+	return err
+}
+
 type GrowTableRequestObject struct {
 	TableId TableId `json:"tableId"`
 	Body    *GrowTableJSONRequestBody
@@ -2710,8 +3036,14 @@ type StrictServerInterface interface {
 	// (GET /v1/projects/{projectId}/dates)
 	ListDates(ctx context.Context, request ListDatesRequestObject) (ListDatesResponseObject, error)
 
+	// (GET /v1/projects/{projectId}/dates/export)
+	ExportDates(ctx context.Context, request ExportDatesRequestObject) (ExportDatesResponseObject, error)
+
 	// (GET /v1/projects/{projectId}/findings)
 	ListFindings(ctx context.Context, request ListFindingsRequestObject) (ListFindingsResponseObject, error)
+
+	// (GET /v1/projects/{projectId}/findings/export)
+	ExportFindings(ctx context.Context, request ExportFindingsRequestObject) (ExportFindingsResponseObject, error)
 
 	// (GET /v1/projects/{projectId}/runs)
 	ListRuns(ctx context.Context, request ListRunsRequestObject) (ListRunsResponseObject, error)
@@ -2751,6 +3083,9 @@ type StrictServerInterface interface {
 
 	// (GET /v1/tables/{tableId})
 	GetTable(ctx context.Context, request GetTableRequestObject) (GetTableResponseObject, error)
+
+	// (GET /v1/tables/{tableId}/export)
+	ExportTable(ctx context.Context, request ExportTableRequestObject) (ExportTableResponseObject, error)
 
 	// (POST /v1/tables/{tableId}/fills)
 	GrowTable(ctx context.Context, request GrowTableRequestObject) (GrowTableResponseObject, error)
@@ -3023,6 +3358,33 @@ func (sh *strictHandler) ListDates(w http.ResponseWriter, r *http.Request, proje
 	}
 }
 
+// ExportDates operation middleware
+func (sh *strictHandler) ExportDates(w http.ResponseWriter, r *http.Request, projectId ProjectId, params ExportDatesParams) {
+	var request ExportDatesRequestObject
+
+	request.ProjectId = projectId
+	request.Params = params
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.ExportDates(ctx, request.(ExportDatesRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "ExportDates")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(ExportDatesResponseObject); ok {
+		if err := validResponse.VisitExportDatesResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
 // ListFindings operation middleware
 func (sh *strictHandler) ListFindings(w http.ResponseWriter, r *http.Request, projectId ProjectId) {
 	var request ListFindingsRequestObject
@@ -3042,6 +3404,33 @@ func (sh *strictHandler) ListFindings(w http.ResponseWriter, r *http.Request, pr
 		sh.options.ResponseErrorHandlerFunc(w, r, err)
 	} else if validResponse, ok := response.(ListFindingsResponseObject); ok {
 		if err := validResponse.VisitListFindingsResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// ExportFindings operation middleware
+func (sh *strictHandler) ExportFindings(w http.ResponseWriter, r *http.Request, projectId ProjectId, params ExportFindingsParams) {
+	var request ExportFindingsRequestObject
+
+	request.ProjectId = projectId
+	request.Params = params
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.ExportFindings(ctx, request.(ExportFindingsRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "ExportFindings")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(ExportFindingsResponseObject); ok {
+		if err := validResponse.VisitExportFindingsResponse(w); err != nil {
 			sh.options.ResponseErrorHandlerFunc(w, r, err)
 		}
 	} else if response != nil {
@@ -3400,6 +3789,33 @@ func (sh *strictHandler) GetTable(w http.ResponseWriter, r *http.Request, tableI
 		sh.options.ResponseErrorHandlerFunc(w, r, err)
 	} else if validResponse, ok := response.(GetTableResponseObject); ok {
 		if err := validResponse.VisitGetTableResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// ExportTable operation middleware
+func (sh *strictHandler) ExportTable(w http.ResponseWriter, r *http.Request, tableId TableId, params ExportTableParams) {
+	var request ExportTableRequestObject
+
+	request.TableId = tableId
+	request.Params = params
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.ExportTable(ctx, request.(ExportTableRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "ExportTable")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(ExportTableResponseObject); ok {
+		if err := validResponse.VisitExportTableResponse(w); err != nil {
 			sh.options.ResponseErrorHandlerFunc(w, r, err)
 		}
 	} else if response != nil {

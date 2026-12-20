@@ -1,0 +1,259 @@
+package api
+
+import (
+	"bytes"
+	"context"
+	"fmt"
+	"io"
+	"strconv"
+	"strings"
+	"time"
+
+	"github.com/google/uuid"
+	"github.com/jackc/pgx/v5"
+
+	corepb "legalai.local/legalai/contracts/gen/go/corev1"
+	"legalai.local/legalai/libs/go/authz"
+	"legalai.local/legalai/libs/go/office"
+)
+
+// file makes the export after it has been written to the activity log. If the
+// log cannot be written, there is no file.
+func (s *server) file(ctx context.Context, project uuid.UUID, what string, item *uuid.UUID, as string, make func() (office.Report, error)) (io.Reader, int64, string, error) {
+	if as != "excel" && as != "word" {
+		return nil, 0, "", errInvalid
+	}
+	r, err := make()
+	if err != nil {
+		return nil, 0, "", err
+	}
+	write, end := office.Excel, "xlsx"
+	if as == "word" {
+		write, end = office.Word, "docx"
+	}
+	raw, err := write(r)
+	if err != nil {
+		return nil, 0, "", err
+	}
+	in := &corepb.RecordExportRequest{ProjectId: project.String(), What: what, Format: as}
+	if item != nil {
+		in.ItemId = item.String()
+	}
+	if _, err := s.Core.RecordExport(authz.Pass(ctx, authz.From(ctx)), in); err != nil {
+		return nil, 0, "", err
+	}
+	// The name is ours. A title could hold anything, and it goes into a header.
+	return bytes.NewReader(raw), int64(len(raw)), fmt.Sprintf(`attachment; filename="%s-%s.%s"`, what, time.Now().Format(time.DateOnly), end), nil
+}
+
+const madeBy = "Made with legalAI on %s. It lists what the documents say, which may be wrong or disputed."
+
+func made() string { return fmt.Sprintf(madeBy, time.Now().Format("2 January 2006")) }
+
+func dayCell(iso string) office.Cell {
+	d, err := time.Parse(time.DateOnly, iso)
+	if err != nil {
+		return office.Text(iso)
+	}
+	return office.Cell{Day: d}
+}
+
+// inCell gives an answer as a day or a sum when it is exactly one.
+func inCell(kind ColumnKind, answer string) office.Cell {
+	switch kind {
+	case "date":
+		lines := strings.Split(answer, "\n")
+		if len(lines) == 1 {
+			return dayCell(answer)
+		}
+		for i, l := range lines {
+			lines[i] = dayCell(l).Words()
+		}
+		return office.Text(strings.Join(lines, "\n"))
+	case "amount":
+		lines := strings.Split(answer, "\n")
+		for i, l := range lines {
+			currency, figure, _ := strings.Cut(l, " ")
+			sum, err := strconv.ParseFloat(figure, 64)
+			if err != nil {
+				return office.Text(answer)
+			}
+			c := office.Cell{Currency: currency, Sum: sum}
+			if len(lines) == 1 {
+				return c
+			}
+			lines[i] = c.Words()
+		}
+		return office.Text(strings.Join(lines, "\n"))
+	}
+	return office.Text(answer)
+}
+
+var cellStates = map[CellStatus]string{"queued": "Not read yet", "reading": "Not read yet", "found": "Found", "not_found": "Not found in this file", "check": "To check", "failed": "Not read", "stopped": "Not read"}
+
+func (c Cell) shown(kind ColumnKind) office.Cell {
+	switch {
+	case c.Edited != nil:
+		return office.Text(*c.Edited)
+	case c.Answer != "":
+		return inCell(kind, c.Answer)
+	}
+	return office.Text(cellStates[c.Status])
+}
+
+func (c Cell) reviewed() string {
+	switch {
+	case c.Edited != nil:
+		return "Corrected by a lawyer"
+	case c.Confirmed:
+		return "Confirmed by a lawyer"
+	case c.Status == "check":
+		return "Not reviewed, to check"
+	}
+	return "Not reviewed"
+}
+
+func (s *server) ExportTable(ctx context.Context, r ExportTableRequestObject) (ExportTableResponseObject, error) {
+	got, err := s.GetTable(ctx, GetTableRequestObject{TableId: r.TableId})
+	if err != nil {
+		return nil, err
+	}
+	t := Table(got.(GetTable200JSONResponse))
+	body, size, name, err := s.file(ctx, t.ProjectId, "table", &r.TableId, string(r.Params.As), func() (office.Report, error) {
+		places, err := s.places(ctx, r.TableId)
+		return tableReport(t, places, r.Params.As == "word"), err
+	})
+	if err != nil {
+		return nil, err
+	}
+	return ExportTable200ApplicationoctetStreamResponse{Body: body, ContentLength: size, Headers: ExportTable200ResponseHeaders{ContentDisposition: &name}}, nil
+}
+
+// places gives each cell's quotes with their pages.
+func (s *server) places(ctx context.Context, table uuid.UUID) (map[uuid.UUID]string, error) {
+	out := map[uuid.UUID]string{}
+	err := s.DB.Write(ctx, authz.From(ctx), func(tx pgx.Tx) error {
+		rows, err := tx.Query(ctx, `SELECT p.cell_id, string_agg('“'||p.quote||'” (page '||p.page||')', chr(10) ORDER BY p.number) FROM agents.cell_points p JOIN agents.table_cells c ON c.id=p.cell_id WHERE c.table_id=$1 GROUP BY 1`, table)
+		if err != nil {
+			return err
+		}
+		var id uuid.UUID
+		var text string
+		_, err = pgx.ForEachRow(rows, []any{&id, &text}, func() error { out[id] = text; return nil })
+		return err
+	})
+	return out, err
+}
+
+// tableReport lays a table out. A spreadsheet gets the table and a second sheet
+// with every source. A page is too narrow for that, so Word gets one block for
+// each file.
+func tableReport(t Table, places map[uuid.UUID]string, word bool) office.Report {
+	at := map[[2]uuid.UUID]Cell{}
+	reviewed, answered := 0, 0
+	for _, c := range t.Cells {
+		at[[2]uuid.UUID{c.DocumentId, c.ColumnId}] = c
+		if c.Confirmed {
+			reviewed++
+		}
+		if c.Status != "queued" && c.Status != "reading" {
+			answered++
+		}
+	}
+	out := office.Report{Title: t.Title, Notes: []string{made(), fmt.Sprintf("%d of %d answers were reviewed by a lawyer. The others are the AI's reading.", reviewed, len(t.Cells))}}
+	if answered < len(t.Cells) {
+		out.Notes = append(out.Notes, fmt.Sprintf("Not complete: %d answers had not been read when this was made.", len(t.Cells)-answered))
+	}
+	if word {
+		for _, f := range t.Rows {
+			g := office.Grid{Name: f.Name, Head: []string{"Question", "Answer", "Where it says so", "Review"}, Widths: []int{26, 30, 44, 18}}
+			for _, q := range t.Columns {
+				c := at[[2]uuid.UUID{f.DocumentId, q.Id}]
+				g.Rows = append(g.Rows, []office.Cell{office.Text(q.Title + "\n" + q.Question), c.shown(q.Kind), office.Text(places[c.Id]), office.Text(c.reviewed())})
+			}
+			out.Grids = append(out.Grids, g)
+		}
+		return out
+	}
+	main := office.Grid{Name: "Table", Head: []string{"File"}, Widths: []int{34}}
+	source := office.Grid{Name: "Sources", Head: []string{"File", "Question", "Answer", "Result", "Review", "What the AI found", "Where it says so"}, Widths: []int{30, 40, 34, 20, 24, 34, 70}}
+	for _, q := range t.Columns {
+		main.Head, main.Widths = append(main.Head, q.Title), append(main.Widths, 28)
+	}
+	for _, f := range t.Rows {
+		row := []office.Cell{office.Text(f.Name)}
+		for _, q := range t.Columns {
+			c := at[[2]uuid.UUID{f.DocumentId, q.Id}]
+			row = append(row, c.shown(q.Kind))
+			found := office.Text("")
+			if c.Answer != "" {
+				found = inCell(q.Kind, c.Answer)
+			}
+			source.Rows = append(source.Rows, []office.Cell{office.Text(f.Name), office.Text(q.Question), c.shown(q.Kind), office.Text(cellStates[c.Status]), office.Text(c.reviewed()), found, office.Text(places[c.Id])})
+		}
+		main.Rows = append(main.Rows, row)
+	}
+	out.Grids = []office.Grid{main, source}
+	return out
+}
+
+var (
+	reviews   = map[Review]string{"open": "Not reviewed", "confirmed": "Confirmed by a lawyer"}
+	dateKinds = map[FoundDateKind]string{"event": "Event", "deadline": "Possible deadline", "unsorted": "Not sorted"}
+	findings  = map[FindingKind]string{"possible_deadline": "Possible deadline", "year_missing": "Date without a year"}
+)
+
+// foundDay is a day as the document gives it. A missing year is said.
+func foundDay(d FoundDate) office.Cell {
+	c := dayCell(d.Day)
+	if d.NoYear && !c.Day.IsZero() {
+		return office.Text(c.Day.Format("2 January") + ", year not stated")
+	}
+	return c
+}
+
+func (s *server) ExportDates(ctx context.Context, r ExportDatesRequestObject) (ExportDatesResponseObject, error) {
+	got, err := s.ListDates(ctx, ListDatesRequestObject{ProjectId: r.ProjectId})
+	if err != nil {
+		return nil, err
+	}
+	body, size, name, err := s.file(ctx, r.ProjectId, "chronology", nil, string(r.Params.As), func() (office.Report, error) {
+		g := office.Grid{Name: "Chronology", Head: []string{"Date", "What the document says", "Kind", "File", "Page", "Review"}, Widths: []int{22, 70, 20, 32, 8, 24}}
+		left := 0
+		for _, d := range got.(ListDates200JSONResponse).Dates {
+			if d.Review == "dismissed" || d.Kind == "reference" {
+				left++
+				continue
+			}
+			g.Rows = append(g.Rows, []office.Cell{foundDay(d), office.Text(d.Sentence), office.Text(dateKinds[d.Kind]), office.Text(d.DocumentName), office.Text(strconv.Itoa(d.Page)), office.Text(reviews[d.Review])})
+		}
+		return office.Report{Title: "Chronology", Notes: []string{made(), fmt.Sprintf("%d dates are left out: a lawyer dismissed them, or they only identify a law, form or judgment.", left)}, Grids: []office.Grid{g}}, nil
+	})
+	if err != nil {
+		return nil, err
+	}
+	return ExportDates200ApplicationoctetStreamResponse{Body: body, ContentLength: size, Headers: ExportDates200ResponseHeaders{ContentDisposition: &name}}, nil
+}
+
+func (s *server) ExportFindings(ctx context.Context, r ExportFindingsRequestObject) (ExportFindingsResponseObject, error) {
+	got, err := s.ListFindings(ctx, ListFindingsRequestObject{ProjectId: r.ProjectId})
+	if err != nil {
+		return nil, err
+	}
+	body, size, name, err := s.file(ctx, r.ProjectId, "findings", nil, string(r.Params.As), func() (office.Report, error) {
+		g := office.Grid{Name: "Findings", Head: []string{"Finding", "Date", "What the document says", "File", "Page", "Review"}, Widths: []int{24, 22, 70, 32, 8, 24}}
+		left := 0
+		for _, f := range got.(ListFindings200JSONResponse).Findings {
+			if f.Review == "dismissed" {
+				left++
+				continue
+			}
+			g.Rows = append(g.Rows, []office.Cell{office.Text(findings[f.Kind]), foundDay(f.Date), office.Text(f.Date.Sentence), office.Text(f.Date.DocumentName), office.Text(strconv.Itoa(f.Date.Page)), office.Text(reviews[f.Review])})
+		}
+		return office.Report{Title: "Findings", Notes: []string{made(), fmt.Sprintf("%d findings that a lawyer dismissed are left out.", left)}, Grids: []office.Grid{g}}, nil
+	})
+	if err != nil {
+		return nil, err
+	}
+	return ExportFindings200ApplicationoctetStreamResponse{Body: body, ContentLength: size, Headers: ExportFindings200ResponseHeaders{ContentDisposition: &name}}, nil
+}

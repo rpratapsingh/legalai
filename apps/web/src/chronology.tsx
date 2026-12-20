@@ -1,6 +1,7 @@
 import { agents, type Finding, type FoundDate, type Project, read, type Review, type Run, type RunDetail, type Source } from "@legalai/api-client";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
+import { ExportButtons } from "./export";
 import { day } from "./format";
 import { SourcePanel } from "./thread";
 import { ArrowUpDown, Button, Eyebrow, Flag, Label, Problem, Search, Waiting } from "./ui";
@@ -79,7 +80,7 @@ export function Dates({ project }: { project: Project }) {
   return (
     <div className="flex min-h-0 flex-1">
       <main className="flex-1 overflow-y-auto px-5 py-7 md:px-9"><div className="mx-auto max-w-[960px]">
-        <div className="flex items-center justify-between gap-4"><h2 className="m-0 text-base font-semibold">Dates</h2>{canEdit && runs.isSuccess && !active(last) && <Button disabled={start.isPending} onClick={() => start.mutate()}>{last ? "Read the documents again" : "Build chronology"}</Button>}</div>
+        <div className="flex items-center justify-between gap-4"><h2 className="m-0 text-base font-semibold">Dates</h2><span className="ml-auto">{!!dates.data?.length && <ExportButtons path={`/v1/projects/${project.id}/dates/export`} name={`${project.name}, chronology`} />}</span>{canEdit && runs.isSuccess && !active(last) && <Button disabled={start.isPending} onClick={() => start.mutate()}>{last ? "Read the documents again" : "Build chronology"}</Button>}</div>
         <p className="m-0 mt-1 text-sm text-soft">Dates written in this matter's documents, in the document's own words. Time limits such as “within fifteen days” and dates in Hindi are not found yet.</p>
         {start.error && <Problem error={start.error} />}
         {runs.error && <Problem error={runs.error} retry={() => void runs.refetch()} />}
@@ -133,7 +134,7 @@ export function Findings({ project }: { project: Project }) {
         {!!found.data?.length && <>
           <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
             <label className="flex w-full max-w-[310px] items-center gap-2 rounded border border-line px-2.5 py-1.5 text-soft focus-within:border-soft"><Search size={14} aria-hidden /><input type="search" aria-label="Search findings" placeholder="Search findings" value={words} onChange={(e) => setWords(e.target.value)} className="min-w-0 flex-1 bg-transparent text-ink outline-none placeholder:text-soft" /></label>
-            <div className="flex items-center gap-3 text-[13px]">
+            <div className="flex flex-wrap items-center gap-3 text-[13px]"><ExportButtons path={`/v1/projects/${project.id}/findings/export`} name={`${project.name}, findings`} />
               <label className="flex items-center gap-1.5 text-soft"><input type="checkbox" checked={openOnly} onChange={(e) => setOpenOnly(e.target.checked)} className="accent-act" />Not reviewed only</label>
               <label className="flex items-center gap-1.5 rounded border border-line px-2 py-1.5 font-medium"><ArrowUpDown size={13} aria-hidden /><span className="sr-only">Order</span><select value={order} onChange={(e) => setOrder(e.target.value as Order)} className="bg-page text-ink"><option value="serious">Most serious</option><option value="date">Earliest date</option></select></label>
             </div>

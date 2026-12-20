@@ -2,11 +2,17 @@
 
 With the small local model this proves behaviour, not that an answer is right.
 """
+import io
 import sys
+import urllib.error
+import urllib.request
 import uuid
+import zipfile
+
+from docx import Document
 
 from checks import check, crash, failures, wait
-from person import Person
+from person import BASE, Person
 from samples import LETTER, SCAN, TYPED, add, scanned_pdf, typed_pdf, word
 
 asha, bilal = Person().sign_in("asha"), Person().sign_in("bilal")
@@ -67,6 +73,23 @@ check("a colleague cannot correct a cell", bilal.call("PUT", f"/api/agents/v1/ce
 check("a lawyer corrects a cell", asha.call("PUT", f"/api/agents/v1/cells/{one}", {"action": "corrected", "text": "Not dated"})[0] == 204)
 after = next(c for c in look()["cells"] if c["id"] == one)
 check("what was found is kept beside the correction", after["edited"] == "Not dated" and after["answer"] == t["cells"][0]["answer"] and after["confirmed"], after)
+
+def export(person, kind):
+    request = urllib.request.Request(f"{BASE}{path}/export?as={kind}")
+    try:
+        with person.web.open(request, timeout=30) as r:
+            return r.status, r.read()
+    except urllib.error.HTTPError as e:
+        return e.code, b""
+
+
+code, raw = export(asha, "word")
+text = [c.text for t_ in Document(io.BytesIO(raw)).tables for row in t_.rows for c in row.cells] if code == 200 else []
+check("a Word file holds the answers and the correction", code == 200 and "Not dated" in text and "Corrected by a lawyer" in text, (code, text[:12]))
+code, raw = export(asha, "excel")
+sheets = zipfile.ZipFile(io.BytesIO(raw)).read("xl/workbook.xml").decode() if code == 200 else ""
+check("an Excel file holds the table and its sources", code == 200 and 'name="Table"' in sheets and 'name="Sources"' in sheets, (code, sheets[:200]))
+check("a colleague cannot export it", export(bilal, "excel")[0] == 404)
 
 WHO = {"title": "From", "question": "Who wrote this document?", "kind": "text"}
 check("a question can be added", asha.call("POST", path + "/fills", {"id": str(uuid.uuid4()), "columns": [WHO]})[0] == 202)

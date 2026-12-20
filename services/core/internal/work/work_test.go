@@ -3,6 +3,7 @@ package work
 import (
 	"context"
 	"crypto/ed25519"
+	"fmt"
 	"testing"
 	"time"
 
@@ -90,4 +91,34 @@ func TestWorkLastsOnlyAsLongAsAccess(t *testing.T) {
 		want("end", err, codes.OK)
 	}
 	want("after it ended", open(id), codes.NotFound)
+
+	// A viewer may take a file out, and the activity log says so.
+	carol := uuid.New()
+	sql("INSERT INTO core.users (id,firm_id,email) VALUES ($1,$2,'c@example.test')", carol, firm)
+	sql("UPDATE core.project_members SET role='viewer' WHERE user_id=$1", bilal)
+	export := func(user uuid.UUID, what, item, format string) error {
+		return as(user, pb.ProjectService_RecordExport_FullMethodName, func(c context.Context) error {
+			_, err := s.RecordExport(c, &pb.RecordExportRequest{ProjectId: project.String(), What: what, ItemId: item, Format: format})
+			return err
+		})
+	}
+	want("an export without an identity", export(uuid.Nil, "table", id, "excel"), codes.Unauthenticated)
+	want("an export by someone outside", export(carol, "table", id, "excel"), codes.NotFound)
+	want("an unknown kind", export(bilal, "everything", "", "excel"), codes.InvalidArgument)
+	want("an unknown format", export(bilal, "table", id, "pdf"), codes.InvalidArgument)
+	want("an export by a viewer", export(bilal, "table", id, "excel"), codes.OK)
+	var lines int
+	if err := admin.QueryRow(ctx, "SELECT count(*) FROM core.audit_events WHERE action='file.exported' AND user_id=$1 AND detail->>'what'='table' AND detail->>'item'=$2", bilal, id).Scan(&lines); err != nil || lines != 1 {
+		t.Errorf("the log has %d lines, %v", lines, err)
+	}
+
+	// Pages nobody could read are named, so "not found" can be qualified.
+	sql(`INSERT INTO core.documents (id,firm_id,project_id,name,bytes,status,pages,warnings,uploaded_by) VALUES ($1,$2,$3,'scan.pdf',1,'ready',9,'["page 2: hard to read, please check","page 3: could not be read","page 7: could not be read"]',$4)`, uuid.New(), firm, project, asha)
+	want("the files", as(asha, pb.ProjectService_ListReadyDocuments_FullMethodName, func(c context.Context) error {
+		r, err := s.ListReadyDocuments(c, &pb.ListReadyDocumentsRequest{ProjectId: project.String()})
+		if err == nil && fmt.Sprint(r.Documents[0].UnreadPages) != "[3 7]" {
+			t.Errorf("unread pages %v", r.Documents[0].UnreadPages)
+		}
+		return err
+	}), codes.OK)
 }
