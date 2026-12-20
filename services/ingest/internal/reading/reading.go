@@ -36,17 +36,19 @@ const (
 
 	badFile  = "BadFile"  // the lawyer must act; the reason is a code below
 	noAccess = "NoAccess" // the person was removed; stop quietly
+
+	needsPassword = "password" // docproc's word for a locked file
 )
 
 // Problems are codes in Temporal and plain words only in our own database.
 var problems = map[string]string{
-	"size":       "The upload didn't finish. Upload the file again.",
-	"type":       "This isn't a real PDF or Word file.",
-	"too_big":    "This file unpacks to more than we can read safely.",
-	"password":   "This file needs a password. Upload a copy without one.",
-	"damaged":    "This file is damaged and can't be opened.",
-	"unreadable": "We couldn't read any text in this file.",
-	"":           "Something went wrong while reading this file. Upload it again.",
+	"size":        "The upload didn't finish. Upload the file again.",
+	"type":        "This isn't a real PDF or Word file.",
+	"too_big":     "This file unpacks to more than we can read safely.",
+	needsPassword: "", // a state of its own, not a failure
+	"damaged":     "This file is damaged and can't be opened.",
+	"unreadable":  "We couldn't read any text in this file.",
+	"":            "Something went wrong while reading this file. Upload it again.",
 }
 
 type Extracted struct {
@@ -137,7 +139,8 @@ func (a *Activities) Check(ctx context.Context, document string) error {
 		return bad("size")
 	}
 	if err != nil {
-		// A repeat after the move finds it already in place.
+		// A repeat after the move finds it already in place. So does the run after
+		// an unlock, whose copy never went through quarantine.
 		if moved, again := a.Files.Get(ctx, a.Files.Documents, prefix+"original", job.Bytes); again == nil && int64(len(moved)) == job.Bytes {
 			return nil
 		}
@@ -248,7 +251,11 @@ func (a *Activities) Fail(ctx context.Context, document, reason string) error {
 	if !ok {
 		text = problems[""]
 	}
-	err := a.report(ctx, &corepb.ReportProgressRequest{DocumentId: document, Status: "failed", Problem: text})
+	state := "failed"
+	if strings.TrimSpace(reason) == needsPassword {
+		state = "needs_password" // core asks the lawyer, and unlocking starts a new run
+	}
+	err := a.report(ctx, &corepb.ReportProgressRequest{DocumentId: document, Status: state, Problem: text})
 	var app *temporal.ApplicationError
 	if errors.As(err, &app) && app.Type() == noAccess {
 		return nil
