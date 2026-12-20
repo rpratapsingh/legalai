@@ -11,6 +11,7 @@ import (
 	"os/signal"
 	"syscall"
 
+	"github.com/aws/aws-sdk-go-v2/config"
 	"google.golang.org/grpc"
 
 	pb "legalai.local/legalai/contracts/gen/go/modelgwv1"
@@ -41,10 +42,17 @@ func run() error {
 	if err != nil {
 		return err
 	}
+	providers := map[string]provider.Provider{"fake": provider.Fake{}, "ollama": provider.Ollama{URL: os.Getenv("OLLAMA_URL"), HTTP: &http.Client{}}}
+	if t.Defaults.Provider == "bedrock" {
+		// The pod's own AWS role signs each call. There is no key to keep.
+		aws, err := config.LoadDefaultConfig(ctx, config.WithRegion(t.Defaults.Region))
+		if err != nil {
+			return err
+		}
+		providers["bedrock"] = provider.NewBedrock(aws)
+	}
 	g := rpc.NewServer(grpc.MaxRecvMsgSize(8 << 20))
-	pb.RegisterModelGatewayServiceServer(g, server.New(t, map[string]provider.Provider{
-		"fake": provider.Fake{}, "ollama": provider.Ollama{URL: os.Getenv("OLLAMA_URL"), HTTP: &http.Client{}},
-	}))
+	pb.RegisterModelGatewayServiceServer(g, server.New(t, providers))
 	go func() { <-ctx.Done(); g.GracefulStop() }()
 	health.Ready(ctx)
 	slog.Info("ready", "profile", profile, "jobs", len(t.Routes))
