@@ -30,6 +30,7 @@ import (
 	spb "legalai.local/legalai/contracts/gen/go/searchv1"
 	"legalai.local/legalai/libs/go/health"
 	"legalai.local/legalai/libs/go/rpc"
+	"legalai.local/legalai/libs/go/temporalx"
 	"legalai.local/legalai/libs/go/tenantdb"
 	"legalai.local/legalai/recipes"
 	"legalai.local/legalai/services/agents/internal/api"
@@ -110,7 +111,7 @@ func serve(ctx context.Context, web, work bool) error {
 		links[name] = c
 	}
 	core := corepb.NewProjectServiceClient(links["CORE_GRPC_ADDR"])
-	t, err := client.Dial(client.Options{HostPort: os.Getenv("TEMPORAL_ADDR"), Logger: slog.Default()})
+	t, err := temporalx.Connect(ctx, os.Getenv("TEMPORAL_ADDR"))
 	if err != nil {
 		return err
 	}

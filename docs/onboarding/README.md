@@ -22,4 +22,5 @@ The local models are tiny. They show that the parts work together, not how good 
 | How a file is read | `services/ingest/internal/reading` (order of steps), `services/docproc` (text and OCR) |
 | A long task | `recipes/` (what it does), `services/agents/internal/runs` (how it runs) |
 | Which model does a job | `config/models.*.yaml` |
+| What later judgments did to a case | `services/corpus/internal/citator` (the rules), `corpus review` (the queue for lawyers) |
 | What one service says to another | `contracts/`, then `go generate ./...` and `pnpm run generate` |

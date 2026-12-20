@@ -1,4 +1,4 @@
-import type { Kind, Source } from "@legalai/api-client";
+import type { Kind, LaterKind, LaterSummary, Source } from "@legalai/api-client";
 
 /** Turns a standard form such as INSC:2022:1212 into what lawyers write. */
 export function citation(key: string): string {
@@ -33,3 +33,18 @@ export function caseTitle(title: string): string {
 export const kinds: Record<Kind, string> = { litigation: "Litigation", due_diligence: "Due diligence", contract: "Contract", advisory: "Advisory" };
 
 export const day = (iso: string) => new Date(iso).toLocaleDateString("en-IN", { day: "numeric", month: "short", year: "numeric" });
+
+/** What a later judgment did, in words that stay true if a lawyer has not looked. */
+const later: Record<LaterKind, string> = {
+  overruled: "overruled", superseded: "changed by statute", partly_overruled: "overruled in part", per_incuriam: "decided per incuriam",
+  disapproved: "said to be wrong", referred: "sent to a larger bench", doubted: "doubted",
+};
+const capital = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
+export const laterLabel = (kind: LaterKind, confirmed: boolean): string => (confirmed ? capital(later[kind]) : `Possibly ${later[kind]}, not yet reviewed`);
+
+/** The mark beside a citation. Nothing found is not worth a mark, and the panel says it in full. */
+export function laterMark(s: LaterSummary | undefined): string | undefined {
+  if (!s) return undefined;
+  if (!s.checked) return "Later treatment not checked";
+  return s.kind ? laterLabel(s.kind, s.confirmed ?? false) : undefined;
+}

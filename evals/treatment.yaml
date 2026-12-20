@@ -1,0 +1,44 @@
+# Well-known cases where one Supreme Court judgment overruled another. Drafted by
+# engineering from general knowledge. NOT YET REVIEWED BY A LAWYER.
+# `date` and `by_date` are used where one pair of parties has more than one judgment.
+# `part: true` means only one point was overruled. Years are years of decision.
+reviewed: false
+overruled:
+  - { case: "Golak Nath v. State of Punjab", year: 1967, by: "Kesavananda Bharati v. State of Kerala", by_year: 1973 }
+  - { case: "Sheoratan Agarwal v. State of Madhya Pradesh", year: 1984, by: "Aneeta Hada v. Godfather Travels and Tours", by_year: 2012 }
+  - { case: "Mohan Lal v. State of Punjab", year: 2018, by: "Mukesh Singh v. State (Narcotic Branch of Delhi)", by_year: 2020 }
+  - { case: "Pune Municipal Corporation v. Harakchand Misirimal Solanki", year: 2014, by: "Indore Development Authority v. Manoharlal", by_year: 2020 }
+  - { case: "Additional District Magistrate, Jabalpur v. Shivakant Shukla", year: 1976, by: "K.S. Puttaswamy v. Union of India", by_year: 2017 }
+  - { case: "M.P. Sharma v. Satish Chandra", year: 1954, by: "K.S. Puttaswamy v. Union of India", by_year: 2017, part: true }
+  - { case: "Kharak Singh v. State of Uttar Pradesh", year: 1962, by: "K.S. Puttaswamy v. Union of India", by_year: 2017, part: true }
+  - { case: "Suresh Kumar Koushal v. Naz Foundation", year: 2013, by: "Navtej Singh Johar v. Union of India", by_year: 2018 }
+  - { case: "Konkan Railway Corporation v. Rani Construction", year: 2002, by: "SBP and Co. v. Patel Engineering", by_year: 2005 }
+  - { case: "Unni Krishnan v. State of Andhra Pradesh", year: 1993, by: "T.M.A. Pai Foundation v. State of Karnataka", by_year: 2002, part: true }
+  - { case: "Union of India v. Zora Singh", year: 1991, by: "K.S. Paripoornan v. State of Kerala", by_year: 1994 }
+  - { case: "Mahesh Chandra v. Regional Manager, U.P. Financial Corporation", year: 1992, by: "Haryana Financial Corporation v. Jagdamba Oil Mills", by_year: 2002 }
+  - { case: "Electronics Trade and Technology Development Corporation v. Indian Technologists and Engineers", year: 1996, by: "Modi Cements v. Kuchil Kumar Nandi", by_year: 1998 }
+  - { case: "P. Rathinam v. Union of India", year: 1994, by: "Gian Kaur v. State of Punjab", by_year: 1996 }
+  - { case: "Sowmithri Vishnu v. Union of India", year: 1985, by: "Joseph Shine v. Union of India", by_year: 2018 }
+  - { case: "Kavita Solunke v. State of Maharashtra", year: 2012, by: "Chairman and Managing Director FCI v. Jagdish Balaram Bahira", by_year: 2017 }
+  - { case: "T.V. Vatheeswaran v. State of Tamil Nadu", year: 1983, by: "Triveniben v. State of Gujarat", by_year: 1989 }
+  - { case: "P.V. Narasimha Rao v. State", year: 1998, by: "Sita Soren v. Union of India", by_year: 2024 }
+  - { case: "E.V. Chinnaiah v. State of Andhra Pradesh", year: 2004, by: "State of Punjab v. Davinder Singh", by_year: 2024 }
+  - { case: "Prakash v. Phulavati", year: 2015, by: "Vineeta Sharma v. Rakesh Sharma", by_year: 2020 }
+  - { case: "Bhatia International v. Bulk Trading", year: 2002, by: "Bharat Aluminium Company v. Kaiser Aluminium Technical Services", by_year: 2012 }
+  - { case: "Asian Resurfacing of Road Agency v. Central Bureau of Investigation", year: 2018, date: 2018-03-28, by: "High Court Bar Association, Allahabad v. State of Uttar Pradesh", by_year: 2024 }
+  - { case: "Synthetics and Chemicals v. State of Uttar Pradesh", year: 1989, by: "State of U.P. v. Lalta Prasad Vaish", by_year: 2024 }
+  - { case: "India Cement v. State of Tamil Nadu", year: 1989, by: "Mineral Area Development Authority v. Steel Authority of India", by_year: 2024, by_date: 2024-07-25 }
+# These are widely relied on. An "overruled" mark here is a false alarm.
+still_relied_on:
+  - { case: "Maneka Gandhi v. Union of India", year: 1978 }
+  - { case: "Kesavananda Bharati v. State of Kerala", year: 1973 }
+  - { case: "D.K. Basu v. State of West Bengal", year: 1996 }
+  - { case: "Vishaka v. State of Rajasthan", year: 1997 }
+  - { case: "Bachan Singh v. State of Punjab", year: 1980 }
+  - { case: "S.R. Bommai v. Union of India", year: 1994 }
+  - { case: "Minerva Mills v. Union of India", year: 1980 }
+  - { case: "State of Haryana v. Bhajan Lal", year: 1990 }
+  - { case: "Lalita Kumari v. Government of Uttar Pradesh", year: 2013 }
+  - { case: "Arnesh Kumar v. State of Bihar", year: 2014 }
+  - { case: "Aneeta Hada v. Godfather Travels and Tours", year: 2012 }
+  - { case: "Sharad Birdhichand Sarda v. State of Maharashtra", year: 1984 }

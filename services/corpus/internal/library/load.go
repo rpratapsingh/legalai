@@ -36,9 +36,13 @@ type Library struct {
 	DB     *pgxpool.Pool
 	Search *osearch.Client
 	Index  string
+	// TextOnly keeps new judgments out of the search index. Their text is stored
+	// so that the treatment check can read it.
+	TextOnly bool
 }
 
-type Counts struct{ Judgments, HeldBack, Passages, References int }
+// Counts of one load. Skipped records have no usable case details.
+type Counts struct{ Judgments, HeldBack, Passages, References, Skipped int }
 
 // EnsureIndex creates the law index if it is missing.
 func (l *Library) EnsureIndex(ctx context.Context) error {
@@ -85,7 +89,12 @@ func (l *Library) Load(ctx context.Context, metaDir, textDir string) (Counts, er
 	g.SetLimit(4)
 	for i, f := range files {
 		g.Go(func() (err error) {
-			if results[i], err = l.one(ctx, filepath.Join(metaDir, filepath.Base(f)), f); err != nil {
+			results[i], err = l.one(ctx, filepath.Join(metaDir, filepath.Base(f)), f)
+			if errors.Is(err, errNoDetails) {
+				results[i].Skipped = 1
+				return nil
+			}
+			if err != nil {
 				return fmt.Errorf("%s: %w", filepath.Base(f), err)
 			}
 			return nil
@@ -100,18 +109,27 @@ func (l *Library) Load(ctx context.Context, metaDir, textDir string) (Counts, er
 		total.HeldBack += r.HeldBack
 		total.Passages += r.Passages
 		total.References += r.References
+		total.Skipped += r.Skipped
+	}
+	if l.TextOnly {
+		return total, nil
 	}
 	return total, l.Search.Do(parent, http.MethodPost, "/"+l.Index+"/_refresh", nil, nil)
 }
 
+var errNoDetails = errors.New("library: no usable case details")
+
 func (l *Library) one(ctx context.Context, metaFile, textFile string) (c Counts, err error) {
 	rawMeta, err := os.ReadFile(metaFile)
+	if errors.Is(err, os.ErrNotExist) {
+		return c, errNoDetails
+	}
 	if err != nil {
 		return c, err
 	}
 	m, err := metadata.Parse(rawMeta)
 	if err != nil {
-		return c, err
+		return c, errNoDetails
 	}
 	rawText, err := os.ReadFile(textFile)
 	if err != nil {
@@ -135,11 +153,17 @@ func (l *Library) one(ctx context.Context, metaFile, textFile string) (c Counts,
 	first := reportPage(m.SourceID)
 	var bulk bytes.Buffer
 	jid := id("judgment", m.SourceID)
+	if l.TextOnly {
+		var have bool
+		if err := l.DB.QueryRow(ctx, `SELECT EXISTS (SELECT 1 FROM corpus.judgments WHERE id=$1 AND searchable)`, jid).Scan(&have); err != nil || have {
+			return c, err // loaded in full already
+		}
+	}
 	err = pgx.BeginFunc(ctx, l.DB, func(tx pgx.Tx) error {
-		if _, err := tx.Exec(ctx, `INSERT INTO corpus.judgments (id,source_id,source_sha256,title,court,decided,case_number,outcome,judges,author,bench_size,report_page,held_back)
-			VALUES ($1,$2,$3,$4,'SC',$5,$6,$7,$8,$9,$10,$11,$12) ON CONFLICT (id) DO UPDATE SET source_sha256=EXCLUDED.source_sha256, title=EXCLUDED.title, decided=EXCLUDED.decided,
-			case_number=EXCLUDED.case_number, outcome=EXCLUDED.outcome, judges=EXCLUDED.judges, author=EXCLUDED.author, bench_size=EXCLUDED.bench_size, report_page=EXCLUDED.report_page, held_back=EXCLUDED.held_back`,
-			jid, m.SourceID, doc.SHA, m.Title, m.Decided, m.CaseNumber, m.Outcome, m.Judges, m.Author, m.BenchSize, first, held); err != nil {
+		if _, err := tx.Exec(ctx, `INSERT INTO corpus.judgments (id,source_id,source_sha256,title,court,decided,case_number,outcome,judges,author,bench_size,report_page,held_back,searchable)
+			VALUES ($1,$2,$3,$4,'SC',$5,$6,$7,$8,$9,$10,$11,$12,$13) ON CONFLICT (id) DO UPDATE SET source_sha256=EXCLUDED.source_sha256, title=EXCLUDED.title, decided=EXCLUDED.decided,
+			case_number=EXCLUDED.case_number, outcome=EXCLUDED.outcome, judges=EXCLUDED.judges, author=EXCLUDED.author, bench_size=EXCLUDED.bench_size, report_page=EXCLUDED.report_page, held_back=EXCLUDED.held_back, searchable=EXCLUDED.searchable`,
+			jid, m.SourceID, doc.SHA, m.Title, m.Decided, m.CaseNumber, m.Outcome, append([]string{}, m.Judges...), m.Author, m.BenchSize, first, held, !l.TextOnly); err != nil {
 			return err
 		}
 		for _, key := range m.Citations {
@@ -148,15 +172,14 @@ func (l *Library) one(ctx context.Context, metaFile, textFile string) (c Counts,
 			}
 		}
 		ids := make([]uuid.UUID, len(parts))
+		writes := &pgx.Batch{} // one trip for the whole judgment
 		for i, p := range parts {
 			// Same text in the same place keeps its ID, so old citations still work.
 			ids[i] = id("passage", m.SourceID, "|", i, "|", p.Text)
 			page := first + p.PageFrom - 1
-			if _, err := tx.Exec(ctx, `INSERT INTO corpus.passages (id,judgment_id,ordinal,paragraph,page_from,page_to,body) VALUES ($1,$2,$3,$4,$5,$6,$7)
+			writes.Queue(`INSERT INTO corpus.passages (id,judgment_id,ordinal,paragraph,page_from,page_to,body) VALUES ($1,$2,$3,$4,$5,$6,$7)
 				ON CONFLICT (id) DO UPDATE SET current=true, paragraph=EXCLUDED.paragraph, page_from=EXCLUDED.page_from, page_to=EXCLUDED.page_to`,
-				ids[i], jid, i, p.Paragraph, page, first+p.PageTo-1, p.Text); err != nil {
-				return err
-			}
+				ids[i], jid, i, p.Paragraph, page, first+p.PageTo-1, p.Text)
 			cites := []string{}
 			seen := map[string]bool{}
 			for _, x := range citation.Find(p.Text) {
@@ -165,9 +188,7 @@ func (l *Library) one(ctx context.Context, metaFile, textFile string) (c Counts,
 				}
 				seen[x.Key] = true
 				cites = append(cites, x.Key)
-				if _, err := tx.Exec(ctx, `INSERT INTO corpus.references VALUES ($1,$2) ON CONFLICT DO NOTHING`, ids[i], x.Key); err != nil {
-					return err
-				}
+				writes.Queue(`INSERT INTO corpus.references VALUES ($1,$2) ON CONFLICT DO NOTHING`, ids[i], x.Key)
 			}
 			c.References += len(cites)
 			// Update rather than replace, so a stored vector survives a reload.
@@ -181,6 +202,11 @@ func (l *Library) one(ctx context.Context, metaFile, textFile string) (c Counts,
 			for _, b := range [][]byte{op, row} {
 				bulk.Write(b)
 				bulk.WriteByte('\n')
+			}
+		}
+		if writes.Len() > 0 {
+			if err := tx.SendBatch(ctx, writes).Close(); err != nil {
+				return err
 			}
 		}
 		rows, err := tx.Query(ctx, `UPDATE corpus.passages SET current=false WHERE judgment_id=$1 AND current AND NOT id = ANY($2) RETURNING id`, jid, ids)
@@ -197,7 +223,7 @@ func (l *Library) one(ctx context.Context, metaFile, textFile string) (c Counts,
 		return c, err
 	}
 	// Postgres first: if this fails, loading again repairs the index.
-	if bulk.Len() > 0 {
+	if bulk.Len() > 0 && !l.TextOnly {
 		if err := l.Search.Bulk(ctx, bulk.Bytes()); err != nil {
 			return c, err
 		}

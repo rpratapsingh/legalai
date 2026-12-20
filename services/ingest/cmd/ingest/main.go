@@ -11,7 +11,6 @@ import (
 	"time"
 
 	"github.com/aws/aws-sdk-go-v2/config"
-	"go.temporal.io/sdk/client"
 	"go.temporal.io/sdk/worker"
 	"go.temporal.io/sdk/workflow"
 	"google.golang.org/grpc"
@@ -21,6 +20,7 @@ import (
 	"legalai.local/legalai/libs/go/files"
 	"legalai.local/legalai/libs/go/health"
 	"legalai.local/legalai/libs/go/rpc"
+	"legalai.local/legalai/libs/go/temporalx"
 	"legalai.local/legalai/services/ingest/internal/reading"
 )
 
@@ -56,7 +56,7 @@ func run(ctx context.Context) error {
 		return err
 	}
 	defer search.Close()
-	t, err := client.Dial(client.Options{HostPort: os.Getenv("TEMPORAL_ADDR"), Logger: slog.Default()})
+	t, err := temporalx.Connect(ctx, os.Getenv("TEMPORAL_ADDR"))
 	if err != nil {
 		return err
 	}

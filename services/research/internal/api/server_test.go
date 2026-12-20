@@ -55,6 +55,7 @@ type world struct {
 	svc                     *threads.Service
 	firm, asha, bilal, proj uuid.UUID
 	e                       *engine
+	law                     *library
 }
 
 func setup(t *testing.T) *world {
@@ -65,7 +66,7 @@ func setup(t *testing.T) *world {
 		t.Fatal(err)
 	}
 	t.Cleanup(db.Close)
-	w := &world{t: t, firm: uuid.New(), asha: uuid.New(), bilal: uuid.New(), proj: uuid.New(), e: &engine{make(chan string), make(chan error, 4)}}
+	w := &world{t: t, firm: uuid.New(), asha: uuid.New(), bilal: uuid.New(), proj: uuid.New(), e: &engine{make(chan string), make(chan error, 4)}, law: &library{}}
 	if w.admin, err = pgx.Connect(ctx, adminURL); err != nil {
 		t.Fatal(err)
 	}
@@ -80,7 +81,7 @@ func setup(t *testing.T) *world {
 	w.svc.Beat = 20 * time.Millisecond
 	pub, key, _ := ed25519.GenerateKey(nil)
 	w.key = key
-	srv := httptest.NewServer(New(w.svc, nil, nil, pub))
+	srv := httptest.NewServer(New(w.svc, w.law, nil, pub))
 	t.Cleanup(srv.Close)
 	t.Cleanup(func() { c, cancel := context.WithCancel(ctx); cancel(); w.svc.Close(c) })
 	w.url = srv.URL

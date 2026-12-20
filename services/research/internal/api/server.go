@@ -129,7 +129,13 @@ func (s *server) GetThread(ctx context.Context, r GetThreadRequestObject) (GetTh
 		})
 		return err
 	})
-	return GetThread200JSONResponse(out), err
+	if err != nil {
+		return nil, err
+	}
+	for i := range out.Questions { // after the transaction has ended
+		s.addLater(ctx, out.Questions[i].Paragraphs)
+	}
+	return GetThread200JSONResponse(out), nil
 }
 
 func (s *server) GetPassage(ctx context.Context, r GetPassageRequestObject) (GetPassageResponseObject, error) {
@@ -142,6 +148,7 @@ func (s *server) GetPassage(ctx context.Context, r GetPassageRequestObject) (Get
 	}
 	p := found.Passages[0]
 	out := PassageView{Title: p.Title, Citations: p.Citations, Decided: p.Decided, BenchSize: int(p.BenchSize)}
+	out.Later = laterTreatment(s.treatment(ctx, []string{r.PassageId.String()}), r.PassageId.String())
 	for _, p := range found.Passages {
 		out.Passages = append(out.Passages, PassageText{Id: p.Id, Paragraph: int(p.Paragraph), Page: int(p.PageFrom), Text: p.Text})
 	}
@@ -193,7 +200,15 @@ func (s *server) stream(w http.ResponseWriter, r *http.Request) {
 			w.WriteHeader(http.StatusOK)
 			fmt.Fprint(w, ": connected\n\n")
 		}
-		for _, p := range ps {
+		shown := make([]Paragraph, len(ps))
+		for i, p := range ps {
+			shown[i] = Paragraph{Number: p.Number, Text: p.Text, Sources: make([]Source, len(p.Sources))}
+			for j, x := range p.Sources {
+				shown[i].Sources[j] = Source{Kind: SourceKind(x.Kind), PassageId: x.PassageID, Title: x.Title, Citations: x.Citations, Decided: x.Decided, Paragraph: x.Paragraph, Page: x.Page}
+			}
+		}
+		s.addLater(r.Context(), shown)
+		for _, p := range shown {
 			b, _ := json.Marshal(p)
 			fmt.Fprintf(w, "id: %d\nevent: paragraph\ndata: %s\n\n", p.Number, b)
 			last, beat = p.Number, time.Now()

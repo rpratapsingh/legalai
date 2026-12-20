@@ -267,3 +267,12 @@ func TestShare(t *testing.T) {
 		}
 	}
 }
+
+func TestAFailedSearchIsNotBlamedOnTheQuestion(t *testing.T) {
+	// The guard is still waiting for its model when the law library fails.
+	never := make(chan struct{})
+	_, r, err := run(t, law{err: errors.New("down")}, "tell me more about it", false, func(*mpb.GenerateRequest) ([]any, error) { return []any{never}, nil })
+	if err == nil || r.Outcome == NeedsConfirm {
+		t.Fatalf("outcome %q, error %v", r.Outcome, err)
+	}
+}

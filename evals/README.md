@@ -4,6 +4,7 @@ Lawyers own these files. Engineers may propose items; a lawyer approves them.
 
 - `research.yaml`: questions with the judgment that should be found. `reviewed: false` means no lawyer has checked the item yet.
 - `guard.yaml`: requests that must be allowed or refused.
+- `treatment.yaml`: judgments known to be overruled, and some that are still relied on. `corpus score-treatment` compares them with what the citator found.
 - `baseline.*.json`: the last accepted scores. `make evals` compares against them.
 
 Public law and invented facts only. Never a client's words, names or documents.

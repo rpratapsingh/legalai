@@ -90,8 +90,23 @@ async def health(stop: asyncio.Event) -> None:
     await asyncio.start_server(answer, host or None, int(port))
 
 
+async def connect(address: str, limit: float = 90, pause: float = 0.25) -> Client:
+    """Waits for Temporal while starting, like libs/go/health.Reach. A new copy
+    can need a moment before names and network rules work for it."""
+    end = asyncio.get_running_loop().time() + limit
+    while True:
+        try:
+            return await Client.connect(address)
+        except RuntimeError as error:  # how the client reports a failed connection
+            if asyncio.get_running_loop().time() + pause > end:
+                raise
+            print(f"Temporal is not reachable yet: {error}", flush=True)
+        await asyncio.sleep(pause)
+        pause = min(pause * 2, 5)
+
+
 async def main() -> None:
-    client = await Client.connect(os.environ["TEMPORAL_ADDR"])
+    client = await connect(os.environ["TEMPORAL_ADDR"])
     stop = asyncio.Event()
     for s in (signal.SIGTERM, signal.SIGINT):
         asyncio.get_running_loop().add_signal_handler(s, stop.set)

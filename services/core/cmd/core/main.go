@@ -87,8 +87,13 @@ func serve(ctx context.Context) error {
 		return err
 	}
 	defer temporal.Close()
-	si, err := signin.New(ctx, db, key, signin.Config{Issuer: env("OIDC_ISSUER"), ClientID: env("OIDC_CLIENT_ID"), ClientSecret: env("OIDC_CLIENT_SECRET"),
-		RedirectURL: base + "/api/core/v1/auth/callback", HomeURL: env("HOME_URL"), SecureCookies: os.Getenv("LEGALAI_ENV") != "local"})
+	var si *signin.Handler
+	err = health.Reach(ctx, "the sign-in service", func(context.Context) error {
+		// It keeps the context it is given, so it gets the one that lasts.
+		si, err = signin.New(ctx, db, key, signin.Config{Issuer: env("OIDC_ISSUER"), ClientID: env("OIDC_CLIENT_ID"), ClientSecret: env("OIDC_CLIENT_SECRET"),
+			RedirectURL: base + "/api/core/v1/auth/callback", HomeURL: env("HOME_URL"), SecureCookies: os.Getenv("LEGALAI_ENV") != "local"})
+		return err
+	})
 	if err != nil {
 		return err
 	}

@@ -49,14 +49,30 @@ components:
     PassageView:
       type: object
       required: [title, citations, decided, benchSize, passages]
-      properties: { title: { type: string }, citations: { type: array, items: { type: string } }, decided: { type: string }, benchSize: { type: integer }, passages: { type: array, items: { $ref: "#/components/schemas/PassageText" } } }
+      properties: { later: { $ref: "#/components/schemas/LaterTreatment" }, title: { type: string }, citations: { type: array, items: { type: string } }, decided: { type: string }, benchSize: { type: integer }, passages: { type: array, items: { $ref: "#/components/schemas/PassageText" } } }
     PassageText: { type: object, required: [id, paragraph, page, text], properties: { id: { type: string }, paragraph: { type: integer }, page: { type: integer }, text: { type: string } } }
     ThreadSummary: { type: object, required: [id, title, createdAt], properties: { id: { type: string, format: uuid }, title: { type: string }, createdAt: { type: string, format: date-time } } }
     ThreadList: { type: object, required: [threads], properties: { threads: { type: array, items: { $ref: "#/components/schemas/ThreadSummary" } } } }
     Source:
       type: object
       required: [kind, passageId, title, citations, decided, paragraph, page]
-      properties: { kind: { type: string, enum: [law, file] }, passageId: { type: string }, title: { type: string }, citations: { type: array, items: { type: string } }, decided: { type: string }, paragraph: { type: integer, description: 0 when the judgment has no paragraph numbers. }, page: { type: integer } }
+      properties: { later: { $ref: "#/components/schemas/LaterSummary" }, kind: { type: string, enum: [law, file] }, passageId: { type: string }, title: { type: string }, citations: { type: array, items: { type: string } }, decided: { type: string }, paragraph: { type: integer, description: 0 when the judgment has no paragraph numbers. }, page: { type: integer } }
+    LaterKind: { type: string, enum: [overruled, superseded, partly_overruled, per_incuriam, disapproved, referred, doubted] }
+    LaterSummary:
+      type: object
+      description: The worst thing a later judgment did to this one. Left out for a case file. Looked up each time, so an old thread shows what is known now.
+      required: [checked]
+      properties: { checked: { type: boolean, description: False when the check could not be made. Nothing may then be said about later treatment. }, kind: { $ref: "#/components/schemas/LaterKind" }, confirmed: { type: boolean, description: A lawyer has reviewed it. Otherwise it is only possible. } }
+    LaterEvent:
+      type: object
+      required: [kind, confirmed, smallerBench, foundIn, passageId, paragraph, page, sentence]
+      properties: { kind: { $ref: "#/components/schemas/LaterKind" }, confirmed: { type: boolean }, smallerBench: { type: boolean, description: The later bench was smaller. A smaller bench cannot overrule a larger one. }, by: { $ref: "#/components/schemas/Judgment" }, foundIn: { $ref: "#/components/schemas/Judgment" }, passageId: { type: string }, paragraph: { type: integer }, page: { type: integer }, sentence: { type: string } }
+    Judgment: { type: object, required: [title, citations, decided, benchSize], properties: { title: { type: string }, citations: { type: array, items: { type: string } }, decided: { type: string }, benchSize: { type: integer } } }
+    LaterTreatment:
+      type: object
+      description: judgmentsChecked is 0 when the check could not be made.
+      required: [judgmentsChecked, checkedUntil, events, followedBy, distinguishedBy]
+      properties: { judgmentsChecked: { type: integer }, checkedUntil: { type: string }, events: { type: array, items: { $ref: "#/components/schemas/LaterEvent" } }, followedBy: { type: integer }, distinguishedBy: { type: integer } }
     Paragraph: { type: object, required: [number, text, sources], properties: { number: { type: integer }, text: { type: string }, sources: { type: array, items: { $ref: "#/components/schemas/Source" } } } }
     Ending: { type: object, required: [status, removed, keywordOnly], properties: { status: { $ref: "#/components/schemas/Status" }, removed: { type: integer, description: Paragraphs left out because their source did not hold up. }, keywordOnly: { type: boolean } } }
     Question:

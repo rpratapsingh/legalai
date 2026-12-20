@@ -15,6 +15,39 @@ import (
 	openapi_types "github.com/oapi-codegen/runtime/types"
 )
 
+// Defines values for LaterKind.
+const (
+	Disapproved     LaterKind = "disapproved"
+	Doubted         LaterKind = "doubted"
+	Overruled       LaterKind = "overruled"
+	PartlyOverruled LaterKind = "partly_overruled"
+	PerIncuriam     LaterKind = "per_incuriam"
+	Referred        LaterKind = "referred"
+	Superseded      LaterKind = "superseded"
+)
+
+// Valid indicates whether the value is a known member of the LaterKind enum.
+func (e LaterKind) Valid() bool {
+	switch e {
+	case Disapproved:
+		return true
+	case Doubted:
+		return true
+	case Overruled:
+		return true
+	case PartlyOverruled:
+		return true
+	case PerIncuriam:
+		return true
+	case Referred:
+		return true
+	case Superseded:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for NewQuestionLookIn.
 const (
 	NewQuestionLookInBoth  NewQuestionLookIn = "both"
@@ -87,6 +120,51 @@ func (e Status) Valid() bool {
 	}
 }
 
+// Judgment defines model for Judgment.
+type Judgment struct {
+	BenchSize int      `json:"benchSize"`
+	Citations []string `json:"citations"`
+	Decided   string   `json:"decided"`
+	Title     string   `json:"title"`
+}
+
+// LaterEvent defines model for LaterEvent.
+type LaterEvent struct {
+	By        *Judgment `json:"by,omitempty"`
+	Confirmed bool      `json:"confirmed"`
+	FoundIn   Judgment  `json:"foundIn"`
+	Kind      LaterKind `json:"kind"`
+	Page      int       `json:"page"`
+	Paragraph int       `json:"paragraph"`
+	PassageId string    `json:"passageId"`
+	Sentence  string    `json:"sentence"`
+
+	// SmallerBench The later bench was smaller. A smaller bench cannot overrule a larger one.
+	SmallerBench bool `json:"smallerBench"`
+}
+
+// LaterKind defines model for LaterKind.
+type LaterKind string
+
+// LaterSummary The worst thing a later judgment did to this one. Left out for a case file. Looked up each time, so an old thread shows what is known now.
+type LaterSummary struct {
+	// Checked False when the check could not be made. Nothing may then be said about later treatment.
+	Checked bool `json:"checked"`
+
+	// Confirmed A lawyer has reviewed it. Otherwise it is only possible.
+	Confirmed *bool      `json:"confirmed,omitempty"`
+	Kind      *LaterKind `json:"kind,omitempty"`
+}
+
+// LaterTreatment judgmentsChecked is 0 when the check could not be made.
+type LaterTreatment struct {
+	CheckedUntil     string       `json:"checkedUntil"`
+	DistinguishedBy  int          `json:"distinguishedBy"`
+	Events           []LaterEvent `json:"events"`
+	FollowedBy       int          `json:"followedBy"`
+	JudgmentsChecked int          `json:"judgmentsChecked"`
+}
+
 // NewQuestion defines model for NewQuestion.
 type NewQuestion struct {
 	// Confirmed The person said this is for their matter.
@@ -121,11 +199,14 @@ type PassageText struct {
 
 // PassageView defines model for PassageView.
 type PassageView struct {
-	BenchSize int           `json:"benchSize"`
-	Citations []string      `json:"citations"`
-	Decided   string        `json:"decided"`
-	Passages  []PassageText `json:"passages"`
-	Title     string        `json:"title"`
+	BenchSize int      `json:"benchSize"`
+	Citations []string `json:"citations"`
+	Decided   string   `json:"decided"`
+
+	// Later judgmentsChecked is 0 when the check could not be made.
+	Later    *LaterTreatment `json:"later,omitempty"`
+	Passages []PassageText   `json:"passages"`
+	Title    string          `json:"title"`
 }
 
 // Question defines model for Question.
@@ -143,7 +224,10 @@ type Source struct {
 	Citations []string   `json:"citations"`
 	Decided   string     `json:"decided"`
 	Kind      SourceKind `json:"kind"`
-	Page      int        `json:"page"`
+
+	// Later The worst thing a later judgment did to this one. Left out for a case file. Looked up each time, so an old thread shows what is known now.
+	Later *LaterSummary `json:"later,omitempty"`
+	Page  int           `json:"page"`
 
 	// Paragraph 0 when the judgment has no paragraph numbers.
 	Paragraph int    `json:"paragraph"`

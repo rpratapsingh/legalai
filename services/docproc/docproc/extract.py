@@ -68,6 +68,8 @@ def extract(data: bytes, use_ocr: bool = True) -> dict:
 
 def _one(paths: tuple[Path, Path]) -> tuple[str, int, int, str]:
     source, target = paths
+    if target.exists():  # a stopped run carries on where it was
+        return source.name, 0, 0, ""
     try:
         doc = extract(source.read_bytes(), use_ocr=False)  # the law library uses text layers only
     except pdfium.PdfiumError as error:
