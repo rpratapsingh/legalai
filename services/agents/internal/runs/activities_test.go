@@ -298,3 +298,55 @@ func TestErrorsCarryNoDocumentText(t *testing.T) {
 		t.Errorf("a bad reply gave %q, %v", note, err)
 	}
 }
+
+func TestTimeLimits(t *testing.T) {
+	w := setup(t)
+	w.document("Pay within fifteen days of receipt of this notice. Appeal within 30 days from 31 January 2024.", "दिनांक १४ मार्च २०२४ से दो माह के भीतर जवाब दें। Reply within ten working days.")
+	const limits = `SELECT COALESCE(string_agg(written||'='||COALESCE(start_day||'>'||ends,cannot)||'/'||review, ', ' ORDER BY position),'') FROM agents.limits`
+	build := func() {
+		t.Helper()
+		plan, err := do[Plan](w, w.a.Plan, w.run.String())
+		w.must(err)
+		for range 2 { // a repeat after a crash adds nothing
+			_, err = do[any](w, w.a.FindDates, w.run.String(), plan.Parts[0])
+			w.must(err)
+		}
+		_, err = do[any](w, w.a.Finish, w.run.String(), "finished")
+		w.must(err)
+	}
+	build()
+	if got := w.text(limits); got != "within fifteen days of receipt of this notice=/open, within 30 days from 31 January 2024=2024-01-31>2024-03-01/open, १४ मार्च २०२४ से दो माह के भीतर=2024-03-14>2024-05-14/open, within ten working days=working_days/open" {
+		t.Errorf("found %s", got)
+	}
+	// What we worked out is never among the dates written in the file.
+	if got := w.text(all); got != "31 January 2024=unsorted/open, १४ मार्च २०२४=unsorted/open" {
+		t.Errorf("dates %s", got)
+	}
+	if got := w.text(`SELECT string_agg(f.kind||':'||l.unit, ', ' ORDER BY l.position) FROM agents.findings f JOIN agents.limits l ON l.id=f.limit_id`); got != "time_limit:day, time_limit:day, time_limit:month, time_limit:day" {
+		t.Errorf("findings %s", got)
+	}
+	// Building it again keeps what a lawyer typed and decided.
+	w.sql("UPDATE agents.limits SET start_day='2024-02-01', start_by=$1, ends='2024-02-16', review='confirmed' WHERE written LIKE 'within fifteen%'", w.asha)
+	w.newRun(false)
+	build()
+	if got := w.text(limits); !strings.Contains(got, "receipt of this notice=2024-02-01>2024-02-16/confirmed") || strings.Count(got, ",") != 3 {
+		t.Errorf("second run %s", got)
+	}
+}
+
+// Reviews made before we could read Hindi belong to IDs that must not change.
+func TestHindiDatesDoNotMoveOlderOnes(t *testing.T) {
+	w := setup(t)
+	doc := w.document("दिनांक १ मार्च २०२४ को सूचना। Served on 14 March 2024.")
+	passage := uuid.NewSHA1(namespace, fmt.Appendf(nil, "%s%d", doc, 0))
+	before := uuid.NewSHA1(namespace, fmt.Appendf(nil, "%s|0|14 March 2024", passage))
+	w.sql(`INSERT INTO agents.dates (id,firm_id,project_id,document_id,document_name,passage_id,page,position,day,no_year,written,sentence,review)
+		VALUES ($1,$2,$3,$4,'letter.pdf',$5,1,0,'2024-03-14',false,'14 March 2024','Served on 14 March 2024.','confirmed')`, before, w.firm, w.project, doc, passage)
+	plan, err := do[Plan](w, w.a.Plan, w.run.String())
+	w.must(err)
+	_, err = do[any](w, w.a.FindDates, w.run.String(), plan.Parts[0])
+	w.must(err)
+	if got := w.text(all); got != "14 March 2024=unsorted/confirmed, १ मार्च २०२४=unsorted/open" {
+		t.Errorf("got %s", got)
+	}
+}
