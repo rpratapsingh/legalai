@@ -53,7 +53,8 @@ message RecordExportRequest {
   string format = 4;  // excel or word
 }
 message RecordExportResponse {}
-message StartWorkRequest { string work_id = 1; string project_id = 2; }
+// kind is what the activity log says was started: task, part, table, dates or problems.
+message StartWorkRequest { string work_id = 1; string project_id = 2; string kind = 3; }
 message StartWorkResponse {}
 message ListReadyDocumentsRequest { string project_id = 1; }
 message ListReadyDocumentsResponse { repeated ReadyDocument documents = 1; }

@@ -533,10 +533,12 @@ func (*RecordExportResponse) Descriptor() ([]byte, []int) {
 	return file_legalai_core_v1_core_proto_rawDescGZIP(), []int{9}
 }
 
+// kind is what the activity log says was started: task, part, table, dates or problems.
 type StartWorkRequest struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
 	WorkId        string                 `protobuf:"bytes,1,opt,name=work_id,json=workId,proto3" json:"work_id,omitempty"`
 	ProjectId     string                 `protobuf:"bytes,2,opt,name=project_id,json=projectId,proto3" json:"project_id,omitempty"`
+	Kind          string                 `protobuf:"bytes,3,opt,name=kind,proto3" json:"kind,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -581,6 +583,13 @@ func (x *StartWorkRequest) GetWorkId() string {
 func (x *StartWorkRequest) GetProjectId() string {
 	if x != nil {
 		return x.ProjectId
+	}
+	return ""
+}
+
+func (x *StartWorkRequest) GetKind() string {
+	if x != nil {
+		return x.Kind
 	}
 	return ""
 }
@@ -815,11 +824,12 @@ const file_legalai_core_v1_core_proto_rawDesc = "" +
 	"\x04what\x18\x02 \x01(\tR\x04what\x12\x17\n" +
 	"\aitem_id\x18\x03 \x01(\tR\x06itemId\x12\x16\n" +
 	"\x06format\x18\x04 \x01(\tR\x06format\"\x16\n" +
-	"\x14RecordExportResponse\"J\n" +
+	"\x14RecordExportResponse\"^\n" +
 	"\x10StartWorkRequest\x12\x17\n" +
 	"\awork_id\x18\x01 \x01(\tR\x06workId\x12\x1d\n" +
 	"\n" +
-	"project_id\x18\x02 \x01(\tR\tprojectId\"\x13\n" +
+	"project_id\x18\x02 \x01(\tR\tprojectId\x12\x12\n" +
+	"\x04kind\x18\x03 \x01(\tR\x04kind\"\x13\n" +
 	"\x11StartWorkResponse\":\n" +
 	"\x19ListReadyDocumentsRequest\x12\x1d\n" +
 	"\n" +

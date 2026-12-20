@@ -177,7 +177,10 @@ func (s *server) GetProject(ctx context.Context, r GetProjectRequestObject) (Get
 		if err != nil {
 			return err
 		}
-		out, err = pgx.CollectExactlyOneRow(rows, scanProject)
+		if out, err = pgx.CollectExactlyOneRow(rows, scanProject); err != nil {
+			return err
+		}
+		_, err = tx.Exec(ctx, `SELECT core.log_use($1,'matter.opened',NULL)`, r.ProjectId)
 		return err
 	})
 	return GetProject200JSONResponse(out), err

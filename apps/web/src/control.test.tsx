@@ -115,3 +115,20 @@ test("an owner is told who still cannot open the matter", async () => {
   show(<MatterPeople project={matter("owner")} />);
   expect((await screen.findAllByText(/Cannot open this matter/))).toHaveLength(1);
 });
+
+test("the activity log is filtered, grouped by day, and never names a restricted matter", async () => {
+  const asked: string[] = [];
+  serve({ ...firm(), "/log": { more: true, entries: [{ id: 9, at: "2026-12-20T10:00:00Z", who: "Asha", what: "Opened the matter", matter: "Mill dispute", client: "Mills", restricted: false }, { id: 8, at: "2026-12-19T20:00:00Z", who: "Omar", what: "Asked a question", matter: "A restricted matter", client: "", restricted: true }, { id: 7, at: "2026-12-19T10:00:00Z", who: "Boss", what: "Signed in", matter: "", client: "", restricted: false }] } });
+  const real = globalThis.fetch;
+  vi.stubGlobal("fetch", (r: Request) => { if (r.url.includes("/log")) asked.push(new URL(r.url).search); return real(r); });
+  show(<ControlCenter />);
+  await userEvent.click(await screen.findByRole("button", { name: "Activity" }));
+  expect(await screen.findByText("Mill dispute, Mills")).toBeTruthy();
+  expect(screen.getByText("Restricted matter")).toBeTruthy();
+  // 8 pm in London is already the next day in India.
+  expect(screen.getAllByRole("heading", { level: 3 })).toHaveLength(2);
+  await userEvent.selectOptions(screen.getByLabelText("What"), "files");
+  await waitFor(() => expect(asked).toContain("?kind=files"));
+  await userEvent.click(screen.getByRole("button", { name: "Show older" }));
+  await waitFor(() => expect(asked).toContain("?kind=files&before=7"));
+});

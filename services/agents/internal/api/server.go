@@ -97,7 +97,7 @@ func (s *server) StartRun(ctx context.Context, r StartRunRequestObject) (StartRu
 	}
 	who := authz.From(ctx)
 	// Each step is safe to repeat, so a person who tries again completes the start.
-	if _, err := s.Core.StartWork(authz.Pass(ctx, who), &corepb.StartWorkRequest{WorkId: r.Body.Id.String(), ProjectId: r.ProjectId.String()}); err != nil {
+	if _, err := s.Core.StartWork(authz.Pass(ctx, who), &corepb.StartWorkRequest{WorkId: r.Body.Id.String(), ProjectId: r.ProjectId.String(), Kind: "dates"}); err != nil {
 		return nil, err
 	}
 	if err := s.DB.Write(ctx, who, func(tx pgx.Tx) error {

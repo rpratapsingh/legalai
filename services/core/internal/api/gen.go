@@ -8,6 +8,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"io"
 	"net/http"
 	"time"
 
@@ -85,6 +86,33 @@ func (e Kind) Valid() bool {
 	case DueDiligence:
 		return true
 	case Litigation:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for LogKind.
+const (
+	LogAccess  LogKind = "access"
+	LogExports LogKind = "exports"
+	LogFiles   LogKind = "files"
+	LogSignin  LogKind = "signin"
+	LogUse     LogKind = "use"
+)
+
+// Valid indicates whether the value is a known member of the LogKind enum.
+func (e LogKind) Valid() bool {
+	switch e {
+	case LogAccess:
+		return true
+	case LogExports:
+		return true
+	case LogFiles:
+		return true
+	case LogSignin:
+		return true
+	case LogUse:
 		return true
 	default:
 		return false
@@ -262,6 +290,28 @@ type GroupList struct {
 // Kind defines model for Kind.
 type Kind string
 
+// Log defines model for Log.
+type Log struct {
+	Entries []LogEntry `json:"entries"`
+	More    bool       `json:"more"`
+}
+
+// LogEntry defines model for LogEntry.
+type LogEntry struct {
+	At     time.Time `json:"at"`
+	Client string    `json:"client"`
+	Id     int64     `json:"id"`
+	Matter string    `json:"matter"`
+
+	// Restricted A matter that is closed to the person who asks.
+	Restricted bool   `json:"restricted"`
+	What       string `json:"what"`
+	Who        string `json:"who"`
+}
+
+// LogKind defines model for LogKind.
+type LogKind string
+
 // Me defines model for Me.
 type Me struct {
 	Email   string             `json:"email"`
@@ -434,15 +484,59 @@ type WallTargetList struct {
 	Targets []WallTarget `json:"targets"`
 }
 
+// Before defines model for Before.
+type Before = int64
+
 // DocumentId defines model for DocumentId.
 type DocumentId = openapi_types.UUID
+
+// From defines model for From.
+type From = openapi_types.Date
+
+// Matter defines model for Matter.
+type Matter = openapi_types.UUID
+
+// Person defines model for Person.
+type Person = openapi_types.UUID
 
 // ProjectId defines model for ProjectId.
 type ProjectId = openapi_types.UUID
 
+// To defines model for To.
+type To = openapi_types.Date
+
 // SaveGroupJSONBody defines body for SaveGroup for application/json ContentType.
 type SaveGroupJSONBody struct {
 	Name string `json:"name"`
+}
+
+// ReadLogParams defines parameters for ReadLog.
+type ReadLogParams struct {
+	Person *Person  `form:"person,omitempty" json:"person,omitempty"`
+	Kind   *LogKind `form:"kind,omitempty" json:"kind,omitempty"`
+
+	// From The first day, in India.
+	From *From `form:"from,omitempty" json:"from,omitempty"`
+
+	// To The last day, in India.
+	To *To `form:"to,omitempty" json:"to,omitempty"`
+
+	// Before Entries older than this one.
+	Before *Before `form:"before,omitempty" json:"before,omitempty"`
+	Matter *Matter `form:"matter,omitempty" json:"matter,omitempty"`
+}
+
+// ExportLogParams defines parameters for ExportLog.
+type ExportLogParams struct {
+	Person *Person  `form:"person,omitempty" json:"person,omitempty"`
+	Kind   *LogKind `form:"kind,omitempty" json:"kind,omitempty"`
+
+	// From The first day, in India.
+	From *From `form:"from,omitempty" json:"from,omitempty"`
+
+	// To The last day, in India.
+	To     *To     `form:"to,omitempty" json:"to,omitempty"`
+	Matter *Matter `form:"matter,omitempty" json:"matter,omitempty"`
 }
 
 // GiveOwnerJSONBody defines body for GiveOwner for application/json ContentType.
@@ -458,6 +552,33 @@ type SearchDocumentsJSONBody struct {
 // SetGroupRoleJSONBody defines body for SetGroupRole for application/json ContentType.
 type SetGroupRoleJSONBody struct {
 	Role Role `json:"role"`
+}
+
+// ReadMatterLogParams defines parameters for ReadMatterLog.
+type ReadMatterLogParams struct {
+	Person *Person  `form:"person,omitempty" json:"person,omitempty"`
+	Kind   *LogKind `form:"kind,omitempty" json:"kind,omitempty"`
+
+	// From The first day, in India.
+	From *From `form:"from,omitempty" json:"from,omitempty"`
+
+	// To The last day, in India.
+	To *To `form:"to,omitempty" json:"to,omitempty"`
+
+	// Before Entries older than this one.
+	Before *Before `form:"before,omitempty" json:"before,omitempty"`
+}
+
+// ExportMatterLogParams defines parameters for ExportMatterLog.
+type ExportMatterLogParams struct {
+	Person *Person  `form:"person,omitempty" json:"person,omitempty"`
+	Kind   *LogKind `form:"kind,omitempty" json:"kind,omitempty"`
+
+	// From The first day, in India.
+	From *From `form:"from,omitempty" json:"from,omitempty"`
+
+	// To The last day, in India.
+	To *To `form:"to,omitempty" json:"to,omitempty"`
 }
 
 // SetMemberJSONBody defines body for SetMember for application/json ContentType.
@@ -539,6 +660,12 @@ type ServerInterface interface {
 	// (PUT /v1/groups/{groupId}/members/{userId})
 	AddToGroup(w http.ResponseWriter, r *http.Request, groupId openapi_types.UUID, userId openapi_types.UUID)
 
+	// (GET /v1/log)
+	ReadLog(w http.ResponseWriter, r *http.Request, params ReadLogParams)
+
+	// (GET /v1/log/export)
+	ExportLog(w http.ResponseWriter, r *http.Request, params ExportLogParams)
+
 	// (GET /v1/matters-without-owner)
 	ListOrphans(w http.ResponseWriter, r *http.Request)
 
@@ -608,6 +735,12 @@ type ServerInterface interface {
 	// (PUT /v1/projects/{projectId}/groups/{groupId})
 	SetGroupRole(w http.ResponseWriter, r *http.Request, projectId ProjectId, groupId openapi_types.UUID)
 
+	// (GET /v1/projects/{projectId}/log)
+	ReadMatterLog(w http.ResponseWriter, r *http.Request, projectId ProjectId, params ReadMatterLogParams)
+
+	// (GET /v1/projects/{projectId}/log/export)
+	ExportMatterLog(w http.ResponseWriter, r *http.Request, projectId ProjectId, params ExportMatterLogParams)
+
 	// (DELETE /v1/projects/{projectId}/members/{userId})
 	RemoveMember(w http.ResponseWriter, r *http.Request, projectId ProjectId, userId openapi_types.UUID)
 
@@ -665,6 +798,16 @@ func (_ Unimplemented) RemoveFromGroup(w http.ResponseWriter, r *http.Request, g
 
 // (PUT /v1/groups/{groupId}/members/{userId})
 func (_ Unimplemented) AddToGroup(w http.ResponseWriter, r *http.Request, groupId openapi_types.UUID, userId openapi_types.UUID) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// (GET /v1/log)
+func (_ Unimplemented) ReadLog(w http.ResponseWriter, r *http.Request, params ReadLogParams) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// (GET /v1/log/export)
+func (_ Unimplemented) ExportLog(w http.ResponseWriter, r *http.Request, params ExportLogParams) {
 	w.WriteHeader(http.StatusNotImplemented)
 }
 
@@ -780,6 +923,16 @@ func (_ Unimplemented) RemoveGroupRole(w http.ResponseWriter, r *http.Request, p
 
 // (PUT /v1/projects/{projectId}/groups/{groupId})
 func (_ Unimplemented) SetGroupRole(w http.ResponseWriter, r *http.Request, projectId ProjectId, groupId openapi_types.UUID) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// (GET /v1/projects/{projectId}/log)
+func (_ Unimplemented) ReadMatterLog(w http.ResponseWriter, r *http.Request, projectId ProjectId, params ReadMatterLogParams) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// (GET /v1/projects/{projectId}/log/export)
+func (_ Unimplemented) ExportMatterLog(w http.ResponseWriter, r *http.Request, projectId ProjectId, params ExportMatterLogParams) {
 	w.WriteHeader(http.StatusNotImplemented)
 }
 
@@ -982,6 +1135,189 @@ func (siw *ServerInterfaceWrapper) AddToGroup(w http.ResponseWriter, r *http.Req
 
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		siw.Handler.AddToGroup(w, r, groupId, userId)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// ReadLog operation middleware
+func (siw *ServerInterfaceWrapper) ReadLog(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params ReadLogParams
+
+	// ------------- Optional query parameter "person" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "person", r.URL.Query(), &params.Person, runtime.BindQueryParameterOptions{Type: "string", Format: "uuid"})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "person"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "person", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "kind" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "kind", r.URL.Query(), &params.Kind, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "kind"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "kind", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "from" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "from", r.URL.Query(), &params.From, runtime.BindQueryParameterOptions{Type: "string", Format: "date"})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "from"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "from", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "to" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "to", r.URL.Query(), &params.To, runtime.BindQueryParameterOptions{Type: "string", Format: "date"})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "to"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "to", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "before" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "before", r.URL.Query(), &params.Before, runtime.BindQueryParameterOptions{Type: "integer", Format: "int64"})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "before"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "before", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "matter" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "matter", r.URL.Query(), &params.Matter, runtime.BindQueryParameterOptions{Type: "string", Format: "uuid"})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "matter"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "matter", Err: err})
+		}
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ReadLog(w, r, params)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// ExportLog operation middleware
+func (siw *ServerInterfaceWrapper) ExportLog(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params ExportLogParams
+
+	// ------------- Optional query parameter "person" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "person", r.URL.Query(), &params.Person, runtime.BindQueryParameterOptions{Type: "string", Format: "uuid"})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "person"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "person", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "kind" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "kind", r.URL.Query(), &params.Kind, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "kind"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "kind", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "from" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "from", r.URL.Query(), &params.From, runtime.BindQueryParameterOptions{Type: "string", Format: "date"})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "from"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "from", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "to" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "to", r.URL.Query(), &params.To, runtime.BindQueryParameterOptions{Type: "string", Format: "date"})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "to"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "to", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "matter" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "matter", r.URL.Query(), &params.Matter, runtime.BindQueryParameterOptions{Type: "string", Format: "uuid"})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "matter"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "matter", Err: err})
+		}
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ExportLog(w, r, params)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -1580,6 +1916,181 @@ func (siw *ServerInterfaceWrapper) SetGroupRole(w http.ResponseWriter, r *http.R
 	handler.ServeHTTP(w, r)
 }
 
+// ReadMatterLog operation middleware
+func (siw *ServerInterfaceWrapper) ReadMatterLog(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "projectId" -------------
+	var projectId ProjectId
+
+	err = runtime.BindStyledParameterWithOptions("simple", "projectId", chi.URLParam(r, "projectId"), &projectId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "projectId", Err: err})
+		return
+	}
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params ReadMatterLogParams
+
+	// ------------- Optional query parameter "person" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "person", r.URL.Query(), &params.Person, runtime.BindQueryParameterOptions{Type: "string", Format: "uuid"})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "person"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "person", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "kind" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "kind", r.URL.Query(), &params.Kind, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "kind"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "kind", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "from" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "from", r.URL.Query(), &params.From, runtime.BindQueryParameterOptions{Type: "string", Format: "date"})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "from"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "from", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "to" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "to", r.URL.Query(), &params.To, runtime.BindQueryParameterOptions{Type: "string", Format: "date"})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "to"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "to", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "before" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "before", r.URL.Query(), &params.Before, runtime.BindQueryParameterOptions{Type: "integer", Format: "int64"})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "before"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "before", Err: err})
+		}
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ReadMatterLog(w, r, projectId, params)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// ExportMatterLog operation middleware
+func (siw *ServerInterfaceWrapper) ExportMatterLog(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "projectId" -------------
+	var projectId ProjectId
+
+	err = runtime.BindStyledParameterWithOptions("simple", "projectId", chi.URLParam(r, "projectId"), &projectId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "projectId", Err: err})
+		return
+	}
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params ExportMatterLogParams
+
+	// ------------- Optional query parameter "person" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "person", r.URL.Query(), &params.Person, runtime.BindQueryParameterOptions{Type: "string", Format: "uuid"})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "person"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "person", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "kind" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "kind", r.URL.Query(), &params.Kind, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "kind"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "kind", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "from" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "from", r.URL.Query(), &params.From, runtime.BindQueryParameterOptions{Type: "string", Format: "date"})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "from"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "from", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "to" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "to", r.URL.Query(), &params.To, runtime.BindQueryParameterOptions{Type: "string", Format: "date"})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "to"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "to", Err: err})
+		}
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ExportMatterLog(w, r, projectId, params)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
 // RemoveMember operation middleware
 func (siw *ServerInterfaceWrapper) RemoveMember(w http.ResponseWriter, r *http.Request) {
 
@@ -1962,6 +2473,18 @@ func HandlerWithOptions(si ServerInterface, options ChiServerOptions) http.Handl
 		r.Get(options.BaseURL+"/v1/wall-targets", wrapper.FindWallTargets)
 	})
 	r.Group(func(r chi.Router) {
+		r.Get(options.BaseURL+"/v1/log", wrapper.ReadLog)
+	})
+	r.Group(func(r chi.Router) {
+		r.Get(options.BaseURL+"/v1/log/export", wrapper.ExportLog)
+	})
+	r.Group(func(r chi.Router) {
+		r.Get(options.BaseURL+"/v1/projects/{projectId}/log", wrapper.ReadMatterLog)
+	})
+	r.Group(func(r chi.Router) {
+		r.Get(options.BaseURL+"/v1/projects/{projectId}/log/export", wrapper.ExportMatterLog)
+	})
+	r.Group(func(r chi.Router) {
 		r.Get(options.BaseURL+"/v1/projects/{projectId}/documents", wrapper.ListDocuments)
 	})
 	r.Group(func(r chi.Router) {
@@ -2130,6 +2653,70 @@ type AddToGroup204Response struct {
 func (response AddToGroup204Response) VisitAddToGroupResponse(w http.ResponseWriter) error {
 	w.WriteHeader(204)
 	return nil
+}
+
+type ReadLogRequestObject struct {
+	Params ReadLogParams
+}
+
+type ReadLogResponseObject interface {
+	VisitReadLogResponse(w http.ResponseWriter) error
+}
+
+type ReadLog200JSONResponse Log
+
+func (response ReadLog200JSONResponse) VisitReadLogResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ExportLogRequestObject struct {
+	Params ExportLogParams
+}
+
+type ExportLogResponseObject interface {
+	VisitExportLogResponse(w http.ResponseWriter) error
+}
+
+type ExportLog200ResponseHeaders struct {
+	ContentDisposition *string
+}
+
+type ExportLog200ApplicationoctetStreamResponse struct {
+	Body          io.Reader
+	Headers       ExportLog200ResponseHeaders
+	ContentLength int64
+}
+
+func (response ExportLog200ApplicationoctetStreamResponse) VisitExportLogResponse(w http.ResponseWriter) error {
+
+	w.Header().Set("Content-Type", "application/octet-stream")
+	if response.ContentLength != 0 {
+		w.Header().Set("Content-Length", fmt.Sprint(response.ContentLength))
+	}
+	if response.Headers.ContentDisposition != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "Content-Disposition", *response.Headers.ContentDisposition, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header Content-Disposition: %w", err)
+			}
+			w.Header().Set("Content-Disposition", v)
+		}
+	}
+	w.WriteHeader(200)
+
+	if closer, ok := response.Body.(io.ReadCloser); ok {
+		defer closer.Close()
+	}
+	_, err := io.Copy(w, response.Body)
+	return err
 }
 
 type ListOrphansRequestObject struct {
@@ -2642,6 +3229,72 @@ func (response SetGroupRole204Response) VisitSetGroupRoleResponse(w http.Respons
 	return nil
 }
 
+type ReadMatterLogRequestObject struct {
+	ProjectId ProjectId `json:"projectId"`
+	Params    ReadMatterLogParams
+}
+
+type ReadMatterLogResponseObject interface {
+	VisitReadMatterLogResponse(w http.ResponseWriter) error
+}
+
+type ReadMatterLog200JSONResponse Log
+
+func (response ReadMatterLog200JSONResponse) VisitReadMatterLogResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ExportMatterLogRequestObject struct {
+	ProjectId ProjectId `json:"projectId"`
+	Params    ExportMatterLogParams
+}
+
+type ExportMatterLogResponseObject interface {
+	VisitExportMatterLogResponse(w http.ResponseWriter) error
+}
+
+type ExportMatterLog200ResponseHeaders struct {
+	ContentDisposition *string
+}
+
+type ExportMatterLog200ApplicationoctetStreamResponse struct {
+	Body          io.Reader
+	Headers       ExportMatterLog200ResponseHeaders
+	ContentLength int64
+}
+
+func (response ExportMatterLog200ApplicationoctetStreamResponse) VisitExportMatterLogResponse(w http.ResponseWriter) error {
+
+	w.Header().Set("Content-Type", "application/octet-stream")
+	if response.ContentLength != 0 {
+		w.Header().Set("Content-Length", fmt.Sprint(response.ContentLength))
+	}
+	if response.Headers.ContentDisposition != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "Content-Disposition", *response.Headers.ContentDisposition, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header Content-Disposition: %w", err)
+			}
+			w.Header().Set("Content-Disposition", v)
+		}
+	}
+	w.WriteHeader(200)
+
+	if closer, ok := response.Body.(io.ReadCloser); ok {
+		defer closer.Close()
+	}
+	_, err := io.Copy(w, response.Body)
+	return err
+}
+
 type RemoveMemberRequestObject struct {
 	ProjectId ProjectId          `json:"projectId"`
 	UserId    openapi_types.UUID `json:"userId"`
@@ -2799,6 +3452,12 @@ type StrictServerInterface interface {
 	// (PUT /v1/groups/{groupId}/members/{userId})
 	AddToGroup(ctx context.Context, request AddToGroupRequestObject) (AddToGroupResponseObject, error)
 
+	// (GET /v1/log)
+	ReadLog(ctx context.Context, request ReadLogRequestObject) (ReadLogResponseObject, error)
+
+	// (GET /v1/log/export)
+	ExportLog(ctx context.Context, request ExportLogRequestObject) (ExportLogResponseObject, error)
+
 	// (GET /v1/matters-without-owner)
 	ListOrphans(ctx context.Context, request ListOrphansRequestObject) (ListOrphansResponseObject, error)
 
@@ -2867,6 +3526,12 @@ type StrictServerInterface interface {
 
 	// (PUT /v1/projects/{projectId}/groups/{groupId})
 	SetGroupRole(ctx context.Context, request SetGroupRoleRequestObject) (SetGroupRoleResponseObject, error)
+
+	// (GET /v1/projects/{projectId}/log)
+	ReadMatterLog(ctx context.Context, request ReadMatterLogRequestObject) (ReadMatterLogResponseObject, error)
+
+	// (GET /v1/projects/{projectId}/log/export)
+	ExportMatterLog(ctx context.Context, request ExportMatterLogRequestObject) (ExportMatterLogResponseObject, error)
 
 	// (DELETE /v1/projects/{projectId}/members/{userId})
 	RemoveMember(ctx context.Context, request RemoveMemberRequestObject) (RemoveMemberResponseObject, error)
@@ -3117,6 +3782,58 @@ func (sh *strictHandler) AddToGroup(w http.ResponseWriter, r *http.Request, grou
 		sh.options.ResponseErrorHandlerFunc(w, r, err)
 	} else if validResponse, ok := response.(AddToGroupResponseObject); ok {
 		if err := validResponse.VisitAddToGroupResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// ReadLog operation middleware
+func (sh *strictHandler) ReadLog(w http.ResponseWriter, r *http.Request, params ReadLogParams) {
+	var request ReadLogRequestObject
+
+	request.Params = params
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.ReadLog(ctx, request.(ReadLogRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "ReadLog")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(ReadLogResponseObject); ok {
+		if err := validResponse.VisitReadLogResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// ExportLog operation middleware
+func (sh *strictHandler) ExportLog(w http.ResponseWriter, r *http.Request, params ExportLogParams) {
+	var request ExportLogRequestObject
+
+	request.Params = params
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.ExportLog(ctx, request.(ExportLogRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "ExportLog")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(ExportLogResponseObject); ok {
+		if err := validResponse.VisitExportLogResponse(w); err != nil {
 			sh.options.ResponseErrorHandlerFunc(w, r, err)
 		}
 	} else if response != nil {
@@ -3787,6 +4504,60 @@ func (sh *strictHandler) SetGroupRole(w http.ResponseWriter, r *http.Request, pr
 		sh.options.ResponseErrorHandlerFunc(w, r, err)
 	} else if validResponse, ok := response.(SetGroupRoleResponseObject); ok {
 		if err := validResponse.VisitSetGroupRoleResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// ReadMatterLog operation middleware
+func (sh *strictHandler) ReadMatterLog(w http.ResponseWriter, r *http.Request, projectId ProjectId, params ReadMatterLogParams) {
+	var request ReadMatterLogRequestObject
+
+	request.ProjectId = projectId
+	request.Params = params
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.ReadMatterLog(ctx, request.(ReadMatterLogRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "ReadMatterLog")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(ReadMatterLogResponseObject); ok {
+		if err := validResponse.VisitReadMatterLogResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// ExportMatterLog operation middleware
+func (sh *strictHandler) ExportMatterLog(w http.ResponseWriter, r *http.Request, projectId ProjectId, params ExportMatterLogParams) {
+	var request ExportMatterLogRequestObject
+
+	request.ProjectId = projectId
+	request.Params = params
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.ExportMatterLog(ctx, request.(ExportMatterLogRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "ExportMatterLog")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(ExportMatterLogResponseObject); ok {
+		if err := validResponse.VisitExportMatterLogResponse(w); err != nil {
 			sh.options.ResponseErrorHandlerFunc(w, r, err)
 		}
 	} else if response != nil {

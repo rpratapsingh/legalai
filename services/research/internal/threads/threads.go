@@ -114,6 +114,9 @@ func (s *Service) Start(ctx context.Context, who authz.AccessScope, a Ask) (thre
 		fresh = true
 		_, err = tx.Exec(ctx, `INSERT INTO research.questions (id,firm_id,project_id,thread_id,asked_by,body,confirmed,look_in) VALUES ($1,$2,$3,$4,$5,$6,$7,$8)`,
 			a.ID, who.FirmID(), a.Project, thread, who.UserID(), a.Text, a.Confirmed, a.LookIn)
+		if err == nil {
+			_, err = tx.Exec(ctx, `SELECT core.log_use($1,'question.asked',$2)`, a.Project, a.ID)
+		}
 		return err
 	})
 	if err == nil && fresh {

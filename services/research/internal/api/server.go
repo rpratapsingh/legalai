@@ -164,6 +164,12 @@ func (s *server) GetFilePassage(ctx context.Context, r GetFilePassageRequestObje
 	if len(found.Passages) == 0 {
 		return nil, pgx.ErrNoRows
 	}
+	if err := s.threads.DB.Write(ctx, authz.From(ctx), func(tx pgx.Tx) error {
+		_, err := tx.Exec(ctx, `SELECT core.log_use($1,'source.opened',$2)`, r.ProjectId, r.PassageId)
+		return err
+	}); err != nil {
+		return nil, err
+	}
 	out := PassageView{Title: found.Passages[0].DocumentName, Citations: []string{}}
 	for _, p := range found.Passages {
 		out.Passages = append(out.Passages, PassageText{Id: p.Id, Page: int(p.Page), Text: p.Text})

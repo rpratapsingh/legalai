@@ -1,0 +1,256 @@
+package api
+
+import (
+	"bytes"
+	"context"
+	"fmt"
+	"io"
+	"time"
+
+	"github.com/google/uuid"
+	"github.com/jackc/pgx/v5"
+	openapi_types "github.com/oapi-codegen/runtime/types"
+
+	"legalai.local/legalai/libs/go/office"
+)
+
+// India has one time zone and no summer time.
+var india = time.FixedZone("IST", 5*3600+1800)
+
+const (
+	logPage = 50
+	logMost = 20000 // entries in one Excel file
+)
+
+var logKinds = map[LogKind][]string{
+	LogSignin:  {"session"},
+	LogUse:     {"matter", "question", "source", "files", "work"},
+	LogFiles:   {"document", "folder"},
+	LogAccess:  {"project", "client", "member", "group", "owner", "wall", "person"},
+	LogExports: {"file", "log"},
+}
+
+type logFilter struct {
+	matter, person *uuid.UUID
+	kind           *LogKind
+	from, to       *openapi_types.Date
+	before         *int64
+	owner          bool // the log of one matter, for its owner
+}
+
+// readLog asks the database, which decides what this person may see.
+func (s *server) readLog(ctx context.Context, f logFilter, limit int, first string) (out []LogEntry, err error) {
+	var kinds []string
+	if f.kind != nil {
+		if kinds = logKinds[*f.kind]; kinds == nil {
+			return nil, errInvalid
+		}
+	}
+	day := func(d *openapi_types.Date, add int) *time.Time {
+		if d == nil {
+			return nil
+		}
+		t := time.Date(d.Year(), d.Month(), d.Day()+add, 0, 0, 0, 0, india)
+		return &t
+	}
+	err = s.db.Write(ctx, who(ctx), func(tx pgx.Tx) error {
+		rows, err := tx.Query(ctx, `SELECT id, at, who, action, coalesce(matter,''), coalesce(client,''), restricted, coalesce(about,''), detail FROM core.read_log($1,$2,$3,$4,$5,$6,$7,$8)`,
+			f.owner, f.matter, f.person, kinds, day(f.from, 0), day(f.to, 1), f.before, limit)
+		if err != nil {
+			return err
+		}
+		if out, err = pgx.CollectRows(rows, func(row pgx.CollectableRow) (e LogEntry, err error) {
+			var action, about string
+			var d logDetail
+			if err := row.Scan(&e.Id, &e.At, &e.Who, &action, &e.Matter, &e.Client, &e.Restricted, &about, &d); err != nil {
+				return e, err
+			}
+			e.What = said(action, about, d)
+			switch {
+			case e.Restricted:
+				e.Matter = "A restricted matter"
+			case d.Gone:
+				e.Matter = "A deleted matter"
+			}
+			return e, nil
+		}); err != nil {
+			return err
+		}
+		// Reading the log is an entry of its own, and no file is given without one.
+		if first == "log.exported" {
+			_, err = tx.Exec(ctx, `INSERT INTO core.audit_events (firm_id,user_id,project_id,action,detail) VALUES ($1,$2,$3,$4,jsonb_build_object('entries',$5::int))`, who(ctx).FirmID(), who(ctx).UserID(), ownMatter(f), first, len(out))
+		} else {
+			_, err = tx.Exec(ctx, `SELECT core.log_use($1,$2,NULL)`, ownMatter(f), first)
+		}
+		return err
+	})
+	return out, err
+}
+
+func ownMatter(f logFilter) *uuid.UUID {
+	if f.owner {
+		return f.matter
+	}
+	return nil
+}
+
+type logDetail struct {
+	Gone                     bool
+	Admin, Active, In        *bool
+	What, Format, Kind, Role string
+	Documents                []uuid.UUID
+	Entries                  int
+}
+
+func (s *server) page(ctx context.Context, f logFilter) (Log, error) {
+	out, err := s.readLog(ctx, f, logPage+1, "log.opened")
+	more := len(out) > logPage
+	if more {
+		out = out[:logPage]
+	}
+	return Log{Entries: out, More: more}, err
+}
+
+func (s *server) ReadLog(ctx context.Context, r ReadLogRequestObject) (ReadLogResponseObject, error) {
+	p := r.Params
+	out, err := s.page(ctx, logFilter{matter: p.Matter, person: p.Person, kind: p.Kind, from: p.From, to: p.To, before: p.Before})
+	return ReadLog200JSONResponse(out), err
+}
+
+func (s *server) ReadMatterLog(ctx context.Context, r ReadMatterLogRequestObject) (ReadMatterLogResponseObject, error) {
+	p := r.Params
+	out, err := s.page(ctx, logFilter{owner: true, matter: &r.ProjectId, person: p.Person, kind: p.Kind, from: p.From, to: p.To, before: p.Before})
+	return ReadMatterLog200JSONResponse(out), err
+}
+
+func (s *server) ExportLog(ctx context.Context, r ExportLogRequestObject) (ExportLogResponseObject, error) {
+	p := r.Params
+	body, size, name, err := s.logFile(ctx, logFilter{matter: p.Matter, person: p.Person, kind: p.Kind, from: p.From, to: p.To})
+	if err != nil {
+		return nil, err
+	}
+	return ExportLog200ApplicationoctetStreamResponse{Body: body, ContentLength: size, Headers: ExportLog200ResponseHeaders{ContentDisposition: &name}}, nil
+}
+
+func (s *server) ExportMatterLog(ctx context.Context, r ExportMatterLogRequestObject) (ExportMatterLogResponseObject, error) {
+	p := r.Params
+	body, size, name, err := s.logFile(ctx, logFilter{owner: true, matter: &r.ProjectId, person: p.Person, kind: p.Kind, from: p.From, to: p.To})
+	if err != nil {
+		return nil, err
+	}
+	return ExportMatterLog200ApplicationoctetStreamResponse{Body: body, ContentLength: size, Headers: ExportMatterLog200ResponseHeaders{ContentDisposition: &name}}, nil
+}
+
+func (s *server) logFile(ctx context.Context, f logFilter) (io.Reader, int64, string, error) {
+	all, err := s.readLog(ctx, f, logMost+1, "log.exported")
+	if err != nil {
+		return nil, 0, "", err
+	}
+	now := time.Now().In(india)
+	r := office.Report{Title: "Activity log", Notes: []string{"Saved from legalAI on " + now.Format("2 January 2006, 15:04") + ". Times are Indian time.", "It says who did what and when. It never holds questions, answers, file names or quotes."}}
+	if len(all) > logMost {
+		all = all[:logMost]
+		r.Notes = append(r.Notes, fmt.Sprintf("Only the newest %d entries fit in one file. Choose a shorter period for the rest.", logMost))
+	}
+	g := office.Grid{Name: "Activity", Head: []string{"Day", "Time", "Person", "What", "Matter", "Client"}, Widths: []int{3, 2, 5, 8, 6, 5}}
+	for _, e := range all {
+		at := e.At.In(india)
+		g.Rows = append(g.Rows, []office.Cell{{Day: time.Date(at.Year(), at.Month(), at.Day(), 0, 0, 0, 0, time.UTC)}, office.Text(at.Format("15:04:05")), office.Text(e.Who), office.Text(e.What), office.Text(e.Matter), office.Text(e.Client)})
+	}
+	r.Grids = []office.Grid{g}
+	raw, err := office.Excel(r)
+	return bytes.NewReader(raw), int64(len(raw)), fmt.Sprintf(`attachment; filename="activity-%s.xlsx"`, now.Format(time.DateOnly)), err
+}
+
+// said puts an entry into words. Whatever it does not know, it names plainly.
+func said(action, about string, d logDetail) string {
+	is := func(b *bool) bool { return b != nil && *b }
+	or := func(s, other string) string {
+		if s == "" {
+			return other
+		}
+		return s
+	}
+	someone, group := or(about, "someone"), or(about, "a group that was deleted")
+	switch action {
+	case "session.started":
+		return "Signed in"
+	case "session.refused":
+		return "Tried to sign in after being deactivated"
+	case "session.ended":
+		return "Signed out"
+	case "client.created":
+		return "Added a client"
+	case "project.created":
+		return "Created the matter"
+	case "matter.opened":
+		return "Opened the matter"
+	case "member.changed":
+		if d.Role == "" {
+			return "Changed who is on the matter: " + or(about, "a person")
+		}
+		return "Put " + someone + " on the matter as " + d.Role
+	case "group.role":
+		if d.Role == "" {
+			return "Took a group off the matter: " + group
+		}
+		return "Put a group on the matter as " + d.Role + ": " + group
+	case "owner.given":
+		return "Named " + someone + " as the new owner"
+	case "person.added":
+		return "Added a person: " + someone
+	case "person.changed":
+		if !is(d.Active) {
+			return "Deactivated " + someone
+		}
+		if is(d.Admin) {
+			return "Saved " + someone + " as an active admin"
+		}
+		return "Saved " + someone + " as active, not an admin"
+	case "group.saved":
+		return "Saved a group: " + group
+	case "group.deleted":
+		return "Deleted a group"
+	case "group.member":
+		if is(d.In) {
+			return "Put " + someone + " in a group"
+		}
+		return "Took " + someone + " out of a group"
+	case "wall.added":
+		return "Put up an ethical wall for " + someone
+	case "wall.lifted":
+		return "Lifted an ethical wall for " + someone
+	case "question.asked":
+		return "Asked a question"
+	case "source.opened":
+		return "Opened a source in a file"
+	case "files.searched":
+		return "Searched the files"
+	case "work.started":
+		return map[string]string{"task": "Started a longer task", "part": "Asked a part of a task again", "table": "Started filling a table", "dates": "Started looking for dates", "problems": "Started looking for problems"}[d.Kind] + map[bool]string{true: "Started work", false: ""}[d.Kind == ""]
+	case "document.added":
+		return "Uploaded a file"
+	case "document.opened":
+		return "Opened a file"
+	case "document.unlocked":
+		return "Unlocked a file with its password"
+	case "document.moved":
+		if len(d.Documents) == 1 {
+			return "Moved a file"
+		}
+		return fmt.Sprintf("Moved %d files", len(d.Documents))
+	case "folder.created":
+		return "Created a folder"
+	case "folder.renamed":
+		return "Renamed a folder"
+	case "folder.deleted":
+		return "Deleted a folder"
+	case "file.exported":
+		return "Saved " + or(map[string]string{"table": "a table", "chronology": "the chronology", "findings": "the findings"}[d.What], "a file") + " as " + or(map[string]string{"excel": "Excel", "word": "Word"}[d.Format], "a file")
+	case "log.opened":
+		return "Opened the activity log"
+	case "log.exported":
+		return fmt.Sprintf("Saved the activity log as Excel, %d entries", d.Entries)
+	}
+	return action
+}

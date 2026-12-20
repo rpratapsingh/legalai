@@ -7,6 +7,7 @@ import (
 	"crypto/ed25519"
 	"errors"
 	"log/slog"
+	"slices"
 	"strings"
 	"time"
 
@@ -57,6 +58,9 @@ func (s *Server) StartWork(ctx context.Context, in *pb.StartWorkRequest) (*pb.St
 	if errors.Join(e1, e2) != nil {
 		return nil, status.Error(codes.InvalidArgument, "send a work and a project ID")
 	}
+	if in.Kind != "" && !slices.Contains([]string{"task", "part", "table", "dates", "problems"}, in.Kind) {
+		return nil, status.Error(codes.InvalidArgument, "say what is started")
+	}
 	who := authz.From(ctx)
 	if err := s.DB.Write(ctx, who, func(tx pgx.Tx) error {
 		done, err := tx.Exec(ctx, `INSERT INTO core.work (id,firm_id,project_id,started_by) VALUES ($1,$2,$3,$4) ON CONFLICT DO NOTHING`, id, who.FirmID(), project, who.UserID())
@@ -64,7 +68,7 @@ func (s *Server) StartWork(ctx context.Context, in *pb.StartWorkRequest) (*pb.St
 			return err
 		}
 		if done.RowsAffected() == 1 {
-			_, err = tx.Exec(ctx, `INSERT INTO core.audit_events (firm_id,user_id,project_id,action,detail) VALUES ($1,$2,$3,'work.started',jsonb_build_object('work',$4::uuid))`, who.FirmID(), who.UserID(), project, id)
+			_, err = tx.Exec(ctx, `INSERT INTO core.audit_events (firm_id,user_id,project_id,action,detail) VALUES ($1,$2,$3,'work.started',jsonb_build_object('work',$4::uuid,'kind',$5::text))`, who.FirmID(), who.UserID(), project, id, in.Kind)
 			return err
 		}
 		var one int
@@ -112,7 +116,7 @@ func (s *Server) RecordExport(ctx context.Context, in *pb.RecordExportRequest) (
 			return err
 		}
 		_, err := tx.Exec(ctx, `INSERT INTO core.audit_events (firm_id,user_id,project_id,action,detail) VALUES ($1,$2,$3,'file.exported',jsonb_build_object('what',$4::text,'item',$5::text,'format',$6::text))`,
-			who.FirmID(), who.UserID(), project, in.What, in.ItemId, in.Format)
+			who.FirmID(), who.UserID(), project, in.What, strings.ToLower(in.ItemId), in.Format)
 		return err
 	}); err != nil {
 		return nil, hide(err)

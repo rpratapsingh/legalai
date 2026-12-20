@@ -12,7 +12,7 @@ import (
 )
 
 // wall puts one up and returns its ID.
-func (o *office) wall(want int, by uuid.UUID, side string, who uuid.UUID, what string, target uuid.UUID) string {
+func (o *testFirm) wall(want int, by uuid.UUID, side string, who uuid.UUID, what string, target uuid.UUID) string {
 	o.t.Helper()
 	id := uuid.NewString()
 	o.ok(want, by, "POST", "/walls", fmt.Sprintf(`{"id":%q,%q:%q,%q:%q,"reason":"acted for the other side"}`, id, side, who, what, target))

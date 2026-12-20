@@ -309,6 +309,77 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/log": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** @description For admins. Who did what and when, newest first. Never a question, an answer, a file name or a quote. */
+        get: operations["readLog"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/log/export": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** @description For admins. The same as an Excel file. Saving it is itself written to the log first. */
+        get: operations["exportLog"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/projects/{projectId}/log": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                projectId: components["parameters"]["ProjectId"];
+            };
+            cookie?: never;
+        };
+        /** @description For the matter's owner. */
+        get: operations["readMatterLog"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/projects/{projectId}/log/export": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                projectId: components["parameters"]["ProjectId"];
+            };
+            cookie?: never;
+        };
+        get: operations["exportMatterLog"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/projects/{projectId}/documents": {
         parameters: {
             query?: never;
@@ -742,9 +813,36 @@ export interface components {
         WallTargetList: {
             targets: components["schemas"]["WallTarget"][];
         };
+        /** @enum {string} */
+        LogKind: "signin" | "use" | "files" | "access" | "exports";
+        LogEntry: {
+            /** Format: int64 */
+            id: number;
+            /** Format: date-time */
+            at: string;
+            who: string;
+            what: string;
+            matter: string;
+            client: string;
+            /** @description A matter that is closed to the person who asks. */
+            restricted: boolean;
+        };
+        Log: {
+            entries: components["schemas"]["LogEntry"][];
+            more: boolean;
+        };
     };
     responses: never;
     parameters: {
+        Person: string;
+        Matter: string;
+        LogKind: components["schemas"]["LogKind"];
+        /** @description The first day, in India. */
+        From: string;
+        /** @description The last day, in India. */
+        To: string;
+        /** @description Entries older than this one. */
+        Before: number;
         ProjectId: string;
         DocumentId: string;
     };
@@ -1303,6 +1401,126 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["WallTargetList"];
+                };
+            };
+        };
+    };
+    readLog: {
+        parameters: {
+            query?: {
+                person?: components["parameters"]["Person"];
+                kind?: components["parameters"]["LogKind"];
+                /** @description The first day, in India. */
+                from?: components["parameters"]["From"];
+                /** @description The last day, in India. */
+                to?: components["parameters"]["To"];
+                /** @description Entries older than this one. */
+                before?: components["parameters"]["Before"];
+                matter?: components["parameters"]["Matter"];
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description ok */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Log"];
+                };
+            };
+        };
+    };
+    exportLog: {
+        parameters: {
+            query?: {
+                person?: components["parameters"]["Person"];
+                kind?: components["parameters"]["LogKind"];
+                /** @description The first day, in India. */
+                from?: components["parameters"]["From"];
+                /** @description The last day, in India. */
+                to?: components["parameters"]["To"];
+                matter?: components["parameters"]["Matter"];
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description the file */
+            200: {
+                headers: {
+                    "Content-Disposition"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/octet-stream": string;
+                };
+            };
+        };
+    };
+    readMatterLog: {
+        parameters: {
+            query?: {
+                person?: components["parameters"]["Person"];
+                kind?: components["parameters"]["LogKind"];
+                /** @description The first day, in India. */
+                from?: components["parameters"]["From"];
+                /** @description The last day, in India. */
+                to?: components["parameters"]["To"];
+                /** @description Entries older than this one. */
+                before?: components["parameters"]["Before"];
+            };
+            header?: never;
+            path: {
+                projectId: components["parameters"]["ProjectId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description ok */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Log"];
+                };
+            };
+        };
+    };
+    exportMatterLog: {
+        parameters: {
+            query?: {
+                person?: components["parameters"]["Person"];
+                kind?: components["parameters"]["LogKind"];
+                /** @description The first day, in India. */
+                from?: components["parameters"]["From"];
+                /** @description The last day, in India. */
+                to?: components["parameters"]["To"];
+            };
+            header?: never;
+            path: {
+                projectId: components["parameters"]["ProjectId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description the file */
+            200: {
+                headers: {
+                    "Content-Disposition"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/octet-stream": string;
                 };
             };
         };

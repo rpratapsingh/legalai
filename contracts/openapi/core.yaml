@@ -88,6 +88,31 @@ paths:
       description: For admins. Clients and matters by name, and nothing else about them.
       parameters: [{ name: name, in: query, required: true, schema: { type: string, minLength: 2, maxLength: 200 } }]
       responses: { "200": { description: ok, content: { application/json: { schema: { $ref: "#/components/schemas/WallTargetList" } } } } }
+  /v1/log:
+    get:
+      operationId: readLog
+      description: "For admins. Who did what and when, newest first. Never a question, an answer, a file name or a quote."
+      parameters: [{ $ref: "#/components/parameters/Person" }, { $ref: "#/components/parameters/LogKind" }, { $ref: "#/components/parameters/From" }, { $ref: "#/components/parameters/To" }, { $ref: "#/components/parameters/Before" }, { $ref: "#/components/parameters/Matter" }]
+      responses: { "200": { description: ok, content: { application/json: { schema: { $ref: "#/components/schemas/Log" } } } } }
+  /v1/log/export:
+    get:
+      operationId: exportLog
+      description: For admins. The same as an Excel file. Saving it is itself written to the log first.
+      parameters: [{ $ref: "#/components/parameters/Person" }, { $ref: "#/components/parameters/LogKind" }, { $ref: "#/components/parameters/From" }, { $ref: "#/components/parameters/To" }, { $ref: "#/components/parameters/Matter" }]
+      responses: { "200": { description: the file, headers: { Content-Disposition: { schema: { type: string } } }, content: { application/octet-stream: { schema: { type: string, format: binary } } } } }
+  /v1/projects/{projectId}/log:
+    parameters: [{ $ref: "#/components/parameters/ProjectId" }]
+    get:
+      operationId: readMatterLog
+      description: For the matter's owner.
+      parameters: [{ $ref: "#/components/parameters/Person" }, { $ref: "#/components/parameters/LogKind" }, { $ref: "#/components/parameters/From" }, { $ref: "#/components/parameters/To" }, { $ref: "#/components/parameters/Before" }]
+      responses: { "200": { description: ok, content: { application/json: { schema: { $ref: "#/components/schemas/Log" } } } } }
+  /v1/projects/{projectId}/log/export:
+    parameters: [{ $ref: "#/components/parameters/ProjectId" }]
+    get:
+      operationId: exportMatterLog
+      parameters: [{ $ref: "#/components/parameters/Person" }, { $ref: "#/components/parameters/LogKind" }, { $ref: "#/components/parameters/From" }, { $ref: "#/components/parameters/To" }]
+      responses: { "200": { description: the file, headers: { Content-Disposition: { schema: { type: string } } }, content: { application/octet-stream: { schema: { type: string, format: binary } } } } }
   /v1/projects/{projectId}/documents:
     parameters: [{ $ref: "#/components/parameters/ProjectId" }]
     get: { operationId: listDocuments, responses: { "200": { description: ok, content: { application/json: { schema: { $ref: "#/components/schemas/DocumentList" } } } } } }
@@ -151,6 +176,12 @@ paths:
     delete: { operationId: deleteFolder, responses: { "204": { description: deleted }, "409": { description: The folder still has files in it. } } }
 components:
   parameters:
+    Person: { name: person, in: query, schema: { type: string, format: uuid } }
+    Matter: { name: matter, in: query, schema: { type: string, format: uuid } }
+    LogKind: { name: kind, in: query, schema: { $ref: "#/components/schemas/LogKind" } }
+    From: { name: from, in: query, description: "The first day, in India.", schema: { type: string, format: date } }
+    To: { name: to, in: query, description: "The last day, in India.", schema: { type: string, format: date } }
+    Before: { name: before, in: query, description: Entries older than this one., schema: { type: integer, format: int64 } }
     ProjectId: { name: projectId, in: path, required: true, schema: { type: string, format: uuid } }
     DocumentId: { name: documentId, in: path, required: true, schema: { type: string, format: uuid } }
   schemas:
@@ -204,3 +235,6 @@ components:
     WallList: { type: object, required: [walls], properties: { walls: { type: array, items: { $ref: "#/components/schemas/Wall" } } } }
     WallTarget: { type: object, required: [name, clientName], properties: { clientId: { type: string, format: uuid }, projectId: { type: string, format: uuid }, name: { type: string }, clientName: { type: string } } }
     WallTargetList: { type: object, required: [targets], properties: { targets: { type: array, items: { $ref: "#/components/schemas/WallTarget" } } } }
+    LogKind: { type: string, enum: [signin, use, files, access, exports], x-enum-varnames: [LogSignin, LogUse, LogFiles, LogAccess, LogExports] }
+    LogEntry: { type: object, required: [id, at, who, what, matter, client, restricted], properties: { id: { type: integer, format: int64 }, at: { type: string, format: date-time }, who: { type: string }, what: { type: string }, matter: { type: string }, client: { type: string }, restricted: { type: boolean, description: A matter that is closed to the person who asks. } } }
+    Log: { type: object, required: [entries, more], properties: { entries: { type: array, items: { $ref: "#/components/schemas/LogEntry" } }, more: { type: boolean } } }
