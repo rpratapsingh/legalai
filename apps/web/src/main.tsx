@@ -10,6 +10,7 @@ import { Page, Shell } from "./shell";
 import "./styles.css";
 import { applyTheme, savedTheme } from "./theme";
 import { Mark, Problem, Waiting } from "./ui";
+import { FilePage, placeFrom } from "./viewer";
 import { ClientPage, NewThread, Workspaces } from "./workspaces";
 
 const queries = new QueryClient({
@@ -43,7 +44,8 @@ const table = createRoute({ getParentRoute: () => matter, path: "/tables/$tableI
 const memory = createRoute({ getParentRoute: () => matter, path: "/memory", component: MemoryTab });
 const work = createRoute({ getParentRoute: () => matter, path: "/work", component: WorkTab });
 const thread = createRoute({ getParentRoute: () => matter, path: "/threads/$threadId", component: ThreadPage });
-const router = createRouter({ routeTree: root.addChildren([home, start, client, matter.addChildren([threads, work, tables, table, documents, dates, findings, memory, thread])]) });
+const file = createRoute({ getParentRoute: () => root, path: "/projects/$projectId/file", component: FilePage, validateSearch: placeFrom });
+const router = createRouter({ routeTree: root.addChildren([home, start, client, file, matter.addChildren([threads, work, tables, table, documents, dates, findings, memory, thread])]) });
 declare module "@tanstack/react-router" { interface Register { router: typeof router } }
 
 applyTheme(savedTheme());

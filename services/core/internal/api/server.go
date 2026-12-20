@@ -9,44 +9,63 @@ import (
 	"net/http"
 	"path/filepath"
 	"strings"
+	"time"
 
 	"github.com/go-chi/chi/v5"
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgconn"
+	"google.golang.org/grpc/codes"
+	"google.golang.org/grpc/status"
 
+	ipb "legalai.local/legalai/contracts/gen/go/ingestv1"
+	spb "legalai.local/legalai/contracts/gen/go/searchv1"
 	"legalai.local/legalai/libs/go/authz"
 	"legalai.local/legalai/libs/go/files"
 	"legalai.local/legalai/libs/go/tenantdb"
 )
 
-// Files gives out upload links, and Jobs starts reading what was uploaded.
+// Files gives out short-lived links, and Jobs starts reading what was uploaded.
 type Files interface {
 	UploadURL(ctx context.Context, key string, size int64) (string, error)
+	OpenURL(ctx context.Context, key string) (string, error)
 }
 type Jobs interface {
 	ReadDocument(ctx context.Context, document uuid.UUID) error
+	ReadUnlocked(ctx context.Context, document uuid.UUID) error
 }
 
 type server struct {
-	db    *tenantdb.DB
-	files Files
-	jobs  Jobs
+	db     *tenantdb.DB
+	files  Files
+	jobs   Jobs
+	search spb.SearchServiceClient
+	unlock ipb.UnlockServiceClient
 }
 
 var errInvalid = errors.New("invalid input")
 
 // New returns the API. Every route needs a scope signed by core itself, so
 // reaching this port without passing the gateway gives nothing.
-func New(db *tenantdb.DB, f Files, j Jobs, key ed25519.PublicKey) http.Handler {
+func New(db *tenantdb.DB, f Files, j Jobs, search spb.SearchServiceClient, unlock ipb.UnlockServiceClient, key ed25519.PublicKey) http.Handler {
 	r := chi.NewRouter()
 	r.Use(authz.Require(key, "/v1/me")) // the app asks who is signed in before it knows what to show
-	strict := NewStrictHandlerWithOptions(&server{db, f, j}, nil, StrictHTTPServerOptions{
+	strict := NewStrictHandlerWithOptions(&server{db, f, j, search, unlock}, []StrictMiddlewareFunc{longer}, StrictHTTPServerOptions{
 		RequestErrorHandlerFunc:  func(w http.ResponseWriter, _ *http.Request, _ error) { problem(w, 400, "the request is not valid") },
 		ResponseErrorHandlerFunc: fail,
 	})
 	return HandlerWithOptions(strict, ChiServerOptions{BaseRouter: r,
 		ErrorHandlerFunc: func(w http.ResponseWriter, _ *http.Request, _ error) { problem(w, 400, "the request is not valid") }})
+}
+
+// longer gives unlocking a big file more time than other answers get.
+func longer(next StrictHandlerFunc, operation string) StrictHandlerFunc {
+	return func(ctx context.Context, w http.ResponseWriter, r *http.Request, in any) (any, error) {
+		if operation == "UnlockDocument" {
+			_ = http.NewResponseController(w).SetWriteDeadline(time.Now().Add(unlockTime + 5*time.Second))
+		}
+		return next(ctx, w, r, in)
+	}
 }
 
 func problem(w http.ResponseWriter, code int, msg string) {
@@ -59,7 +78,7 @@ func fail(w http.ResponseWriter, r *http.Request, err error) {
 	var pg *pgconn.PgError
 	errors.As(err, &pg)
 	switch {
-	case errors.Is(err, pgx.ErrNoRows), pg != nil && (pg.Code == "P0002" || pg.Code == "42501"): // the row rules refused it
+	case errors.Is(err, pgx.ErrNoRows), status.Code(err) == codes.NotFound, pg != nil && (pg.Code == "P0002" || pg.Code == "42501"): // the row rules refused it
 		problem(w, http.StatusNotFound, "not found")
 	case errors.Is(err, errInvalid), pg != nil && (pg.Code == "23514" || pg.Code == "23503"):
 		problem(w, http.StatusBadRequest, "the request is not valid")
@@ -203,13 +222,13 @@ func (s *server) ListDocuments(ctx context.Context, r ListDocumentsRequestObject
 		if err := tx.QueryRow(ctx, `SELECT 1 FROM core.projects WHERE id=$1`, r.ProjectId).Scan(&one); err != nil {
 			return err
 		}
-		rows, err := tx.Query(ctx, `SELECT id, name, bytes, CASE WHEN late THEN 'failed' ELSE status END, CASE WHEN late THEN 'The upload didn''t finish. Upload the file again.' ELSE problem END, pages, warnings, created_at
+		rows, err := tx.Query(ctx, `SELECT id, name, bytes, CASE WHEN late THEN 'failed' ELSE status END, CASE WHEN late THEN 'The upload didn''t finish. Upload the file again.' ELSE problem END, pages, warnings, created_at, folder_id
 			FROM (SELECT *, status='uploading' AND created_at < now() - interval '1 hour' AS late FROM core.documents WHERE project_id=$1) d ORDER BY created_at DESC, id`, r.ProjectId)
 		if err != nil {
 			return err
 		}
 		out, err = pgx.CollectRows(rows, func(row pgx.CollectableRow) (d Document, err error) {
-			return d, row.Scan(&d.Id, &d.Name, &d.Bytes, &d.Status, &d.Problem, &d.Pages, &d.Warnings, &d.CreatedAt)
+			return d, row.Scan(&d.Id, &d.Name, &d.Bytes, &d.Status, &d.Problem, &d.Pages, &d.Warnings, &d.CreatedAt, &d.FolderId)
 		})
 		return err
 	})
@@ -223,7 +242,10 @@ func (s *server) CreateDocument(ctx context.Context, r CreateDocumentRequestObje
 	}
 	id, me := uuid.Must(uuid.NewV7()), who(ctx)
 	if err := s.db.Write(ctx, me, func(tx pgx.Tx) error {
-		_, err := tx.Exec(ctx, `INSERT INTO core.documents (id,firm_id,project_id,name,bytes,uploaded_by) VALUES ($1,$2,$3,$4,$5,$6)`, id, me.FirmID(), r.ProjectId, name, r.Body.Bytes, me.UserID())
+		if err := inMatter(ctx, tx, r.ProjectId, r.Body.FolderId); err != nil {
+			return err
+		}
+		_, err := tx.Exec(ctx, `INSERT INTO core.documents (id,firm_id,project_id,name,bytes,uploaded_by,folder_id) VALUES ($1,$2,$3,$4,$5,$6,$7)`, id, me.FirmID(), r.ProjectId, name, r.Body.Bytes, me.UserID(), r.Body.FolderId)
 		if err == nil {
 			_, err = tx.Exec(ctx, `INSERT INTO core.audit_events (firm_id,user_id,project_id,action,detail) VALUES ($1,$2,$3,'document.added',jsonb_build_object('document',$4::uuid))`, me.FirmID(), me.UserID(), r.ProjectId, id)
 		}

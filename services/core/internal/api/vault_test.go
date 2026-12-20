@@ -1,0 +1,350 @@
+package api
+
+import (
+	"bytes"
+	"context"
+	"crypto/ed25519"
+	"encoding/json"
+	"errors"
+	"fmt"
+	"log/slog"
+	"net/http"
+	"net/http/httptest"
+	"strings"
+	"sync"
+	"testing"
+	"time"
+
+	"github.com/google/uuid"
+	"github.com/jackc/pgx/v5"
+	"go.temporal.io/sdk/client"
+	"google.golang.org/grpc"
+	"google.golang.org/grpc/codes"
+	"google.golang.org/grpc/status"
+
+	ipb "legalai.local/legalai/contracts/gen/go/ingestv1"
+	spb "legalai.local/legalai/contracts/gen/go/searchv1"
+	"legalai.local/legalai/libs/go/authz"
+	"legalai.local/legalai/libs/go/tenantdb"
+	"legalai.local/legalai/libs/go/testdb"
+	"legalai.local/legalai/services/core/internal/jobs"
+	"legalai.local/legalai/services/core/migrations"
+)
+
+const right = "Correct-Horse-9 ₹"
+
+// unlocker knows one password. It says what ingest would say.
+type unlocker struct {
+	mu     sync.Mutex
+	calls  int
+	broken bool
+}
+
+func (u *unlocker) Unlock(_ context.Context, in *ipb.UnlockRequest, _ ...grpc.CallOption) (*ipb.UnlockResponse, error) {
+	u.mu.Lock()
+	defer u.mu.Unlock()
+	u.calls++
+	switch {
+	case u.broken:
+		return nil, status.Error(codes.Unavailable, "try again")
+	case in.Password == right:
+		return &ipb.UnlockResponse{Outcome: ipb.Outcome_OUTCOME_UNLOCKED, Bytes: 777}, nil
+	case in.Password == "opens but damaged":
+		return &ipb.UnlockResponse{Outcome: ipb.Outcome_OUTCOME_UNREADABLE}, nil
+	}
+	return &ipb.UnlockResponse{Outcome: ipb.Outcome_OUTCOME_WRONG_PASSWORD}, nil
+}
+
+// queue is Temporal, remembering everything it is told.
+type queue struct {
+	client.Client
+	told []any
+	err  error
+}
+
+func (q *queue) ExecuteWorkflow(_ context.Context, o client.StartWorkflowOptions, name any, args ...any) (client.WorkflowRun, error) {
+	q.told = append(q.told, o, name, args)
+	return nil, q.err
+}
+
+type searcher struct {
+	spb.SearchServiceClient
+	passages []*spb.Passage
+	asked    *spb.SearchProjectRequest
+}
+
+func (s *searcher) SearchProject(_ context.Context, in *spb.SearchProjectRequest, _ ...grpc.CallOption) (*spb.SearchProjectResponse, error) {
+	if s.asked = in; s.passages == nil {
+		return nil, status.Error(codes.NotFound, "not found")
+	}
+	return &spb.SearchProjectResponse{Passages: s.passages, KeywordOnly: true}, nil
+}
+func (s *searcher) GetContext(context.Context, *spb.GetContextRequest, ...grpc.CallOption) (*spb.GetContextResponse, error) {
+	return &spb.GetContextResponse{Passages: s.passages}, nil
+}
+
+// vault is one firm: Asha owns two matters, Vera may look at the first, and
+// Bilal is a colleague outside both.
+type vault struct {
+	t                 *testing.T
+	admin             *pgx.Conn
+	h                 http.Handler
+	key               ed25519.PrivateKey
+	firm              uuid.UUID
+	asha, vera, bilal uuid.UUID
+	matter, other     string
+	unlock            *unlocker
+	search            *searcher
+	temporal          *queue
+}
+
+func newVault(t *testing.T) *vault {
+	ctx := context.Background()
+	adminURL, appURL := testdb.New(t, "app_core", migrations.FS)
+	db, err := tenantdb.Open(ctx, appURL, "")
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(db.Close)
+	v := &vault{t: t, firm: uuid.New(), asha: uuid.New(), vera: uuid.New(), bilal: uuid.New(), unlock: &unlocker{}, search: &searcher{}, temporal: &queue{}}
+	if v.admin, err = pgx.Connect(ctx, adminURL); err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { v.admin.Close(ctx) })
+	v.sql("INSERT INTO core.firms VALUES ($1,'F')", v.firm)
+	for name, id := range map[string]uuid.UUID{"asha": v.asha, "vera": v.vera, "bilal": v.bilal} {
+		v.sql("INSERT INTO core.users (id,firm_id,email) VALUES ($1,$2,$3)", id, v.firm, name+"@example.test")
+	}
+	customer := uuid.New()
+	v.sql("INSERT INTO core.clients (id,firm_id,name,created_by) VALUES ($1,$2,'C',$3)", customer, v.firm, v.asha)
+	matter := func() string {
+		id := uuid.New()
+		v.sql("INSERT INTO core.projects (id,firm_id,client_id,name,kind) VALUES ($1,$2,$3,'P','litigation')", id, v.firm, customer)
+		v.sql("INSERT INTO core.project_members VALUES ($1,$2,$3,'owner')", v.firm, id, v.asha)
+		return id.String()
+	}
+	v.matter, v.other = matter(), matter()
+	v.sql("INSERT INTO core.project_members VALUES ($1,$2,$3,'viewer')", v.firm, v.matter, v.vera)
+	var pub ed25519.PublicKey
+	pub, v.key, _ = ed25519.GenerateKey(nil)
+	v.h = New(db, &fakes{}, jobs.Starter{Temporal: v.temporal}, v.search, v.unlock, pub)
+	return v
+}
+
+func (v *vault) sql(q string, a ...any) {
+	v.t.Helper()
+	if _, err := v.admin.Exec(context.Background(), q, a...); err != nil {
+		v.t.Fatal(err)
+	}
+}
+
+func (v *vault) call(user uuid.UUID, method, path, body string) (int, string) {
+	r := httptest.NewRequest(method, "/v1/projects/"+path, strings.NewReader(body))
+	r.Header.Set("Content-Type", "application/json")
+	token, _ := authz.Issue(v.key, v.firm, user, time.Now())
+	r.Header.Set(authz.Header, token)
+	w := httptest.NewRecorder()
+	v.h.ServeHTTP(w, r)
+	return w.Code, w.Body.String()
+}
+
+func (v *vault) ok(code int, user uuid.UUID, method, path, body string) string {
+	v.t.Helper()
+	got, b := v.call(user, method, path, body)
+	if got != code {
+		v.t.Fatalf("%s %s: got %d %s, want %d", method, path, got, b, code)
+	}
+	return b
+}
+
+func (v *vault) file(matter, name, state string) string {
+	id := uuid.NewString()
+	v.sql("INSERT INTO core.documents (id,firm_id,project_id,name,bytes,status,uploaded_by) VALUES ($1,$2,$3,$4,10,$5,$6)", id, v.firm, matter, name, state, v.asha)
+	return id
+}
+
+func (v *vault) folder(matter, name string) string {
+	v.t.Helper()
+	var f Folder
+	_ = json.Unmarshal([]byte(v.ok(201, v.asha, "POST", matter+"/folders", `{"name":"`+name+`"}`)), &f)
+	return f.Id.String()
+}
+
+func (v *vault) one(q string, a ...any) (out string) {
+	v.t.Helper()
+	if err := v.admin.QueryRow(context.Background(), q, a...).Scan(&out); err != nil {
+		v.t.Fatal(err)
+	}
+	return out
+}
+
+func TestFoldersFollowTheMatter(t *testing.T) {
+	v := newVault(t)
+	list, pleadings := v.matter+"/folders", v.folder(v.matter, "Pleadings")
+	at := list + "/" + pleadings
+	v.ok(409, v.asha, "POST", list, `{"name":" pleadings "}`)
+	v.ok(400, v.asha, "POST", list, `{"name":"   "}`)
+	orders := v.folder(v.matter, "Orders")
+	v.ok(409, v.asha, "PUT", list+"/"+orders, `{"name":"PLEADINGS"}`)
+	v.ok(204, v.asha, "PUT", at, `{"name":"Pleadings and replies"}`)
+
+	if b := v.ok(200, v.vera, "GET", list, ""); !strings.Contains(b, "Pleadings and replies") {
+		t.Errorf("a viewer cannot see the folders: %s", b)
+	}
+	doc := v.file(v.matter, "plaint.pdf", "ready")
+	move := func(folder string, docs ...string) string {
+		in := map[string]any{"documentIds": docs}
+		if folder != "" {
+			in["folderId"] = folder
+		}
+		b, _ := json.Marshal(in)
+		return string(b)
+	}
+	for name, who := range map[string]uuid.UUID{"viewer": v.vera, "colleague outside the matter": v.bilal} {
+		for _, c := range [][3]string{{"POST", list, `{"name":"x"}`}, {"PUT", at, `{"name":"x"}`}, {"DELETE", at, ""}, {"POST", v.matter + "/documents/move", move(pleadings, doc)}} {
+			if code, b := v.call(who, c[0], c[1], c[2]); code != 404 {
+				t.Errorf("%s, %s %s: got %d %s, want 404", name, c[0], c[1], code, b)
+			}
+		}
+	}
+	hidden, missing := v.ok(404, v.bilal, "GET", list, ""), v.ok(404, v.bilal, "GET", uuid.NewString()+"/folders", "")
+	if hidden != missing {
+		t.Error("a hidden matter can be told apart from one that does not exist")
+	}
+
+	v.ok(204, v.asha, "POST", v.matter+"/documents/move", move(pleadings, doc))
+	if b := v.ok(200, v.vera, "GET", v.matter+"/documents", ""); !strings.Contains(b, `"folderId":"`+pleadings+`"`) {
+		t.Errorf("the file did not move: %s", b)
+	}
+	v.ok(409, v.asha, "DELETE", at, "")
+
+	// Another matter of the same person: its folders and files stay apart.
+	foreign, stray := v.folder(v.other, "Elsewhere"), v.file(v.other, "other.pdf", "ready")
+	v.ok(404, v.asha, "POST", v.matter+"/documents/move", move(foreign, doc))
+	v.ok(404, v.asha, "POST", v.matter+"/documents/move", move(orders, doc, stray))
+	v.ok(404, v.asha, "DELETE", list+"/"+foreign, "")
+	v.ok(404, v.asha, "POST", v.matter+"/documents", `{"name":"x.pdf","bytes":1,"folderId":"`+foreign+`"}`)
+	if got := v.one("SELECT folder_id::text FROM core.documents WHERE id=$1", doc); got != pleadings {
+		t.Errorf("half of a refused move was kept: the file is in %s", got)
+	}
+
+	v.ok(204, v.asha, "POST", v.matter+"/documents/move", move("", doc))
+	v.ok(204, v.asha, "DELETE", at, "")
+	v.ok(201, v.asha, "POST", v.matter+"/documents", `{"name":"x.pdf","bytes":1,"folderId":"`+orders+`"}`)
+	if got := v.one("SELECT string_agg(DISTINCT action, ' ' ORDER BY action) FROM core.audit_events"); got != "document.added document.moved folder.created folder.deleted folder.renamed" {
+		t.Errorf("audit list: %s", got)
+	}
+	v.sql("UPDATE core.projects SET status='closed' WHERE id=$1", v.matter)
+	v.ok(404, v.asha, "POST", list, `{"name":"Late"}`)
+}
+
+func TestOpeningAndFindingFiles(t *testing.T) {
+	v := newVault(t)
+	pdf, word, busy := v.file(v.matter, "a.pdf", "ready"), v.file(v.matter, "b.DOCX", "ready"), v.file(v.matter, "c.pdf", "reading")
+	link := func(id string) string { return v.matter + "/documents/" + id + "/link" }
+	place := v.firm.String() + "/" + v.matter + "/"
+	if b := v.ok(200, v.vera, "POST", link(pdf), ""); !strings.Contains(b, "get "+place+pdf+"/original") || !strings.Contains(b, `"kind":"pdf"`) {
+		t.Errorf("pdf link: %s", b)
+	}
+	if b := v.ok(200, v.vera, "POST", link(word), ""); !strings.Contains(b, place+word+"/text.json") || !strings.Contains(b, `"kind":"text"`) {
+		t.Errorf("word link: %s", b)
+	}
+	v.ok(404, v.asha, "POST", link(busy), "")
+	v.ok(404, v.bilal, "POST", link(pdf), "")
+	v.ok(404, v.asha, "POST", v.other+"/documents/"+pdf+"/link", "")
+
+	look := v.matter + "/documents/search"
+	v.ok(404, v.bilal, "POST", look, `{"query":"notice"}`) // search itself says not found
+	passage := uuid.NewString()
+	v.search.passages = []*spb.Passage{{Id: uuid.NewString(), DocumentId: pdf, DocumentName: "a.pdf", Page: 2, Text: "before"}, {Id: passage, DocumentId: pdf, DocumentName: "a.pdf", Page: 3, Text: "sixty days"}}
+	if b := v.ok(200, v.vera, "POST", look, `{"query":" notice period "}`); !strings.Contains(b, `"page":3`) || !strings.Contains(b, `"keywordOnly":true`) || v.search.asked.Query != "notice period" || v.search.asked.ProjectId != v.matter {
+		t.Errorf("search: %s, asked %v", b, v.search.asked)
+	}
+	v.ok(400, v.asha, "POST", look, `{"query":"  "}`)
+	if b := v.ok(200, v.vera, "GET", v.matter+"/passages/"+passage, ""); !strings.Contains(b, `"page":3`) || !strings.Contains(b, pdf) || !strings.Contains(b, "sixty days") {
+		t.Errorf("passage: %s", b)
+	}
+	v.ok(404, v.asha, "GET", v.other+"/passages/"+passage, "") // right person, wrong matter
+	v.ok(404, v.asha, "GET", v.matter+"/passages/"+uuid.NewString(), "")
+}
+
+func TestPasswords(t *testing.T) {
+	v := newVault(t)
+	var logged bytes.Buffer
+	before := slog.Default()
+	slog.SetDefault(slog.New(slog.NewJSONHandler(&logged, &slog.HandlerOptions{Level: slog.LevelDebug})))
+	t.Cleanup(func() { slog.SetDefault(before) })
+
+	doc := v.file(v.matter, "locked.pdf", "needs_password")
+	at := v.matter + "/documents/" + doc + "/unlock"
+	body := func(password string) string { b, _ := json.Marshal(Unlock{Password: password}); return string(b) }
+	var answers strings.Builder
+	try := func(code int, user uuid.UUID, password string) string {
+		t.Helper()
+		b := v.ok(code, user, "POST", at, body(password))
+		answers.WriteString(b)
+		return b
+	}
+	try(404, v.vera, right)
+	try(404, v.bilal, right)
+	if v.unlock.calls != 0 {
+		t.Fatal("a password was tried for someone who may not unlock")
+	}
+	v.ok(400, v.asha, "POST", at, `{"password":""}`)
+	if b := try(422, v.asha, "Wrong-Guess-1"); !strings.Contains(b, `"triesLeft":4`) || !strings.Contains(b, `"wrong_password"`) {
+		t.Errorf("first wrong password: %s", b)
+	}
+	if b := try(422, v.asha, "opens but damaged"); !strings.Contains(b, `"unreadable"`) {
+		t.Errorf("damaged file: %s", b)
+	}
+	// Ten at once: only the three that are left reach the file.
+	var wait sync.WaitGroup
+	for range 10 {
+		wait.Go(func() { v.call(v.asha, "POST", at, body("Wrong-Guess-2")) })
+	}
+	wait.Wait()
+	if v.unlock.calls != 5 {
+		t.Errorf("%d tries reached the file, want 5", v.unlock.calls)
+	}
+	if b := try(429, v.asha, right); !strings.Contains(b, `"minutes":15`) || v.unlock.calls != 5 {
+		t.Errorf("the limit let a try through: %s, %d calls", b, v.unlock.calls)
+	}
+	v.sql("UPDATE core.documents SET password_tries_from = now() - interval '16 minutes' WHERE id=$1", doc)
+	v.unlock.broken = true
+	try(500, v.asha, right)
+	v.unlock.broken = false
+	try(202, v.asha, right)
+	if got := v.one("SELECT concat_ws(' ', status, bytes, password_tries, unlocked_by=$2) FROM core.documents WHERE id=$1", doc, v.asha); got != "checking 777 0 t" {
+		t.Errorf("after the right password: %s", got)
+	}
+	try(404, v.asha, right) // nothing left to unlock
+
+	if sent, _ := json.Marshal(v.temporal.told); len(v.temporal.told) != 3 || !strings.Contains(string(sent), doc) {
+		t.Errorf("jobs: %s", sent)
+	}
+	v.sql("CREATE TEMP TABLE seen (body text)")
+	v.sql(`DO $$ DECLARE r record; BEGIN FOR r IN SELECT schemaname s, tablename n FROM pg_tables WHERE schemaname = 'core' LOOP
+		EXECUTE format('INSERT INTO seen SELECT t::text FROM %I.%I t', r.s, r.n); END LOOP; END $$`)
+	places := map[string]string{"the log": logged.String(), "a job": fmt.Sprintf("%#v", v.temporal.told), "an answer": answers.String(), "a table": v.one("SELECT string_agg(body, ' ') FROM seen")}
+	if !strings.Contains(places["a table"], "locked.pdf") || logged.Len() == 0 {
+		t.Fatal("the places to look in are empty, so finding nothing proves nothing")
+	}
+	for place, text := range places {
+		for _, secret := range []string{right, "Correct-Horse", "Wrong-Guess", "opens but damaged"} {
+			if strings.Contains(text, secret) {
+				t.Errorf("a password is in %s", place)
+			}
+		}
+	}
+}
+
+func TestALostStartAsksForThePasswordAgain(t *testing.T) {
+	v := newVault(t)
+	v.temporal.err = errors.New("no queue")
+	doc := v.file(v.matter, "locked.pdf", "needs_password")
+	body, _ := json.Marshal(Unlock{Password: right})
+	v.ok(500, v.asha, "POST", v.matter+"/documents/"+doc+"/unlock", string(body))
+	if got := v.one("SELECT status FROM core.documents WHERE id=$1", doc); got != "needs_password" {
+		t.Errorf("the file is stuck at %s", got)
+	}
+}

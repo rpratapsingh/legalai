@@ -1,3 +1,13 @@
 @import "tailwindcss";
 @import "@legalai/ui/theme.css";
 @source "../../../libs/ts/ui/src";
+/* One page of a PDF: its picture, the cited words, and clear text over both so it can be selected and read aloud. */
+.pdf-sheet { position: relative; margin: 0 auto; background: #fff; color-scheme: only light; box-shadow: 0 0 0 1px var(--line); }
+.pdf-sheet canvas { display: block; width: 100%; height: 100%; }
+.pdf-marks, .pdf-words { position: absolute; inset: 0; overflow: clip; }
+.pdf-mark { position: absolute; background: rgb(227 165 38 / .4); mix-blend-mode: multiply; }
+.pdf-words { line-height: 1; text-align: initial; transform-origin: 0 0; --min-font-size: 1; --text-scale-factor: calc(var(--total-scale-factor) * var(--min-font-size)); --min-font-size-inv: calc(1 / var(--min-font-size)); }
+.pdf-words :is(span, br) { position: absolute; color: transparent; white-space: pre; cursor: text; transform-origin: 0 0; }
+.pdf-words > :not(.markedContent), .pdf-words .markedContent span:not(.markedContent) { --font-height: 0; --scale-x: 1; --rotate: 0deg; font-size: calc(var(--text-scale-factor) * var(--font-height)); transform: rotate(var(--rotate)) scaleX(var(--scale-x)) scale(var(--min-font-size-inv)); }
+.pdf-words .markedContent { display: contents; }
+.pdf-words ::selection { background: rgb(31 90 166 / .3); color: transparent; }

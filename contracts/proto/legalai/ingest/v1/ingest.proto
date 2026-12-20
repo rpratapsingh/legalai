@@ -1,0 +1,25 @@
+syntax = "proto3";
+package legalai.ingest.v1;
+option go_package = "legalai.local/legalai/contracts/gen/go/ingestv1;ingestv1";
+
+// For core only. It opens a locked PDF with the password a lawyer just typed.
+// The password lives in this one call: it is never stored, logged or queued.
+// core has already checked that the person may do this and counted the try.
+service UnlockService {
+  rpc Unlock(UnlockRequest) returns (UnlockResponse);
+}
+message UnlockRequest {
+  string project_id = 1;
+  string document_id = 2;
+  string password = 3;
+}
+message UnlockResponse {
+  Outcome outcome = 1;
+  int64 bytes = 2; // the size of the unlocked copy
+}
+enum Outcome {
+  OUTCOME_UNSPECIFIED = 0;
+  OUTCOME_UNLOCKED = 1;
+  OUTCOME_WRONG_PASSWORD = 2;
+  OUTCOME_UNREADABLE = 3; // the password may be right, but the file cannot be opened
+}
