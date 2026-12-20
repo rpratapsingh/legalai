@@ -4,12 +4,11 @@ With the small local model, or the played one in the cluster, this proves how th
 loop behaves. It says nothing about the quality of the answer.
 """
 import sys
-import threading
 import time
 import urllib.error
 import uuid
 
-from checks import check, crash, finish, wait
+from checks import back, check, crash, finish, wait
 from person import Person
 from samples import FILES, add
 
@@ -53,10 +52,11 @@ killed = []
 def kill_once(event):
     if event["kind"] == "step" and not killed:
         killed.append(True)
-        threading.Thread(target=crash, args=("agents",)).start()
+        crash("agents")
 
 
 events, end = follow(made["taskId"], kill_once)
+back(asha, "/api/agents/v1/waiting")
 check("killed in the middle, it still finishes", killed and end["status"] in ("answered", "nothing_found"), end)
 steps = [e["step"] for e in events if e["kind"] == "step"]
 ends = [s["id"] for s in steps if s["status"] != "running"]
