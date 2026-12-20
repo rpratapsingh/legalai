@@ -164,7 +164,11 @@ func (s *Server) SearchProject(ctx context.Context, in *pb.SearchProjectRequest)
 	if err != nil {
 		return nil, hide(ctx, "read", err)
 	}
-	return &pb.SearchProjectResponse{Passages: found, KeywordOnly: keywordOnly}, nil
+	out := &pb.SearchProjectResponse{Passages: found, KeywordOnly: keywordOnly}
+	if len(meaning) > 0 {
+		out.Closeness = meaning[0].Score
+	}
+	return out, nil
 }
 
 func (s *Server) GetContext(ctx context.Context, in *pb.GetContextRequest) (*pb.GetContextResponse, error) {

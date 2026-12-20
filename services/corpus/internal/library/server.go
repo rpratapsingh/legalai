@@ -26,11 +26,11 @@ func (s *Server) SearchLaw(ctx context.Context, in *cpb.SearchLawRequest) (*cpb.
 	if q == "" || utf8.RuneCountInString(q) > 2000 || in.Limit < 1 || in.Limit > candidates {
 		return nil, status.Error(codes.InvalidArgument, "send a query of up to 2,000 characters and a limit of 1 to 50")
 	}
-	found, keywordOnly, err := s.Library.SearchLaw(ctx, s.Models, q, int(in.Limit), in.Method)
+	found, keywordOnly, closeness, err := s.Library.SearchLaw(ctx, s.Models, q, int(in.Limit), in.Method)
 	if err != nil {
 		return nil, hide(ctx, "search", err)
 	}
-	return &cpb.SearchLawResponse{Passages: found, KeywordOnly: keywordOnly}, nil
+	return &cpb.SearchLawResponse{Passages: found, KeywordOnly: keywordOnly, Closeness: closeness}, nil
 }
 
 func (s *Server) GetPassages(ctx context.Context, in *cpb.GetPassagesRequest) (*cpb.GetPassagesResponse, error) {

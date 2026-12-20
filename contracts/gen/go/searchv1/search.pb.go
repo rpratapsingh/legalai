@@ -246,9 +246,12 @@ func (x *SearchProjectRequest) GetLimit() int32 {
 }
 
 type SearchProjectResponse struct {
-	state         protoimpl.MessageState `protogen:"open.v1"`
-	Passages      []*Passage             `protobuf:"bytes,1,rep,name=passages,proto3" json:"passages,omitempty"`
-	KeywordOnly   bool                   `protobuf:"varint,2,opt,name=keyword_only,json=keywordOnly,proto3" json:"keyword_only,omitempty"`
+	state       protoimpl.MessageState `protogen:"open.v1"`
+	Passages    []*Passage             `protobuf:"bytes,1,rep,name=passages,proto3" json:"passages,omitempty"`
+	KeywordOnly bool                   `protobuf:"varint,2,opt,name=keyword_only,json=keywordOnly,proto3" json:"keyword_only,omitempty"`
+	// How close the nearest passage is in meaning, 0 to 1. Comparable with the
+	// other index, because one embedding model serves both. 0 when not measured.
+	Closeness     float64 `protobuf:"fixed64,3,opt,name=closeness,proto3" json:"closeness,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -295,6 +298,13 @@ func (x *SearchProjectResponse) GetKeywordOnly() bool {
 		return x.KeywordOnly
 	}
 	return false
+}
+
+func (x *SearchProjectResponse) GetCloseness() float64 {
+	if x != nil {
+		return x.Closeness
+	}
+	return 0
 }
 
 type GetContextRequest struct {
@@ -595,10 +605,11 @@ const file_legalai_search_v1_search_proto_rawDesc = "" +
 	"\n" +
 	"project_id\x18\x01 \x01(\tR\tprojectId\x12\x14\n" +
 	"\x05query\x18\x02 \x01(\tR\x05query\x12\x14\n" +
-	"\x05limit\x18\x03 \x01(\x05R\x05limit\"r\n" +
+	"\x05limit\x18\x03 \x01(\x05R\x05limit\"\x90\x01\n" +
 	"\x15SearchProjectResponse\x126\n" +
 	"\bpassages\x18\x01 \x03(\v2\x1a.legalai.search.v1.PassageR\bpassages\x12!\n" +
-	"\fkeyword_only\x18\x02 \x01(\bR\vkeywordOnly\"#\n" +
+	"\fkeyword_only\x18\x02 \x01(\bR\vkeywordOnly\x12\x1c\n" +
+	"\tcloseness\x18\x03 \x01(\x01R\tcloseness\"#\n" +
 	"\x11GetContextRequest\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\"L\n" +
 	"\x12GetContextResponse\x126\n" +

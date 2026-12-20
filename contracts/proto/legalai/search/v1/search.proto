@@ -16,7 +16,13 @@ message NewPassage { int32 ordinal = 1; int32 page = 2; string text = 3; }
 message PutPassagesRequest { string project_id = 1; string document_id = 2; string document_name = 3; repeated NewPassage passages = 4; }
 message PutPassagesResponse {}
 message SearchProjectRequest { string project_id = 1; string query = 2; int32 limit = 3; }
-message SearchProjectResponse { repeated Passage passages = 1; bool keyword_only = 2; }
+message SearchProjectResponse {
+  repeated Passage passages = 1;
+  bool keyword_only = 2;
+  // How close the nearest passage is in meaning, 0 to 1. Comparable with the
+  // other index, because one embedding model serves both. 0 when not measured.
+  double closeness = 3;
+}
 message GetContextRequest { string id = 1; }
 message GetContextResponse { repeated Passage passages = 1; }
 message Passage { string id = 1; string document_id = 2; string document_name = 3; int32 page = 4; string text = 5; int32 ordinal = 6; }

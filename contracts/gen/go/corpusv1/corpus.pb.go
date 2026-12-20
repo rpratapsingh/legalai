@@ -132,9 +132,12 @@ func (x *SearchLawRequest) GetMethod() SearchLawRequest_Method {
 }
 
 type SearchLawResponse struct {
-	state         protoimpl.MessageState `protogen:"open.v1"`
-	Passages      []*Passage             `protobuf:"bytes,1,rep,name=passages,proto3" json:"passages,omitempty"`
-	KeywordOnly   bool                   `protobuf:"varint,2,opt,name=keyword_only,json=keywordOnly,proto3" json:"keyword_only,omitempty"` // meaning search was unavailable, so results may miss cases
+	state       protoimpl.MessageState `protogen:"open.v1"`
+	Passages    []*Passage             `protobuf:"bytes,1,rep,name=passages,proto3" json:"passages,omitempty"`
+	KeywordOnly bool                   `protobuf:"varint,2,opt,name=keyword_only,json=keywordOnly,proto3" json:"keyword_only,omitempty"` // meaning search was unavailable, so results may miss cases
+	// How close the nearest passage is in meaning, 0 to 1. Comparable with the
+	// other index, because one embedding model serves both. 0 when not measured.
+	Closeness     float64 `protobuf:"fixed64,3,opt,name=closeness,proto3" json:"closeness,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -181,6 +184,13 @@ func (x *SearchLawResponse) GetKeywordOnly() bool {
 		return x.KeywordOnly
 	}
 	return false
+}
+
+func (x *SearchLawResponse) GetCloseness() float64 {
+	if x != nil {
+		return x.Closeness
+	}
+	return 0
 }
 
 type GetPassagesRequest struct {
@@ -837,10 +847,11 @@ const file_legalai_corpus_v1_corpus_proto_rawDesc = "" +
 	"\x06Method\x12\x16\n" +
 	"\x12METHOD_UNSPECIFIED\x10\x00\x12\x12\n" +
 	"\x0eMETHOD_KEYWORD\x10\x01\x12\x12\n" +
-	"\x0eMETHOD_MEANING\x10\x02\"n\n" +
+	"\x0eMETHOD_MEANING\x10\x02\"\x8c\x01\n" +
 	"\x11SearchLawResponse\x126\n" +
 	"\bpassages\x18\x01 \x03(\v2\x1a.legalai.corpus.v1.PassageR\bpassages\x12!\n" +
-	"\fkeyword_only\x18\x02 \x01(\bR\vkeywordOnly\"&\n" +
+	"\fkeyword_only\x18\x02 \x01(\bR\vkeywordOnly\x12\x1c\n" +
+	"\tcloseness\x18\x03 \x01(\x01R\tcloseness\"&\n" +
 	"\x12GetPassagesRequest\x12\x10\n" +
 	"\x03ids\x18\x01 \x03(\tR\x03ids\"M\n" +
 	"\x13GetPassagesResponse\x126\n" +

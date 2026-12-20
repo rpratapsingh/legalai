@@ -22,6 +22,9 @@ message SearchLawRequest {
 message SearchLawResponse {
   repeated Passage passages = 1;
   bool keyword_only = 2; // meaning search was unavailable, so results may miss cases
+  // How close the nearest passage is in meaning, 0 to 1. Comparable with the
+  // other index, because one embedding model serves both. 0 when not measured.
+  double closeness = 3;
 }
 message GetPassagesRequest { repeated string ids = 1; }
 message GetPassagesResponse { repeated Passage passages = 1; } // in the order asked; unknown ids are left out
