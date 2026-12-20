@@ -162,6 +162,47 @@ func TestWhoCanDoWhat(t *testing.T) {
 	call(owner, 400, "PUT", "/dates/"+date.String()+"/review", `{"review":"maybe"}`)
 	call(owner, 204, "PUT", "/dates/"+date.String()+"/review", `{"review":"confirmed"}`)
 	call(owner, 204, "PUT", "/findings/"+finding.String()+"/review", `{"review":"dismissed"}`)
+
+	// Time limits: the lawyer types the start, our code works out the end.
+	open, hours, about := uuid.New(), uuid.New(), uuid.New()
+	for id, row := range map[uuid.UUID][2]string{open: {"month", ""}, hours: {"hour", "hours"}} {
+		sql(`INSERT INTO agents.limits (id,firm_id,project_id,document_id,document_name,passage_id,page,position,written,sentence,amount,unit,backwards,cannot)
+			VALUES ($1,$2,$3,$4,'a.pdf',$4,1,0,'within one month of receipt','Pay within one month of receipt.',1,$5,false,$6)`, id, firm, project, uuid.New(), row[0], row[1])
+	}
+	sql("INSERT INTO agents.findings (id,firm_id,project_id,limit_id,kind) VALUES ($1,$2,$3,$4,'time_limit')", about, firm, project, open)
+	item, inFindings := "/limits/"+open.String(), "/findings/"+about.String()+"/review"
+	for _, who := range []uuid.UUID{viewer, stranger} {
+		call(who, 404, "PUT", item+"/start", `{"day":"2024-01-31"}`)
+		call(who, 404, "PUT", item+"/review", `{"review":"dismissed"}`)
+		call(who, 404, "PUT", item+"/review", `{"review":"confirmed"}`)
+	}
+	if got := call(viewer, 200, "GET", base+"/dates", ""); !strings.Contains(got, `"startFrom":"unknown"`) || !strings.Contains(got, "This limit is in hours") || strings.Contains(got, `"ends"`) {
+		t.Errorf("limits before a start: %s", got)
+	}
+	call(owner, 400, "PUT", item+"/review", `{"review":"confirmed"}`) // there is no date to confirm
+	call(owner, 400, "PUT", inFindings, `{"review":"confirmed"}`)
+	call(owner, 400, "PUT", item+"/start", `{"day":"31 January"}`)
+	call(owner, 400, "PUT", item+"/start", `{"day":"2024-02-30"}`)
+	call(owner, 400, "PUT", "/limits/"+hours.String()+"/start", `{"day":"2024-01-31"}`)
+	call(owner, 404, "PUT", "/limits/"+uuid.NewString()+"/start", `{"day":"2024-01-31"}`)
+	call(owner, 204, "PUT", item+"/start", `{"day":"2024-01-31"}`)
+	for _, p := range []string{base + "/dates", base + "/findings"} {
+		if got := call(owner, 200, "GET", p, ""); !strings.Contains(got, `"ends":"2024-02-29"`) || !strings.Contains(got, `"startFrom":"lawyer"`) || !strings.Contains(got, "Holidays and court rules are not considered") {
+			t.Errorf("%s after a start: %s", p, got)
+		}
+	}
+	call(owner, 400, "PUT", item+"/review", `{"review":"confirmed"}`) // which date?
+	call(owner, 400, "PUT", item+"/review", `{"review":"confirmed","ends":"2024-03-01"}`)
+	call(owner, 204, "PUT", item+"/review", `{"review":"confirmed","ends":"2024-02-29"}`)
+	call(owner, 204, "PUT", inFindings, `{"review":"confirmed","ends":"2024-02-29"}`)
+	call(owner, 204, "PUT", "/limits/"+hours.String()+"/review", `{"review":"confirmed"}`)
+	// Another start gives another date, which nobody has confirmed.
+	call(owner, 204, "PUT", item+"/start", `{"day":"2024-03-10"}`)
+	var reviews string
+	if err := admin.QueryRow(ctx, "SELECT l.review||' '||f.review||' '||l.ends FROM agents.limits l JOIN agents.findings f ON f.limit_id=l.id").Scan(&reviews); err != nil || reviews != "open open 2024-04-10" {
+		t.Errorf("after a new start: %q, %v", reviews, err)
+	}
+
 	call(owner, 202, "POST", "/runs/"+run.String()+"/approve", "")
 	call(owner, 202, "POST", "/runs/"+run.String()+"/stop", "")
 	if got := strings.Join(jobs.lines, " "); got != "start start go stop" {

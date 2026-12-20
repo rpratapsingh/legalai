@@ -1,4 +1,5 @@
 """Invented files for the local flow tests. No real matter, person or company."""
+import base64
 import io
 import urllib.request
 import zipfile
@@ -53,6 +54,26 @@ SCAN = ["Invented legal notice dated 14 March 2024.", "The cheque for four lakh 
 LETTER = ["Invented letter from Meera Example to the factory manager.", "The loom on line three stopped on 2 February and was never repaired."]
 FILES = {"agreement.pdf": (typed_pdf(TYPED), "ready"), "notice scan.pdf": (scanned_pdf(SCAN), "ready"), "letter.docx": (word(LETTER), "ready"),
          "not really a.pdf": (b"MZ this is a program, not a document" * 20, "failed"), "bomb.docx": (bomb(), "failed"), "broken.pdf": (b"%PDF-1.7 nothing else here at all", "failed")}
+
+
+# An invented lease, locked with AES 256. PASSWORD opens it.
+PASSWORD = "invented-pass"
+LOCKED = base64.b64decode(
+    "JVBERi0xLjcKJeLjz9MKMSAwIG9iago8PC9QYWdlcyAyIDAgUi9UeXBlL0NhdGFsb2c+PgplbmRvYmoKMyAwIG9iago8PC9Db250ZW50cyA0IDAgUi9NZWRpYUJveFswIDAgNTk1IDg0Ml0vUGFyZW"
+    "50IDIgMCBSL1Jlc291cmNlczw8L0ZvbnQ8PC9GMSA1IDAgUj4+Pj4vVHlwZS9QYWdlPj4KZW5kb2JqCjQgMCBvYmoKPDwvTGVuZ3RoIDI0MD4+CnN0cmVhbQpIbLA8nmc0j4AFeMXd+nOKmWrwwiFq"
+    "PrXh8Kolf9jC+ysvGRdjbSheP+ZPc1giuCa9CWn4GKo7tPyztu2ufkCdeHXVMo2EkLqqW1dIXnfCl/AcGNsMYX1Mu6KjR1IkcLsP0SIQkFjLspWOkW8jB6/3mxOcohN+K2ny3+Yzwfoe+LJHRyjgRc"
+    "vw60j2dhmodsl2ipzL5FqrTDrl+RgaDU7WqOyiP+amMSS92G/3oClC8QSOl4nAXRwYttwQyimrk64wNYIUjWhP38SUMSYT6F0R1gocUw3R233HEERaQnxzfPc3L/iPBEe3LQP9W8N0D40KZW5kc3Ry"
+    "ZWFtCmVuZG9iago1IDAgb2JqCjw8L0Jhc2VGb250L0hlbHZldGljYS9TdWJ0eXBlL1R5cGUxL1R5cGUvRm9udD4+CmVuZG9iagoyIDAgb2JqCjw8L0NvdW50IDEvS2lkc1szIDAgUl0vVHlwZS9QYW"
+    "dlcz4+CmVuZG9iago2IDAgb2JqCjw8L0NyZWF0aW9uRGF0ZSh302tT4skBf9ikC5Auyf+73ef5AW45rFbQ42TnteHu03Fgu0WrY9U8O1xilzss7JlkKS9Nb2REYXRlKK7+1QBKetgvhJKuLcyU38Nw"
+    "BqraJon3TUrQ1Z5cKZmoB4G6tiwZrujkZHwUpFWOaTspL1Byb2R1Y2VyKN2z06P/0FcP/tmg9itj/FGci7FB1AQHG9+27O3AC+BSKT4+CmVuZG9iago3IDAgb2JqCjw8L0NGPDwvU3RkQ0Y8PC9BdX"
+    "RoRXZlbnQvRG9jT3Blbi9DRk0vQUVTVjMvTGVuZ3RoIDMyPj4+Pi9GaWx0ZXIvU3RhbmRhcmQvTGVuZ3RoIDI1Ni9PPGJhMTg0YzkzYzZiYjQxY2RiMzUwZjg3MjZmNWIyNDM2ZmZkODlkZDVmZmRk"
+    "ZGY0Yjc1OWZkMzgxODhiZTVlYWJlOTMxYTA3YzUwZDJkMzgxODg3ZjlhOTU0OTExZTA1ZD4vT0U8YzUyMzNlMmVjNTVhZGViYjg3YzljMDE2YzY4OGM5ODBhNmU0OTBkZjc5NDcyM2IxZmE2NjNlYz"
+    "U4ZTYzNDA2MD4vUCAtMTg0OS9QZXJtczw2MjExZmRhMDMzMjhjYjZkMTJlZGNlYjExMDRhODIzMD4vUiA1L1N0bUYvU3RkQ0YvU3RyRi9TdGRDRi9VPGYzNjExMWI0MWVmYTZkN2ViMzYyYzZmYmJh"
+    "YTIyM2I3Mjg4MDE5M2EzMDUzZDg5ZDUxMGUyYzJjMjk3MmE3ZjYyOTg5ZjhlMzhkZTQ2OWI5OTExMGJmMzdhZDZhZTdhMj4vVUU8ZTlkMDliOWVmOWNjMGRmNTliYTg1Mjc5OGFjYmIyNDg2MGRkYz"
+    "JlZTE0MjI0Y2RkMGRiYTcxMDcxY2I0ODBhNT4vViA1Pj4KZW5kb2JqCnhyZWYKMCA4CjAwMDAwMDAwMDAgNjU1MzUgZiAKMDAwMDAwMDAxNSAwMDAwMCBuIAowMDAwMDAwNTI0IDAwMDAwIG4gCjAw"
+    "MDAwMDAwNjAgMDAwMDAgbiAKMDAwMDAwMDE3MiAwMDAwMCBuIAowMDAwMDAwNDYxIDAwMDAwIG4gCjAwMDAwMDA1NzUgMDAwMDAgbiAKMDAwMDAwMDc2MSAwMDAwMCBuIAp0cmFpbGVyCjw8L0VuY3"
+    "J5cHQgNyAwIFIvSURbPEE3MzA3OTBBNEUxNDYyQkQzQjFCNTdCNkUyMzU4QkQ5PiA8QTczMDc5MEE0RTE0NjJCRDNCMUI1N0I2RTIzNThCRDk+XS9JbmZvIDYgMCBSL1Jvb3QgMSAwIFIvU2l6ZSA4"
+    "Pj4Kc3RhcnR4cmVmCjEyNzkKJSVFT0YK")
 
 
 def scan_of_many_pages(pages):

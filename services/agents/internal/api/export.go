@@ -200,7 +200,7 @@ func tableReport(t Table, places map[uuid.UUID]string, word bool) office.Report 
 var (
 	reviews   = map[Review]string{"open": "Not reviewed", "confirmed": "Confirmed by a lawyer"}
 	dateKinds = map[FoundDateKind]string{"event": "Event", "deadline": "Possible deadline", "unsorted": "Not sorted"}
-	findings  = map[FindingKind]string{"possible_deadline": "Possible deadline", "year_missing": "Date without a year"}
+	findings  = map[FindingKind]string{"possible_deadline": "Possible deadline", "year_missing": "Date without a year", "time_limit": "Time limit"}
 )
 
 // foundDay is a day as the document gives it. A missing year is said.
@@ -210,6 +210,26 @@ func foundDay(d FoundDate) office.Cell {
 		return office.Text(c.Day.Format("2 January") + ", year not stated")
 	}
 	return c
+}
+
+func (l TimeLimit) runsFrom() office.Cell {
+	if l.Start == nil {
+		return office.Text("Not certain from the file")
+	}
+	if l.StartFrom == "lawyer" {
+		return office.Text(dayCell(*l.Start).Words() + " (given by a lawyer)")
+	}
+	return dayCell(*l.Start)
+}
+
+func (l TimeLimit) endsOn() office.Cell {
+	switch {
+	case l.Ends != nil:
+		return dayCell(*l.Ends)
+	case l.CanCount:
+		return office.Text("Needs a starting date")
+	}
+	return office.Text("Not worked out")
 }
 
 func (s *server) ExportDates(ctx context.Context, r ExportDatesRequestObject) (ExportDatesResponseObject, error) {
@@ -227,7 +247,16 @@ func (s *server) ExportDates(ctx context.Context, r ExportDatesRequestObject) (E
 			}
 			g.Rows = append(g.Rows, []office.Cell{foundDay(d), office.Text(d.Sentence), office.Text(dateKinds[d.Kind]), office.Text(d.DocumentName), office.Text(strconv.Itoa(d.Page)), office.Text(reviews[d.Review])})
 		}
-		return office.Report{Title: "Chronology", Notes: []string{made(), fmt.Sprintf("%d dates are left out: a lawyer dismissed them, or they only identify a law, form or judgment.", left)}, Grids: []office.Grid{g}}, nil
+		limits := office.Grid{Name: "Time limits", Head: []string{"Time limit", "What the document says", "Runs from", "Ends (worked out by us)", "Note", "File", "Page", "Review"}, Widths: []int{26, 60, 24, 24, 40, 32, 8, 24}}
+		for _, l := range got.(ListDates200JSONResponse).Limits {
+			if l.Review == "dismissed" {
+				left++
+				continue
+			}
+			limits.Rows = append(limits.Rows, []office.Cell{office.Text(l.Written), office.Text(l.Sentence), l.runsFrom(), l.endsOn(), office.Text(l.Note), office.Text(l.DocumentName), office.Text(strconv.Itoa(l.Page)), office.Text(reviews[l.Review])})
+		}
+		return office.Report{Title: "Chronology", Notes: []string{made(), "The end date of a time limit is not in the document. We worked it out, and a lawyer must check it.",
+			fmt.Sprintf("%d entries are left out: a lawyer dismissed them, or they only identify a law, form or judgment.", left)}, Grids: []office.Grid{g, limits}}, nil
 	})
 	if err != nil {
 		return nil, err
@@ -248,7 +277,16 @@ func (s *server) ExportFindings(ctx context.Context, r ExportFindingsRequestObje
 				left++
 				continue
 			}
-			g.Rows = append(g.Rows, []office.Cell{office.Text(findings[f.Kind]), foundDay(f.Date), office.Text(f.Date.Sentence), office.Text(f.Date.DocumentName), office.Text(strconv.Itoa(f.Date.Page)), office.Text(reviews[f.Review])})
+			switch { // a finding is about a date or about a time limit
+			case f.Date != nil:
+				g.Rows = append(g.Rows, []office.Cell{office.Text(findings[f.Kind]), foundDay(*f.Date), office.Text(f.Date.Sentence), office.Text(f.Date.DocumentName), office.Text(strconv.Itoa(f.Date.Page)), office.Text(reviews[f.Review])})
+			case f.Limit != nil:
+				ends := f.Limit.endsOn()
+				if !ends.Day.IsZero() {
+					ends = office.Text("Ends " + ends.Words() + " (worked out by us)")
+				}
+				g.Rows = append(g.Rows, []office.Cell{office.Text(findings[f.Kind]), ends, office.Text(f.Limit.Sentence), office.Text(f.Limit.DocumentName), office.Text(strconv.Itoa(f.Limit.Page)), office.Text(reviews[f.Review])})
+			}
 		}
 		return office.Report{Title: "Findings", Notes: []string{made(), fmt.Sprintf("%d findings that a lawyer dismissed are left out.", left)}, Grids: []office.Grid{g}}, nil
 	})
