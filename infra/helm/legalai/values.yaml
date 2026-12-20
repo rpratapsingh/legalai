@@ -13,7 +13,7 @@ scaleOnQueue: false       # needs KEDA in the cluster
 settings:
   LEGALAI_ENV: cell
   S3_REGION: ap-south-1
-  LAW_INDEX: law-v2
+  LAW_INDEX: law-v4
   FIRM_INDEX: firm-v1
   ANSWER_SOURCES: "8"
   CORE_GRPC_ADDR: dns:///core-grpc:9089
