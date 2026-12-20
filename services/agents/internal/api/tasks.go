@@ -55,7 +55,7 @@ func (s *server) StartTask(ctx context.Context, r StartTaskRequestObject) (Start
 	if _, err := s.Threads.OpenThread(authz.Pass(ctx, who), &rpb.OpenThreadRequest{ThreadId: thread.String(), ProjectId: r.ProjectId.String(), Title: asked}); err != nil {
 		return nil, err
 	}
-	if _, err := s.Core.StartWork(authz.Pass(ctx, who), &corepb.StartWorkRequest{WorkId: id.String(), ProjectId: r.ProjectId.String()}); err != nil {
+	if _, err := s.Core.StartWork(authz.Pass(ctx, who), &corepb.StartWorkRequest{WorkId: id.String(), ProjectId: r.ProjectId.String(), Kind: "task"}); err != nil {
 		return nil, err
 	}
 	if err := s.DB.Write(ctx, who, func(tx pgx.Tx) error {

@@ -27,10 +27,12 @@ class Person:
         except urllib.error.HTTPError as e:
             return e.code, e.read().decode()
 
-    def sign_in(self, name, password="local-only"):
-        page = self.web.open(BASE + "/api/core/v1/auth/login", timeout=15)
+    def sign_in(self, name, password="local-only", email=None):
+        """With an address, as on the sign-in page: it decides which firm's login opens."""
+        form = urllib.parse.urlencode({"email": email}).encode() if email else None
+        page = self.web.open(BASE + "/api/core/v1/auth/login", form, timeout=15)
         action = html.unescape(re.search(r'<form[^>]*action="([^"]+)"', page.read().decode()).group(1))
-        form = urllib.parse.urlencode({"login": f"{name}@example.test", "password": password}).encode()
+        form = urllib.parse.urlencode({"login": name if "@" in name else f"{name}@example.test", "password": password}).encode()
         try:
             self.web.open(urllib.parse.urljoin(page.url, action), form, timeout=15)
         except urllib.error.HTTPError as e:

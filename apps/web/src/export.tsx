@@ -8,10 +8,10 @@ const kinds = { excel: { label: "Excel", end: "xlsx" }, word: { label: "Word", e
 export const fileName = (name: string) => name.replace(/[\\/:*?"<>|\u0000-\u001f]+/g, " ").replace(/\s+/g, " ").trim().slice(0, 100) || "export";
 
 /** Saves what is shown as a file. The server writes it to the activity log first. */
-export function ExportButtons({ path, name }: { path: string; name: string }) {
+export function ExportButtons({ path, name, service = "agents", query = "", only }: { path: string; name: string; service?: "agents" | "core"; query?: string; only?: keyof typeof kinds }) {
   const save = useMutation({
     mutationFn: async (as: keyof typeof kinds) => {
-      const r = await fetch(`/api/agents${path}?as=${as}`);
+      const r = await fetch(`/api/${service}${path}?${only ? query : `as=${as}`}`);
       if (!r.ok) throw new ApiError(r.status);
       const url = URL.createObjectURL(await r.blob());
       const a = document.createElement("a");
@@ -23,7 +23,7 @@ export function ExportButtons({ path, name }: { path: string; name: string }) {
   });
   return (
     <span className="inline-flex flex-wrap items-center gap-2">
-      {(Object.keys(kinds) as (keyof typeof kinds)[]).map((k) => <Button key={k} quiet disabled={save.isPending} aria-label={`Save as ${kinds[k].label}`} onClick={() => save.mutate(k)}><Download size={13} aria-hidden />{kinds[k].label}</Button>)}
+      {(Object.keys(kinds) as (keyof typeof kinds)[]).filter((k) => !only || k === only).map((k) => <Button key={k} quiet disabled={save.isPending} aria-label={`Save as ${kinds[k].label}`} onClick={() => save.mutate(k)}><Download size={13} aria-hidden />{kinds[k].label}</Button>)}
       {save.error && <Problem error={save.error} />}
     </span>
   );

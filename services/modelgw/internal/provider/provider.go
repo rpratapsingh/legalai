@@ -77,7 +77,8 @@ type Usage struct {
 
 type Provider interface {
 	Generate(ctx context.Context, r routes.Route, p Prompt, emit Emit) (Usage, error)
-	Embed(ctx context.Context, r routes.Route, texts []string) ([][]float32, error)
+	// Embed also says how many tokens it read, 0 when the model does not tell.
+	Embed(ctx context.Context, r routes.Route, texts []string) ([][]float32, int64, error)
 }
 
 // Fake gives fixed answers for tests. It repeats what it was asked. Given tools,
@@ -162,7 +163,7 @@ func nextStep(p Prompt) Event {
 	return Event{Text: "I have read enough to answer."}
 }
 
-func (Fake) Embed(_ context.Context, r routes.Route, texts []string) ([][]float32, error) {
+func (Fake) Embed(_ context.Context, r routes.Route, texts []string) ([][]float32, int64, error) {
 	out := make([][]float32, len(texts))
 	for i, t := range texts {
 		out[i] = make([]float32, r.Dimensions)
@@ -174,5 +175,5 @@ func (Fake) Embed(_ context.Context, r routes.Route, texts []string) ([][]float3
 			out[i][h%uint32(r.Dimensions)]++
 		}
 	}
-	return out, nil
+	return out, int64(len(texts)), nil
 }

@@ -17,6 +17,7 @@ import (
 	corepb "legalai.local/legalai/contracts/gen/go/corev1"
 	"legalai.local/legalai/libs/go/authz"
 	"legalai.local/legalai/libs/go/tenantdb"
+	"legalai.local/legalai/libs/go/usage"
 )
 
 // NoAccess is the error type that means the person can no longer edit the project.
@@ -63,7 +64,9 @@ func (b Base) Open(ctx context.Context, work string) (who authz.AccessScope, pro
 	if who, err = authz.Verify(b.Public, job.Scope); err != nil {
 		return who, project, errors.New("the identity was not accepted")
 	}
-	project, err = uuid.Parse(job.ProjectId)
+	if project, err = uuid.Parse(job.ProjectId); err == nil {
+		usage.Set(ctx, who, project) // model calls of this step are counted for them
+	}
 	return who, project, err
 }
 

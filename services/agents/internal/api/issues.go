@@ -61,7 +61,7 @@ func (s *server) FindIssues(ctx context.Context, r FindIssuesRequestObject) (Fin
 	if busy {
 		return nil, errInvalid
 	}
-	if _, err := s.Core.StartWork(authz.Pass(ctx, who), &corepb.StartWorkRequest{WorkId: r.Body.Id.String(), ProjectId: r.ProjectId.String()}); err != nil {
+	if _, err := s.Core.StartWork(authz.Pass(ctx, who), &corepb.StartWorkRequest{WorkId: r.Body.Id.String(), ProjectId: r.ProjectId.String(), Kind: "problems"}); err != nil {
 		return nil, err
 	}
 	if err := s.DB.Write(ctx, who, func(tx pgx.Tx) error {

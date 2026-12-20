@@ -25,6 +25,155 @@ paths:
       requestBody: { required: true, content: { application/json: { schema: { type: object, required: [role], properties: { role: { $ref: "#/components/schemas/Role" } } } } } }
       responses: { "204": { description: saved } }
     delete: { operationId: removeMember, responses: { "204": { description: removed } } }
+  /v1/projects/{projectId}/access:
+    parameters: [{ $ref: "#/components/parameters/ProjectId" }]
+    get: { operationId: getAccess, description: Who is on this matter. Everyone on it can see this., responses: { "200": { description: ok, content: { application/json: { schema: { $ref: "#/components/schemas/Access" } } } } } }
+  /v1/projects/{projectId}/groups/{groupId}:
+    parameters: [{ $ref: "#/components/parameters/ProjectId" }, { name: groupId, in: path, required: true, schema: { type: string, format: uuid } }]
+    put:
+      operationId: setGroupRole
+      requestBody: { required: true, content: { application/json: { schema: { type: object, required: [role], properties: { role: { $ref: "#/components/schemas/Role" } } } } } }
+      responses: { "204": { description: saved } }
+    delete: { operationId: removeGroupRole, responses: { "204": { description: removed } } }
+  /v1/people:
+    get: { operationId: listPeople, description: "Colleagues. Only an admin also sees those who were deactivated.", responses: { "200": { description: ok, content: { application/json: { schema: { $ref: "#/components/schemas/PeopleList" } } } } } }
+    post:
+      operationId: addPerson
+      description: For admins. 409 when the address cannot be added.
+      requestBody: { required: true, content: { application/json: { schema: { $ref: "#/components/schemas/NewPerson" } } } }
+      responses: { "204": { description: added } }
+  /v1/people/{userId}:
+    parameters: [{ name: userId, in: path, required: true, schema: { type: string, format: uuid } }]
+    put:
+      operationId: changePerson
+      description: "For admins. Deactivating signs the person out everywhere. 400 when it would leave the firm without an admin."
+      requestBody: { required: true, content: { application/json: { schema: { $ref: "#/components/schemas/PersonChange" } } } }
+      responses: { "204": { description: saved } }
+  /v1/groups:
+    get: { operationId: listGroups, responses: { "200": { description: ok, content: { application/json: { schema: { $ref: "#/components/schemas/GroupList" } } } } } }
+  /v1/groups/{groupId}:
+    parameters: [{ name: groupId, in: path, required: true, schema: { type: string, format: uuid } }]
+    put:
+      operationId: saveGroup
+      description: For admins. Makes the group, or gives it another name. 409 when the name is taken.
+      requestBody: { required: true, content: { application/json: { schema: { type: object, required: [name], properties: { name: { type: string, minLength: 1, maxLength: 100 } } } } } }
+      responses: { "204": { description: saved } }
+    delete: { operationId: deleteGroup, description: For admins. Its people lose what they could open only through it., responses: { "204": { description: deleted } } }
+  /v1/groups/{groupId}/members/{userId}:
+    parameters: [{ name: groupId, in: path, required: true, schema: { type: string, format: uuid } }, { name: userId, in: path, required: true, schema: { type: string, format: uuid } }]
+    put: { operationId: addToGroup, responses: { "204": { description: saved } } }
+    delete: { operationId: removeFromGroup, responses: { "204": { description: removed } } }
+  /v1/matters-without-owner:
+    get: { operationId: listOrphans, description: For admins. Matters that nobody can manage any more. Names only., responses: { "200": { description: ok, content: { application/json: { schema: { $ref: "#/components/schemas/OrphanList" } } } } } }
+  /v1/matters-without-owner/{projectId}:
+    parameters: [{ $ref: "#/components/parameters/ProjectId" }]
+    post:
+      operationId: giveOwner
+      description: For admins, who cannot choose themselves.
+      requestBody: { required: true, content: { application/json: { schema: { type: object, required: [userId], properties: { userId: { type: string, format: uuid } } } } } }
+      responses: { "204": { description: saved } }
+  /v1/walls:
+    get: { operationId: listWalls, description: For admins. Leaves out walls that concern the admin who asks., responses: { "200": { description: ok, content: { application/json: { schema: { $ref: "#/components/schemas/WallList" } } } } } }
+    post:
+      operationId: addWall
+      description: "For admins. Keeps a person or group away from a matter or a whole client, whatever else they were given. 400 for a wall against yourself, 409 when there already is such a wall."
+      requestBody: { required: true, content: { application/json: { schema: { $ref: "#/components/schemas/NewWall" } } } }
+      responses: { "204": { description: added } }
+  /v1/walls/{wallId}:
+    parameters: [{ name: wallId, in: path, required: true, schema: { type: string, format: uuid } }]
+    delete: { operationId: liftWall, description: For admins. The wall is kept in the records., responses: { "204": { description: lifted } } }
+  /v1/wall-targets:
+    get:
+      operationId: findWallTargets
+      description: For admins. Clients and matters by name, and nothing else about them.
+      parameters: [{ name: name, in: query, required: true, schema: { type: string, minLength: 2, maxLength: 200 } }]
+      responses: { "200": { description: ok, content: { application/json: { schema: { $ref: "#/components/schemas/WallTargetList" } } } } }
+  /v1/log:
+    get:
+      operationId: readLog
+      description: "For admins. Who did what and when, newest first. Never a question, an answer, a file name or a quote."
+      parameters: [{ $ref: "#/components/parameters/Person" }, { $ref: "#/components/parameters/LogKind" }, { $ref: "#/components/parameters/From" }, { $ref: "#/components/parameters/To" }, { $ref: "#/components/parameters/Before" }, { $ref: "#/components/parameters/Matter" }]
+      responses: { "200": { description: ok, content: { application/json: { schema: { $ref: "#/components/schemas/Log" } } } } }
+  /v1/log/export:
+    get:
+      operationId: exportLog
+      description: For admins. The same as an Excel file. Saving it is itself written to the log first.
+      parameters: [{ $ref: "#/components/parameters/Person" }, { $ref: "#/components/parameters/LogKind" }, { $ref: "#/components/parameters/From" }, { $ref: "#/components/parameters/To" }, { $ref: "#/components/parameters/Matter" }]
+      responses: { "200": { description: the file, headers: { Content-Disposition: { schema: { type: string } } }, content: { application/octet-stream: { schema: { type: string, format: binary } } } } }
+  /v1/projects/{projectId}/log:
+    parameters: [{ $ref: "#/components/parameters/ProjectId" }]
+    get:
+      operationId: readMatterLog
+      description: For the matter's owner.
+      parameters: [{ $ref: "#/components/parameters/Person" }, { $ref: "#/components/parameters/LogKind" }, { $ref: "#/components/parameters/From" }, { $ref: "#/components/parameters/To" }, { $ref: "#/components/parameters/Before" }]
+      responses: { "200": { description: ok, content: { application/json: { schema: { $ref: "#/components/schemas/Log" } } } } }
+  /v1/projects/{projectId}/log/export:
+    parameters: [{ $ref: "#/components/parameters/ProjectId" }]
+    get:
+      operationId: exportMatterLog
+      parameters: [{ $ref: "#/components/parameters/Person" }, { $ref: "#/components/parameters/LogKind" }, { $ref: "#/components/parameters/From" }, { $ref: "#/components/parameters/To" }]
+      responses: { "200": { description: the file, headers: { Content-Disposition: { schema: { type: string } } }, content: { application/octet-stream: { schema: { type: string, format: binary } } } } }
+  /v1/projects/{projectId}/deletion:
+    parameters: [{ $ref: "#/components/parameters/ProjectId" }]
+    get: { operationId: getDeletion, description: For the matter's owner., responses: { "200": { description: ok, content: { application/json: { schema: { $ref: "#/components/schemas/Deletion" } } } } } }
+    put: { operationId: askDeletion, description: "The owner asks for the whole matter to be deleted. A firm admin decides. 409 while a legal hold applies.", responses: { "204": { description: asked } } }
+    delete: { operationId: withdrawDeletion, responses: { "204": { description: withdrawn } } }
+  /v1/projects/{projectId}/trash:
+    parameters: [{ $ref: "#/components/parameters/ProjectId" }]
+    get: { operationId: listTrashedFiles, responses: { "200": { description: ok, content: { application/json: { schema: { $ref: "#/components/schemas/FileTrash" } } } } } }
+  /v1/projects/{projectId}/trash/{documentId}:
+    parameters: [{ $ref: "#/components/parameters/ProjectId" }, { $ref: "#/components/parameters/DocumentId" }]
+    put: { operationId: trashFile, description: "The file is gone from every list, search and source at once, and erased when its time in the trash is over. 409 while a legal hold applies.", responses: { "204": { description: in the trash } } }
+    delete: { operationId: restoreFile, responses: { "204": { description: back } } }
+  /v1/trash:
+    get: { operationId: listTrashedMatters, description: Matters this person owns that are in the trash. They can only be restored., responses: { "200": { description: ok, content: { application/json: { schema: { $ref: "#/components/schemas/MatterTrash" } } } } } }
+  /v1/trash/{projectId}:
+    parameters: [{ $ref: "#/components/parameters/ProjectId" }]
+    delete: { operationId: restoreMatter, responses: { "204": { description: back } } }
+  /v1/deletions:
+    get: { operationId: listDeletions, description: "For admins: requests, matters in the trash, and the records of what was erased.", responses: { "200": { description: ok, content: { application/json: { schema: { $ref: "#/components/schemas/DeletionList" } } } } } }
+  /v1/deletions/{deletionId}:
+    parameters: [{ name: deletionId, in: path, required: true, schema: { type: string, format: uuid } }]
+    post:
+      operationId: decideDeletion
+      description: "For admins. 400 about one's own request, 409 while a legal hold applies."
+      requestBody: { required: true, content: { application/json: { schema: { type: object, required: [approve], properties: { approve: { type: boolean } } } } } }
+      responses: { "204": { description: decided } }
+  /v1/trash-days:
+    put:
+      operationId: setTrashDays
+      description: For admins. Counts for what goes to the trash from now on.
+      requestBody: { required: true, content: { application/json: { schema: { type: object, required: [days], properties: { days: { type: integer, minimum: 1, maximum: 365 } } } } } }
+      responses: { "204": { description: saved } }
+  /v1/holds:
+    get: { operationId: listHolds, description: For admins., responses: { "200": { description: ok, content: { application/json: { schema: { $ref: "#/components/schemas/HoldList" } } } } } }
+    post:
+      operationId: placeHold
+      description: "For admins. Nothing of this matter, or of any matter of this client, is deleted or erased while it lasts."
+      requestBody: { required: true, content: { application/json: { schema: { $ref: "#/components/schemas/NewHold" } } } }
+      responses: { "204": { description: placed } }
+  /v1/holds/{holdId}:
+    parameters: [{ name: holdId, in: path, required: true, schema: { type: string, format: uuid } }]
+    delete: { operationId: liftHold, description: "Two admins lift a hold. The first call asks, the second, by another admin, lifts it. 400 for the same admin twice.", responses: { "204": { description: asked or lifted } } }
+  /v1/usage:
+    get:
+      operationId: getUsage
+      description: For admins. How much the models were used in one month, by kind of work, person and matter.
+      parameters: [{ name: month, in: query, description: "YYYY-MM, this month when left out.", schema: { type: string, pattern: "^[0-9]{4}-[0-9]{2}$" } }]
+      responses: { "200": { description: ok, content: { application/json: { schema: { $ref: "#/components/schemas/Usage" } } } } }
+  /v1/usage-limit:
+    put:
+      operationId: setUsageLimit
+      description: For admins. Once it is used up, new work is refused with 402 until the month ends. Running work finishes.
+      requestBody: { required: true, content: { application/json: { schema: { type: object, properties: { tokens: { type: integer, format: int64, minimum: 1, description: Leave out for no limit. } } } } } }
+      responses: { "204": { description: saved } }
+  /v1/sign-in:
+    get: { operationId: getSignIn, description: "For admins. Which login the firm uses, which our staff set, and the keys for user sync.", responses: { "200": { description: ok, content: { application/json: { schema: { $ref: "#/components/schemas/SignIn" } } } } } }
+  /v1/sync-keys:
+    post: { operationId: addSyncKey, description: "For admins. The key is in this answer and never shown again.", responses: { "201": { description: made, content: { application/json: { schema: { $ref: "#/components/schemas/NewSyncKey" } } } } } }
+  /v1/sync-keys/{keyId}:
+    parameters: [{ name: keyId, in: path, required: true, schema: { type: string, format: uuid } }]
+    delete: { operationId: revokeSyncKey, description: For admins. It stops working at once., responses: { "204": { description: ended } } }
   /v1/projects/{projectId}/documents:
     parameters: [{ $ref: "#/components/parameters/ProjectId" }]
     get: { operationId: listDocuments, responses: { "200": { description: ok, content: { application/json: { schema: { $ref: "#/components/schemas/DocumentList" } } } } } }
@@ -88,6 +237,12 @@ paths:
     delete: { operationId: deleteFolder, responses: { "204": { description: deleted }, "409": { description: The folder still has files in it. } } }
 components:
   parameters:
+    Person: { name: person, in: query, schema: { type: string, format: uuid } }
+    Matter: { name: matter, in: query, schema: { type: string, format: uuid } }
+    LogKind: { name: kind, in: query, schema: { $ref: "#/components/schemas/LogKind" } }
+    From: { name: from, in: query, description: "The first day, in India.", schema: { type: string, format: date } }
+    To: { name: to, in: query, description: "The last day, in India.", schema: { type: string, format: date } }
+    Before: { name: before, in: query, description: Entries older than this one., schema: { type: integer, format: int64 } }
     ProjectId: { name: projectId, in: path, required: true, schema: { type: string, format: uuid } }
     DocumentId: { name: documentId, in: path, required: true, schema: { type: string, format: uuid } }
   schemas:
@@ -125,3 +280,44 @@ components:
     DocumentHits: { type: object, required: [hits, keywordOnly], properties: { hits: { type: array, items: { $ref: "#/components/schemas/DocumentHit" } }, keywordOnly: { type: boolean, description: Only exact words were searched this time. } } }
     DocumentList: { type: object, required: [documents], properties: { documents: { type: array, items: { $ref: "#/components/schemas/Document" } } } }
     ProjectList: { type: object, required: [projects], properties: { projects: { type: array, items: { $ref: "#/components/schemas/Project" } } } }
+    PersonInfo: { type: object, required: [id, name, email, isAdmin, active, synced], properties: { synced: { type: boolean, description: The firm's directory keeps this person. }, id: { type: string, format: uuid }, name: { type: string }, email: { type: string }, isAdmin: { type: boolean }, active: { type: boolean } } }
+    PeopleList: { type: object, required: [people], properties: { people: { type: array, items: { $ref: "#/components/schemas/PersonInfo" } } } }
+    NewPerson: { type: object, required: [id, email, name, isAdmin], properties: { id: { type: string, format: uuid }, email: { type: string, maxLength: 254 }, name: { type: string, maxLength: 100 }, isAdmin: { type: boolean } } }
+    PersonChange: { type: object, required: [name, isAdmin, active], properties: { name: { type: string, maxLength: 100 }, isAdmin: { type: boolean }, active: { type: boolean } } }
+    Group: { type: object, required: [id, name, members, synced], properties: { synced: { type: boolean, description: Only the firm's directory changes this group. }, id: { type: string, format: uuid }, name: { type: string }, members: { type: array, items: { type: string, format: uuid } } } }
+    GroupList: { type: object, required: [groups], properties: { groups: { type: array, items: { $ref: "#/components/schemas/Group" } } } }
+    AccessPerson: { type: object, required: [id, name, email, role, keptOut], properties: { keptOut: { type: boolean, description: They were added and still cannot open the matter. Only an owner is told. }, id: { type: string, format: uuid }, name: { type: string }, email: { type: string }, role: { $ref: "#/components/schemas/Role" } } }
+    AccessGroup: { type: object, required: [id, name, role, members, keptOut], properties: { keptOut: { type: integer, description: How many of them still cannot open the matter. Only an owner is told. }, id: { type: string, format: uuid }, name: { type: string }, role: { $ref: "#/components/schemas/Role" }, members: { type: integer } } }
+    Access: { type: object, required: [people, groups], properties: { people: { type: array, items: { $ref: "#/components/schemas/AccessPerson" } }, groups: { type: array, items: { $ref: "#/components/schemas/AccessGroup" } } } }
+    Orphan: { type: object, required: [id, name, clientName], properties: { id: { type: string, format: uuid }, name: { type: string }, clientName: { type: string } } }
+    OrphanList: { type: object, required: [matters], properties: { matters: { type: array, items: { $ref: "#/components/schemas/Orphan" } } } }
+    NewWall: { type: object, required: [id, reason], properties: { id: { type: string, format: uuid }, userId: { type: string, format: uuid }, groupId: { type: string, format: uuid }, clientId: { type: string, format: uuid }, projectId: { type: string, format: uuid }, reason: { type: string, minLength: 1, maxLength: 500 } } }
+    Wall: { type: object, required: [id, who, target, clientName, reason, createdAt, createdBy], properties: { id: { type: string, format: uuid }, userId: { type: string, format: uuid }, groupId: { type: string, format: uuid }, who: { type: string }, clientId: { type: string, format: uuid }, projectId: { type: string, format: uuid }, target: { type: string }, clientName: { type: string }, reason: { type: string }, createdAt: { type: string, format: date-time }, createdBy: { type: string } } }
+    WallList: { type: object, required: [walls], properties: { walls: { type: array, items: { $ref: "#/components/schemas/Wall" } } } }
+    WallTarget: { type: object, required: [name, clientName], properties: { clientId: { type: string, format: uuid }, projectId: { type: string, format: uuid }, name: { type: string }, clientName: { type: string } } }
+    WallTargetList: { type: object, required: [targets], properties: { targets: { type: array, items: { $ref: "#/components/schemas/WallTarget" } } } }
+    LogKind: { type: string, enum: [signin, use, files, access, deletions, exports], x-enum-varnames: [LogSignin, LogUse, LogFiles, LogAccess, LogDeletions, LogExports] }
+    LogEntry: { type: object, required: [id, at, who, what, matter, client, restricted], properties: { id: { type: integer, format: int64 }, at: { type: string, format: date-time }, who: { type: string }, what: { type: string }, matter: { type: string }, client: { type: string }, restricted: { type: boolean, description: A matter that is closed to the person who asks. } } }
+    Log: { type: object, required: [entries, more], properties: { entries: { type: array, items: { $ref: "#/components/schemas/LogEntry" } }, more: { type: boolean } } }
+    Deletion: { type: object, required: [held, trashDays], properties: { held: { type: boolean, description: A legal hold applies. }, trashDays: { type: integer }, askedBy: { type: string }, askedAt: { type: string, format: date-time } } }
+    TrashedFile: { type: object, required: [id, name, trashedBy, trashedAt, eraseAfter], properties: { id: { type: string, format: uuid }, name: { type: string }, trashedBy: { type: string }, trashedAt: { type: string, format: date-time }, eraseAfter: { type: string, format: date-time } } }
+    FileTrash: { type: object, required: [files], properties: { files: { type: array, items: { $ref: "#/components/schemas/TrashedFile" } } } }
+    TrashedMatter: { type: object, required: [id, name, clientName, eraseAfter], properties: { id: { type: string, format: uuid }, name: { type: string }, clientName: { type: string }, eraseAfter: { type: string, format: date-time } } }
+    MatterTrash: { type: object, required: [matters], properties: { matters: { type: array, items: { $ref: "#/components/schemas/TrashedMatter" } } } }
+    DeletionRecord:
+      type: object
+      required: [id, state, isFile, matter, client, askedBy, askedAt, mine, held, counts]
+      properties: { id: { type: string, format: uuid }, state: { type: string, enum: [asked, trash, erasing, erased], x-enum-varnames: [DeletionAsked, DeletionTrash, DeletionErasing, DeletionErased] }, isFile: { type: boolean, description: "One file, not the whole matter." }, matter: { type: string }, client: { type: string }, askedBy: { type: string }, askedAt: { type: string, format: date-time }, mine: { type: boolean, description: "This admin asked, so another one decides." }, decidedBy: { type: string }, decidedAt: { type: string, format: date-time }, eraseAfter: { type: string, format: date-time }, erasedAt: { type: string, format: date-time }, held: { type: boolean }, counts: { type: object, additionalProperties: { type: integer } } }
+    DeletionList: { type: object, required: [deletions, trashDays], properties: { trashDays: { type: integer }, deletions: { type: array, items: { $ref: "#/components/schemas/DeletionRecord" } } } }
+    NewHold: { type: object, required: [id, reason], properties: { id: { type: string, format: uuid }, clientId: { type: string, format: uuid }, projectId: { type: string, format: uuid }, reason: { type: string, minLength: 1, maxLength: 500 } } }
+    Hold: { type: object, required: [id, name, clientName, reason, placedBy, placedAt, mine], properties: { id: { type: string, format: uuid }, clientId: { type: string, format: uuid }, projectId: { type: string, format: uuid }, name: { type: string }, clientName: { type: string }, reason: { type: string }, placedBy: { type: string }, placedAt: { type: string, format: date-time }, liftAskedBy: { type: string }, mine: { type: boolean, description: "This admin asked to lift it, so another one confirms." } } }
+    HoldList: { type: object, required: [holds], properties: { holds: { type: array, items: { $ref: "#/components/schemas/Hold" } } } }
+    UsageLine: { type: object, required: [name, client, restricted, calls, tokens], properties: { name: { type: string }, client: { type: string }, restricted: { type: boolean }, calls: { type: integer, format: int64 }, tokens: { type: integer, format: int64 } } }
+    Usage:
+      type: object
+      required: [month, tokens, thisMonth, jobs, people, matters]
+      properties: { month: { type: string }, tokens: { type: integer, format: int64, description: Read and written by the models in that month. }, thisMonth: { type: integer, format: int64, description: What counts towards the limit now. }, limit: { type: integer, format: int64 }, jobs: { type: array, items: { $ref: "#/components/schemas/UsageLine" } }, people: { type: array, items: { $ref: "#/components/schemas/UsageLine" } }, matters: { type: array, items: { $ref: "#/components/schemas/UsageLine" } } }
+    FirmLogin: { type: object, required: [domain, provider], properties: { domain: { type: string }, provider: { type: string } } }
+    SyncKey: { type: object, required: [id, createdBy, createdAt], properties: { id: { type: string, format: uuid }, createdBy: { type: string }, createdAt: { type: string, format: date-time }, lastUsed: { type: string, format: date-time } } }
+    NewSyncKey: { type: object, required: [id, key], properties: { id: { type: string, format: uuid }, key: { type: string } } }
+    SignIn: { type: object, required: [logins, keys], properties: { logins: { type: array, items: { $ref: "#/components/schemas/FirmLogin" } }, keys: { type: array, items: { $ref: "#/components/schemas/SyncKey" } } } }

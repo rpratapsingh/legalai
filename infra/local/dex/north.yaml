@@ -1,0 +1,16 @@
+# The login of a second firm, North. It also claims to know Asha of the first firm,
+# which must never open her account. Password: local-only
+issuer: http://127.0.0.1:5557/dex
+storage: { type: memory }
+web: { http: "0.0.0.0:5557" }
+oauth2: { skipApprovalScreen: true }
+enablePasswordDB: true
+staticClients:
+  - id: legalai-north
+    name: legalAI local, North
+    secret: local-only
+    redirectURIs: ["http://127.0.0.1:8080/api/core/v1/auth/callback"]
+staticPasswords:
+  - { email: nina@north.test, hash: "$2a$10$lfa8sC5oY16qwqfb7Vh2dOapgX5UJsuGdKJqZ05xEnqOCp6/Hv8uO", username: nina, userID: 44444444-4444-4444-8444-444444444444 }
+  - { email: omar@north.test, hash: "$2a$10$lfa8sC5oY16qwqfb7Vh2dOapgX5UJsuGdKJqZ05xEnqOCp6/Hv8uO", username: omar, userID: 55555555-5555-4555-8555-555555555555 }
+  - { email: asha@example.test, hash: "$2a$10$lfa8sC5oY16qwqfb7Vh2dOapgX5UJsuGdKJqZ05xEnqOCp6/Hv8uO", username: impostor, userID: 66666666-6666-4666-8666-666666666666 }

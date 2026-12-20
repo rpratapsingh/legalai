@@ -22,6 +22,7 @@ import (
 	spb "legalai.local/legalai/contracts/gen/go/searchv1"
 	"legalai.local/legalai/libs/go/authz"
 	"legalai.local/legalai/libs/go/later"
+	"legalai.local/legalai/libs/go/telemetry"
 	"legalai.local/legalai/services/research/internal/threads"
 )
 
@@ -44,6 +45,7 @@ var errInvalid = errors.New("invalid input")
 func New(t *threads.Service, law cpb.CorpusServiceClient, files spb.SearchServiceClient, key ed25519.PublicKey) http.Handler {
 	s := &server{law: law, files: files, threads: t, poll: 300 * time.Millisecond}
 	r := chi.NewRouter()
+	r.Use(telemetry.HTTP)
 	r.Use(http.NewCrossOriginProtection().Handler, authz.Require(key))
 	bad := func(w http.ResponseWriter, _ *http.Request, _ error) { problem(w, 400, "the request is not valid") }
 	r.Get("/v1/questions/{questionId}/events", s.stream)
@@ -64,6 +66,8 @@ func fail(w http.ResponseWriter, r *http.Request, err error) {
 	// 42501: the row rules refused it. Say the same as for something missing.
 	case errors.Is(err, pgx.ErrNoRows), pg != nil && pg.Code == "42501":
 		problem(w, http.StatusNotFound, "not found")
+	case pg != nil && pg.Code == "53400":
+		problem(w, http.StatusPaymentRequired, "your firm has used its limit for this month")
 	case errors.Is(err, errInvalid), pg != nil && pg.Code == "23505":
 		problem(w, http.StatusBadRequest, "the request is not valid")
 	default:
@@ -163,6 +167,12 @@ func (s *server) GetFilePassage(ctx context.Context, r GetFilePassageRequestObje
 	}
 	if len(found.Passages) == 0 {
 		return nil, pgx.ErrNoRows
+	}
+	if err := s.threads.DB.Write(ctx, authz.From(ctx), func(tx pgx.Tx) error {
+		_, err := tx.Exec(ctx, `SELECT core.log_use($1,'source.opened',$2)`, r.ProjectId, r.PassageId)
+		return err
+	}); err != nil {
+		return nil, err
 	}
 	out := PassageView{Title: found.Passages[0].DocumentName, Citations: []string{}}
 	for _, p := range found.Passages {

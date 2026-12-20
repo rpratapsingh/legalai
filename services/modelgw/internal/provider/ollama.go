@@ -138,14 +138,16 @@ func (o Ollama) Generate(ctx context.Context, r routes.Route, p Prompt, emit Emi
 	return Usage{}, fmt.Errorf("%w: the answer ended early", ErrBusy)
 }
 
-func (o Ollama) Embed(ctx context.Context, r routes.Route, texts []string) ([][]float32, error) {
+func (o Ollama) Embed(ctx context.Context, r routes.Route, texts []string) ([][]float32, int64, error) {
 	res, err := o.post(ctx, "/api/embed", map[string]any{"model": r.Model, "input": texts, "keep_alive": "10m"})
 	if err != nil {
-		return nil, err
+		return nil, 0, err
 	}
 	defer res.Body.Close()
 	var out struct {
 		Embeddings [][]float32 `json:"embeddings"`
+		Tokens     int64       `json:"prompt_eval_count"`
 	}
-	return out.Embeddings, json.NewDecoder(res.Body).Decode(&out)
+	err = json.NewDecoder(res.Body).Decode(&out)
+	return out.Embeddings, out.Tokens, err
 }

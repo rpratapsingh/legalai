@@ -28,7 +28,9 @@ import (
 	"legalai.local/legalai/libs/go/authz"
 	"legalai.local/legalai/libs/go/health"
 	"legalai.local/legalai/libs/go/rpc"
+	"legalai.local/legalai/libs/go/telemetry"
 	"legalai.local/legalai/libs/go/tenantdb"
+	"legalai.local/legalai/libs/go/usage"
 	"legalai.local/legalai/services/research/internal/answer"
 	"legalai.local/legalai/services/research/internal/api"
 	"legalai.local/legalai/services/research/internal/threads"
@@ -36,7 +38,7 @@ import (
 )
 
 func main() {
-	slog.SetDefault(slog.New(slog.NewJSONHandler(os.Stdout, nil)).With("service", "research"))
+	defer telemetry.Start(context.Background(), "research")()
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	defer stop()
 	run := serve
@@ -78,7 +80,7 @@ func serve(ctx context.Context) error {
 		return err
 	}
 	defer law.Close()
-	models, err := rpc.Dial(os.Getenv("MODELGW_ADDR"))
+	models, err := rpc.Dial(os.Getenv("MODELGW_ADDR"), usage.Dial()...)
 	if err != nil {
 		return err
 	}
@@ -98,8 +100,9 @@ func serve(ctx context.Context) error {
 	if err != nil {
 		return err
 	}
-	g := rpc.NewServer(grpc.UnaryInterceptor(authz.RequireGRPC(key)))
+	g := rpc.NewServer(grpc.UnaryInterceptor(authz.RequireGRPCExcept(key, rpb.ThreadEraseService_ServiceDesc.ServiceName)))
 	rpb.RegisterThreadServiceServer(g, &threads.Server{Threads: t})
+	rpb.RegisterThreadEraseServiceServer(g, &threads.Eraser{DB: db, Files: spb.NewSearchEraseServiceClient(search)})
 	defer g.GracefulStop()
 	errs := make(chan error, 2)
 	go func() { errs <- s.ListenAndServe() }()

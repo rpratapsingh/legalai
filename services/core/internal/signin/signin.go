@@ -9,9 +9,12 @@ import (
 	"crypto/sha256"
 	"crypto/subtle"
 	"encoding/base64"
+	"encoding/json"
+	"errors"
 	"log/slog"
 	"net/http"
 	"strings"
+	"sync"
 	"time"
 
 	"github.com/coreos/go-oidc/v3/oidc"
@@ -20,7 +23,9 @@ import (
 	"golang.org/x/oauth2"
 
 	"legalai.local/legalai/libs/go/authz"
+	"legalai.local/legalai/libs/go/telemetry"
 	"legalai.local/legalai/libs/go/tenantdb"
+	"legalai.local/legalai/services/core/internal/pace"
 )
 
 const (
@@ -29,26 +34,77 @@ const (
 	flowPath      = "/api/core/v1/auth"
 )
 
+// Provider is one login, such as a firm's own directory. IDP names the firm's
+// directory at a service that stands in front of several, such as Amazon Cognito.
+type Provider struct{ Name, Issuer, ClientID, ClientSecret, IDP string }
+
+// Main is the login of every firm that has none of its own.
+const Main = "main"
+
 type Config struct {
-	Issuer, ClientID, ClientSecret, RedirectURL, HomeURL string
-	SecureCookies                                        bool
+	Main                 Provider
+	More                 []Provider
+	RedirectURL, HomeURL string
+	SecureCookies        bool
+	PerMinute            int // requests one person may make, counted by each copy; 0 for no limit
 }
 
 type Handler struct {
 	db     *tenantdb.DB
 	key    ed25519.PrivateKey
 	cfg    Config
-	oauth  oauth2.Config
-	verify *oidc.IDTokenVerifier
+	logins map[string]*login
+	pace   *pace.Limit
+}
+
+// login asks the provider where its pages and keys are the first time someone
+// needs them, so one firm's login being away stops nobody else.
+type login struct {
+	Provider
+	redirect string
+	last     context.Context
+	mu       sync.Mutex
+	oauth    *oauth2.Config
+	verify   *oidc.IDTokenVerifier
+}
+
+func (l *login) ready() (*oauth2.Config, *oidc.IDTokenVerifier, error) {
+	l.mu.Lock()
+	defer l.mu.Unlock()
+	if l.oauth == nil {
+		// The client bounds each call, because the context must outlive this one.
+		p, err := oidc.NewProvider(oidc.ClientContext(l.last, &http.Client{Timeout: 5 * time.Second}), l.Issuer)
+		if err != nil {
+			return nil, nil, err
+		}
+		l.verify = p.Verifier(&oidc.Config{ClientID: l.ClientID})
+		l.oauth = &oauth2.Config{ClientID: l.ClientID, ClientSecret: l.ClientSecret, Endpoint: p.Endpoint(), RedirectURL: l.redirect, Scopes: []string{oidc.ScopeOpenID, "email"}}
+	}
+	return l.oauth, l.verify, nil
 }
 
 func New(ctx context.Context, db *tenantdb.DB, key ed25519.PrivateKey, cfg Config) (*Handler, error) {
-	p, err := oidc.NewProvider(ctx, cfg.Issuer)
-	if err != nil {
-		return nil, err
+	h := &Handler{pace: pace.New(cfg.PerMinute), db: db, key: key, cfg: cfg, logins: map[string]*login{}}
+	cfg.Main.Name = Main
+	for _, p := range append([]Provider{cfg.Main}, cfg.More...) {
+		if p.Name == "" || p.Issuer == "" || p.ClientID == "" || strings.Contains(p.Name, "|") || h.logins[p.Name] != nil {
+			return nil, errors.New("each login needs its own name, an issuer and a client ID")
+		}
+		h.logins[p.Name] = &login{Provider: p, redirect: cfg.RedirectURL, last: ctx}
 	}
-	return &Handler{db: db, key: key, cfg: cfg, verify: p.Verifier(&oidc.Config{ClientID: cfg.ClientID}),
-		oauth: oauth2.Config{ClientID: cfg.ClientID, ClientSecret: cfg.ClientSecret, Endpoint: p.Endpoint(), RedirectURL: cfg.RedirectURL, Scopes: []string{oidc.ScopeOpenID, "email"}}}, nil
+	_, _, err := h.logins[Main].ready()
+	return h, err
+}
+
+// Providers reads the logins of single firms from a setting. Empty means none.
+func Providers(raw string) (out []Provider, err error) {
+	if strings.TrimSpace(raw) == "" {
+		return nil, nil
+	}
+	if err := json.Unmarshal([]byte(raw), &out); err != nil {
+		return nil, errors.New("SIGNIN_PROVIDERS is not a JSON list") // the error could quote a secret
+	}
+	return out, nil
 }
 
 func random() string {
@@ -63,15 +119,46 @@ func (h *Handler) cookie(name, value, path string, age int) *http.Cookie {
 	return &http.Cookie{Name: name, Value: value, Path: path, MaxAge: age, HttpOnly: true, Secure: h.cfg.SecureCookies, SameSite: http.SameSiteLaxMode}
 }
 
+// Login sends someone to their firm's login. The address comes in the body of a
+// form, never in the link, so it does not end up in logs.
 func (h *Handler) Login(w http.ResponseWriter, r *http.Request) {
+	name := Main
+	if r.Method == http.MethodPost {
+		r.Body = http.MaxBytesReader(w, r.Body, 4096)
+		_, domain, _ := strings.Cut(strings.TrimSpace(r.PostFormValue("email")), "@")
+		if err := h.db.BeforeSignIn(r.Context(), func(tx pgx.Tx) error {
+			return tx.QueryRow(r.Context(), `SELECT core.login_for($1)`, domain).Scan(&name)
+		}); err != nil {
+			slog.ErrorContext(r.Context(), "looking up a login failed")
+			http.Error(w, "Sign-in is not available right now. Try again.", http.StatusServiceUnavailable)
+			return
+		}
+	}
+	l := h.logins[name]
+	if l == nil {
+		slog.ErrorContext(r.Context(), "a firm names a login that is not set up", "login", name)
+		http.Error(w, "Sign-in is not available right now. Try again.", http.StatusServiceUnavailable)
+		return
+	}
+	oauth, _, err := l.ready()
+	if err != nil {
+		slog.ErrorContext(r.Context(), "a login does not answer", "login", name)
+		http.Error(w, "Your firm's login does not answer right now. Try again.", http.StatusServiceUnavailable)
+		return
+	}
 	state, nonce, verifier := random(), random(), oauth2.GenerateVerifier()
-	http.SetCookie(w, h.cookie(flowCookie, state+"|"+nonce+"|"+verifier, flowPath, 600))
+	http.SetCookie(w, h.cookie(flowCookie, strings.Join([]string{state, nonce, verifier, name}, "|"), flowPath, 600))
 	w.Header().Set("Cache-Control", "no-store")
-	http.Redirect(w, r, h.oauth.AuthCodeURL(state, oidc.Nonce(nonce), oauth2.S256ChallengeOption(verifier)), http.StatusFound)
+	extra := []oauth2.AuthCodeOption{oidc.Nonce(nonce), oauth2.S256ChallengeOption(verifier)}
+	if l.IDP != "" {
+		extra = append(extra, oauth2.SetAuthURLParam("identity_provider", l.IDP))
+	}
+	http.Redirect(w, r, oauth.AuthCodeURL(state, extra...), http.StatusSeeOther)
 }
 
 func (h *Handler) Callback(w http.ResponseWriter, r *http.Request) {
 	deny := func(why string) {
+		telemetry.SignIns.WithLabelValues("refused").Inc()
 		slog.WarnContext(r.Context(), "sign-in refused", "reason", why)
 		http.Error(w, "Sign-in didn't work. Try again.", http.StatusUnauthorized)
 	}
@@ -82,19 +169,29 @@ func (h *Handler) Callback(w http.ResponseWriter, r *http.Request) {
 	}
 	http.SetCookie(w, h.cookie(flowCookie, "", flowPath, -1))
 	part := strings.Split(c.Value, "|")
-	if len(part) != 3 || subtle.ConstantTimeCompare([]byte(part[0]), []byte(r.URL.Query().Get("state"))) != 1 {
+	if len(part) != 4 || subtle.ConstantTimeCompare([]byte(part[0]), []byte(r.URL.Query().Get("state"))) != 1 {
 		deny("state mismatch")
 		return
 	}
 	ctx, cancel := context.WithTimeout(r.Context(), 10*time.Second)
 	defer cancel()
-	tok, err := h.oauth.Exchange(ctx, r.URL.Query().Get("code"), oauth2.VerifierOption(part[2]))
+	l := h.logins[part[3]]
+	if l == nil {
+		deny("unknown login")
+		return
+	}
+	oauth, verify, err := l.ready()
+	if err != nil {
+		deny("the login does not answer")
+		return
+	}
+	tok, err := oauth.Exchange(ctx, r.URL.Query().Get("code"), oauth2.VerifierOption(part[2]))
 	if err != nil {
 		deny("code exchange failed")
 		return
 	}
 	raw, _ := tok.Extra("id_token").(string)
-	id, err := h.verify.Verify(ctx, raw)
+	id, err := verify.Verify(ctx, raw)
 	if err != nil || subtle.ConstantTimeCompare([]byte(id.Nonce), []byte(part[1])) != 1 {
 		deny("identity token not valid")
 		return
@@ -107,14 +204,16 @@ func (h *Handler) Callback(w http.ResponseWriter, r *http.Request) {
 		deny("email not verified by the firm")
 		return
 	}
+	// The database checks that this login may speak for this address.
 	session, ok := random(), false
 	err = h.db.BeforeSignIn(ctx, func(tx pgx.Tx) error {
-		return tx.QueryRow(ctx, `SELECT core.start_session($1,$2)`, who.Email, digest(session)).Scan(&ok)
+		return tx.QueryRow(ctx, `SELECT core.start_session($1,$2,$3)`, who.Email, digest(session), l.Name).Scan(&ok)
 	})
 	if err != nil || !ok {
 		deny("no active account")
 		return
 	}
+	telemetry.SignIns.WithLabelValues("ok").Inc()
 	http.SetCookie(w, h.cookie(sessionCookie, session, "/", 12*3600))
 	http.Redirect(w, r, h.cfg.HomeURL, http.StatusFound)
 }
@@ -146,6 +245,10 @@ func (h *Handler) Check(w http.ResponseWriter, r *http.Request) {
 	err = h.db.BeforeSignIn(r.Context(), func(tx pgx.Tx) error {
 		return tx.QueryRow(r.Context(), `SELECT firm, person, reviewer FROM core.session_identity($1)`, digest(c.Value)).Scan(&firm, &user, &reviewer)
 	})
+	if err == nil && !h.pace.Allow(user, time.Now()) {
+		w.WriteHeader(http.StatusTooManyRequests)
+		return
+	}
 	if err == nil {
 		issue, token := authz.Issue, ""
 		if reviewer {

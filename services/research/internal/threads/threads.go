@@ -14,7 +14,9 @@ import (
 	"github.com/jackc/pgx/v5"
 
 	"legalai.local/legalai/libs/go/authz"
+	"legalai.local/legalai/libs/go/telemetry"
 	"legalai.local/legalai/libs/go/tenantdb"
+	"legalai.local/legalai/libs/go/usage"
 	"legalai.local/legalai/services/research/internal/answer"
 )
 
@@ -103,6 +105,9 @@ func (s *Service) Start(ctx context.Context, who authz.AccessScope, a Ask) (thre
 		if !errors.Is(err, pgx.ErrNoRows) {
 			return err
 		}
+		if _, err := tx.Exec(ctx, `SELECT core.check_usage()`); err != nil {
+			return err
+		}
 		if a.Thread != nil {
 			thread = *a.Thread
 		} else {
@@ -114,6 +119,9 @@ func (s *Service) Start(ctx context.Context, who authz.AccessScope, a Ask) (thre
 		fresh = true
 		_, err = tx.Exec(ctx, `INSERT INTO research.questions (id,firm_id,project_id,thread_id,asked_by,body,confirmed,look_in) VALUES ($1,$2,$3,$4,$5,$6,$7,$8)`,
 			a.ID, who.FirmID(), a.Project, thread, who.UserID(), a.Text, a.Confirmed, a.LookIn)
+		if err == nil {
+			_, err = tx.Exec(ctx, `SELECT core.log_use($1,'question.asked',$2)`, a.Project, a.ID)
+		}
 		return err
 	})
 	if err == nil && fresh {
@@ -127,6 +135,7 @@ func (s *Service) run(who authz.AccessScope, a Ask) {
 	defer s.running.Done()
 	ctx, cancel := context.WithTimeout(s.quit, s.Limit)
 	defer cancel()
+	ctx = usage.With(ctx, who, a.Project)
 	go s.watch(ctx, cancel, who, a.ID)
 	n := 0
 	began := time.Now()
@@ -155,6 +164,9 @@ func (s *Service) run(who authz.AccessScope, a Ask) {
 		status = Failed
 	}
 	// Counts only: never the question or the answer.
+	telemetry.Answers.WithLabelValues(status).Inc()
+	telemetry.Paragraphs.WithLabelValues("shown").Add(float64(n))
+	telemetry.Paragraphs.WithLabelValues("removed").Add(float64(r.Removed))
 	slog.Info("answer finished", "status", status, "shown", n, "removed", r.Reasons, "bad_reply", r.BadReply, "retried", r.Retried, "ms", time.Since(began).Milliseconds())
 	end, done := context.WithTimeout(context.Background(), 10*time.Second)
 	defer done()

@@ -14,16 +14,19 @@ import (
 	"github.com/aws/aws-sdk-go-v2/config"
 	"google.golang.org/grpc"
 
+	corepb "legalai.local/legalai/contracts/gen/go/corev1"
 	pb "legalai.local/legalai/contracts/gen/go/modelgwv1"
 	"legalai.local/legalai/libs/go/health"
 	"legalai.local/legalai/libs/go/rpc"
+	"legalai.local/legalai/libs/go/telemetry"
+	"legalai.local/legalai/services/modelgw/internal/meter"
 	"legalai.local/legalai/services/modelgw/internal/provider"
 	"legalai.local/legalai/services/modelgw/internal/routes"
 	"legalai.local/legalai/services/modelgw/internal/server"
 )
 
 func main() {
-	slog.SetDefault(slog.New(slog.NewJSONHandler(os.Stdout, nil)).With("service", "modelgw"))
+	defer telemetry.Start(context.Background(), "modelgw")()
 	if err := run(); err != nil {
 		slog.Error("stopped", "error", err.Error())
 		os.Exit(1)
@@ -52,7 +55,15 @@ func run() error {
 		providers["bedrock"] = provider.NewBedrock(aws)
 	}
 	g := rpc.NewServer(grpc.MaxRecvMsgSize(8 << 20))
-	pb.RegisterModelGatewayServiceServer(g, server.New(t, providers))
+	core, err := rpc.Dial(os.Getenv("CORE_GRPC_ADDR"))
+	if err != nil {
+		return err
+	}
+	defer core.Close()
+	s := server.New(t, providers)
+	s.Meter = meter.New(corepb.NewUsageServiceClient(core))
+	defer s.Meter.Close()
+	pb.RegisterModelGatewayServiceServer(g, s)
 	go func() { <-ctx.Done(); g.GracefulStop() }()
 	health.Ready(ctx)
 	slog.Info("ready", "profile", profile, "jobs", len(t.Routes))

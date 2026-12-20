@@ -1,0 +1,200 @@
+{
+ "uid": "legalai-services",
+ "title": "legalAI: services",
+ "tags": [
+  "legalai"
+ ],
+ "timezone": "Asia/Kolkata",
+ "refresh": "1m",
+ "time": {
+  "from": "now-6h",
+  "to": "now"
+ },
+ "schemaVersion": 41,
+ "templating": {
+  "list": [
+   {
+    "name": "source",
+    "type": "datasource",
+    "query": "prometheus",
+    "label": "Source"
+   }
+  ]
+ },
+ "panels": [
+  {
+   "id": 1,
+   "title": "Copies that answer",
+   "type": "timeseries",
+   "datasource": {
+    "type": "prometheus",
+    "uid": "${source}"
+   },
+   "gridPos": {
+    "h": 8,
+    "w": 12,
+    "x": 0,
+    "y": 0
+   },
+   "fieldConfig": {
+    "defaults": {
+     "unit": "short",
+     "min": 0
+    },
+    "overrides": []
+   },
+   "targets": [
+    {
+     "refId": "A",
+     "expr": "sum by (app) (up{job=\"legalai\"})",
+     "legendFormat": "{{app}}"
+    }
+   ]
+  },
+  {
+   "id": 2,
+   "title": "Requests a second",
+   "type": "timeseries",
+   "datasource": {
+    "type": "prometheus",
+    "uid": "${source}"
+   },
+   "gridPos": {
+    "h": 8,
+    "w": 12,
+    "x": 12,
+    "y": 0
+   },
+   "fieldConfig": {
+    "defaults": {
+     "unit": "reqps",
+     "min": 0
+    },
+    "overrides": []
+   },
+   "targets": [
+    {
+     "refId": "A",
+     "expr": "sum by (app) (rate(legalai_http_request_seconds_count[5m]))",
+     "legendFormat": "{{app}}"
+    }
+   ]
+  },
+  {
+   "id": 3,
+   "title": "Requests that fail",
+   "type": "timeseries",
+   "datasource": {
+    "type": "prometheus",
+    "uid": "${source}"
+   },
+   "gridPos": {
+    "h": 8,
+    "w": 12,
+    "x": 0,
+    "y": 8
+   },
+   "fieldConfig": {
+    "defaults": {
+     "unit": "percentunit",
+     "min": 0
+    },
+    "overrides": []
+   },
+   "targets": [
+    {
+     "refId": "A",
+     "expr": "sum by (app) (rate(legalai_http_request_seconds_count{code=~\"5..\"}[5m])) / sum by (app) (rate(legalai_http_request_seconds_count[5m]))",
+     "legendFormat": "{{app}}"
+    }
+   ]
+  },
+  {
+   "id": 4,
+   "title": "Slowest 5% of requests, without streams",
+   "type": "timeseries",
+   "datasource": {
+    "type": "prometheus",
+    "uid": "${source}"
+   },
+   "gridPos": {
+    "h": 8,
+    "w": 12,
+    "x": 12,
+    "y": 8
+   },
+   "fieldConfig": {
+    "defaults": {
+     "unit": "s",
+     "min": 0
+    },
+    "overrides": []
+   },
+   "targets": [
+    {
+     "refId": "A",
+     "expr": "histogram_quantile(0.95, sum by (app, le) (rate(legalai_http_request_seconds_bucket{route!~\".*/events\"}[5m])))",
+     "legendFormat": "{{app}}"
+    }
+   ]
+  },
+  {
+   "id": 5,
+   "title": "Slowest routes",
+   "type": "timeseries",
+   "datasource": {
+    "type": "prometheus",
+    "uid": "${source}"
+   },
+   "gridPos": {
+    "h": 8,
+    "w": 12,
+    "x": 0,
+    "y": 16
+   },
+   "fieldConfig": {
+    "defaults": {
+     "unit": "s",
+     "min": 0
+    },
+    "overrides": []
+   },
+   "targets": [
+    {
+     "refId": "A",
+     "expr": "topk(8, histogram_quantile(0.95, sum by (route, le) (rate(legalai_http_request_seconds_bucket{route!~\".*/events\"}[5m]))))",
+     "legendFormat": "{{route}}"
+    }
+   ]
+  },
+  {
+   "id": 6,
+   "title": "Calls between services that fail",
+   "type": "timeseries",
+   "datasource": {
+    "type": "prometheus",
+    "uid": "${source}"
+   },
+   "gridPos": {
+    "h": 8,
+    "w": 12,
+    "x": 12,
+    "y": 16
+   },
+   "fieldConfig": {
+    "defaults": {
+     "unit": "cps",
+     "min": 0
+    },
+    "overrides": []
+   },
+   "targets": [
+    {
+     "refId": "A",
+     "expr": "sum by (method, code) (rate(legalai_rpc_seconds_count{side=\"server\",code=~\"Internal|Unavailable|DeadlineExceeded\"}[5m]))",
+     "legendFormat": "{{method}} {{code}}"
+    }
+   ]
+  }
+ ]
+}

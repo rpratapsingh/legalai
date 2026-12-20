@@ -10,6 +10,11 @@ locals {
     ingest = [
       { actions = ["s3:GetObject", "s3:DeleteObject"], resources = ["${aws_s3_bucket.cell["quarantine"].arn}/*"] },
       { actions = ["s3:GetObject", "s3:PutObject"], resources = ["${aws_s3_bucket.cell["documents"].arn}/*"] },
+      # Erasing a deleted matter removes every version, which only these two allow. The
+      # malware scan needs the delete too: for an infected file, and for an unlocked copy
+      # once it is scanned.
+      { actions = ["s3:ListBucketVersions"], resources = [aws_s3_bucket.cell["quarantine"].arn, aws_s3_bucket.cell["documents"].arn] },
+      { actions = ["s3:DeleteObject", "s3:DeleteObjectVersion"], resources = ["${aws_s3_bucket.cell["quarantine"].arn}/*", "${aws_s3_bucket.cell["documents"].arn}/*"] },
       { actions = ["kms:GenerateDataKey", "kms:Decrypt"], resources = [aws_kms_key.firm.arn] },
     ]
     docproc = [

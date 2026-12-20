@@ -6,6 +6,8 @@ import { Dates, Findings } from "./chronology";
 import { canEdit, useThreads, useWaiting, useWork, waitsIn } from "./data";
 import { Documents } from "./documents";
 import { day, kinds } from "./format";
+import { MatterPeople } from "./access";
+import { ActivityLog } from "./log";
 import { Issues } from "./issues";
 import { Memory } from "./memory";
 import { Page } from "./shell";
@@ -28,7 +30,7 @@ export function MatterLayout() {
   if (threadId) return <Outlet />;
   const p = project.data;
   const waits = waitsIn(waiting.data, projectId);
-  const tabs = [["/projects/$projectId", "Threads"], ["/projects/$projectId/work", "Work"], ["/projects/$projectId/tables", "Tables"], ["/projects/$projectId/findings", "Findings"], ["/projects/$projectId/documents", "Documents"], ["/projects/$projectId/dates", "Dates"], ["/projects/$projectId/memory", "Memory"]] as const;
+  const tabs = [["/projects/$projectId", "Threads"], ["/projects/$projectId/work", "Work"], ["/projects/$projectId/tables", "Tables"], ["/projects/$projectId/findings", "Findings"], ["/projects/$projectId/documents", "Documents"], ["/projects/$projectId/dates", "Dates"], ["/projects/$projectId/memory", "Memory"], ["/projects/$projectId/people", "People"], ...(p.role === "owner" ? [["/projects/$projectId/activity", "Activity"]] as const : [])] as const;
   return <>
     <header className="px-5 pt-6 md:px-9"><div className="mx-auto max-w-[960px]">
       <p className="m-0 text-[13px]"><Link to="/clients/$clientId" params={{ clientId: p.clientId }} className="text-soft no-underline hover:underline">{p.clientName}</Link></p>
@@ -36,7 +38,7 @@ export function MatterLayout() {
         <div className="min-w-0"><h1 className="m-0 flex items-center gap-2 text-2xl font-semibold tracking-tight">{p.name}{p.status !== "active" && <Label>Closed</Label>}</h1><p className="m-0 mt-0.5 text-soft">{about(p)}</p></div>
         {canEdit(p) && <Link to="/new" search={{ matter: p.id }} className="inline-flex shrink-0 items-center gap-1.5 rounded bg-act px-3 py-1.5 text-[13px] font-medium text-on-act no-underline hover:opacity-85"><SquarePen size={14} aria-hidden />New thread</Link>}
       </div>
-      <nav aria-label="Matter" className="mt-4 flex gap-5 border-b border-line">{tabs.map(([to, name]) => <Link key={to} to={to} params={{ projectId }} activeOptions={{ exact: to === "/projects/$projectId" }} className="-mb-px flex items-center gap-1.5 border-b-2 border-transparent pb-2 text-soft no-underline hover:text-ink" activeProps={{ className: "border-b-accent! font-medium text-ink!" }}>{name}{(name === "Dates" ? waits.dates : name === "Threads" && waits.threads) && <Dot>Waiting for you</Dot>}</Link>)}</nav>
+      <nav aria-label="Matter" className="mt-4 flex gap-5 border-b border-line max-md:overflow-x-auto max-md:overflow-y-hidden">{tabs.map(([to, name]) => <Link key={to} to={to} params={{ projectId }} activeOptions={{ exact: to === "/projects/$projectId" }} className="-mb-px flex shrink-0 items-center gap-1.5 border-b-2 border-transparent pb-2 text-soft no-underline hover:text-ink" activeProps={{ className: "border-b-accent! font-medium text-ink!" }}>{name}{(name === "Dates" ? waits.dates : name === "Threads" && waits.threads) && <Dot>Waiting for you</Dot>}</Link>)}</nav>
     </div></header>
     <Outlet />
   </>;
@@ -49,6 +51,14 @@ export function DocumentsTab() {
 export function DatesTab() {
   const project = useQuery(projectQuery(useProjectId()));
   return project.data ? <Dates key={project.data.id} project={project.data} /> : null;
+}
+export function ActivityTab() {
+  const project = useQuery(projectQuery(useProjectId()));
+  return <Page>{project.data && <ActivityLog key={project.data.id} project={project.data} />}</Page>;
+}
+export function PeopleTab() {
+  const project = useQuery(projectQuery(useProjectId()));
+  return <Page>{project.data && <MatterPeople key={project.data.id} project={project.data} />}</Page>;
 }
 export function MemoryTab() {
   const project = useQuery(projectQuery(useProjectId()));

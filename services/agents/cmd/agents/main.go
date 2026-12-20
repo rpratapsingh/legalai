@@ -24,6 +24,7 @@ import (
 	"go.temporal.io/api/serviceerror"
 	"go.temporal.io/sdk/activity"
 	"go.temporal.io/sdk/client"
+	"go.temporal.io/sdk/interceptor"
 	"go.temporal.io/sdk/worker"
 	"go.temporal.io/sdk/workflow"
 	"google.golang.org/grpc"
@@ -35,10 +36,13 @@ import (
 	spb "legalai.local/legalai/contracts/gen/go/searchv1"
 	"legalai.local/legalai/libs/go/health"
 	"legalai.local/legalai/libs/go/rpc"
+	"legalai.local/legalai/libs/go/telemetry"
 	"legalai.local/legalai/libs/go/temporalx"
 	"legalai.local/legalai/libs/go/tenantdb"
+	"legalai.local/legalai/libs/go/usage"
 	"legalai.local/legalai/recipes"
 	"legalai.local/legalai/services/agents/internal/api"
+	"legalai.local/legalai/services/agents/internal/erasing"
 	"legalai.local/legalai/services/agents/internal/issues"
 	"legalai.local/legalai/services/agents/internal/job"
 	"legalai.local/legalai/services/agents/internal/runs"
@@ -48,7 +52,7 @@ import (
 )
 
 func main() {
-	slog.SetDefault(slog.New(slog.NewJSONHandler(os.Stdout, nil)).With("service", "agents"))
+	defer telemetry.Start(context.Background(), "agents")()
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	defer stop()
 	what := "both"
@@ -189,7 +193,11 @@ func serve(ctx context.Context, web, work bool) error {
 	defer db.Close()
 	links := map[string]*grpc.ClientConn{}
 	for _, name := range []string{"CORE_GRPC_ADDR", "SEARCH_ADDR", "MODELGW_ADDR", "CORPUS_ADDR", "RESEARCH_GRPC_ADDR"} {
-		c, err := rpc.Dial(os.Getenv(name), grpc.WithDefaultCallOptions(grpc.MaxCallRecvMsgSize(16<<20)))
+		options := []grpc.DialOption{grpc.WithDefaultCallOptions(grpc.MaxCallRecvMsgSize(16 << 20))}
+		if name == "MODELGW_ADDR" {
+			options = append(options, usage.Dial()...)
+		}
+		c, err := rpc.Dial(os.Getenv(name), options...)
 		if err != nil {
 			return err
 		}
@@ -203,7 +211,7 @@ func serve(ctx context.Context, web, work bool) error {
 	}
 	defer t.Close()
 	if work {
-		w := worker.New(t, runs.Queue, worker.Options{MaxConcurrentActivityExecutionSize: 8, WorkerStopTimeout: 20 * time.Second})
+		w := worker.New(t, runs.Queue, worker.Options{MaxConcurrentActivityExecutionSize: 8, WorkerStopTimeout: 20 * time.Second, Interceptors: []interceptor.WorkerInterceptor{&job.Counted{}, &temporalx.Measured{}}})
 		w.RegisterWorkflowWithOptions(runs.RunRecipe, workflow.RegisterOptions{Name: runs.WorkflowName})
 		w.RegisterWorkflowWithOptions(runs.RunPart, workflow.RegisterOptions{Name: runs.PartName})
 		w.RegisterActivity(&runs.Activities{DB: db, Work: corepb.NewWorkServiceClient(links["CORE_GRPC_ADDR"]), Projects: core, Files: spb.NewSearchServiceClient(links["SEARCH_ADDR"]),
@@ -220,6 +228,7 @@ func serve(ctx context.Context, web, work bool) error {
 		w.RegisterWorkflowWithOptions(issues.FindIssues, workflow.RegisterOptions{Name: issues.WorkflowName})
 		w.RegisterActivityWithOptions(&issues.Activities{Base: job.Base{DB: db, Work: corepb.NewWorkServiceClient(links["CORE_GRPC_ADDR"]), Public: key}, Projects: core, Files: spb.NewSearchServiceClient(links["SEARCH_ADDR"]),
 			Models: mpb.NewModelGatewayServiceClient(links["MODELGW_ADDR"]), Recipe: problems, Batch: sources}, activity.RegisterOptions{Name: issues.Prefix})
+		w.RegisterActivityWithOptions((&erasing.Eraser{DB: db, Files: spb.NewSearchEraseServiceClient(links["SEARCH_ADDR"]), Threads: rpb.NewThreadEraseServiceClient(links["RESEARCH_GRPC_ADDR"])}).EraseWork, activity.RegisterOptions{Name: erasing.Name})
 		if err := w.Start(); err != nil {
 			return err
 		}

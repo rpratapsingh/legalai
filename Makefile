@@ -4,7 +4,7 @@ SHELL := /bin/bash
 export PATH := /opt/homebrew/bin:$(PATH)
 COMPOSE := docker-compose -f infra/local/compose.yaml
 
-.PHONY: help setup up down check-stack test dev restart test-flow test-big test-signin load-sample evals evals-agent index-law
+.PHONY: help setup up down check-stack test dev restart test-flow test-signin load-sample evals evals-agent load index-law test-big
 help:        ## Show commands
 	@grep -hE '^[a-z-]+:.*##' $(MAKEFILE_LIST) | sed 's/:.*##/\t/' | column -t -s $$'\t'
 setup:       ## Create .env and start the container engine
@@ -37,11 +37,19 @@ infra-check: ## Check the Terraform module and the chart. Nothing reaches AWS
 	cd infra/terraform/modules/cell && terraform init -backend=false -input=false >/dev/null && terraform test
 	helm lint infra/helm/legalai --set secretName=legalai
 	helm template legalai infra/helm/legalai --set secretName=legalai >/dev/null
+	docker run --rm --entrypoint promtool -v "$(CURDIR)/infra/monitoring:/m:ro" -w /m prom/prometheus:v3.17.0 check rules alerts.yaml
+	docker run --rm --entrypoint promtool -v "$(CURDIR)/infra/monitoring:/m:ro" -w /m prom/prometheus:v3.17.0 test rules alerts.test.yaml
+load:        ## Send more and more requests and measure; only on a test system, with nothing else running
+	go run ./infra/load
 test-flow:   ## Use the whole product through the real gateway (needs `make dev`)
-	python3 infra/local/test_signin.py && python3 infra/local/test_research.py
+	python3 infra/local/test_signin.py && python3 infra/local/test_firms.py && python3 infra/local/test_people.py && python3 infra/local/test_research.py
 	cd infra/local && MUST_ANSWER=1 ../../services/docproc/.venv/bin/python test_upload.py
 	cd infra/local && ../../services/docproc/.venv/bin/python test_chronology.py
 	cd infra/local && ../../services/docproc/.venv/bin/python test_tables.py
+	cd infra/local && ../../services/docproc/.venv/bin/python test_walls.py
+	cd infra/local && ../../services/docproc/.venv/bin/python test_log.py
+	cd infra/local && ../../services/docproc/.venv/bin/python test_deletion.py
+	cd infra/local && ../../services/docproc/.venv/bin/python test_usage.py
 	cd infra/local && ../../services/docproc/.venv/bin/python test_issues.py
 	cd infra/local && ../../services/docproc/.venv/bin/python test_agent.py
 test-big:     ## Read 10,000 invented pages and check every answer (needs `MODEL_PROFILE=big make dev`)
