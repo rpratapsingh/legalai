@@ -1,7 +1,7 @@
 # First day
 
 1. `make setup`, then `make up`, then `make check-stack`.
-2. `make load-sample` fetches about 1,000 public Supreme Court judgments. Embedding them takes about 40 minutes on an M3.
+2. `make load-sample` fetches about 1,000 public Supreme Court judgments. It needs `make dev` running, and indexing takes about 40 minutes on an M3. `make index-law` then adds the 10,000 most-cited judgments after `make load-all`; it can be stopped and run again.
 3. `make dev`, then open http://127.0.0.1:8080. Sign in as `asha@example.test` with the password `local-only`.
 4. `make evals-agent` scores the agent on invented files, after any change to its rules, tools or model.
 5. `make test` runs every test. `make test-flow` uses the product through the real gateway, and kills services on the way.
@@ -25,6 +25,6 @@ The local models are tiny. They show that the parts work together, not how good 
 | A long task | `recipes/` (what it does), `services/agents/internal/runs` (how it runs) |
 | How the screens look | `libs/ts/ui` (colours, type, shared parts), then `apps/web/src/shell.tsx` (sidebar) and `matter.tsx` (tabs) |
 | Which model does a job | `config/models.*.yaml` |
-| What later judgments did to a case | `services/corpus/internal/citator` (the rules), `corpus review` (the queue for lawyers) |
+| What later judgments did to a case | `services/corpus/internal/citator` (the rules), `services/corpus/internal/review` and `apps/web/src/review.tsx` (the queue for our own lawyers; sign in as `reviewer@example.test`) |
 | What an old criminal law section became | `services/corpus/codes` (the rows), then `corpus load-codes`, `corpus review-codes` and `corpus score-codes` |
 | What one service says to another | `contracts/`, then `go generate ./...` and `pnpm run generate` |

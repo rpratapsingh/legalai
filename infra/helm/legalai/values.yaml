@@ -13,13 +13,13 @@ scaleOnQueue: false       # needs KEDA in the cluster
 settings:
   LEGALAI_ENV: cell
   S3_REGION: ap-south-1
-  LAW_INDEX: law-v2
+  LAW_INDEX: law-v4
   FIRM_INDEX: firm-v1
   ANSWER_SOURCES: "8"
   CORE_GRPC_ADDR: dns:///core-grpc:9089
   SEARCH_ADDR: dns:///search:9085
   MODELGW_ADDR: dns:///modelgw:9086
-  CORPUS_ADDR: dns:///corpus:9087
+  CORPUS_ADDR: dns:///corpus-grpc:9087
   RESEARCH_GRPC_ADDR: dns:///research-grpc:9082
 
 # Each service: the ports it listens on, who may call it, the settings and
@@ -95,10 +95,10 @@ services:
   corpus:
     replicas: 2
     args: [serve]
-    ports: { grpc: 9087 }
-    listen: { CORPUS_ADDR: grpc }
-    callers: { grpc: [research, agents, agents-worker] }
-    settings: [MODELGW_ADDR, OPENSEARCH_URL, LAW_INDEX]
+    ports: { http: 8084, grpc: 9087 }
+    listen: { CORPUS_ADDR: grpc, CORPUS_HTTP_ADDR: http }
+    callers: { http: [gateway], grpc: [research, agents, agents-worker] }
+    settings: [MODELGW_ADDR, OPENSEARCH_URL, LAW_INDEX, SCOPE_PUBLIC_KEY]
     secrets: [CORPUS_DB_URL]
     reaches: [postgres, opensearch, modelgw]
     migrate: true

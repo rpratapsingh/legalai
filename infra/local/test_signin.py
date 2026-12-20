@@ -43,6 +43,18 @@ path = "/api/core/v1/projects/" + project["id"]
 check("the owner can open it", asha.call("GET", path)[0] == 200)
 check("a colleague cannot see it", bilal.call("GET", path)[0] == 404)
 
+# Our own reviewers check public law for every firm, and see no firm's work.
+reviewer = Person().sign_in("reviewer")
+code, me = reviewer.call("GET", "/api/core/v1/me")
+check("a reviewer is known as one", code == 200 and me["isReviewer"] and not me["isAdmin"], (code, me))
+for path_ in ("/api/core/v1/clients", "/api/core/v1/projects", path, "/api/agents/v1/waiting"):
+    code, body = reviewer.call("GET", path_)
+    check(f"a reviewer finds nothing at {path_.replace(project['id'], '{id}')}", code == 404, (code, body))
+code, queue = reviewer.call("GET", "/api/corpus/v1/review")
+check("a reviewer can open the review queue", code == 200 and queue["open"] >= len(queue["items"]), (code, queue))
+for who, person, want in (("a firm's lawyer", asha, 404), ("a firm's admin", Person().sign_in("admin"), 404), ("a stranger", stranger, 401)):
+    check(f"the review queue is closed to {who}", person.call("GET", "/api/corpus/v1/review")[0] == want)
+
 evil = {"Origin": "https://evil.example", "Sec-Fetch-Site": "cross-site"}
 code, body = asha.call("POST", "/api/core/v1/clients", {"name": "x"}, evil)
 check("another website cannot act for her", code == 403, (code, body))

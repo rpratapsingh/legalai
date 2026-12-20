@@ -1,0 +1,29 @@
+openapi: 3.0.3
+info: { title: legalAI law review, version: 0.1.0, description: "For our own lawyers, who check what our rules found in public law. Anyone else is told 404." }
+paths:
+  /v1/review:
+    parameters:
+      - { name: state, in: query, schema: { $ref: "#/components/schemas/State" } }
+    get: { operationId: listReview, description: "The next 50, the most cited judgments first. State is open when left out.", responses: { "200": { description: ok, content: { application/json: { schema: { $ref: "#/components/schemas/Queue" } } } } } }
+  /v1/review/{itemId}:
+    parameters: [{ name: itemId, in: path, required: true, schema: { type: string, format: uuid } }]
+    get: { operationId: getReview, responses: { "200": { description: ok, content: { application/json: { schema: { $ref: "#/components/schemas/ItemDetail" } } } } } }
+    post:
+      operationId: decide
+      description: "Confirm or reject, or open again to undo. What lawyers see changes at once, in old threads too."
+      requestBody: { required: true, content: { application/json: { schema: { $ref: "#/components/schemas/NewDecision" } } } }
+      responses: { "204": { description: saved } }
+components:
+  schemas:
+    State: { type: string, enum: [open, confirmed, rejected] }
+    Kind: { type: string, enum: [overruled, superseded, partly_overruled, per_incuriam, disapproved, referred, doubted] }
+    Case: { type: object, required: [title, citations, decided, benchSize], properties: { title: { type: string }, citations: { type: array, items: { type: string } }, decided: { type: string }, benchSize: { type: integer } } }
+    Item:
+      type: object
+      required: [id, kind, state, cited, foundIn, timesCited, smallerBench]
+      properties: { id: { type: string, format: uuid }, kind: { $ref: "#/components/schemas/Kind" }, state: { $ref: "#/components/schemas/State" }, cited: { $ref: "#/components/schemas/Case" }, by: { $ref: "#/components/schemas/Case" }, foundIn: { $ref: "#/components/schemas/Case" }, timesCited: { type: integer, description: Other judgments that cite it. }, smallerBench: { type: boolean } }
+    Queue: { type: object, required: [items, open, confirmed, rejected], properties: { items: { type: array, items: { $ref: "#/components/schemas/Item" } }, open: { type: integer }, confirmed: { type: integer }, rejected: { type: integer } } }
+    Text: { type: object, required: [paragraph, page, text, found], properties: { paragraph: { type: integer }, page: { type: integer }, text: { type: string }, found: { type: boolean, description: The passage that holds the sentence. } } }
+    Decision: { type: object, required: [decision, note, mine, at], properties: { decision: { $ref: "#/components/schemas/State" }, note: { type: string }, mine: { type: boolean }, at: { type: string, format: date-time } } }
+    ItemDetail: { type: object, required: [item, sentence, passages, history], properties: { item: { $ref: "#/components/schemas/Item" }, sentence: { type: string }, passages: { type: array, items: { $ref: "#/components/schemas/Text" } }, history: { type: array, items: { $ref: "#/components/schemas/Decision" } } } }
+    NewDecision: { type: object, required: [decision], properties: { decision: { $ref: "#/components/schemas/State" }, note: { type: string, maxLength: 2000 } } }

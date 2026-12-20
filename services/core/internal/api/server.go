@@ -40,7 +40,7 @@ var errInvalid = errors.New("invalid input")
 // reaching this port without passing the gateway gives nothing.
 func New(db *tenantdb.DB, f Files, j Jobs, key ed25519.PublicKey) http.Handler {
 	r := chi.NewRouter()
-	r.Use(authz.Require(key))
+	r.Use(authz.Require(key, "/v1/me")) // the app asks who is signed in before it knows what to show
 	strict := NewStrictHandlerWithOptions(&server{db, f, j}, nil, StrictHTTPServerOptions{
 		RequestErrorHandlerFunc:  func(w http.ResponseWriter, _ *http.Request, _ error) { problem(w, 400, "the request is not valid") },
 		ResponseErrorHandlerFunc: fail,
@@ -90,8 +90,8 @@ func clean(s *string, limit int, required bool) (string, error) {
 func (s *server) GetMe(ctx context.Context, _ GetMeRequestObject) (GetMeResponseObject, error) {
 	var m Me
 	err := s.db.Write(ctx, who(ctx), func(tx pgx.Tx) error {
-		return tx.QueryRow(ctx, `SELECT u.id, u.email, u.is_admin, f.name FROM core.users u JOIN core.firms f ON f.id=u.firm_id WHERE u.id=core.me()`).
-			Scan(&m.Id, &m.Email, &m.IsAdmin, &m.Firm)
+		return tx.QueryRow(ctx, `SELECT u.id, u.email, u.is_admin, u.is_reviewer, f.name FROM core.users u JOIN core.firms f ON f.id=u.firm_id WHERE u.id=core.me()`).
+			Scan(&m.Id, &m.Email, &m.IsAdmin, &m.IsReviewer, &m.Firm)
 	})
 	return GetMe200JSONResponse(m), err
 }

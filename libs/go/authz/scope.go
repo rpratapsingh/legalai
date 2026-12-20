@@ -30,38 +30,64 @@ func (s AccessScope) FirmID() uuid.UUID { return s.firmID }
 func (s AccessScope) UserID() uuid.UUID { return s.userID }
 func (s AccessScope) Valid() bool       { return s.firmID != uuid.Nil && s.userID != uuid.Nil }
 
+// reviewer marks one of our own lawyers, who checks public law. It is a role of
+// its own: whoever has it can reach nothing that belongs to a firm.
+const reviewer = "reviewer"
+
 type claims struct {
 	Firm uuid.UUID `json:"firm"`
+	Role string    `json:"role,omitempty"`
 	jwt.RegisteredClaims
 }
 
 // Issue signs a scope. Only core holds the private key.
 func Issue(key ed25519.PrivateKey, firmID, userID uuid.UUID, now time.Time) (string, error) {
+	return issue(key, firmID, userID, "", now)
+}
+
+// IssueReviewer signs the identity of a reviewer, which Verify refuses.
+func IssueReviewer(key ed25519.PrivateKey, firmID, userID uuid.UUID, now time.Time) (string, error) {
+	return issue(key, firmID, userID, reviewer, now)
+}
+
+func issue(key ed25519.PrivateKey, firmID, userID uuid.UUID, role string, now time.Time) (string, error) {
 	if firmID == uuid.Nil || userID == uuid.Nil {
 		return "", errors.New("authz: firm and user are required")
 	}
-	return jwt.NewWithClaims(jwt.SigningMethodEdDSA, claims{firmID, jwt.RegisteredClaims{
+	return jwt.NewWithClaims(jwt.SigningMethodEdDSA, claims{firmID, role, jwt.RegisteredClaims{
 		Issuer: issuer, Audience: jwt.ClaimStrings{audience}, Subject: userID.String(),
 		IssuedAt: jwt.NewNumericDate(now), ExpiresAt: jwt.NewNumericDate(now.Add(lifetime)),
 	}}).SignedString(key)
 }
 
-// Verify is the only way to obtain an AccessScope.
+// ErrReviewer means the token is good and belongs to a reviewer.
+var ErrReviewer = errors.New("authz: a reviewer has no access to a firm's work")
+
+// Verify is the way to obtain an AccessScope for a firm's work. It refuses a
+// reviewer, so a service has to ask for one on purpose.
 func Verify(key ed25519.PublicKey, token string) (AccessScope, error) {
+	s, role, err := verify(key, token)
+	if err == nil && role != "" {
+		return AccessScope{}, ErrReviewer
+	}
+	return s, err
+}
+
+func verify(key ed25519.PublicKey, token string) (AccessScope, string, error) {
 	var c claims
 	_, err := jwt.ParseWithClaims(token, &c, func(*jwt.Token) (any, error) { return key, nil },
 		jwt.WithValidMethods([]string{"EdDSA"}), jwt.WithIssuer(issuer), jwt.WithAudience(audience),
 		jwt.WithExpirationRequired(), jwt.WithLeeway(2*time.Second))
 	if err != nil {
-		return AccessScope{}, err
+		return AccessScope{}, "", err
 	}
 	user, err := uuid.Parse(c.Subject)
 	if err != nil {
-		return AccessScope{}, err
+		return AccessScope{}, "", err
 	}
 	s := AccessScope{c.Firm, user, token}
 	if !s.Valid() {
-		return AccessScope{}, errors.New("authz: incomplete scope")
+		return AccessScope{}, "", errors.New("authz: incomplete scope")
 	}
-	return s, nil
+	return s, c.Role, nil
 }

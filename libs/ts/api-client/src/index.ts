@@ -1,6 +1,7 @@
 // Shared by the web app and the add-ins. Types come from contracts/openapi.
 import createClient from "openapi-fetch";
 import type { components as Agents, paths as AgentsPaths } from "./agents.gen";
+import type { components as Corpus, paths as CorpusPaths } from "./corpus.gen";
 import type { components as Core, paths as CorePaths } from "./core.gen";
 import type { components as Research, paths as ResearchPaths } from "./research.gen";
 
@@ -38,6 +39,11 @@ export type Finding = Agents["schemas"]["Finding"];
 export type Review = Agents["schemas"]["Review"];
 export type PassageView = Research["schemas"]["PassageView"];
 
+export type ReviewQueue = Corpus["schemas"]["Queue"];
+export type ReviewItem = Corpus["schemas"]["Item"];
+export type ReviewDetail = Corpus["schemas"]["ItemDetail"];
+export type ReviewState = Corpus["schemas"]["State"];
+
 export class ApiError extends Error {
   constructor(readonly status: number) {
     super(`request failed (${status})`);
@@ -49,6 +55,9 @@ export const core = createClient<CorePaths>({ baseUrl: `${origin}/api/core`, fet
 export const research = createClient<ResearchPaths>({ baseUrl: `${origin}/api/research`, fetch: (r) => globalThis.fetch(r) });
 
 export const agents = createClient<AgentsPaths>({ baseUrl: `${origin}/api/agents`, fetch: (r) => globalThis.fetch(r) });
+
+/** The law review, which only our own lawyers can open. */
+export const corpus = createClient<CorpusPaths>({ baseUrl: `${origin}/api/corpus`, fetch: (r) => globalThis.fetch(r) });
 
 /** Returns the data, or throws an ApiError carrying only the status. */
 export async function read<T>(call: Promise<{ data?: T; response: Response }>): Promise<T> {

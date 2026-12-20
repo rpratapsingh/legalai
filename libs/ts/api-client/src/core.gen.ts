@@ -137,6 +137,8 @@ export interface components {
         /** @enum {string} */
         Kind: "litigation" | "due_diligence" | "contract" | "advisory";
         Me: {
+            /** @description One of our own lawyers, who sees only the law review. */
+            isReviewer: boolean;
             /** Format: uuid */
             id: string;
             email: string;
