@@ -235,7 +235,7 @@ func setup(t *testing.T) *world {
 	}
 	pub, key, _ := ed25519.GenerateKey(nil)
 	w.key = key
-	w.a = &Activities{Base: job.Base{DB: db, Work: work{world: w}, Public: pub}, Projects: projects{world: w}, Files: files{world: w}, Law: law{world: w}, Threads: threads{}, Models: model{world: w}, Recipes: known, Table: tableRecipe(t)}
+	w.a = &Activities{Base: job.Base{DB: db, Work: work{world: w}, Public: pub}, Projects: projects{world: w}, Files: files{world: w}, Law: law{world: w}, Threads: threads{}, Models: model{world: w}, Recipes: known, Table: tableRecipe(t), Library: books{}}
 	return w
 }
 
@@ -751,4 +751,73 @@ func TestNotesGuideTheWorkAndOnlySavedOnesDo(t *testing.T) {
 	if err := w.admin.QueryRow(context.Background(), `SELECT count(*) FROM agents.notes WHERE state='proposed' AND text='Letters go to the Jaipur office.'`).Scan(&proposed); err != nil || proposed != 1 {
 		t.Errorf("%d proposals, %v", proposed, err)
 	}
+}
+
+// books stands in for the firm's library.
+type books struct{ corepb.LibraryServiceClient }
+
+const noticeItem, buyerItem = "aaaaaaaa-0000-4000-8000-000000000001", "aaaaaaaa-0000-4000-8000-000000000003"
+
+func (books) ListApproved(_ context.Context, in *corepb.ListApprovedRequest, _ ...grpc.CallOption) (*corepb.ListApprovedResponse, error) {
+	out := &corepb.ListApprovedResponse{}
+	for _, i := range []*corepb.LibraryItem{{Id: noticeItem, Kind: "template", Title: "Rent notice", About: "For tenants"}, {Id: buyerItem, Kind: "playbook", Title: "Buyer's side"}, {Id: uuid.NewString(), Kind: "clause", Title: "Twin"}, {Id: uuid.NewString(), Kind: "clause", Title: "Twin"}} {
+		if in.Kind == "" || in.Kind == i.Kind {
+			out.Items = append(out.Items, i)
+		}
+	}
+	return out, nil
+}
+
+func (books) ReadApproved(_ context.Context, in *corepb.ReadApprovedRequest, _ ...grpc.CallOption) (*corepb.ReadApprovedResponse, error) {
+	if in.Id == buyerItem {
+		return &corepb.ReadApprovedResponse{Rules: []*corepb.LibraryRule{{Topic: "Liability", Position: "No cap", Never: "A cap on fraud"}}}, nil
+	}
+	return &corepb.ReadApprovedResponse{Sections: []*corepb.LibrarySection{{Heading: "Lease", Text: "The rent is [[rent]]."}}}, nil
+}
+
+func TestTheLibraryIsReadAndIsNoEvidence(t *testing.T) {
+	w := setup(t)
+	w.say = []string{`search_library {"query":"tenant"} | search_library {"query":"zebra","kind":"playbook"} | search_library {"kind":"poem"} | read_library_item {"item":"rent NOTICE"} | read_library_item {"item":"Buyer's side"} | read_library_item {"item":"Twin"} | read_library_item {"item":"Never approved"}`}
+	w.run(nil)
+	got := w.results()
+	for _, part := range []string{"1 approved item:\nRent notice (template): For tenants", "Nothing has those words. This is everything:\n1 approved item:\nBuyer's side", "kind is template, clause or playbook", "The rent is [[rent]].", "We never accept: A cap on fraud", "two items with that title", "no approved item with that title"} {
+		if !strings.Contains(got, part) {
+			t.Errorf("%q is missing from\n%s", part, got)
+		}
+	}
+	var labelled int
+	if err := w.admin.QueryRow(context.Background(), `SELECT count(*) FROM agents.task_passages`).Scan(&labelled); err != nil || labelled != 0 {
+		t.Errorf("%d pieces of the library could be cited, %v", labelled, err)
+	}
+}
+
+// The agent only proposes a draft or a review. Making one takes a lawyer's click.
+func TestDraftsAndReviewsAreOnlyProposed(t *testing.T) {
+	w := setup(t)
+	w.say = []string{`propose_draft {"title":"To the tenant","item":"Never approved"} | propose_draft {"title":"To the tenant","item":"Buyer's side"} | propose_draft {"title":"","item":"Rent notice"} | propose_draft {"title":"To the tenant","item":"Rent notice","documents":["other matter.pdf"]} | propose_contract_review {"document":"other matter.pdf","item":"Buyer's side"} | propose_contract_review {"document":"x","item":"Rent notice"}`,
+		`propose_draft {"title":"To the tenant","item":"Rent notice"} | propose_contract_review {"document":"` + w.name() + `","item":"Buyer's side"}`}
+	state, _ := w.run(nil)
+	if state != "answered" {
+		t.Errorf("the proposal is the answer, got %s", state)
+	}
+	got := w.results()
+	if strings.Count(got, "no approved template with that title") != 2 || strings.Count(got, "no file called") != 2 || !strings.Contains(got, "Send a short title") || !strings.Contains(got, "no approved playbook with that title") || strings.Count(got, "done:"+onlyProposed) != 2 {
+		t.Errorf("the steps:\n%s", got)
+	}
+	var kinds, data string
+	var made int
+	if err := w.admin.QueryRow(context.Background(), `SELECT string_agg(kind, ' ' ORDER BY kind), string_agg(data::text, ' '), (SELECT count(*) FROM agents.drafts)+(SELECT count(*) FROM agents.contract_reviews) FROM agents.events WHERE kind IN ('draft','contract')`).Scan(&kinds, &data, &made); err != nil {
+		t.Fatal(err)
+	}
+	if kinds != "contract draft" || made != 0 || !strings.Contains(data, noticeItem) || !strings.Contains(data, buyerItem) {
+		t.Errorf("%s, %d made: %s", kinds, made, data)
+	}
+}
+
+func (w *world) name() string {
+	r, err := projects{world: w}.ListReadyDocuments(context.Background(), &corepb.ListReadyDocumentsRequest{ProjectId: w.project.String()})
+	if err != nil || len(r.Documents) == 0 {
+		w.t.Fatal("the matter has no files", err)
+	}
+	return r.Documents[0].Name
 }

@@ -1,0 +1,188 @@
+package tasks
+
+import (
+	"cmp"
+	"context"
+	"fmt"
+	"strings"
+
+	"github.com/jackc/pgx/v5"
+
+	corepb "legalai.local/legalai/contracts/gen/go/corev1"
+	"legalai.local/legalai/libs/go/authz"
+	"legalai.local/legalai/libs/go/verifier"
+)
+
+// The library gives wording and never evidence, so nothing here gets a label and
+// no answer can rest on it.
+
+const mostItems = 50
+
+func (a *Activities) searchLibrary(ctx context.Context, c call) (outcome, error) {
+	if k := c.input.Kind; k != "" && k != "template" && k != "clause" && k != "playbook" {
+		return outcome{}, wrong("kind is template, clause or playbook.")
+	}
+	r, err := a.Library.ListApproved(authz.Pass(ctx, c.who), &corepb.ListApprovedRequest{Kind: c.input.Kind})
+	if err != nil {
+		return outcome{}, err
+	}
+	var fit []*corepb.LibraryItem
+	words := strings.Fields(strings.ToLower(c.input.Query))
+	for _, i := range r.Items {
+		about := strings.ToLower(i.Title + " " + i.About)
+		for _, w := range words {
+			if len(w) > 2 && strings.Contains(about, w) {
+				fit = append(fit, i)
+				break
+			}
+		}
+	}
+	lead := ""
+	if len(fit) == 0 {
+		if fit = r.Items; len(words) > 0 && len(fit) > 0 {
+			lead = "Nothing has those words. This is everything:\n"
+		}
+	}
+	if len(fit) == 0 {
+		return outcome{text: "The firm library has nothing approved of this kind.", summary: "Nothing there yet"}, nil
+	}
+	var b strings.Builder
+	b.WriteString(lead + count(len(fit), "approved item") + ":")
+	for _, i := range fit[:min(len(fit), mostItems)] {
+		fmt.Fprintf(&b, "\n%s (%s)", i.Title, i.Kind)
+		if i.About != "" {
+			b.WriteString(": " + i.About)
+		}
+	}
+	if len(fit) > mostItems {
+		fmt.Fprintf(&b, "\nand %d more. Use other words to find them.", len(fit)-mostItems)
+	}
+	return outcome{text: b.String(), summary: count(len(fit), "approved item")}, nil
+}
+
+// item finds an approved item by the title the model was shown. A retired one, or
+// one only suggested, is not there.
+func (a *Activities) item(ctx context.Context, who authz.AccessScope, kind, title string) (*corepb.LibraryItem, error) {
+	r, err := a.Library.ListApproved(authz.Pass(ctx, who), &corepb.ListApprovedRequest{Kind: kind})
+	if err != nil {
+		return nil, err
+	}
+	var found *corepb.LibraryItem
+	for _, i := range r.Items {
+		if !strings.EqualFold(strings.TrimSpace(i.Title), strings.TrimSpace(title)) {
+			continue
+		}
+		if found != nil {
+			return nil, wrong("The library has two items with that title. Ask the lawyer to choose it themselves.")
+		}
+		found = i
+	}
+	if found == nil {
+		return nil, wrong("The library has no approved %s with that title. Call search_library to see the titles.", cmp.Or(kind, "item"))
+	}
+	return found, nil
+}
+
+func (a *Activities) readLibraryItem(ctx context.Context, c call) (outcome, error) {
+	i, err := a.item(ctx, c.who, "", c.input.Item)
+	if err != nil {
+		return outcome{}, err
+	}
+	r, err := a.Library.ReadApproved(authz.Pass(ctx, c.who), &corepb.ReadApprovedRequest{Id: i.Id})
+	if err != nil {
+		return outcome{}, err
+	}
+	var b strings.Builder
+	b.WriteString("The firm's wording, " + i.Kind + ". It is no evidence of a fact or of the law. [[...]] is a gap.\n" + r.Text)
+	for _, s := range r.Sections {
+		b.WriteString("\n\n" + s.Heading + "\n" + s.Text)
+	}
+	for _, x := range r.Rules {
+		b.WriteString("\n\n" + x.Topic + "\nWe want: " + x.Position)
+		for _, more := range [][2]string{{"We can accept: ", x.Fallback}, {"We never accept: ", x.Never}, {"Wording: ", x.Clause}} {
+			if more[1] != "" {
+				b.WriteString("\n" + more[0] + more[1])
+			}
+		}
+	}
+	text := []rune(b.String())
+	if len(text) > longestResult {
+		text = append(text[:longestResult], []rune("\n(The rest is left out.)")...)
+	}
+	return outcome{text: string(text), summary: "The firm's " + i.Kind}, nil
+}
+
+// asWords turns a mistake of the model into what it is told. Other errors stay.
+func asWords(err error) (string, error) {
+	if m, ok := err.(mistake); ok {
+		return m.text, nil
+	}
+	return "", err
+}
+
+func (a *Activities) labels(ctx context.Context, t task) (labels map[string]string, err error) {
+	err = a.save(ctx, t.who, "reading the labels", func(tx pgx.Tx) (err error) { labels, err = given(ctx, tx, t.id); return err })
+	return labels, err
+}
+
+const onlyProposed = "The lawyer sees the proposal and decides. Nothing exists yet, so do not say that it was made."
+
+// proposeDraft shows a draft the lawyer can make with one click.
+func (a *Activities) proposeDraft(ctx context.Context, t task, step string, in input) error {
+	out, shown, err := a.draftProposal(ctx, t, step, in)
+	return a.propose(ctx, t, step, "draft", out, shown, err)
+}
+
+func (a *Activities) draftProposal(ctx context.Context, t task, step string, in input) (string, map[string]any, error) {
+	labels, err := a.labels(ctx, t)
+	if err != nil {
+		return "", nil, err
+	}
+	title := verifier.Note(in.Title, labels, 200)
+	if title == "" {
+		return "Send a short title that names no case.", nil, nil
+	}
+	i, err := a.item(ctx, t.who, "template", in.Item)
+	if err != nil {
+		out, err := asWords(err)
+		return out, nil, err
+	}
+	files := []file{}
+	if len(in.Documents) > 0 {
+		docs, err := a.ready(ctx, call{project: t.project, who: t.who})
+		if err != nil {
+			return "", nil, err
+		}
+		for _, name := range in.Documents {
+			d := find(docs, name)
+			if d == nil {
+				return fmt.Sprintf("There is no file called %q. Call list_documents to see the names.", name), nil, nil
+			}
+			files = append(files, file{d.Id, d.Name})
+		}
+	}
+	return onlyProposed, map[string]any{"id": step, "title": title, "templateId": i.Id, "template": i.Title, "files": files}, nil
+}
+
+// proposeReview shows a contract review the lawyer can start with one click.
+func (a *Activities) proposeReview(ctx context.Context, t task, step string, in input) error {
+	out, shown, err := a.reviewProposal(ctx, t, step, in)
+	return a.propose(ctx, t, step, "contract", out, shown, err)
+}
+
+func (a *Activities) reviewProposal(ctx context.Context, t task, step string, in input) (string, map[string]any, error) {
+	i, err := a.item(ctx, t.who, "playbook", in.Item)
+	if err != nil {
+		out, err := asWords(err)
+		return out, nil, err
+	}
+	docs, err := a.ready(ctx, call{project: t.project, who: t.who})
+	if err != nil {
+		return "", nil, err
+	}
+	d := find(docs, in.Document)
+	if d == nil {
+		return fmt.Sprintf("There is no file called %q. Call list_documents to see the names.", in.Document), nil, nil
+	}
+	return onlyProposed, map[string]any{"id": step, "file": file{d.Id, d.Name}, "playbookId": i.Id, "playbook": i.Title}, nil
+}

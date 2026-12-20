@@ -28,6 +28,12 @@ type file struct {
 // and nothing is saved but the proposal itself.
 func (a *Activities) proposeTable(ctx context.Context, t task, step string, in input) error {
 	out, shown, err := a.proposal(ctx, t, step, in)
+	return a.propose(ctx, t, step, "table", out, shown, err)
+}
+
+// propose puts a card in the thread. Without something to show, the model is told
+// what it can put right.
+func (a *Activities) propose(ctx context.Context, t task, step, kind, out string, shown map[string]any, err error) error {
 	if err != nil {
 		return err
 	}
@@ -35,7 +41,7 @@ func (a *Activities) proposeTable(ctx context.Context, t task, step string, in i
 		return a.finishStep(ctx, t, step, "failed", outcome{text: out}, nil)
 	}
 	return a.save(ctx, t.who, "saving the proposal", func(tx pgx.Tx) error {
-		if err := t.show(ctx, tx, "table:"+step, "table", map[string]any{"table": shown}); err != nil {
+		if err := t.show(ctx, tx, kind+":"+step, kind, map[string]any{kind: shown}); err != nil {
 			return err
 		}
 		_, err := tx.Exec(ctx, `UPDATE agents.steps SET status='done', result=$2 WHERE id=$1`, step, out)

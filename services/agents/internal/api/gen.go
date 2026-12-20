@@ -751,6 +751,8 @@ func (e RunStatus) Valid() bool {
 
 // Defines values for TaskEventKind.
 const (
+	TaskEventKindContract  TaskEventKind = "contract"
+	TaskEventKindDraft     TaskEventKind = "draft"
 	TaskEventKindMessage   TaskEventKind = "message"
 	TaskEventKindNote      TaskEventKind = "note"
 	TaskEventKindParagraph TaskEventKind = "paragraph"
@@ -765,6 +767,10 @@ const (
 // Valid indicates whether the value is a known member of the TaskEventKind enum.
 func (e TaskEventKind) Valid() bool {
 	switch e {
+	case TaskEventKindContract:
+		return true
+	case TaskEventKindDraft:
+		return true
 	case TaskEventKindMessage:
 		return true
 	case TaskEventKindNote:
@@ -1480,6 +1486,16 @@ type PlanStep struct {
 // PlanStepState defines model for PlanStep.State.
 type PlanStepState string
 
+// ProposedDraft A draft the agent suggests. It exists once someone creates it with this id.
+type ProposedDraft struct {
+	// Files Empty means every file.
+	Files      []ProposedFile     `json:"files"`
+	Id         openapi_types.UUID `json:"id"`
+	Template   string             `json:"template"`
+	TemplateId openapi_types.UUID `json:"templateId"`
+	Title      string             `json:"title"`
+}
+
 // ProposedEdit defines model for ProposedEdit.
 type ProposedEdit struct {
 	Decision ProposedEditDecision `json:"decision"`
@@ -1499,6 +1515,20 @@ type ProposedEdit struct {
 
 // ProposedEditDecision defines model for ProposedEdit.Decision.
 type ProposedEditDecision string
+
+// ProposedFile defines model for ProposedFile.
+type ProposedFile struct {
+	Id   openapi_types.UUID `json:"id"`
+	Name string             `json:"name"`
+}
+
+// ProposedReview A contract review the agent suggests. It exists once someone starts it with this id.
+type ProposedReview struct {
+	File       ProposedFile       `json:"file"`
+	Id         openapi_types.UUID `json:"id"`
+	Playbook   string             `json:"playbook"`
+	PlaybookId openapi_types.UUID `json:"playbookId"`
+}
 
 // ProposedTable A table the agent suggests. It exists once someone creates it with this id.
 type ProposedTable struct {
@@ -1690,13 +1720,18 @@ type Task struct {
 // TaskEvent One thing the lawyer sees. Only the part named by kind is set. A step comes twice, when it starts and
 // when it ends, with the same id. A note is the agent's own words and was not checked against a source.
 type TaskEvent struct {
-	Kind     TaskEventKind `json:"kind"`
-	Number   int           `json:"number"`
-	Part     *TaskPart     `json:"part,omitempty"`
-	Plan     *[]PlanStep   `json:"plan,omitempty"`
-	Question *TaskQuestion `json:"question,omitempty"`
-	Sources  *[]TaskSource `json:"sources,omitempty"`
-	Step     *TaskStep     `json:"step,omitempty"`
+	// Contract A contract review the agent suggests. It exists once someone starts it with this id.
+	Contract *ProposedReview `json:"contract,omitempty"`
+
+	// Draft A draft the agent suggests. It exists once someone creates it with this id.
+	Draft    *ProposedDraft `json:"draft,omitempty"`
+	Kind     TaskEventKind  `json:"kind"`
+	Number   int            `json:"number"`
+	Part     *TaskPart      `json:"part,omitempty"`
+	Plan     *[]PlanStep    `json:"plan,omitempty"`
+	Question *TaskQuestion  `json:"question,omitempty"`
+	Sources  *[]TaskSource  `json:"sources,omitempty"`
+	Step     *TaskStep      `json:"step,omitempty"`
 
 	// Table A table the agent suggests. It exists once someone creates it with this id.
 	Table *ProposedTable `json:"table,omitempty"`

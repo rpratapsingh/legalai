@@ -321,8 +321,10 @@ components:
       required: [number, kind]
       properties:
         number: { type: integer }
-        kind: { type: string, enum: [step, note, plan, message, question, reply, paragraph, part, table] }
+        kind: { type: string, enum: [step, note, plan, message, question, reply, paragraph, part, table, draft, contract] }
         table: { $ref: "#/components/schemas/ProposedTable" }
+        draft: { $ref: "#/components/schemas/ProposedDraft" }
+        contract: { $ref: "#/components/schemas/ProposedReview" }
         part: { $ref: "#/components/schemas/TaskPart" }
         step: { $ref: "#/components/schemas/TaskStep" }
         text: { type: string, description: "For a note, message, reply or paragraph." }
@@ -423,6 +425,9 @@ components:
     ContractReview: { type: object, required: [id, projectId, documentId, document, pages, unread, playbook, createdAt, working, open, rules], properties: { id: { type: string, format: uuid }, projectId: { type: string, format: uuid }, documentId: { type: string, format: uuid }, document: { type: string }, pages: { type: integer }, unread: { type: string, description: Pages nobody could read. }, playbook: { type: string }, createdAt: { type: string, format: date-time }, working: { type: boolean }, open: { type: integer }, rules: { type: array, items: { $ref: "#/components/schemas/ContractRule" } } } }
     RuleSettled: { type: object, required: [settled], properties: { settled: { type: boolean } } }
     EditDecision: { type: object, required: [action], properties: { action: { type: string, enum: [accepted, changed, rejected, reopened] }, text: { type: string, maxLength: 5000, description: Needed for changed. } } }
+    ProposedDraft: { type: object, description: "A draft the agent suggests. It exists once someone creates it with this id.", required: [id, title, templateId, template, files], properties: { id: { type: string, format: uuid }, title: { type: string }, templateId: { type: string, format: uuid }, template: { type: string }, files: { type: array, description: Empty means every file., items: { $ref: "#/components/schemas/ProposedFile" } } } }
+    ProposedReview: { type: object, description: "A contract review the agent suggests. It exists once someone starts it with this id.", required: [id, file, playbookId, playbook], properties: { id: { type: string, format: uuid }, file: { $ref: "#/components/schemas/ProposedFile" }, playbookId: { type: string, format: uuid }, playbook: { type: string } } }
+    ProposedFile: { type: object, required: [id, name], properties: { id: { type: string, format: uuid }, name: { type: string } } }
     IssueReview: { type: string, enum: [open, accepted, dismissed] }
     IssueSource: { type: object, required: [passageId, title, page, quote], properties: { passageId: { type: string }, title: { type: string, description: The file. }, page: { type: integer }, quote: { type: string } } }
     Issue: { type: object, required: [id, kind, serious, title, sources, foundBy, review], properties: { id: { type: string, format: uuid }, kind: { type: string, enum: [risk, missing_paper, contradiction] }, serious: { type: string, enum: [high, medium, low] }, title: { type: string }, sources: { type: array, description: A contradiction has two or more., items: { $ref: "#/components/schemas/IssueSource" } }, foundBy: { type: string, enum: [run, agent] }, review: { $ref: "#/components/schemas/IssueReview" } } }
