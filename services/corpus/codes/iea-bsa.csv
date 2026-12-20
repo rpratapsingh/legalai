@@ -1,0 +1,190 @@
+old,new,kind,topic,note
+1,1,changed,"Name, reach and start","The words on territory are gone, and courts-martial under the service laws are no longer left out."
+2,,dropped,Repeal of older laws,Already repealed in 1938.
+3,2,merged,Definitions,"Document and evidence now expressly include electronic and digital records, and statements given electronically. The definition of India is gone."
+4,2,merged,"May presume, shall presume and conclusive proof",
+5,3,same,Evidence of facts in issue and relevant facts,
+6,4,changed,Facts forming part of the same transaction,Also covers facts connected with a relevant fact.
+7,5,same,"Occasion, cause or effect of facts",
+8,6,same,"Motive, preparation and conduct",
+9,7,same,Facts needed to explain or introduce,
+10,8,same,Things said or done by a conspirator,
+11,9,same,When other facts become relevant,
+12,10,same,Facts that help fix damages,
+13,11,same,Facts about a right or custom,
+14,12,same,State of mind or body,
+15,13,same,Accident or intention,
+16,14,same,Course of business,
+17,15,same,What an admission is,
+18,16,same,Admission by a party or agent,
+19,17,same,Admission by a person whose position must be proved,
+20,18,same,Admission by a person a party refers to,
+21,19,same,Proving an admission,
+22,20,merged,Oral admission about a document,
+22A,20,merged,Oral admission about an electronic record,"The separate section is gone. A document now includes an electronic record, so the rule for documents applies."
+23,21,same,Admissions in civil cases,
+24,22,merged,"Confession caused by inducement, threat or promise",Coercion is added.
+25,23,merged,Confession to a police officer,
+26,23,merged,Confession in police custody,The explanation about village headmen is gone.
+27,23,merged,Information leading to a discovery,Now a proviso to section 23 instead of a section of its own.
+28,22,merged,Confession after the inducement is removed,Now a proviso to section 22. Coercion is added.
+29,22,merged,Confession made under a promise of secrecy,Now a proviso to section 22.
+30,24,changed,Confession affecting others tried jointly,A trial held without an accused who has absconded now counts as a joint trial.
+31,25,same,Admissions are not conclusive proof,
+32,26,same,Statement by a person who is dead or cannot be found,
+33,27,same,Evidence given in an earlier proceeding,
+34,28,same,Entries in books of account,
+35,29,same,Entry in a public record,
+36,30,same,"Maps, charts and plans",
+37,31,changed,Public facts stated in Acts or notifications,References to British laws and gazettes are gone; electronic and digital gazettes are added.
+38,32,changed,Law stated in law books,Electronic and digital forms are added.
+39,33,same,How much of a statement to prove,
+40,34,same,Earlier judgment barring a second case,
+41,35,changed,Judgments in probate and similar cases,Tribunals are added.
+42,36,same,Other judgments of a public nature,
+43,37,same,Judgments not covered above,
+44,38,same,Fraud or lack of competence in a judgment,
+45,39(1),merged,Opinion of an expert,Covers an expert in any other field.
+45A,39(2),merged,Opinion of an Examiner of Electronic Evidence,
+46,40,same,Facts bearing on an expert's opinion,
+47,41(1),merged,Opinion on handwriting,
+47A,41(2),merged,Opinion on an electronic signature,
+48,42,same,Opinion on a right or custom,
+49,43,same,Opinion on usages and beliefs,
+50,44,same,Opinion on a relationship,
+51,45,same,Grounds of an opinion,
+52,46,same,Character in civil cases,
+53,47,same,Good character in criminal cases,
+53A,48,same,Character or past sexual experience of a victim,
+54,49,same,Bad character in criminal cases,
+55,50,same,Character and damages,
+56,51,same,Facts the court takes notice of,
+57,52,changed,List of such facts,"The list is rewritten. Laws with effect outside India, and India's treaties and decisions at international bodies, are added. References to Britain are gone."
+58,53,same,Admitted facts,
+59,54,changed,Proof by oral evidence,"Electronic records are no longer named, since a document now includes them."
+60,55,same,Oral evidence must be direct,
+61,56,same,Proving the contents of a document,
+62,57,changed,Primary evidence,"New explanations cover electronic and digital records, including copies stored at the same time and files from proper custody."
+63,58,changed,Secondary evidence,"Oral admissions, written admissions, and evidence of a skilled person who examined bulky documents are added."
+64,59,same,Documents proved by primary evidence,
+65,60,same,When secondary evidence is allowed,
+65A,62,same,Special rule for electronic records,
+65B,63,changed,Admitting electronic records,"Covers communication devices and semiconductor memory. The certificate must follow the form in the Schedule, with a part for an expert, each time a record is submitted."
+66,64,same,Notice to produce,
+67,65,same,Proving a signature or handwriting,
+67A,66,same,Proving an electronic signature,
+68,67,same,Proving a document that must be attested,
+69,68,changed,No attesting witness found,The words about documents made in the United Kingdom are gone.
+70,69,same,Party admits making the document,
+71,70,same,Attesting witness denies it,
+72,71,same,Document that need not be attested,
+73,72,same,"Comparing signatures, writing or seals",
+73A,73,changed,Checking a digital signature,The explanation of who the Controller is has been left out.
+74,74(1),merged,Public documents,Union territories are added; references to the Commonwealth are gone.
+75,74(2),merged,Private documents,
+76,75,same,Certified copies of public documents,
+77,76,same,Proof by certified copies,
+78,77,changed,Proof of other official documents,References to the Crown and the Privy Council are replaced by Indian offices. Union territories and local bodies are added.
+79,78,changed,Presumption about certified copies,The words about officers in Jammu and Kashmir are gone.
+80,79,same,Presumption about a record of evidence,
+81,80,changed,Presumption about gazettes and newspapers,British gazettes and private Acts are gone. Proper custody is now explained here.
+81A,81,changed,Presumption about electronic gazettes,Digital records are added. Proper custody is now explained here.
+82,,dropped,Presumption about documents admissible in England,
+83,82,same,Presumption about Government maps,
+84,83,same,Presumption about law books and reports,
+85,84,same,Presumption about powers of attorney,
+85A,85,changed,Presumption about electronic agreements,Digital records are added.
+85B,86,same,Presumption about electronic records and signatures,
+85C,87,same,Presumption about Electronic Signature Certificates,
+86,88,changed,Presumption about foreign judicial records,References to the Crown's dominions are gone.
+87,89,same,"Presumption about books, maps and charts",
+88,90,merged,Presumption about telegraph messages,Telegraph messages are gone. The section now covers electronic messages only.
+88A,90,merged,Presumption about electronic messages,
+89,91,same,Presumption about documents not produced,
+90,92,same,Presumption about documents thirty years old,
+90A,93,same,Presumption about electronic records five years old,
+91,94,same,Terms of a written contract or grant,
+92,95,same,Oral agreement against a written one,
+93,96,same,Explaining an unclear document,
+94,97,same,Document that fits the facts,
+95,98,same,Document that makes no sense on the facts,
+96,99,same,Words that fit only one of several people,
+97,100,same,Words that fit neither set of facts fully,
+98,101,same,Illegible or technical words,
+99,102,same,Who may prove a different agreement,
+100,103,changed,Wills under succession law,"Now refers to the Indian Succession Act, 1925."
+101,104,same,Burden of proof,
+102,105,same,Who carries the burden,
+103,106,changed,Burden for a particular fact,An illustration is removed.
+104,107,same,Burden for a fact that allows other evidence,
+105,108,same,Burden of proving an exception,
+106,109,same,Facts known specially to one person,
+107,110,same,Person known to be alive within thirty years,
+108,111,same,Person not heard of for seven years,
+109,112,same,"Partners, landlord and tenant, principal and agent",
+110,113,same,Ownership,
+111,114,same,Good faith where one party is trusted,
+111A,115,same,Presumption for certain offences in disturbed areas,
+112,116,same,Birth during marriage,
+113,,dropped,Giving up of territory,
+113A,117,same,Abetting suicide of a married woman,
+113B,118,same,Dowry death,
+114,119,same,Facts the court may presume,
+114A,120,same,No consent in certain rape cases,
+115,121,same,Estoppel,
+116,122,changed,Estoppel of a tenant,It also applies at any time after the tenancy ends.
+117,123,same,Estoppel of an acceptor or bailee,
+118,124,same,Who may testify,
+119,125,same,Witness who cannot speak,
+120,126,same,Husbands and wives as witnesses,
+121,127,same,Judges and Magistrates as witnesses,
+122,128,same,Communications during marriage,
+123,129,same,Affairs of State,
+124,130,same,Official communications,
+125,131,same,Information about an offence,
+126,132(1),split,Communications with an advocate,The old terms for lawyers are replaced by advocate.
+126,132(2),split,Communications with an advocate,The old terms for lawyers are replaced by advocate.
+127,132(3),merged,Interpreters and staff of an advocate,
+128,133,same,Privilege not given up by giving evidence,
+129,134,changed,Confidential talks with a legal adviser,The word professional is left out before legal adviser.
+130,135,same,Title deeds of a witness,
+131,136,same,Documents another person could refuse to produce,
+132,137,same,Witness must answer even if it incriminates,
+133,138,changed,Accomplice,The wording is turned round: a conviction is not illegal if it rests on the corroborated evidence of an accomplice. The old text said it was not illegal merely because the evidence was uncorroborated. Treat this as a possible change in substance.
+134,139,same,Number of witnesses,
+135,140,same,Order of witnesses,
+136,141,same,Judge decides if evidence is admissible,
+137,142,same,"Examination, cross-examination and re-examination",
+138,143,same,Order of examinations,
+139,144,same,Person called only to produce a document,
+140,145,same,Witnesses to character,
+141,146(1),merged,What a leading question is,
+142,146(2),split,When leading questions may not be asked,
+142,146(3),split,When leading questions may not be asked,
+143,146(4),merged,When leading questions may be asked,
+144,147,same,Matters in writing,
+145,148,same,Earlier written statements,
+146,149,same,Questions allowed in cross-examination,
+147,150,same,When a witness must answer,
+148,151,same,Court decides if a question must be answered,
+149,152,same,No question without good grounds,
+150,153,same,Question asked without good grounds,
+151,154,same,Indecent and scandalous questions,
+152,155,same,Questions meant to insult,
+153,156,same,Evidence against answers on truthfulness,
+154,157,same,Questions to one's own witness,
+155,158,same,Attacking a witness's credit,
+156,159,same,Supporting evidence of a relevant fact,
+157,160,same,Earlier statements that support a witness,
+158,161,same,Matters that may be proved about a statement,
+159,162,same,Refreshing memory,
+160,163,same,Facts stated in such a document,
+161,164,same,Right of the other side to see it,
+162,165,changed,Producing documents,No court may ask for communications between Ministers and the President.
+163,166,same,Document called for and produced,
+164,167,same,Document refused after notice,
+165,168,changed,Judge's power to ask questions,"The words relevant or irrelevant, about the facts a Judge may ask about, are left out."
+166,,dropped,Questions by a jury or assessors,
+167,169,same,No new trial for wrongly admitted evidence,
+,61,new,Electronic records cannot be refused for being electronic,
+,170,new,Repeal of the Evidence Act and savings,

@@ -2,6 +2,7 @@ package library
 
 import (
 	"context"
+	"errors"
 	"log/slog"
 	"strings"
 	"time"
@@ -91,6 +92,35 @@ func (s *Server) GetTreatment(ctx context.Context, in *cpb.GetTreatmentRequest) 
 				PassageId: l.Passage.String(), Paragraph: int32(l.Paragraph), Page: int32(l.Page), Sentence: l.Sentence})
 		}
 		out.ByPassage[id.String()] = x
+	}
+	return out, nil
+}
+
+func (s *Server) GetCounterparts(ctx context.Context, in *cpb.GetCounterpartsRequest) (*cpb.GetCounterpartsResponse, error) {
+	if utf8.RuneCountInString(in.Text) > 500 {
+		return nil, status.Error(codes.InvalidArgument, "name the sections in up to 500 characters")
+	}
+	change, found, err := s.Library.Counterparts(ctx, in.Code, in.Text)
+	switch {
+	case errors.Is(err, ErrNoCode):
+		return nil, status.Error(codes.NotFound, "the mapping for that code is not loaded")
+	case errors.Is(err, ErrNoSection):
+		return nil, status.Error(codes.InvalidArgument, "name at least one section")
+	case err != nil:
+		return nil, hide(ctx, "counterparts", err)
+	}
+	info := func(c CodeInfo) *cpb.Code {
+		return &cpb.Code{Code: c.Code, Title: c.Title, Act: c.Act, Source: c.Source, Edition: c.Edition}
+	}
+	out := &cpb.GetCounterpartsResponse{Rule: change.Rule, RuleSource: change.RuleSource, RuleConfirmed: change.RuleConfirmed,
+		Changeover: change.Changeover.Format(time.DateOnly), OldCode: info(change.Old), NewCode: info(change.New)}
+	for _, f := range found {
+		x := &cpb.SectionCounterparts{Section: f.Section, Known: f.Known, Incomplete: f.Incomplete}
+		for _, c := range f.Found {
+			x.Counterparts = append(x.Counterparts, &cpb.Counterpart{Id: c.ID.String(), Kind: c.Kind, Confirmed: c.Confirmed, OldSection: c.Old, NewSection: c.New,
+				Topic: c.Topic, Note: c.Note, OldPage: int32(c.OldPage), NewPage: int32(c.NewPage)})
+		}
+		out.Sections = append(out.Sections, x)
 	}
 	return out, nil
 }

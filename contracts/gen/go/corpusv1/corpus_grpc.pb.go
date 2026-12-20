@@ -19,10 +19,11 @@ import (
 const _ = grpc.SupportPackageIsVersion9
 
 const (
-	CorpusService_SearchLaw_FullMethodName    = "/legalai.corpus.v1.CorpusService/SearchLaw"
-	CorpusService_GetPassages_FullMethodName  = "/legalai.corpus.v1.CorpusService/GetPassages"
-	CorpusService_GetContext_FullMethodName   = "/legalai.corpus.v1.CorpusService/GetContext"
-	CorpusService_GetTreatment_FullMethodName = "/legalai.corpus.v1.CorpusService/GetTreatment"
+	CorpusService_SearchLaw_FullMethodName       = "/legalai.corpus.v1.CorpusService/SearchLaw"
+	CorpusService_GetPassages_FullMethodName     = "/legalai.corpus.v1.CorpusService/GetPassages"
+	CorpusService_GetContext_FullMethodName      = "/legalai.corpus.v1.CorpusService/GetContext"
+	CorpusService_GetTreatment_FullMethodName    = "/legalai.corpus.v1.CorpusService/GetTreatment"
+	CorpusService_GetCounterparts_FullMethodName = "/legalai.corpus.v1.CorpusService/GetCounterparts"
 )
 
 // CorpusServiceClient is the client API for CorpusService service.
@@ -38,6 +39,8 @@ type CorpusServiceClient interface {
 	GetContext(ctx context.Context, in *GetContextRequest, opts ...grpc.CallOption) (*GetContextResponse, error)
 	// What later judgments did to the judgments these passages belong to.
 	GetTreatment(ctx context.Context, in *GetTreatmentRequest, opts ...grpc.CallOption) (*GetTreatmentResponse, error)
+	// What replaced a section of an old criminal code, or what a section of a new one replaced.
+	GetCounterparts(ctx context.Context, in *GetCounterpartsRequest, opts ...grpc.CallOption) (*GetCounterpartsResponse, error)
 }
 
 type corpusServiceClient struct {
@@ -88,6 +91,16 @@ func (c *corpusServiceClient) GetTreatment(ctx context.Context, in *GetTreatment
 	return out, nil
 }
 
+func (c *corpusServiceClient) GetCounterparts(ctx context.Context, in *GetCounterpartsRequest, opts ...grpc.CallOption) (*GetCounterpartsResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(GetCounterpartsResponse)
+	err := c.cc.Invoke(ctx, CorpusService_GetCounterparts_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
 // CorpusServiceServer is the server API for CorpusService service.
 // All implementations must embed UnimplementedCorpusServiceServer
 // for forward compatibility.
@@ -101,6 +114,8 @@ type CorpusServiceServer interface {
 	GetContext(context.Context, *GetContextRequest) (*GetContextResponse, error)
 	// What later judgments did to the judgments these passages belong to.
 	GetTreatment(context.Context, *GetTreatmentRequest) (*GetTreatmentResponse, error)
+	// What replaced a section of an old criminal code, or what a section of a new one replaced.
+	GetCounterparts(context.Context, *GetCounterpartsRequest) (*GetCounterpartsResponse, error)
 	mustEmbedUnimplementedCorpusServiceServer()
 }
 
@@ -122,6 +137,9 @@ func (UnimplementedCorpusServiceServer) GetContext(context.Context, *GetContextR
 }
 func (UnimplementedCorpusServiceServer) GetTreatment(context.Context, *GetTreatmentRequest) (*GetTreatmentResponse, error) {
 	return nil, status.Error(codes.Unimplemented, "method GetTreatment not implemented")
+}
+func (UnimplementedCorpusServiceServer) GetCounterparts(context.Context, *GetCounterpartsRequest) (*GetCounterpartsResponse, error) {
+	return nil, status.Error(codes.Unimplemented, "method GetCounterparts not implemented")
 }
 func (UnimplementedCorpusServiceServer) mustEmbedUnimplementedCorpusServiceServer() {}
 func (UnimplementedCorpusServiceServer) testEmbeddedByValue()                       {}
@@ -216,6 +234,24 @@ func _CorpusService_GetTreatment_Handler(srv interface{}, ctx context.Context, d
 	return interceptor(ctx, in, info, handler)
 }
 
+func _CorpusService_GetCounterparts_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(GetCounterpartsRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(CorpusServiceServer).GetCounterparts(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: CorpusService_GetCounterparts_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(CorpusServiceServer).GetCounterparts(ctx, req.(*GetCounterpartsRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
 // CorpusService_ServiceDesc is the grpc.ServiceDesc for CorpusService service.
 // It's only intended for direct use with grpc.RegisterService,
 // and not to be introspected or modified (even as a copy)
@@ -238,6 +274,10 @@ var CorpusService_ServiceDesc = grpc.ServiceDesc{
 		{
 			MethodName: "GetTreatment",
 			Handler:    _CorpusService_GetTreatment_Handler,
+		},
+		{
+			MethodName: "GetCounterparts",
+			Handler:    _CorpusService_GetCounterparts_Handler,
 		},
 	},
 	Streams:  []grpc.StreamDesc{},

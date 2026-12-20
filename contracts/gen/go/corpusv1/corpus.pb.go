@@ -825,6 +825,405 @@ func (x *Judgment) GetBenchSize() int32 {
 	return 0
 }
 
+type GetCounterpartsRequest struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Code          string                 `protobuf:"bytes,1,opt,name=code,proto3" json:"code,omitempty"` // IPC, CRPC, IEA, BNS, BNSS or BSA
+	Text          string                 `protobuf:"bytes,2,opt,name=text,proto3" json:"text,omitempty"` // the sections, for example "302", "ss. 302 and 34" or "376DA". A sub-section counts as its section
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *GetCounterpartsRequest) Reset() {
+	*x = GetCounterpartsRequest{}
+	mi := &file_legalai_corpus_v1_corpus_proto_msgTypes[12]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *GetCounterpartsRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*GetCounterpartsRequest) ProtoMessage() {}
+
+func (x *GetCounterpartsRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_legalai_corpus_v1_corpus_proto_msgTypes[12]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use GetCounterpartsRequest.ProtoReflect.Descriptor instead.
+func (*GetCounterpartsRequest) Descriptor() ([]byte, []int) {
+	return file_legalai_corpus_v1_corpus_proto_rawDescGZIP(), []int{12}
+}
+
+func (x *GetCounterpartsRequest) GetCode() string {
+	if x != nil {
+		return x.Code
+	}
+	return ""
+}
+
+func (x *GetCounterpartsRequest) GetText() string {
+	if x != nil {
+		return x.Text
+	}
+	return ""
+}
+
+type GetCounterpartsResponse struct {
+	state    protoimpl.MessageState `protogen:"open.v1"`
+	Sections []*SectionCounterparts `protobuf:"bytes,1,rep,name=sections,proto3" json:"sections,omitempty"` // in the order of their numbers
+	// Which cases stay under the old code. Always show it with the counterparts.
+	// Empty when a lawyer rejected it. Then say that the rule is not settled.
+	Rule          string `protobuf:"bytes,2,opt,name=rule,proto3" json:"rule,omitempty"`
+	RuleSource    string `protobuf:"bytes,3,opt,name=rule_source,json=ruleSource,proto3" json:"rule_source,omitempty"`
+	RuleConfirmed bool   `protobuf:"varint,4,opt,name=rule_confirmed,json=ruleConfirmed,proto3" json:"rule_confirmed,omitempty"` // a lawyer has checked the rule
+	Changeover    string `protobuf:"bytes,5,opt,name=changeover,proto3" json:"changeover,omitempty"`                             // the day the new codes began, YYYY-MM-DD
+	OldCode       *Code  `protobuf:"bytes,6,opt,name=old_code,json=oldCode,proto3" json:"old_code,omitempty"`
+	NewCode       *Code  `protobuf:"bytes,7,opt,name=new_code,json=newCode,proto3" json:"new_code,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *GetCounterpartsResponse) Reset() {
+	*x = GetCounterpartsResponse{}
+	mi := &file_legalai_corpus_v1_corpus_proto_msgTypes[13]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *GetCounterpartsResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*GetCounterpartsResponse) ProtoMessage() {}
+
+func (x *GetCounterpartsResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_legalai_corpus_v1_corpus_proto_msgTypes[13]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use GetCounterpartsResponse.ProtoReflect.Descriptor instead.
+func (*GetCounterpartsResponse) Descriptor() ([]byte, []int) {
+	return file_legalai_corpus_v1_corpus_proto_rawDescGZIP(), []int{13}
+}
+
+func (x *GetCounterpartsResponse) GetSections() []*SectionCounterparts {
+	if x != nil {
+		return x.Sections
+	}
+	return nil
+}
+
+func (x *GetCounterpartsResponse) GetRule() string {
+	if x != nil {
+		return x.Rule
+	}
+	return ""
+}
+
+func (x *GetCounterpartsResponse) GetRuleSource() string {
+	if x != nil {
+		return x.RuleSource
+	}
+	return ""
+}
+
+func (x *GetCounterpartsResponse) GetRuleConfirmed() bool {
+	if x != nil {
+		return x.RuleConfirmed
+	}
+	return false
+}
+
+func (x *GetCounterpartsResponse) GetChangeover() string {
+	if x != nil {
+		return x.Changeover
+	}
+	return ""
+}
+
+func (x *GetCounterpartsResponse) GetOldCode() *Code {
+	if x != nil {
+		return x.OldCode
+	}
+	return nil
+}
+
+func (x *GetCounterpartsResponse) GetNewCode() *Code {
+	if x != nil {
+		return x.NewCode
+	}
+	return nil
+}
+
+type Code struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Code          string                 `protobuf:"bytes,1,opt,name=code,proto3" json:"code,omitempty"`
+	Title         string                 `protobuf:"bytes,2,opt,name=title,proto3" json:"title,omitempty"`
+	Act           string                 `protobuf:"bytes,3,opt,name=act,proto3" json:"act,omitempty"`         // for example 45 of 2023
+	Source        string                 `protobuf:"bytes,4,opt,name=source,proto3" json:"source,omitempty"`   // where the text was read
+	Edition       string                 `protobuf:"bytes,5,opt,name=edition,proto3" json:"edition,omitempty"` // how current that text is
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *Code) Reset() {
+	*x = Code{}
+	mi := &file_legalai_corpus_v1_corpus_proto_msgTypes[14]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *Code) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*Code) ProtoMessage() {}
+
+func (x *Code) ProtoReflect() protoreflect.Message {
+	mi := &file_legalai_corpus_v1_corpus_proto_msgTypes[14]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use Code.ProtoReflect.Descriptor instead.
+func (*Code) Descriptor() ([]byte, []int) {
+	return file_legalai_corpus_v1_corpus_proto_rawDescGZIP(), []int{14}
+}
+
+func (x *Code) GetCode() string {
+	if x != nil {
+		return x.Code
+	}
+	return ""
+}
+
+func (x *Code) GetTitle() string {
+	if x != nil {
+		return x.Title
+	}
+	return ""
+}
+
+func (x *Code) GetAct() string {
+	if x != nil {
+		return x.Act
+	}
+	return ""
+}
+
+func (x *Code) GetSource() string {
+	if x != nil {
+		return x.Source
+	}
+	return ""
+}
+
+func (x *Code) GetEdition() string {
+	if x != nil {
+		return x.Edition
+	}
+	return ""
+}
+
+type SectionCounterparts struct {
+	state        protoimpl.MessageState `protogen:"open.v1"`
+	Section      string                 `protobuf:"bytes,1,opt,name=section,proto3" json:"section,omitempty"`
+	Known        bool                   `protobuf:"varint,2,opt,name=known,proto3" json:"known,omitempty"` // false when the code has no such section. That is not the same as dropped
+	Counterparts []*Counterpart         `protobuf:"bytes,3,rep,name=counterparts,proto3" json:"counterparts,omitempty"`
+	// A lawyer rejected part of this section's mapping, so what is here may not be all of it.
+	Incomplete    bool `protobuf:"varint,4,opt,name=incomplete,proto3" json:"incomplete,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *SectionCounterparts) Reset() {
+	*x = SectionCounterparts{}
+	mi := &file_legalai_corpus_v1_corpus_proto_msgTypes[15]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *SectionCounterparts) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*SectionCounterparts) ProtoMessage() {}
+
+func (x *SectionCounterparts) ProtoReflect() protoreflect.Message {
+	mi := &file_legalai_corpus_v1_corpus_proto_msgTypes[15]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use SectionCounterparts.ProtoReflect.Descriptor instead.
+func (*SectionCounterparts) Descriptor() ([]byte, []int) {
+	return file_legalai_corpus_v1_corpus_proto_rawDescGZIP(), []int{15}
+}
+
+func (x *SectionCounterparts) GetSection() string {
+	if x != nil {
+		return x.Section
+	}
+	return ""
+}
+
+func (x *SectionCounterparts) GetKnown() bool {
+	if x != nil {
+		return x.Known
+	}
+	return false
+}
+
+func (x *SectionCounterparts) GetCounterparts() []*Counterpart {
+	if x != nil {
+		return x.Counterparts
+	}
+	return nil
+}
+
+func (x *SectionCounterparts) GetIncomplete() bool {
+	if x != nil {
+		return x.Incomplete
+	}
+	return false
+}
+
+type Counterpart struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Id            string                 `protobuf:"bytes,1,opt,name=id,proto3" json:"id,omitempty"`
+	Kind          string                 `protobuf:"bytes,2,opt,name=kind,proto3" json:"kind,omitempty"`                               // same, changed, split, merged, dropped, new
+	Confirmed     bool                   `protobuf:"varint,3,opt,name=confirmed,proto3" json:"confirmed,omitempty"`                    // a lawyer has checked it; otherwise it is only a draft and must be shown as one
+	OldSection    string                 `protobuf:"bytes,4,opt,name=old_section,json=oldSection,proto3" json:"old_section,omitempty"` // for example 376 or 137(1)(b). Empty when kind is new
+	NewSection    string                 `protobuf:"bytes,5,opt,name=new_section,json=newSection,proto3" json:"new_section,omitempty"` // empty when kind is dropped
+	Topic         string                 `protobuf:"bytes,6,opt,name=topic,proto3" json:"topic,omitempty"`
+	Note          string                 `protobuf:"bytes,7,opt,name=note,proto3" json:"note,omitempty"`                       // what changed
+	OldPage       int32                  `protobuf:"varint,8,opt,name=old_page,json=oldPage,proto3" json:"old_page,omitempty"` // in the source; 0 when there is no such side
+	NewPage       int32                  `protobuf:"varint,9,opt,name=new_page,json=newPage,proto3" json:"new_page,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *Counterpart) Reset() {
+	*x = Counterpart{}
+	mi := &file_legalai_corpus_v1_corpus_proto_msgTypes[16]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *Counterpart) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*Counterpart) ProtoMessage() {}
+
+func (x *Counterpart) ProtoReflect() protoreflect.Message {
+	mi := &file_legalai_corpus_v1_corpus_proto_msgTypes[16]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use Counterpart.ProtoReflect.Descriptor instead.
+func (*Counterpart) Descriptor() ([]byte, []int) {
+	return file_legalai_corpus_v1_corpus_proto_rawDescGZIP(), []int{16}
+}
+
+func (x *Counterpart) GetId() string {
+	if x != nil {
+		return x.Id
+	}
+	return ""
+}
+
+func (x *Counterpart) GetKind() string {
+	if x != nil {
+		return x.Kind
+	}
+	return ""
+}
+
+func (x *Counterpart) GetConfirmed() bool {
+	if x != nil {
+		return x.Confirmed
+	}
+	return false
+}
+
+func (x *Counterpart) GetOldSection() string {
+	if x != nil {
+		return x.OldSection
+	}
+	return ""
+}
+
+func (x *Counterpart) GetNewSection() string {
+	if x != nil {
+		return x.NewSection
+	}
+	return ""
+}
+
+func (x *Counterpart) GetTopic() string {
+	if x != nil {
+		return x.Topic
+	}
+	return ""
+}
+
+func (x *Counterpart) GetNote() string {
+	if x != nil {
+		return x.Note
+	}
+	return ""
+}
+
+func (x *Counterpart) GetOldPage() int32 {
+	if x != nil {
+		return x.OldPage
+	}
+	return 0
+}
+
+func (x *Counterpart) GetNewPage() int32 {
+	if x != nil {
+		return x.NewPage
+	}
+	return 0
+}
+
 var File_legalai_corpus_v1_corpus_proto protoreflect.FileDescriptor
 
 const file_legalai_corpus_v1_corpus_proto_rawDesc = "" +
@@ -897,13 +1296,53 @@ const file_legalai_corpus_v1_corpus_proto_rawDesc = "" +
 	"\tcitations\x18\x02 \x03(\tR\tcitations\x12\x18\n" +
 	"\adecided\x18\x03 \x01(\tR\adecided\x12\x1d\n" +
 	"\n" +
-	"bench_size\x18\x04 \x01(\x05R\tbenchSize2\x81\x03\n" +
+	"bench_size\x18\x04 \x01(\x05R\tbenchSize\"@\n" +
+	"\x16GetCounterpartsRequest\x12\x12\n" +
+	"\x04code\x18\x01 \x01(\tR\x04code\x12\x12\n" +
+	"\x04text\x18\x02 \x01(\tR\x04text\"\xc1\x02\n" +
+	"\x17GetCounterpartsResponse\x12B\n" +
+	"\bsections\x18\x01 \x03(\v2&.legalai.corpus.v1.SectionCounterpartsR\bsections\x12\x12\n" +
+	"\x04rule\x18\x02 \x01(\tR\x04rule\x12\x1f\n" +
+	"\vrule_source\x18\x03 \x01(\tR\n" +
+	"ruleSource\x12%\n" +
+	"\x0erule_confirmed\x18\x04 \x01(\bR\rruleConfirmed\x12\x1e\n" +
+	"\n" +
+	"changeover\x18\x05 \x01(\tR\n" +
+	"changeover\x122\n" +
+	"\bold_code\x18\x06 \x01(\v2\x17.legalai.corpus.v1.CodeR\aoldCode\x122\n" +
+	"\bnew_code\x18\a \x01(\v2\x17.legalai.corpus.v1.CodeR\anewCode\"t\n" +
+	"\x04Code\x12\x12\n" +
+	"\x04code\x18\x01 \x01(\tR\x04code\x12\x14\n" +
+	"\x05title\x18\x02 \x01(\tR\x05title\x12\x10\n" +
+	"\x03act\x18\x03 \x01(\tR\x03act\x12\x16\n" +
+	"\x06source\x18\x04 \x01(\tR\x06source\x12\x18\n" +
+	"\aedition\x18\x05 \x01(\tR\aedition\"\xa9\x01\n" +
+	"\x13SectionCounterparts\x12\x18\n" +
+	"\asection\x18\x01 \x01(\tR\asection\x12\x14\n" +
+	"\x05known\x18\x02 \x01(\bR\x05known\x12B\n" +
+	"\fcounterparts\x18\x03 \x03(\v2\x1e.legalai.corpus.v1.CounterpartR\fcounterparts\x12\x1e\n" +
+	"\n" +
+	"incomplete\x18\x04 \x01(\bR\n" +
+	"incomplete\"\xf1\x01\n" +
+	"\vCounterpart\x12\x0e\n" +
+	"\x02id\x18\x01 \x01(\tR\x02id\x12\x12\n" +
+	"\x04kind\x18\x02 \x01(\tR\x04kind\x12\x1c\n" +
+	"\tconfirmed\x18\x03 \x01(\bR\tconfirmed\x12\x1f\n" +
+	"\vold_section\x18\x04 \x01(\tR\n" +
+	"oldSection\x12\x1f\n" +
+	"\vnew_section\x18\x05 \x01(\tR\n" +
+	"newSection\x12\x14\n" +
+	"\x05topic\x18\x06 \x01(\tR\x05topic\x12\x12\n" +
+	"\x04note\x18\a \x01(\tR\x04note\x12\x19\n" +
+	"\bold_page\x18\b \x01(\x05R\aoldPage\x12\x19\n" +
+	"\bnew_page\x18\t \x01(\x05R\anewPage2\xeb\x03\n" +
 	"\rCorpusService\x12V\n" +
 	"\tSearchLaw\x12#.legalai.corpus.v1.SearchLawRequest\x1a$.legalai.corpus.v1.SearchLawResponse\x12\\\n" +
 	"\vGetPassages\x12%.legalai.corpus.v1.GetPassagesRequest\x1a&.legalai.corpus.v1.GetPassagesResponse\x12Y\n" +
 	"\n" +
 	"GetContext\x12$.legalai.corpus.v1.GetContextRequest\x1a%.legalai.corpus.v1.GetContextResponse\x12_\n" +
-	"\fGetTreatment\x12&.legalai.corpus.v1.GetTreatmentRequest\x1a'.legalai.corpus.v1.GetTreatmentResponseB:Z8legalai.local/legalai/contracts/gen/go/corpusv1;corpusv1b\x06proto3"
+	"\fGetTreatment\x12&.legalai.corpus.v1.GetTreatmentRequest\x1a'.legalai.corpus.v1.GetTreatmentResponse\x12h\n" +
+	"\x0fGetCounterparts\x12).legalai.corpus.v1.GetCounterpartsRequest\x1a*.legalai.corpus.v1.GetCounterpartsResponseB:Z8legalai.local/legalai/contracts/gen/go/corpusv1;corpusv1b\x06proto3"
 
 var (
 	file_legalai_corpus_v1_corpus_proto_rawDescOnce sync.Once
@@ -918,46 +1357,57 @@ func file_legalai_corpus_v1_corpus_proto_rawDescGZIP() []byte {
 }
 
 var file_legalai_corpus_v1_corpus_proto_enumTypes = make([]protoimpl.EnumInfo, 1)
-var file_legalai_corpus_v1_corpus_proto_msgTypes = make([]protoimpl.MessageInfo, 13)
+var file_legalai_corpus_v1_corpus_proto_msgTypes = make([]protoimpl.MessageInfo, 18)
 var file_legalai_corpus_v1_corpus_proto_goTypes = []any{
-	(SearchLawRequest_Method)(0), // 0: legalai.corpus.v1.SearchLawRequest.Method
-	(*SearchLawRequest)(nil),     // 1: legalai.corpus.v1.SearchLawRequest
-	(*SearchLawResponse)(nil),    // 2: legalai.corpus.v1.SearchLawResponse
-	(*GetPassagesRequest)(nil),   // 3: legalai.corpus.v1.GetPassagesRequest
-	(*GetPassagesResponse)(nil),  // 4: legalai.corpus.v1.GetPassagesResponse
-	(*GetContextRequest)(nil),    // 5: legalai.corpus.v1.GetContextRequest
-	(*GetContextResponse)(nil),   // 6: legalai.corpus.v1.GetContextResponse
-	(*Passage)(nil),              // 7: legalai.corpus.v1.Passage
-	(*GetTreatmentRequest)(nil),  // 8: legalai.corpus.v1.GetTreatmentRequest
-	(*GetTreatmentResponse)(nil), // 9: legalai.corpus.v1.GetTreatmentResponse
-	(*Treatment)(nil),            // 10: legalai.corpus.v1.Treatment
-	(*LaterEvent)(nil),           // 11: legalai.corpus.v1.LaterEvent
-	(*Judgment)(nil),             // 12: legalai.corpus.v1.Judgment
-	nil,                          // 13: legalai.corpus.v1.GetTreatmentResponse.ByPassageEntry
+	(SearchLawRequest_Method)(0),    // 0: legalai.corpus.v1.SearchLawRequest.Method
+	(*SearchLawRequest)(nil),        // 1: legalai.corpus.v1.SearchLawRequest
+	(*SearchLawResponse)(nil),       // 2: legalai.corpus.v1.SearchLawResponse
+	(*GetPassagesRequest)(nil),      // 3: legalai.corpus.v1.GetPassagesRequest
+	(*GetPassagesResponse)(nil),     // 4: legalai.corpus.v1.GetPassagesResponse
+	(*GetContextRequest)(nil),       // 5: legalai.corpus.v1.GetContextRequest
+	(*GetContextResponse)(nil),      // 6: legalai.corpus.v1.GetContextResponse
+	(*Passage)(nil),                 // 7: legalai.corpus.v1.Passage
+	(*GetTreatmentRequest)(nil),     // 8: legalai.corpus.v1.GetTreatmentRequest
+	(*GetTreatmentResponse)(nil),    // 9: legalai.corpus.v1.GetTreatmentResponse
+	(*Treatment)(nil),               // 10: legalai.corpus.v1.Treatment
+	(*LaterEvent)(nil),              // 11: legalai.corpus.v1.LaterEvent
+	(*Judgment)(nil),                // 12: legalai.corpus.v1.Judgment
+	(*GetCounterpartsRequest)(nil),  // 13: legalai.corpus.v1.GetCounterpartsRequest
+	(*GetCounterpartsResponse)(nil), // 14: legalai.corpus.v1.GetCounterpartsResponse
+	(*Code)(nil),                    // 15: legalai.corpus.v1.Code
+	(*SectionCounterparts)(nil),     // 16: legalai.corpus.v1.SectionCounterparts
+	(*Counterpart)(nil),             // 17: legalai.corpus.v1.Counterpart
+	nil,                             // 18: legalai.corpus.v1.GetTreatmentResponse.ByPassageEntry
 }
 var file_legalai_corpus_v1_corpus_proto_depIdxs = []int32{
 	0,  // 0: legalai.corpus.v1.SearchLawRequest.method:type_name -> legalai.corpus.v1.SearchLawRequest.Method
 	7,  // 1: legalai.corpus.v1.SearchLawResponse.passages:type_name -> legalai.corpus.v1.Passage
 	7,  // 2: legalai.corpus.v1.GetPassagesResponse.passages:type_name -> legalai.corpus.v1.Passage
 	7,  // 3: legalai.corpus.v1.GetContextResponse.passages:type_name -> legalai.corpus.v1.Passage
-	13, // 4: legalai.corpus.v1.GetTreatmentResponse.by_passage:type_name -> legalai.corpus.v1.GetTreatmentResponse.ByPassageEntry
+	18, // 4: legalai.corpus.v1.GetTreatmentResponse.by_passage:type_name -> legalai.corpus.v1.GetTreatmentResponse.ByPassageEntry
 	11, // 5: legalai.corpus.v1.Treatment.negative:type_name -> legalai.corpus.v1.LaterEvent
 	12, // 6: legalai.corpus.v1.LaterEvent.by:type_name -> legalai.corpus.v1.Judgment
 	12, // 7: legalai.corpus.v1.LaterEvent.found_in:type_name -> legalai.corpus.v1.Judgment
-	10, // 8: legalai.corpus.v1.GetTreatmentResponse.ByPassageEntry.value:type_name -> legalai.corpus.v1.Treatment
-	1,  // 9: legalai.corpus.v1.CorpusService.SearchLaw:input_type -> legalai.corpus.v1.SearchLawRequest
-	3,  // 10: legalai.corpus.v1.CorpusService.GetPassages:input_type -> legalai.corpus.v1.GetPassagesRequest
-	5,  // 11: legalai.corpus.v1.CorpusService.GetContext:input_type -> legalai.corpus.v1.GetContextRequest
-	8,  // 12: legalai.corpus.v1.CorpusService.GetTreatment:input_type -> legalai.corpus.v1.GetTreatmentRequest
-	2,  // 13: legalai.corpus.v1.CorpusService.SearchLaw:output_type -> legalai.corpus.v1.SearchLawResponse
-	4,  // 14: legalai.corpus.v1.CorpusService.GetPassages:output_type -> legalai.corpus.v1.GetPassagesResponse
-	6,  // 15: legalai.corpus.v1.CorpusService.GetContext:output_type -> legalai.corpus.v1.GetContextResponse
-	9,  // 16: legalai.corpus.v1.CorpusService.GetTreatment:output_type -> legalai.corpus.v1.GetTreatmentResponse
-	13, // [13:17] is the sub-list for method output_type
-	9,  // [9:13] is the sub-list for method input_type
-	9,  // [9:9] is the sub-list for extension type_name
-	9,  // [9:9] is the sub-list for extension extendee
-	0,  // [0:9] is the sub-list for field type_name
+	16, // 8: legalai.corpus.v1.GetCounterpartsResponse.sections:type_name -> legalai.corpus.v1.SectionCounterparts
+	15, // 9: legalai.corpus.v1.GetCounterpartsResponse.old_code:type_name -> legalai.corpus.v1.Code
+	15, // 10: legalai.corpus.v1.GetCounterpartsResponse.new_code:type_name -> legalai.corpus.v1.Code
+	17, // 11: legalai.corpus.v1.SectionCounterparts.counterparts:type_name -> legalai.corpus.v1.Counterpart
+	10, // 12: legalai.corpus.v1.GetTreatmentResponse.ByPassageEntry.value:type_name -> legalai.corpus.v1.Treatment
+	1,  // 13: legalai.corpus.v1.CorpusService.SearchLaw:input_type -> legalai.corpus.v1.SearchLawRequest
+	3,  // 14: legalai.corpus.v1.CorpusService.GetPassages:input_type -> legalai.corpus.v1.GetPassagesRequest
+	5,  // 15: legalai.corpus.v1.CorpusService.GetContext:input_type -> legalai.corpus.v1.GetContextRequest
+	8,  // 16: legalai.corpus.v1.CorpusService.GetTreatment:input_type -> legalai.corpus.v1.GetTreatmentRequest
+	13, // 17: legalai.corpus.v1.CorpusService.GetCounterparts:input_type -> legalai.corpus.v1.GetCounterpartsRequest
+	2,  // 18: legalai.corpus.v1.CorpusService.SearchLaw:output_type -> legalai.corpus.v1.SearchLawResponse
+	4,  // 19: legalai.corpus.v1.CorpusService.GetPassages:output_type -> legalai.corpus.v1.GetPassagesResponse
+	6,  // 20: legalai.corpus.v1.CorpusService.GetContext:output_type -> legalai.corpus.v1.GetContextResponse
+	9,  // 21: legalai.corpus.v1.CorpusService.GetTreatment:output_type -> legalai.corpus.v1.GetTreatmentResponse
+	14, // 22: legalai.corpus.v1.CorpusService.GetCounterparts:output_type -> legalai.corpus.v1.GetCounterpartsResponse
+	18, // [18:23] is the sub-list for method output_type
+	13, // [13:18] is the sub-list for method input_type
+	13, // [13:13] is the sub-list for extension type_name
+	13, // [13:13] is the sub-list for extension extendee
+	0,  // [0:13] is the sub-list for field type_name
 }
 
 func init() { file_legalai_corpus_v1_corpus_proto_init() }
@@ -971,7 +1421,7 @@ func file_legalai_corpus_v1_corpus_proto_init() {
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_legalai_corpus_v1_corpus_proto_rawDesc), len(file_legalai_corpus_v1_corpus_proto_rawDesc)),
 			NumEnums:      1,
-			NumMessages:   13,
+			NumMessages:   18,
 			NumExtensions: 0,
 			NumServices:   1,
 		},
