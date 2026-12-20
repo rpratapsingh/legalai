@@ -6,6 +6,7 @@ routes:
   research_answer: { model: "qwen3:1.7b", max_output_tokens: 1024 }
   drafting:        { model: "qwen3:1.7b", max_output_tokens: 2048 }
   agent_lead:      { model: "qwen3:1.7b", max_output_tokens: 1024, context_tokens: 16384, needs: [tools] }
+  bulk_review:     { model: "qwen3:1.7b", max_output_tokens: 1024, needs: [json] }
   claim_support:   { model: "qwen3:1.7b", max_output_tokens: 64, needs: [json] }
   # The smaller model is the better filter: the larger one let twice as many
   # unrelated requests through and refused a question about a murder case.

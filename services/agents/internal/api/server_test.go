@@ -49,6 +49,10 @@ func (l *log) StartTask(context.Context, uuid.UUID, int) error {
 	l.lines = append(l.lines, "task")
 	return nil
 }
+func (l *log) AskPart(context.Context, uuid.UUID) error {
+	l.lines = append(l.lines, "part")
+	return nil
+}
 func (l *log) Tell(_ context.Context, _ uuid.UUID, what string) error {
 	l.lines = append(l.lines, "tell "+what)
 	return nil

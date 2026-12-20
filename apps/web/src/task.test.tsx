@@ -31,7 +31,7 @@ function show(t: Task, over: Partial<Parameters<typeof TaskBlock>[0]> = {}) {
     if (r.method === "POST") { sent.push(`${path} ${await r.text()}`.trim()); return new Response(null, { status: 202 }); }
     return new Response(JSON.stringify({ id: "a", text: "1 passage.", sources: [source] }), { headers: { "Content-Type": "application/json" } });
   }));
-  const props = { task: t, canEdit: true, onSource: vi.fn(), onConfirm: vi.fn(), onEnd: vi.fn(), onAsks: vi.fn(), ...over };
+  const props = { task: t, canEdit: true, onSource: vi.fn(), onConfirm: vi.fn(), onEnd: vi.fn(), onAsks: vi.fn(), onPart: vi.fn(), ...over };
   render(<QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}><TaskBlock {...props} /></QueryClientProvider>);
   return { sent, ...props };
 }

@@ -1,13 +1,14 @@
-import type { Project } from "@legalai/api-client";
+import type { Project, WorkItem } from "@legalai/api-client";
 import { useQuery } from "@tanstack/react-query";
 import { Link, Outlet, useNavigate, useParams } from "@tanstack/react-router";
 import { Dates, Findings } from "./chronology";
-import { canEdit, useThreads, useWaiting, waitsIn } from "./data";
+import { canEdit, useThreads, useWaiting, useWork, waitsIn } from "./data";
 import { Documents } from "./documents";
 import { day, kinds } from "./format";
 import { Page } from "./shell";
+import { took } from "./task";
 import { AskBox, projectQuery, ThreadView, useAsk } from "./thread";
-import { Dot, Label, Problem, SquarePen, Waiting } from "./ui";
+import { Dot, Label, type Look, Problem, SquarePen, Waiting } from "./ui";
 
 const useProjectId = () => useParams({ strict: false }).projectId ?? "";
 const about = (p: Project) => [kinds[p.kind], p.opposingParty && `against ${p.opposingParty}`, p.court, p.caseNumber].filter(Boolean).join(" · ");
@@ -23,7 +24,7 @@ export function MatterLayout() {
   if (threadId) return <Outlet />;
   const p = project.data;
   const waits = waitsIn(waiting.data, projectId);
-  const tabs = [["/projects/$projectId", "Threads"], ["/projects/$projectId/findings", "Findings"], ["/projects/$projectId/documents", "Documents"], ["/projects/$projectId/dates", "Dates"]] as const;
+  const tabs = [["/projects/$projectId", "Threads"], ["/projects/$projectId/work", "Work"], ["/projects/$projectId/findings", "Findings"], ["/projects/$projectId/documents", "Documents"], ["/projects/$projectId/dates", "Dates"]] as const;
   return <>
     <header className="px-5 pt-6 md:px-9"><div className="mx-auto max-w-[960px]">
       <p className="m-0 text-[13px]"><Link to="/clients/$clientId" params={{ clientId: p.clientId }} className="text-soft no-underline hover:underline">{p.clientName}</Link></p>
@@ -48,6 +49,28 @@ export function DatesTab() {
 export function FindingsTab() {
   const project = useQuery(projectQuery(useProjectId()));
   return project.data ? <Findings key={project.data.id} project={project.data} /> : null;
+}
+
+const ended: Record<WorkItem["status"], { text: string; look: Look }> = {
+  working: { text: "Working", look: "open" }, waiting: { text: "Waiting for you", look: "warn" }, answered: { text: "Answered", look: "ok" }, nothing_found: { text: "Nothing found", look: "plain" },
+  refused: { text: "Not done", look: "plain" }, needs_confirmation: { text: "Not started", look: "plain" }, stopped: { text: "Stopped", look: "plain" }, failed: { text: "Not finished", look: "gap" },
+};
+
+/** Everything the agent has worked through in this matter. */
+export function WorkTab() {
+  const projectId = useProjectId();
+  const work = useWork(projectId);
+  return (
+    <Page>
+      <h2 className="sr-only">Work</h2>
+      {work.isPending && <Waiting>Loading work…</Waiting>}
+      {work.error && <Problem error={work.error} retry={() => void work.refetch()} />}
+      {work.data?.length === 0 && <p className="text-soft">Nothing yet. Choose “Work through it” when you ask, and the agent's work will be listed here.</p>}
+      {!!work.data?.length && <ul className="m-0 list-none border-b border-line p-0">{work.data.map((w) => <li key={w.id}><Link to="/projects/$projectId/threads/$threadId" params={{ projectId, threadId: w.threadId }} className="flex items-start justify-between gap-4 border-t border-line px-2 py-2.5 text-ink no-underline hover:bg-side">
+        <span className="min-w-0"><span className="block truncate">{w.text}</span><span className="text-[13px] text-soft">{day(w.createdAt)} · {took(w.seconds)} · {w.steps} {w.steps === 1 ? "step" : "steps"}{w.parts > 0 && ` · ${w.partsOver} of ${w.parts} parts read`}</span></span>
+        <Label look={ended[w.status].look}>{ended[w.status].text}</Label></Link></li>)}</ul>}
+    </Page>
+  );
 }
 
 export function ThreadsTab() {

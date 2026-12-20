@@ -104,6 +104,16 @@ func (s starter) StartTask(ctx context.Context, task uuid.UUID, parallel int) er
 	return err
 }
 
+func (s starter) AskPart(ctx context.Context, version uuid.UUID) error {
+	_, err := s.ExecuteWorkflow(ctx, client.StartWorkflowOptions{ID: "part-talk-" + version.String(), TaskQueue: runs.Queue,
+		WorkflowIDReusePolicy: enums.WORKFLOW_ID_REUSE_POLICY_REJECT_DUPLICATE, WorkflowExecutionTimeout: 24 * time.Hour}, tasks.TalkName, version.String())
+	var already *serviceerror.WorkflowExecutionAlreadyStarted
+	if errors.As(err, &already) {
+		return nil
+	}
+	return err
+}
+
 func (s starter) Tell(ctx context.Context, task uuid.UUID, what string) error {
 	return s.SignalWorkflow(ctx, "task-"+task.String(), "", tasks.Signal, what)
 }
@@ -152,6 +162,7 @@ func serve(ctx context.Context, web, work bool) error {
 			Models: mpb.NewModelGatewayServiceClient(links["MODELGW_ADDR"]), Recipes: known, Public: key})
 		sources, _ := strconv.Atoi(os.Getenv("TASK_SOURCES"))
 		w.RegisterWorkflowWithOptions(tasks.RunTask, workflow.RegisterOptions{Name: tasks.WorkflowName})
+		w.RegisterWorkflowWithOptions(tasks.RunPartTalk, workflow.RegisterOptions{Name: tasks.TalkName})
 		// Named apart from the recipe steps, because both have a Finish and a Plan.
 		w.RegisterActivityWithOptions(&tasks.Activities{Base: job.Base{DB: db, Work: corepb.NewWorkServiceClient(links["CORE_GRPC_ADDR"]), Public: key}, Projects: core, Files: spb.NewSearchServiceClient(links["SEARCH_ADDR"]),
 			Law: law, Threads: threads, Models: mpb.NewModelGatewayServiceClient(links["MODELGW_ADDR"]), Recipes: agents, Sources: sources}, activity.RegisterOptions{Name: tasks.Prefix})

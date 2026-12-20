@@ -4,7 +4,7 @@ SHELL := /bin/bash
 export PATH := /opt/homebrew/bin:$(PATH)
 COMPOSE := docker-compose -f infra/local/compose.yaml
 
-.PHONY: help setup up down check-stack test dev restart test-flow test-signin load-sample evals
+.PHONY: help setup up down check-stack test dev restart test-flow test-signin load-sample evals evals-agent
 help:        ## Show commands
 	@grep -hE '^[a-z-]+:.*##' $(MAKEFILE_LIST) | sed 's/:.*##/\t/' | column -t -s $$'\t'
 setup:       ## Create .env and start the container engine
@@ -45,6 +45,8 @@ test-flow:   ## Use the whole product through the real gateway (needs `make dev`
 evals:       ## Measure search, guardrails and answers against evals/ (needs `make dev`)
 	go build -o bin/evals ./services/research/cmd/evals
 	set -a; . ./.env; set +a; ./bin/evals
+evals-agent: ## Score the agent on evals/agent.yaml (needs `make dev`)
+	cd infra/local && ../../services/docproc/.venv/bin/python score_agent.py
 load-sample: ## Download, extract and load about 1,000 public judgments
 	go run ./services/corpus/cmd/fetch-sample
 	cd services/docproc && uv run python -m docproc.extract ../../data/sc-sample ../../data/sc-text

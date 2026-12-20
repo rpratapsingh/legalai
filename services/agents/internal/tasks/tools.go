@@ -35,13 +35,14 @@ type call struct {
 
 // input holds every tool's fields. Each schema says which ones it takes.
 type input struct {
-	Query    string   `json:"query"`
-	Document string   `json:"document"`
-	FromPage int      `json:"from_page"`
-	Source   string   `json:"source"`
-	Steps    []Step   `json:"steps"`
-	Question string   `json:"question"`
-	Choices  []string `json:"choices"`
+	Query     string   `json:"query"`
+	Document  string   `json:"document"`
+	Documents []string `json:"documents"`
+	FromPage  int      `json:"from_page"`
+	Source    string   `json:"source"`
+	Steps     []Step   `json:"steps"`
+	Question  string   `json:"question"`
+	Choices   []string `json:"choices"`
 }
 
 // Step is one line of the plan the lawyer sees.
@@ -56,6 +57,7 @@ type outcome struct {
 	text, summary string
 	about         string // the judgment it concerns, from our own library
 	found         []writer.Source
+	ranks         []int // places in their results, when they differ from the order here
 }
 
 // mistake is something the model can put right, such as a wrong label. It goes
@@ -106,7 +108,19 @@ var tools = map[string]tool{
 	"search_law":            {"Find passages in judgments of the Supreme Court of India.", one("query", "The legal point in a few plain words."), asked("Searching the judgments", "Searched the judgments"), (*Activities).searchLaw},
 	"read_judgment":         {"Read what comes just before and after a passage from a judgment.", one("source", "The passage's label, such as S3."), still("Reading more of a judgment", "Read more of a judgment"), (*Activities).readJudgment},
 	"check_later_treatment": {"Find out whether later judgments overruled or doubted the judgment a passage comes from.", one("source", "The passage's label, such as S3."), still("Checking what later judgments did", "Checked what later judgments did"), (*Activities).checkTreatment},
-	"list_dates":            {"List the dates already found in this matter's files.", none, still("Listing the dates found", "Listed the dates found"), (*Activities).listDates},
+	"review_documents": {"Ask one question of many files at once. Each file is read in full by a part of its own, and you get the checked points. Use it when every file matters; use search_files to find one fact.",
+		`{"type":"object","properties":{"question":{"type":"string","description":"What to look for, complete in itself."},"documents":{"type":"array","items":{"type":"string"},"description":"File names as listed. Every file when left out."}},"required":["question"],"additionalProperties":false}`,
+		func(in input) (string, string) {
+			of := "every file"
+			if len(in.Documents) > 0 {
+				of = count(len(in.Documents), "file")
+			}
+			if q := verifier.Note(in.Question, nil, 120); q != "" {
+				of += " for “" + q + "”"
+			}
+			return "Reading " + of, "Read " + of
+		}, nil},
+	"list_dates": {"List the dates already found in this matter's files.", none, still("Listing the dates found", "Listed the dates found"), (*Activities).listDates},
 	"update_plan": {"Show the lawyer your plan. Send the whole list each time.",
 		`{"type":"object","properties":{"steps":{"type":"array","minItems":1,"maxItems":8,"items":{"type":"object","properties":{"text":{"type":"string"},"state":{"type":"string","enum":["todo","doing","done"]}},"required":["text","state"],"additionalProperties":false}}},"required":["steps"],"additionalProperties":false}`, nil, nil},
 	"ask_lawyer": {"Ask the lawyer one question and wait for the reply. Only when the work cannot go on without it.",
@@ -232,16 +246,11 @@ func (a *Activities) readDocument(ctx context.Context, c call) (outcome, error) 
 		return outcome{}, err
 	}
 	// Found by name among this matter's files, so another matter's file is simply unknown.
-	want, id := strings.TrimSpace(c.input.Document), ""
-	for _, d := range docs {
-		if strings.EqualFold(d.Name, want) {
-			id = d.Id
-			break
-		}
-	}
-	if id == "" {
+	file := find(docs, c.input.Document)
+	if file == nil {
 		return outcome{}, wrong("There is no file with that name. Call list_documents to see the names.")
 	}
+	id := file.Id
 	first := max(c.input.FromPage, 1)
 	var found []writer.Source
 	next := 0

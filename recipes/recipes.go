@@ -78,6 +78,8 @@ type AgentLimits struct {
 	Minutes   int `yaml:"minutes"`
 	Questions int `yaml:"questions"`
 	Parallel  int `yaml:"parallel"`
+	Parts     int `yaml:"parts"`
+	Segments  int `yaml:"segments"`
 }
 
 func LoadAgents() (map[string]Agent, error) {
@@ -96,7 +98,7 @@ func LoadAgents() (map[string]Agent, error) {
 			return nil, fmt.Errorf("recipe %s: %w", n.Name(), err)
 		}
 		l := r.Limits
-		if r.Name+".yaml" != n.Name() || r.Version < 1 || r.Title == "" || r.Job == "" || r.Rules == "" || len(r.Tools) == 0 || min(l.Turns, l.Calls, l.Minutes, l.Questions, l.Parallel) < 1 {
+		if r.Name+".yaml" != n.Name() || r.Version < 1 || r.Title == "" || r.Job == "" || r.Rules == "" || len(r.Tools) == 0 || min(l.Turns, l.Calls, l.Minutes, l.Questions, l.Parallel, l.Parts, l.Segments) < 1 {
 			return nil, errors.New("recipe " + n.Name() + " has a wrong name or a missing setting")
 		}
 		out[r.Name] = r

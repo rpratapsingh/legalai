@@ -134,7 +134,12 @@ func nextStep(p Prompt) Event {
 		}
 	}
 	query, _ := json.Marshal(map[string]string{"query": asked})
-	for _, step := range []Call{{Name: "list_documents", Input: json.RawMessage("{}")}, {Name: "search_files", Input: query}, {Name: "search_law", Input: query}} {
+	question, _ := json.Marshal(map[string]string{"question": asked})
+	script := []Call{{Name: "list_documents", Input: json.RawMessage("{}")}, {Name: "search_files", Input: query}, {Name: "search_law", Input: query}}
+	if strings.Contains(strings.ToLower(asked), "every file") {
+		script = []Call{{Name: "review_documents", Input: question}}
+	}
+	for _, step := range script {
 		if !done[step.Name] && slices.ContainsFunc(p.Tools, func(t Tool) bool { return t.Name == step.Name }) {
 			step.ID = fmt.Sprintf("call_%d", len(done)+1)
 			return Event{Call: &step}

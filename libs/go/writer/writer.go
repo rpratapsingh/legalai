@@ -3,6 +3,7 @@
 package writer
 
 import (
+	"cmp"
 	"context"
 	"encoding/json"
 	"errors"
@@ -46,7 +47,10 @@ type Result struct {
 	Retried        bool                    // the first reply failed its checks, so this is the second
 }
 
-type Writer struct{ Models mpb.ModelGatewayServiceClient }
+type Writer struct {
+	Models mpb.ModelGatewayServiceClient
+	Job    string // which route writes; "research_answer" when empty
+}
 
 const rules = `You help lawyers in India research the law and work on their case files.
 Each source says whether it is a judgment or a document from the case. Judgments show what the law is. Case documents show only what that document says, so never present their claims as proven facts or as law.
@@ -105,7 +109,7 @@ func (w Writer) once(ctx context.Context, question string, passages []Source, sh
 	written := make(chan verifier.Paragraph, maxParagraphs)
 	badReply := false   // written by step 2, read after every step has ended
 	g.Go(func() error { // 1. the model writes
-		err := stream(gctx, w.Models, &mpb.GenerateRequest{Job: "research_answer", Rules: rules, Sources: sources, JsonSchema: schema,
+		err := stream(gctx, w.Models, &mpb.GenerateRequest{Job: cmp.Or(w.Job, "research_answer"), Rules: rules, Sources: sources, JsonSchema: schema,
 			Turns: []*mpb.Turn{{Role: mpb.Turn_ROLE_USER, Text: "Question:\n" + question + more}}}, pw)
 		pw.CloseWithError(err)
 		return err

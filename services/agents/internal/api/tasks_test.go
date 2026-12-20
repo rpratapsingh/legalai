@@ -138,6 +138,32 @@ func TestTasksAreSeenOnlyByTheirMatter(t *testing.T) {
 		t.Errorf("the job was told %q", got)
 	}
 
+	part := uuid.New()
+	sql("INSERT INTO agents.task_parts (id,firm_id,project_id,task_id,step_id,position,document_id,title,covers,current) VALUES ($1,$2,$3,$4,$5,0,$1,'notice.pdf','What is due?',$1)", part, firm, project, task, step)
+	sql("INSERT INTO agents.part_versions (id,firm_id,project_id,part_id,kind,status) VALUES ($1,$2,$3,$1,'first','reported')", part, firm, project)
+	sql(`INSERT INTO agents.part_points (version_id,number,firm_id,project_id,body,sources) VALUES ($1,1,$2,$3,'Fifteen days.','[{"kind":"file","passageId":"p","title":"notice.pdf","citations":[],"decided":"","paragraph":0,"page":1}]')`, part, firm, project)
+	at, work := "/parts/"+part.String(), base+"/work"
+	for _, who := range []uuid.UUID{owner, viewer} {
+		if got := call(who, 200, "GET", at, ""); !strings.Contains(got, "Fifteen days.") || !strings.Contains(got, `"current":"`+part.String()) {
+			t.Errorf("the part gave %s", got)
+		}
+		if got := call(who, 200, "GET", work, ""); !strings.Contains(got, `"parts":1,"partsOver":1`) {
+			t.Errorf("the work list gave %s", got)
+		}
+	}
+	first := `{"id":"` + uuid.NewString() + `","kind":"improve","text":"Look at the dates."}`
+	call(stranger, 404, "GET", at, "")
+	call(stranger, 404, "GET", work, "")
+	call(stranger, 404, "POST", at+"/versions", first)
+	call(viewer, 404, "POST", at+"/versions", first)
+	call(owner, 400, "POST", at+"/versions", `{"id":"`+uuid.NewString()+`","kind":"first","text":"x"}`)
+	call(owner, 202, "POST", at+"/versions", first)
+	call(owner, 202, "POST", at+"/versions", first) // the same one again
+	call(owner, 400, "POST", at+"/versions", `{"id":"`+uuid.NewString()+`","kind":"question","text":"And costs?"}`)
+	if got := strings.Join(jobs.lines, " "); got != "task task tell replied tell stop part part" {
+		t.Errorf("the job was told %q", got)
+	}
+
 	// A browser that comes back gets only what is new, and then the end.
 	res := send(owner, "GET", one+"/events", "", "3")
 	defer res.Body.Close()
