@@ -64,7 +64,7 @@ kubectl -n legalai wait --for=condition=Available deployment --all --timeout=180
 for d in $(kubectl -n legalai get deploy -o name); do kubectl -n legalai rollout status "$d" --timeout=180s >/dev/null || failed=1; done
 kubectl -n deps exec person -- touch /tmp/update-finished
 wait $user; code=$?
-check "every service replaced while in use: $(tail -1 "$out/update.txt")" "$code" 0
+check "every service replaced while in use: $(grep -hE "requests:|Error" "$out/update.txt" | tail -1)" "$code" 0
 
 crashes=$(kubectl -n legalai get pods -o jsonpath='{range .items[*]}{.status.containerStatuses[0].restartCount}{"\n"}{end}' | paste -sd+ - | bc)
 check "no service crashed by itself" "$crashes" 0
