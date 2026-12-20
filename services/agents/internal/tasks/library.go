@@ -4,7 +4,9 @@ import (
 	"cmp"
 	"context"
 	"fmt"
+	"slices"
 	"strings"
+	"unicode"
 
 	"github.com/jackc/pgx/v5"
 
@@ -67,20 +69,65 @@ func (a *Activities) item(ctx context.Context, who authz.AccessScope, kind, titl
 	if err != nil {
 		return nil, err
 	}
-	var found *corepb.LibraryItem
-	for _, i := range r.Items {
-		if !strings.EqualFold(strings.TrimSpace(i.Title), strings.TrimSpace(title)) {
-			continue
-		}
-		if found != nil {
-			return nil, wrong("The library has two items with that title. Ask the lawyer to choose it themselves.")
-		}
-		found = i
+	names := make([]string, len(r.Items))
+	for n, i := range r.Items {
+		names[n] = i.Title
 	}
-	if found == nil {
-		return nil, wrong("The library has no approved %s with that title. Call search_library to see the titles.", cmp.Or(kind, "item"))
+	what := cmp.Or(kind, "item")
+	n, some := pick(names, title)
+	switch {
+	case n >= 0:
+		return r.Items[n], nil
+	case some:
+		return nil, wrong("More than one approved %s fits that title. Send one exactly, or ask the lawyer to choose: %s", what, strings.Join(names[:min(len(names), 10)], "; "))
+	case len(names) == 0:
+		return nil, wrong("The library has no approved %s at all.", what)
 	}
-	return found, nil
+	return nil, wrong("The library has no approved %s with that title. It has: %s", what, strings.Join(names[:min(len(names), 10)], "; "))
+}
+
+// pick finds the one name that is meant: the same name, or else the only one that
+// holds every word of it. A lawyer sees the full name before anything happens. It
+// gives -1 when there is none, and says whether several would do.
+func pick(names []string, said string) (at int, several bool) {
+	split := func(s string) []string {
+		return strings.FieldsFunc(strings.ToLower(s), func(r rune) bool { return !unicode.IsLetter(r) && !unicode.IsDigit(r) && !unicode.IsMark(r) })
+	}
+	at = -1
+	words := split(said)
+	for _, same := range []func(string) bool{
+		func(n string) bool { return strings.EqualFold(strings.TrimSpace(n), strings.TrimSpace(said)) },
+		func(n string) bool {
+			have := split(n)
+			return len(words) > 0 && !slices.ContainsFunc(words, func(w string) bool { return !slices.Contains(have, w) })
+		},
+	} {
+		for i, n := range names {
+			if !same(n) {
+				continue
+			}
+			if at >= 0 {
+				return -1, true
+			}
+			at = i
+		}
+		if at >= 0 {
+			return at, false
+		}
+	}
+	return -1, false
+}
+
+// paper finds one file of the matter in the same way.
+func paper(docs []*corepb.ReadyDocument, said string) (*corepb.ReadyDocument, string) {
+	names := make([]string, len(docs))
+	for i, d := range docs {
+		names[i] = d.Name
+	}
+	if n, _ := pick(names, said); n >= 0 {
+		return docs[n], ""
+	}
+	return nil, fmt.Sprintf("There is no single file called %q. The files are: %s", said, strings.Join(names[:min(len(names), 20)], "; "))
 }
 
 func (a *Activities) readLibraryItem(ctx context.Context, c call) (outcome, error) {
@@ -142,7 +189,7 @@ func (a *Activities) draftProposal(ctx context.Context, t task, step string, in 
 	if title == "" {
 		return "Send a short title that names no case.", nil, nil
 	}
-	i, err := a.item(ctx, t.who, "template", in.Item)
+	i, err := a.item(ctx, t.who, "template", cmp.Or(in.Item, in.Title)) // often the draft is simply named after its template
 	if err != nil {
 		out, err := asWords(err)
 		return out, nil, err
@@ -154,9 +201,9 @@ func (a *Activities) draftProposal(ctx context.Context, t task, step string, in 
 			return "", nil, err
 		}
 		for _, name := range in.Documents {
-			d := find(docs, name)
+			d, why := paper(docs, name)
 			if d == nil {
-				return fmt.Sprintf("There is no file called %q. Call list_documents to see the names.", name), nil, nil
+				return why, nil, nil
 			}
 			files = append(files, file{d.Id, d.Name})
 		}
@@ -180,9 +227,9 @@ func (a *Activities) reviewProposal(ctx context.Context, t task, step string, in
 	if err != nil {
 		return "", nil, err
 	}
-	d := find(docs, in.Document)
+	d, why := paper(docs, in.Document)
 	if d == nil {
-		return fmt.Sprintf("There is no file called %q. Call list_documents to see the names.", in.Document), nil, nil
+		return why, nil, nil
 	}
 	return onlyProposed, map[string]any{"id": step, "file": file{d.Id, d.Name}, "playbookId": i.Id, "playbook": i.Title}, nil
 }

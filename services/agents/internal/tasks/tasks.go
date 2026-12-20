@@ -134,7 +134,14 @@ func (a *Activities) Admit(ctx context.Context, id string) (string, error) {
 	return "", ctx.Err()
 }
 
-const reminder = "You have not looked anything up yet. Use a tool to find passages first."
+const (
+	reminder = "You have not looked anything up yet. Use a tool to find passages first."
+	// A request for a document that ends without a proposal is asked about once.
+	proposeNow = "You have proposed nothing yet. Call search_library, then propose_draft for a document to write, or propose_contract_review for a contract to check. If the library has nothing that suits, reply DONE."
+)
+
+// proposes says whether this recipe is there to propose a document.
+func (t task) proposes() bool { return slices.Contains(t.recipe.Tools, "propose_draft") }
 
 // Think lets the model take turn n. Turn n is two saved rows: what it was told,
 // 2n, and what it said, 2n+1. If both are there this step was already done.
@@ -325,7 +332,11 @@ func (a *Activities) told(ctx context.Context, t *task, n int) (*mpb.Turn, error
 			say("Few steps are left. Finish with what you have.")
 		}
 		if len(turn.Blocks) == 0 {
-			say(reminder)
+			if t.proposes() {
+				say(proposeNow)
+			} else {
+				say(reminder)
+			}
 		}
 		if _, err := tx.Exec(ctx, `UPDATE agents.tasks SET heard=$2 WHERE id=$1`, t.id, heard); err != nil {
 			return err
@@ -469,7 +480,7 @@ func (a *Activities) after(ctx context.Context, t task, n int) (out Turn, err er
 		// something meanwhile or it never looked anything up.
 		var unheard, looked, reminded bool
 		if err := tx.QueryRow(ctx, `SELECT EXISTS (SELECT 1 FROM agents.events e WHERE e.task_id=t.id AND e.kind='message' AND e.number>t.heard),
-			EXISTS (SELECT 1 FROM agents.task_passages p WHERE p.task_id=t.id) OR EXISTS (SELECT 1 FROM agents.events e WHERE e.task_id=t.id AND e.kind IN ('table','draft','contract')), t.reminded FROM agents.tasks t WHERE t.id=$1`, t.id).Scan(&unheard, &looked, &reminded); err != nil {
+			NOT $2 AND EXISTS (SELECT 1 FROM agents.task_passages p WHERE p.task_id=t.id) OR EXISTS (SELECT 1 FROM agents.events e WHERE e.task_id=t.id AND e.kind IN ('table','draft','contract')), t.reminded FROM agents.tasks t WHERE t.id=$1`, t.id, t.proposes()).Scan(&unheard, &looked, &reminded); err != nil {
 			return err
 		}
 		out.Done = !unheard && (looked || reminded)

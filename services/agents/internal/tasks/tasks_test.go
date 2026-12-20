@@ -777,10 +777,11 @@ func (books) ReadApproved(_ context.Context, in *corepb.ReadApprovedRequest, _ .
 
 func TestTheLibraryIsReadAndIsNoEvidence(t *testing.T) {
 	w := setup(t)
+	w.sql("UPDATE agents.tasks SET recipe='documents'")
 	w.say = []string{`search_library {"query":"tenant"} | search_library {"query":"zebra","kind":"playbook"} | search_library {"kind":"poem"} | read_library_item {"item":"rent NOTICE"} | read_library_item {"item":"Buyer's side"} | read_library_item {"item":"Twin"} | read_library_item {"item":"Never approved"}`}
 	w.run(nil)
 	got := w.results()
-	for _, part := range []string{"1 approved item:\nRent notice (template): For tenants", "Nothing has those words. This is everything:\n1 approved item:\nBuyer's side", "kind is template, clause or playbook", "The rent is [[rent]].", "We never accept: A cap on fraud", "two items with that title", "no approved item with that title"} {
+	for _, part := range []string{"1 approved item:\nRent notice (template): For tenants", "Nothing has those words. This is everything:\n1 approved item:\nBuyer's side", "kind is template, clause or playbook", "The rent is [[rent]].", "We never accept: A cap on fraud", "More than one approved item fits that title", "no approved item with that title. It has: Rent notice; Buyer's side"} {
 		if !strings.Contains(got, part) {
 			t.Errorf("%q is missing from\n%s", part, got)
 		}
@@ -794,6 +795,7 @@ func TestTheLibraryIsReadAndIsNoEvidence(t *testing.T) {
 // The agent only proposes a draft or a review. Making one takes a lawyer's click.
 func TestDraftsAndReviewsAreOnlyProposed(t *testing.T) {
 	w := setup(t)
+	w.sql("UPDATE agents.tasks SET recipe='documents'")
 	w.say = []string{`propose_draft {"title":"To the tenant","item":"Never approved"} | propose_draft {"title":"To the tenant","item":"Buyer's side"} | propose_draft {"title":"","item":"Rent notice"} | propose_draft {"title":"To the tenant","item":"Rent notice","documents":["other matter.pdf"]} | propose_contract_review {"document":"other matter.pdf","item":"Buyer's side"} | propose_contract_review {"document":"x","item":"Rent notice"}`,
 		`propose_draft {"title":"To the tenant","item":"Rent notice"} | propose_contract_review {"document":"` + w.name() + `","item":"Buyer's side"}`}
 	state, _ := w.run(nil)
@@ -801,7 +803,7 @@ func TestDraftsAndReviewsAreOnlyProposed(t *testing.T) {
 		t.Errorf("the proposal is the answer, got %s", state)
 	}
 	got := w.results()
-	if strings.Count(got, "no approved template with that title") != 2 || strings.Count(got, "no file called") != 2 || !strings.Contains(got, "Send a short title") || !strings.Contains(got, "no approved playbook with that title") || strings.Count(got, "done:"+onlyProposed) != 2 {
+	if strings.Count(got, "no approved template with that title") != 2 || strings.Count(got, "no single file called") != 2 || !strings.Contains(got, "Send a short title") || !strings.Contains(got, "no approved playbook with that title") || strings.Count(got, "done:"+onlyProposed) != 2 {
 		t.Errorf("the steps:\n%s", got)
 	}
 	var kinds, data string
@@ -820,4 +822,25 @@ func (w *world) name() string {
 		w.t.Fatal("the matter has no files", err)
 	}
 	return r.Documents[0].Name
+}
+
+func TestAShortenedNameIsEnoughWhenOnlyOneFits(t *testing.T) {
+	names := []string{"Supply agreement, buyer's side (sample)", "Supply agreement, seller's side (sample)", "Lease", "Lease of the mill", "किराया नोटिस"}
+	for said, want := range map[string]int{"buyer": 0, "supply agreement seller": 1, "LEASE": 2, "mill lease": 3, "नोटिस": 4, "supply agreement": -1, "poem": -1, "": -1, "buy": -1} {
+		if got, _ := pick(names, said); got != want {
+			t.Errorf("%q picked %d, want %d", said, got, want)
+		}
+	}
+}
+
+// A request for a document that ends without a proposal is asked about once.
+func TestADocumentRequestIsRemindedToPropose(t *testing.T) {
+	w := setup(t)
+	w.sql("UPDATE agents.tasks SET recipe='documents'")
+	w.say = []string{`search_files {"query":"x"}`, `DONE`, `propose_draft {"title":"Rent notice"}`}
+	w.run(nil)
+	var cards int
+	if err := w.admin.QueryRow(context.Background(), `SELECT count(*) FROM agents.events WHERE kind='draft'`).Scan(&cards); err != nil || cards != 1 {
+		t.Errorf("%d drafts were proposed, %v\n%s", cards, err, w.results())
+	}
 }
