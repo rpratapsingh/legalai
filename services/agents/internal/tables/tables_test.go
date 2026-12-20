@@ -410,3 +410,23 @@ func TestAReadingGoesOnWhereItStopped(t *testing.T) {
 		t.Errorf("it read %d batches again, want the 2 that were left", again)
 	}
 }
+
+// A step that Temporal still delivers after a stop must leave the cell alone.
+func TestAStoppedCellStaysStopped(t *testing.T) {
+	w := setup(t)
+	w.column("Rent?", Amount)
+	w.file("lease", "", secret)
+	w.say = func(string, string) string { t.Error("the model was asked about a stopped cell"); return none }
+	w.sql("UPDATE agents.table_cells SET status='stopped'")
+	var id string
+	if err := w.admin.QueryRow(context.Background(), `SELECT id::text FROM agents.table_cells`).Scan(&id); err != nil {
+		t.Fatal(err)
+	}
+	var suite testsuite.WorkflowTestSuite
+	env := suite.NewTestActivityEnvironment()
+	env.RegisterActivityWithOptions(w.a, activity.RegisterOptions{Name: Prefix})
+	if _, err := env.ExecuteActivity(Prefix+"ReadCell", w.fill.String(), id); err != nil {
+		t.Error(err)
+	}
+	same(t, w.cells(), "lease/Rent?: stopped")
+}

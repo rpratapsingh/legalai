@@ -188,17 +188,26 @@ func (a *Activities) Next(ctx context.Context, fill string) (ids []string, err e
 }
 
 type cell struct {
-	id, document, name, question, kind, unread, status string
-	choices                                            []string
-	from                                               int
+	id, document, name, question, kind, unread string
+	choices                                    []string
+	from                                       int
+	open                                       bool // false when it is over, or was stopped
 }
 
-func (a *Activities) cell(ctx context.Context, who authz.AccessScope, fill, id string) (c cell, err error) {
+// begin opens a cell and marks it as being read in one statement. In two, a stop
+// that came between them would be undone and the cell would look busy for ever.
+func (a *Activities) begin(ctx context.Context, who authz.AccessScope, fill, id string) (c cell, err error) {
 	c.id = id
-	err = a.Base.Save(ctx, who, "opening the cell", func(tx pgx.Tx) error {
-		return tx.QueryRow(ctx, `SELECT x.document_id::text, r.name, c.question, c.kind, c.choices, r.unread, x.status, x.read_to FROM agents.table_cells x JOIN agents.table_columns c ON c.id=x.column_id
-			JOIN agents.table_rows r ON r.table_id=x.table_id AND r.document_id=x.document_id WHERE x.id=$1 AND x.fill_id=$2`, id, fill).
-			Scan(&c.document, &c.name, &c.question, &c.kind, &c.choices, &c.unread, &c.status, &c.from)
+	err = a.Base.Save(ctx, who, "starting the cell", func(tx pgx.Tx) error {
+		err := tx.QueryRow(ctx, `UPDATE agents.table_cells x SET status='reading' FROM agents.table_columns c, agents.table_rows r
+			WHERE x.id=$1 AND x.fill_id=$2 AND x.status IN ('queued','reading') AND c.id=x.column_id AND r.table_id=x.table_id AND r.document_id=x.document_id
+			RETURNING x.document_id::text, r.name, c.question, c.kind, c.choices, r.unread, x.read_to`, id, fill).
+			Scan(&c.document, &c.name, &c.question, &c.kind, &c.choices, &c.unread, &c.from)
+		if errors.Is(err, pgx.ErrNoRows) {
+			return nil
+		}
+		c.open = err == nil
+		return err
 	})
 	return c, err
 }
@@ -211,14 +220,8 @@ func (a *Activities) ReadCell(ctx context.Context, fill, id string) error {
 	if err != nil {
 		return err
 	}
-	c, err := a.cell(ctx, who, fill, id)
-	if err != nil || c.status != "queued" && c.status != "reading" {
-		return err
-	}
-	if err := a.Base.Save(ctx, who, "starting the cell", func(tx pgx.Tx) error {
-		_, err := tx.Exec(ctx, `UPDATE agents.table_cells SET status='reading' WHERE id=$1`, id)
-		return err
-	}); err != nil {
+	c, err := a.begin(ctx, who, fill, id)
+	if err != nil || !c.open {
 		return err
 	}
 	batch := cmp.Or(a.Batch, 8)

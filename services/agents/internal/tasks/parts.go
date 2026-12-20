@@ -134,13 +134,15 @@ func (a *Activities) ReadPart(ctx context.Context, work, version string) error {
 			return a.endPart(ctx, who, project, r, version, "refused")
 		}
 	}
+	open := false // a stop that came in the meantime must not be undone
 	if err := a.save(ctx, who, "starting the part", func(tx pgx.Tx) error {
-		if _, err := tx.Exec(ctx, `UPDATE agents.part_versions SET status='working' WHERE id=$1`, version); err != nil || r.kind != "first" {
+		done, err := tx.Exec(ctx, `UPDATE agents.part_versions SET status='working' WHERE id=$1 AND status IN ('queued','working')`, version)
+		if open = err == nil && done.RowsAffected() > 0; !open || r.kind != "first" {
 			return err
 		}
-		_, err := Show(ctx, tx, who.FirmID(), project, r.task, "part:"+version+":working", "part", partEvent(r.part, r.title, "working", 0, 1))
+		_, err = Show(ctx, tx, who.FirmID(), project, r.task, "part:"+version+":working", "part", partEvent(r.part, r.title, "working", 0, 1))
 		return err
-	}); err != nil {
+	}); err != nil || !open {
 		return err
 	}
 	batch := a.Sources
