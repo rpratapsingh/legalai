@@ -18,8 +18,8 @@ import (
 	mpb "legalai.local/legalai/contracts/gen/go/modelgwv1"
 	spb "legalai.local/legalai/contracts/gen/go/searchv1"
 	"legalai.local/legalai/libs/go/authz"
-	"legalai.local/legalai/services/research/internal/guard"
-	"legalai.local/legalai/services/research/internal/verifier"
+	"legalai.local/legalai/libs/go/guard"
+	"legalai.local/legalai/libs/go/verifier"
 )
 
 const defaultSources, maxParagraphs = 8, 12
@@ -75,6 +75,7 @@ type Result struct {
 	Reasons     map[verifier.Reason]int // why paragraphs were removed; never their text
 	BadReply    bool                    // the model did not keep to the agreed shape
 	KeywordOnly bool
+	Retried     bool // the first reply failed its checks, so this is the second
 }
 
 // Out receives progress in order. Paragraph is called only for checked text.
@@ -98,7 +99,8 @@ func (e *Engine) Run(ctx context.Context, q Question, out Out) (Result, error) {
 	question, confirmed := q.Text, q.Confirmed
 	var decision guard.Decision
 	var law, files []Source
-	var lawWords, fileWords bool // only exact words could be searched
+	var lawWords, fileWords bool    // only exact words could be searched
+	var lawClose, fileClose float64 // how close the best passage is
 	limit := int32(cmp.Or(e.Sources, defaultSources))
 	if err := out.Status("searching"); err != nil {
 		return Result{}, err
@@ -118,7 +120,7 @@ func (e *Engine) Run(ctx context.Context, q Question, out Out) (Result, error) {
 			if err != nil {
 				return err
 			}
-			lawWords = r.KeywordOnly
+			lawWords, lawClose = r.KeywordOnly, r.Closeness
 			for _, p := range r.Passages {
 				law = append(law, Source{Kind: Law, ID: p.Id, Title: p.Title, Text: p.Text, Citations: p.Citations, Decided: p.Decided, Paragraph: int(p.Paragraph), Page: int(p.PageFrom), SourceID: p.SourceId})
 			}
@@ -133,7 +135,7 @@ func (e *Engine) Run(ctx context.Context, q Question, out Out) (Result, error) {
 			if err != nil {
 				return err
 			}
-			fileWords = r.KeywordOnly
+			fileWords, fileClose = r.KeywordOnly, r.Closeness
 			for _, p := range r.Passages {
 				files = append(files, Source{Kind: File, ID: p.Id, Title: p.DocumentName, Text: p.Text, Page: int(p.Page)})
 			}
@@ -156,26 +158,59 @@ func (e *Engine) Run(ctx context.Context, q Question, out Out) (Result, error) {
 		return Result{}, err
 	}
 	res := Result{Outcome: NothingFound, KeywordOnly: lawWords || fileWords, Reasons: map[verifier.Reason]int{}}
-	found := share(int(limit), files, law)
+	found := share(int(limit), files, law, fileClose, lawClose)
 	if len(found) == 0 {
 		return res, nil
 	}
 	if err := out.Status(fmt.Sprintf("reading %d passages", len(found))); err != nil {
 		return res, err
 	}
-	return e.write(ctx, question, found, res, out)
+	first, err := e.write(ctx, question, found, res, out, "")
+	// One more try, only when nothing was shown and the fault was in the form.
+	// Asking again after "not supported" would push the model to insist.
+	if err != nil || first.Outcome == Answered || !badForm(first.Reasons) {
+		return first, err
+	}
+	res.Retried, res.Reasons = true, map[verifier.Reason]int{}
+	return e.write(ctx, question, found, res, out, again)
 }
 
-// share gives case files and law about half the places each. Places one side
-// does not need go to the other.
-func share(limit int, files, law []Source) []Source {
-	f := min(len(files), max((limit+1)/2, limit-len(law)))
-	return append(slices.Clone(files[:f]), law[:min(len(law), limit-f)]...)
+const again = "\n\nAn earlier reply could not be used, because its quote was not copied exactly or its labels were wrong. Copy a shorter quote, word for word and without leaving anything out, from the source you rely on."
+
+func badForm(why map[verifier.Reason]int) bool {
+	return why[verifier.QuoteMissing]+why[verifier.UnknownSource]+why[verifier.NoSource]+why[verifier.WroteCitation] > 0
+}
+
+// farther is how much less close one side must be before it counts as beside
+// the point. Measured with the local embedding model: files unrelated to a legal
+// question were 0.05 to 0.26 behind, files that held the answer at most 0.10.
+// Measure it again when the embedding model changes.
+const farther = 0.11
+
+// share gives case files and law about half the places each. A side that is
+// clearly beside the point gets a quarter and comes last, but is never left out,
+// because closeness is only a hint. Places one side does not need go to the other.
+func share(limit int, files, law []Source, fileClose, lawClose float64) []Source {
+	half, quarter := (limit+1)/2, max(limit/4, 1)
+	measured := fileClose > 0 && lawClose > 0
+	want := half
+	lawFirst := measured && lawClose-fileClose > farther
+	if lawFirst {
+		want = quarter
+	} else if measured && fileClose-lawClose > farther {
+		want = limit - quarter
+	}
+	f := min(len(files), max(want, limit-len(law)))
+	l := min(len(law), limit-f)
+	if lawFirst {
+		return append(slices.Clone(law[:l]), files[:f]...)
+	}
+	return append(slices.Clone(files[:f]), law[:l]...)
 }
 
 var errStopped = errors.New("answer: stopped by the guard")
 
-func (e *Engine) write(ctx context.Context, question string, passages []Source, res Result, out Out) (Result, error) {
+func (e *Engine) write(ctx context.Context, question string, passages []Source, res Result, out Out, more string) (Result, error) {
 	given, byLabel := map[string]string{}, map[string]Source{}
 	var sources []*mpb.Source
 	for i, p := range passages {
@@ -204,7 +239,7 @@ func (e *Engine) write(ctx context.Context, question string, passages []Source, 
 	badReply := false   // written by step 2, read after every step has ended
 	g.Go(func() error { // 1. the model writes
 		err := e.stream(gctx, &mpb.GenerateRequest{Job: "research_answer", Rules: rules, Sources: sources, JsonSchema: schema,
-			Turns: []*mpb.Turn{{Role: mpb.Turn_ROLE_USER, Text: "Question:\n" + question}}}, pw)
+			Turns: []*mpb.Turn{{Role: mpb.Turn_ROLE_USER, Text: "Question:\n" + question + more}}}, pw)
 		pw.CloseWithError(err)
 		return err
 	})
@@ -233,7 +268,7 @@ func (e *Engine) write(ctx context.Context, question string, passages []Source, 
 		for p := range written {
 			slices.Sort(p.Sources)
 			p.Sources = slices.Compact(p.Sources)
-			p.Text = withoutLabels(p.Text, given) // before the check, so what is checked is what is shown
+			p.Text = verifier.WithoutLabels(p.Text, given) // before the check, so what is checked is what is shown
 			why, err := verifier.Check(gctx, p, given, support)
 			if err != nil {
 				return err

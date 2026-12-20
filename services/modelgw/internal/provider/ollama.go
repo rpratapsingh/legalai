@@ -4,6 +4,7 @@ import (
 	"bufio"
 	"bytes"
 	"context"
+	"crypto/rand"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -49,19 +50,48 @@ func (o Ollama) post(ctx context.Context, path string, in any) (*http.Response, 
 	return res, nil
 }
 
-func (o Ollama) Generate(ctx context.Context, r routes.Route, p Prompt, emit func(string) error) (Usage, error) {
-	type message struct {
-		Role    string `json:"role"`
-		Content string `json:"content"`
+func (o Ollama) Generate(ctx context.Context, r routes.Route, p Prompt, emit Emit) (Usage, error) {
+	type call struct {
+		ID       string `json:"id,omitempty"`
+		Function struct {
+			Name      string          `json:"name"`
+			Arguments json.RawMessage `json:"arguments"`
+		} `json:"function"`
 	}
-	msgs := []message{{"system", p.System}}
+	type message struct {
+		Role     string `json:"role"`
+		Content  string `json:"content"`
+		Calls    []call `json:"tool_calls,omitempty"`
+		ToolName string `json:"tool_name,omitempty"`
+	}
+	msgs := []message{{Role: "system", Content: p.System}}
 	for _, m := range p.Messages {
-		msgs = append(msgs, message{m.Role, m.Text})
+		said := message{Role: m.Role, Content: m.Text()}
+		for _, b := range m.Blocks {
+			switch {
+			case b.Call != nil:
+				c := call{ID: b.Call.ID}
+				c.Function.Name, c.Function.Arguments = b.Call.Name, b.Call.Input
+				said.Calls = append(said.Calls, c)
+			case b.Result != nil:
+				msgs = append(msgs, message{Role: "tool", ToolName: b.Result.Name, Content: b.Result.Text})
+			}
+		}
+		if said.Content != "" || len(said.Calls) > 0 {
+			msgs = append(msgs, said)
+		}
 	}
 	in := map[string]any{"model": r.Model, "messages": msgs, "stream": true, "think": false, "keep_alive": "10m",
-		"options": map[string]any{"num_predict": r.MaxOutputTokens, "num_ctx": 8192, "temperature": 0}}
+		"options": map[string]any{"num_predict": r.MaxOutputTokens, "num_ctx": r.ContextTokens, "temperature": 0}}
 	if p.Schema != nil {
 		in["format"] = p.Schema
+	}
+	if len(p.Tools) > 0 {
+		var tools []map[string]any
+		for _, t := range p.Tools {
+			tools = append(tools, map[string]any{"type": "function", "function": map[string]any{"name": t.Name, "description": t.Description, "parameters": t.Schema}})
+		}
+		in["tools"] = tools
 	}
 	res, err := o.post(ctx, "/api/chat", in)
 	if err != nil {
@@ -86,7 +116,15 @@ func (o Ollama) Generate(ctx context.Context, r routes.Route, p Prompt, emit fun
 			return Usage{}, fmt.Errorf("%w: ollama stopped", ErrBusy)
 		}
 		if e.Message.Content != "" {
-			if err := emit(e.Message.Content); err != nil {
+			if err := emit(Event{Text: e.Message.Content}); err != nil {
+				return Usage{}, err
+			}
+		}
+		for _, c := range e.Message.Calls {
+			if c.ID == "" {
+				c.ID = "call_" + strings.ToLower(rand.Text()[:12])
+			}
+			if err := emit(Event{Call: &Call{ID: c.ID, Name: c.Function.Name, Input: c.Function.Arguments}}); err != nil {
 				return Usage{}, err
 			}
 		}

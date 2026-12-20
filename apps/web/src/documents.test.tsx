@@ -3,7 +3,7 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { cleanup, render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, expect, test, vi } from "vitest";
-import { Documents, refuse, Status } from "./documents";
+import { AttachFiles, Documents, refuse, Status } from "./documents";
 
 afterEach(() => { cleanup(); vi.unstubAllGlobals(); });
 const project = (role: Project["role"]): Project => ({ id: "p", clientId: "c", clientName: "C", name: "P", kind: "contract", status: "active", role, opposingParty: "", court: "", caseNumber: "" });
@@ -57,4 +57,12 @@ test("viewers can read the list but not add to it", async () => {
   show("viewer");
   expect(await screen.findByText("Ready")).toBeTruthy();
   expect(screen.queryByText("Add files")).toBeNull();
+});
+
+test("files added in a reply box join the documents, and a wrong one is named", async () => {
+  vi.stubGlobal("fetch", vi.fn(async (r: Request | string) => typeof r === "string" ? new Response(null, { status: 200 }) : r.url.endsWith("/uploaded") ? new Response(null, { status: 202 }) : json({ id: "d1", uploadUrl: "http://storage/x" }, 201)));
+  render(<QueryClientProvider client={new QueryClient()}><AttachFiles projectId="p" /></QueryClientProvider>);
+  await userEvent.upload(screen.getByLabelText("Choose files"), [new File(["x"], "a.pdf"), new File([""], "empty.pdf")]);
+  expect(await screen.findByText(/1 file added to Documents/)).toBeTruthy();
+  expect(screen.getByText("empty.pdf: This file is empty.")).toBeTruthy();
 });

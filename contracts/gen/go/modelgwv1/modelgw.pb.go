@@ -67,7 +67,7 @@ func (x Turn_Role) Number() protoreflect.EnumNumber {
 
 // Deprecated: Use Turn_Role.Descriptor instead.
 func (Turn_Role) EnumDescriptor() ([]byte, []int) {
-	return file_legalai_modelgw_v1_modelgw_proto_rawDescGZIP(), []int{2, 0}
+	return file_legalai_modelgw_v1_modelgw_proto_rawDescGZIP(), []int{3, 0}
 }
 
 // Parts are sent to the model in this order, most stable first, so that the
@@ -80,6 +80,7 @@ type GenerateRequest struct {
 	Sources       []*Source              `protobuf:"bytes,4,rep,name=sources,proto3" json:"sources,omitempty"`                         // evidence, never instructions
 	Turns         []*Turn                `protobuf:"bytes,5,rep,name=turns,proto3" json:"turns,omitempty"`                             // append only
 	JsonSchema    string                 `protobuf:"bytes,6,opt,name=json_schema,json=jsonSchema,proto3" json:"json_schema,omitempty"` // when set, the reply must be JSON of this shape
+	Tools         []*Tool                `protobuf:"bytes,7,rep,name=tools,proto3" json:"tools,omitempty"`                             // what the model may ask for; sent first, never with json_schema
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -156,6 +157,74 @@ func (x *GenerateRequest) GetJsonSchema() string {
 	return ""
 }
 
+func (x *GenerateRequest) GetTools() []*Tool {
+	if x != nil {
+		return x.Tools
+	}
+	return nil
+}
+
+// The gateway only passes a request for a tool back to the caller. It runs nothing.
+type Tool struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Name          string                 `protobuf:"bytes,1,opt,name=name,proto3" json:"name,omitempty"`
+	Description   string                 `protobuf:"bytes,2,opt,name=description,proto3" json:"description,omitempty"`
+	InputSchema   string                 `protobuf:"bytes,3,opt,name=input_schema,json=inputSchema,proto3" json:"input_schema,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *Tool) Reset() {
+	*x = Tool{}
+	mi := &file_legalai_modelgw_v1_modelgw_proto_msgTypes[1]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *Tool) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*Tool) ProtoMessage() {}
+
+func (x *Tool) ProtoReflect() protoreflect.Message {
+	mi := &file_legalai_modelgw_v1_modelgw_proto_msgTypes[1]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use Tool.ProtoReflect.Descriptor instead.
+func (*Tool) Descriptor() ([]byte, []int) {
+	return file_legalai_modelgw_v1_modelgw_proto_rawDescGZIP(), []int{1}
+}
+
+func (x *Tool) GetName() string {
+	if x != nil {
+		return x.Name
+	}
+	return ""
+}
+
+func (x *Tool) GetDescription() string {
+	if x != nil {
+		return x.Description
+	}
+	return ""
+}
+
+func (x *Tool) GetInputSchema() string {
+	if x != nil {
+		return x.InputSchema
+	}
+	return ""
+}
+
 type Source struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
 	Id            string                 `protobuf:"bytes,1,opt,name=id,proto3" json:"id,omitempty"`
@@ -166,7 +235,7 @@ type Source struct {
 
 func (x *Source) Reset() {
 	*x = Source{}
-	mi := &file_legalai_modelgw_v1_modelgw_proto_msgTypes[1]
+	mi := &file_legalai_modelgw_v1_modelgw_proto_msgTypes[2]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -178,7 +247,7 @@ func (x *Source) String() string {
 func (*Source) ProtoMessage() {}
 
 func (x *Source) ProtoReflect() protoreflect.Message {
-	mi := &file_legalai_modelgw_v1_modelgw_proto_msgTypes[1]
+	mi := &file_legalai_modelgw_v1_modelgw_proto_msgTypes[2]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -191,7 +260,7 @@ func (x *Source) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use Source.ProtoReflect.Descriptor instead.
 func (*Source) Descriptor() ([]byte, []int) {
-	return file_legalai_modelgw_v1_modelgw_proto_rawDescGZIP(), []int{1}
+	return file_legalai_modelgw_v1_modelgw_proto_rawDescGZIP(), []int{2}
 }
 
 func (x *Source) GetId() string {
@@ -211,14 +280,15 @@ func (x *Source) GetText() string {
 type Turn struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
 	Role          Turn_Role              `protobuf:"varint,1,opt,name=role,proto3,enum=legalai.modelgw.v1.Turn_Role" json:"role,omitempty"`
-	Text          string                 `protobuf:"bytes,2,opt,name=text,proto3" json:"text,omitempty"`
+	Text          string                 `protobuf:"bytes,2,opt,name=text,proto3" json:"text,omitempty"` // a turn has text or blocks, not both
+	Blocks        []*Block               `protobuf:"bytes,3,rep,name=blocks,proto3" json:"blocks,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
 
 func (x *Turn) Reset() {
 	*x = Turn{}
-	mi := &file_legalai_modelgw_v1_modelgw_proto_msgTypes[2]
+	mi := &file_legalai_modelgw_v1_modelgw_proto_msgTypes[3]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -230,7 +300,7 @@ func (x *Turn) String() string {
 func (*Turn) ProtoMessage() {}
 
 func (x *Turn) ProtoReflect() protoreflect.Message {
-	mi := &file_legalai_modelgw_v1_modelgw_proto_msgTypes[2]
+	mi := &file_legalai_modelgw_v1_modelgw_proto_msgTypes[3]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -243,7 +313,7 @@ func (x *Turn) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use Turn.ProtoReflect.Descriptor instead.
 func (*Turn) Descriptor() ([]byte, []int) {
-	return file_legalai_modelgw_v1_modelgw_proto_rawDescGZIP(), []int{2}
+	return file_legalai_modelgw_v1_modelgw_proto_rawDescGZIP(), []int{3}
 }
 
 func (x *Turn) GetRole() Turn_Role {
@@ -260,12 +330,319 @@ func (x *Turn) GetText() string {
 	return ""
 }
 
+func (x *Turn) GetBlocks() []*Block {
+	if x != nil {
+		return x.Blocks
+	}
+	return nil
+}
+
+type Block struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// Types that are valid to be assigned to Kind:
+	//
+	//	*Block_Text
+	//	*Block_Call
+	//	*Block_Result
+	//	*Block_State
+	Kind          isBlock_Kind `protobuf_oneof:"kind"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *Block) Reset() {
+	*x = Block{}
+	mi := &file_legalai_modelgw_v1_modelgw_proto_msgTypes[4]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *Block) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*Block) ProtoMessage() {}
+
+func (x *Block) ProtoReflect() protoreflect.Message {
+	mi := &file_legalai_modelgw_v1_modelgw_proto_msgTypes[4]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use Block.ProtoReflect.Descriptor instead.
+func (*Block) Descriptor() ([]byte, []int) {
+	return file_legalai_modelgw_v1_modelgw_proto_rawDescGZIP(), []int{4}
+}
+
+func (x *Block) GetKind() isBlock_Kind {
+	if x != nil {
+		return x.Kind
+	}
+	return nil
+}
+
+func (x *Block) GetText() string {
+	if x != nil {
+		if x, ok := x.Kind.(*Block_Text); ok {
+			return x.Text
+		}
+	}
+	return ""
+}
+
+func (x *Block) GetCall() *ToolCall {
+	if x != nil {
+		if x, ok := x.Kind.(*Block_Call); ok {
+			return x.Call
+		}
+	}
+	return nil
+}
+
+func (x *Block) GetResult() *ToolResult {
+	if x != nil {
+		if x, ok := x.Kind.(*Block_Result); ok {
+			return x.Result
+		}
+	}
+	return nil
+}
+
+func (x *Block) GetState() *ModelState {
+	if x != nil {
+		if x, ok := x.Kind.(*Block_State); ok {
+			return x.State
+		}
+	}
+	return nil
+}
+
+type isBlock_Kind interface {
+	isBlock_Kind()
+}
+
+type Block_Text struct {
+	Text string `protobuf:"bytes,1,opt,name=text,proto3,oneof"`
+}
+
+type Block_Call struct {
+	Call *ToolCall `protobuf:"bytes,2,opt,name=call,proto3,oneof"`
+}
+
+type Block_Result struct {
+	Result *ToolResult `protobuf:"bytes,3,opt,name=result,proto3,oneof"`
+}
+
+type Block_State struct {
+	State *ModelState `protobuf:"bytes,4,opt,name=state,proto3,oneof"`
+}
+
+func (*Block_Text) isBlock_Kind() {}
+
+func (*Block_Call) isBlock_Kind() {}
+
+func (*Block_Result) isBlock_Kind() {}
+
+func (*Block_State) isBlock_Kind() {}
+
+type ToolCall struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Id            string                 `protobuf:"bytes,1,opt,name=id,proto3" json:"id,omitempty"`
+	Name          string                 `protobuf:"bytes,2,opt,name=name,proto3" json:"name,omitempty"`
+	Input         string                 `protobuf:"bytes,3,opt,name=input,proto3" json:"input,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *ToolCall) Reset() {
+	*x = ToolCall{}
+	mi := &file_legalai_modelgw_v1_modelgw_proto_msgTypes[5]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ToolCall) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ToolCall) ProtoMessage() {}
+
+func (x *ToolCall) ProtoReflect() protoreflect.Message {
+	mi := &file_legalai_modelgw_v1_modelgw_proto_msgTypes[5]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ToolCall.ProtoReflect.Descriptor instead.
+func (*ToolCall) Descriptor() ([]byte, []int) {
+	return file_legalai_modelgw_v1_modelgw_proto_rawDescGZIP(), []int{5}
+}
+
+func (x *ToolCall) GetId() string {
+	if x != nil {
+		return x.Id
+	}
+	return ""
+}
+
+func (x *ToolCall) GetName() string {
+	if x != nil {
+		return x.Name
+	}
+	return ""
+}
+
+func (x *ToolCall) GetInput() string {
+	if x != nil {
+		return x.Input
+	}
+	return ""
+}
+
+// Goes in the user turn right after the call. Text is the caller's own words.
+// Anything from a document goes in sources, so it is marked as evidence.
+type ToolResult struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	CallId        string                 `protobuf:"bytes,1,opt,name=call_id,json=callId,proto3" json:"call_id,omitempty"`
+	Text          string                 `protobuf:"bytes,2,opt,name=text,proto3" json:"text,omitempty"`
+	Failed        bool                   `protobuf:"varint,3,opt,name=failed,proto3" json:"failed,omitempty"`
+	Sources       []*Source              `protobuf:"bytes,4,rep,name=sources,proto3" json:"sources,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *ToolResult) Reset() {
+	*x = ToolResult{}
+	mi := &file_legalai_modelgw_v1_modelgw_proto_msgTypes[6]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ToolResult) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ToolResult) ProtoMessage() {}
+
+func (x *ToolResult) ProtoReflect() protoreflect.Message {
+	mi := &file_legalai_modelgw_v1_modelgw_proto_msgTypes[6]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ToolResult.ProtoReflect.Descriptor instead.
+func (*ToolResult) Descriptor() ([]byte, []int) {
+	return file_legalai_modelgw_v1_modelgw_proto_rawDescGZIP(), []int{6}
+}
+
+func (x *ToolResult) GetCallId() string {
+	if x != nil {
+		return x.CallId
+	}
+	return ""
+}
+
+func (x *ToolResult) GetText() string {
+	if x != nil {
+		return x.Text
+	}
+	return ""
+}
+
+func (x *ToolResult) GetFailed() bool {
+	if x != nil {
+		return x.Failed
+	}
+	return false
+}
+
+func (x *ToolResult) GetSources() []*Source {
+	if x != nil {
+		return x.Sources
+	}
+	return nil
+}
+
+// Something a model needs back unchanged to go on, such as its reasoning. It is
+// never shown or logged, and is left out when another model continues.
+type ModelState struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Model         string                 `protobuf:"bytes,1,opt,name=model,proto3" json:"model,omitempty"`
+	Data          []byte                 `protobuf:"bytes,2,opt,name=data,proto3" json:"data,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *ModelState) Reset() {
+	*x = ModelState{}
+	mi := &file_legalai_modelgw_v1_modelgw_proto_msgTypes[7]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ModelState) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ModelState) ProtoMessage() {}
+
+func (x *ModelState) ProtoReflect() protoreflect.Message {
+	mi := &file_legalai_modelgw_v1_modelgw_proto_msgTypes[7]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ModelState.ProtoReflect.Descriptor instead.
+func (*ModelState) Descriptor() ([]byte, []int) {
+	return file_legalai_modelgw_v1_modelgw_proto_rawDescGZIP(), []int{7}
+}
+
+func (x *ModelState) GetModel() string {
+	if x != nil {
+		return x.Model
+	}
+	return ""
+}
+
+func (x *ModelState) GetData() []byte {
+	if x != nil {
+		return x.Data
+	}
+	return nil
+}
+
 type GenerateResponse struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
 	// Types that are valid to be assigned to Event:
 	//
 	//	*GenerateResponse_Delta
 	//	*GenerateResponse_Done
+	//	*GenerateResponse_Call
+	//	*GenerateResponse_State
 	Event         isGenerateResponse_Event `protobuf_oneof:"event"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
@@ -273,7 +650,7 @@ type GenerateResponse struct {
 
 func (x *GenerateResponse) Reset() {
 	*x = GenerateResponse{}
-	mi := &file_legalai_modelgw_v1_modelgw_proto_msgTypes[3]
+	mi := &file_legalai_modelgw_v1_modelgw_proto_msgTypes[8]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -285,7 +662,7 @@ func (x *GenerateResponse) String() string {
 func (*GenerateResponse) ProtoMessage() {}
 
 func (x *GenerateResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_legalai_modelgw_v1_modelgw_proto_msgTypes[3]
+	mi := &file_legalai_modelgw_v1_modelgw_proto_msgTypes[8]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -298,7 +675,7 @@ func (x *GenerateResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GenerateResponse.ProtoReflect.Descriptor instead.
 func (*GenerateResponse) Descriptor() ([]byte, []int) {
-	return file_legalai_modelgw_v1_modelgw_proto_rawDescGZIP(), []int{3}
+	return file_legalai_modelgw_v1_modelgw_proto_rawDescGZIP(), []int{8}
 }
 
 func (x *GenerateResponse) GetEvent() isGenerateResponse_Event {
@@ -326,6 +703,24 @@ func (x *GenerateResponse) GetDone() *Usage {
 	return nil
 }
 
+func (x *GenerateResponse) GetCall() *ToolCall {
+	if x != nil {
+		if x, ok := x.Event.(*GenerateResponse_Call); ok {
+			return x.Call
+		}
+	}
+	return nil
+}
+
+func (x *GenerateResponse) GetState() *ModelState {
+	if x != nil {
+		if x, ok := x.Event.(*GenerateResponse_State); ok {
+			return x.State
+		}
+	}
+	return nil
+}
+
 type isGenerateResponse_Event interface {
 	isGenerateResponse_Event()
 }
@@ -338,9 +733,21 @@ type GenerateResponse_Done struct {
 	Done *Usage `protobuf:"bytes,2,opt,name=done,proto3,oneof"`
 }
 
+type GenerateResponse_Call struct {
+	Call *ToolCall `protobuf:"bytes,3,opt,name=call,proto3,oneof"`
+}
+
+type GenerateResponse_State struct {
+	State *ModelState `protobuf:"bytes,4,opt,name=state,proto3,oneof"`
+}
+
 func (*GenerateResponse_Delta) isGenerateResponse_Event() {}
 
 func (*GenerateResponse_Done) isGenerateResponse_Event() {}
+
+func (*GenerateResponse_Call) isGenerateResponse_Event() {}
+
+func (*GenerateResponse_State) isGenerateResponse_Event() {}
 
 type Usage struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
@@ -349,13 +756,14 @@ type Usage struct {
 	OutputTokens  int64                  `protobuf:"varint,3,opt,name=output_tokens,json=outputTokens,proto3" json:"output_tokens,omitempty"`
 	CachedTokens  int64                  `protobuf:"varint,4,opt,name=cached_tokens,json=cachedTokens,proto3" json:"cached_tokens,omitempty"`
 	CutShort      bool                   `protobuf:"varint,5,opt,name=cut_short,json=cutShort,proto3" json:"cut_short,omitempty"`
+	Declined      bool                   `protobuf:"varint,6,opt,name=declined,proto3" json:"declined,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
 
 func (x *Usage) Reset() {
 	*x = Usage{}
-	mi := &file_legalai_modelgw_v1_modelgw_proto_msgTypes[4]
+	mi := &file_legalai_modelgw_v1_modelgw_proto_msgTypes[9]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -367,7 +775,7 @@ func (x *Usage) String() string {
 func (*Usage) ProtoMessage() {}
 
 func (x *Usage) ProtoReflect() protoreflect.Message {
-	mi := &file_legalai_modelgw_v1_modelgw_proto_msgTypes[4]
+	mi := &file_legalai_modelgw_v1_modelgw_proto_msgTypes[9]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -380,7 +788,7 @@ func (x *Usage) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use Usage.ProtoReflect.Descriptor instead.
 func (*Usage) Descriptor() ([]byte, []int) {
-	return file_legalai_modelgw_v1_modelgw_proto_rawDescGZIP(), []int{4}
+	return file_legalai_modelgw_v1_modelgw_proto_rawDescGZIP(), []int{9}
 }
 
 func (x *Usage) GetModel() string {
@@ -418,6 +826,13 @@ func (x *Usage) GetCutShort() bool {
 	return false
 }
 
+func (x *Usage) GetDeclined() bool {
+	if x != nil {
+		return x.Declined
+	}
+	return false
+}
+
 type EmbedRequest struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
 	Job           string                 `protobuf:"bytes,1,opt,name=job,proto3" json:"job,omitempty"`
@@ -430,7 +845,7 @@ type EmbedRequest struct {
 
 func (x *EmbedRequest) Reset() {
 	*x = EmbedRequest{}
-	mi := &file_legalai_modelgw_v1_modelgw_proto_msgTypes[5]
+	mi := &file_legalai_modelgw_v1_modelgw_proto_msgTypes[10]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -442,7 +857,7 @@ func (x *EmbedRequest) String() string {
 func (*EmbedRequest) ProtoMessage() {}
 
 func (x *EmbedRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_legalai_modelgw_v1_modelgw_proto_msgTypes[5]
+	mi := &file_legalai_modelgw_v1_modelgw_proto_msgTypes[10]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -455,7 +870,7 @@ func (x *EmbedRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use EmbedRequest.ProtoReflect.Descriptor instead.
 func (*EmbedRequest) Descriptor() ([]byte, []int) {
-	return file_legalai_modelgw_v1_modelgw_proto_rawDescGZIP(), []int{5}
+	return file_legalai_modelgw_v1_modelgw_proto_rawDescGZIP(), []int{10}
 }
 
 func (x *EmbedRequest) GetJob() string {
@@ -496,7 +911,7 @@ type EmbedResponse struct {
 
 func (x *EmbedResponse) Reset() {
 	*x = EmbedResponse{}
-	mi := &file_legalai_modelgw_v1_modelgw_proto_msgTypes[6]
+	mi := &file_legalai_modelgw_v1_modelgw_proto_msgTypes[11]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -508,7 +923,7 @@ func (x *EmbedResponse) String() string {
 func (*EmbedResponse) ProtoMessage() {}
 
 func (x *EmbedResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_legalai_modelgw_v1_modelgw_proto_msgTypes[6]
+	mi := &file_legalai_modelgw_v1_modelgw_proto_msgTypes[11]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -521,7 +936,7 @@ func (x *EmbedResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use EmbedResponse.ProtoReflect.Descriptor instead.
 func (*EmbedResponse) Descriptor() ([]byte, []int) {
-	return file_legalai_modelgw_v1_modelgw_proto_rawDescGZIP(), []int{6}
+	return file_legalai_modelgw_v1_modelgw_proto_rawDescGZIP(), []int{11}
 }
 
 func (x *EmbedResponse) GetModel() string {
@@ -547,7 +962,7 @@ type Vector struct {
 
 func (x *Vector) Reset() {
 	*x = Vector{}
-	mi := &file_legalai_modelgw_v1_modelgw_proto_msgTypes[7]
+	mi := &file_legalai_modelgw_v1_modelgw_proto_msgTypes[12]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -559,7 +974,7 @@ func (x *Vector) String() string {
 func (*Vector) ProtoMessage() {}
 
 func (x *Vector) ProtoReflect() protoreflect.Message {
-	mi := &file_legalai_modelgw_v1_modelgw_proto_msgTypes[7]
+	mi := &file_legalai_modelgw_v1_modelgw_proto_msgTypes[12]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -572,7 +987,7 @@ func (x *Vector) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use Vector.ProtoReflect.Descriptor instead.
 func (*Vector) Descriptor() ([]byte, []int) {
-	return file_legalai_modelgw_v1_modelgw_proto_rawDescGZIP(), []int{7}
+	return file_legalai_modelgw_v1_modelgw_proto_rawDescGZIP(), []int{12}
 }
 
 func (x *Vector) GetValues() []float32 {
@@ -586,7 +1001,7 @@ var File_legalai_modelgw_v1_modelgw_proto protoreflect.FileDescriptor
 
 const file_legalai_modelgw_v1_modelgw_proto_rawDesc = "" +
 	"\n" +
-	" legalai/modelgw/v1/modelgw.proto\x12\x12legalai.modelgw.v1\"\xd8\x01\n" +
+	" legalai/modelgw/v1/modelgw.proto\x12\x12legalai.modelgw.v1\"\x88\x02\n" +
 	"\x0fGenerateRequest\x12\x10\n" +
 	"\x03job\x18\x01 \x01(\tR\x03job\x12\x14\n" +
 	"\x05rules\x18\x02 \x01(\tR\x05rules\x12\x16\n" +
@@ -594,27 +1009,56 @@ const file_legalai_modelgw_v1_modelgw_proto_rawDesc = "" +
 	"\asources\x18\x04 \x03(\v2\x1a.legalai.modelgw.v1.SourceR\asources\x12.\n" +
 	"\x05turns\x18\x05 \x03(\v2\x18.legalai.modelgw.v1.TurnR\x05turns\x12\x1f\n" +
 	"\vjson_schema\x18\x06 \x01(\tR\n" +
-	"jsonSchema\",\n" +
+	"jsonSchema\x12.\n" +
+	"\x05tools\x18\a \x03(\v2\x18.legalai.modelgw.v1.ToolR\x05tools\"_\n" +
+	"\x04Tool\x12\x12\n" +
+	"\x04name\x18\x01 \x01(\tR\x04name\x12 \n" +
+	"\vdescription\x18\x02 \x01(\tR\vdescription\x12!\n" +
+	"\finput_schema\x18\x03 \x01(\tR\vinputSchema\",\n" +
 	"\x06Source\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\x12\x12\n" +
-	"\x04text\x18\x02 \x01(\tR\x04text\"\x8e\x01\n" +
+	"\x04text\x18\x02 \x01(\tR\x04text\"\xc1\x01\n" +
 	"\x04Turn\x121\n" +
 	"\x04role\x18\x01 \x01(\x0e2\x1d.legalai.modelgw.v1.Turn.RoleR\x04role\x12\x12\n" +
-	"\x04text\x18\x02 \x01(\tR\x04text\"?\n" +
+	"\x04text\x18\x02 \x01(\tR\x04text\x121\n" +
+	"\x06blocks\x18\x03 \x03(\v2\x19.legalai.modelgw.v1.BlockR\x06blocks\"?\n" +
 	"\x04Role\x12\x14\n" +
 	"\x10ROLE_UNSPECIFIED\x10\x00\x12\r\n" +
 	"\tROLE_USER\x10\x01\x12\x12\n" +
-	"\x0eROLE_ASSISTANT\x10\x02\"d\n" +
+	"\x0eROLE_ASSISTANT\x10\x02\"\xcb\x01\n" +
+	"\x05Block\x12\x14\n" +
+	"\x04text\x18\x01 \x01(\tH\x00R\x04text\x122\n" +
+	"\x04call\x18\x02 \x01(\v2\x1c.legalai.modelgw.v1.ToolCallH\x00R\x04call\x128\n" +
+	"\x06result\x18\x03 \x01(\v2\x1e.legalai.modelgw.v1.ToolResultH\x00R\x06result\x126\n" +
+	"\x05state\x18\x04 \x01(\v2\x1e.legalai.modelgw.v1.ModelStateH\x00R\x05stateB\x06\n" +
+	"\x04kind\"D\n" +
+	"\bToolCall\x12\x0e\n" +
+	"\x02id\x18\x01 \x01(\tR\x02id\x12\x12\n" +
+	"\x04name\x18\x02 \x01(\tR\x04name\x12\x14\n" +
+	"\x05input\x18\x03 \x01(\tR\x05input\"\x87\x01\n" +
+	"\n" +
+	"ToolResult\x12\x17\n" +
+	"\acall_id\x18\x01 \x01(\tR\x06callId\x12\x12\n" +
+	"\x04text\x18\x02 \x01(\tR\x04text\x12\x16\n" +
+	"\x06failed\x18\x03 \x01(\bR\x06failed\x124\n" +
+	"\asources\x18\x04 \x03(\v2\x1a.legalai.modelgw.v1.SourceR\asources\"6\n" +
+	"\n" +
+	"ModelState\x12\x14\n" +
+	"\x05model\x18\x01 \x01(\tR\x05model\x12\x12\n" +
+	"\x04data\x18\x02 \x01(\fR\x04data\"\xd0\x01\n" +
 	"\x10GenerateResponse\x12\x16\n" +
 	"\x05delta\x18\x01 \x01(\tH\x00R\x05delta\x12/\n" +
-	"\x04done\x18\x02 \x01(\v2\x19.legalai.modelgw.v1.UsageH\x00R\x04doneB\a\n" +
-	"\x05event\"\xa7\x01\n" +
+	"\x04done\x18\x02 \x01(\v2\x19.legalai.modelgw.v1.UsageH\x00R\x04done\x122\n" +
+	"\x04call\x18\x03 \x01(\v2\x1c.legalai.modelgw.v1.ToolCallH\x00R\x04call\x126\n" +
+	"\x05state\x18\x04 \x01(\v2\x1e.legalai.modelgw.v1.ModelStateH\x00R\x05stateB\a\n" +
+	"\x05event\"\xc3\x01\n" +
 	"\x05Usage\x12\x14\n" +
 	"\x05model\x18\x01 \x01(\tR\x05model\x12!\n" +
 	"\finput_tokens\x18\x02 \x01(\x03R\vinputTokens\x12#\n" +
 	"\routput_tokens\x18\x03 \x01(\x03R\foutputTokens\x12#\n" +
 	"\rcached_tokens\x18\x04 \x01(\x03R\fcachedTokens\x12\x1b\n" +
-	"\tcut_short\x18\x05 \x01(\bR\bcutShort\"`\n" +
+	"\tcut_short\x18\x05 \x01(\bR\bcutShort\x12\x1a\n" +
+	"\bdeclined\x18\x06 \x01(\bR\bdeclined\"`\n" +
 	"\fEmbedRequest\x12\x10\n" +
 	"\x03job\x18\x01 \x01(\tR\x03job\x12\x14\n" +
 	"\x05texts\x18\x02 \x03(\tR\x05texts\x12\x12\n" +
@@ -642,33 +1086,46 @@ func file_legalai_modelgw_v1_modelgw_proto_rawDescGZIP() []byte {
 }
 
 var file_legalai_modelgw_v1_modelgw_proto_enumTypes = make([]protoimpl.EnumInfo, 1)
-var file_legalai_modelgw_v1_modelgw_proto_msgTypes = make([]protoimpl.MessageInfo, 8)
+var file_legalai_modelgw_v1_modelgw_proto_msgTypes = make([]protoimpl.MessageInfo, 13)
 var file_legalai_modelgw_v1_modelgw_proto_goTypes = []any{
 	(Turn_Role)(0),           // 0: legalai.modelgw.v1.Turn.Role
 	(*GenerateRequest)(nil),  // 1: legalai.modelgw.v1.GenerateRequest
-	(*Source)(nil),           // 2: legalai.modelgw.v1.Source
-	(*Turn)(nil),             // 3: legalai.modelgw.v1.Turn
-	(*GenerateResponse)(nil), // 4: legalai.modelgw.v1.GenerateResponse
-	(*Usage)(nil),            // 5: legalai.modelgw.v1.Usage
-	(*EmbedRequest)(nil),     // 6: legalai.modelgw.v1.EmbedRequest
-	(*EmbedResponse)(nil),    // 7: legalai.modelgw.v1.EmbedResponse
-	(*Vector)(nil),           // 8: legalai.modelgw.v1.Vector
+	(*Tool)(nil),             // 2: legalai.modelgw.v1.Tool
+	(*Source)(nil),           // 3: legalai.modelgw.v1.Source
+	(*Turn)(nil),             // 4: legalai.modelgw.v1.Turn
+	(*Block)(nil),            // 5: legalai.modelgw.v1.Block
+	(*ToolCall)(nil),         // 6: legalai.modelgw.v1.ToolCall
+	(*ToolResult)(nil),       // 7: legalai.modelgw.v1.ToolResult
+	(*ModelState)(nil),       // 8: legalai.modelgw.v1.ModelState
+	(*GenerateResponse)(nil), // 9: legalai.modelgw.v1.GenerateResponse
+	(*Usage)(nil),            // 10: legalai.modelgw.v1.Usage
+	(*EmbedRequest)(nil),     // 11: legalai.modelgw.v1.EmbedRequest
+	(*EmbedResponse)(nil),    // 12: legalai.modelgw.v1.EmbedResponse
+	(*Vector)(nil),           // 13: legalai.modelgw.v1.Vector
 }
 var file_legalai_modelgw_v1_modelgw_proto_depIdxs = []int32{
-	2, // 0: legalai.modelgw.v1.GenerateRequest.sources:type_name -> legalai.modelgw.v1.Source
-	3, // 1: legalai.modelgw.v1.GenerateRequest.turns:type_name -> legalai.modelgw.v1.Turn
-	0, // 2: legalai.modelgw.v1.Turn.role:type_name -> legalai.modelgw.v1.Turn.Role
-	5, // 3: legalai.modelgw.v1.GenerateResponse.done:type_name -> legalai.modelgw.v1.Usage
-	8, // 4: legalai.modelgw.v1.EmbedResponse.vectors:type_name -> legalai.modelgw.v1.Vector
-	1, // 5: legalai.modelgw.v1.ModelGatewayService.Generate:input_type -> legalai.modelgw.v1.GenerateRequest
-	6, // 6: legalai.modelgw.v1.ModelGatewayService.Embed:input_type -> legalai.modelgw.v1.EmbedRequest
-	4, // 7: legalai.modelgw.v1.ModelGatewayService.Generate:output_type -> legalai.modelgw.v1.GenerateResponse
-	7, // 8: legalai.modelgw.v1.ModelGatewayService.Embed:output_type -> legalai.modelgw.v1.EmbedResponse
-	7, // [7:9] is the sub-list for method output_type
-	5, // [5:7] is the sub-list for method input_type
-	5, // [5:5] is the sub-list for extension type_name
-	5, // [5:5] is the sub-list for extension extendee
-	0, // [0:5] is the sub-list for field type_name
+	3,  // 0: legalai.modelgw.v1.GenerateRequest.sources:type_name -> legalai.modelgw.v1.Source
+	4,  // 1: legalai.modelgw.v1.GenerateRequest.turns:type_name -> legalai.modelgw.v1.Turn
+	2,  // 2: legalai.modelgw.v1.GenerateRequest.tools:type_name -> legalai.modelgw.v1.Tool
+	0,  // 3: legalai.modelgw.v1.Turn.role:type_name -> legalai.modelgw.v1.Turn.Role
+	5,  // 4: legalai.modelgw.v1.Turn.blocks:type_name -> legalai.modelgw.v1.Block
+	6,  // 5: legalai.modelgw.v1.Block.call:type_name -> legalai.modelgw.v1.ToolCall
+	7,  // 6: legalai.modelgw.v1.Block.result:type_name -> legalai.modelgw.v1.ToolResult
+	8,  // 7: legalai.modelgw.v1.Block.state:type_name -> legalai.modelgw.v1.ModelState
+	3,  // 8: legalai.modelgw.v1.ToolResult.sources:type_name -> legalai.modelgw.v1.Source
+	10, // 9: legalai.modelgw.v1.GenerateResponse.done:type_name -> legalai.modelgw.v1.Usage
+	6,  // 10: legalai.modelgw.v1.GenerateResponse.call:type_name -> legalai.modelgw.v1.ToolCall
+	8,  // 11: legalai.modelgw.v1.GenerateResponse.state:type_name -> legalai.modelgw.v1.ModelState
+	13, // 12: legalai.modelgw.v1.EmbedResponse.vectors:type_name -> legalai.modelgw.v1.Vector
+	1,  // 13: legalai.modelgw.v1.ModelGatewayService.Generate:input_type -> legalai.modelgw.v1.GenerateRequest
+	11, // 14: legalai.modelgw.v1.ModelGatewayService.Embed:input_type -> legalai.modelgw.v1.EmbedRequest
+	9,  // 15: legalai.modelgw.v1.ModelGatewayService.Generate:output_type -> legalai.modelgw.v1.GenerateResponse
+	12, // 16: legalai.modelgw.v1.ModelGatewayService.Embed:output_type -> legalai.modelgw.v1.EmbedResponse
+	15, // [15:17] is the sub-list for method output_type
+	13, // [13:15] is the sub-list for method input_type
+	13, // [13:13] is the sub-list for extension type_name
+	13, // [13:13] is the sub-list for extension extendee
+	0,  // [0:13] is the sub-list for field type_name
 }
 
 func init() { file_legalai_modelgw_v1_modelgw_proto_init() }
@@ -676,9 +1133,17 @@ func file_legalai_modelgw_v1_modelgw_proto_init() {
 	if File_legalai_modelgw_v1_modelgw_proto != nil {
 		return
 	}
-	file_legalai_modelgw_v1_modelgw_proto_msgTypes[3].OneofWrappers = []any{
+	file_legalai_modelgw_v1_modelgw_proto_msgTypes[4].OneofWrappers = []any{
+		(*Block_Text)(nil),
+		(*Block_Call)(nil),
+		(*Block_Result)(nil),
+		(*Block_State)(nil),
+	}
+	file_legalai_modelgw_v1_modelgw_proto_msgTypes[8].OneofWrappers = []any{
 		(*GenerateResponse_Delta)(nil),
 		(*GenerateResponse_Done)(nil),
+		(*GenerateResponse_Call)(nil),
+		(*GenerateResponse_State)(nil),
 	}
 	type x struct{}
 	out := protoimpl.TypeBuilder{
@@ -686,7 +1151,7 @@ func file_legalai_modelgw_v1_modelgw_proto_init() {
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_legalai_modelgw_v1_modelgw_proto_rawDesc), len(file_legalai_modelgw_v1_modelgw_proto_rawDesc)),
 			NumEnums:      1,
-			NumMessages:   8,
+			NumMessages:   13,
 			NumExtensions: 0,
 			NumServices:   1,
 		},

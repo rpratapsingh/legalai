@@ -21,6 +21,7 @@ The local models are tiny. They show that the parts work together, not how good 
 | How an answer is written and checked | `services/research/internal/answer`, `internal/verifier` |
 | How a file is read | `services/ingest/internal/reading` (order of steps), `services/docproc` (text and OCR) |
 | A long task | `recipes/` (what it does), `services/agents/internal/runs` (how it runs) |
+| How the screens look | `libs/ts/ui` (colours, type, shared parts), then `apps/web/src/shell.tsx` (sidebar) and `matter.tsx` (tabs) |
 | Which model does a job | `config/models.*.yaml` |
 | What later judgments did to a case | `services/corpus/internal/citator` (the rules), `corpus review` (the queue for lawyers) |
 | What an old criminal law section became | `services/corpus/codes` (the rows), then `corpus load-codes`, `corpus review-codes` and `corpus score-codes` |

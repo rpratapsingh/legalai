@@ -5,6 +5,8 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"fmt"
+	"slices"
 	"strings"
 
 	"legalai.local/legalai/services/modelgw/internal/routes"
@@ -13,42 +15,114 @@ import (
 // ErrBusy means trying again, or elsewhere, may work.
 var ErrBusy = errors.New("provider: busy or unavailable")
 
-type Message struct{ Role, Text string }
+type Message struct {
+	Role   string // "user" or "assistant"
+	Blocks []Block
+}
+
+// Block has exactly one part set.
+type Block struct {
+	Text   string
+	Call   *Call
+	Result *Result
+	State  []byte // what this model gave us to send back unchanged
+}
+
+type Call struct {
+	ID, Name string
+	Input    json.RawMessage // always an object
+}
+
+type Result struct {
+	CallID, Name, Text string
+	Failed             bool
+}
+
+type Tool struct {
+	Name, Description string
+	Schema            json.RawMessage
+}
 
 type Prompt struct {
 	System   string
+	Tools    []Tool
 	Messages []Message
 	Schema   json.RawMessage
 }
 
+// Text joins the written parts of a message.
+func (m Message) Text() string {
+	var b strings.Builder
+	for _, x := range m.Blocks {
+		b.WriteString(x.Text)
+	}
+	return b.String()
+}
+
+// Event is one thing a model sent. Exactly one part is set.
+type Event struct {
+	Text  string
+	Call  *Call
+	State []byte
+}
+
+// Emit hands an event on at once.
+type Emit func(Event) error
+
 type Usage struct {
 	Input, Output, Cached int64
-	CutShort              bool
+	CutShort, Declined    bool
 }
 
 type Provider interface {
-	Generate(ctx context.Context, r routes.Route, p Prompt, emit func(string) error) (Usage, error)
+	Generate(ctx context.Context, r routes.Route, p Prompt, emit Emit) (Usage, error)
 	Embed(ctx context.Context, r routes.Route, texts []string) ([][]float32, error)
 }
 
-// Fake gives fixed answers for tests. It repeats what it was asked.
+// Fake gives fixed answers for tests. It repeats what it was asked. Given tools,
+// it asks for each reading tool it knows once, in a fixed order, and then stops.
 type Fake struct{}
 
-func (Fake) Generate(_ context.Context, _ routes.Route, p Prompt, emit func(string) error) (Usage, error) {
-	last := p.Messages[len(p.Messages)-1].Text
+func (Fake) Generate(_ context.Context, _ routes.Route, p Prompt, emit Emit) (Usage, error) {
+	last := p.Messages[len(p.Messages)-1].Text()
 	if p.Schema != nil {
-		return Usage{Input: 1, Output: 1}, emit("{}")
+		return Usage{Input: 1, Output: 1}, emit(Event{Text: "{}"})
+	}
+	if len(p.Tools) > 0 {
+		return Usage{Input: int64(len(p.System) / 4), Output: 8}, emit(nextStep(p))
 	}
 	words := strings.Fields("fake answer to: " + last)
 	for i, w := range words {
 		if i > 0 {
 			w = " " + w
 		}
-		if err := emit(w); err != nil {
+		if err := emit(Event{Text: w}); err != nil {
 			return Usage{}, err
 		}
 	}
 	return Usage{Input: int64(len(p.System) / 4), Output: int64(len(words))}, nil
+}
+
+func nextStep(p Prompt) Event {
+	asked, done := "", map[string]bool{}
+	for _, m := range p.Messages {
+		if asked == "" {
+			asked = m.Text()
+		}
+		for _, b := range m.Blocks {
+			if b.Call != nil {
+				done[b.Call.Name] = true
+			}
+		}
+	}
+	query, _ := json.Marshal(map[string]string{"query": asked})
+	for _, step := range []Call{{Name: "list_documents", Input: json.RawMessage("{}")}, {Name: "search_files", Input: query}, {Name: "search_law", Input: query}} {
+		if !done[step.Name] && slices.ContainsFunc(p.Tools, func(t Tool) bool { return t.Name == step.Name }) {
+			step.ID = fmt.Sprintf("call_%d", len(done)+1)
+			return Event{Call: &step}
+		}
+	}
+	return Event{Text: "I have read enough to answer."}
 }
 
 func (Fake) Embed(_ context.Context, r routes.Route, texts []string) ([][]float32, error) {

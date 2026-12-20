@@ -1,6 +1,3 @@
 @import "tailwindcss";
-:root { color-scheme: light dark; --page: #fff; --side: #f7f7f7; --line: #e5e5e5; --ink: #171717; --soft: #5c5c5c; --act: #171717; --on-act: #fff; --accent: #b0123a; --tint: #fbeef1; --ok: #166534; --ok-bg: #ecf7ef; --warn: #8a4b00; --warn-bg: #fdf3e2; }
-@media (prefers-color-scheme: dark) { :root { --page: #171717; --side: #1f1f1f; --line: #343434; --ink: #f2f2f2; --soft: #a8a8a8; --act: #f2f2f2; --on-act: #171717; --accent: #ff7d9a; --tint: #3a2129; --ok: #86dba0; --ok-bg: #1c3324; --warn: #f3c16f; --warn-bg: #3a2d16; } }
-@theme inline { --color-page: var(--page); --color-side: var(--side); --color-line: var(--line); --color-ink: var(--ink); --color-soft: var(--soft); --color-act: var(--act); --color-on-act: var(--on-act); --color-accent: var(--accent); --color-tint: var(--tint); --color-ok: var(--ok); --color-ok-bg: var(--ok-bg); --color-warn: var(--warn); --color-warn-bg: var(--warn-bg); }
-body { margin: 0; background: var(--page); color: var(--ink); font: 15px/1.55 system-ui, sans-serif; }
-:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+@import "@legalai/ui/theme.css";
+@source "../../../libs/ts/ui/src";

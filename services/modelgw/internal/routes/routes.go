@@ -20,6 +20,7 @@ type Route struct {
 	Dimensions      int      `yaml:"dimensions"`
 	QueryPrefix     string   `yaml:"query_prefix"`
 	MaxOutputTokens int      `yaml:"max_output_tokens"`
+	ContextTokens   int      `yaml:"context_tokens"` // the longest prompt and reply together
 	TimeoutSeconds  int      `yaml:"timeout_seconds"`
 	Needs           []string `yaml:"needs"`
 }
@@ -73,6 +74,9 @@ func Parse(raw []byte) (*Table, error) {
 		if r.MaxOutputTokens == 0 {
 			r.MaxOutputTokens = 1024
 		}
+		if r.ContextTokens == 0 {
+			r.ContextTokens = 8192
+		}
 		t.Routes[job] = r
 		can, known := abilities[r.Provider]
 		if !known {
@@ -96,6 +100,8 @@ func Parse(raw []byte) (*Table, error) {
 		if r.Fallback != "" {
 			if f, ok := t.Routes[r.Fallback]; !ok || r.Fallback == job || f.Fallback != "" {
 				bad(job, "fallback %q must be another route without a fallback of its own", r.Fallback)
+			} else if slices.Contains(r.Needs, "tools") && !slices.Contains(f.Needs, "tools") {
+				bad(job, "fallback %q cannot use tools", r.Fallback)
 			}
 		}
 	}

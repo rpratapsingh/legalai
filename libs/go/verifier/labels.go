@@ -1,4 +1,4 @@
-package answer
+package verifier
 
 import (
 	"regexp"
@@ -10,11 +10,11 @@ var (
 	label      = regexp.MustCompile(`\b(?:[Ss]ource\s+)?S\d{1,2}\b`)
 )
 
-// withoutLabels takes out our own labels, such as S1, which mean nothing to a
+// WithoutLabels takes out our own labels, such as S1, which mean nothing to a
 // lawyer. The rules tell the model not to write them, and it sometimes does. The
 // source itself is shown as a link beside the paragraph. Anything that is not a
 // label we gave stays as it is.
-func withoutLabels(text string, given map[string]string) string {
+func WithoutLabels(text string, given map[string]string) string {
 	ours := func(s string) bool {
 		for _, l := range regexp.MustCompile(`S\d{1,2}`).FindAllString(s, -1) {
 			if _, ok := given[l]; !ok {

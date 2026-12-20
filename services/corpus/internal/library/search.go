@@ -21,13 +21,13 @@ const candidates, rankConstant = 50, 60
 type hit struct {
 	id    string
 	bench int
+	score float64 // compares only with the same kind of query
 }
 
 // SearchLaw looks for the words and for the meaning at the same time, merges
 // the two lists by rank, and reads the final text from Postgres.
-func (l *Library) SearchLaw(ctx context.Context, models pb.ModelGatewayServiceClient, query string, limit int, method cpb.SearchLawRequest_Method) ([]*cpb.Passage, bool, error) {
+func (l *Library) SearchLaw(ctx context.Context, models pb.ModelGatewayServiceClient, query string, limit int, method cpb.SearchLawRequest_Method) (found []*cpb.Passage, keywordOnly bool, closeness float64, err error) {
 	var words, meaning []hit
-	keywordOnly := false
 	g, gctx := errgroup.WithContext(ctx)
 	g.Go(func() (err error) { words, err = l.find(gctx, keywordQuery(query)); return err })
 	g.Go(func() error {
@@ -42,7 +42,10 @@ func (l *Library) SearchLaw(ctx context.Context, models pb.ModelGatewayServiceCl
 		return err
 	})
 	if err := g.Wait(); err != nil {
-		return nil, false, err
+		return nil, false, 0, err
+	}
+	if len(meaning) > 0 {
+		closeness = meaning[0].score
 	}
 	switch method {
 	case cpb.SearchLawRequest_METHOD_KEYWORD:
@@ -51,8 +54,8 @@ func (l *Library) SearchLaw(ctx context.Context, models pb.ModelGatewayServiceCl
 		words = nil
 	}
 	ids := merge(limit, words, meaning)
-	found, err := l.Passages(ctx, ids)
-	return found, keywordOnly, err
+	found, err = l.Passages(ctx, ids)
+	return found, keywordOnly, closeness, err
 }
 
 func keywordQuery(q string) map[string]any {
@@ -80,7 +83,8 @@ func (l *Library) find(ctx context.Context, query map[string]any) ([]hit, error)
 	var r struct {
 		Hits struct {
 			Hits []struct {
-				ID     string `json:"_id"`
+				ID     string  `json:"_id"`
+				Score  float64 `json:"_score"`
 				Source struct {
 					Bench int `json:"bench_size"`
 				} `json:"_source"`
@@ -92,7 +96,7 @@ func (l *Library) find(ctx context.Context, query map[string]any) ([]hit, error)
 	}
 	out := make([]hit, len(r.Hits.Hits))
 	for i, h := range r.Hits.Hits {
-		out[i] = hit{h.ID, h.Source.Bench}
+		out[i] = hit{h.ID, h.Source.Bench, h.Score}
 	}
 	return out, nil
 }
