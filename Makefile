@@ -49,5 +49,10 @@ load-sample: ## Download, extract and load about 1,000 public judgments
 	cd services/docproc && uv run python -m docproc.extract ../../data/sc-sample ../../data/sc-text
 	go build -o bin/corpus ./services/corpus/cmd/corpus
 	set -a; . ./.env; set +a; ./bin/corpus migrate && ./bin/corpus load data/sc-sample data/sc-text
+load-all:    ## Download every Supreme Court judgment (21 GB) and find later treatment
+	go run ./services/corpus/cmd/fetch-sample -out data/sc-full -per-year 100000 -from 1950 -to 2025 -max-mb 500
+	-cd services/docproc && uv run python -m docproc.extract ../../data/sc-full ../../data/sc-full-text
+	go build -o bin/corpus ./services/corpus/cmd/corpus
+	set -a; . ./.env; set +a; ./bin/corpus migrate && ./bin/corpus load-text data/sc-full data/sc-full-text && ./bin/corpus check-treatment && ./bin/corpus score-treatment
 test-signin: ## Sign in through the real gateway and test access (needs `make dev`)
 	python3 infra/local/test_signin.py

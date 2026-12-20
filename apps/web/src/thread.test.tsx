@@ -3,7 +3,7 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { act, cleanup, render, renderHook, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
-import { AskBox, QuestionBlock, useAsk } from "./thread";
+import { AskBox, Later, QuestionBlock, useAsk } from "./thread";
 
 class Stream extends EventTarget {
   static CLOSED = 2;
@@ -100,4 +100,36 @@ test("trying again after a failure reuses the same question id", async () => {
   await waitFor(() => expect(ids).toHaveLength(3));
   expect(ids[0]).toBe(ids[1]);
   expect(ids[2]).not.toBe(ids[1]);
+});
+
+const negative = { kind: "overruled" as const, confirmed: false };
+test("an unreviewed overruling is only called possible", () => {
+  show(question({ status: "answered", paragraphs: [{ number: 1, text: "First.", sources: [{ ...source, later: { checked: true, ...negative } }] }] }));
+  expect(screen.getByText(/Possibly overruled, not yet reviewed/)).toBeTruthy();
+  cleanup();
+  show(question({ status: "answered", paragraphs: [{ number: 1, text: "First.", sources: [{ ...source, later: { checked: true, ...negative, confirmed: true } }] }] }));
+  expect(screen.getByText("Overruled")).toBeTruthy();
+});
+
+test("a check that could not be made is never shown as a clean result", () => {
+  show(question({ status: "answered", paragraphs: [{ number: 1, text: "First.", sources: [{ ...source, later: { checked: false } }] }] }));
+  expect(screen.getByText("Later treatment not checked")).toBeTruthy();
+  cleanup();
+  render(<Later later={{ judgmentsChecked: 0, checkedUntil: "", events: [], followedBy: 0, distinguishedBy: 0 }} />);
+  expect(screen.getByText("Later treatment not checked")).toBeTruthy();
+  expect(screen.queryByText(/No negative treatment/)).toBeNull();
+});
+
+test("the panel says who did it, in whose words, and how much was read", () => {
+  const by = { title: "C versus D", citations: ["INSC:2012:1"], decided: "2012-04-27", benchSize: 2 };
+  const later = { judgmentsChecked: 42000, checkedUntil: "2025-01-10", followedBy: 3, distinguishedBy: 1, events: [{ ...negative, smallerBench: true, by, foundIn: by, passageId: "x", paragraph: 5, page: 9, sentence: "It is overruled." }] };
+  render(<Later later={later} />);
+  expect(screen.getByText("By C v. D, 2012 INSC 1 (27 Apr 2012)")).toBeTruthy();
+  expect(screen.getByText(/It is overruled\./)).toBeTruthy();
+  expect(screen.getByText(/bench was smaller/)).toBeTruthy();
+  expect(screen.getByText(/42,000 Supreme Court judgments read/)).toBeTruthy();
+  cleanup();
+  render(<Later later={{ ...later, events: [] }} />);
+  expect(screen.getByText("No negative treatment found in our library.")).toBeTruthy();
+  expect(document.body.textContent).not.toMatch(/good law/i);
 });

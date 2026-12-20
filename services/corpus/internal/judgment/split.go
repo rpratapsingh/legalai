@@ -38,6 +38,9 @@ var (
 	heading   = regexp.MustCompile(`(?m)^\s*(?:J\s?U\s?D\s?G\s?E?\s?M\s?E\s?N\s?T|O\s?R\s?D\s?E\s?R)\s*$`)
 	byline    = regexp.MustCompile(`(?m)^\s*(?:Dr\.?\s*)?[A-Z][A-Z .,'’]{3,45},?\s*(?:C\.?\s*J\.?\s*I?\.?|J\.?\s?J?\.?)\s*(?:[:.\-–—]|$)`)
 
+	// Printed since 2024, just where the court's own words begin.
+	official = regexp.MustCompile(`(?m)^\s*Judge?ment\s*/\s*Order\s+of\s+the\s+Supreme\s+Court\s*$`)
+
 	// Headnote points end with marks such as [175G-H; 176A] or [Para 8][1014-G].
 	// The court never writes these, so the judgment cannot begin before the last one.
 	headnoteMark = regexp.MustCompile(`\[\s*Paras?\s[^\]\n]{1,40}\]\s*\[|\[\s*\d{2,4}\s?[-–]?\s?[A-H]\s?[-–,;][^\]\n)]{1,40}[\])]`)
@@ -70,6 +73,9 @@ type line struct {
 
 // start returns where the judgment begins in the joined text.
 func start(text string) (int, bool) {
+	if m := official.FindStringIndex(text); m != nil {
+		return m[1], true
+	}
 	from, sure := 0, false
 	if m := jurisdiction.FindStringIndex(text); m != nil {
 		from, sure = m[1], true

@@ -13,6 +13,8 @@ import (
 	"syscall"
 	"time"
 
+	"github.com/goccy/go-yaml"
+	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5/pgxpool"
 	_ "github.com/jackc/pgx/v5/stdlib"
 	"github.com/pressly/goose/v3"
@@ -69,25 +71,75 @@ func run(ctx context.Context, args []string) error {
 				fmt.Printf("%d passages done, %d left, %.0fs\n", done, left, time.Since(began).Seconds())
 			}
 		})
-	case len(args) == 3 && args[0] == "load":
-		db, err := pgxpool.New(ctx, os.Getenv("CORPUS_DB_URL"))
+	case len(args) == 3 && (args[0] == "load" || args[0] == "load-text"):
+		return withLibrary(ctx, func(l *library.Library) error {
+			l.TextOnly = args[0] == "load-text"
+			if !l.TextOnly {
+				if err := l.EnsureIndex(ctx); err != nil {
+					return err
+				}
+			}
+			began := time.Now()
+			c, err := l.Load(ctx, args[1], args[2])
+			if err != nil {
+				return err
+			}
+			fmt.Printf("%d judgments (%d held back), %d skipped without case details, %d passages, %d references to other cases, %.0fs\n", c.Judgments, c.HeldBack, c.Skipped, c.Passages, c.References, time.Since(began).Seconds())
+			return nil
+		})
+	case len(args) == 1 && args[0] == "check-treatment":
+		return withLibrary(ctx, func(l *library.Library) error {
+			began := time.Now()
+			c, err := l.CheckTreatment(ctx)
+			if err != nil {
+				return err
+			}
+			fmt.Printf("read %d judgments, learned %d other citations, found %d treatments; %d judgments have a negative one, %.0fs\n", c.Judgments, c.Aliases, c.Treatments, c.Negative, time.Since(began).Seconds())
+			return nil
+		})
+	case len(args) == 1 && args[0] == "score-treatment":
+		raw, err := os.ReadFile("evals/treatment.yaml")
 		if err != nil {
 			return err
 		}
-		defer db.Close()
-		l := &library.Library{DB: db, Search: osearch.New(os.Getenv("OPENSEARCH_URL")), Index: os.Getenv("LAW_INDEX")}
-		if err := l.EnsureIndex(ctx); err != nil {
+		var known library.KnownTreatment
+		if err := yaml.UnmarshalWithOptions(raw, &known, yaml.Strict()); err != nil {
 			return err
 		}
-		began := time.Now()
-		c, err := l.Load(ctx, args[1], args[2])
+		return withLibrary(ctx, func(l *library.Library) error {
+			s, err := l.ScoreTreatment(ctx, known, os.Stdout)
+			fmt.Printf("\n%d known, %d not in the library. Of the rest, %d marked and %d with the right later judgment. False alarms: %d\n", s.Known, s.Missing, s.Marked, s.RightCourt, s.FalseAlarms)
+			return err
+		})
+	case len(args) == 1 && args[0] == "review":
+		return withLibrary(ctx, func(l *library.Library) error {
+			found, err := l.Waiting(ctx, 20)
+			for _, x := range found {
+				by := "an unnamed judgment"
+				if x.By != nil {
+					by = x.By.Title
+				}
+				fmt.Printf("%s\n  %s by %s\n  in %s, paragraph %d, page %d\n  %s\n\n", x.ID, x.Kind, by, x.In.Title, x.Paragraph, x.Page, x.Sentence)
+			}
+			return err
+		})
+	case len(args) == 4 && args[0] == "review" && (args[2] == "confirm" || args[2] == "reject"):
+		which, err := uuid.Parse(args[1])
 		if err != nil {
 			return err
 		}
-		fmt.Printf("%d judgments (%d held back), %d passages, %d references to other cases, %.0fs\n", c.Judgments, c.HeldBack, c.Passages, c.References, time.Since(began).Seconds())
-		return nil
+		return withLibrary(ctx, func(l *library.Library) error { return l.Review(ctx, which, args[2] == "confirm", args[3]) })
 	}
-	return errors.New("usage: corpus serve | corpus migrate | corpus load <metadata folder> <text folder> | corpus embed")
+	return errors.New("usage: corpus serve | corpus migrate | corpus load|load-text <metadata folder> <text folder> | corpus embed | corpus check-treatment | corpus score-treatment | corpus review [<id> confirm|reject <your name>]")
+}
+
+func withLibrary(ctx context.Context, do func(*library.Library) error) error {
+	db, err := pgxpool.New(ctx, os.Getenv("CORPUS_DB_URL"))
+	if err != nil {
+		return err
+	}
+	defer db.Close()
+	return do(&library.Library{DB: db, Search: osearch.New(os.Getenv("OPENSEARCH_URL")), Index: os.Getenv("LAW_INDEX")})
 }
 
 func serve(ctx context.Context) error {

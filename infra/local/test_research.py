@@ -37,6 +37,13 @@ check("every paragraph shown has a source", all(p["sources"] for p in paragraphs
 for p in paragraphs:
     s = p["sources"][0]
     print(f"        {p['text'][:150]}\n          {s['title'][:60]}, {s['citations'][0]}, para {s['paragraph']}, page {s['page']}")
+laws = [s for p in paragraphs for s in p["sources"] if s["kind"] == "law"]
+check("every judgment says whether its later treatment was checked", all("checked" in s.get("later", {}) for s in laws), laws)
+for s in laws[:1]:
+    code, view = asha.call("GET", f"/api/research/v1/passages/{s['passageId']}")
+    later = view["later"] if code == 200 else {}
+    check("the source and its panel agree on later treatment", code == 200 and (later["judgmentsChecked"] > 0) == s["later"]["checked"] and bool(later["events"]) == ("kind" in s["later"]), (s["later"], later))
+    check("nothing unreviewed is shown as certain", all(e["confirmed"] is False for e in later.get("events", []) if not e["confirmed"]) and s["later"].get("confirmed") is not True or any(e["confirmed"] for e in later["events"]), later)
 if paragraphs:
     again = [d for e, d in asha.stream(path, last=len(paragraphs)) if e == "paragraph"]
     check("reconnecting repeats nothing", again == [], again)

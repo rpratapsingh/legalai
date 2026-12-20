@@ -483,6 +483,348 @@ func (x *Passage) GetText() string {
 	return ""
 }
 
+type GetTreatmentRequest struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	PassageIds    []string               `protobuf:"bytes,1,rep,name=passage_ids,json=passageIds,proto3" json:"passage_ids,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *GetTreatmentRequest) Reset() {
+	*x = GetTreatmentRequest{}
+	mi := &file_legalai_corpus_v1_corpus_proto_msgTypes[7]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *GetTreatmentRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*GetTreatmentRequest) ProtoMessage() {}
+
+func (x *GetTreatmentRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_legalai_corpus_v1_corpus_proto_msgTypes[7]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use GetTreatmentRequest.ProtoReflect.Descriptor instead.
+func (*GetTreatmentRequest) Descriptor() ([]byte, []int) {
+	return file_legalai_corpus_v1_corpus_proto_rawDescGZIP(), []int{7}
+}
+
+func (x *GetTreatmentRequest) GetPassageIds() []string {
+	if x != nil {
+		return x.PassageIds
+	}
+	return nil
+}
+
+type GetTreatmentResponse struct {
+	state     protoimpl.MessageState `protogen:"open.v1"`
+	ByPassage map[string]*Treatment  `protobuf:"bytes,1,rep,name=by_passage,json=byPassage,proto3" json:"by_passage,omitempty" protobuf_key:"bytes,1,opt,name=key" protobuf_val:"bytes,2,opt,name=value"` // unknown ids are left out
+	// How much was checked. Zero judgments means the check has never run, and then
+	// nothing may be said about later treatment.
+	JudgmentsChecked int32  `protobuf:"varint,2,opt,name=judgments_checked,json=judgmentsChecked,proto3" json:"judgments_checked,omitempty"`
+	CheckedUntil     string `protobuf:"bytes,3,opt,name=checked_until,json=checkedUntil,proto3" json:"checked_until,omitempty"` // the date of the newest judgment read, YYYY-MM-DD
+	unknownFields    protoimpl.UnknownFields
+	sizeCache        protoimpl.SizeCache
+}
+
+func (x *GetTreatmentResponse) Reset() {
+	*x = GetTreatmentResponse{}
+	mi := &file_legalai_corpus_v1_corpus_proto_msgTypes[8]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *GetTreatmentResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*GetTreatmentResponse) ProtoMessage() {}
+
+func (x *GetTreatmentResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_legalai_corpus_v1_corpus_proto_msgTypes[8]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use GetTreatmentResponse.ProtoReflect.Descriptor instead.
+func (*GetTreatmentResponse) Descriptor() ([]byte, []int) {
+	return file_legalai_corpus_v1_corpus_proto_rawDescGZIP(), []int{8}
+}
+
+func (x *GetTreatmentResponse) GetByPassage() map[string]*Treatment {
+	if x != nil {
+		return x.ByPassage
+	}
+	return nil
+}
+
+func (x *GetTreatmentResponse) GetJudgmentsChecked() int32 {
+	if x != nil {
+		return x.JudgmentsChecked
+	}
+	return 0
+}
+
+func (x *GetTreatmentResponse) GetCheckedUntil() string {
+	if x != nil {
+		return x.CheckedUntil
+	}
+	return ""
+}
+
+type Treatment struct {
+	state           protoimpl.MessageState `protogen:"open.v1"`
+	Negative        []*LaterEvent          `protobuf:"bytes,1,rep,name=negative,proto3" json:"negative,omitempty"`                        // worst first
+	FollowedBy      int32                  `protobuf:"varint,2,opt,name=followed_by,json=followedBy,proto3" json:"followed_by,omitempty"` // later judgments
+	DistinguishedBy int32                  `protobuf:"varint,3,opt,name=distinguished_by,json=distinguishedBy,proto3" json:"distinguished_by,omitempty"`
+	unknownFields   protoimpl.UnknownFields
+	sizeCache       protoimpl.SizeCache
+}
+
+func (x *Treatment) Reset() {
+	*x = Treatment{}
+	mi := &file_legalai_corpus_v1_corpus_proto_msgTypes[9]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *Treatment) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*Treatment) ProtoMessage() {}
+
+func (x *Treatment) ProtoReflect() protoreflect.Message {
+	mi := &file_legalai_corpus_v1_corpus_proto_msgTypes[9]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use Treatment.ProtoReflect.Descriptor instead.
+func (*Treatment) Descriptor() ([]byte, []int) {
+	return file_legalai_corpus_v1_corpus_proto_rawDescGZIP(), []int{9}
+}
+
+func (x *Treatment) GetNegative() []*LaterEvent {
+	if x != nil {
+		return x.Negative
+	}
+	return nil
+}
+
+func (x *Treatment) GetFollowedBy() int32 {
+	if x != nil {
+		return x.FollowedBy
+	}
+	return 0
+}
+
+func (x *Treatment) GetDistinguishedBy() int32 {
+	if x != nil {
+		return x.DistinguishedBy
+	}
+	return 0
+}
+
+type LaterEvent struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Kind          string                 `protobuf:"bytes,1,opt,name=kind,proto3" json:"kind,omitempty"`            // overruled, superseded, partly_overruled, per_incuriam, disapproved, referred, doubted
+	Confirmed     bool                   `protobuf:"varint,2,opt,name=confirmed,proto3" json:"confirmed,omitempty"` // a lawyer has checked it; otherwise it is only possible
+	SmallerBench  bool                   `protobuf:"varint,3,opt,name=smaller_bench,json=smallerBench,proto3" json:"smaller_bench,omitempty"`
+	By            *Judgment              `protobuf:"bytes,4,opt,name=by,proto3" json:"by,omitempty"`                          // left out when the text does not say who did it
+	FoundIn       *Judgment              `protobuf:"bytes,5,opt,name=found_in,json=foundIn,proto3" json:"found_in,omitempty"` // whose words the sentence is
+	PassageId     string                 `protobuf:"bytes,6,opt,name=passage_id,json=passageId,proto3" json:"passage_id,omitempty"`
+	Paragraph     int32                  `protobuf:"varint,7,opt,name=paragraph,proto3" json:"paragraph,omitempty"`
+	Page          int32                  `protobuf:"varint,8,opt,name=page,proto3" json:"page,omitempty"`
+	Sentence      string                 `protobuf:"bytes,9,opt,name=sentence,proto3" json:"sentence,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *LaterEvent) Reset() {
+	*x = LaterEvent{}
+	mi := &file_legalai_corpus_v1_corpus_proto_msgTypes[10]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *LaterEvent) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*LaterEvent) ProtoMessage() {}
+
+func (x *LaterEvent) ProtoReflect() protoreflect.Message {
+	mi := &file_legalai_corpus_v1_corpus_proto_msgTypes[10]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use LaterEvent.ProtoReflect.Descriptor instead.
+func (*LaterEvent) Descriptor() ([]byte, []int) {
+	return file_legalai_corpus_v1_corpus_proto_rawDescGZIP(), []int{10}
+}
+
+func (x *LaterEvent) GetKind() string {
+	if x != nil {
+		return x.Kind
+	}
+	return ""
+}
+
+func (x *LaterEvent) GetConfirmed() bool {
+	if x != nil {
+		return x.Confirmed
+	}
+	return false
+}
+
+func (x *LaterEvent) GetSmallerBench() bool {
+	if x != nil {
+		return x.SmallerBench
+	}
+	return false
+}
+
+func (x *LaterEvent) GetBy() *Judgment {
+	if x != nil {
+		return x.By
+	}
+	return nil
+}
+
+func (x *LaterEvent) GetFoundIn() *Judgment {
+	if x != nil {
+		return x.FoundIn
+	}
+	return nil
+}
+
+func (x *LaterEvent) GetPassageId() string {
+	if x != nil {
+		return x.PassageId
+	}
+	return ""
+}
+
+func (x *LaterEvent) GetParagraph() int32 {
+	if x != nil {
+		return x.Paragraph
+	}
+	return 0
+}
+
+func (x *LaterEvent) GetPage() int32 {
+	if x != nil {
+		return x.Page
+	}
+	return 0
+}
+
+func (x *LaterEvent) GetSentence() string {
+	if x != nil {
+		return x.Sentence
+	}
+	return ""
+}
+
+type Judgment struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Title         string                 `protobuf:"bytes,1,opt,name=title,proto3" json:"title,omitempty"`
+	Citations     []string               `protobuf:"bytes,2,rep,name=citations,proto3" json:"citations,omitempty"`
+	Decided       string                 `protobuf:"bytes,3,opt,name=decided,proto3" json:"decided,omitempty"`
+	BenchSize     int32                  `protobuf:"varint,4,opt,name=bench_size,json=benchSize,proto3" json:"bench_size,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *Judgment) Reset() {
+	*x = Judgment{}
+	mi := &file_legalai_corpus_v1_corpus_proto_msgTypes[11]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *Judgment) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*Judgment) ProtoMessage() {}
+
+func (x *Judgment) ProtoReflect() protoreflect.Message {
+	mi := &file_legalai_corpus_v1_corpus_proto_msgTypes[11]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use Judgment.ProtoReflect.Descriptor instead.
+func (*Judgment) Descriptor() ([]byte, []int) {
+	return file_legalai_corpus_v1_corpus_proto_rawDescGZIP(), []int{11}
+}
+
+func (x *Judgment) GetTitle() string {
+	if x != nil {
+		return x.Title
+	}
+	return ""
+}
+
+func (x *Judgment) GetCitations() []string {
+	if x != nil {
+		return x.Citations
+	}
+	return nil
+}
+
+func (x *Judgment) GetDecided() string {
+	if x != nil {
+		return x.Decided
+	}
+	return ""
+}
+
+func (x *Judgment) GetBenchSize() int32 {
+	if x != nil {
+		return x.BenchSize
+	}
+	return 0
+}
+
 var File_legalai_corpus_v1_corpus_proto protoreflect.FileDescriptor
 
 const file_legalai_corpus_v1_corpus_proto_rawDesc = "" +
@@ -521,12 +863,47 @@ const file_legalai_corpus_v1_corpus_proto_rawDesc = "" +
 	"\tpage_from\x18\b \x01(\x05R\bpageFrom\x12\x17\n" +
 	"\apage_to\x18\t \x01(\x05R\x06pageTo\x12\x12\n" +
 	"\x04text\x18\n" +
-	" \x01(\tR\x04text2\xa0\x02\n" +
+	" \x01(\tR\x04text\"6\n" +
+	"\x13GetTreatmentRequest\x12\x1f\n" +
+	"\vpassage_ids\x18\x01 \x03(\tR\n" +
+	"passageIds\"\x9b\x02\n" +
+	"\x14GetTreatmentResponse\x12U\n" +
+	"\n" +
+	"by_passage\x18\x01 \x03(\v26.legalai.corpus.v1.GetTreatmentResponse.ByPassageEntryR\tbyPassage\x12+\n" +
+	"\x11judgments_checked\x18\x02 \x01(\x05R\x10judgmentsChecked\x12#\n" +
+	"\rchecked_until\x18\x03 \x01(\tR\fcheckedUntil\x1aZ\n" +
+	"\x0eByPassageEntry\x12\x10\n" +
+	"\x03key\x18\x01 \x01(\tR\x03key\x122\n" +
+	"\x05value\x18\x02 \x01(\v2\x1c.legalai.corpus.v1.TreatmentR\x05value:\x028\x01\"\x92\x01\n" +
+	"\tTreatment\x129\n" +
+	"\bnegative\x18\x01 \x03(\v2\x1d.legalai.corpus.v1.LaterEventR\bnegative\x12\x1f\n" +
+	"\vfollowed_by\x18\x02 \x01(\x05R\n" +
+	"followedBy\x12)\n" +
+	"\x10distinguished_by\x18\x03 \x01(\x05R\x0fdistinguishedBy\"\xb5\x02\n" +
+	"\n" +
+	"LaterEvent\x12\x12\n" +
+	"\x04kind\x18\x01 \x01(\tR\x04kind\x12\x1c\n" +
+	"\tconfirmed\x18\x02 \x01(\bR\tconfirmed\x12#\n" +
+	"\rsmaller_bench\x18\x03 \x01(\bR\fsmallerBench\x12+\n" +
+	"\x02by\x18\x04 \x01(\v2\x1b.legalai.corpus.v1.JudgmentR\x02by\x126\n" +
+	"\bfound_in\x18\x05 \x01(\v2\x1b.legalai.corpus.v1.JudgmentR\afoundIn\x12\x1d\n" +
+	"\n" +
+	"passage_id\x18\x06 \x01(\tR\tpassageId\x12\x1c\n" +
+	"\tparagraph\x18\a \x01(\x05R\tparagraph\x12\x12\n" +
+	"\x04page\x18\b \x01(\x05R\x04page\x12\x1a\n" +
+	"\bsentence\x18\t \x01(\tR\bsentence\"w\n" +
+	"\bJudgment\x12\x14\n" +
+	"\x05title\x18\x01 \x01(\tR\x05title\x12\x1c\n" +
+	"\tcitations\x18\x02 \x03(\tR\tcitations\x12\x18\n" +
+	"\adecided\x18\x03 \x01(\tR\adecided\x12\x1d\n" +
+	"\n" +
+	"bench_size\x18\x04 \x01(\x05R\tbenchSize2\x81\x03\n" +
 	"\rCorpusService\x12V\n" +
 	"\tSearchLaw\x12#.legalai.corpus.v1.SearchLawRequest\x1a$.legalai.corpus.v1.SearchLawResponse\x12\\\n" +
 	"\vGetPassages\x12%.legalai.corpus.v1.GetPassagesRequest\x1a&.legalai.corpus.v1.GetPassagesResponse\x12Y\n" +
 	"\n" +
-	"GetContext\x12$.legalai.corpus.v1.GetContextRequest\x1a%.legalai.corpus.v1.GetContextResponseB:Z8legalai.local/legalai/contracts/gen/go/corpusv1;corpusv1b\x06proto3"
+	"GetContext\x12$.legalai.corpus.v1.GetContextRequest\x1a%.legalai.corpus.v1.GetContextResponse\x12_\n" +
+	"\fGetTreatment\x12&.legalai.corpus.v1.GetTreatmentRequest\x1a'.legalai.corpus.v1.GetTreatmentResponseB:Z8legalai.local/legalai/contracts/gen/go/corpusv1;corpusv1b\x06proto3"
 
 var (
 	file_legalai_corpus_v1_corpus_proto_rawDescOnce sync.Once
@@ -541,7 +918,7 @@ func file_legalai_corpus_v1_corpus_proto_rawDescGZIP() []byte {
 }
 
 var file_legalai_corpus_v1_corpus_proto_enumTypes = make([]protoimpl.EnumInfo, 1)
-var file_legalai_corpus_v1_corpus_proto_msgTypes = make([]protoimpl.MessageInfo, 7)
+var file_legalai_corpus_v1_corpus_proto_msgTypes = make([]protoimpl.MessageInfo, 13)
 var file_legalai_corpus_v1_corpus_proto_goTypes = []any{
 	(SearchLawRequest_Method)(0), // 0: legalai.corpus.v1.SearchLawRequest.Method
 	(*SearchLawRequest)(nil),     // 1: legalai.corpus.v1.SearchLawRequest
@@ -551,23 +928,36 @@ var file_legalai_corpus_v1_corpus_proto_goTypes = []any{
 	(*GetContextRequest)(nil),    // 5: legalai.corpus.v1.GetContextRequest
 	(*GetContextResponse)(nil),   // 6: legalai.corpus.v1.GetContextResponse
 	(*Passage)(nil),              // 7: legalai.corpus.v1.Passage
+	(*GetTreatmentRequest)(nil),  // 8: legalai.corpus.v1.GetTreatmentRequest
+	(*GetTreatmentResponse)(nil), // 9: legalai.corpus.v1.GetTreatmentResponse
+	(*Treatment)(nil),            // 10: legalai.corpus.v1.Treatment
+	(*LaterEvent)(nil),           // 11: legalai.corpus.v1.LaterEvent
+	(*Judgment)(nil),             // 12: legalai.corpus.v1.Judgment
+	nil,                          // 13: legalai.corpus.v1.GetTreatmentResponse.ByPassageEntry
 }
 var file_legalai_corpus_v1_corpus_proto_depIdxs = []int32{
-	0, // 0: legalai.corpus.v1.SearchLawRequest.method:type_name -> legalai.corpus.v1.SearchLawRequest.Method
-	7, // 1: legalai.corpus.v1.SearchLawResponse.passages:type_name -> legalai.corpus.v1.Passage
-	7, // 2: legalai.corpus.v1.GetPassagesResponse.passages:type_name -> legalai.corpus.v1.Passage
-	7, // 3: legalai.corpus.v1.GetContextResponse.passages:type_name -> legalai.corpus.v1.Passage
-	1, // 4: legalai.corpus.v1.CorpusService.SearchLaw:input_type -> legalai.corpus.v1.SearchLawRequest
-	3, // 5: legalai.corpus.v1.CorpusService.GetPassages:input_type -> legalai.corpus.v1.GetPassagesRequest
-	5, // 6: legalai.corpus.v1.CorpusService.GetContext:input_type -> legalai.corpus.v1.GetContextRequest
-	2, // 7: legalai.corpus.v1.CorpusService.SearchLaw:output_type -> legalai.corpus.v1.SearchLawResponse
-	4, // 8: legalai.corpus.v1.CorpusService.GetPassages:output_type -> legalai.corpus.v1.GetPassagesResponse
-	6, // 9: legalai.corpus.v1.CorpusService.GetContext:output_type -> legalai.corpus.v1.GetContextResponse
-	7, // [7:10] is the sub-list for method output_type
-	4, // [4:7] is the sub-list for method input_type
-	4, // [4:4] is the sub-list for extension type_name
-	4, // [4:4] is the sub-list for extension extendee
-	0, // [0:4] is the sub-list for field type_name
+	0,  // 0: legalai.corpus.v1.SearchLawRequest.method:type_name -> legalai.corpus.v1.SearchLawRequest.Method
+	7,  // 1: legalai.corpus.v1.SearchLawResponse.passages:type_name -> legalai.corpus.v1.Passage
+	7,  // 2: legalai.corpus.v1.GetPassagesResponse.passages:type_name -> legalai.corpus.v1.Passage
+	7,  // 3: legalai.corpus.v1.GetContextResponse.passages:type_name -> legalai.corpus.v1.Passage
+	13, // 4: legalai.corpus.v1.GetTreatmentResponse.by_passage:type_name -> legalai.corpus.v1.GetTreatmentResponse.ByPassageEntry
+	11, // 5: legalai.corpus.v1.Treatment.negative:type_name -> legalai.corpus.v1.LaterEvent
+	12, // 6: legalai.corpus.v1.LaterEvent.by:type_name -> legalai.corpus.v1.Judgment
+	12, // 7: legalai.corpus.v1.LaterEvent.found_in:type_name -> legalai.corpus.v1.Judgment
+	10, // 8: legalai.corpus.v1.GetTreatmentResponse.ByPassageEntry.value:type_name -> legalai.corpus.v1.Treatment
+	1,  // 9: legalai.corpus.v1.CorpusService.SearchLaw:input_type -> legalai.corpus.v1.SearchLawRequest
+	3,  // 10: legalai.corpus.v1.CorpusService.GetPassages:input_type -> legalai.corpus.v1.GetPassagesRequest
+	5,  // 11: legalai.corpus.v1.CorpusService.GetContext:input_type -> legalai.corpus.v1.GetContextRequest
+	8,  // 12: legalai.corpus.v1.CorpusService.GetTreatment:input_type -> legalai.corpus.v1.GetTreatmentRequest
+	2,  // 13: legalai.corpus.v1.CorpusService.SearchLaw:output_type -> legalai.corpus.v1.SearchLawResponse
+	4,  // 14: legalai.corpus.v1.CorpusService.GetPassages:output_type -> legalai.corpus.v1.GetPassagesResponse
+	6,  // 15: legalai.corpus.v1.CorpusService.GetContext:output_type -> legalai.corpus.v1.GetContextResponse
+	9,  // 16: legalai.corpus.v1.CorpusService.GetTreatment:output_type -> legalai.corpus.v1.GetTreatmentResponse
+	13, // [13:17] is the sub-list for method output_type
+	9,  // [9:13] is the sub-list for method input_type
+	9,  // [9:9] is the sub-list for extension type_name
+	9,  // [9:9] is the sub-list for extension extendee
+	0,  // [0:9] is the sub-list for field type_name
 }
 
 func init() { file_legalai_corpus_v1_corpus_proto_init() }
@@ -581,7 +971,7 @@ func file_legalai_corpus_v1_corpus_proto_init() {
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_legalai_corpus_v1_corpus_proto_rawDesc), len(file_legalai_corpus_v1_corpus_proto_rawDesc)),
 			NumEnums:      1,
-			NumMessages:   7,
+			NumMessages:   13,
 			NumExtensions: 0,
 			NumServices:   1,
 		},

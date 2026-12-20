@@ -194,3 +194,16 @@ func TestDownloadedSample(t *testing.T) {
 		t.Error("more than 5% of judgments are held back")
 	}
 }
+
+func TestThePrintedLineMarksTheStart(t *testing.T) {
+	text := "Headnotes\nImpugned order set aside. [Paras 16, 17, 18]\nFrom the Judgment and Order dated 23.08.2023 of the High Court\nJudgment / Order of the Supreme Court\nOrder\n1. The appeal is allowed for the reasons that follow.\n"
+	got, err := Split([]Page{{Number: 1, Text: text}})
+	if err != nil || len(got) == 0 {
+		t.Fatalf("%v %v", got, err)
+	}
+	for _, p := range got {
+		if strings.Contains(p.Text, "Impugned") || strings.Contains(p.Text, "23.08.2023") {
+			t.Errorf("the headnote was kept: %q", p.Text)
+		}
+	}
+}

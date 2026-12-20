@@ -165,6 +165,7 @@ export interface components {
             threadId: string;
         };
         PassageView: {
+            later?: components["schemas"]["LaterTreatment"];
             title: string;
             citations: string[];
             decided: string;
@@ -188,6 +189,7 @@ export interface components {
             threads: components["schemas"]["ThreadSummary"][];
         };
         Source: {
+            later?: components["schemas"]["LaterSummary"];
             /** @enum {string} */
             kind: "law" | "file";
             passageId: string;
@@ -197,6 +199,42 @@ export interface components {
             /** @description 0 when the judgment has no paragraph numbers. */
             paragraph: number;
             page: number;
+        };
+        /** @enum {string} */
+        LaterKind: "overruled" | "superseded" | "partly_overruled" | "per_incuriam" | "disapproved" | "referred" | "doubted";
+        /** @description The worst thing a later judgment did to this one. Left out for a case file. Looked up each time, so an old thread shows what is known now. */
+        LaterSummary: {
+            /** @description False when the check could not be made. Nothing may then be said about later treatment. */
+            checked: boolean;
+            kind?: components["schemas"]["LaterKind"];
+            /** @description A lawyer has reviewed it. Otherwise it is only possible. */
+            confirmed?: boolean;
+        };
+        LaterEvent: {
+            kind: components["schemas"]["LaterKind"];
+            confirmed: boolean;
+            /** @description The later bench was smaller. A smaller bench cannot overrule a larger one. */
+            smallerBench: boolean;
+            by?: components["schemas"]["Judgment"];
+            foundIn: components["schemas"]["Judgment"];
+            passageId: string;
+            paragraph: number;
+            page: number;
+            sentence: string;
+        };
+        Judgment: {
+            title: string;
+            citations: string[];
+            decided: string;
+            benchSize: number;
+        };
+        /** @description judgmentsChecked is 0 when the check could not be made. */
+        LaterTreatment: {
+            judgmentsChecked: number;
+            checkedUntil: string;
+            events: components["schemas"]["LaterEvent"][];
+            followedBy: number;
+            distinguishedBy: number;
         };
         Paragraph: {
             number: number;

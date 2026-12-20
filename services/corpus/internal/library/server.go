@@ -4,6 +4,7 @@ import (
 	"context"
 	"log/slog"
 	"strings"
+	"time"
 	"unicode/utf8"
 
 	"github.com/google/uuid"
@@ -57,6 +58,41 @@ func (s *Server) GetContext(ctx context.Context, in *cpb.GetContextRequest) (*cp
 		return nil, hide(ctx, "context", err)
 	}
 	return &cpb.GetContextResponse{Passages: found}, nil
+}
+
+func (s *Server) GetTreatment(ctx context.Context, in *cpb.GetTreatmentRequest) (*cpb.GetTreatmentResponse, error) {
+	if len(in.PassageIds) > 200 {
+		return nil, status.Error(codes.InvalidArgument, "ask for up to 200 passages")
+	}
+	ids := make([]uuid.UUID, 0, len(in.PassageIds))
+	for _, p := range in.PassageIds {
+		if k, err := uuid.Parse(p); err == nil {
+			ids = append(ids, k)
+		}
+	}
+	found, cover, err := s.Library.Treatment(ctx, ids)
+	if err != nil {
+		return nil, hide(ctx, "treatment", err)
+	}
+	out := &cpb.GetTreatmentResponse{ByPassage: map[string]*cpb.Treatment{}, JudgmentsChecked: int32(cover.Judgments)}
+	if cover.Judgments > 0 {
+		out.CheckedUntil = cover.Latest.Format(time.DateOnly)
+	}
+	named := func(b *Brief) *cpb.Judgment {
+		if b == nil {
+			return nil
+		}
+		return &cpb.Judgment{Title: b.Title, Citations: b.Citations, Decided: b.Decided.Format(time.DateOnly), BenchSize: int32(b.Bench)}
+	}
+	for id, t := range found {
+		x := &cpb.Treatment{FollowedBy: int32(t.Followed), DistinguishedBy: int32(t.Distinguished)}
+		for _, l := range t.Later {
+			x.Negative = append(x.Negative, &cpb.LaterEvent{Kind: l.Kind, Confirmed: l.Confirmed, SmallerBench: l.SmallerBench, By: named(l.By), FoundIn: named(&l.In),
+				PassageId: l.Passage.String(), Paragraph: int32(l.Paragraph), Page: int32(l.Page), Sentence: l.Sentence})
+		}
+		out.ByPassage[id.String()] = x
+	}
+	return out, nil
 }
 
 func hide(ctx context.Context, what string, err error) error {

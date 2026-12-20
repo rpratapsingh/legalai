@@ -9,6 +9,8 @@ service CorpusService {
   rpc GetPassages(GetPassagesRequest) returns (GetPassagesResponse);
   // The passage with the ones just before and after it, in reading order.
   rpc GetContext(GetContextRequest) returns (GetContextResponse);
+  // What later judgments did to the judgments these passages belong to.
+  rpc GetTreatment(GetTreatmentRequest) returns (GetTreatmentResponse);
 }
 message SearchLawRequest {
   // Product code leaves this unset. Evaluations use it to compare methods.
@@ -38,3 +40,28 @@ message Passage {
   int32 page_to = 9;
   string text = 10;
 }
+message GetTreatmentRequest { repeated string passage_ids = 1; }
+message GetTreatmentResponse {
+  map<string, Treatment> by_passage = 1; // unknown ids are left out
+  // How much was checked. Zero judgments means the check has never run, and then
+  // nothing may be said about later treatment.
+  int32 judgments_checked = 2;
+  string checked_until = 3; // the date of the newest judgment read, YYYY-MM-DD
+}
+message Treatment {
+  repeated LaterEvent negative = 1; // worst first
+  int32 followed_by = 2;            // later judgments
+  int32 distinguished_by = 3;
+}
+message LaterEvent {
+  string kind = 1; // overruled, superseded, partly_overruled, per_incuriam, disapproved, referred, doubted
+  bool confirmed = 2; // a lawyer has checked it; otherwise it is only possible
+  bool smaller_bench = 3;
+  Judgment by = 4;       // left out when the text does not say who did it
+  Judgment found_in = 5; // whose words the sentence is
+  string passage_id = 6;
+  int32 paragraph = 7;
+  int32 page = 8;
+  string sentence = 9;
+}
+message Judgment { string title = 1; repeated string citations = 2; string decided = 3; int32 bench_size = 4; }

@@ -146,6 +146,10 @@ func (e *Engine) Run(ctx context.Context, q Question, out Out) (Result, error) {
 		return Result{}, ctx.Err()
 	case decision == guard.Refused:
 		return Result{Outcome: Refused}, nil
+	// A search that fails also stops the guard, which then answers "unclear".
+	// That is a failure, not a reason to question the person.
+	case err != nil && !errors.Is(err, errStopped):
+		return Result{}, err
 	case decision == guard.Unclear && !confirmed:
 		return Result{Outcome: NeedsConfirm}, nil
 	case err != nil:

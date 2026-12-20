@@ -1,7 +1,7 @@
-import { core, type LookIn, type PassageView, type Project, type Question, read, research, type Source, type Thread } from "@legalai/api-client";
+import { core, type Judgment, type LaterTreatment, type LookIn, type PassageView, type Project, type Question, read, research, type Source, type Thread } from "@legalai/api-client";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { type FormEvent, type KeyboardEvent, useEffect, useRef, useState } from "react";
-import { caseTitle, citation, day, place } from "./format";
+import { caseTitle, citation, day, laterLabel, laterMark, place } from "./format";
 import { Button, Label, Problem, Waiting } from "./ui";
 import { useAnswer } from "./useAnswer";
 
@@ -62,6 +62,7 @@ export function QuestionBlock({ question, onSource, onConfirm, onEnd, onStop }: 
               <li key={s.passageId}>
                 <button type="button" onClick={() => onSource(s)} className="cursor-pointer rounded border border-line bg-page px-2 py-1 text-left text-xs text-ink hover:bg-side">
                   {s.kind === "file" ? `${s.title}, ${place(s)}` : `${caseTitle(s.title)}, ${citation(s.citations[0] ?? "")}, ${place(s)}`}
+                  {laterMark(s.later) && <span className={s.later?.checked ? "mt-1 block font-medium text-warn" : "mt-1 block text-soft"}><span aria-hidden="true">{s.later?.checked ? "⚠ " : ""}</span>{laterMark(s.later)}</span>}
                 </button>
               </li>
             ))}
@@ -83,6 +84,30 @@ export function QuestionBlock({ question, onSource, onConfirm, onEnd, onStop }: 
   );
 }
 
+const caseLine = (j: Judgment) => `${caseTitle(j.title)}, ${citation(j.citations[0] ?? "")}`;
+
+/** What later judgments did to this one. It never says a judgment is good law,
+ *  only what was found and how much was read. */
+export function Later({ later }: { later: LaterTreatment | undefined }) {
+  if (!later || later.judgmentsChecked === 0) return <p className="mt-2"><Label look="warn">Later treatment not checked</Label></p>;
+  const read = `${later.judgmentsChecked.toLocaleString("en-IN")} Supreme Court judgments read, up to ${day(later.checkedUntil)}`;
+  return (
+    <section aria-label="Later treatment" className="mt-2 text-sm">
+      {later.events.length === 0 && <p className="m-0">No negative treatment found in our library.</p>}
+      <ul className="m-0 max-h-[38vh] list-none overflow-y-auto p-0">{later.events.map((e) => (
+        <li key={e.passageId + e.kind + (e.by?.title ?? "")} className="mb-2 rounded-md bg-warn-bg px-3 py-2">
+          <p className="m-0 font-medium text-warn"><span aria-hidden="true">⚠ </span>{laterLabel(e.kind, e.confirmed)}</p>
+          <p className="m-0">{e.by ? `By ${caseLine(e.by)} (${day(e.by.decided)})` : `Noted in ${caseLine(e.foundIn)} (${day(e.foundIn.decided)})`}</p>
+          {e.smallerBench && <p className="m-0 text-warn">That bench was smaller than this one, so it may not have had the power to do this.</p>}
+          <blockquote className="m-0 mt-1 text-soft">“{e.sentence}” <span className="whitespace-nowrap">({e.by && e.by.title !== e.foundIn.title ? `${caseLine(e.foundIn)}, ` : ""}{place(e)})</span></blockquote>
+        </li>
+      ))}</ul>
+      {(later.followedBy > 0 || later.distinguishedBy > 0) && <p className="m-0 mt-1 text-soft">Followed in {later.followedBy} and distinguished in {later.distinguishedBy} later judgments.</p>}
+      <p className="m-0 mt-1 text-xs text-soft">{read}. High Court judgments are not included.</p>
+    </section>
+  );
+}
+
 export function SourcePanel({ projectId, source, onClose }: { projectId: string; source: Source; onClose: () => void }) {
   const isFile = source.kind === "file";
   const view = useQuery<PassageView>({ queryKey: ["passage", source.kind, source.passageId], queryFn: () => isFile
@@ -98,7 +123,7 @@ export function SourcePanel({ projectId, source, onClose }: { projectId: string;
       <div className="border-b border-line p-5 pb-3">
       <div className="flex items-start justify-between gap-3"><h2 ref={heading} tabIndex={-1} className="m-0 text-base font-semibold outline-none">{isFile ? source.title : caseTitle(source.title)}</h2><Button quiet aria-label="Close source" onClick={onClose}>Close</Button></div>
       <p className="my-1 text-sm text-soft">{isFile ? "Document in this project. It shows what the document says, not what is proved." : source.citations.map(citation).join(" · ")}</p>
-      {view.data && !isFile && <><p className="my-1 text-sm text-soft">Supreme Court · {view.data.benchSize} {view.data.benchSize === 1 ? "judge" : "judges"} · {day(view.data.decided)}</p><p className="mt-2"><Label look="warn">Later treatment not checked yet</Label></p></>}
+      {view.data && !isFile && <><p className="my-1 text-sm text-soft">Supreme Court · {view.data.benchSize} {view.data.benchSize === 1 ? "judge" : "judges"} · {day(view.data.decided)}</p><Later later={view.data.later} /></>}
       </div>
       <div className="flex-1 overflow-y-auto px-5 pb-5">
       {view.isPending && <Waiting>Opening the source…</Waiting>}
