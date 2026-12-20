@@ -1,7 +1,7 @@
 # First day
 
 1. `make setup`, then `make up`, then `make check-stack`.
-2. `make load-sample` fetches about 1,000 public Supreme Court judgments. Embedding them takes about 40 minutes on an M3.
+2. `make load-sample` fetches about 1,000 public Supreme Court judgments. It needs `make dev` running, and indexing takes about 40 minutes on an M3. `make index-law` then adds the 10,000 most-cited judgments after `make load-all`; it can be stopped and run again.
 3. `make dev`, then open http://127.0.0.1:8080. Sign in as `asha@example.test` with the password `local-only`.
 4. `make evals-agent` scores the agent on invented files, after any change to its rules, tools or model.
 5. `make test` runs every test. `make test-flow` uses the product through the real gateway, and kills services on the way.

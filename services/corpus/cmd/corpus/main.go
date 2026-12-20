@@ -1,11 +1,12 @@
 // Command corpus loads public law.
-// Usage: corpus serve | corpus migrate | corpus load <metadata folder> <text folder> | corpus embed
+// Usage: corpus serve | corpus migrate | corpus load <metadata folder> <text folder> | corpus index [-most-cited n]
 package main
 
 import (
 	"context"
 	"database/sql"
 	"errors"
+	"flag"
 	"fmt"
 	"net"
 	"os"
@@ -54,32 +55,31 @@ func run(ctx context.Context, args []string) error {
 		return err
 	case len(args) == 1 && args[0] == "serve":
 		return serve(ctx)
-	case len(args) == 1 && args[0] == "embed":
+	case len(args) >= 1 && args[0] == "index":
+		flags := flag.NewFlagSet("index", flag.ContinueOnError)
+		most := flags.Int("most-cited", 0, "only this many judgments, the most cited first; 0 means all")
+		if err := flags.Parse(args[1:]); err != nil {
+			return err
+		}
 		conn, err := rpc.Dial(os.Getenv("MODELGW_ADDR"))
 		if err != nil {
 			return err
 		}
 		defer conn.Close()
-		db, err := pgxpool.New(ctx, os.Getenv("CORPUS_DB_URL"))
-		if err != nil {
-			return err
-		}
-		defer db.Close()
-		l := &library.Library{DB: db, Search: osearch.New(os.Getenv("OPENSEARCH_URL")), Index: os.Getenv("LAW_INDEX")}
-		began := time.Now()
-		return l.Embed(ctx, pb.NewModelGatewayServiceClient(conn), func(done, left int) {
-			if left == 0 || done/1000 != (done-32)/1000 {
-				fmt.Printf("%d passages done, %d left, %.0fs\n", done, left, time.Since(began).Seconds())
-			}
-		})
-	case len(args) == 3 && (args[0] == "load" || args[0] == "load-text"):
 		return withLibrary(ctx, func(l *library.Library) error {
-			l.TextOnly = args[0] == "load-text"
-			if !l.TextOnly {
-				if err := l.EnsureIndex(ctx); err != nil {
-					return err
+			began, said := time.Now(), time.Now()
+			return l.Fill(ctx, pb.NewModelGatewayServiceClient(conn), *most, func(p library.Progress) {
+				if p.Done < p.Judgments && time.Since(said) < 30*time.Second {
+					return
 				}
-			}
+				said = time.Now()
+				took := time.Since(began)
+				left := time.Duration(float64(took) / float64(p.Done) * float64(p.Judgments-p.Done))
+				fmt.Printf("%d of %d judgments, %d passages, %.0f a minute, about %s left\n", p.Done, p.Judgments, p.Passages, float64(p.Passages)/took.Minutes(), left.Round(time.Minute))
+			})
+		})
+	case len(args) == 3 && args[0] == "load":
+		return withLibrary(ctx, func(l *library.Library) error {
 			began := time.Now()
 			c, err := l.Load(ctx, args[1], args[2])
 			if err != nil {
@@ -184,7 +184,7 @@ func run(ctx context.Context, args []string) error {
 			return nil
 		})
 	}
-	return errors.New("usage: corpus serve | corpus migrate | corpus load|load-text <metadata folder> <text folder> | corpus embed | corpus check-treatment | corpus score-treatment | corpus review [<id> confirm|reject <your name>] | corpus load-codes <folder> | corpus review-codes [<id> confirm|reject <your name>] | corpus score-codes")
+	return errors.New("usage: corpus serve | corpus migrate | corpus load <metadata folder> <text folder> | corpus index [-most-cited n] | corpus check-treatment | corpus score-treatment | corpus review [<id> confirm|reject <your name>] | corpus load-codes <folder> | corpus review-codes [<id> confirm|reject <your name>] | corpus score-codes")
 }
 
 func withLibrary(ctx context.Context, do func(*library.Library) error) error {

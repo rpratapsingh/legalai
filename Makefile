@@ -4,7 +4,7 @@ SHELL := /bin/bash
 export PATH := /opt/homebrew/bin:$(PATH)
 COMPOSE := docker-compose -f infra/local/compose.yaml
 
-.PHONY: help setup up down check-stack test dev restart test-flow test-signin load-sample evals evals-agent
+.PHONY: help setup up down check-stack test dev restart test-flow test-signin load-sample evals evals-agent index-law
 help:        ## Show commands
 	@grep -hE '^[a-z-]+:.*##' $(MAKEFILE_LIST) | sed 's/:.*##/\t/' | column -t -s $$'\t'
 setup:       ## Create .env and start the container engine
@@ -47,15 +47,17 @@ evals:       ## Measure search, guardrails and answers against evals/ (needs `ma
 	set -a; . ./.env; set +a; ./bin/evals
 evals-agent: ## Score the agent on evals/agent.yaml (needs `make dev`)
 	cd infra/local && ../../services/docproc/.venv/bin/python score_agent.py
-load-sample: ## Download, extract and load about 1,000 public judgments
+load-sample: ## Download, load and index about 1,000 public judgments (needs `make dev`)
 	go run ./services/corpus/cmd/fetch-sample
 	cd services/docproc && uv run python -m docproc.extract ../../data/sc-sample ../../data/sc-text
 	go build -o bin/corpus ./services/corpus/cmd/corpus
-	set -a; . ./.env; set +a; ./bin/corpus migrate && ./bin/corpus load data/sc-sample data/sc-text
+	set -a; . ./.env; set +a; ./bin/corpus migrate && ./bin/corpus load data/sc-sample data/sc-text && ./bin/corpus index
 load-all:    ## Download every Supreme Court judgment (21 GB) and find later treatment
 	go run ./services/corpus/cmd/fetch-sample -out data/sc-full -per-year 100000 -from 1950 -to 2025 -max-mb 500
 	-cd services/docproc && uv run python -m docproc.extract ../../data/sc-full ../../data/sc-full-text
 	go build -o bin/corpus ./services/corpus/cmd/corpus
-	set -a; . ./.env; set +a; ./bin/corpus migrate && ./bin/corpus load-text data/sc-full data/sc-full-text && ./bin/corpus check-treatment && ./bin/corpus score-treatment
+	set -a; . ./.env; set +a; ./bin/corpus migrate && ./bin/corpus load data/sc-full data/sc-full-text && ./bin/corpus check-treatment && ./bin/corpus score-treatment
+index-law:   ## Make the 10,000 most-cited judgments searchable; stop and run again at any time (needs `make dev`)
+	set -a; . ./.env; set +a; ./bin/corpus index -most-cited 10000
 test-signin: ## Sign in through the real gateway and test access (needs `make dev`)
 	python3 infra/local/test_signin.py

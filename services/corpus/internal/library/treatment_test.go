@@ -23,7 +23,7 @@ func TestTreatmentFromLoadToReview(t *testing.T) {
 		t.Fatal(err)
 	}
 	t.Cleanup(db.Close)
-	l := &Library{DB: db, TextOnly: true} // no search index is needed, and none is touched
+	l := &Library{DB: db} // no search index is needed, and none is touched
 	meta, text := t.TempDir(), t.TempDir()
 	write := func(source, neutral, title, date string, bench int, body string) {
 		html := fmt.Sprintf(`<font size='4'> <strong>%s</strong><span class='ncDisplay'>%s</span></font><strong>Coram : A JUDGE</strong><span> Decision Date :</span><font color='green'> %s</font><span> | Bench :</span><font color='green'> %d Judges</font>`, title, neutral, date, bench)
