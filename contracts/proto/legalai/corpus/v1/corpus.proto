@@ -11,6 +11,8 @@ service CorpusService {
   rpc GetContext(GetContextRequest) returns (GetContextResponse);
   // What later judgments did to the judgments these passages belong to.
   rpc GetTreatment(GetTreatmentRequest) returns (GetTreatmentResponse);
+  // What replaced a section of an old criminal code, or what a section of a new one replaced.
+  rpc GetCounterparts(GetCounterpartsRequest) returns (GetCounterpartsResponse);
 }
 message SearchLawRequest {
   // Product code leaves this unset. Evaluations use it to compare methods.
@@ -68,3 +70,43 @@ message LaterEvent {
   string sentence = 9;
 }
 message Judgment { string title = 1; repeated string citations = 2; string decided = 3; int32 bench_size = 4; }
+message GetCounterpartsRequest {
+  string code = 1; // IPC, CRPC, IEA, BNS, BNSS or BSA
+  string text = 2; // the sections, for example "302", "ss. 302 and 34" or "376DA". A sub-section counts as its section
+}
+message GetCounterpartsResponse {
+  repeated SectionCounterparts sections = 1; // in the order of their numbers
+  // Which cases stay under the old code. Always show it with the counterparts.
+  // Empty when a lawyer rejected it. Then say that the rule is not settled.
+  string rule = 2;
+  string rule_source = 3;
+  bool rule_confirmed = 4; // a lawyer has checked the rule
+  string changeover = 5;   // the day the new codes began, YYYY-MM-DD
+  Code old_code = 6;
+  Code new_code = 7;
+}
+message Code {
+  string code = 1;
+  string title = 2;
+  string act = 3;     // for example 45 of 2023
+  string source = 4;  // where the text was read
+  string edition = 5; // how current that text is
+}
+message SectionCounterparts {
+  string section = 1;
+  bool known = 2; // false when the code has no such section. That is not the same as dropped
+  repeated Counterpart counterparts = 3;
+  // A lawyer rejected part of this section's mapping, so what is here may not be all of it.
+  bool incomplete = 4;
+}
+message Counterpart {
+  string id = 1;
+  string kind = 2;        // same, changed, split, merged, dropped, new
+  bool confirmed = 3;     // a lawyer has checked it; otherwise it is only a draft and must be shown as one
+  string old_section = 4; // for example 376 or 137(1)(b). Empty when kind is new
+  string new_section = 5; // empty when kind is dropped
+  string topic = 6;
+  string note = 7;        // what changed
+  int32 old_page = 8;     // in the source; 0 when there is no such side
+  int32 new_page = 9;
+}

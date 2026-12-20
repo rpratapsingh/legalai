@@ -1,0 +1,605 @@
+old,new,kind,topic,note
+1,1(1),merged,Name and reach of the code,The old wording limiting the code's territory is gone.
+2,1(3),merged,Offences committed within India,
+3,1(4),merged,Offences abroad triable in India,
+4,1(5),merged,"Offences abroad by citizens, on Indian ships and aircraft, or against computers in India",
+5,1(6),merged,Special and local laws not affected,
+6,3(1),merged,Definitions read subject to the exceptions,
+7,3(2),merged,An explained term keeps its meaning throughout,
+8,2(10),merged,Gender,Now expressly includes transgender persons.
+9,2(22),merged,Singular and plural,
+10,2(19),split,Man and woman,
+10,2(35),split,Man and woman,
+11,2(26),merged,Person,
+12,2(27),merged,Public,
+13,,dropped,Queen,Already omitted in 1950.
+14,,dropped,Servant of Government,The separate definition is gone.
+15,,dropped,British India,Already repealed in 1937.
+16,,dropped,Government of India,Already repealed in 1937.
+17,2(12),merged,Government,
+18,,dropped,India,"The definition, which left out Jammu and Kashmir, is gone."
+19,2(16),merged,Judge,
+20,2(5),merged,Court,The term is now Court instead of Court of Justice.
+21,2(28),merged,Public servant,References to jurymen and assessors are removed.
+22,2(21),merged,Movable property,No longer limited to corporeal property.
+23,2(36),split,Wrongful gain and wrongful loss,
+23,2(37),split,Wrongful gain and wrongful loss,
+23,2(38),split,Wrongful gain and wrongful loss,
+24,2(7),merged,Dishonestly,
+25,2(9),merged,Fraudulently,
+26,2(29),merged,Reason to believe,
+27,3(3),merged,"Property held by a spouse, clerk or servant",Wife is now spouse.
+28,2(4),merged,Counterfeit,
+29,2(8),merged,Document,Now expressly includes electronic and digital records.
+29A,2(39),merged,Electronic record,The separate definition is gone. Undefined terms now take their meaning from the Information Technology Act and the BNSS.
+30,2(31),merged,Valuable security,
+31,2(34),merged,Will,
+32,3(4),merged,Acts include illegal omissions,
+33,2(1),split,Act and omission,
+33,2(25),split,Act and omission,
+34,3(5),merged,Common intention,
+35,3(6),merged,Act criminal because of shared knowledge or intention,
+36,3(7),merged,Effect caused partly by act and partly by omission,
+37,3(8),merged,Taking part by doing one of several acts,
+38,3(9),merged,Several persons guilty of different offences by one act,
+39,2(33),merged,Voluntarily,
+40,2(24),merged,Offence,The lists of sections are redrawn for the new numbering.
+41,2(30),merged,Special law,
+42,2(18),merged,Local law,
+43,2(15),merged,"Illegal, and legally bound to do",
+44,2(14),merged,Injury,
+45,2(17),merged,Life,
+46,2(6),merged,Death,
+47,2(2),merged,Animal,
+48,2(32),merged,Vessel,
+49,2(20),merged,Month and year,Reckoned by the Gregorian calendar; the old text said British calendar.
+50,,dropped,Section,The definition is gone.
+51,2(23),merged,Oath,
+52,2(11),merged,Good faith,
+52A,2(13),merged,Harbour,The old exception for a husband or wife is no longer in the definition; check the offence section for a spouse exception.
+53,4,changed,Kinds of punishment,Community service is added.
+53A,,dropped,Transportation read as imprisonment for life,
+54,5,merged,Commuting a death sentence,"Now one power to commute any punishment, under BNSS section 474."
+55,5,merged,Commuting a life sentence,The 14-year limit is not repeated here; see BNSS section 474.
+55A,5,merged,Which Government may commute,
+56,,dropped,Penal servitude,Already repealed in 1949.
+57,6,changed,Fractions of a life term,"Twenty years still applies, unless otherwise provided."
+58,,dropped,Transported offenders,Already repealed in 1955.
+59,,dropped,Transportation instead of imprisonment,Already repealed in 1955.
+60,7,same,Imprisonment partly rigorous and partly simple,
+61,,dropped,Forfeiture of property,Already repealed in 1921.
+62,,dropped,Forfeiture of property in grave cases,Already repealed in 1921.
+63,8(1),merged,Amount of fine,
+64,8(2),merged,Imprisonment for not paying a fine,
+65,8(3),merged,Longest term for not paying a fine,
+66,8(4),merged,Kind of imprisonment for not paying a fine,Also covers failure to do community service.
+67,8(5),merged,Term in default when only a fine can be imposed,"Fine bands raised from Rs 50 and Rs 100 to Rs 5,000 and Rs 10,000; the top default term goes from six months to one year. Community service is covered."
+68,8(6),merged,Imprisonment ends when the fine is paid,
+69,8(6),merged,Imprisonment ends when a proportionate part is paid,The amounts in the illustration are ten times larger.
+70,8(7),merged,Time limit for recovering a fine,
+71,9,same,Limit of punishment for an offence made of several offences,
+72,10,same,Doubt about which of several offences was committed,
+73,11,same,Solitary confinement,
+74,12,same,Limit of solitary confinement,
+75,13,changed,Higher punishment after an earlier conviction,"The chapters on coins, stamps and property are renumbered."
+76,14,same,"Act by a person bound by law, or mistaken about it",
+77,15,same,Act of a Judge acting judicially,
+78,16,same,Act done under a court's judgment or order,
+79,17,same,"Act justified by law, or mistaken belief that it is",
+80,18,same,Accident in a lawful act,
+81,19,same,Likely harm done to prevent other harm,
+82,20,same,Child under seven,
+83,21,same,Child of seven to twelve without mature understanding,
+84,22,same,Act of a person of unsound mind,
+85,23,same,Intoxication against one's will,
+86,24,same,Intent or knowledge of an intoxicated person,
+87,25,same,Consent to a risk of harm,
+88,26,same,Act in good faith for a person's benefit with consent,
+89,27,same,Act in good faith for a child or person of unsound mind,
+90,28,same,Consent given under fear or mistake,
+91,29,same,Acts that are offences whatever harm they cause,
+92,30,same,Act in good faith without consent,
+93,31,same,Communication made in good faith,
+94,32,same,Act done under threat,
+95,33,same,Slight harm,
+96,34,same,Private defence is no offence,
+97,35,same,Right to defend body and property,
+98,36,same,Defence against a person of unsound mind,
+99,37,same,Limits of private defence,
+100,38,same,When defence of the body may cause death,
+101,39,same,When defence of the body may cause only lesser harm,
+102,40,same,Start and end of the right to defend the body,
+103,41,changed,When defence of property may cause death,By night is now after sunset and before sunrise; mischief by explosives is added.
+104,42,same,When defence of property may cause only lesser harm,
+105,43,changed,Start and end of the right to defend property,By night is now after sunset and before sunrise.
+106,44,same,Deadly assault with risk to an innocent person,
+107,45,same,What abetment is,
+108,46,same,Who is an abettor,
+108A,47,same,Abetment in India of an offence abroad,
+109,49,changed,Punishment when the abetted act is done,An illustration about bribery is removed.
+110,50,same,Person abetted acts with a different intention,
+111,51,same,A different act is done,
+112,52,same,Abettor liable for both acts,
+113,53,same,A different effect is caused,
+114,54,same,Abettor present at the offence,
+115,55,same,Abetting an offence punishable with death or life imprisonment,
+116,56,same,Abetting an offence punishable with imprisonment,
+117,57,changed,Abetting an offence by the public or more than ten people,Highest term raised from three to seven years; a fine is now added to prison instead of being an alternative.
+118,58,same,Hiding a plan to commit a grave offence,
+119,59,same,Public servant hiding a plan he must prevent,
+120,60,same,Hiding a plan to commit an offence punishable with imprisonment,
+120A,61(1),merged,What criminal conspiracy is,The words about a common object are added.
+120B,61(2),merged,Punishment for criminal conspiracy,
+121,147,same,Waging war against the Government of India,
+121A,148,same,Conspiracy to wage war,
+122,149,same,Collecting arms to wage war,
+123,150,same,Hiding a plan to wage war,
+124,151,same,Assaulting the President or a Governor,
+124A,152,changed,Sedition,"Rewritten. Sedition and the words about disaffection towards the Government are gone. The new offence is about secession, armed rebellion, subversion, separatism, or endangering India's sovereignty, unity and integrity. The alternative term rises from three to seven years. Treat as a different offence."
+125,153,changed,War against a foreign State at peace with India,"Covers any foreign State at peace with India, where the old text covered Asiatic powers."
+126,154,same,Plundering a foreign State at peace with India,
+127,155,same,Receiving property taken in such war or plunder,
+128,156,same,Public servant letting a prisoner of State or war escape,
+129,157,same,Public servant negligently letting such a prisoner escape,
+130,158,same,Helping such a prisoner escape,
+131,159,changed,Abetting mutiny,The explanation listing the service laws is removed here.
+132,160,same,Abetting mutiny that then happens,
+133,161,same,Abetting an assault on a superior officer,
+134,162,same,Abetting such an assault that then happens,
+135,163,same,Abetting desertion,
+136,164,changed,Harbouring a deserter,The exception for a wife now covers any spouse.
+137,165,changed,Deserter hidden on a merchant vessel,"Fine limit raised from Rs 500 to Rs 3,000."
+138,166,changed,Abetting insubordination,Highest term raised from six months to two years.
+138A,,dropped,Indian Marine Service,Already repealed in 1934.
+139,167,changed,Persons under the service laws,The list of service laws is updated.
+140,168,changed,Wearing a soldier's dress or token,"Fine limit raised from Rs 500 to Rs 2,000."
+141,189(1),merged,What an unlawful assembly is,
+142,189(2),merged,Being a member of an unlawful assembly,
+143,189(2),merged,Punishment for a member of an unlawful assembly,
+144,189(4),merged,Joining an unlawful assembly with a deadly weapon,
+145,189(3),merged,Staying after an order to disperse,
+146,191(1),merged,What rioting is,
+147,191(2),merged,Punishment for rioting,
+148,191(3),merged,Rioting with a deadly weapon,Highest term raised from three to five years.
+149,190,same,Every member guilty of an offence for the common object,
+150,189(6),merged,Hiring people for an unlawful assembly,
+151,189(5),merged,Staying in an assembly of five or more after an order to disperse,
+152,195(1),split,Assaulting a public servant dispersing a riot,"A fine, where imposed, must be at least Rs 25,000."
+152,195(2),split,Threatening or trying to obstruct such a public servant,"Threats and attempts are now a separate, lesser offence of up to one year."
+153,192,same,Provoking a riot,
+153A,196,changed,Promoting enmity between groups,Electronic communication is added.
+153AA,,dropped,Carrying arms in a procession or mass drill,No matching offence found in the BNS.
+153B,197,changed,Statements against national integration,"Electronic communication is added, and a new clause on false or misleading information endangering sovereignty, unity, integrity or security."
+154,193(1),merged,Owner or occupier of land used for an unlawful assembly,
+155,193(2),merged,Person for whose benefit a riot is committed,
+156,193(3),merged,Agent of such an owner or occupier,
+157,189(7),merged,Harbouring people hired for an unlawful assembly,
+158,189(8),split,"Being hired for an unlawful assembly, or going armed",
+158,189(9),split,"Being hired for an unlawful assembly, or going armed",
+159,194(1),merged,What an affray is,
+160,194(2),merged,Punishment for affray,"Fine limit raised from Rs 100 to Rs 1,000."
+161,,dropped,Public servant taking a bribe,Already repealed in 1988 by the Prevention of Corruption Act.
+162,,dropped,Taking a gift to influence a public servant corruptly,Already repealed in 1988 by the Prevention of Corruption Act.
+163,,dropped,Taking a gift for personal influence,Already repealed in 1988 by the Prevention of Corruption Act.
+164,,dropped,Public servant abetting bribery,Already repealed in 1988 by the Prevention of Corruption Act.
+165,,dropped,Public servant taking a valuable thing,Already repealed in 1988 by the Prevention of Corruption Act.
+165A,,dropped,Abetting bribery,Already repealed in 1988 by the Prevention of Corruption Act.
+166,198,same,Public servant disobeying the law to cause injury,
+166A,199,changed,Public servant disobeying a direction about investigation,The list of offences is redrawn for the new numbering.
+166B,200,same,Hospital refusing to treat a victim,
+167,201,same,Public servant making a false document,
+168,202,changed,Public servant trading unlawfully,Community service is added as a punishment.
+169,203,same,Public servant unlawfully buying property,
+170,204,changed,Pretending to be a public servant,"A minimum of six months is added, the highest term goes from two to three years, and a fine is now added to prison instead of being an alternative."
+171,205,changed,Wearing a public servant's dress or token,"Fine limit raised from Rs 200 to Rs 5,000."
+171A,169,same,Candidate and electoral right,
+171B,170,same,Bribery at elections,
+171C,171,same,Undue influence at elections,
+171D,172,same,Voting as someone else,
+171E,173,same,Punishment for election bribery,
+171F,174,same,Punishment for undue influence or voting as someone else,
+171G,175,same,False statement about an election,
+171H,176,changed,Illegal election payments,"Fine limit raised from Rs 500 to Rs 10,000."
+171I,177,changed,Not keeping election accounts,"Fine limit raised from Rs 500 to Rs 5,000."
+172,206,changed,Avoiding service of a summons,"Fine limits raised from Rs 500 to Rs 5,000, and from Rs 1,000 to Rs 10,000 for court process."
+173,207,changed,Preventing service of a summons,"Fine limits raised from Rs 500 to Rs 5,000, and from Rs 1,000 to Rs 10,000 for court process."
+174,208,changed,Not attending when ordered,"Fine limits raised from Rs 500 to Rs 5,000, and from Rs 1,000 to Rs 10,000 for a court order."
+174A,209,changed,Not appearing after a proclamation,Community service is added as a punishment.
+175,210,changed,Not producing a document,"Fine limits raised from Rs 500 to Rs 5,000, and from Rs 1,000 to Rs 10,000 for a court."
+176,211,changed,Not giving notice or information,"Fine limits raised from Rs 500 to Rs 5,000, and from Rs 1,000 to Rs 10,000."
+177,212,changed,Giving false information,"Fine limit raised from Rs 1,000 to Rs 5,000."
+178,213,changed,Refusing an oath,"Fine limit raised from Rs 1,000 to Rs 5,000."
+179,214,changed,Refusing to answer a public servant,"Fine limit raised from Rs 1,000 to Rs 5,000."
+180,215,changed,Refusing to sign a statement,"Fine limit raised from Rs 500 to Rs 3,000."
+181,216,same,False statement on oath to a public servant,
+182,217,changed,False information to make a public servant act,"Highest term raised from six months to one year, and fine limit from Rs 1,000 to Rs 10,000."
+183,218,changed,Resisting the taking of property,"Fine limit raised from Rs 1,000 to Rs 10,000."
+184,219,changed,Obstructing a public sale of property,"Fine limit raised from Rs 500 to Rs 5,000."
+185,220,same,Illegal bid at a public sale,
+186,221,changed,Obstructing a public servant,"Fine limit raised from Rs 500 to Rs 2,500."
+187,222,changed,Not helping a public servant,"Fine limits raised from Rs 200 to Rs 2,500, and from Rs 500 to Rs 5,000."
+188,223,changed,Disobeying a public servant's order,"Terms raised from one to six months, and from six months to one year. Fine limits raised from Rs 200 to Rs 2,500, and from Rs 1,000 to Rs 5,000."
+189,224,same,Threatening a public servant,
+190,225,same,Threatening someone to stop them seeking protection,
+191,227,same,What false evidence is,
+192,228,same,Making up false evidence,
+193,229,changed,Punishment for false evidence,"The fine now has limits: Rs 10,000 for court proceedings and Rs 5,000 in other cases."
+194,230,changed,False evidence to get a capital conviction,"The fine in the first part now has a limit of Rs 50,000."
+195,231,same,False evidence to get a conviction for a grave offence,
+195A,232,same,Threatening someone to give false evidence,
+196,233,same,Using evidence known to be false,
+197,234,same,Giving a false certificate,
+198,235,same,Using a false certificate,
+199,236,same,False statement in a declaration usable as evidence,
+200,237,same,Using such a false declaration,
+201,238,same,Destroying evidence or shielding an offender,
+202,239,changed,Not reporting an offence one must report,"The fine now has a limit of Rs 5,000."
+203,240,same,False information about an offence,
+204,241,changed,Destroying a document to keep it from evidence,"Highest term raised from two to three years; the fine now has a limit of Rs 5,000."
+205,242,same,Posing as someone else in a case,
+206,243,changed,Hiding property to prevent its seizure,"Highest term raised from two to three years; the fine now has a limit of Rs 5,000."
+207,244,same,False claim to prevent seizure of property,
+208,245,same,Allowing a decree for money not due,
+209,246,same,False claim in court,
+210,247,same,Getting a decree for money not due,
+211,248,changed,False charge of an offence,Highest terms raised from two to five years and from seven to ten years. The fine in the first part now has a limit of Rs 2 lakh.
+212,249,changed,Harbouring an offender,The spouse exception now covers either spouse in the same words.
+213,250,same,Taking a gift to shield an offender,
+214,251,same,Offering a gift to shield an offender,
+215,252,same,Taking a gift to recover stolen property,
+216,253,same,Harbouring an escaped or wanted offender,
+216A,254,same,Harbouring robbers or dacoits,
+216B,,dropped,Harbour,Already repealed in 1942.
+217,255,same,Public servant disobeying the law to save someone,
+218,256,same,Public servant making a false record to save someone,
+219,257,same,Public servant making a corrupt report in a case,
+220,258,same,Wrongful commitment or confinement by an official,
+221,259,same,Public servant not arresting,
+222,260,same,Public servant not arresting a person under sentence,
+223,261,same,Escape through a public servant's negligence,
+224,262,same,Resisting one's own arrest,
+225,263,same,Resisting another person's arrest,
+225A,264,same,"Not arresting, or allowing escape, in other cases",
+225B,265,same,Resisting arrest or escaping in other cases,
+226,,dropped,Unlawful return from transportation,Already repealed in 1955.
+227,266,same,Breaking a condition of remission,
+228,267,changed,Insulting a public servant in a judicial proceeding,"Fine limit raised from Rs 1,000 to Rs 5,000."
+228A,72,split,Revealing a victim's identity,The part about printing court proceedings without permission is now a section of its own.
+228A,73,split,Revealing a victim's identity,The part about printing court proceedings without permission is now a section of its own.
+229,268,changed,Posing as an assessor,References to jurymen are removed.
+229A,269,same,Not appearing after release on bail,
+230,178,merged,What a coin is,"Now in the explanation to section 178, by reference to the Coinage Act, 2011. The separate definition of Indian coin is gone."
+231,178,merged,Counterfeiting coin,"Coins, stamps and notes are now one offence, with up to life imprisonment. The old term was up to seven years."
+232,178,merged,Counterfeiting Indian coin,"The separate offence for Indian coin is gone. Up to life imprisonment, as before."
+233,181,merged,Making tools to counterfeit coin,"Now one offence for coins, stamps and notes, with up to life imprisonment. The old term was up to three years."
+234,181,merged,Making tools to counterfeit Indian coin,"Now one offence for coins, stamps and notes, with up to life imprisonment. The old term was up to seven years."
+235,181,merged,Having tools to counterfeit coin,"Now one offence for coins, stamps and notes, with up to life imprisonment."
+236,,dropped,Abetting in India counterfeiting of coin abroad,"No separate section. See the general rule on abetment in India of offences abroad, BNS section 47."
+237,179,merged,Importing or exporting counterfeit coin,"Now one offence for coins, stamps and notes, with up to life imprisonment. The old term was up to three years."
+238,179,merged,Importing or exporting counterfeit Indian coin,"Now one offence for coins, stamps and notes."
+239,179,merged,Passing coin known to be counterfeit when received,"Now one offence for coins, stamps and notes, with up to life imprisonment. The old term was up to five years."
+240,179,merged,Passing Indian coin known to be counterfeit when received,"Now one offence for coins, stamps and notes, with up to life imprisonment. The old term was up to ten years."
+241,179,merged,Passing counterfeit coin not known to be so when received,The old lighter punishment for this case is gone. A lawyer should check how far section 179 covers it.
+242,180,merged,Having counterfeit coin,"Now one offence for coins, stamps and notes, with up to seven years. The old term was up to three years."
+243,180,merged,Having counterfeit Indian coin,"Now one offence for coins, stamps and notes."
+244,187,same,Mint worker changing the weight or make-up of coin,
+245,188,same,Taking a coining tool from a mint,
+246,178,merged,Reducing the weight or make-up of coin,"Counterfeiting coin now includes this, with up to life imprisonment."
+247,178,merged,Reducing the weight or make-up of Indian coin,"Counterfeiting coin now includes this, with up to life imprisonment."
+248,178,merged,Changing the look of coin,"Counterfeiting coin now includes this, with up to life imprisonment."
+249,178,merged,Changing the look of Indian coin,"Counterfeiting coin now includes this, with up to life imprisonment."
+250,179,merged,Passing altered coin,Altered coin is now treated as counterfeit coin.
+251,179,merged,Passing altered Indian coin,Altered coin is now treated as counterfeit coin.
+252,180,merged,Having altered coin,Altered coin is now treated as counterfeit coin.
+253,180,merged,Having altered Indian coin,Altered coin is now treated as counterfeit coin.
+254,179,merged,Passing altered coin not known to be so when received,The old lighter punishment for this case is gone. A lawyer should check how far section 179 covers it.
+255,178,merged,Counterfeiting a Government stamp,"Now one offence for coins, stamps and notes."
+256,181,merged,Having tools to counterfeit a stamp,"Now one offence for coins, stamps and notes, with up to life imprisonment. The old term was up to seven years."
+257,181,merged,Making tools to counterfeit a stamp,"Now one offence for coins, stamps and notes, with up to life imprisonment. The old term was up to seven years."
+258,179,merged,Selling a counterfeit stamp,"Now one offence for coins, stamps and notes, with up to life imprisonment. The old term was up to seven years."
+259,180,merged,Having a counterfeit stamp,"Now one offence for coins, stamps and notes."
+260,179,merged,Using a counterfeit stamp,"Now one offence for coins, stamps and notes, with up to life imprisonment. The old term was up to seven years."
+261,183,same,Removing writing from a stamped document,
+262,184,same,Using a used stamp,
+263,185,same,Erasing the mark that a stamp was used,
+263A,186,same,Fictitious stamps,
+264,,dropped,Using a false weighing instrument,No matching offence found in the BNS.
+265,,dropped,Using a false weight or measure,No matching offence found in the BNS.
+266,,dropped,Having a false weight or measure,No matching offence found in the BNS.
+267,,dropped,Making or selling a false weight or measure,No matching offence found in the BNS.
+268,270,same,What a public nuisance is,
+269,271,same,Negligent act likely to spread disease,
+270,272,same,Malicious act likely to spread disease,
+271,273,changed,Breaking a quarantine rule,Covers any mode of transport instead of vessels only.
+272,274,changed,Adulterating food or drink,"Fine limit raised from Rs 1,000 to Rs 5,000."
+273,275,changed,Selling harmful food or drink,"Fine limit raised from Rs 1,000 to Rs 5,000."
+274,276,changed,Adulterating drugs,"Highest term raised from six months to one year, and fine limit from Rs 1,000 to Rs 5,000."
+275,277,changed,Selling adulterated drugs,"Fine limit raised from Rs 1,000 to Rs 5,000."
+276,278,changed,Selling one drug as another,"Fine limit raised from Rs 1,000 to Rs 5,000."
+277,279,changed,Fouling public water,"Highest term raised from three to six months, and fine limit from Rs 500 to Rs 5,000."
+278,280,changed,Making the air harmful to health,"Fine limit raised from Rs 500 to Rs 1,000."
+279,281,same,Rash driving on a public way,
+280,282,changed,Rash navigation of a vessel,"Fine limit raised from Rs 1,000 to Rs 10,000."
+281,283,changed,"False light, mark or buoy","A fine of at least Rs 10,000 is now added to prison instead of being an alternative."
+282,284,changed,Carrying people in an unsafe vessel,"Fine limit raised from Rs 1,000 to Rs 5,000."
+283,285,changed,Obstructing a public way,"Fine limit raised from Rs 200 to Rs 5,000."
+284,286,changed,Negligence with poison,"Fine limit raised from Rs 1,000 to Rs 5,000."
+285,287,changed,Negligence with fire,"Fine limit raised from Rs 1,000 to Rs 2,000."
+286,288,changed,Negligence with explosives,"Fine limit raised from Rs 1,000 to Rs 5,000."
+287,289,changed,Negligence with machinery,"Fine limit raised from Rs 1,000 to Rs 5,000."
+288,290,changed,Negligence in demolishing or repairing a building,"Now also covers constructing a building; fine limit raised from Rs 1,000 to Rs 5,000."
+289,291,changed,Negligence with an animal,"Fine limit raised from Rs 1,000 to Rs 5,000."
+290,292,changed,Public nuisance not covered elsewhere,"Fine limit raised from Rs 200 to Rs 1,000."
+291,293,changed,Continuing a nuisance after an order,"The fine now has a limit of Rs 5,000."
+292,294,changed,Selling obscene material,"Electronic content is added. Fine limits raised from Rs 2,000 to Rs 5,000, and from Rs 5,000 to Rs 10,000 on a later conviction."
+293,295,changed,Selling obscene material to a child,The protected age falls from under twenty to under eighteen.
+294,296,changed,Obscene acts and songs,"The fine now has a limit of Rs 1,000."
+294A,297,changed,Keeping a lottery office,"Fine limit raised from Rs 1,000 to Rs 5,000."
+295,298,same,Damaging a place of worship,
+295A,299,changed,Deliberate acts outraging religious feelings,Electronic means are added.
+296,300,same,Disturbing a religious assembly,
+297,301,same,Trespass on burial places,
+298,302,same,Words meant to wound religious feelings,
+299,100,same,What culpable homicide is,
+300,101,same,What murder is,
+301,102,same,Death of a person other than the one intended,
+302,103(1),same,Punishment for murder,
+303,104,changed,Murder by a person serving a life sentence,Death is no longer the only punishment; imprisonment for the rest of the person's natural life is an alternative.
+304,105,changed,Punishment for culpable homicide not amounting to murder,A minimum of five years is added in the first part. In the second part a fine is now added to prison instead of being an alternative.
+304A,106(1),changed,Causing death by negligence,"Highest term raised from two to five years, with a fine as well. A registered medical practitioner performing a medical procedure faces up to two years."
+304B,80,same,Dowry death,
+305,107,same,Abetting the suicide of a child or person of unsound mind,
+306,108,same,Abetting suicide,
+307,109,changed,Attempt to murder,"For a person under a life sentence, imprisonment for the rest of natural life is added as an alternative to death."
+308,110,same,Attempt to commit culpable homicide,
+309,226,changed,Attempt to commit suicide,Attempting suicide is no longer an offence by itself. It is punished only when meant to force or stop a public servant's act. Community service is added.
+310,,dropped,Thug,
+311,,dropped,Punishment for being a thug,
+312,88,same,Causing miscarriage,
+313,89,same,Causing miscarriage without consent,
+314,90,same,Death caused while causing miscarriage,
+315,91,same,Act to prevent a child being born alive,
+316,92,same,Causing the death of a quick unborn child,
+317,93,same,Abandoning a child under twelve,
+318,94,same,Hiding a birth by disposing of the body,
+319,114,same,What hurt is,
+320,116,changed,What grievous hurt is,Severe pain or inability to follow ordinary pursuits counts after fifteen days instead of twenty.
+321,115(1),merged,Causing hurt on purpose,
+322,117(1),merged,Causing grievous hurt on purpose,
+323,115(2),merged,Punishment for causing hurt,"Fine limit raised from Rs 1,000 to Rs 10,000."
+324,118(1),merged,Causing hurt with a dangerous weapon,"The fine now has a limit of Rs 20,000."
+325,117(2),merged,Punishment for causing grievous hurt,
+326,118(2),merged,Causing grievous hurt with a dangerous weapon,A minimum of one year is added.
+326A,124(1),merged,Causing grievous hurt with acid,Causing a permanent vegetative state is added.
+326B,124(2),merged,Throwing or trying to throw acid,Causing a permanent vegetative state is added.
+327,119(1),merged,Causing hurt to extort property,
+328,123,same,Causing hurt with poison,
+329,119(2),merged,Causing grievous hurt to extort property,
+330,120(1),merged,Causing hurt to extort a confession,
+331,120(2),merged,Causing grievous hurt to extort a confession,
+332,121(1),merged,Causing hurt to a public servant,Highest term raised from three to five years.
+333,121(2),merged,Causing grievous hurt to a public servant,A minimum of one year is added.
+334,122(1),merged,Causing hurt on provocation,"Fine limit raised from Rs 500 to Rs 5,000."
+335,122(2),merged,Causing grievous hurt on provocation,"Highest term raised from four to five years, and fine limit from Rs 2,000 to Rs 10,000."
+336,125,merged,Rash act endangering life,"Fine limit raised from Rs 250 to Rs 2,500."
+337,125(a),merged,Causing hurt by a rash act,"Fine limit raised from Rs 500 to Rs 5,000."
+338,125(b),merged,Causing grievous hurt by a rash act,"Highest term raised from two to three years, and fine limit from Rs 1,000 to Rs 10,000."
+339,126(1),merged,What wrongful restraint is,
+340,127(1),merged,What wrongful confinement is,
+341,126(2),merged,Punishment for wrongful restraint,"Fine limit raised from Rs 500 to Rs 5,000."
+342,127(2),merged,Punishment for wrongful confinement,"Fine limit raised from Rs 1,000 to Rs 5,000."
+343,127(3),merged,Wrongful confinement for three days or more,"Highest term raised from two to three years; the fine now has a limit of Rs 10,000."
+344,127(4),merged,Wrongful confinement for ten days or more,"Highest term raised from three to five years, with a fine of at least Rs 10,000."
+345,127(5),merged,Wrongful confinement after a writ of release,A fine is added.
+346,127(6),merged,Wrongful confinement in secret,"The extra term rises from two to three years, and a fine is added."
+347,127(7),merged,Wrongful confinement to extort property,
+348,127(8),merged,Wrongful confinement to extort a confession,
+349,128,same,What force is,
+350,129,same,What criminal force is,
+351,130,same,What assault is,
+352,131,changed,Punishment for assault,"Fine limit raised from Rs 500 to Rs 1,000."
+353,132,same,Assault on a public servant,
+354,74,same,Assault on a woman to outrage her modesty,
+354A,75,same,Sexual harassment,
+354B,76,changed,Assault on a woman to disrobe her,"The offender may now be any person, where the old text said any man."
+354C,77,changed,Voyeurism,"The offender may now be any person, where the old text said any man."
+354D,78,same,Stalking,
+355,133,same,Assault to dishonour a person,
+356,134,same,Assault in trying to steal property being carried,
+357,135,changed,Assault in trying to confine a person,"Fine limit raised from Rs 1,000 to Rs 5,000."
+358,136,changed,Assault on grave provocation,"Fine limit raised from Rs 200 to Rs 1,000."
+359,137(1),merged,Two kinds of kidnapping,
+360,137(1)(a),merged,Kidnapping from India,
+361,137(1)(b),merged,Kidnapping from lawful guardianship,The protected person is now any child under eighteen. The old age for boys was sixteen.
+362,138,same,What abduction is,
+363,137(2),merged,Punishment for kidnapping,
+363A,139,changed,Kidnapping or maiming a child for begging,A minimum of ten years for kidnapping and of twenty years for maiming is added. The old age for boys was sixteen.
+364,140(1),merged,Kidnapping to murder,
+364A,140(2),merged,Kidnapping for ransom,
+365,140(3),merged,Kidnapping to confine a person secretly,
+366,87,same,Kidnapping a woman to force marriage,
+366A,96,changed,Procuring a child for illicit intercourse,"Now protects any child, where the old text protected girls."
+366B,141,changed,Bringing a girl or boy into India for illicit intercourse,Now also protects boys under eighteen. The words on bringing a girl from Jammu and Kashmir are gone.
+367,140(4),merged,Kidnapping to cause grievous hurt or slavery,
+368,142,same,Hiding a kidnapped person,
+369,97,same,Kidnapping a child under ten to steal from it,
+370,143,changed,Trafficking of persons,Beggary is added as a form of exploitation.
+370A,144,changed,Exploiting a trafficked person,"Highest term raised from seven to ten years for a child victim, and from five to seven years for others."
+371,145,same,Habitual dealing in slaves,
+372,98,same,Selling a child for prostitution,
+373,99,changed,Buying a child for prostitution,"A minimum of seven years is added, and the highest term rises from ten to fourteen years."
+374,146,same,Unlawful compulsory labour,
+375,63,changed,What rape is,The marital exception now applies where the wife is not under eighteen. The old text said fifteen.
+376,64,split,Punishment for rape,
+376,65(1),split,Rape of a woman under sixteen,The old section 376(3) is now here.
+376A,66,same,Rape causing death or a vegetative state,
+376AB,65(2),merged,Rape of a woman under twelve,
+376B,67,same,Intercourse by a husband during separation,
+376C,68,same,Intercourse by a person in authority,
+376D,70(1),merged,Gang rape,
+376DA,70(2),merged,Gang rape of a woman under sixteen,"Now one offence for a victim under eighteen, with death as a possible punishment."
+376DB,70(2),merged,Gang rape of a woman under twelve,Now one offence for a victim under eighteen.
+376E,71,same,Repeat offenders,
+377,,dropped,Unnatural offences,No matching offence found in the BNS.
+378,303(1),merged,What theft is,
+379,303(2),merged,Punishment for theft,"A later conviction carries one to five years. A first theft under Rs 5,000, where the property is returned, is punished with community service."
+380,305,changed,Theft in a dwelling house,"Now also covers transport vehicles and goods in them, idols in places of worship, and Government property."
+381,306,same,Theft by a clerk or servant,
+382,307,same,Theft after preparing to cause harm,
+383,308(1),merged,What extortion is,
+384,308(2),merged,Punishment for extortion,Highest term raised from three to seven years.
+385,308(3),merged,Putting a person in fear of injury to extort,
+386,308(5),merged,Extortion by fear of death or grievous hurt,
+387,308(4),merged,Putting a person in fear of death to extort,
+388,308(7),merged,Extortion by threat of accusation,The harsher punishment tied to section 377 is gone.
+389,308(6),merged,Putting a person in fear of accusation to extort,The harsher punishment tied to section 377 is gone.
+390,309(1),split,What robbery is,
+390,309(2),split,What robbery is,
+390,309(3),split,What robbery is,
+391,310(1),merged,What dacoity is,
+392,309(4),merged,Punishment for robbery,
+393,309(5),merged,Attempted robbery,
+394,309(6),merged,Causing hurt in robbery,
+395,310(2),merged,Punishment for dacoity,
+396,310(3),merged,Dacoity with murder,The alternative to death or life imprisonment now has a minimum of ten years.
+397,311,same,Robbery or dacoity trying to cause death,
+398,312,same,Attempted robbery or dacoity with a deadly weapon,
+399,310(4),merged,Preparing to commit dacoity,
+400,310(6),merged,Belonging to a gang of dacoits,
+401,313,same,Belonging to a gang of thieves or robbers,
+402,310(5),merged,Assembling to commit dacoity,
+403,314,changed,Dishonest use of another's property,"A minimum of six months is added, and a fine is now added to prison instead of being an alternative."
+404,315,same,Dishonest use of a dead person's property,
+405,316(1),merged,What criminal breach of trust is,
+406,316(2),merged,Punishment for criminal breach of trust,Highest term raised from three to five years.
+407,316(3),merged,Criminal breach of trust by a carrier,
+408,316(4),merged,Criminal breach of trust by a clerk or servant,
+409,316(5),merged,"Criminal breach of trust by a public servant, banker or agent",
+410,317(1),merged,What stolen property is,Property obtained by cheating is added.
+411,317(2),merged,Receiving stolen property,
+412,317(3),merged,Receiving property stolen in a dacoity,
+413,317(4),merged,Habitually dealing in stolen property,
+414,317(5),merged,Helping to hide stolen property,
+415,318(1),merged,What cheating is,
+416,319(1),merged,Cheating by pretending to be someone else,
+417,318(2),merged,Punishment for cheating,Highest term raised from one to three years.
+418,318(3),merged,Cheating a person one is bound to protect,Highest term raised from three to five years.
+419,319(2),merged,Punishment for cheating by pretending to be someone else,Highest term raised from three to five years.
+420,318(4),merged,Cheating to obtain property,
+421,320,changed,Hiding property from creditors,A minimum of six months is added.
+422,321,same,Preventing a debt from reaching creditors,
+423,322,changed,Transfer deed with a false statement,Highest term raised from two to three years.
+424,323,changed,Dishonest removal of property,Highest term raised from two to three years.
+425,324(1),merged,What mischief is,
+426,324(2),merged,Punishment for mischief,Highest term raised from three to six months.
+427,324(4),split,Mischief above a money limit,"The old limit was Rs 50. Damage of Rs 20,000 up to Rs 1 lakh carries up to two years, and Rs 1 lakh or more up to five years."
+427,324(5),split,Mischief above a money limit,"The old limit was Rs 50. Damage of Rs 20,000 up to Rs 1 lakh carries up to two years, and Rs 1 lakh or more up to five years."
+428,325,merged,Killing or maiming an animal worth ten rupees,The value limits are gone; up to five years for any animal. The old term was up to two years.
+429,325,merged,Killing or maiming cattle and valuable animals,The list of animals and the value limit are gone; any animal is covered.
+430,326(a),merged,Mischief to irrigation,
+431,326(b),merged,"Mischief to a road, bridge or river",
+432,326(c),merged,Mischief by flooding,
+433,326(d),merged,Mischief to a navigation mark,"Now covers signs and signals for rail, aircraft and ships."
+434,326(e),merged,Mischief to a landmark,
+435,326(f),merged,Mischief by fire or explosives,The money limits are gone.
+436,326(g),merged,Mischief by fire to destroy a building,
+437,327(1),merged,Mischief to a large vessel,Rail and aircraft are added.
+438,327(2),merged,Such mischief by fire or explosives,Rail and aircraft are added through section 327(1).
+439,328,same,Running a vessel aground to steal,
+440,324(6),merged,Mischief after preparing to cause death or hurt,
+441,329(1),merged,What criminal trespass is,
+442,329(2),merged,What house-trespass is,
+443,330(1),merged,What lurking house-trespass is,
+444,331(2),merged,Lurking house-trespass by night,The separate definition is gone. The punishing section now says after sunset and before sunrise.
+445,330(2),merged,What house-breaking is,
+446,331(2),merged,House-breaking by night,The separate definition is gone. The punishing section now says after sunset and before sunrise.
+447,329(3),merged,Punishment for criminal trespass,"Fine limit raised from Rs 500 to Rs 5,000."
+448,329(4),merged,Punishment for house-trespass,"Fine limit raised from Rs 1,000 to Rs 5,000."
+449,332(a),merged,House-trespass to commit an offence punishable with death,
+450,332(b),merged,House-trespass to commit an offence punishable with life imprisonment,
+451,332(c),merged,House-trespass to commit an offence punishable with imprisonment,
+452,333,same,House-trespass after preparing to cause hurt,
+453,331(1),merged,Punishment for lurking house-trespass or house-breaking,
+454,331(3),merged,House-breaking to commit an offence,
+455,331(5),merged,House-breaking after preparing to cause hurt,
+456,331(2),merged,Punishment for house-breaking by night,By night is now after sunset and before sunrise.
+457,331(4),merged,House-breaking by night to commit an offence,By night is now after sunset and before sunrise.
+458,331(6),merged,House-breaking by night after preparing to cause hurt,By night is now after sunset and before sunrise.
+459,331(7),merged,Grievous hurt during house-breaking,
+460,331(8),merged,All joined in house-breaking by night liable for death or grievous hurt,By night is now after sunset and before sunrise.
+461,334(1),merged,Breaking open a closed container,
+462,334(2),merged,"Same, by the person entrusted with it",
+463,336(1),merged,What forgery is,
+464,335,same,Making a false document,
+465,336(2),merged,Punishment for forgery,
+466,337,changed,Forging a court or public record,Identity documents such as voter cards and Aadhaar are added; baptism registers are no longer named.
+467,338,same,Forging a valuable security or will,
+468,336(3),merged,Forgery to cheat,
+469,336(4),merged,Forgery to harm reputation,
+470,340(1),merged,What a forged document is,
+471,340(2),merged,Using a forged document,
+472,341(1),merged,Counterfeit seal for forging a valuable security,
+473,341(2),merged,Counterfeit seal for other forgery,
+474,339,same,Having a forged document to use it,
+475,342(1),merged,Counterfeit mark for authenticating a valuable security,
+476,342(2),merged,Counterfeit mark for authenticating other documents,
+477,343,same,Destroying a will or valuable security,
+477A,344,same,Falsifying accounts,
+478,,dropped,Trade mark,Already repealed in 1958.
+479,345(1),merged,What a property mark is,
+480,,dropped,Using a false trade mark,Already repealed in 1958.
+481,345(2),merged,Using a false property mark,
+482,345(3),merged,Punishment for using a false property mark,
+483,347(1),merged,Counterfeiting another's property mark,
+484,347(2),merged,Counterfeiting a public servant's mark,
+485,348,same,Having a tool to counterfeit a property mark,
+486,349,same,Selling goods with a counterfeit mark,
+487,350(1),merged,False mark on a container of goods,
+488,350(2),merged,Using such a false mark,
+489,346,same,Tampering with a property mark,
+489A,178,merged,Counterfeiting currency notes,"Now one offence for coins, stamps and notes."
+489B,179,merged,Using counterfeit currency notes,"Now one offence for coins, stamps and notes; import and export are added."
+489C,180,merged,Having counterfeit currency notes,"Now one offence for coins, stamps and notes. Having them from a lawful source is expressly not an offence."
+489D,181,merged,Having tools to counterfeit currency notes,"Now one offence for coins, stamps and notes."
+489E,182,changed,Documents that look like currency notes,"Fine limits raised from Rs 100 to Rs 300, and from Rs 200 to Rs 600."
+490,,dropped,Breach of contract of service on a journey,Already repealed in 1925.
+491,357,changed,Breach of contract to look after a helpless person,"Fine limit raised from Rs 200 to Rs 5,000."
+492,,dropped,Breach of contract to serve at a distant place,Already repealed in 1925.
+493,81,same,Cohabitation by deceiving a woman about marriage,
+494,82(1),merged,Marrying again while a spouse is alive,
+495,82(2),merged,"Same, hiding the earlier marriage",
+496,83,same,Going through a marriage ceremony fraudulently,
+497,,dropped,Adultery,No matching offence found in the BNS.
+498,84,same,Enticing away a married woman,
+498A,85,split,Cruelty by a husband or his relatives,The definition of cruelty is now a section of its own.
+498A,86,split,Cruelty by a husband or his relatives,The definition of cruelty is now a section of its own.
+499,356(1),merged,What defamation is,
+500,356(2),merged,Punishment for defamation,Community service is added as an alternative punishment.
+501,356(3),merged,Printing defamatory matter,
+502,356(4),merged,Selling defamatory matter,
+503,351(1),merged,What criminal intimidation is,The words by any means are added.
+504,352,same,Insult meant to provoke a breach of the peace,
+505,353,changed,Statements causing public mischief,False information and electronic means are added.
+506,351(2),split,Punishment for criminal intimidation,The part about threats of death or grievous hurt is now a sub-section of its own.
+506,351(3),split,Punishment for criminal intimidation,The part about threats of death or grievous hurt is now a sub-section of its own.
+507,351(4),merged,Anonymous criminal intimidation,
+508,354,same,Making a person believe in divine displeasure,
+509,79,same,Word or gesture to insult a woman's modesty,
+510,355,changed,Drunken misconduct in public,"Fine limit raised from Rs 10 to Rs 1,000; community service is added."
+511,62,same,Attempting an offence punishable with imprisonment,
+,2(3),new,Child,New definition: any person under eighteen.
+,48,new,Abetment abroad of an offence in India,
+,69,new,Intercourse by deceit or a false promise of marriage,
+,95,new,Hiring or using a child to commit an offence,
+,103(2),new,"Murder by a group of five or more on grounds such as race, caste or community",
+,106(2),new,Causing death by rash driving and escaping without reporting it,"From general knowledge, not from the Act: this sub-section was held back when the rest came into force on 1 July 2024. Check whether it is in force."
+,111,new,Organised crime,
+,112,new,Petty organised crime,
+,113,new,Terrorist act,
+,117(3),new,Grievous hurt causing permanent disability or a vegetative state,
+,117(4),new,"Grievous hurt by a group of five or more on grounds such as race, caste or community",
+,304,new,Snatching,
+,324(3),new,"Mischief to property, including Government property",
+,341(3),new,Having a counterfeit seal,
+,341(4),new,Using a counterfeit seal,
+,358,new,Repeal of the IPC and savings,

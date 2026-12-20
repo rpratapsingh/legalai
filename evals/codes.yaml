@@ -1,0 +1,81 @@
+# Well-known pairs between the old and new criminal codes. Drafted by engineering
+# from general knowledge, by the same hand as the mapping itself, so a full score
+# shows that the two agree, not that they are right. NOT YET REVIEWED BY A LAWYER.
+reviewed: false
+pairs:
+  - { old: "IPC 302", new: ["BNS 103(1)"], kind: same }
+  - { old: "IPC 34", new: ["BNS 3(5)"], kind: merged }
+  - { old: "IPC 120B", new: ["BNS 61(2)"], kind: merged }
+  - { old: "IPC 124A", new: ["BNS 152"], kind: changed }
+  - { old: "IPC 149", new: ["BNS 190"], kind: same }
+  - { old: "IPC 153A", new: ["BNS 196"], kind: changed }
+  - { old: "IPC 304", new: ["BNS 105"], kind: changed }
+  - { old: "IPC 304A", new: ["BNS 106(1)"], kind: changed }
+  - { old: "IPC 304B", new: ["BNS 80"], kind: same }
+  - { old: "IPC 306", new: ["BNS 108"], kind: same }
+  - { old: "IPC 307", new: ["BNS 109"], kind: changed }
+  - { old: "IPC 309", new: ["BNS 226"], kind: changed }
+  - { old: "IPC 323", new: ["BNS 115(2)"], kind: merged }
+  - { old: "IPC 354", new: ["BNS 74"], kind: same }
+  - { old: "IPC 376", new: ["BNS 64", "BNS 65(1)"], kind: split }
+  - { old: "IPC 376D", new: ["BNS 70(1)"], kind: merged }
+  - { old: "IPC 377", new: [], kind: dropped }
+  - { old: "IPC 379", new: ["BNS 303(2)"], kind: merged }
+  - { old: "IPC 392", new: ["BNS 309(4)"], kind: merged }
+  - { old: "IPC 395", new: ["BNS 310(2)"], kind: merged }
+  - { old: "IPC 406", new: ["BNS 316(2)"], kind: merged }
+  - { old: "IPC 411", new: ["BNS 317(2)"], kind: merged }
+  - { old: "IPC 420", new: ["BNS 318(4)"], kind: merged }
+  - { old: "IPC 467", new: ["BNS 338"], kind: same }
+  - { old: "IPC 468", new: ["BNS 336(3)"], kind: merged }
+  - { old: "IPC 471", new: ["BNS 340(2)"], kind: merged }
+  - { old: "IPC 497", new: [], kind: dropped }
+  - { old: "IPC 498A", new: ["BNS 85", "BNS 86"], kind: split }
+  - { old: "IPC 499", new: ["BNS 356(1)"], kind: merged }
+  - { old: "IPC 506", new: ["BNS 351(2)", "BNS 351(3)"], kind: split }
+  - { old: "IPC 509", new: ["BNS 79"], kind: same }
+  - { old: "IPC 511", new: ["BNS 62"], kind: same }
+  - { old: "CRPC 41", new: ["BNSS 35"], kind: merged }
+  - { old: "CRPC 125", new: ["BNSS 144"], kind: changed }
+  - { old: "CRPC 144", new: ["BNSS 163"], kind: same }
+  - { old: "CRPC 154", new: ["BNSS 173"], kind: changed }
+  - { old: "CRPC 156", new: ["BNSS 175"], kind: changed }
+  - { old: "CRPC 161", new: ["BNSS 180"], kind: same }
+  - { old: "CRPC 164", new: ["BNSS 183"], kind: changed }
+  - { old: "CRPC 167", new: ["BNSS 187"], kind: changed }
+  - { old: "CRPC 173", new: ["BNSS 193"], kind: changed }
+  - { old: "CRPC 197", new: ["BNSS 218"], kind: changed }
+  - { old: "CRPC 200", new: ["BNSS 223"], kind: changed }
+  - { old: "CRPC 313", new: ["BNSS 351"], kind: same }
+  - { old: "CRPC 320", new: ["BNSS 359"], kind: changed }
+  - { old: "CRPC 397", new: ["BNSS 438"], kind: same }
+  - { old: "CRPC 437", new: ["BNSS 480"], kind: changed }
+  - { old: "CRPC 438", new: ["BNSS 482"], kind: changed }
+  - { old: "CRPC 439", new: ["BNSS 483"], kind: changed }
+  - { old: "CRPC 482", new: ["BNSS 528"], kind: same }
+  - { old: "IEA 3", new: ["BSA 2"], kind: merged }
+  - { old: "IEA 24", new: ["BSA 22"], kind: merged }
+  - { old: "IEA 25", new: ["BSA 23"], kind: merged }
+  - { old: "IEA 27", new: ["BSA 23"], kind: merged }
+  - { old: "IEA 32", new: ["BSA 26"], kind: same }
+  - { old: "IEA 45", new: ["BSA 39(1)"], kind: merged }
+  - { old: "IEA 65B", new: ["BSA 63"], kind: changed }
+  - { old: "IEA 101", new: ["BSA 104"], kind: same }
+  - { old: "IEA 106", new: ["BSA 109"], kind: same }
+  - { old: "IEA 113B", new: ["BSA 118"], kind: same }
+  - { old: "IEA 114", new: ["BSA 119"], kind: same }
+  - { old: "IEA 115", new: ["BSA 121"], kind: same }
+  - { old: "IEA 133", new: ["BSA 138"], kind: changed }
+  - { old: "IEA 154", new: ["BSA 157"], kind: same }
+  - { old: "IEA 166", new: [], kind: dropped }
+new_sections:
+  - "BNS 69"
+  - "BNS 103(2)"
+  - "BNS 111"
+  - "BNS 112"
+  - "BNS 113"
+  - "BNS 304"
+  - "BNSS 105"
+  - "BNSS 107"
+  - "BNSS 356"
+  - "BSA 61"

@@ -24,6 +24,7 @@ import (
 	"legalai.local/legalai/libs/go/health"
 	"legalai.local/legalai/libs/go/osearch"
 	"legalai.local/legalai/libs/go/rpc"
+	"legalai.local/legalai/services/corpus/internal/codes"
 	"legalai.local/legalai/services/corpus/internal/library"
 	"legalai.local/legalai/services/corpus/migrations"
 )
@@ -129,8 +130,61 @@ func run(ctx context.Context, args []string) error {
 			return err
 		}
 		return withLibrary(ctx, func(l *library.Library) error { return l.Review(ctx, which, args[2] == "confirm", args[3]) })
+	case len(args) == 2 && args[0] == "load-codes":
+		pairs, err := codes.Read(args[1])
+		if err != nil {
+			return err
+		}
+		return withLibrary(ctx, func(l *library.Library) error {
+			c, err := l.LoadCodes(ctx, pairs)
+			if err != nil {
+				return err
+			}
+			fmt.Printf("%d codes, %d sections, %d rows; %d rows still wait for a lawyer\n", c.Codes, c.Sections, c.Rows, c.Open)
+			return nil
+		})
+	case len(args) == 1 && args[0] == "review-codes":
+		return withLibrary(ctx, func(l *library.Library) error {
+			found, err := l.WaitingCodes(ctx, 20)
+			for _, x := range found {
+				fmt.Printf("%s\n  %s (%s): %s\n", x.ID, x.Where, x.Kind, x.Topic)
+				for _, line := range []string{x.Note, x.OldSource, x.OldEdition, x.NewSource} {
+					if line != "" {
+						fmt.Println("  " + line)
+					}
+				}
+				fmt.Println()
+			}
+			return err
+		})
+	case len(args) == 4 && args[0] == "review-codes" && (args[2] == "confirm" || args[2] == "reject"):
+		which, err := uuid.Parse(args[1])
+		if err != nil {
+			return err
+		}
+		return withLibrary(ctx, func(l *library.Library) error { return l.ReviewCode(ctx, which, args[2] == "confirm", args[3]) })
+	case len(args) == 1 && args[0] == "score-codes":
+		raw, err := os.ReadFile("evals/codes.yaml")
+		if err != nil {
+			return err
+		}
+		var known library.KnownCodes
+		if err := yaml.UnmarshalWithOptions(raw, &known, yaml.Strict()); err != nil {
+			return err
+		}
+		return withLibrary(ctx, func(l *library.Library) error {
+			s, err := l.ScoreCodes(ctx, known, os.Stdout)
+			if err != nil {
+				return err
+			}
+			fmt.Printf("%d of %d known pairs are right. Test set checked by a lawyer: %t\n", s.Right, s.Known, known.Reviewed)
+			if s.Right < s.Known {
+				return errors.New("the mapping does not match the test set")
+			}
+			return nil
+		})
 	}
-	return errors.New("usage: corpus serve | corpus migrate | corpus load|load-text <metadata folder> <text folder> | corpus embed | corpus check-treatment | corpus score-treatment | corpus review [<id> confirm|reject <your name>]")
+	return errors.New("usage: corpus serve | corpus migrate | corpus load|load-text <metadata folder> <text folder> | corpus embed | corpus check-treatment | corpus score-treatment | corpus review [<id> confirm|reject <your name>] | corpus load-codes <folder> | corpus review-codes [<id> confirm|reject <your name>] | corpus score-codes")
 }
 
 func withLibrary(ctx context.Context, do func(*library.Library) error) error {

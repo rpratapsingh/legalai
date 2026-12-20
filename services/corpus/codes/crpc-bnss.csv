@@ -1,0 +1,548 @@
+old,new,kind,topic,note
+1,1,changed,"Name, reach and start",The exception for Jammu and Kashmir is gone.
+2,2,changed,Definitions,"New definitions include bail, bail bond, bond, audio-video electronic means and electronic communication. Definitions of India, metropolitan area, pleader and prescribed are gone."
+3,3,changed,How references to Magistrates are read,Metropolitan Magistrates and metropolitan areas are gone.
+4,4,same,Trial of offences under the penal code and other laws,
+5,5,same,Special and local laws not affected,
+6,6,changed,Classes of criminal courts,Metropolitan Magistrates are gone.
+7,7,changed,Sessions divisions and districts,Metropolitan areas are gone.
+8,,dropped,Metropolitan areas,The BNSS has no metropolitan areas.
+9,8,merged,Court of Session,Assistant Sessions Judges are gone.
+10,8,merged,Assistant Sessions Judges and urgent work,The post of Assistant Sessions Judge is gone; the rules on dividing work and urgent applications now speak of Additional Sessions Judges.
+11,9,merged,Courts of Judicial Magistrates,
+12,10,merged,Chief Judicial Magistrate,
+13,11,merged,Special Judicial Magistrates,The power to act as a Metropolitan Magistrate is gone.
+14,12,same,Local limits of Judicial Magistrates,
+15,13,merged,Judicial Magistrates under the Sessions Judge,
+16,9,merged,Courts of Metropolitan Magistrates,The post is gone. Judicial Magistrates do this work.
+17,10,merged,Chief Metropolitan Magistrate,The post is gone. The Chief Judicial Magistrate does this work.
+18,11,merged,Special Metropolitan Magistrates,The post is gone. Special Judicial Magistrates do this work.
+19,13,merged,Metropolitan Magistrates under the Sessions Judge,The post is gone. The rule for Judicial Magistrates applies.
+20,14,same,Executive Magistrates,
+21,15,changed,Special Executive Magistrates,A police officer of the rank of Superintendent or above may now be appointed.
+22,16,same,Local limits of Executive Magistrates,
+23,17,same,Executive Magistrates under the District Magistrate,
+24,18,changed,Public Prosecutors,"For Delhi, the Central Government appoints after consulting the High Court."
+25,19,changed,Assistant Public Prosecutors,The District Magistrate must give the State Government fourteen days' notice before appointing someone else.
+25A,20,changed,Directorate of Prosecution,"District directorates are added. Qualifications change, the High Court Chief Justice's agreement is no longer needed, and the duties of each officer are set out."
+26,21,same,Courts that may try offences,
+27,,dropped,Cases against juveniles,No matching section found in the BNSS. Juvenile justice law deals with this separately.
+28,22,changed,Sentences by High Courts and Sessions Judges,The limit for Assistant Sessions Judges is gone.
+29,23,changed,Sentences by Magistrates,"Fine limits raised from Rs 10,000 to Rs 50,000 for the first class and from Rs 5,000 to Rs 10,000 for the second class. Community service is added and explained."
+30,24,same,Imprisonment for not paying a fine,
+31,25,changed,Sentences for several offences at one trial,The court must weigh the gravity of the offences and order whether terms run together or one after another. The total limit rises from fourteen to twenty years.
+32,26,same,How powers are given,
+33,27,same,Powers of a transferred officer,
+34,28,same,Taking back powers,
+35,29,same,Powers used by a successor,
+36,30,same,Powers of senior police officers,
+37,31,changed,Public must help Magistrates and police,"Damage to railways, canals and telegraphs is no longer named."
+38,32,same,Helping someone carry out a warrant,
+39,33,changed,Public must report certain offences,"The list of offences is redrawn, with organised crime and terrorist acts added."
+40,34,changed,Village officers must report,The list of offences is redrawn.
+41,35,merged,Arrest without a warrant,"For offences punishable with under three years, a person who is infirm or over sixty may be arrested only with permission of a Deputy Superintendent or above."
+41A,35(3),split,Notice to appear instead of arrest,
+41A,35(4),split,Notice to appear instead of arrest,
+41A,35(5),split,Notice to appear instead of arrest,
+41A,35(6),split,Notice to appear instead of arrest,
+41B,36,changed,How an arrest is made,"The arrested person may name a relative, a friend or any other person to be told."
+41C,37,changed,Police control rooms,"Each district and police station must have a named officer who keeps arrest details, shown publicly and in digital form."
+41D,38,same,Right to meet an advocate during questioning,
+42,39,same,Arrest for refusing name and address,
+43,40,changed,Arrest by a private person,The arrested person must be handed over within six hours.
+44,41,same,Arrest by a Magistrate,
+45,42,same,Armed Forces protected from arrest,
+46,43,changed,How arrest is made,The police may use handcuffs in listed cases.
+47,44,same,Searching a place to arrest someone,
+48,45,same,Chasing an offender into another area,
+49,46,same,No more restraint than needed,
+50,47,same,Right to know the grounds of arrest,
+50A,48,changed,Telling a relative or friend about the arrest,The named police officer in the district must also be told.
+51,49,same,Searching an arrested person,
+52,50,changed,Taking weapons from an arrested person,It must be done immediately after the arrest.
+53,51,changed,Medical examination at police request,Any police officer may now ask; the old text required a sub-inspector. The report must be sent without delay.
+53A,52,changed,Medical examination of a person accused of rape,Any police officer may now ask; the old text required a sub-inspector.
+54,53,changed,Medical examination of an arrested person,One more examination is allowed if the doctor thinks it necessary.
+54A,54,changed,Identification of an arrested person,The process must be recorded by audio-video means.
+55,55,same,Officer sending a junior to arrest,
+55A,56,same,Health and safety of an arrested person,
+56,57,same,Arrested person taken before a Magistrate,
+57,58,changed,No detention beyond twenty-four hours,The Magistrate need not have jurisdiction.
+58,59,same,Police to report arrests,
+59,60,same,Release of an arrested person,
+60,61,same,Chasing an escaped person,
+60A,62,same,Arrest only under the code,
+61,63,changed,Form of a summons,Electronic summonses with the court seal or a digital signature are allowed.
+62,64,changed,How a summons is served,"Electronic service is allowed, and a register of addresses, emails and phone numbers must be kept."
+63,65,changed,Service on companies and societies,Firms and other associations of individuals are covered.
+64,66,changed,Service when the person cannot be found,Any adult family member may take the summons; the old text said an adult male member.
+65,67,same,Service by fixing a copy to the house,
+66,68,same,Service on a Government servant,
+67,69,same,Service outside local limits,
+68,70,changed,Proof of service,Electronic service counts as proper service.
+69,71,changed,Service on a witness,Electronic service is added to post.
+70,72,same,Form and life of a warrant of arrest,
+71,73,same,Taking security on a warrant,
+72,74,same,Who carries out a warrant,
+73,75,same,Warrant addressed to any person,
+74,76,same,Warrant addressed to a police officer,
+75,77,same,Telling the person what the warrant says,
+76,78,same,Arrested person brought to court,
+77,79,same,Where a warrant may be carried out,
+78,80,same,Warrant sent outside the area,
+79,81,same,Police officer carrying out a warrant elsewhere,
+80,82,changed,Steps on arrest under such a warrant,The officer must also tell the named police officer in the district.
+81,83,same,Steps by the Magistrate after such an arrest,
+82,84,changed,Proclamation against an absconder,"A person may be declared a proclaimed offender for any offence punishable with ten years or more, life imprisonment or death, instead of a fixed list."
+83,85,same,Attaching an absconder's property,
+84,87,same,Claims to attached property,
+85,88,same,Release or sale of attached property,
+86,89,same,Appeal about attached property,
+87,90,same,Warrant in place of a summons,
+88,91,same,Bond to appear,
+89,92,same,Arrest for breaking a bond to appear,
+90,93,same,General rules on summonses and warrants,
+91,94,changed,Summons to produce a document or thing,Electronic communications and devices likely to hold digital evidence are added.
+92,95,changed,Letters held by the postal authority,Telegraph authorities are no longer named.
+93,96,same,When a search warrant is issued,
+94,97,same,Searching a place for stolen property or forged documents,
+95,98,same,Forfeiting publications,
+96,99,same,Asking the High Court to set aside a forfeiture,
+97,100,same,Search for a person wrongly confined,
+98,101,same,Returning an abducted woman or child,
+99,102,same,Rules for search warrants,
+100,103,same,Person in charge must allow a search,
+101,104,same,Things found outside the area,
+102,106,same,Police power to seize property,
+103,108,same,Magistrate may order a search in their presence,
+104,109,same,Keeping a document produced in court,
+105,110,same,Process between courts in and outside India,
+105A,111,same,Definitions for assistance abroad,
+105B,114,same,Transfer of persons from abroad,
+105C,115,same,Help with attaching or forfeiting property,
+105D,116,same,Tracing unlawfully acquired property,
+105E,117,same,Seizing or attaching property,
+105F,118,same,Managing seized property,
+105G,119,same,Notice of forfeiture,
+105H,120,same,Forfeiting property,
+105I,121,same,Fine in place of forfeiture,
+105J,122,same,Transfers that have no effect,
+105K,123,same,Handling a letter of request,
+105L,124,same,How this Chapter applies,
+106,125,same,Security for keeping the peace on conviction,
+107,126,same,Security for keeping the peace in other cases,
+108,127,same,Security from persons spreading certain matter,
+109,128,same,Security from suspected persons,
+110,129,changed,Security from habitual offenders,"The list of laws is updated, with the Foreigners Act and the food safety law among them."
+111,130,changed,Order to show cause,The Magistrate must consider whether the sureties are sufficient and fit.
+112,131,same,Person present in court,
+113,132,same,Person not present,
+114,133,same,Copy of the order with the summons,
+115,134,same,Excusing personal attendance,
+116,135,same,Inquiry into the information,
+117,136,same,Order to give security,
+118,137,same,Discharge of the person,
+119,138,same,Start of the security period,
+120,139,same,What the bond says,
+121,140,same,Refusing a surety,
+122,141,same,Imprisonment for not giving security,
+123,142,same,Release of such persons,
+124,143,same,Security for the rest of the period,
+125,144,changed,"Maintenance of wives, children and parents","The clause on children unable to maintain themselves now says child, where the old text said minor child."
+126,145,changed,Procedure for maintenance,A parent may apply where the parent lives.
+127,146,same,Changing a maintenance order,
+128,147,same,Enforcing a maintenance order,
+129,148,same,Dispersing an assembly by civil force,
+130,149,changed,Using the armed forces to disperse an assembly,The District Magistrate or an Executive Magistrate authorised by the District Magistrate decides; the old text said the Executive Magistrate of the highest rank present.
+131,150,same,Armed force officers dispersing an assembly,
+132,151,same,Protection for acts under these sections,
+133,152,same,Order to remove a nuisance,
+134,153,same,Serving the order,
+135,154,changed,Obeying the order or objecting,Appearance by audio-video conference is allowed.
+136,155,same,Not obeying the order,
+137,156,same,Denial of a public right,
+138,157,changed,Person objects to the order,"Proceedings must end within 90 days, or 120 days with reasons."
+139,158,same,Local investigation and expert,
+140,159,same,Written instructions by the Magistrate,
+141,160,same,Order made final,
+142,161,same,Order while the inquiry is pending,
+143,162,changed,Forbidding repetition of a nuisance,A Deputy Commissioner of Police may also be empowered.
+144,163,same,Urgent orders against nuisance or danger,
+145,164,same,Dispute over land or water,
+146,165,same,Attaching the disputed property,
+147,166,same,Dispute over a right to use land or water,
+148,167,same,Local inquiry,
+149,168,same,Police must prevent cognizable offences,
+150,169,same,Reporting a plan to commit an offence,
+151,170,same,Arrest to prevent an offence,
+152,171,same,Preventing damage to public property,
+153,,dropped,Inspecting weights and measures,No matching section found in the BNSS.
+154,173,changed,First information of a cognizable offence,"Information may be given wherever the offence took place, and electronically if signed within three days. For offences punishable with three to under seven years, a preliminary inquiry within fourteen days is allowed with permission."
+155,174,changed,Information of a non-cognizable offence,The police must send the daily diary report to the Magistrate every fortnight.
+156,175,changed,Police power to investigate,"A Magistrate orders investigation after an application backed by an affidavit, an inquiry if needed, and hearing the police. Added steps apply to complaints against public servants."
+157,176,changed,How an investigation starts,"For offences punishable with seven years or more, a forensic expert must visit the scene, starting on a date each State notifies within five years."
+158,177,same,How a report is sent,
+159,178,same,Magistrate's power to investigate,
+160,179,changed,Police power to call witnesses,The protection from being called to a police station now covers persons over sixty (it was sixty-five) and persons with acute illness. They may choose to attend.
+161,180,same,Police questioning of witnesses,
+162,181,same,Use of statements made to police,
+163,182,same,No inducement,
+164,183,changed,Recording confessions and statements,The Magistrate must belong to the district where the case is registered. A woman's statement in listed offences should be recorded by a woman Magistrate where possible. In grave cases the Magistrate must record the witness's statement.
+164A,184,changed,Medical examination of a rape victim,The report must be sent within seven days.
+165,185,changed,Search by police,"The search must be recorded by audio-video means, and records sent to the Magistrate within forty-eight hours."
+166,186,same,Asking another station to search,
+166A,112,same,Letter of request to another country,
+166B,113,same,Letter of request from another country,
+167,187,changed,Detention when investigation takes over twenty-four hours,The fifteen days of custody may be ordered in parts during the first forty or sixty days of the sixty or ninety-day period. Courts may differ on what this means for police custody.
+168,188,same,Report by a junior officer,
+169,189,same,Release when evidence is weak,
+170,190,changed,Sending the case to the Magistrate,"An accused who is not in custody gives security to appear, and the Magistrate may not refuse the report because the accused was not taken into custody."
+171,191,same,Complainant and witnesses not to be restrained,
+172,192,same,Case diary,
+173,193,changed,Police report after investigation,The informant or victim must be told of progress within ninety days. Further investigation during trial needs the court's permission and should end in ninety days. The report must give the sequence of custody of electronic devices.
+174,194,changed,Inquiry into suicide and unnatural death,The report must be sent within twenty-four hours.
+175,195,changed,Calling people to the inquiry,"The limits on calling children, older persons, women and persons with disability or illness now apply here too."
+176,196,same,Magistrate's inquiry into a death,
+177,197,same,Ordinary place of trial,
+178,198,same,Place of trial when the place is uncertain,
+179,199,same,Trial where the act or its result happened,
+180,200,same,Trial where an act is linked to another offence,
+181,201,same,Place of trial for certain offences,
+182,202,changed,Offences by letters and messages,Electronic communications are added.
+183,203,same,Offence on a journey,
+184,204,same,Place for offences triable together,
+185,205,same,Trial in a different sessions division,
+186,206,same,High Court decides the place of trial,
+187,207,same,Summons for an offence outside the area,
+188,208,changed,Offence outside India,The place where the offence is registered in India is added.
+189,209,changed,Evidence about offences outside India,Electronic form is allowed.
+190,210,changed,How a Magistrate takes up a case,Complaints by persons authorised under a special law and police reports in electronic form are expressly covered.
+191,211,same,Transfer when the accused asks,
+192,212,same,Handing a case to another Magistrate,
+193,213,same,How a Court of Session takes up a case,
+194,214,changed,Additional Sessions Judges trying cases,Assistant Sessions Judges are gone.
+195,215,changed,Contempt of public servants and offences about evidence,A public servant authorised for the purpose may also complain. Section 209 of the BNS is left out of the list.
+195A,216,same,Complaint by a threatened witness,
+196,217,same,Sanction for offences against the State,
+197,218,changed,Sanction to prosecute Judges and public servants,"The Government must decide within 120 days, or sanction is treated as given."
+198,219,changed,Prosecution for offences against marriage,The rules about adultery are gone.
+198A,220,same,Prosecution for cruelty by a husband,
+198B,221,same,Intercourse by a husband during separation,
+199,222,same,Prosecution for defamation,
+200,223,changed,Examining the complainant,The accused must be heard before the Magistrate takes up the case. Added safeguards apply to complaints against public servants.
+201,224,same,Magistrate who cannot take up the case,
+202,225,same,Putting off the issue of process,
+203,226,same,Dismissing a complaint,
+204,227,changed,Issuing process,Summonses and warrants may be issued electronically.
+205,228,same,Excusing the accused from attending,
+206,229,changed,Special summons for a petty offence,"Fine limit raised from Rs 1,000 to Rs 5,000."
+207,230,changed,Copies of the police report for the accused,Must be given within fourteen days; also to a victim who has an advocate. Electronic copies are allowed.
+208,231,changed,Copies in other cases triable by the Court of Session,Electronic copies are allowed.
+209,232,changed,Sending a case to the Court of Session,"Must be done within ninety days, or up to 180 days with reasons."
+210,233,same,Complaint case and police case about the same offence,
+211,234,same,What a charge says,
+212,235,same,"Time, place and person in a charge",
+213,236,same,Stating how the offence was committed,
+214,237,same,Meaning of words in a charge,
+215,238,same,Effect of errors in a charge,
+216,239,same,Changing a charge,
+217,240,same,Calling witnesses again after a change,
+218,241,same,Separate charge for each offence,
+219,242,changed,Several offences of one kind in a year,Up to five offences may be tried together; it was three.
+220,243,same,Several offences in one transaction,
+221,244,same,Doubt about which offence was committed,
+222,245,same,Lesser offence proved,
+223,246,same,Persons who may be charged together,
+224,247,same,Withdrawing the remaining charges,
+225,248,same,Prosecutor conducts a sessions trial,
+226,249,same,Opening the prosecution case,
+227,250,changed,Discharge in a sessions trial,The accused may apply for discharge within sixty days of the case being sent for trial.
+228,251,changed,Framing the charge in a sessions trial,Must be done within sixty days of the first hearing on charge. The accused may be present by audio-video means.
+229,252,same,Plea of guilty in a sessions trial,
+230,253,same,Date for prosecution evidence,
+231,254,changed,Prosecution evidence in a sessions trial,Audio-video evidence is allowed.
+232,255,same,Acquittal in a sessions trial,
+233,256,same,Starting the defence,
+234,257,same,Arguments,
+235,258,changed,Judgment in a sessions trial,"Must be given within thirty days of the end of arguments, or forty-five with reasons."
+236,259,same,Earlier conviction,
+237,260,changed,Cases of defamation of high officials,"Compensation limit raised from Rs 1,000 to Rs 5,000."
+238,261,same,Checking that copies were given,
+239,262,changed,Discharge in a warrant case,The accused may apply within sixty days of getting the copies. Audio-video examination is allowed.
+240,263,changed,Framing the charge in a warrant case,Must be done within sixty days of the first hearing on charge.
+241,264,same,Plea of guilty in a warrant case,
+242,265,changed,Prosecution evidence in a warrant case,Audio-video evidence is allowed.
+243,266,changed,Defence evidence in a warrant case,Audio-video evidence is allowed.
+244,267,same,Prosecution evidence in a complaint case,
+245,268,same,Discharge in a complaint case,
+246,269,changed,Charge in a complaint case,"If prosecution witnesses cannot be brought despite reasonable steps, the court may treat the prosecution as having no more evidence."
+247,270,same,Defence evidence in a complaint case,
+248,271,same,Acquittal or conviction,
+249,272,changed,Complainant absent,The complainant must first be given thirty days to attend.
+250,273,changed,Compensation for a baseless accusation,"An order by a second class Magistrate can be appealed when compensation is over Rs 2,000; it was Rs 100."
+251,274,changed,Telling the accused the accusation,"The Magistrate may drop the case if the accusation appears groundless, and this works as a discharge."
+252,275,same,Plea of guilty in a summons case,
+253,276,same,Plea of guilty by post in a petty case,
+254,277,same,Hearing a summons case,
+255,278,same,Acquittal or conviction in a summons case,
+256,279,changed,Complainant absent or dead,The complainant must first be given thirty days to attend.
+257,280,same,Withdrawing a complaint,
+258,281,same,Stopping a summons case,
+259,282,same,Turning a summons case into a warrant case,
+260,283,changed,Power to try in a summary way,"The listed offences must now be tried in a summary way. The property limit rises from Rs 2,000 to Rs 20,000. The Magistrate may also try offences punishable with up to three years this way, after hearing the accused."
+261,284,same,Summary trial by a second class Magistrate,
+262,285,same,Procedure for a summary trial,
+263,286,same,Record of a summary trial,
+264,287,same,Judgment in a summary trial,
+265,288,same,Language of the record,
+265A,289,changed,Where plea bargaining applies,Offences against any child are left out; the old text said a child below fourteen.
+265B,290,changed,Applying for plea bargaining,"The accused must apply within thirty days of the charge, and the parties get up to sixty days to agree."
+265C,291,same,Guidelines for an agreed outcome,
+265D,292,same,Report of the agreed outcome,
+265E,293,changed,Deciding the case,"A first-time offender may get one-fourth of the minimum sentence, or one-sixth of the sentence provided."
+265F,294,same,Judgment after plea bargaining,
+265G,295,same,Judgment is final,
+265H,296,same,Powers of the court in plea bargaining,
+265I,297,same,Setting off time already in custody,
+265J,298,same,This Chapter overrides others,
+265K,299,same,Use of the accused's statements,
+265L,300,same,Cases where this Chapter does not apply,
+266,301,same,Prison and detained,
+267,302,same,Bringing a prisoner to court,
+268,303,changed,Order not to move a prisoner,The Central Government also has this power in cases started by its agencies.
+269,304,changed,When the prison officer need not obey,An order by the Central Government also counts.
+270,305,same,Prisoner brought in custody,
+271,306,same,Examining a witness in prison by commission,
+272,307,same,Language of courts,
+273,308,changed,Evidence taken in the accused's presence,Audio-video means at a notified place are allowed.
+274,309,same,Record in summons cases,
+275,310,same,Record in warrant cases,
+276,311,same,Record in a sessions trial,
+277,312,same,Language of the evidence record,
+278,313,same,Reading evidence back to the witness,
+279,314,same,Translating evidence for the accused,
+280,315,same,Notes on a witness's manner,
+281,316,changed,Record of the accused's examination,"The separate rule for Metropolitan Magistrates is gone. If examined electronically in custody, the accused signs within seventy-two hours."
+282,317,same,Interpreter must be truthful,
+283,318,same,Record in the High Court,
+284,319,same,Examining a witness by commission,
+285,320,same,Who receives the commission,
+286,321,same,Carrying out a commission,
+287,322,same,Parties may question the witness,
+288,323,same,Return of the commission,
+289,324,same,Adjournment for a commission,
+290,325,same,Commissions from foreign courts,
+291,326,same,Evidence of a medical witness,
+291A,327,same,Magistrate's identification report,
+292,328,same,Evidence of Mint officers,
+293,329,changed,Reports of Government scientific experts,Experts certified by a Government are added.
+294,330,changed,Documents needing no formal proof,Documents must be admitted or denied within thirty days of being supplied. An expert need not be called unless the report is disputed.
+295,331,same,Affidavit about a public servant's conduct,
+296,332,same,Formal evidence by affidavit,
+297,333,same,Who may take an affidavit,
+298,334,same,Proving an earlier conviction or acquittal,
+299,335,same,Evidence when the accused is absent,
+300,337,same,No second trial for the same offence,
+301,338,same,Appearance by Public Prosecutors,
+302,339,same,Permission to conduct a prosecution,
+303,340,same,Right to be defended,
+304,341,changed,Legal aid at State cost,"Appeals are added, and the right covers trials in any court, where the old text spoke of the Court of Session."
+305,342,same,Company or society as accused,
+306,343,same,Pardon to an accomplice,
+307,344,same,Directing a pardon,
+308,345,same,Breaking the conditions of a pardon,
+309,346,changed,Adjourning a trial,"No more than two adjournments may be given to a party, for reasons beyond their control and after hearing the other side."
+310,347,same,Visiting the place,
+311,348,same,Calling or recalling a witness,
+311A,349,changed,Specimen signatures and handwriting,"Finger impressions and voice samples are added. A person who was never arrested may be ordered to give a sample, with written reasons."
+312,350,same,Expenses of witnesses,
+313,351,same,Questioning the accused,
+314,352,same,Oral and written arguments,
+315,353,same,Accused as a witness,
+316,354,same,No inducement to speak,
+317,355,changed,Trial in the accused's absence,Attendance by audio-video means counts as personal attendance.
+318,357,same,Accused who cannot understand,
+319,358,same,Adding another accused,
+320,359,changed,Settling offences,The tables are redrawn for the BNS. Adultery is gone. A lawyer should compare the tables entry by entry.
+321,360,changed,Withdrawing a prosecution,The victim must be heard first.
+322,361,same,Case a Magistrate cannot decide,
+323,362,same,Case that should go to a higher court,
+324,363,same,Trial of earlier offenders,
+325,364,same,Magistrate cannot give a heavy enough sentence,
+326,365,same,Evidence recorded partly by another officer,
+327,366,same,Open court,
+328,367,changed,Accused of unsound mind before a Magistrate,"The terms are updated, and Government hospitals and medical colleges are named."
+329,368,changed,Accused of unsound mind at trial,The terms are updated.
+330,369,changed,Release of a person of unsound mind,"The Mental Healthcare Act, 2017 replaces the 1987 Act."
+331,370,same,Restarting the inquiry or trial,
+332,371,same,Accused appears again,
+333,372,same,Accused seems to have been of sound mind,
+334,373,same,Acquittal for unsoundness of mind,
+335,374,changed,Safe custody after such acquittal,"The Mental Healthcare Act, 2017 replaces the 1912 Act."
+336,375,same,Powers of the officer in charge,
+337,376,changed,Prisoner able to defend the case,"The Mental Health Review Board certifies, in place of asylum visitors."
+338,377,same,Detained person fit for release,
+339,378,same,Handing over to a relative or friend,
+340,379,same,Complaint about offences affecting justice,
+341,380,same,Appeal about such a complaint,
+342,381,same,Costs,
+343,382,same,Magistrate taking up the complaint,
+344,383,changed,Summary trial for false evidence,"Fine limit raised from Rs 500 to Rs 1,000."
+345,384,changed,Contempt in the court's presence,"Fine limit raised from Rs 200 to Rs 1,000."
+346,385,same,Contempt case sent to a Magistrate,
+347,386,same,Registrar treated as a civil court,
+348,387,same,Discharge on apology,
+349,388,same,Refusing to answer or produce a document,
+350,389,changed,Witness who does not attend,Fine limit raised from Rs 100 to Rs 500.
+351,390,same,Appeals from these convictions,
+352,391,same,Judges not to try offences before themselves,
+353,392,changed,Judgment,"Must be given within forty-five days of the end of trial, and uploaded within seven days where practicable."
+354,393,same,Language and contents of a judgment,
+355,,dropped,Judgment of a Metropolitan Magistrate,"The post is gone, and the short form of judgment with it."
+356,394,changed,Address of an earlier offender,"It now applies to any offence punishable with three years or more, instead of a list."
+357,395,same,Compensation,
+357A,396,merged,Victim compensation scheme,
+357B,396(7),merged,Compensation is in addition to the fine,
+357C,397,changed,Treatment of victims,Victims of listed child sexual offences are added.
+358,399,same,Compensation for a baseless arrest,
+359,400,same,Costs in non-cognizable cases,
+360,401,same,Release on probation,
+361,402,same,Reasons for not using probation,
+362,403,same,Court may not change its judgment,
+363,404,changed,Copy of the judgment,The prosecution may ask for a free certified copy for the Government.
+364,405,changed,Translating the judgment,Either party may ask; the old text spoke of the accused.
+365,406,same,Sending the finding to the District Magistrate,
+366,407,changed,Death sentence needs the High Court,The record must be sent forthwith.
+367,408,same,More inquiry or evidence,
+368,409,same,High Court's power to confirm or set aside,
+369,410,same,Two Judges must sign,
+370,411,same,Judges who disagree,
+371,412,changed,Sending the order to the Court of Session,It may be sent electronically.
+372,413,same,No appeal unless the law allows it,
+373,414,same,Appeal about security,
+374,415,changed,Appeals from convictions,"Assistant Sessions Judges and Metropolitan Magistrates are gone. The six-month limit for appeals in rape cases is, from general knowledge, carried over from a 2018 amendment that the old copy used does not show."
+375,416,same,No appeal after a plea of guilty,
+376,417,changed,No appeal in petty cases,"For the High Court, the limit falls from six to three months' imprisonment. The entry for Metropolitan Magistrates is gone."
+377,418,changed,State appeal against a sentence,"The six-month limit for appeals in rape cases is, from general knowledge, carried over from a 2018 amendment that the old copy used does not show."
+378,419,same,Appeal against an acquittal,
+379,420,same,Appeal to the Supreme Court,
+380,421,same,Appeal by a person tried with others,
+381,422,changed,How a sessions appeal is heard,Assistant Sessions Judges are gone.
+382,423,same,Petition of appeal,
+383,424,same,Appeal from jail,
+384,425,same,Dismissing an appeal at once,
+385,426,same,Hearing an appeal,
+386,427,same,Powers of the appeal court,
+387,428,same,Judgment of a lower appeal court,
+388,429,same,High Court order sent to the lower court,
+389,430,same,Suspending a sentence during appeal,
+390,431,same,Arrest in an appeal from acquittal,
+391,432,same,More evidence on appeal,
+392,433,same,Appeal Judges equally divided,
+393,434,same,Appeal judgments are final,
+394,435,same,Appeal ends on death,
+395,436,same,Reference to the High Court,
+396,437,same,Deciding the case after the reference,
+397,438,same,Calling for records,
+398,439,same,Ordering an inquiry,
+399,440,same,Sessions Judge's revision powers,
+400,441,same,Additional Sessions Judge,
+401,442,same,High Court's revision powers,
+402,443,same,Moving revision cases,
+403,444,same,Hearing parties in revision,
+404,,dropped,Metropolitan Magistrate's statement of reasons,The post is gone.
+405,445,same,High Court order sent to the lower court,
+406,446,changed,Supreme Court moving cases,"The Rs 1,000 limit on compensation for a baseless application is gone."
+407,447,changed,High Court moving cases,"The Rs 1,000 limit on compensation for a baseless application is gone."
+408,448,changed,Sessions Judge moving cases,"The compensation limit rises from Rs 250 to Rs 10,000."
+409,449,same,Sessions Judge withdrawing cases,
+410,450,same,Magistrate withdrawing cases,
+411,451,same,Executive Magistrate withdrawing cases,
+412,452,same,Recording reasons,
+413,453,same,Carrying out a confirmed death sentence,
+414,454,same,Carrying out a High Court death sentence,
+415,455,same,Putting off a death sentence for an appeal,
+416,456,same,Pregnant woman sentenced to death,
+417,457,same,Place of imprisonment,
+418,458,same,Carrying out a prison sentence,
+419,459,same,Who the warrant goes to,
+420,460,same,Who keeps the warrant,
+421,461,same,Warrant to recover a fine,
+422,462,same,Reach of the warrant,
+423,463,same,Warrant from another territory,
+424,464,same,Time to pay a fine,
+425,465,same,Who may issue the warrant,
+426,466,same,Sentence on an escaped convict,
+427,467,same,Sentence on a person already serving one,
+428,468,same,Time in custody counts,
+429,469,same,Savings about sentences,
+430,470,same,Returning the warrant,
+431,471,same,Money recovered as a fine,
+432,473,same,Suspending or remitting a sentence,
+433,474,changed,Changing a sentence,"Life imprisonment may be reduced to not less than seven years; the old text said not more than fourteen years, or a fine. New limits apply to shorter terms."
+433A,475,same,Limits on release of life convicts,
+434,476,same,Central Government's power in death cases,
+435,477,changed,State must involve the Centre,The State now needs the Central Government's agreement; the old text said consultation.
+436,478,same,Bail in bailable offences,
+436A,479,changed,Longest time in custody before trial,"A first-time offender is released after one-third of the maximum term. The section does not cover offences punishable with life imprisonment, or a person with more than one case pending. The jail superintendent must apply."
+437,480,changed,Bail in non-bailable offences,The special rule for young persons now says child; the old text said under sixteen. Being needed for police custody beyond fifteen days is not by itself a reason to refuse bail.
+437A,481,changed,Bail to appear before the next court,A bond is allowed as well as a bail bond.
+438,482,changed,Anticipatory bail,"The bar for rape of victims under sixteen is, from general knowledge, carried over and widened to gang rape of victims under eighteen; the old copy used does not show the 2018 amendment."
+439,483,changed,Bail by the High Court or Court of Session,"The notice rule for rape of young victims is, from general knowledge, carried over from a 2018 amendment that the old copy used does not show."
+440,484,same,Amount of a bond,
+441,485,same,Bond of the accused and sureties,
+441A,486,same,Declaration by a surety,
+442,487,same,Release from custody,
+443,488,same,Ordering better bail,
+444,489,same,Discharge of a surety,
+445,490,same,Deposit in place of a bond,
+446,491,same,Forfeiting a bond,
+446A,492,same,Cancelling a bond,
+447,493,same,Surety insolvent or dead,
+448,494,same,Bond from a child,
+449,495,same,Appeal about a forfeited bond,
+450,496,same,Recovering money due on a bond,
+451,497,changed,Property during trial,"Covers the investigation stage. The court must list the property within fourteen days, photograph or film it, and order its disposal within thirty days."
+452,498,changed,Property after trial,Covers the investigation stage.
+453,499,changed,Paying an innocent buyer,Payment must be made within six months.
+454,500,same,Appeal about property,
+455,501,same,Destroying defamatory matter,
+456,502,same,Returning possession of land,
+457,503,same,Police report of seized property,
+458,504,same,Nobody claims the property in six months,
+459,505,changed,Selling perishable property,"The value limit rises from Rs 500 to Rs 10,000."
+460,506,same,Mistakes that do not undo a case,
+461,507,same,Mistakes that undo a case,
+462,508,same,Case in the wrong place,
+463,509,same,Mistakes in recording a confession,
+464,510,same,Mistakes about the charge,
+465,511,same,When a mistake reverses a finding,
+466,512,same,Mistake in an attachment,
+467,513,same,Limitation period,
+468,514,changed,No case after the limitation period,The date of the complaint or of recording the information now counts for the limitation period.
+469,515,same,Start of the limitation period,
+470,516,same,Time left out,
+471,517,same,Days the court is closed,
+472,518,same,Continuing offence,
+473,519,same,Extending the period,
+474,520,same,Trials before High Courts,
+475,521,same,Persons tried by court-martial,
+476,522,same,Forms,
+477,523,same,High Court rules,
+478,524,same,Changing Executive Magistrates' work,
+479,525,same,Judge with a personal interest,
+480,526,same,Advocate not to sit as Magistrate,
+481,527,same,Public servant not to bid,
+482,528,same,High Court's inherent powers,
+483,529,changed,High Court's duty to supervise,Courts of Session are added.
+484,,dropped,Repeal of the 1898 code,This repealed the older code. The repeal of the CrPC itself is in BNSS section 531.
+,86,new,Asking another country to attach an absconder's property,
+,105,new,Recording searches by audio-video means,
+,107,new,Attaching and returning proceeds of crime,
+,172,new,Duty to follow lawful police directions,
+,336,new,Evidence of a public servant through a successor,
+,356,new,Trial and judgment in an absconder's absence,
+,398,new,Witness protection scheme,
+,472,new,Mercy petitions,
+,530,new,Trials and proceedings in electronic mode,
+,531,new,Repeal of the CrPC and savings,
