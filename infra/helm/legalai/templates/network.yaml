@@ -43,7 +43,15 @@ spec:
         {{- end }}
         {{- end }}
     {{- end }}
+    {{- with $.Values.monitoring.namespace }}
+    - ports: [{ port: health }]
+      from: [{ namespaceSelector: { matchLabels: { kubernetes.io/metadata.name: {{ . }} } } }]
+    {{- end }}
   egress:
+    {{- if and $.Values.monitoring.collector.host (not $s.sandbox) }}
+    - to: [{ namespaceSelector: { matchLabels: { kubernetes.io/metadata.name: {{ $.Values.monitoring.collector.namespace }} } } }]
+      ports: [{ protocol: TCP, port: {{ $.Values.monitoring.collector.port }} }]
+    {{- end }}
     {{- range $s.reaches }}
     {{- $there := index $.Values.services . }}
     {{- $out := index $.Values.outside . }}

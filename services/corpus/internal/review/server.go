@@ -18,6 +18,7 @@ import (
 
 	cpb "legalai.local/legalai/contracts/gen/go/corpusv1"
 	"legalai.local/legalai/libs/go/authz"
+	"legalai.local/legalai/libs/go/telemetry"
 	"legalai.local/legalai/services/corpus/internal/library"
 )
 
@@ -38,6 +39,7 @@ type server struct{ law Library }
 
 func New(law Library, key ed25519.PublicKey) http.Handler {
 	r := chi.NewRouter()
+	r.Use(telemetry.HTTP)
 	r.Use(http.NewCrossOriginProtection().Handler, authz.RequireReviewer(key))
 	bad := func(w http.ResponseWriter, _ *http.Request, _ error) { problem(w, 400, "the request is not valid") }
 	return HandlerWithOptions(NewStrictHandlerWithOptions(&server{law}, nil, StrictHTTPServerOptions{RequestErrorHandlerFunc: bad, ResponseErrorHandlerFunc: fail}),

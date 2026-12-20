@@ -7,6 +7,8 @@ import (
 	"net/http"
 	"os"
 	"time"
+
+	"legalai.local/legalai/libs/go/telemetry"
 )
 
 // Ready is called once, when the service has finished starting. It answers on
@@ -31,6 +33,7 @@ func Ready(ctx context.Context) {
 func handler(ctx context.Context) http.Handler {
 	m := http.NewServeMux()
 	m.HandleFunc("GET /livez", func(w http.ResponseWriter, _ *http.Request) { w.WriteHeader(http.StatusOK) })
+	m.Handle("GET /metrics", telemetry.Metrics())
 	m.HandleFunc("GET /readyz", func(w http.ResponseWriter, _ *http.Request) {
 		if ctx.Err() != nil {
 			w.WriteHeader(http.StatusServiceUnavailable)

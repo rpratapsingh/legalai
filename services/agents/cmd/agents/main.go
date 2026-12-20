@@ -36,6 +36,7 @@ import (
 	spb "legalai.local/legalai/contracts/gen/go/searchv1"
 	"legalai.local/legalai/libs/go/health"
 	"legalai.local/legalai/libs/go/rpc"
+	"legalai.local/legalai/libs/go/telemetry"
 	"legalai.local/legalai/libs/go/temporalx"
 	"legalai.local/legalai/libs/go/tenantdb"
 	"legalai.local/legalai/libs/go/usage"
@@ -51,7 +52,7 @@ import (
 )
 
 func main() {
-	slog.SetDefault(slog.New(slog.NewJSONHandler(os.Stdout, nil)).With("service", "agents"))
+	defer telemetry.Start(context.Background(), "agents")()
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	defer stop()
 	what := "both"
@@ -210,7 +211,7 @@ func serve(ctx context.Context, web, work bool) error {
 	}
 	defer t.Close()
 	if work {
-		w := worker.New(t, runs.Queue, worker.Options{MaxConcurrentActivityExecutionSize: 8, WorkerStopTimeout: 20 * time.Second, Interceptors: []interceptor.WorkerInterceptor{&job.Counted{}}})
+		w := worker.New(t, runs.Queue, worker.Options{MaxConcurrentActivityExecutionSize: 8, WorkerStopTimeout: 20 * time.Second, Interceptors: []interceptor.WorkerInterceptor{&job.Counted{}, &temporalx.Measured{}}})
 		w.RegisterWorkflowWithOptions(runs.RunRecipe, workflow.RegisterOptions{Name: runs.WorkflowName})
 		w.RegisterWorkflowWithOptions(runs.RunPart, workflow.RegisterOptions{Name: runs.PartName})
 		w.RegisterActivity(&runs.Activities{DB: db, Work: corepb.NewWorkServiceClient(links["CORE_GRPC_ADDR"]), Projects: core, Files: spb.NewSearchServiceClient(links["SEARCH_ADDR"]),

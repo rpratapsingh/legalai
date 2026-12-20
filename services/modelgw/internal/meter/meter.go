@@ -13,6 +13,7 @@ import (
 	"google.golang.org/grpc/status"
 
 	corepb "legalai.local/legalai/contracts/gen/go/corev1"
+	"legalai.local/legalai/libs/go/telemetry"
 	"legalai.local/legalai/libs/go/usage"
 )
 
@@ -55,6 +56,7 @@ func (m *Meter) Add(who usage.For, job, model string, input, output, cached int6
 	u := m.waiting[k]
 	if u == nil {
 		if len(m.waiting) >= most {
+			telemetry.UsageLost.Inc()
 			slog.Error("usage is lost, because core does not take it")
 			return
 		}

@@ -25,7 +25,8 @@ env = dict(os.environ)
 for line in pathlib.Path(".env").read_text().splitlines():
     if "=" in line and not line.startswith("#"):
         name, value = line.split("=", 1)
-        env[name] = value.split(" #")[0].strip()
+        if name not in os.environ or name not in ("MODEL_PROFILE", "REQUESTS_PER_MINUTE"):  # these two can be set for one run
+            env[name] = value.split(" #")[0].strip()
 
 SERVICES = {
     "modelgw": (["bin/modelgw"], env["MODELGW_ADDR"]),
@@ -75,7 +76,8 @@ running = {}
 def start(name):
     command = SERVICES[name][0]
     command = [str(root / command[0]) if "/" in command[0] else command[0], *command[1:]]
-    running[name] = subprocess.Popen(command, env=env, cwd=FOLDER.get(name, "."), stdout=open(logs / f"{name}.log", "a"), stderr=subprocess.STDOUT)
+    own = env | {"HEALTH_ADDR": f"127.0.0.1:{9101 + list(SERVICES).index(name)}"}  # /metrics and /livez
+    running[name] = subprocess.Popen(command, env=own, cwd=FOLDER.get(name, "."), stdout=open(logs / f"{name}.log", "a"), stderr=subprocess.STDOUT)
 
 
 def restart(*_):

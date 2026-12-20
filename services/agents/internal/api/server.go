@@ -21,6 +21,7 @@ import (
 	cpb "legalai.local/legalai/contracts/gen/go/corpusv1"
 	rpb "legalai.local/legalai/contracts/gen/go/researchv1"
 	"legalai.local/legalai/libs/go/authz"
+	"legalai.local/legalai/libs/go/telemetry"
 	"legalai.local/legalai/libs/go/tenantdb"
 	"legalai.local/legalai/recipes"
 	"legalai.local/legalai/services/agents/internal/dates"
@@ -62,6 +63,7 @@ type Needs struct {
 
 func New(n Needs) http.Handler {
 	router := chi.NewRouter()
+	router.Use(telemetry.HTTP)
 	router.Use(http.NewCrossOriginProtection().Handler, authz.Require(n.Key))
 	bad := func(w http.ResponseWriter, _ *http.Request, _ error) { problem(w, 400, "the request is not valid") }
 	s := &server{n}

@@ -290,3 +290,26 @@ func TestHowLongTheTrashKeepsThings(t *testing.T) {
 		t.Errorf("kept for %d days, the other firm's setting is %d, %v", days, other, err)
 	}
 }
+
+// The number behind the alert: overdue by more than a day, and not held.
+func TestOverdueDeletionsAreCounted(t *testing.T) {
+	o := newOffice(t)
+	late := func(want int, when string) {
+		t.Helper()
+		var n int
+		if err := o.admin.QueryRow(context.Background(), "SELECT core.late_deletions()").Scan(&n); err != nil || n != want {
+			t.Errorf("%s: %d are late, want %d, %v", when, n, want, err)
+		}
+	}
+	file := o.file("notice.pdf")
+	o.ok(204, o.asha, "PUT", "/projects/"+o.project.String()+"/trash/"+file.String(), "")
+	late(0, "in the trash")
+	o.sql("UPDATE core.deletions SET erase_after=now()-interval '23 hours'")
+	late(0, "due since this morning")
+	o.sql("UPDATE core.deletions SET erase_after=now()-interval '25 hours'")
+	late(1, "due since yesterday")
+	o.hold(204, o.boss, "projectId", o.project)
+	late(0, "under a legal hold")
+	o.sql("UPDATE core.deletions SET state='erased', erased_at=now()")
+	late(0, "erased")
+}

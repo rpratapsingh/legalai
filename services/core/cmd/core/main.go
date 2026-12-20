@@ -34,6 +34,7 @@ import (
 	"legalai.local/legalai/libs/go/files"
 	"legalai.local/legalai/libs/go/health"
 	"legalai.local/legalai/libs/go/rpc"
+	"legalai.local/legalai/libs/go/telemetry"
 	"legalai.local/legalai/libs/go/tenantdb"
 	"legalai.local/legalai/services/core/internal/api"
 	"legalai.local/legalai/services/core/internal/documents"
@@ -45,7 +46,7 @@ import (
 )
 
 func main() {
-	slog.SetDefault(slog.New(slog.NewJSONHandler(os.Stdout, nil)).With("service", "core"))
+	defer telemetry.Start(context.Background(), "core")()
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	defer stop()
 	run := serve
@@ -122,6 +123,7 @@ func serve(ctx context.Context) error {
 		return err
 	}
 	public := chi.NewRouter()
+	public.Use(telemetry.HTTP)
 	public.Use(http.NewCrossOriginProtection().Handler) // other websites cannot act for a signed-in person
 	public.Get("/v1/auth/login", si.Login)
 	public.Post("/v1/auth/login", si.Login)
@@ -144,6 +146,7 @@ func serve(ctx context.Context) error {
 	corepb.RegisterUsageServiceServer(background, &work.Usage{DB: db})
 	corepb.RegisterDocumentJobServiceServer(background, &documents.Server{DB: db, Key: key})
 	defer background.GracefulStop()
+	go work.WatchErasing(ctx, db)
 
 	errs := make(chan error, 3)
 	go func() { errs <- background.Serve(jobsAt) }()

@@ -14,6 +14,7 @@ import (
 	"github.com/jackc/pgx/v5"
 
 	"legalai.local/legalai/libs/go/authz"
+	"legalai.local/legalai/libs/go/telemetry"
 	"legalai.local/legalai/libs/go/tenantdb"
 	"legalai.local/legalai/libs/go/usage"
 	"legalai.local/legalai/services/research/internal/answer"
@@ -163,6 +164,9 @@ func (s *Service) run(who authz.AccessScope, a Ask) {
 		status = Failed
 	}
 	// Counts only: never the question or the answer.
+	telemetry.Answers.WithLabelValues(status).Inc()
+	telemetry.Paragraphs.WithLabelValues("shown").Add(float64(n))
+	telemetry.Paragraphs.WithLabelValues("removed").Add(float64(r.Removed))
 	slog.Info("answer finished", "status", status, "shown", n, "removed", r.Reasons, "bad_reply", r.BadReply, "retried", r.Retried, "ms", time.Since(began).Milliseconds())
 	end, done := context.WithTimeout(context.Background(), 10*time.Second)
 	defer done()

@@ -6,6 +6,11 @@ modelProfile: bedrock
 runtimeClass: ""          # a sandbox runtime for docproc, when the cluster has one
 priorityClass: ""
 healthPort: 9100
+# Who may read the numbers on the health port, and where traces go. Both stay inside
+# the cell. Empty means nobody and nowhere.
+monitoring:
+  namespace: ""
+  collector: {}   # { namespace: monitoring, host: collector.monitoring, port: 4318 }
 gateway: { enabled: true, className: envoy-gateway, host: "", service: {} }   # service: { name, type } of the gateway itself
 scaleOnQueue: false       # needs KEDA in the cluster
 

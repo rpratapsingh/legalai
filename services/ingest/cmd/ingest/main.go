@@ -13,6 +13,7 @@ import (
 
 	"github.com/aws/aws-sdk-go-v2/config"
 	"go.temporal.io/sdk/activity"
+	"go.temporal.io/sdk/interceptor"
 	"go.temporal.io/sdk/worker"
 	"go.temporal.io/sdk/workflow"
 	"google.golang.org/grpc"
@@ -24,6 +25,7 @@ import (
 	"legalai.local/legalai/libs/go/files"
 	"legalai.local/legalai/libs/go/health"
 	"legalai.local/legalai/libs/go/rpc"
+	"legalai.local/legalai/libs/go/telemetry"
 	"legalai.local/legalai/libs/go/temporalx"
 	"legalai.local/legalai/services/ingest/internal/erasing"
 	"legalai.local/legalai/services/ingest/internal/reading"
@@ -35,7 +37,7 @@ func main() {
 		unlock.Limit()
 		os.Exit(unlock.One(os.Stdin, os.Stdout))
 	}
-	slog.SetDefault(slog.New(slog.NewJSONHandler(os.Stdout, nil)).With("service", "ingest"))
+	defer telemetry.Start(context.Background(), "ingest")()
 	do := run
 	if len(os.Args) > 1 && os.Args[1] == "erase-due" {
 		do = eraseDue
@@ -86,7 +88,7 @@ func run(ctx context.Context) error {
 		return err
 	}
 	defer t.Close()
-	w := worker.New(t, reading.Queue, worker.Options{MaxConcurrentActivityExecutionSize: 4, WorkerStopTimeout: 20 * time.Second})
+	w := worker.New(t, reading.Queue, worker.Options{MaxConcurrentActivityExecutionSize: 4, WorkerStopTimeout: 20 * time.Second, Interceptors: []interceptor.WorkerInterceptor{&temporalx.Measured{}}})
 	w.RegisterWorkflowWithOptions(reading.ReadDocument, workflow.RegisterOptions{Name: reading.WorkflowName})
 	w.RegisterActivity(&reading.Activities{Core: corepb.NewDocumentJobServiceClient(core), Search: searchpb.NewSearchServiceClient(search), Files: store, Public: key})
 	w.RegisterWorkflowWithOptions(erasing.EraseDue, workflow.RegisterOptions{Name: erasing.DueName})

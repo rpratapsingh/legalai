@@ -22,6 +22,7 @@ import (
 	spb "legalai.local/legalai/contracts/gen/go/searchv1"
 	"legalai.local/legalai/libs/go/authz"
 	"legalai.local/legalai/libs/go/later"
+	"legalai.local/legalai/libs/go/telemetry"
 	"legalai.local/legalai/services/research/internal/threads"
 )
 
@@ -44,6 +45,7 @@ var errInvalid = errors.New("invalid input")
 func New(t *threads.Service, law cpb.CorpusServiceClient, files spb.SearchServiceClient, key ed25519.PublicKey) http.Handler {
 	s := &server{law: law, files: files, threads: t, poll: 300 * time.Millisecond}
 	r := chi.NewRouter()
+	r.Use(telemetry.HTTP)
 	r.Use(http.NewCrossOriginProtection().Handler, authz.Require(key))
 	bad := func(w http.ResponseWriter, _ *http.Request, _ error) { problem(w, 400, "the request is not valid") }
 	r.Get("/v1/questions/{questionId}/events", s.stream)

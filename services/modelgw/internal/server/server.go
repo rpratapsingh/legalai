@@ -16,6 +16,7 @@ import (
 	"google.golang.org/grpc/status"
 
 	pb "legalai.local/legalai/contracts/gen/go/modelgwv1"
+	"legalai.local/legalai/libs/go/telemetry"
 	"legalai.local/legalai/libs/go/usage"
 	"legalai.local/legalai/services/modelgw/internal/meter"
 	"legalai.local/legalai/services/modelgw/internal/provider"
@@ -254,6 +255,7 @@ func (s *Server) Generate(in *pb.GenerateRequest, out pb.ModelGatewayService_Gen
 			use, err = s.retry(out.Context(), fr, func(ctx context.Context) (provider.Usage, error) { return fp.Generate(ctx, fr, prompt, emit) }, func() bool { return !sent })
 		}
 	}
+	measure(in.Job, r.Model, use, err, began)
 	s.count(out.Context(), in.Job, r.Model, use) // a call that failed halfway was paid for too
 	// Never log the prompt or the answer.
 	slog.InfoContext(out.Context(), "model call", "job", in.Job, "model", r.Model, "input", use.Input, "output", use.Output, "cached", use.Cached, "ms", time.Since(began).Milliseconds(), "ok", err == nil)
@@ -261,6 +263,24 @@ func (s *Server) Generate(in *pb.GenerateRequest, out pb.ModelGatewayService_Gen
 		return grpcError(err)
 	}
 	return out.Send(&pb.GenerateResponse{Event: &pb.GenerateResponse_Done{Done: &pb.Usage{Model: r.Model, InputTokens: use.Input, OutputTokens: use.Output, CachedTokens: use.Cached, CutShort: use.CutShort, Declined: use.Declined, ContextTokens: int64(r.ContextTokens)}}})
+}
+
+// measure counts for the dashboards. The job and the model come from our routes.
+func measure(job, model string, u provider.Usage, err error, began time.Time) {
+	outcome := "ok"
+	switch {
+	case err == nil:
+	case errors.Is(err, provider.ErrBusy):
+		outcome = "busy"
+	case errors.Is(err, context.Canceled):
+		outcome = "stopped"
+	default:
+		outcome = "failed"
+	}
+	telemetry.ModelCalls.WithLabelValues(job, model, outcome).Observe(time.Since(began).Seconds())
+	for kind, n := range map[string]int64{"read": u.Input, "written": u.Output, "cached": u.Cached} {
+		telemetry.ModelTokens.WithLabelValues(job, model, kind).Add(float64(n))
+	}
 }
 
 func (s *Server) count(ctx context.Context, job, model string, u provider.Usage) {
@@ -293,10 +313,12 @@ func (s *Server) Embed(ctx context.Context, in *pb.EmbedRequest) (*pb.EmbedRespo
 	}
 	defer leave()
 	var vectors [][]float32
+	began := time.Now()
 	use, err := s.retry(ctx, r, func(ctx context.Context) (u provider.Usage, err error) {
 		vectors, u.Input, err = p.Embed(ctx, r, texts)
 		return u, err
 	}, func() bool { return true })
+	measure(in.Job, r.Model, use, err, began)
 	if err != nil {
 		return nil, grpcError(err)
 	}

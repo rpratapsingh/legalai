@@ -18,6 +18,7 @@ import (
 	pb "legalai.local/legalai/contracts/gen/go/modelgwv1"
 	"legalai.local/legalai/libs/go/health"
 	"legalai.local/legalai/libs/go/rpc"
+	"legalai.local/legalai/libs/go/telemetry"
 	"legalai.local/legalai/services/modelgw/internal/meter"
 	"legalai.local/legalai/services/modelgw/internal/provider"
 	"legalai.local/legalai/services/modelgw/internal/routes"
@@ -25,7 +26,7 @@ import (
 )
 
 func main() {
-	slog.SetDefault(slog.New(slog.NewJSONHandler(os.Stdout, nil)).With("service", "modelgw"))
+	defer telemetry.Start(context.Background(), "modelgw")()
 	if err := run(); err != nil {
 		slog.Error("stopped", "error", err.Error())
 		os.Exit(1)

@@ -23,6 +23,7 @@ import (
 	"golang.org/x/oauth2"
 
 	"legalai.local/legalai/libs/go/authz"
+	"legalai.local/legalai/libs/go/telemetry"
 	"legalai.local/legalai/libs/go/tenantdb"
 	"legalai.local/legalai/services/core/internal/pace"
 )
@@ -157,6 +158,7 @@ func (h *Handler) Login(w http.ResponseWriter, r *http.Request) {
 
 func (h *Handler) Callback(w http.ResponseWriter, r *http.Request) {
 	deny := func(why string) {
+		telemetry.SignIns.WithLabelValues("refused").Inc()
 		slog.WarnContext(r.Context(), "sign-in refused", "reason", why)
 		http.Error(w, "Sign-in didn't work. Try again.", http.StatusUnauthorized)
 	}
@@ -211,6 +213,7 @@ func (h *Handler) Callback(w http.ResponseWriter, r *http.Request) {
 		deny("no active account")
 		return
 	}
+	telemetry.SignIns.WithLabelValues("ok").Inc()
 	http.SetCookie(w, h.cookie(sessionCookie, session, "/", 12*3600))
 	http.Redirect(w, r, h.cfg.HomeURL, http.StatusFound)
 }
