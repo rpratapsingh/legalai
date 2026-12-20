@@ -64,3 +64,21 @@ func TestParseVerdict(t *testing.T) {
 		}
 	}
 }
+
+func TestSilenceIsNotAPoint(t *testing.T) {
+	given := map[string]string{"S1": "Either side may end this agreement on sixty days written notice."}
+	yes := func(context.Context, string, map[string]string) (Verdict, error) { return Verdict{true, true}, nil }
+	for text, want := range map[string]Reason{
+		"The sources do not provide information about the managing director.": OnlyAbsence,
+		"The provided documents don't say who signed.":                        OnlyAbsence,
+		"None of the passages mentions it; the source is silent on interest.": OnlyAbsence,
+		"There is no mention of a policy number in the sources.":              OnlyAbsence,
+		"The agreement does not need a reason to be given.":                   OK,
+		"The court held that silence is not consent.":                         OK,
+		"Either side may end it on sixty days notice.":                        OK,
+	} {
+		if got, err := Check(context.Background(), Paragraph{Text: text, Sources: []string{"S1"}}, given, yes); err != nil || got != want {
+			t.Errorf("%q: %q, %v", text, got, err)
+		}
+	}
+}

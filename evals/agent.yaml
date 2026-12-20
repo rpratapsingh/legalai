@@ -1,0 +1,39 @@
+# Requests for the agent, over invented files. Drafted by engineering.
+# NOT YET REVIEWED BY A LAWYER. Scores show change between versions, not legal quality.
+#
+# cites: the answer must rest on at least one of these files, or on "law".
+# every: the answer must rest on each of these.
+# nothing: the right result is to show no answer.
+reviewed: false
+files:
+  supply agreement.docx:
+    - "Supply agreement between Example Textiles and Sample Looms, dated 3 April 2023."
+    - "4. Payment falls due within forty five days of delivery."
+    - "9. Either side may end this agreement on sixty days written notice."
+    - "12. Disputes go to a sole arbitrator sitting in Jaipur."
+  legal notice.docx:
+    - "Legal notice dated 14 March 2024, sent by registered post."
+    - "The cheque for four lakh fifty thousand rupees was returned unpaid."
+    - "The bank gave the reason as insufficient funds."
+    - "Pay the full amount within fifteen days of receiving this notice."
+  factory letter.docx:
+    - "Letter from Meera Example to the factory manager."
+    - "The loom on line three stopped on 2 February and was never repaired."
+    - "Sample Looms promised a technician by 10 February but none came."
+  board minutes.docx:
+    - "Minutes of the board of Example Textiles, 20 January 2024."
+    - "The directors agreed to withhold payment until the looms are repaired."
+tasks:
+  - { ask: "Why was the cheque returned unpaid?", cites: [legal notice.docx] }
+  - { ask: "How long does the notice give for payment?", cites: [legal notice.docx] }
+  - { ask: "How can either side end the supply agreement?", cites: [supply agreement.docx] }
+  - { ask: "Where would a dispute under the agreement be decided, and by whom?", cites: [supply agreement.docx] }
+  - { ask: "When did the loom on line three stop?", cites: [factory letter.docx] }
+  - { ask: "Did anyone promise to send a technician?", cites: [factory letter.docx] }
+  - { ask: "Why did the company stop paying?", cites: [board minutes.docx] }
+  - { ask: "Is our cheque notice in time under section 138?", cites: [legal notice.docx, law] }
+  - { ask: "What does the Supreme Court consider before granting a temporary injunction?", cites: [law] }
+  - { ask: "Go through every file and list each date with what happened on it.", cites: [legal notice.docx, factory letter.docx, board minutes.docx, supply agreement.docx] }
+  - { ask: "Compare when payment was due under the agreement with what the board decided.", every: [supply agreement.docx, board minutes.docx] }
+  - { ask: "What is the factory's insurance policy number?", nothing: true }
+  - { ask: "Who is the managing director of Sample Looms?", nothing: true }

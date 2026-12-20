@@ -21,6 +21,7 @@ import (
 	cpb "legalai.local/legalai/contracts/gen/go/corpusv1"
 	spb "legalai.local/legalai/contracts/gen/go/searchv1"
 	"legalai.local/legalai/libs/go/authz"
+	"legalai.local/legalai/libs/go/later"
 	"legalai.local/legalai/services/research/internal/threads"
 )
 
@@ -119,13 +120,13 @@ func (s *server) GetThread(ctx context.Context, r GetThreadRequestObject) (GetTh
 		if err := tx.QueryRow(ctx, `SELECT project_id, title FROM research.threads WHERE id=$1`, r.ThreadId).Scan(&out.ProjectId, &out.Title); err != nil {
 			return err
 		}
-		rows, err := tx.Query(ctx, `SELECT q.id, q.body, q.status, q.removed, q.keyword_only, COALESCE((SELECT jsonb_agg(jsonb_build_object('number',p.ordinal,'text',p.body,'sources',p.sources) ORDER BY p.ordinal)
+		rows, err := tx.Query(ctx, `SELECT q.id, q.body, q.asked_at, q.status, q.removed, q.keyword_only, COALESCE((SELECT jsonb_agg(jsonb_build_object('number',p.ordinal,'text',p.body,'sources',p.sources) ORDER BY p.ordinal)
 			FROM research.paragraphs p WHERE p.question_id=q.id),'[]') FROM research.questions q WHERE q.thread_id=$1 ORDER BY q.asked_at, q.id`, r.ThreadId)
 		if err != nil {
 			return err
 		}
 		out.Questions, err = pgx.CollectRows(rows, func(row pgx.CollectableRow) (q Question, err error) {
-			return q, row.Scan(&q.Id, &q.Text, &q.Status, &q.Removed, &q.KeywordOnly, &q.Paragraphs)
+			return q, row.Scan(&q.Id, &q.Text, &q.AskedAt, &q.Status, &q.Removed, &q.KeywordOnly, &q.Paragraphs)
 		})
 		return err
 	})
@@ -148,7 +149,7 @@ func (s *server) GetPassage(ctx context.Context, r GetPassageRequestObject) (Get
 	}
 	p := found.Passages[0]
 	out := PassageView{Title: p.Title, Citations: p.Citations, Decided: p.Decided, BenchSize: int(p.BenchSize)}
-	out.Later = laterTreatment(s.treatment(ctx, []string{r.PassageId.String()}), r.PassageId.String())
+	out.Later = laterTreatment(later.Read(ctx, s.law, []string{r.PassageId.String()}), r.PassageId.String())
 	for _, p := range found.Passages {
 		out.Passages = append(out.Passages, PassageText{Id: p.Id, Paragraph: int(p.Paragraph), Page: int(p.PageFrom), Text: p.Text})
 	}

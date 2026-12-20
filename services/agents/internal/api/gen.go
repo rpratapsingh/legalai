@@ -57,6 +57,57 @@ func (e FoundDateKind) Valid() bool {
 	}
 }
 
+// Defines values for LaterKind.
+const (
+	Disapproved     LaterKind = "disapproved"
+	Doubted         LaterKind = "doubted"
+	Overruled       LaterKind = "overruled"
+	PartlyOverruled LaterKind = "partly_overruled"
+	PerIncuriam     LaterKind = "per_incuriam"
+	Referred        LaterKind = "referred"
+	Superseded      LaterKind = "superseded"
+)
+
+// Valid indicates whether the value is a known member of the LaterKind enum.
+func (e LaterKind) Valid() bool {
+	switch e {
+	case Disapproved:
+		return true
+	case Doubted:
+		return true
+	case Overruled:
+		return true
+	case PartlyOverruled:
+		return true
+	case PerIncuriam:
+		return true
+	case Referred:
+		return true
+	case Superseded:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for NewPartVersionKind.
+const (
+	NewPartVersionKindImprove  NewPartVersionKind = "improve"
+	NewPartVersionKindQuestion NewPartVersionKind = "question"
+)
+
+// Valid indicates whether the value is a known member of the NewPartVersionKind enum.
+func (e NewPartVersionKind) Valid() bool {
+	switch e {
+	case NewPartVersionKindImprove:
+		return true
+	case NewPartVersionKindQuestion:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for NewRunRecipe.
 const (
 	Chronology NewRunRecipe = "chronology"
@@ -99,6 +150,81 @@ func (e PartStatus) Valid() bool {
 	case PartStatusStopped:
 		return true
 	case PartStatusWaiting:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for PartVersionKind.
+const (
+	PartVersionKindFirst    PartVersionKind = "first"
+	PartVersionKindImprove  PartVersionKind = "improve"
+	PartVersionKindQuestion PartVersionKind = "question"
+)
+
+// Valid indicates whether the value is a known member of the PartVersionKind enum.
+func (e PartVersionKind) Valid() bool {
+	switch e {
+	case PartVersionKindFirst:
+		return true
+	case PartVersionKindImprove:
+		return true
+	case PartVersionKindQuestion:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for PlanStepState.
+const (
+	PlanStepStateDoing PlanStepState = "doing"
+	PlanStepStateDone  PlanStepState = "done"
+	PlanStepStateTodo  PlanStepState = "todo"
+)
+
+// Valid indicates whether the value is a known member of the PlanStepState enum.
+func (e PlanStepState) Valid() bool {
+	switch e {
+	case PlanStepStateDoing:
+		return true
+	case PlanStepStateDone:
+		return true
+	case PlanStepStateTodo:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for ReadingStatus.
+const (
+	ReadingStatusFailed   ReadingStatus = "failed"
+	ReadingStatusNothing  ReadingStatus = "nothing"
+	ReadingStatusQueued   ReadingStatus = "queued"
+	ReadingStatusRefused  ReadingStatus = "refused"
+	ReadingStatusReported ReadingStatus = "reported"
+	ReadingStatusStopped  ReadingStatus = "stopped"
+	ReadingStatusWorking  ReadingStatus = "working"
+)
+
+// Valid indicates whether the value is a known member of the ReadingStatus enum.
+func (e ReadingStatus) Valid() bool {
+	switch e {
+	case ReadingStatusFailed:
+		return true
+	case ReadingStatusNothing:
+		return true
+	case ReadingStatusQueued:
+		return true
+	case ReadingStatusRefused:
+		return true
+	case ReadingStatusReported:
+		return true
+	case ReadingStatusStopped:
+		return true
+	case ReadingStatusWorking:
 		return true
 	default:
 		return false
@@ -156,6 +282,117 @@ func (e RunStatus) Valid() bool {
 	}
 }
 
+// Defines values for TaskEventKind.
+const (
+	TaskEventKindMessage   TaskEventKind = "message"
+	TaskEventKindNote      TaskEventKind = "note"
+	TaskEventKindParagraph TaskEventKind = "paragraph"
+	TaskEventKindPart      TaskEventKind = "part"
+	TaskEventKindPlan      TaskEventKind = "plan"
+	TaskEventKindQuestion  TaskEventKind = "question"
+	TaskEventKindReply     TaskEventKind = "reply"
+	TaskEventKindStep      TaskEventKind = "step"
+)
+
+// Valid indicates whether the value is a known member of the TaskEventKind enum.
+func (e TaskEventKind) Valid() bool {
+	switch e {
+	case TaskEventKindMessage:
+		return true
+	case TaskEventKindNote:
+		return true
+	case TaskEventKindParagraph:
+		return true
+	case TaskEventKindPart:
+		return true
+	case TaskEventKindPlan:
+		return true
+	case TaskEventKindQuestion:
+		return true
+	case TaskEventKindReply:
+		return true
+	case TaskEventKindStep:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for TaskSourceKind.
+const (
+	File TaskSourceKind = "file"
+	Law  TaskSourceKind = "law"
+)
+
+// Valid indicates whether the value is a known member of the TaskSourceKind enum.
+func (e TaskSourceKind) Valid() bool {
+	switch e {
+	case File:
+		return true
+	case Law:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for TaskStatus.
+const (
+	TaskStatusAnswered          TaskStatus = "answered"
+	TaskStatusFailed            TaskStatus = "failed"
+	TaskStatusNeedsConfirmation TaskStatus = "needs_confirmation"
+	TaskStatusNothingFound      TaskStatus = "nothing_found"
+	TaskStatusRefused           TaskStatus = "refused"
+	TaskStatusStopped           TaskStatus = "stopped"
+	TaskStatusWaiting           TaskStatus = "waiting"
+	TaskStatusWorking           TaskStatus = "working"
+)
+
+// Valid indicates whether the value is a known member of the TaskStatus enum.
+func (e TaskStatus) Valid() bool {
+	switch e {
+	case TaskStatusAnswered:
+		return true
+	case TaskStatusFailed:
+		return true
+	case TaskStatusNeedsConfirmation:
+		return true
+	case TaskStatusNothingFound:
+		return true
+	case TaskStatusRefused:
+		return true
+	case TaskStatusStopped:
+		return true
+	case TaskStatusWaiting:
+		return true
+	case TaskStatusWorking:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for TaskStepStatus.
+const (
+	TaskStepStatusDone    TaskStepStatus = "done"
+	TaskStepStatusFailed  TaskStepStatus = "failed"
+	TaskStepStatusRunning TaskStepStatus = "running"
+)
+
+// Valid indicates whether the value is a known member of the TaskStepStatus enum.
+func (e TaskStepStatus) Valid() bool {
+	switch e {
+	case TaskStepStatusDone:
+		return true
+	case TaskStepStatusFailed:
+		return true
+	case TaskStepStatusRunning:
+		return true
+	default:
+		return false
+	}
+}
+
 // DateList defines model for DateList.
 type DateList struct {
 	Dates []FoundDate `json:"dates"`
@@ -201,6 +438,38 @@ type FoundDate struct {
 // FoundDateKind defines model for FoundDate.Kind.
 type FoundDateKind string
 
+// LaterKind defines model for LaterKind.
+type LaterKind string
+
+// LaterMark defines model for LaterMark.
+type LaterMark struct {
+	Checked   bool       `json:"checked"`
+	Confirmed *bool      `json:"confirmed,omitempty"`
+	Kind      *LaterKind `json:"kind,omitempty"`
+}
+
+// NewMessage defines model for NewMessage.
+type NewMessage struct {
+	Id   openapi_types.UUID `json:"id"`
+	Text string             `json:"text"`
+}
+
+// NewPartVersion defines model for NewPartVersion.
+type NewPartVersion struct {
+	Id   openapi_types.UUID `json:"id"`
+	Kind NewPartVersionKind `json:"kind"`
+	Text string             `json:"text"`
+}
+
+// NewPartVersionKind defines model for NewPartVersion.Kind.
+type NewPartVersionKind string
+
+// NewReply defines model for NewReply.
+type NewReply struct {
+	QuestionId openapi_types.UUID `json:"questionId"`
+	Text       string             `json:"text"`
+}
+
 // NewRun defines model for NewRun.
 type NewRun struct {
 	Id openapi_types.UUID `json:"id"`
@@ -212,6 +481,17 @@ type NewRun struct {
 
 // NewRunRecipe defines model for NewRun.Recipe.
 type NewRunRecipe string
+
+// NewTask defines model for NewTask.
+type NewTask struct {
+	// Confirmed The person said this is for their matter.
+	Confirmed *bool              `json:"confirmed,omitempty"`
+	Id        openapi_types.UUID `json:"id"`
+	Text      string             `json:"text"`
+
+	// ThreadId Leave out to start a new thread.
+	ThreadId *openapi_types.UUID `json:"threadId,omitempty"`
+}
 
 // Part defines model for Part.
 type Part struct {
@@ -225,6 +505,52 @@ type Part struct {
 
 // PartStatus defines model for Part.Status.
 type PartStatus string
+
+// PartDetail defines model for PartDetail.
+type PartDetail struct {
+	Covers string `json:"covers"`
+
+	// Current The version in use.
+	Current   *openapi_types.UUID `json:"current,omitempty"`
+	Id        openapi_types.UUID  `json:"id"`
+	ProjectId openapi_types.UUID  `json:"projectId"`
+	TaskId    openapi_types.UUID  `json:"taskId"`
+	ThreadId  openapi_types.UUID  `json:"threadId"`
+	Title     string              `json:"title"`
+	Versions  []PartVersion       `json:"versions"`
+}
+
+// PartPoint defines model for PartPoint.
+type PartPoint struct {
+	Sources []TaskSource `json:"sources"`
+	Text    string       `json:"text"`
+}
+
+// PartVersion defines model for PartVersion.
+type PartVersion struct {
+	Asked     string             `json:"asked"`
+	CreatedAt time.Time          `json:"createdAt"`
+	Id        openapi_types.UUID `json:"id"`
+	Kind      PartVersionKind    `json:"kind"`
+	Points    []PartPoint        `json:"points"`
+	Removed   int                `json:"removed"`
+	Status    ReadingStatus      `json:"status"`
+}
+
+// PartVersionKind defines model for PartVersion.Kind.
+type PartVersionKind string
+
+// PlanStep defines model for PlanStep.
+type PlanStep struct {
+	State PlanStepState `json:"state"`
+	Text  string        `json:"text"`
+}
+
+// PlanStepState defines model for PlanStep.State.
+type PlanStepState string
+
+// ReadingStatus defines model for ReadingStatus.
+type ReadingStatus string
 
 // Review defines model for Review.
 type Review string
@@ -257,8 +583,154 @@ type RunList struct {
 // RunStatus defines model for RunStatus.
 type RunStatus string
 
+// StartedTask defines model for StartedTask.
+type StartedTask struct {
+	TaskId   openapi_types.UUID `json:"taskId"`
+	ThreadId openapi_types.UUID `json:"threadId"`
+}
+
+// StepDetail defines model for StepDetail.
+type StepDetail struct {
+	Id      string       `json:"id"`
+	Sources []TaskSource `json:"sources"`
+
+	// Text What our own code told the agent.
+	Text string `json:"text"`
+}
+
+// Task defines model for Task.
+type Task struct {
+	CreatedAt time.Time          `json:"createdAt"`
+	Events    []TaskEvent        `json:"events"`
+	Id        openapi_types.UUID `json:"id"`
+	Problem   string             `json:"problem"`
+
+	// Removed Paragraphs left out because no source supported them.
+	Removed int `json:"removed"`
+
+	// Seconds How long it has taken.
+	Seconds int        `json:"seconds"`
+	Status  TaskStatus `json:"status"`
+	Text    string     `json:"text"`
+}
+
+// TaskEvent One thing the lawyer sees. Only the part named by kind is set. A step comes twice, when it starts and
+// when it ends, with the same id. A note is the agent's own words and was not checked against a source.
+type TaskEvent struct {
+	Kind     TaskEventKind `json:"kind"`
+	Number   int           `json:"number"`
+	Part     *TaskPart     `json:"part,omitempty"`
+	Plan     *[]PlanStep   `json:"plan,omitempty"`
+	Question *TaskQuestion `json:"question,omitempty"`
+	Sources  *[]TaskSource `json:"sources,omitempty"`
+	Step     *TaskStep     `json:"step,omitempty"`
+
+	// Text For a note, message, reply or paragraph.
+	Text *string `json:"text,omitempty"`
+}
+
+// TaskEventKind defines model for TaskEvent.Kind.
+type TaskEventKind string
+
+// TaskList defines model for TaskList.
+type TaskList struct {
+	Tasks []Task `json:"tasks"`
+}
+
+// TaskPart defines model for TaskPart.
+type TaskPart struct {
+	// Found Checked points.
+	Found   int           `json:"found"`
+	Id      string        `json:"id"`
+	Status  ReadingStatus `json:"status"`
+	Title   string        `json:"title"`
+	Version int           `json:"version"`
+}
+
+// TaskQuestion defines model for TaskQuestion.
+type TaskQuestion struct {
+	Choices []string `json:"choices"`
+	Id      string   `json:"id"`
+	Text    string   `json:"text"`
+}
+
+// TaskSource The same shape as a source in the research service.
+type TaskSource struct {
+	Citations []string       `json:"citations"`
+	Decided   string         `json:"decided"`
+	Kind      TaskSourceKind `json:"kind"`
+	Later     *LaterMark     `json:"later,omitempty"`
+	Page      int            `json:"page"`
+	Paragraph int            `json:"paragraph"`
+	PassageId string         `json:"passageId"`
+	Title     string         `json:"title"`
+}
+
+// TaskSourceKind defines model for TaskSource.Kind.
+type TaskSourceKind string
+
+// TaskStatus defines model for TaskStatus.
+type TaskStatus string
+
+// TaskStep defines model for TaskStep.
+type TaskStep struct {
+	// About The judgment it read.
+	About *string `json:"about,omitempty"`
+
+	// Done The title afterwards.
+	Done string `json:"done"`
+
+	// Found Passages that can be opened.
+	Found *int   `json:"found,omitempty"`
+	Id    string `json:"id"`
+
+	// Now The title while it runs.
+	Now     string         `json:"now"`
+	Status  TaskStepStatus `json:"status"`
+	Summary *string        `json:"summary,omitempty"`
+	Tool    string         `json:"tool"`
+}
+
+// TaskStepStatus defines model for TaskStep.Status.
+type TaskStepStatus string
+
+// WaitingList defines model for WaitingList.
+type WaitingList struct {
+	Runs  []Run         `json:"runs"`
+	Tasks []WaitingTask `json:"tasks"`
+}
+
+// WaitingTask defines model for WaitingTask.
+type WaitingTask struct {
+	Id        openapi_types.UUID `json:"id"`
+	ProjectId openapi_types.UUID `json:"projectId"`
+	Question  string             `json:"question"`
+	ThreadId  openapi_types.UUID `json:"threadId"`
+}
+
+// WorkItem defines model for WorkItem.
+type WorkItem struct {
+	CreatedAt time.Time          `json:"createdAt"`
+	Id        openapi_types.UUID `json:"id"`
+	Parts     int                `json:"parts"`
+	PartsOver int                `json:"partsOver"`
+	Seconds   int                `json:"seconds"`
+	Status    TaskStatus         `json:"status"`
+	Steps     int                `json:"steps"`
+	Text      string             `json:"text"`
+	ThreadId  openapi_types.UUID `json:"threadId"`
+}
+
+// WorkList defines model for WorkList.
+type WorkList struct {
+	Work []WorkItem `json:"work"`
+}
+
 // ItemId defines model for ItemId.
 type ItemId = openapi_types.UUID
+
+// PartId defines model for PartId.
+type PartId = openapi_types.UUID
 
 // ProjectId defines model for ProjectId.
 type ProjectId = openapi_types.UUID
@@ -266,14 +738,29 @@ type ProjectId = openapi_types.UUID
 // RunId defines model for RunId.
 type RunId = openapi_types.UUID
 
+// TaskId defines model for TaskId.
+type TaskId = openapi_types.UUID
+
 // ReviewDateJSONRequestBody defines body for ReviewDate for application/json ContentType.
 type ReviewDateJSONRequestBody = Decision
 
 // ReviewFindingJSONRequestBody defines body for ReviewFinding for application/json ContentType.
 type ReviewFindingJSONRequestBody = Decision
 
+// AskPartJSONRequestBody defines body for AskPart for application/json ContentType.
+type AskPartJSONRequestBody = NewPartVersion
+
 // StartRunJSONRequestBody defines body for StartRun for application/json ContentType.
 type StartRunJSONRequestBody = NewRun
+
+// StartTaskJSONRequestBody defines body for StartTask for application/json ContentType.
+type StartTaskJSONRequestBody = NewTask
+
+// AddMessageJSONRequestBody defines body for AddMessage for application/json ContentType.
+type AddMessageJSONRequestBody = NewMessage
+
+// ReplyToTaskJSONRequestBody defines body for ReplyToTask for application/json ContentType.
+type ReplyToTaskJSONRequestBody = NewReply
 
 // ServerInterface represents all server handlers.
 type ServerInterface interface {
@@ -283,6 +770,12 @@ type ServerInterface interface {
 
 	// (PUT /v1/findings/{itemId}/review)
 	ReviewFinding(w http.ResponseWriter, r *http.Request, itemId ItemId)
+
+	// (GET /v1/parts/{partId})
+	GetPart(w http.ResponseWriter, r *http.Request, partId PartId)
+
+	// (POST /v1/parts/{partId}/versions)
+	AskPart(w http.ResponseWriter, r *http.Request, partId PartId)
 
 	// (GET /v1/projects/{projectId}/dates)
 	ListDates(w http.ResponseWriter, r *http.Request, projectId ProjectId)
@@ -296,6 +789,15 @@ type ServerInterface interface {
 	// (POST /v1/projects/{projectId}/runs)
 	StartRun(w http.ResponseWriter, r *http.Request, projectId ProjectId)
 
+	// (POST /v1/projects/{projectId}/tasks)
+	StartTask(w http.ResponseWriter, r *http.Request, projectId ProjectId)
+
+	// (GET /v1/projects/{projectId}/threads/{threadId}/tasks)
+	ListTasks(w http.ResponseWriter, r *http.Request, projectId ProjectId, threadId openapi_types.UUID)
+
+	// (GET /v1/projects/{projectId}/work)
+	ListWork(w http.ResponseWriter, r *http.Request, projectId ProjectId)
+
 	// (GET /v1/runs/{runId})
 	GetRun(w http.ResponseWriter, r *http.Request, runId RunId)
 
@@ -304,6 +806,18 @@ type ServerInterface interface {
 
 	// (POST /v1/runs/{runId}/stop)
 	StopRun(w http.ResponseWriter, r *http.Request, runId RunId)
+
+	// (GET /v1/steps/{stepId})
+	GetStep(w http.ResponseWriter, r *http.Request, stepId openapi_types.UUID)
+
+	// (POST /v1/tasks/{taskId}/messages)
+	AddMessage(w http.ResponseWriter, r *http.Request, taskId TaskId)
+
+	// (POST /v1/tasks/{taskId}/replies)
+	ReplyToTask(w http.ResponseWriter, r *http.Request, taskId TaskId)
+
+	// (POST /v1/tasks/{taskId}/stop)
+	StopTask(w http.ResponseWriter, r *http.Request, taskId TaskId)
 
 	// (GET /v1/waiting)
 	ListWaiting(w http.ResponseWriter, r *http.Request)
@@ -319,6 +833,16 @@ func (_ Unimplemented) ReviewDate(w http.ResponseWriter, r *http.Request, itemId
 
 // (PUT /v1/findings/{itemId}/review)
 func (_ Unimplemented) ReviewFinding(w http.ResponseWriter, r *http.Request, itemId ItemId) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// (GET /v1/parts/{partId})
+func (_ Unimplemented) GetPart(w http.ResponseWriter, r *http.Request, partId PartId) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// (POST /v1/parts/{partId}/versions)
+func (_ Unimplemented) AskPart(w http.ResponseWriter, r *http.Request, partId PartId) {
 	w.WriteHeader(http.StatusNotImplemented)
 }
 
@@ -342,6 +866,21 @@ func (_ Unimplemented) StartRun(w http.ResponseWriter, r *http.Request, projectI
 	w.WriteHeader(http.StatusNotImplemented)
 }
 
+// (POST /v1/projects/{projectId}/tasks)
+func (_ Unimplemented) StartTask(w http.ResponseWriter, r *http.Request, projectId ProjectId) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// (GET /v1/projects/{projectId}/threads/{threadId}/tasks)
+func (_ Unimplemented) ListTasks(w http.ResponseWriter, r *http.Request, projectId ProjectId, threadId openapi_types.UUID) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// (GET /v1/projects/{projectId}/work)
+func (_ Unimplemented) ListWork(w http.ResponseWriter, r *http.Request, projectId ProjectId) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
 // (GET /v1/runs/{runId})
 func (_ Unimplemented) GetRun(w http.ResponseWriter, r *http.Request, runId RunId) {
 	w.WriteHeader(http.StatusNotImplemented)
@@ -354,6 +893,26 @@ func (_ Unimplemented) ApproveRun(w http.ResponseWriter, r *http.Request, runId 
 
 // (POST /v1/runs/{runId}/stop)
 func (_ Unimplemented) StopRun(w http.ResponseWriter, r *http.Request, runId RunId) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// (GET /v1/steps/{stepId})
+func (_ Unimplemented) GetStep(w http.ResponseWriter, r *http.Request, stepId openapi_types.UUID) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// (POST /v1/tasks/{taskId}/messages)
+func (_ Unimplemented) AddMessage(w http.ResponseWriter, r *http.Request, taskId TaskId) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// (POST /v1/tasks/{taskId}/replies)
+func (_ Unimplemented) ReplyToTask(w http.ResponseWriter, r *http.Request, taskId TaskId) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// (POST /v1/tasks/{taskId}/stop)
+func (_ Unimplemented) StopTask(w http.ResponseWriter, r *http.Request, taskId TaskId) {
 	w.WriteHeader(http.StatusNotImplemented)
 }
 
@@ -414,6 +973,58 @@ func (siw *ServerInterfaceWrapper) ReviewFinding(w http.ResponseWriter, r *http.
 
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		siw.Handler.ReviewFinding(w, r, itemId)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// GetPart operation middleware
+func (siw *ServerInterfaceWrapper) GetPart(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "partId" -------------
+	var partId PartId
+
+	err = runtime.BindStyledParameterWithOptions("simple", "partId", chi.URLParam(r, "partId"), &partId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "partId", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.GetPart(w, r, partId)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// AskPart operation middleware
+func (siw *ServerInterfaceWrapper) AskPart(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "partId" -------------
+	var partId PartId
+
+	err = runtime.BindStyledParameterWithOptions("simple", "partId", chi.URLParam(r, "partId"), &partId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "partId", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.AskPart(w, r, partId)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -527,6 +1138,93 @@ func (siw *ServerInterfaceWrapper) StartRun(w http.ResponseWriter, r *http.Reque
 	handler.ServeHTTP(w, r)
 }
 
+// StartTask operation middleware
+func (siw *ServerInterfaceWrapper) StartTask(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "projectId" -------------
+	var projectId ProjectId
+
+	err = runtime.BindStyledParameterWithOptions("simple", "projectId", chi.URLParam(r, "projectId"), &projectId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "projectId", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.StartTask(w, r, projectId)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// ListTasks operation middleware
+func (siw *ServerInterfaceWrapper) ListTasks(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "projectId" -------------
+	var projectId ProjectId
+
+	err = runtime.BindStyledParameterWithOptions("simple", "projectId", chi.URLParam(r, "projectId"), &projectId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "projectId", Err: err})
+		return
+	}
+
+	// ------------- Path parameter "threadId" -------------
+	var threadId openapi_types.UUID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "threadId", chi.URLParam(r, "threadId"), &threadId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "threadId", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ListTasks(w, r, projectId, threadId)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// ListWork operation middleware
+func (siw *ServerInterfaceWrapper) ListWork(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "projectId" -------------
+	var projectId ProjectId
+
+	err = runtime.BindStyledParameterWithOptions("simple", "projectId", chi.URLParam(r, "projectId"), &projectId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "projectId", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ListWork(w, r, projectId)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
 // GetRun operation middleware
 func (siw *ServerInterfaceWrapper) GetRun(w http.ResponseWriter, r *http.Request) {
 
@@ -596,6 +1294,110 @@ func (siw *ServerInterfaceWrapper) StopRun(w http.ResponseWriter, r *http.Reques
 
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		siw.Handler.StopRun(w, r, runId)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// GetStep operation middleware
+func (siw *ServerInterfaceWrapper) GetStep(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "stepId" -------------
+	var stepId openapi_types.UUID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "stepId", chi.URLParam(r, "stepId"), &stepId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "stepId", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.GetStep(w, r, stepId)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// AddMessage operation middleware
+func (siw *ServerInterfaceWrapper) AddMessage(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "taskId" -------------
+	var taskId TaskId
+
+	err = runtime.BindStyledParameterWithOptions("simple", "taskId", chi.URLParam(r, "taskId"), &taskId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "taskId", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.AddMessage(w, r, taskId)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// ReplyToTask operation middleware
+func (siw *ServerInterfaceWrapper) ReplyToTask(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "taskId" -------------
+	var taskId TaskId
+
+	err = runtime.BindStyledParameterWithOptions("simple", "taskId", chi.URLParam(r, "taskId"), &taskId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "taskId", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ReplyToTask(w, r, taskId)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// StopTask operation middleware
+func (siw *ServerInterfaceWrapper) StopTask(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "taskId" -------------
+	var taskId TaskId
+
+	err = runtime.BindStyledParameterWithOptions("simple", "taskId", chi.URLParam(r, "taskId"), &taskId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "taskId", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.StopTask(w, r, taskId)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -763,6 +1565,33 @@ func HandlerWithOptions(si ServerInterface, options ChiServerOptions) http.Handl
 	r.Group(func(r chi.Router) {
 		r.Put(options.BaseURL+"/v1/findings/{itemId}/review", wrapper.ReviewFinding)
 	})
+	r.Group(func(r chi.Router) {
+		r.Post(options.BaseURL+"/v1/projects/{projectId}/tasks", wrapper.StartTask)
+	})
+	r.Group(func(r chi.Router) {
+		r.Get(options.BaseURL+"/v1/projects/{projectId}/work", wrapper.ListWork)
+	})
+	r.Group(func(r chi.Router) {
+		r.Get(options.BaseURL+"/v1/parts/{partId}", wrapper.GetPart)
+	})
+	r.Group(func(r chi.Router) {
+		r.Post(options.BaseURL+"/v1/parts/{partId}/versions", wrapper.AskPart)
+	})
+	r.Group(func(r chi.Router) {
+		r.Get(options.BaseURL+"/v1/projects/{projectId}/threads/{threadId}/tasks", wrapper.ListTasks)
+	})
+	r.Group(func(r chi.Router) {
+		r.Post(options.BaseURL+"/v1/tasks/{taskId}/stop", wrapper.StopTask)
+	})
+	r.Group(func(r chi.Router) {
+		r.Post(options.BaseURL+"/v1/tasks/{taskId}/messages", wrapper.AddMessage)
+	})
+	r.Group(func(r chi.Router) {
+		r.Post(options.BaseURL+"/v1/tasks/{taskId}/replies", wrapper.ReplyToTask)
+	})
+	r.Group(func(r chi.Router) {
+		r.Get(options.BaseURL+"/v1/steps/{stepId}", wrapper.GetStep)
+	})
 
 	return r
 }
@@ -798,6 +1627,45 @@ type ReviewFinding204Response struct {
 
 func (response ReviewFinding204Response) VisitReviewFindingResponse(w http.ResponseWriter) error {
 	w.WriteHeader(204)
+	return nil
+}
+
+type GetPartRequestObject struct {
+	PartId PartId `json:"partId"`
+}
+
+type GetPartResponseObject interface {
+	VisitGetPartResponse(w http.ResponseWriter) error
+}
+
+type GetPart200JSONResponse PartDetail
+
+func (response GetPart200JSONResponse) VisitGetPartResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type AskPartRequestObject struct {
+	PartId PartId `json:"partId"`
+	Body   *AskPartJSONRequestBody
+}
+
+type AskPartResponseObject interface {
+	VisitAskPartResponse(w http.ResponseWriter) error
+}
+
+type AskPart202Response struct {
+}
+
+func (response AskPart202Response) VisitAskPartResponse(w http.ResponseWriter) error {
+	w.WriteHeader(202)
 	return nil
 }
 
@@ -884,6 +1752,74 @@ func (response StartRun202Response) VisitStartRunResponse(w http.ResponseWriter)
 	return nil
 }
 
+type StartTaskRequestObject struct {
+	ProjectId ProjectId `json:"projectId"`
+	Body      *StartTaskJSONRequestBody
+}
+
+type StartTaskResponseObject interface {
+	VisitStartTaskResponse(w http.ResponseWriter) error
+}
+
+type StartTask202JSONResponse StartedTask
+
+func (response StartTask202JSONResponse) VisitStartTaskResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(202)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListTasksRequestObject struct {
+	ProjectId ProjectId          `json:"projectId"`
+	ThreadId  openapi_types.UUID `json:"threadId"`
+}
+
+type ListTasksResponseObject interface {
+	VisitListTasksResponse(w http.ResponseWriter) error
+}
+
+type ListTasks200JSONResponse TaskList
+
+func (response ListTasks200JSONResponse) VisitListTasksResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListWorkRequestObject struct {
+	ProjectId ProjectId `json:"projectId"`
+}
+
+type ListWorkResponseObject interface {
+	VisitListWorkResponse(w http.ResponseWriter) error
+}
+
+type ListWork200JSONResponse WorkList
+
+func (response ListWork200JSONResponse) VisitListWorkResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
 type GetRunRequestObject struct {
 	RunId RunId `json:"runId"`
 }
@@ -938,6 +1874,78 @@ func (response StopRun202Response) VisitStopRunResponse(w http.ResponseWriter) e
 	return nil
 }
 
+type GetStepRequestObject struct {
+	StepId openapi_types.UUID `json:"stepId"`
+}
+
+type GetStepResponseObject interface {
+	VisitGetStepResponse(w http.ResponseWriter) error
+}
+
+type GetStep200JSONResponse StepDetail
+
+func (response GetStep200JSONResponse) VisitGetStepResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type AddMessageRequestObject struct {
+	TaskId TaskId `json:"taskId"`
+	Body   *AddMessageJSONRequestBody
+}
+
+type AddMessageResponseObject interface {
+	VisitAddMessageResponse(w http.ResponseWriter) error
+}
+
+type AddMessage202Response struct {
+}
+
+func (response AddMessage202Response) VisitAddMessageResponse(w http.ResponseWriter) error {
+	w.WriteHeader(202)
+	return nil
+}
+
+type ReplyToTaskRequestObject struct {
+	TaskId TaskId `json:"taskId"`
+	Body   *ReplyToTaskJSONRequestBody
+}
+
+type ReplyToTaskResponseObject interface {
+	VisitReplyToTaskResponse(w http.ResponseWriter) error
+}
+
+type ReplyToTask202Response struct {
+}
+
+func (response ReplyToTask202Response) VisitReplyToTaskResponse(w http.ResponseWriter) error {
+	w.WriteHeader(202)
+	return nil
+}
+
+type StopTaskRequestObject struct {
+	TaskId TaskId `json:"taskId"`
+}
+
+type StopTaskResponseObject interface {
+	VisitStopTaskResponse(w http.ResponseWriter) error
+}
+
+type StopTask202Response struct {
+}
+
+func (response StopTask202Response) VisitStopTaskResponse(w http.ResponseWriter) error {
+	w.WriteHeader(202)
+	return nil
+}
+
 type ListWaitingRequestObject struct {
 }
 
@@ -945,7 +1953,7 @@ type ListWaitingResponseObject interface {
 	VisitListWaitingResponse(w http.ResponseWriter) error
 }
 
-type ListWaiting200JSONResponse RunList
+type ListWaiting200JSONResponse WaitingList
 
 func (response ListWaiting200JSONResponse) VisitListWaitingResponse(w http.ResponseWriter) error {
 
@@ -968,6 +1976,12 @@ type StrictServerInterface interface {
 	// (PUT /v1/findings/{itemId}/review)
 	ReviewFinding(ctx context.Context, request ReviewFindingRequestObject) (ReviewFindingResponseObject, error)
 
+	// (GET /v1/parts/{partId})
+	GetPart(ctx context.Context, request GetPartRequestObject) (GetPartResponseObject, error)
+
+	// (POST /v1/parts/{partId}/versions)
+	AskPart(ctx context.Context, request AskPartRequestObject) (AskPartResponseObject, error)
+
 	// (GET /v1/projects/{projectId}/dates)
 	ListDates(ctx context.Context, request ListDatesRequestObject) (ListDatesResponseObject, error)
 
@@ -980,6 +1994,15 @@ type StrictServerInterface interface {
 	// (POST /v1/projects/{projectId}/runs)
 	StartRun(ctx context.Context, request StartRunRequestObject) (StartRunResponseObject, error)
 
+	// (POST /v1/projects/{projectId}/tasks)
+	StartTask(ctx context.Context, request StartTaskRequestObject) (StartTaskResponseObject, error)
+
+	// (GET /v1/projects/{projectId}/threads/{threadId}/tasks)
+	ListTasks(ctx context.Context, request ListTasksRequestObject) (ListTasksResponseObject, error)
+
+	// (GET /v1/projects/{projectId}/work)
+	ListWork(ctx context.Context, request ListWorkRequestObject) (ListWorkResponseObject, error)
+
 	// (GET /v1/runs/{runId})
 	GetRun(ctx context.Context, request GetRunRequestObject) (GetRunResponseObject, error)
 
@@ -988,6 +2011,18 @@ type StrictServerInterface interface {
 
 	// (POST /v1/runs/{runId}/stop)
 	StopRun(ctx context.Context, request StopRunRequestObject) (StopRunResponseObject, error)
+
+	// (GET /v1/steps/{stepId})
+	GetStep(ctx context.Context, request GetStepRequestObject) (GetStepResponseObject, error)
+
+	// (POST /v1/tasks/{taskId}/messages)
+	AddMessage(ctx context.Context, request AddMessageRequestObject) (AddMessageResponseObject, error)
+
+	// (POST /v1/tasks/{taskId}/replies)
+	ReplyToTask(ctx context.Context, request ReplyToTaskRequestObject) (ReplyToTaskResponseObject, error)
+
+	// (POST /v1/tasks/{taskId}/stop)
+	StopTask(ctx context.Context, request StopTaskRequestObject) (StopTaskResponseObject, error)
 
 	// (GET /v1/waiting)
 	ListWaiting(ctx context.Context, request ListWaitingRequestObject) (ListWaitingResponseObject, error)
@@ -1094,6 +2129,65 @@ func (sh *strictHandler) ReviewFinding(w http.ResponseWriter, r *http.Request, i
 		sh.options.ResponseErrorHandlerFunc(w, r, err)
 	} else if validResponse, ok := response.(ReviewFindingResponseObject); ok {
 		if err := validResponse.VisitReviewFindingResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// GetPart operation middleware
+func (sh *strictHandler) GetPart(w http.ResponseWriter, r *http.Request, partId PartId) {
+	var request GetPartRequestObject
+
+	request.PartId = partId
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.GetPart(ctx, request.(GetPartRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "GetPart")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(GetPartResponseObject); ok {
+		if err := validResponse.VisitGetPartResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// AskPart operation middleware
+func (sh *strictHandler) AskPart(w http.ResponseWriter, r *http.Request, partId PartId) {
+	var request AskPartRequestObject
+
+	request.PartId = partId
+
+	var body AskPartJSONRequestBody
+	if err := runtime.BindJSONBody(r, &body); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.AskPart(ctx, request.(AskPartRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "AskPart")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(AskPartResponseObject); ok {
+		if err := validResponse.VisitAskPartResponse(w); err != nil {
 			sh.options.ResponseErrorHandlerFunc(w, r, err)
 		}
 	} else if response != nil {
@@ -1212,6 +2306,92 @@ func (sh *strictHandler) StartRun(w http.ResponseWriter, r *http.Request, projec
 	}
 }
 
+// StartTask operation middleware
+func (sh *strictHandler) StartTask(w http.ResponseWriter, r *http.Request, projectId ProjectId) {
+	var request StartTaskRequestObject
+
+	request.ProjectId = projectId
+
+	var body StartTaskJSONRequestBody
+	if err := runtime.BindJSONBody(r, &body); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.StartTask(ctx, request.(StartTaskRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "StartTask")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(StartTaskResponseObject); ok {
+		if err := validResponse.VisitStartTaskResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// ListTasks operation middleware
+func (sh *strictHandler) ListTasks(w http.ResponseWriter, r *http.Request, projectId ProjectId, threadId openapi_types.UUID) {
+	var request ListTasksRequestObject
+
+	request.ProjectId = projectId
+	request.ThreadId = threadId
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.ListTasks(ctx, request.(ListTasksRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "ListTasks")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(ListTasksResponseObject); ok {
+		if err := validResponse.VisitListTasksResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// ListWork operation middleware
+func (sh *strictHandler) ListWork(w http.ResponseWriter, r *http.Request, projectId ProjectId) {
+	var request ListWorkRequestObject
+
+	request.ProjectId = projectId
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.ListWork(ctx, request.(ListWorkRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "ListWork")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(ListWorkResponseObject); ok {
+		if err := validResponse.VisitListWorkResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
 // GetRun operation middleware
 func (sh *strictHandler) GetRun(w http.ResponseWriter, r *http.Request, runId RunId) {
 	var request GetRunRequestObject
@@ -1283,6 +2463,124 @@ func (sh *strictHandler) StopRun(w http.ResponseWriter, r *http.Request, runId R
 		sh.options.ResponseErrorHandlerFunc(w, r, err)
 	} else if validResponse, ok := response.(StopRunResponseObject); ok {
 		if err := validResponse.VisitStopRunResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// GetStep operation middleware
+func (sh *strictHandler) GetStep(w http.ResponseWriter, r *http.Request, stepId openapi_types.UUID) {
+	var request GetStepRequestObject
+
+	request.StepId = stepId
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.GetStep(ctx, request.(GetStepRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "GetStep")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(GetStepResponseObject); ok {
+		if err := validResponse.VisitGetStepResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// AddMessage operation middleware
+func (sh *strictHandler) AddMessage(w http.ResponseWriter, r *http.Request, taskId TaskId) {
+	var request AddMessageRequestObject
+
+	request.TaskId = taskId
+
+	var body AddMessageJSONRequestBody
+	if err := runtime.BindJSONBody(r, &body); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.AddMessage(ctx, request.(AddMessageRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "AddMessage")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(AddMessageResponseObject); ok {
+		if err := validResponse.VisitAddMessageResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// ReplyToTask operation middleware
+func (sh *strictHandler) ReplyToTask(w http.ResponseWriter, r *http.Request, taskId TaskId) {
+	var request ReplyToTaskRequestObject
+
+	request.TaskId = taskId
+
+	var body ReplyToTaskJSONRequestBody
+	if err := runtime.BindJSONBody(r, &body); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.ReplyToTask(ctx, request.(ReplyToTaskRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "ReplyToTask")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(ReplyToTaskResponseObject); ok {
+		if err := validResponse.VisitReplyToTaskResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// StopTask operation middleware
+func (sh *strictHandler) StopTask(w http.ResponseWriter, r *http.Request, taskId TaskId) {
+	var request StopTaskRequestObject
+
+	request.TaskId = taskId
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.StopTask(ctx, request.(StopTaskRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "StopTask")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(StopTaskResponseObject); ok {
+		if err := validResponse.VisitStopTaskResponse(w); err != nil {
 			sh.options.ResponseErrorHandlerFunc(w, r, err)
 		}
 	} else if response != nil {

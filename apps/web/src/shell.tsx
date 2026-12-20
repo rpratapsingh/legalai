@@ -2,7 +2,7 @@ import { core, type Me, type Project, read } from "@legalai/api-client";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { Link, useParams } from "@tanstack/react-router";
 import { type ReactNode, useState } from "react";
-import { recent, useClients, useProjects, useThreads, useWaiting } from "./data";
+import { recent, useClients, useProjects, useThreads, useWaiting, waitsIn } from "./data";
 import { applyTheme, savedTheme, type Theme } from "./theme";
 import { Button, ChevronDown, ChevronRight, Dot, Eyebrow, LayoutGrid, Mark, Menu, Problem, SquarePen, Waiting } from "./ui";
 
@@ -42,7 +42,7 @@ export function Sidebar({ me }: { me: Me }) {
         {projects.isPending && <div className="px-3.5"><Waiting>Loading…</Waiting></div>}
         {projects.error && <div className="px-3"><Problem error={projects.error} retry={() => void projects.refetch()} /></div>}
         {projects.data?.length === 0 && <p className="m-0 px-3.5 text-[13px] text-soft">None yet.</p>}
-        <ul className="m-0 list-none p-0">{recent(projects.data ?? [], projectId).map((p) => <Matter key={p.id} p={p} open={p.id === projectId} waits={waiting.data?.some((r) => r.projectId === p.id) ?? false} />)}</ul>
+        <ul className="m-0 list-none p-0">{recent(projects.data ?? [], projectId).map((p) => <Matter key={p.id} p={p} open={p.id === projectId} waits={Object.values(waitsIn(waiting.data, p.id)).some(Boolean)} />)}</ul>
       </div>
       <Person me={me} />
     </nav>

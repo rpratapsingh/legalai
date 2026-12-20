@@ -256,7 +256,7 @@ func (s *Server) Generate(in *pb.GenerateRequest, out pb.ModelGatewayService_Gen
 	if err != nil {
 		return grpcError(err)
 	}
-	return out.Send(&pb.GenerateResponse{Event: &pb.GenerateResponse_Done{Done: &pb.Usage{Model: r.Model, InputTokens: use.Input, OutputTokens: use.Output, CachedTokens: use.Cached, CutShort: use.CutShort, Declined: use.Declined}}})
+	return out.Send(&pb.GenerateResponse{Event: &pb.GenerateResponse_Done{Done: &pb.Usage{Model: r.Model, InputTokens: use.Input, OutputTokens: use.Output, CachedTokens: use.Cached, CutShort: use.CutShort, Declined: use.Declined, ContextTokens: int64(r.ContextTokens)}}})
 }
 
 func (s *Server) Embed(ctx context.Context, in *pb.EmbedRequest) (*pb.EmbedResponse, error) {

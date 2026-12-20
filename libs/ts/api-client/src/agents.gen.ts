@@ -11,7 +11,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** @description Plans that need this person's decision, across all their projects. */
+        /** @description Plans and questions that need this person, across all their projects. */
         get: operations["listWaiting"];
         put?: never;
         post?: never;
@@ -168,6 +168,197 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/projects/{projectId}/tasks": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                projectId: components["parameters"]["ProjectId"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** @description A request the agent works through, choosing its own steps. Sending the same id again does not start a second one. */
+        post: operations["startTask"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/projects/{projectId}/work": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                projectId: components["parameters"]["ProjectId"];
+            };
+            cookie?: never;
+        };
+        /** @description The latest 50 tasks of a matter, newest first, without what was shown. */
+        get: operations["listWork"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/parts/{partId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                partId: components["parameters"]["PartId"];
+            };
+            cookie?: never;
+        };
+        /** @description One file's reading, with every version and question. */
+        get: operations["getPart"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/parts/{partId}/versions": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                partId: components["parameters"]["PartId"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** @description A question changes nothing. An improvement reads the file again, and the new version is used from then on if it finds something. 400 while another one is being read. */
+        post: operations["askPart"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/projects/{projectId}/threads/{threadId}/tasks": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                projectId: components["parameters"]["ProjectId"];
+                threadId: string;
+            };
+            cookie?: never;
+        };
+        /** @description Every task in a thread with all that was shown, oldest first. */
+        get: operations["listTasks"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/tasks/{taskId}/events": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                taskId: components["parameters"]["TaskId"];
+            };
+            cookie?: never;
+        };
+        /** @description Server-sent events. `change` carries a TaskEvent and its number as the event id; `end` carries a TaskEnding. Reconnect with Last-Event-ID to continue. */
+        get: operations["streamTask"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/tasks/{taskId}/stop": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                taskId: components["parameters"]["TaskId"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** @description What was already shown is kept. */
+        post: operations["stopTask"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/tasks/{taskId}/messages": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                taskId: components["parameters"]["TaskId"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** @description Adds something while the task works. The agent reads it before its next turn. 404 once the task has ended. */
+        post: operations["addMessage"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/tasks/{taskId}/replies": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                taskId: components["parameters"]["TaskId"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** @description Answers the question the agent is waiting on. */
+        post: operations["replyToTask"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/steps/{stepId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                stepId: string;
+            };
+            cookie?: never;
+        };
+        /** @description What one step gave back. */
+        get: operations["getStep"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -204,6 +395,206 @@ export interface components {
         };
         RunList: {
             runs: components["schemas"]["Run"][];
+        };
+        WaitingList: {
+            runs: components["schemas"]["Run"][];
+            tasks: components["schemas"]["WaitingTask"][];
+        };
+        WaitingTask: {
+            /** Format: uuid */
+            id: string;
+            /** Format: uuid */
+            projectId: string;
+            /** Format: uuid */
+            threadId: string;
+            question: string;
+        };
+        NewTask: {
+            /** Format: uuid */
+            id: string;
+            /**
+             * Format: uuid
+             * @description Leave out to start a new thread.
+             */
+            threadId?: string;
+            text: string;
+            /** @description The person said this is for their matter. */
+            confirmed?: boolean;
+        };
+        StartedTask: {
+            /** Format: uuid */
+            taskId: string;
+            /** Format: uuid */
+            threadId: string;
+        };
+        NewMessage: {
+            /** Format: uuid */
+            id: string;
+            text: string;
+        };
+        NewReply: {
+            /** Format: uuid */
+            questionId: string;
+            text: string;
+        };
+        /** @enum {string} */
+        TaskStatus: "working" | "waiting" | "answered" | "nothing_found" | "refused" | "needs_confirmation" | "stopped" | "failed";
+        Task: {
+            /** Format: uuid */
+            id: string;
+            text: string;
+            status: components["schemas"]["TaskStatus"];
+            problem: string;
+            /** @description Paragraphs left out because no source supported them. */
+            removed: number;
+            /** Format: date-time */
+            createdAt: string;
+            /** @description How long it has taken. */
+            seconds: number;
+            events: components["schemas"]["TaskEvent"][];
+        };
+        TaskList: {
+            tasks: components["schemas"]["Task"][];
+        };
+        TaskEnding: {
+            status: components["schemas"]["TaskStatus"];
+            problem: string;
+            removed: number;
+            seconds: number;
+        };
+        /**
+         * @description One thing the lawyer sees. Only the part named by kind is set. A step comes twice, when it starts and
+         *     when it ends, with the same id. A note is the agent's own words and was not checked against a source.
+         */
+        TaskEvent: {
+            number: number;
+            /** @enum {string} */
+            kind: "step" | "note" | "plan" | "message" | "question" | "reply" | "paragraph" | "part";
+            part?: components["schemas"]["TaskPart"];
+            step?: components["schemas"]["TaskStep"];
+            /** @description For a note, message, reply or paragraph. */
+            text?: string;
+            plan?: components["schemas"]["PlanStep"][];
+            question?: components["schemas"]["TaskQuestion"];
+            sources?: components["schemas"]["TaskSource"][];
+        };
+        TaskStep: {
+            id: string;
+            tool: string;
+            /** @description The title while it runs. */
+            now: string;
+            /** @description The title afterwards. */
+            done: string;
+            /** @enum {string} */
+            status: "running" | "done" | "failed";
+            summary?: string;
+            /** @description The judgment it read. */
+            about?: string;
+            /** @description Passages that can be opened. */
+            found?: number;
+        };
+        /** @enum {string} */
+        ReadingStatus: "queued" | "working" | "reported" | "nothing" | "refused" | "failed" | "stopped";
+        TaskPart: {
+            id: string;
+            title: string;
+            status: components["schemas"]["ReadingStatus"];
+            /** @description Checked points. */
+            found: number;
+            version: number;
+        };
+        PartPoint: {
+            text: string;
+            sources: components["schemas"]["TaskSource"][];
+        };
+        PartVersion: {
+            /** Format: uuid */
+            id: string;
+            /** @enum {string} */
+            kind: "first" | "question" | "improve";
+            asked: string;
+            status: components["schemas"]["ReadingStatus"];
+            removed: number;
+            /** Format: date-time */
+            createdAt: string;
+            points: components["schemas"]["PartPoint"][];
+        };
+        PartDetail: {
+            /** Format: uuid */
+            id: string;
+            /** Format: uuid */
+            taskId: string;
+            /** Format: uuid */
+            threadId: string;
+            /** Format: uuid */
+            projectId: string;
+            title: string;
+            covers: string;
+            /**
+             * Format: uuid
+             * @description The version in use.
+             */
+            current?: string;
+            versions: components["schemas"]["PartVersion"][];
+        };
+        NewPartVersion: {
+            /** Format: uuid */
+            id: string;
+            /** @enum {string} */
+            kind: "question" | "improve";
+            text: string;
+        };
+        WorkItem: {
+            /** Format: uuid */
+            id: string;
+            /** Format: uuid */
+            threadId: string;
+            text: string;
+            status: components["schemas"]["TaskStatus"];
+            /** Format: date-time */
+            createdAt: string;
+            seconds: number;
+            steps: number;
+            parts: number;
+            partsOver: number;
+        };
+        WorkList: {
+            work: components["schemas"]["WorkItem"][];
+        };
+        PlanStep: {
+            text: string;
+            /** @enum {string} */
+            state: "todo" | "doing" | "done";
+        };
+        TaskQuestion: {
+            id: string;
+            text: string;
+            choices: string[];
+        };
+        /** @description The same shape as a source in the research service. */
+        TaskSource: {
+            later?: components["schemas"]["LaterMark"];
+            /** @enum {string} */
+            kind: "law" | "file";
+            passageId: string;
+            title: string;
+            citations: string[];
+            decided: string;
+            paragraph: number;
+            page: number;
+        };
+        /** @enum {string} */
+        LaterKind: "overruled" | "superseded" | "partly_overruled" | "per_incuriam" | "disapproved" | "referred" | "doubted";
+        LaterMark: {
+            checked: boolean;
+            kind?: components["schemas"]["LaterKind"];
+            confirmed?: boolean;
+        };
+        StepDetail: {
+            id: string;
+            /** @description What our own code told the agent. */
+            text: string;
+            sources: components["schemas"]["TaskSource"][];
         };
         Part: {
             /** Format: uuid */
@@ -253,6 +644,8 @@ export interface components {
     };
     responses: never;
     parameters: {
+        PartId: string;
+        TaskId: string;
         ProjectId: string;
         RunId: string;
         ItemId: string;
@@ -278,7 +671,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["RunList"];
+                    "application/json": components["schemas"]["WaitingList"];
                 };
             };
         };
@@ -480,6 +873,235 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content?: never;
+            };
+        };
+    };
+    startTask: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                projectId: components["parameters"]["ProjectId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["NewTask"];
+            };
+        };
+        responses: {
+            /** @description started */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StartedTask"];
+                };
+            };
+        };
+    };
+    listWork: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                projectId: components["parameters"]["ProjectId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description ok */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WorkList"];
+                };
+            };
+        };
+    };
+    getPart: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                partId: components["parameters"]["PartId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description ok */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PartDetail"];
+                };
+            };
+        };
+    };
+    askPart: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                partId: components["parameters"]["PartId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["NewPartVersion"];
+            };
+        };
+        responses: {
+            /** @description started */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    listTasks: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                projectId: components["parameters"]["ProjectId"];
+                threadId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description ok */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TaskList"];
+                };
+            };
+        };
+    };
+    streamTask: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                taskId: components["parameters"]["TaskId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description ok */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "text/event-stream": string;
+                };
+            };
+        };
+    };
+    stopTask: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                taskId: components["parameters"]["TaskId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description accepted */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    addMessage: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                taskId: components["parameters"]["TaskId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["NewMessage"];
+            };
+        };
+        responses: {
+            /** @description accepted */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    replyToTask: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                taskId: components["parameters"]["TaskId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["NewReply"];
+            };
+        };
+        responses: {
+            /** @description accepted */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    getStep: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                stepId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description ok */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StepDetail"];
+                };
             };
         };
     };

@@ -44,7 +44,8 @@ function WaitingForYou({ projects }: { projects: Project[] }) {
   if (plans.error) return <Problem error={plans.error} retry={() => void plans.refetch()} />;
   return (
     <section className="mb-8"><Eyebrow className="mb-2">Waiting for you</Eyebrow>
-      {plans.data?.length ? <ul className="m-0 list-none border-b border-line p-0">{plans.data.map((r) => <li key={r.id}><Link to="/projects/$projectId/dates" params={{ projectId: r.projectId }} className={line}><span className="flex items-center gap-2.5"><Dot>Waiting for you</Dot>Agree the plan: {r.title.toLowerCase()} from {r.files} {r.files === 1 ? "document" : "documents"}</span><span className="text-[13px] text-soft">{projects.find((p) => p.id === r.projectId)?.name}</span></Link></li>)}</ul>
+      {plans.data?.runs.length || plans.data?.tasks.length ? <ul className="m-0 list-none border-b border-line p-0">{plans.data.runs.map((r) => <li key={r.id}><Link to="/projects/$projectId/dates" params={{ projectId: r.projectId }} className={line}><span className="flex items-center gap-2.5"><Dot>Waiting for you</Dot>Agree the plan: {r.title.toLowerCase()} from {r.files} {r.files === 1 ? "document" : "documents"}</span><span className="text-[13px] text-soft">{projects.find((p) => p.id === r.projectId)?.name}</span></Link></li>)}
+        {plans.data.tasks.map((t) => <li key={t.id}><Link to="/projects/$projectId/threads/$threadId" params={{ projectId: t.projectId, threadId: t.threadId }} className={line}><span className="flex min-w-0 items-center gap-2.5"><Dot>Waiting for you</Dot><span className="truncate">{t.question}</span></span><span className="shrink-0 text-[13px] text-soft">{projects.find((p) => p.id === t.projectId)?.name}</span></Link></li>)}</ul>
         : <p className="m-0 text-soft">{plans.isPending ? "Checking…" : "Nothing needs your attention."}</p>}
     </section>
   );
@@ -127,7 +128,7 @@ export function NewThread() {
       {projects.data && !chosen && <p className="text-soft">You have no matter to ask in yet. <Link to="/" className="text-ink">Open Workspaces</Link> to create one.</p>}
       {chosen && <>
         <label className="mb-3 flex items-center gap-2 text-[13px] text-soft">Matter <select value={chosen.id} onChange={(e) => void go({ to: "/new", search: { matter: e.target.value }, replace: true })} className="min-w-0 flex-1 truncate rounded border border-line bg-page px-2 py-1.5 text-ink">{choices.map((p) => <option key={p.id} value={p.id}>{p.clientName} / {p.name}</option>)}</select></label>
-        <AskBox key={chosen.id} project={chosen} label={`Ask about ${chosen.name}`} busy={ask.isPending} error={ask.error} onAsk={(text, lookIn) => ask.mutateAsync({ text, lookIn })} />
+        <AskBox key={chosen.id} project={chosen} label={`Ask about ${chosen.name}`} busy={ask.isPending} error={ask.error} onAsk={(text, lookIn, work) => ask.mutateAsync({ text, lookIn, work })} />
       </>}
     </div></Page>
   );

@@ -18,6 +18,8 @@ import (
 	"google.golang.org/grpc/status"
 
 	corepb "legalai.local/legalai/contracts/gen/go/corev1"
+	cpb "legalai.local/legalai/contracts/gen/go/corpusv1"
+	rpb "legalai.local/legalai/contracts/gen/go/researchv1"
 	"legalai.local/legalai/libs/go/authz"
 	"legalai.local/legalai/libs/go/tenantdb"
 	"legalai.local/legalai/recipes"
@@ -27,6 +29,9 @@ import (
 type Starter interface {
 	Start(ctx context.Context, run uuid.UUID) error
 	Decide(ctx context.Context, run uuid.UUID, choice string) error
+	StartTask(ctx context.Context, task uuid.UUID, parallel int) error
+	Tell(ctx context.Context, task uuid.UUID, what string) error
+	AskPart(ctx context.Context, version uuid.UUID) error
 }
 
 var (
@@ -34,18 +39,27 @@ var (
 	errGone    = pgx.ErrNoRows
 )
 
-type server struct {
-	db      *tenantdb.DB
-	core    corepb.ProjectServiceClient
-	jobs    Starter
-	recipes map[string]recipes.Recipe
+type server struct{ Needs }
+
+// Needs is what the service reaches.
+type Needs struct {
+	DB      *tenantdb.DB
+	Core    corepb.ProjectServiceClient
+	Threads rpb.ThreadServiceClient
+	Law     cpb.CorpusServiceClient
+	Jobs    Starter
+	Recipes map[string]recipes.Recipe
+	Agents  map[string]recipes.Agent
+	Key     ed25519.PublicKey
 }
 
-func New(db *tenantdb.DB, core corepb.ProjectServiceClient, jobs Starter, r map[string]recipes.Recipe, key ed25519.PublicKey) http.Handler {
+func New(n Needs) http.Handler {
 	router := chi.NewRouter()
-	router.Use(http.NewCrossOriginProtection().Handler, authz.Require(key))
+	router.Use(http.NewCrossOriginProtection().Handler, authz.Require(n.Key))
 	bad := func(w http.ResponseWriter, _ *http.Request, _ error) { problem(w, 400, "the request is not valid") }
-	return HandlerWithOptions(NewStrictHandlerWithOptions(&server{db, core, jobs, r}, nil, StrictHTTPServerOptions{RequestErrorHandlerFunc: bad, ResponseErrorHandlerFunc: fail}),
+	s := &server{n}
+	router.Get("/v1/tasks/{taskId}/events", s.stream)
+	return HandlerWithOptions(NewStrictHandlerWithOptions(s, nil, StrictHTTPServerOptions{RequestErrorHandlerFunc: bad, ResponseErrorHandlerFunc: fail}),
 		ChiServerOptions{BaseRouter: router, ErrorHandlerFunc: bad})
 }
 
@@ -70,23 +84,23 @@ func fail(w http.ResponseWriter, r *http.Request, err error) {
 }
 
 func (s *server) StartRun(ctx context.Context, r StartRunRequestObject) (StartRunResponseObject, error) {
-	recipe, ok := s.recipes[string(r.Body.Recipe)]
+	recipe, ok := s.Recipes[string(r.Body.Recipe)]
 	if !ok || r.Body.Id == uuid.Nil {
 		return nil, errInvalid
 	}
 	who := authz.From(ctx)
 	// Each step is safe to repeat, so a person who tries again completes the start.
-	if _, err := s.core.StartWork(authz.Pass(ctx, who), &corepb.StartWorkRequest{WorkId: r.Body.Id.String(), ProjectId: r.ProjectId.String()}); err != nil {
+	if _, err := s.Core.StartWork(authz.Pass(ctx, who), &corepb.StartWorkRequest{WorkId: r.Body.Id.String(), ProjectId: r.ProjectId.String()}); err != nil {
 		return nil, err
 	}
-	if err := s.db.Write(ctx, who, func(tx pgx.Tx) error {
+	if err := s.DB.Write(ctx, who, func(tx pgx.Tx) error {
 		_, err := tx.Exec(ctx, `INSERT INTO agents.runs (id,firm_id,project_id,started_by,recipe,recipe_version,ask_first) VALUES ($1,$2,$3,$4,$5,$6,$7) ON CONFLICT (id) DO NOTHING`,
 			r.Body.Id, who.FirmID(), r.ProjectId, who.UserID(), recipe.Name, recipe.Version, r.Body.PlanFirst != nil && *r.Body.PlanFirst)
 		return err
 	}); err != nil {
 		return nil, err
 	}
-	return StartRun202Response{}, s.jobs.Start(ctx, r.Body.Id)
+	return StartRun202Response{}, s.Jobs.Start(ctx, r.Body.Id)
 }
 
 // A start that never reached Temporal must not look busy for ever.
@@ -101,7 +115,7 @@ func (s *server) runs(ctx context.Context, tx pgx.Tx, where string, args ...any)
 	}
 	return pgx.CollectRows(rows, func(row pgx.CollectableRow) (r Run, err error) {
 		err = row.Scan(&r.Id, &r.ProjectId, &r.Title, &r.Status, &r.Problem, &r.Files, &r.Pages, &r.FilesDone, &r.ModelCalls, &r.CreatedAt)
-		r.Title = s.recipes[r.Title].Title
+		r.Title = s.Recipes[r.Title].Title
 		return r, err
 	})
 }
@@ -112,17 +126,20 @@ func visible(ctx context.Context, tx pgx.Tx, project uuid.UUID) error {
 }
 
 func (s *server) ListWaiting(ctx context.Context, _ ListWaitingRequestObject) (ListWaitingResponseObject, error) {
-	var out []Run
-	err := s.db.Write(ctx, authz.From(ctx), func(tx pgx.Tx) (err error) {
-		out, err = s.runs(ctx, tx, `WHERE r.status='waiting' AND core.can_edit(r.project_id) ORDER BY r.created_at LIMIT 50`)
+	out := WaitingList{}
+	err := s.DB.Write(ctx, authz.From(ctx), func(tx pgx.Tx) (err error) {
+		if out.Runs, err = s.runs(ctx, tx, `WHERE r.status='waiting' AND core.can_edit(r.project_id) ORDER BY r.created_at LIMIT 50`); err != nil {
+			return err
+		}
+		out.Tasks, err = waitingTasks(ctx, tx)
 		return err
 	})
-	return ListWaiting200JSONResponse{Runs: out}, err
+	return ListWaiting200JSONResponse(out), err
 }
 
 func (s *server) ListRuns(ctx context.Context, r ListRunsRequestObject) (ListRunsResponseObject, error) {
 	var out []Run
-	err := s.db.Write(ctx, authz.From(ctx), func(tx pgx.Tx) (err error) {
+	err := s.DB.Write(ctx, authz.From(ctx), func(tx pgx.Tx) (err error) {
 		if err = visible(ctx, tx, r.ProjectId); err == nil {
 			out, err = s.runs(ctx, tx, `WHERE r.project_id=$1 ORDER BY r.created_at DESC LIMIT 20`, r.ProjectId)
 		}
@@ -133,7 +150,7 @@ func (s *server) ListRuns(ctx context.Context, r ListRunsRequestObject) (ListRun
 
 func (s *server) GetRun(ctx context.Context, r GetRunRequestObject) (GetRunResponseObject, error) {
 	var out RunDetail
-	err := s.db.Write(ctx, authz.From(ctx), func(tx pgx.Tx) error {
+	err := s.DB.Write(ctx, authz.From(ctx), func(tx pgx.Tx) error {
 		found, err := s.runs(ctx, tx, `WHERE r.id=$1`, r.RunId)
 		if err != nil {
 			return err
@@ -156,23 +173,23 @@ func (s *server) GetRun(ctx context.Context, r GetRunRequestObject) (GetRunRespo
 
 func (s *server) ApproveRun(ctx context.Context, r ApproveRunRequestObject) (ApproveRunResponseObject, error) {
 	who := authz.From(ctx)
-	if err := s.db.Write(ctx, who, func(tx pgx.Tx) error {
+	if err := s.DB.Write(ctx, who, func(tx pgx.Tx) error {
 		var one int
 		return tx.QueryRow(ctx, `UPDATE agents.runs SET approved_by=$2 WHERE id=$1 AND status='waiting' RETURNING 1`, r.RunId, who.UserID()).Scan(&one)
 	}); err != nil {
 		return nil, err
 	}
-	return ApproveRun202Response{}, s.jobs.Decide(ctx, r.RunId, "go")
+	return ApproveRun202Response{}, s.Jobs.Decide(ctx, r.RunId, "go")
 }
 
 func (s *server) StopRun(ctx context.Context, r StopRunRequestObject) (StopRunResponseObject, error) {
-	if err := s.db.Write(ctx, authz.From(ctx), func(tx pgx.Tx) error {
+	if err := s.DB.Write(ctx, authz.From(ctx), func(tx pgx.Tx) error {
 		var one int
 		return tx.QueryRow(ctx, `SELECT 1 FROM agents.runs WHERE id=$1 AND status IN ('planning','waiting','working') AND core.can_edit(project_id)`, r.RunId).Scan(&one)
 	}); err != nil {
 		return nil, err
 	}
-	return StopRun202Response{}, s.jobs.Decide(ctx, r.RunId, "stop")
+	return StopRun202Response{}, s.Jobs.Decide(ctx, r.RunId, "stop")
 }
 
 const dateColumns = `d.id, d.day, d.no_year, d.written, d.sentence, d.kind, d.review, d.document_name, d.passage_id, d.page`
@@ -183,7 +200,7 @@ func dateInto(d *FoundDate, day *time.Time) []any {
 
 func (s *server) ListDates(ctx context.Context, r ListDatesRequestObject) (ListDatesResponseObject, error) {
 	var out []FoundDate
-	err := s.db.Write(ctx, authz.From(ctx), func(tx pgx.Tx) error {
+	err := s.DB.Write(ctx, authz.From(ctx), func(tx pgx.Tx) error {
 		if err := visible(ctx, tx, r.ProjectId); err != nil {
 			return err
 		}
@@ -204,7 +221,7 @@ func (s *server) ListDates(ctx context.Context, r ListDatesRequestObject) (ListD
 
 func (s *server) ListFindings(ctx context.Context, r ListFindingsRequestObject) (ListFindingsResponseObject, error) {
 	var out []Finding
-	err := s.db.Write(ctx, authz.From(ctx), func(tx pgx.Tx) error {
+	err := s.DB.Write(ctx, authz.From(ctx), func(tx pgx.Tx) error {
 		if err := visible(ctx, tx, r.ProjectId); err != nil {
 			return err
 		}
@@ -229,7 +246,7 @@ func (s *server) review(ctx context.Context, table string, id uuid.UUID, d Revie
 		return errInvalid
 	}
 	who := authz.From(ctx)
-	return s.db.Write(ctx, who, func(tx pgx.Tx) error {
+	return s.DB.Write(ctx, who, func(tx pgx.Tx) error {
 		var one int
 		return tx.QueryRow(ctx, `UPDATE agents.`+table+` SET review=$2, reviewed_by=$3, reviewed_at=now() WHERE id=$1 RETURNING 1`, id, d, who.UserID()).Scan(&one)
 	})

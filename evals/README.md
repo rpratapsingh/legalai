@@ -6,6 +6,7 @@ Lawyers own these files. Engineers may propose items; a lawyer approves them.
 - `guard.yaml`: requests that must be allowed or refused.
 - `treatment.yaml`: judgments known to be overruled, and some that are still relied on. `corpus score-treatment` compares them with what the citator found.
 - `codes.yaml`: well-known pairs between the old and new criminal codes. `corpus score-codes` compares them with the mapping.
+- `agent.yaml`: invented files and requests for the agent. `make evals-agent` checks that it looks in the right place, cites the right file, and shows nothing when there is no answer.
 - `baseline.*.json`: the last accepted scores. `make evals` compares against them.
 
 Public law and invented facts only. Never a client's words, names or documents.

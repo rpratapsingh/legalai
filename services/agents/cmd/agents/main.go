@@ -13,6 +13,7 @@ import (
 	"net/http"
 	"os"
 	"os/signal"
+	"strconv"
 	"syscall"
 	"time"
 
@@ -20,13 +21,17 @@ import (
 	_ "github.com/jackc/pgx/v5/stdlib"
 	"github.com/pressly/goose/v3"
 	enums "go.temporal.io/api/enums/v1"
+	"go.temporal.io/api/serviceerror"
+	"go.temporal.io/sdk/activity"
 	"go.temporal.io/sdk/client"
 	"go.temporal.io/sdk/worker"
 	"go.temporal.io/sdk/workflow"
 	"google.golang.org/grpc"
 
 	corepb "legalai.local/legalai/contracts/gen/go/corev1"
+	cpb "legalai.local/legalai/contracts/gen/go/corpusv1"
 	mpb "legalai.local/legalai/contracts/gen/go/modelgwv1"
+	rpb "legalai.local/legalai/contracts/gen/go/researchv1"
 	spb "legalai.local/legalai/contracts/gen/go/searchv1"
 	"legalai.local/legalai/libs/go/health"
 	"legalai.local/legalai/libs/go/rpc"
@@ -34,7 +39,9 @@ import (
 	"legalai.local/legalai/libs/go/tenantdb"
 	"legalai.local/legalai/recipes"
 	"legalai.local/legalai/services/agents/internal/api"
+	"legalai.local/legalai/services/agents/internal/job"
 	"legalai.local/legalai/services/agents/internal/runs"
+	"legalai.local/legalai/services/agents/internal/tasks"
 	"legalai.local/legalai/services/agents/migrations"
 )
 
@@ -87,6 +94,30 @@ func (s starter) Decide(ctx context.Context, run uuid.UUID, choice string) error
 	return s.SignalWorkflow(ctx, "run-"+run.String(), "", runs.Decide, choice)
 }
 
+func (s starter) StartTask(ctx context.Context, task uuid.UUID, parallel int) error {
+	_, err := s.ExecuteWorkflow(ctx, client.StartWorkflowOptions{ID: "task-" + task.String(), TaskQueue: runs.Queue,
+		WorkflowIDReusePolicy: enums.WORKFLOW_ID_REUSE_POLICY_REJECT_DUPLICATE, WorkflowExecutionTimeout: tasks.Longest}, tasks.WorkflowName, task.String(), parallel)
+	var already *serviceerror.WorkflowExecutionAlreadyStarted
+	if errors.As(err, &already) {
+		return nil // the same request again
+	}
+	return err
+}
+
+func (s starter) AskPart(ctx context.Context, version uuid.UUID) error {
+	_, err := s.ExecuteWorkflow(ctx, client.StartWorkflowOptions{ID: "part-talk-" + version.String(), TaskQueue: runs.Queue,
+		WorkflowIDReusePolicy: enums.WORKFLOW_ID_REUSE_POLICY_REJECT_DUPLICATE, WorkflowExecutionTimeout: 24 * time.Hour}, tasks.TalkName, version.String())
+	var already *serviceerror.WorkflowExecutionAlreadyStarted
+	if errors.As(err, &already) {
+		return nil
+	}
+	return err
+}
+
+func (s starter) Tell(ctx context.Context, task uuid.UUID, what string) error {
+	return s.SignalWorkflow(ctx, "task-"+task.String(), "", tasks.Signal, what)
+}
+
 func serve(ctx context.Context, web, work bool) error {
 	key, err := base64.StdEncoding.DecodeString(os.Getenv("SCOPE_PUBLIC_KEY"))
 	if err != nil || len(key) != ed25519.PublicKeySize {
@@ -96,13 +127,20 @@ func serve(ctx context.Context, web, work bool) error {
 	if err != nil {
 		return err
 	}
+	agents, err := recipes.LoadAgents()
+	if err != nil {
+		return err
+	}
+	if err := tasks.Check(agents); err != nil {
+		return err
+	}
 	db, err := tenantdb.Open(ctx, os.Getenv("AGENTS_DB_WRITE_URL"), os.Getenv("AGENTS_DB_READ_URL"))
 	if err != nil {
 		return err
 	}
 	defer db.Close()
 	links := map[string]*grpc.ClientConn{}
-	for _, name := range []string{"CORE_GRPC_ADDR", "SEARCH_ADDR", "MODELGW_ADDR"} {
+	for _, name := range []string{"CORE_GRPC_ADDR", "SEARCH_ADDR", "MODELGW_ADDR", "CORPUS_ADDR", "RESEARCH_GRPC_ADDR"} {
 		c, err := rpc.Dial(os.Getenv(name), grpc.WithDefaultCallOptions(grpc.MaxCallRecvMsgSize(16<<20)))
 		if err != nil {
 			return err
@@ -110,7 +148,7 @@ func serve(ctx context.Context, web, work bool) error {
 		defer c.Close()
 		links[name] = c
 	}
-	core := corepb.NewProjectServiceClient(links["CORE_GRPC_ADDR"])
+	core, law, threads := corepb.NewProjectServiceClient(links["CORE_GRPC_ADDR"]), cpb.NewCorpusServiceClient(links["CORPUS_ADDR"]), rpb.NewThreadServiceClient(links["RESEARCH_GRPC_ADDR"])
 	t, err := temporalx.Connect(ctx, os.Getenv("TEMPORAL_ADDR"))
 	if err != nil {
 		return err
@@ -122,6 +160,12 @@ func serve(ctx context.Context, web, work bool) error {
 		w.RegisterWorkflowWithOptions(runs.RunPart, workflow.RegisterOptions{Name: runs.PartName})
 		w.RegisterActivity(&runs.Activities{DB: db, Work: corepb.NewWorkServiceClient(links["CORE_GRPC_ADDR"]), Projects: core, Files: spb.NewSearchServiceClient(links["SEARCH_ADDR"]),
 			Models: mpb.NewModelGatewayServiceClient(links["MODELGW_ADDR"]), Recipes: known, Public: key})
+		sources, _ := strconv.Atoi(os.Getenv("TASK_SOURCES"))
+		w.RegisterWorkflowWithOptions(tasks.RunTask, workflow.RegisterOptions{Name: tasks.WorkflowName})
+		w.RegisterWorkflowWithOptions(tasks.RunPartTalk, workflow.RegisterOptions{Name: tasks.TalkName})
+		// Named apart from the recipe steps, because both have a Finish and a Plan.
+		w.RegisterActivityWithOptions(&tasks.Activities{Base: job.Base{DB: db, Work: corepb.NewWorkServiceClient(links["CORE_GRPC_ADDR"]), Public: key}, Projects: core, Files: spb.NewSearchServiceClient(links["SEARCH_ADDR"]),
+			Law: law, Threads: threads, Models: mpb.NewModelGatewayServiceClient(links["MODELGW_ADDR"]), Recipes: agents, Sources: sources}, activity.RegisterOptions{Name: tasks.Prefix})
 		if err := w.Start(); err != nil {
 			return err
 		}
@@ -129,7 +173,7 @@ func serve(ctx context.Context, web, work bool) error {
 	}
 	errs := make(chan error, 1)
 	if web {
-		s := &http.Server{Addr: os.Getenv("AGENTS_ADDR"), Handler: api.New(db, core, starter{t}, known, key), ReadHeaderTimeout: 5 * time.Second, ReadTimeout: 15 * time.Second, WriteTimeout: 30 * time.Second, IdleTimeout: 2 * time.Minute}
+		s := &http.Server{Addr: os.Getenv("AGENTS_ADDR"), Handler: api.New(api.Needs{DB: db, Core: core, Threads: threads, Law: law, Jobs: starter{t}, Recipes: known, Agents: agents, Key: key}), ReadHeaderTimeout: 5 * time.Second, ReadTimeout: 15 * time.Second, WriteTimeout: 30 * time.Second, IdleTimeout: 2 * time.Minute}
 		go func() { errs <- s.ListenAndServe() }()
 		defer func() {
 			bye, cancel := context.WithTimeout(context.Background(), 20*time.Second)

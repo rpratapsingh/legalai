@@ -1,47 +1,13 @@
 """Builds a chronology through the real gateway, and kills services on the way."""
-import os
-import pathlib
-import ssl
-import subprocess
 import sys
 import time
-import urllib.request
 import uuid
 
+from checks import check, crash, failures, wait
 from person import Person
 from samples import LETTER, SCAN, add, scan_of_many_pages, scanned_pdf, word
 
-failures = []
 PAGES = 14
-
-
-def check(name, ok, detail=""):
-    if not ok:
-        failures.append(name)
-    print(("ok    " if ok else "FAIL  ") + name + ("" if ok else f": {detail}"), flush=True)
-
-
-def wait(what, look, seconds=240):
-    end = time.time() + seconds
-    while time.time() < end:
-        if (found := look()) is not None:
-            return found
-        time.sleep(0.3)
-    sys.exit(f"gave up waiting for {what}")
-
-
-def crash(name):
-    """Kills a service without warning, on this computer or in the cluster."""
-    if "KUBERNETES_SERVICE_HOST" not in os.environ:
-        subprocess.run([sys.executable, "dev.py", "crash", name], check=True)
-        return
-    account = pathlib.Path("/var/run/secrets/kubernetes.io/serviceaccount")
-    trust = ssl.create_default_context(cafile=str(account / "ca.crt"))
-    for app in {"agents": ("agents", "agents-worker")}.get(name, (name,)):
-        url = f"https://kubernetes.default.svc/api/v1/namespaces/legalai/pods?labelSelector=app%3D{app}&gracePeriodSeconds=0"
-        request = urllib.request.Request(url, method="DELETE", headers={"Authorization": "Bearer " + (account / "token").read_text()})
-        urllib.request.urlopen(request, timeout=15, context=trust).close()
-
 
 asha, bilal = Person().sign_in("asha"), Person().sign_in("bilal")
 _, client = asha.call("POST", "/api/core/v1/clients", {"name": "Chronology Test Client"})

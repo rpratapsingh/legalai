@@ -217,13 +217,16 @@ func TestBulkWorkLeavesRoomForPeople(t *testing.T) {
 
 func TestSettingsAreCheckedAtStart(t *testing.T) {
 	for name, y := range map[string]string{
-		"unconfirmed": "defaults: {provider: bedrock}\nroutes: {a: {model: UNCONFIRMED}}",
-		"cannot see":  "defaults: {provider: ollama}\nroutes: {a: {model: x, needs: [vision]}}",
-		"unknown":     "defaults: {provider: nobody}\nroutes: {a: {model: x}}",
-		"typo":        "defaults: {provider: fake}\nroutes: {a: {modle: x}}",
-		"lost tools":  "defaults: {provider: fake}\nroutes: {a: {model: x, needs: [tools], fallback: b}, b: {model: y}}",
-		"self":        "defaults: {provider: fake}\nroutes: {a: {model: x, fallback: a}}",
-		"empty":       "profile: x",
+		"unconfirmed":  "defaults: {provider: bedrock}\nroutes: {a: {model: UNCONFIRMED}}",
+		"leaves India": "defaults: {provider: bedrock}\nroutes: {a: {model: global.anthropic.claude-opus-5}}",
+		"no route":     "defaults: {provider: bedrock}\nroutes: {a: {model: anthropic.claude-opus-5}}",
+		"bad effort":   "defaults: {provider: fake}\nroutes: {a: {model: x, effort: most}}",
+		"cannot see":   "defaults: {provider: ollama}\nroutes: {a: {model: x, needs: [vision]}}",
+		"unknown":      "defaults: {provider: nobody}\nroutes: {a: {model: x}}",
+		"typo":         "defaults: {provider: fake}\nroutes: {a: {modle: x}}",
+		"lost tools":   "defaults: {provider: fake}\nroutes: {a: {model: x, needs: [tools], fallback: b}, b: {model: y}}",
+		"self":         "defaults: {provider: fake}\nroutes: {a: {model: x, fallback: a}}",
+		"empty":        "profile: x",
 	} {
 		if _, err := routes.Parse([]byte(y)); err == nil {
 			t.Errorf("%s: accepted", name)

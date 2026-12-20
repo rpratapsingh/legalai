@@ -3,10 +3,13 @@ package verifier
 import (
 	"regexp"
 	"strings"
+
+	"legalai.local/legalai/libs/go/citation"
 )
 
 var (
 	labelAside = regexp.MustCompile(`\s*[(\[]\s*S\d{1,2}(?:\s*(?:,|and)\s*S\d{1,2})*\s*[)\]]`)
+	labelFirst = regexp.MustCompile(`(?m)^\s*S\d{1,2}\s*[:–—-]\s+`) // "S1: 14 March 2024"
 	label      = regexp.MustCompile(`\b(?:[Ss]ource\s+)?S\d{1,2}\b`)
 )
 
@@ -23,12 +26,13 @@ func WithoutLabels(text string, given map[string]string) string {
 		}
 		return true
 	}
-	text = labelAside.ReplaceAllStringFunc(text, func(s string) string {
+	drop := func(s string) string {
 		if ours(s) {
 			return ""
 		}
 		return s
-	})
+	}
+	text = labelAside.ReplaceAllStringFunc(labelFirst.ReplaceAllStringFunc(text, drop), drop)
 	var out strings.Builder
 	last := 0
 	for _, at := range label.FindAllStringIndex(text, -1) {
@@ -48,4 +52,28 @@ func WithoutLabels(text string, given map[string]string) string {
 	}
 	out.WriteString(text[last:])
 	return strings.TrimSpace(out.String())
+}
+
+var (
+	sentence = regexp.MustCompile(`[^.!?\n]+(?:[.!?]+(?:\s|$)|\n|$)`)
+	// A full stop after these does not end a sentence. Splitting "A v. B" would hide the name.
+	short = regexp.MustCompile(`(?i)\b(v|vs|no|nos|mr|mrs|ms|dr|st|ltd|pvt|co|ors|anr|[a-z])\.`)
+)
+
+// Note makes a model's working words fit to show. They are not checked against a
+// source, so every sentence that names a case or a citation is left out.
+func Note(text string, given map[string]string, longest int) string {
+	var b strings.Builder
+	for _, s := range sentence.FindAllString(short.ReplaceAllString(WithoutLabels(text, given), "$1\x00"), -1) {
+		s = strings.ReplaceAll(s, "\x00", ".")
+		if caseName.MatchString(s) || len(citation.Find(s)) > 0 {
+			continue
+		}
+		b.WriteString(s)
+	}
+	out := []rune(strings.Join(strings.Fields(b.String()), " "))
+	if len(out) > longest {
+		out = append(out[:longest-1], '…')
+	}
+	return string(out)
 }

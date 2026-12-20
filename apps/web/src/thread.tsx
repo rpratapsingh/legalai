@@ -1,44 +1,51 @@
-import { core, type Judgment, type LaterTreatment, type LookIn, type PassageView, type Project, type Question, read, research, type Source, type Thread } from "@legalai/api-client";
+import { agents, core, type Judgment, type LaterTreatment, type LookIn, type PassageView, type Project, type Question, read, research, type Source, type Thread } from "@legalai/api-client";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
-import { type FormEvent, type KeyboardEvent, useEffect, useRef, useState } from "react";
-import { useThreads } from "./data";
+import { type FormEvent, type KeyboardEvent, type ReactNode, useEffect, useRef, useState } from "react";
+import { canEdit, useTasks, useThreads } from "./data";
 import { caseTitle, citation, day, laterLabel, laterMark, place } from "./format";
 import { AttachFiles } from "./documents";
+import { PartPanel, partsDone } from "./parts";
+import { TaskBlock, useTell } from "./task";
+import { view } from "./useTask";
 import { Button, Label, Mark, Panel, Problem, Send, TriangleAlert, Waiting } from "./ui";
 import { useAnswer } from "./useAnswer";
 
-type Asked = { text: string; confirmed?: boolean; lookIn?: LookIn };
+type Asked = { text: string; confirmed?: boolean; lookIn?: LookIn; work?: boolean };
 
 const places: Record<LookIn, string> = { both: "Case files and law", files: "Case files only", law: "Law only" };
 
-/** Asks in a thread, or starts one. A retry after a failure reuses the same id,
- *  so the question can never be asked twice. */
+/** Asks in a thread, or starts one. "work" hands it to the agent, which chooses
+ *  its own steps; otherwise it is a quick answer. A retry after a failure
+ *  reuses the same id, so nothing can be asked twice. */
 export function useAsk(projectId: string, threadId: string | undefined, done: (threadId: string) => void) {
   const queries = useQueryClient();
   const attempt = useRef<{ key: string; id: string }>(undefined);
   return useMutation({
-    mutationFn: ({ text, confirmed = false, lookIn = "both" }: Asked) => {
-      const key = JSON.stringify([projectId, threadId, text, confirmed, lookIn]);
+    mutationFn: async ({ text, confirmed = false, lookIn = "both", work = false }: Asked): Promise<{ threadId: string }> => {
+      const key = JSON.stringify([projectId, threadId, text, confirmed, lookIn, work]);
       if (attempt.current?.key !== key) attempt.current = { key, id: crypto.randomUUID() };
+      if (work) return read(agents.POST("/v1/projects/{projectId}/tasks", { params: { path: { projectId } }, body: { id: attempt.current.id, threadId, text, confirmed } }));
       return read(research.POST("/v1/projects/{projectId}/questions", { params: { path: { projectId } }, body: { id: attempt.current.id, threadId, text, confirmed, lookIn } }));
     },
     onSuccess: async (r) => {
       attempt.current = undefined;
-      await Promise.all([queries.invalidateQueries({ queryKey: ["thread", r.threadId] }), queries.invalidateQueries({ queryKey: ["threads", projectId] })]);
+      await Promise.all([queries.invalidateQueries({ queryKey: ["thread", r.threadId] }), queries.invalidateQueries({ queryKey: ["tasks", r.threadId] }), queries.invalidateQueries({ queryKey: ["threads", projectId] })]);
       done(r.threadId);
     },
   });
 }
 
-/** The reply box. With a matter it also takes files, which go to Documents. */
-export function AskBox({ label, onAsk, busy, error, project }: { label: string; onAsk: (text: string, lookIn: LookIn) => Promise<unknown>; busy: boolean; error: unknown; project?: Project }) {
+/** The reply box. With a matter it also takes files, which go to Documents.
+ *  "plain" is for words to an agent that is already at work. */
+export function AskBox({ label, onAsk, busy, error, project, plain }: { label: string; onAsk: (text: string, lookIn: LookIn, work: boolean) => Promise<unknown>; busy: boolean; error: unknown; project?: Project; plain?: boolean }) {
   const [text, setText] = useState("");
   const [lookIn, setLookIn] = useState<LookIn>("both");
+  const [work, setWork] = useState(false);
   const send = async (e?: FormEvent) => {
     e?.preventDefault();
     if (!text.trim() || busy) return;
-    try { await onAsk(text.trim(), lookIn); setText(""); } catch { /* shown below; the text is kept */ }
+    try { await onAsk(text.trim(), lookIn, work); setText(""); } catch { /* shown below; the text is kept */ }
   };
   const keys = (e: KeyboardEvent) => { if (e.key === "Enter" && !e.shiftKey && !e.nativeEvent.isComposing) { e.preventDefault(); void send(); } };
   return (
@@ -49,7 +56,8 @@ export function AskBox({ label, onAsk, busy, error, project }: { label: string; 
         <div className="mt-2 flex items-end justify-between gap-3">
           <div className="flex flex-wrap items-center gap-2">
             {project && <AttachFiles projectId={project.id} />}
-            <label className="text-[13px] text-soft">Look in <select value={lookIn} onChange={(e) => setLookIn(e.target.value as LookIn)} className="rounded border border-line bg-page px-1.5 py-1.5 text-ink">{(Object.keys(places) as LookIn[]).map((p) => <option key={p} value={p}>{places[p]}</option>)}</select></label>
+            {!plain && <label className="text-[13px] text-soft"><span className="sr-only">How to answer</span><select value={work ? "work" : "quick"} onChange={(e) => setWork(e.target.value === "work")} className="rounded border border-line bg-page px-1.5 py-1.5 text-ink"><option value="quick">Quick answer</option><option value="work">Work through it</option></select></label>}
+            {!plain && !work && <label className="text-[13px] text-soft">Look in <select value={lookIn} onChange={(e) => setLookIn(e.target.value as LookIn)} className="rounded border border-line bg-page px-1.5 py-1.5 text-ink">{(Object.keys(places) as LookIn[]).map((p) => <option key={p} value={p}>{places[p]}</option>)}</select></label>}
           </div>
           <Send disabled={busy || !text.trim()} />
         </div>
@@ -58,41 +66,59 @@ export function AskBox({ label, onAsk, busy, error, project }: { label: string; 
   );
 }
 
-export function QuestionBlock({ question, onSource, onConfirm, onEnd, onStop }: { question: Question; onSource: (s: Source) => void; onConfirm: () => void; onEnd: () => void; onStop: () => void }) {
-  const a = useAnswer(question, onEnd);
-  const n = a.paragraphs.length;
+/** Checked paragraphs, each with the sources it rests on. */
+export function Paragraphs({ all, onSource }: { all: { number: number; text: string; sources: Source[] }[]; onSource: (s: Source) => void }) {
+  return all.map((p) => (
+    <div key={p.number} className="mb-4">
+      <p className="m-0">{p.text}</p>
+      <ul className="mt-2 flex list-none flex-wrap gap-2 p-0">{p.sources.map((s) => <li key={s.passageId}><SourceButton s={s} onOpen={onSource} /></li>)}</ul>
+    </div>
+  ));
+}
+
+export function SourceButton({ s, onOpen }: { s: Source; onOpen: (s: Source) => void }) {
+  return (
+    <button type="button" onClick={() => onOpen(s)} className="cursor-pointer rounded border border-line bg-page px-2 py-1 text-left text-xs text-ink hover:bg-side">
+      {s.kind === "file" ? `${s.title}, ${place(s)}` : `${caseTitle(s.title)}, ${citation(s.citations[0] ?? "")}, ${place(s)}`}
+      {laterMark(s.later) && <span className={s.later?.checked ? "mt-1 flex items-center gap-1 font-medium text-warn" : "mt-1 block text-soft"}>{s.later?.checked && <TriangleAlert size={12} aria-hidden />}{laterMark(s.later)}</span>}
+    </button>
+  );
+}
+
+/** What was asked, on the right, and the reply beside our mark. */
+export function Turn({ asked, children }: { asked: string; children: ReactNode }) {
   return (
     <article className="mb-8">
-      <h2 className="mb-4 ml-auto w-fit max-w-[85%] whitespace-pre-wrap rounded bg-side px-4 py-3 text-sm font-normal">{question.text}</h2>
-      <div className="flex gap-3"><span className="mt-0.5"><Mark /></span><div className="min-w-0 flex-1">
-      {a.paragraphs.map((p) => (
-        <div key={p.number} className="mb-4">
-          <p className="m-0">{p.text}</p>
-          <ul className="mt-2 flex list-none flex-wrap gap-2 p-0">
-            {p.sources.map((s) => (
-              <li key={s.passageId}>
-                <button type="button" onClick={() => onSource(s)} className="cursor-pointer rounded border border-line bg-page px-2 py-1 text-left text-xs text-ink hover:bg-side">
-                  {s.kind === "file" ? `${s.title}, ${place(s)}` : `${caseTitle(s.title)}, ${citation(s.citations[0] ?? "")}, ${place(s)}`}
-                  {laterMark(s.later) && <span className={s.later?.checked ? "mt-1 flex items-center gap-1 font-medium text-warn" : "mt-1 block text-soft"}>{s.later?.checked && <TriangleAlert size={12} aria-hidden />}{laterMark(s.later)}</span>}
-                </button>
-              </li>
-            ))}
-          </ul>
-        </div>
-      ))}
+      <h2 className="mb-4 ml-auto w-fit max-w-[85%] whitespace-pre-wrap rounded bg-side px-4 py-3 text-sm font-normal">{asked}</h2>
+      <div className="flex gap-3"><span className="mt-0.5"><Mark /></span><div className="min-w-0 flex-1">{children}</div></div>
+    </article>
+  );
+}
+
+/** How an answer ended, in the same words for a quick answer and for an agent. */
+export function Outcome({ status, removed, onConfirm }: { status: string; removed: number; onConfirm: () => void }) {
+  return <>
+    {status === "nothing_found" && <p>No answer that we could support with a source. Try naming the Act, the section or the key facts.</p>}
+    {status === "refused" && <p>This isn't something legalAI does. It helps with legal research, case files, drafting and contracts.</p>}
+    {status === "needs_confirmation" && <div className="flex flex-wrap items-center gap-3"><span>Is this question for your matter?</span><Button onClick={onConfirm}>Yes, it's for my matter</Button></div>}
+    {status === "stopped" && <p>Stopped. Anything shown above was already checked.</p>}
+    {status === "failed" && <p>The answer couldn't be finished. Anything shown above was already checked. Ask again to retry.</p>}
+    {removed > 0 && <p className="mt-1">{removed} {removed === 1 ? "point" : "points"} removed: no supporting source found.</p>}
+  </>;
+}
+
+export function QuestionBlock({ question, onSource, onConfirm, onEnd, onStop }: { question: Question; onSource: (s: Source) => void; onConfirm: () => void; onEnd: () => void; onStop: () => void }) {
+  const a = useAnswer(question, onEnd);
+  return (
+    <Turn asked={question.text}>
+      <Paragraphs all={a.paragraphs} onSource={onSource} />
       <div role="status" className="text-sm text-soft">
         {a.lost && <p>The connection to this answer was closed. Reload the page to check your access.</p>}
-        {!a.lost && a.status === "running" && <div className="flex items-center gap-3"><span>{n ? "Checking the next point against its source…" : "Reading judgments and checking sources…"}</span><Button quiet onClick={onStop}>Stop</Button></div>}
-        {a.status === "nothing_found" && <p>No answer that we could support with a source. Try naming the Act, the section or the key facts.</p>}
-        {a.status === "refused" && <p>This isn't something legalAI does. It helps with legal research, case files, drafting and contracts.</p>}
-        {a.status === "needs_confirmation" && <div className="flex flex-wrap items-center gap-3"><span>Is this question for your matter?</span><Button onClick={onConfirm}>Yes, it's for my matter</Button></div>}
-        {a.status === "stopped" && <p>Stopped. Anything shown above was already checked.</p>}
-        {a.status === "failed" && <p>The answer couldn't be finished. Anything shown above was already checked. Ask again to retry.</p>}
-        {a.removed > 0 && <p className="mt-1">{a.removed} {a.removed === 1 ? "point" : "points"} removed: no supporting source found.</p>}
+        {!a.lost && a.status === "running" && <div className="flex items-center gap-3"><span>{a.paragraphs.length ? "Checking the next point against its source…" : "Reading judgments and checking sources…"}</span><Button quiet onClick={onStop}>Stop</Button></div>}
+        <Outcome status={a.status} removed={a.removed} onConfirm={onConfirm} />
         {a.keywordOnly && <p className="mt-1">Only exact words were searched this time, so some cases may be missing.</p>}
       </div>
-      </div></div>
-    </article>
+    </Turn>
   );
 }
 
@@ -150,30 +176,45 @@ export function SourcePanel({ projectId, source, onClose }: { projectId: string;
 export function ThreadView({ project, threadId }: { project: Project; threadId: string }) {
   const queries = useQueryClient();
   const [source, setSource] = useState<Source>();
+  const [part, setPart] = useState<string>(); // an open part, or "all" for the list
   const thread = useQuery<Thread>({ queryKey: ["thread", threadId], queryFn: () => read(research.GET("/v1/threads/{threadId}", { params: { path: { threadId } } })) });
   const threads = useThreads(project.id);
   const ask = useAsk(project.id, threadId, () => undefined);
-  const refresh = () => void queries.invalidateQueries({ queryKey: ["thread", threadId] });
+  const tasks = useTasks(project.id, threadId);
+  const refresh = () => void Promise.all(["thread", "tasks"].map((k) => queries.invalidateQueries({ queryKey: [k, threadId] })));
   const stop = useMutation({ mutationFn: (questionId: string) => read(research.POST("/v1/questions/{questionId}/stop", { params: { path: { questionId } } })), onSuccess: refresh });
-  useEffect(() => setSource(undefined), [threadId]);
-  const title = threads.data?.find((t) => t.id === threadId)?.title ?? thread.data?.questions[0]?.text ?? "Thread";
+  useEffect(() => { setSource(undefined); setPart(undefined); }, [threadId]);
+  const title = threads.data?.find((t) => t.id === threadId)?.title ?? thread.data?.title ?? "Thread";
   const running = thread.data?.questions.some((q) => q.status === "running") ?? false;
+  const active = tasks.data?.find((x) => x.status === "working" || x.status === "waiting");
+  // The agent says when it asks something or goes on, before the list is read again.
+  const [asks, setAsks] = useState<string>();
+  const tell = useTell(active?.id ?? "");
+  const parts = tasks.data?.flatMap((x) => view(x.events).parts) ?? [];
+  const openPart = (id: string) => { setSource(undefined); setPart(id); };
+  const turns = [...(thread.data?.questions.map((q) => ({ at: q.askedAt, q, task: undefined })) ?? []), ...(tasks.data?.map((task) => ({ at: task.createdAt, q: undefined, task })) ?? [])].sort((a, b) => a.at.localeCompare(b.at));
   return (
     <div className="flex min-h-0 flex-1">
       <div className="flex min-w-0 flex-1 flex-col">
-        <header className="border-b border-line px-5 py-3 md:px-8">
+        <header className="flex items-center justify-between gap-4 border-b border-line px-5 py-3 md:px-8"><div className="min-w-0">
           <p className="m-0 truncate"><Link to="/projects/$projectId" params={{ projectId: project.id }} className="text-soft no-underline hover:underline">{project.name}</Link> <span aria-hidden="true" className="text-soft">/</span> <span className="font-semibold">{title}</span></p>
-          <p className="m-0 text-xs text-soft">{project.clientName}</p>
+          <p className="m-0 text-xs text-soft">{project.clientName}{parts.length > 0 && ` · ${partsDone(parts)}`}</p>
+          </div>{parts.length > 0 && <Button quiet className="shrink-0" onClick={() => openPart("all")}>Parts of this work · {parts.length}</Button>}
         </header>
         <div className="flex-1 overflow-y-auto px-5 py-6 md:px-8"><div className="mx-auto max-w-[760px]">
           {thread.isPending && <Waiting>Opening the thread…</Waiting>}
           {thread.error && <Problem error={thread.error} retry={() => void thread.refetch()} />}
           {stop.error && <Problem error={stop.error} />}
-          {thread.data?.questions.map((q) => <QuestionBlock key={q.id} question={q} onSource={setSource} onEnd={refresh} onStop={() => stop.mutate(q.id)} onConfirm={() => ask.mutate({ text: q.text, confirmed: true })} />)}
+          {tasks.error && <Problem error={tasks.error} retry={() => void tasks.refetch()} />}
+          {turns.map(({ q, task }) => q ? <QuestionBlock key={q.id} question={q} onSource={setSource} onEnd={refresh} onStop={() => stop.mutate(q.id)} onConfirm={() => ask.mutate({ text: q.text, confirmed: true })} />
+            : <TaskBlock key={task.id} task={task} canEdit={canEdit(project)} onSource={setSource} onEnd={refresh} onAsks={setAsks} onPart={openPart} onConfirm={() => ask.mutate({ text: task.text, confirmed: true, work: true })} />)}
         </div></div>
-        {thread.data && project.role !== "viewer" && project.status === "active" && <div className="px-5 pb-5 md:px-8"><div className="mx-auto max-w-[760px]"><AskBox project={project} label="Reply in this thread" busy={ask.isPending || running} error={ask.error} onAsk={(text, lookIn) => ask.mutateAsync({ text, lookIn })} /></div></div>}
+        {thread.data && canEdit(project) && <div className="px-5 pb-5 md:px-8"><div className="mx-auto max-w-[760px]">{active
+          ? <AskBox key="tell" plain project={project} label={asks ? "Answer the question above" : "Add something while it works"} busy={tell.isPending} error={tell.error} onAsk={(text) => tell.mutateAsync({ text, questionId: asks })} />
+          : <AskBox key="ask" project={project} label="Reply in this thread" busy={ask.isPending || running} error={ask.error} onAsk={(text, lookIn, work) => ask.mutateAsync({ text, lookIn, work })} />}</div></div>}
       </div>
-      {source && <SourcePanel projectId={project.id} source={source} onClose={() => setSource(undefined)} />}
+      {source ? <SourcePanel projectId={project.id} source={source} onClose={() => setSource(undefined)} />
+        : part && <PartPanel open={part} parts={parts} canEdit={canEdit(project)} onOpen={setPart} onSource={setSource} onClose={() => setPart(undefined)} onChanged={refresh} />}
     </div>
   );
 }

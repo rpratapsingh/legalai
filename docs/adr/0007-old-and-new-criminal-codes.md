@@ -1,4 +1,4 @@
-# 5. Every section of the old and new criminal codes has a row; a lawyer confirms it
+# 7. Every section of the old and new criminal codes has a row; a lawyer confirms it
 
 **Decision.** A table says what each section of the IPC, CrPC and Evidence Act became in the BNS, BNSS and BSA. Every old section has at least one row, even if nothing replaced it, and every new section can be reached or is marked as new. Each row says what kind of change it is, adds a plain note on what changed, and points at the page of both texts. All rows start as drafts. A lawyer confirms or rejects them with `corpus review-codes`.
 

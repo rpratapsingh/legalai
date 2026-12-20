@@ -8,6 +8,7 @@ import (
 	"google.golang.org/grpc"
 
 	cpb "legalai.local/legalai/contracts/gen/go/corpusv1"
+	"legalai.local/legalai/libs/go/later"
 )
 
 // library stands in for the law library.
@@ -57,7 +58,7 @@ func TestNoCheckIsNeverACleanResult(t *testing.T) {
 			t.Errorf("%s: shown as checked", name)
 		}
 		s := &server{law: l}
-		if v := laterTreatment(s.treatment(context.Background(), []string{"a"}), "a"); v.JudgmentsChecked != 0 {
+		if v := laterTreatment(later.Read(context.Background(), s.law, []string{"a"}), "a"); v.JudgmentsChecked != 0 {
 			t.Errorf("%s: the panel claims a check", name)
 		}
 	}

@@ -1,17 +1,28 @@
-# Not usable yet. Fill each model from `aws bedrock list-inference-profiles` in
-# ap-south-1, after checking with get-inference-profile that every destination
-# region is in India. modelgw refuses to start while any value is UNCONFIRMED.
+# Not usable yet. modelgw refuses to start while any value is UNCONFIRMED.
+#
+# Every Claude model here must be on the India route: its name starts with "in."
+# and it runs only in Mumbai and Hyderabad. modelgw refuses any other name,
+# because "global." can send client data anywhere. The India route is reported to
+# have Opus 5, Sonnet 5 and Haiku 4.5; check with
+#   aws bedrock list-inference-profiles --region ap-south-1
+#   aws bedrock get-inference-profile ...   (every region listed must be in India)
+# before replacing UNCONFIRMED.
+#
+# Thinking counts towards max_output_tokens, so the long jobs leave room for it
+# and the short checks turn it off.
 profile: bedrock
-defaults: { provider: bedrock, region: ap-south-1, allowed_regions: [ap-south-1, ap-south-2], prompt_cache: true }
+defaults: { provider: bedrock, region: ap-south-1, allowed_regions: [ap-south-1, ap-south-2], prompt_cache: true, timeout_seconds: 300 }
 routes:
-  legal_reasoning: { model: UNCONFIRMED, intended: Claude Opus 5, fallback: research_answer }
-  research_answer: { model: UNCONFIRMED, intended: Claude Sonnet 5 }
-  drafting:        { model: UNCONFIRMED, intended: Claude Opus 5 }
-  agent_lead:      { model: UNCONFIRMED, intended: Claude Opus 5, needs: [tools] }
-  claim_support:   { model: UNCONFIRMED, intended: Claude Sonnet 5, needs: [json] }
-  scope_check:     { model: UNCONFIRMED, intended: Claude Haiku 4.5, needs: [json] }
-  query_rewrite:   { model: UNCONFIRMED, intended: Claude Haiku 4.5, needs: [json] }
-  date_sorting:    { model: UNCONFIRMED, intended: Claude Haiku 4.5, needs: [json] }
+  legal_reasoning: { model: UNCONFIRMED, intended: Claude Opus 5, max_output_tokens: 16000, effort: high, context_tokens: 200000, fallback: research_answer }
+  research_answer: { model: UNCONFIRMED, intended: Claude Sonnet 5, max_output_tokens: 12000, effort: medium, context_tokens: 200000 }
+  drafting:        { model: UNCONFIRMED, intended: Claude Opus 5, max_output_tokens: 32000, effort: high, context_tokens: 200000 }
+  agent_lead:      { model: UNCONFIRMED, intended: Claude Opus 5, max_output_tokens: 16000, effort: high, context_tokens: 200000, needs: [tools] }
+  bulk_review:     { model: UNCONFIRMED, intended: Claude Haiku 4.5, max_output_tokens: 4096, context_tokens: 200000, needs: [json] }
+  claim_support:   { model: UNCONFIRMED, intended: Claude Sonnet 5, max_output_tokens: 256, thinking: "off", needs: [json] }
+  scope_check:     { model: UNCONFIRMED, intended: Claude Haiku 4.5, max_output_tokens: 256, needs: [json] }
+  query_rewrite:   { model: UNCONFIRMED, intended: Claude Haiku 4.5, max_output_tokens: 512, needs: [json] }
+  date_sorting:    { model: UNCONFIRMED, intended: Claude Haiku 4.5, max_output_tokens: 2048, needs: [json] }
+  # Titan has its own request format. It is not built yet.
   embedding:       { model: UNCONFIRMED, intended: Titan Text Embeddings V2, dimensions: 1024 }
   rerank:          { provider: none }
   ocr:             { provider: docproc, model: rapidocr }

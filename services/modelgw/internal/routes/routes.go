@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"os"
 	"slices"
+	"strings"
 	"time"
 
 	"github.com/goccy/go-yaml"
@@ -21,6 +22,8 @@ type Route struct {
 	QueryPrefix     string   `yaml:"query_prefix"`
 	MaxOutputTokens int      `yaml:"max_output_tokens"`
 	ContextTokens   int      `yaml:"context_tokens"` // the longest prompt and reply together
+	Effort          string   `yaml:"effort"`         // how hard Claude works: low, medium or high
+	Thinking        string   `yaml:"thinking"`       // "off" for short checks; otherwise the model decides
 	TimeoutSeconds  int      `yaml:"timeout_seconds"`
 	Needs           []string `yaml:"needs"`
 }
@@ -88,6 +91,14 @@ func Parse(raw []byte) (*Table, error) {
 		}
 		if r.Model == "" || r.Model == "UNCONFIRMED" {
 			bad(job, "the model is not confirmed yet (intended: %s)", r.Intended)
+		}
+		// Claude runs where the first part of its name says. Only "in." keeps client
+		// data in India: "global." can send it anywhere, and no prefix is refused.
+		if r.Provider == "bedrock" && job != "embedding" && r.Model != "" && r.Model != "UNCONFIRMED" && !strings.HasPrefix(r.Model, "in.anthropic.") {
+			bad(job, "model %q is not on the India route; it must start with in.anthropic.", r.Model)
+		}
+		if !slices.Contains([]string{"", "low", "medium", "high"}, r.Effort) || r.Thinking != "" && r.Thinking != "off" {
+			bad(job, "effort must be low, medium or high, and thinking can only be off")
 		}
 		for _, n := range r.Needs {
 			if !slices.Contains(can, n) {

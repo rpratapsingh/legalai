@@ -757,6 +757,7 @@ type Usage struct {
 	CachedTokens  int64                  `protobuf:"varint,4,opt,name=cached_tokens,json=cachedTokens,proto3" json:"cached_tokens,omitempty"`
 	CutShort      bool                   `protobuf:"varint,5,opt,name=cut_short,json=cutShort,proto3" json:"cut_short,omitempty"`
 	Declined      bool                   `protobuf:"varint,6,opt,name=declined,proto3" json:"declined,omitempty"`
+	ContextTokens int64                  `protobuf:"varint,7,opt,name=context_tokens,json=contextTokens,proto3" json:"context_tokens,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -831,6 +832,13 @@ func (x *Usage) GetDeclined() bool {
 		return x.Declined
 	}
 	return false
+}
+
+func (x *Usage) GetContextTokens() int64 {
+	if x != nil {
+		return x.ContextTokens
+	}
+	return 0
 }
 
 type EmbedRequest struct {
@@ -1051,14 +1059,15 @@ const file_legalai_modelgw_v1_modelgw_proto_rawDesc = "" +
 	"\x04done\x18\x02 \x01(\v2\x19.legalai.modelgw.v1.UsageH\x00R\x04done\x122\n" +
 	"\x04call\x18\x03 \x01(\v2\x1c.legalai.modelgw.v1.ToolCallH\x00R\x04call\x126\n" +
 	"\x05state\x18\x04 \x01(\v2\x1e.legalai.modelgw.v1.ModelStateH\x00R\x05stateB\a\n" +
-	"\x05event\"\xc3\x01\n" +
+	"\x05event\"\xea\x01\n" +
 	"\x05Usage\x12\x14\n" +
 	"\x05model\x18\x01 \x01(\tR\x05model\x12!\n" +
 	"\finput_tokens\x18\x02 \x01(\x03R\vinputTokens\x12#\n" +
 	"\routput_tokens\x18\x03 \x01(\x03R\foutputTokens\x12#\n" +
 	"\rcached_tokens\x18\x04 \x01(\x03R\fcachedTokens\x12\x1b\n" +
 	"\tcut_short\x18\x05 \x01(\bR\bcutShort\x12\x1a\n" +
-	"\bdeclined\x18\x06 \x01(\bR\bdeclined\"`\n" +
+	"\bdeclined\x18\x06 \x01(\bR\bdeclined\x12%\n" +
+	"\x0econtext_tokens\x18\a \x01(\x03R\rcontextTokens\"`\n" +
 	"\fEmbedRequest\x12\x10\n" +
 	"\x03job\x18\x01 \x01(\tR\x03job\x12\x14\n" +
 	"\x05texts\x18\x02 \x03(\tR\x05texts\x12\x12\n" +
