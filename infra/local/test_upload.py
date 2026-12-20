@@ -7,7 +7,7 @@ import urllib.request
 import uuid
 
 from person import Person
-from samples import FILES, add
+from samples import FILES, LOCKED, PASSWORD, add
 
 failures = []
 
@@ -25,6 +25,7 @@ docs = f"/api/core/v1/projects/{project['id']}/documents"
 for name, (data, _) in FILES.items():
     last = add(asha, docs, name, data)
 asha.call("POST", f"{docs}/{last}/uploaded")  # a second click
+locked = add(asha, docs, "locked.pdf", LOCKED)
 
 began, give_up = time.time(), time.time() + 240
 while True:
@@ -33,6 +34,13 @@ while True:
     if all(d["status"] in ("ready", "failed") for d in state.values()) or time.time() > give_up:
         break
     time.sleep(0.5)
+    if state["locked.pdf"]["status"] == "needs_password":  # the other files are still being read
+        code, said = asha.call("POST", f"{docs}/{locked}/unlock", {"password": "not it"})
+        check("a wrong password is refused", code == 422 and '"triesLeft":4' in said, (code, said))
+        check("a colleague cannot try a password", bilal.call("POST", f"{docs}/{locked}/unlock", {"password": PASSWORD})[0] == 404)
+        code, said = asha.call("POST", f"{docs}/{locked}/unlock", {"password": PASSWORD})
+        check("the right password opens the file", code == 202, (code, said))
+check(f"the unlocked file: {state['locked.pdf']['status']}", state["locked.pdf"]["status"] == "ready", state["locked.pdf"])
 for name, (_, want) in FILES.items():
     d = state[name]
     check(f"{name}: {d['status']}" + (f", {d['problem']}" if d["problem"] else ""), d["status"] == want, d)
@@ -56,6 +64,14 @@ for text, words in (("How many days notice are needed to end the agreement?", ("
         code, opened = asha.call("GET", where)
         check("the cited file opens", code == 200 and any(x["id"] == s["passageId"] for x in opened["passages"]), (code, opened))
         check("a colleague cannot open it", bilal.call("GET", where)[0] == 404)
+_, link = asha.call("POST", f"{docs}/{locked}/link")
+with urllib.request.urlopen(link["url"], timeout=30) as r:
+    check("the viewer's link gives the unlocked file", r.read(5) == b"%PDF-" and r.headers["Content-Disposition"] == "attachment", dict(r.headers))
+check("a colleague gets no link", bilal.call("POST", f"{docs}/{locked}/link")[0] == 404)
+_, folder = asha.call("POST", f"/api/core/v1/projects/{project['id']}/folders", {"name": "Leases"})
+check("a file moves into a folder", asha.call("POST", docs + "/move", {"documentIds": [locked], "folderId": folder["id"]})[0] == 204)
+_, found = asha.call("POST", docs + "/search", {"query": "deposit of three months rent"})
+check("words inside the unlocked file are found", any(h["documentId"] == locked for h in found["hits"]), found)
 code, up = asha.call("POST", docs, {"name": "a.pdf", "bytes": 10})
 try:
     urllib.request.urlopen(urllib.request.Request(up["uploadUrl"], b"x" * 5000, method="PUT"), timeout=30)

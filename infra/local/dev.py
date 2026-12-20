@@ -33,8 +33,8 @@ SERVICES = {
     "core": (["bin/core"], env["CORE_ADDR"]),
     "research": (["bin/research"], env["RESEARCH_ADDR"]),
     "search": (["bin/search"], env["SEARCH_ADDR"]),
-    "ingest": (["bin/ingest"], None),  # these two wait for work and listen on nothing
-    "docproc": (["services/docproc/.venv/bin/python", "-m", "docproc.worker"], None),
+    "ingest": (["bin/ingest"], env["INGEST_ADDR"]),
+    "docproc": (["services/docproc/.venv/bin/python", "-m", "docproc.worker"], None),  # waits for work and listens on nothing
     "agents": (["bin/agents"], env["AGENTS_ADDR"]),
     "web": (["pnpm", "--dir", "apps/web", "dev"], "127.0.0.1:5173"),
 }

@@ -12,6 +12,9 @@ import (
 	"go.temporal.io/sdk/activity"
 	"go.temporal.io/sdk/temporal"
 	"go.temporal.io/sdk/testsuite"
+	"google.golang.org/grpc"
+
+	corepb "legalai.local/legalai/contracts/gen/go/corev1"
 )
 
 func TestWorkflowEndings(t *testing.T) {
@@ -69,6 +72,25 @@ func TestFilesAreInspectedNotTrusted(t *testing.T) {
 	} {
 		if got := inspect(c.data); got != c.want {
 			t.Errorf("%s: got %q, want %q", name, got, c.want)
+		}
+	}
+}
+
+type core struct {
+	corepb.DocumentJobServiceClient
+	said *corepb.ReportProgressRequest
+}
+
+func (c *core) ReportProgress(_ context.Context, in *corepb.ReportProgressRequest, _ ...grpc.CallOption) (*corepb.ReportProgressResponse, error) {
+	c.said = in
+	return &corepb.ReportProgressResponse{}, nil
+}
+
+func TestALockedFileWaitsInsteadOfFailing(t *testing.T) {
+	for reason, want := range map[string][2]string{"password": {"needs_password", ""}, "damaged": {"failed", problems["damaged"]}, "new code": {"failed", problems[""]}} {
+		c := &core{}
+		if err := (&Activities{Core: c}).Fail(context.Background(), "d", reason); err != nil || c.said.Status != want[0] || c.said.Problem != want[1] {
+			t.Errorf("%s: said %v, error %v, want %v", reason, c.said, err, want)
 		}
 	}
 }
