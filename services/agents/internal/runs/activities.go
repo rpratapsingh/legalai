@@ -178,10 +178,32 @@ func (a *Activities) FindDates(ctx context.Context, run, id string) error {
 		}
 		batch := &pgx.Batch{}
 		for _, t := range r.Passages {
-			for i, d := range dates.Find(t.Text) {
+			english, hindi := 0, 0
+			for _, d := range dates.Find(t.Text) {
+				// Hindi dates have numbers of their own, so a date found before we
+				// read Hindi keeps its ID, and with it the lawyer's review.
+				id, position := fmt.Sprintf("%s|%d|%s", t.Id, english, d.Written), int(t.Ordinal)*1000+english
+				if d.Hindi() {
+					id, position = fmt.Sprintf("%s|hindi|%d|%s", t.Id, hindi, d.Written), int(t.Ordinal)*1000+500+hindi
+					hindi++
+				} else {
+					english++
+				}
 				batch.Queue(`INSERT INTO agents.dates (id,firm_id,project_id,document_id,document_name,passage_id,page,position,day,no_year,written,sentence)
 					VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12) ON CONFLICT (id) DO NOTHING`,
-					uuid.NewSHA1(namespace, fmt.Appendf(nil, "%s|%d|%s", t.Id, i, d.Written)), p.who.FirmID(), p.project, p.document, t.DocumentName, t.Id, t.Page, int(t.Ordinal)*1000+i, d.Day, d.NoYear, d.Written, d.Sentence)
+					uuid.NewSHA1(namespace, []byte(id)), p.who.FirmID(), p.project, p.document, t.DocumentName, t.Id, t.Page, position, d.Day, d.NoYear, d.Written, d.Sentence)
+			}
+			for i, l := range dates.FindLimits(t.Text) {
+				var ends *time.Time
+				if l.Start != nil {
+					if end, ok := l.End(*l.Start); ok {
+						ends = &end
+					}
+				}
+				batch.Queue(`INSERT INTO agents.limits (id,firm_id,project_id,document_id,document_name,passage_id,page,position,written,sentence,amount,unit,backwards,cannot,start_day,start_written,ends)
+					VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17) ON CONFLICT (id) DO NOTHING`,
+					uuid.NewSHA1(namespace, fmt.Appendf(nil, "%s|limit|%d|%s", t.Id, i, l.Written)), p.who.FirmID(), p.project, p.document, t.DocumentName, t.Id, t.Page, int(t.Ordinal)*1000+i,
+					l.Written, l.Sentence, l.Count, l.Unit, l.Before, l.Cannot, l.Start, l.StartWritten, ends)
 			}
 		}
 		if batch.Len() > 0 {
@@ -359,6 +381,21 @@ func (a *Activities) Finish(ctx context.Context, run, state string) error {
 					b.Queue(`INSERT INTO agents.findings (id,firm_id,project_id,date_id,kind) VALUES ($1,$2,$3,$4,$5) ON CONFLICT (id) DO NOTHING`, uuid.NewSHA1(namespace, []byte(f.ID.String()+kind)), who.FirmID(), project, f.ID, kind)
 				}
 			}
+		}
+		if err := tx.SendBatch(ctx, b).Close(); err != nil {
+			return err
+		}
+		// Every time limit may be a deadline, so each one is shown without asking the model.
+		if rows, err = tx.Query(ctx, `SELECT l.id FROM agents.limits l JOIN agents.parts p ON p.document_id=l.document_id WHERE p.run_id=$1 AND l.review<>'dismissed'`, run); err != nil {
+			return err
+		}
+		limits, err := pgx.CollectRows(rows, pgx.RowTo[uuid.UUID])
+		if err != nil {
+			return err
+		}
+		b = &pgx.Batch{}
+		for _, id := range limits {
+			b.Queue(`INSERT INTO agents.findings (id,firm_id,project_id,limit_id,kind) VALUES ($1,$2,$3,$4,'time_limit') ON CONFLICT (id) DO NOTHING`, uuid.NewSHA1(namespace, []byte(id.String()+"time_limit")), who.FirmID(), project, id)
 		}
 		if err := tx.SendBatch(ctx, b).Close(); err != nil {
 			return err
