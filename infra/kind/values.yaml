@@ -14,6 +14,7 @@ settings:
   S3_QUARANTINE_BUCKET: legalai-quarantine
   S3_DOCUMENTS_BUCKET: legalai-documents
   TEMPORAL_ADDR: temporal.deps:7233
+  SCANNER_ADDR: scanner.deps:3310
   LAW_INDEX: kind-law
   FIRM_INDEX: kind-firm
 services:
@@ -28,4 +29,5 @@ outside:
   storage: { namespace: deps, port: 8333 }
   signin: { namespace: deps, port: 5556 }
   temporal: { namespace: deps }
+  scanner: { namespace: deps }
   opensearch: { port: 9200 }   # the address is added by test.sh

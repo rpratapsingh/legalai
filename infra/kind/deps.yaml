@@ -118,6 +118,31 @@ spec:
           volumeMounts: [{ name: config, mountPath: /etc/dex }]
       volumes: [{ name: config, configMap: { name: signin-north } }]
 ---
+apiVersion: v1
+kind: Service
+metadata: { name: scanner, namespace: deps }
+spec: { selector: { app: scanner }, ports: [{ port: 3310 }] }
+---
+# The real ClamAV with the virus list that came in its image. It fetches nothing.
+apiVersion: apps/v1
+kind: Deployment
+metadata: { name: scanner, namespace: deps }
+spec:
+  selector: { matchLabels: { app: scanner } }
+  template:
+    metadata: { labels: { app: scanner } }
+    spec:
+      enableServiceLinks: false   # else names like S3_PORT confuse the programs
+      securityContext: { runAsUser: 1000, runAsGroup: 1000 }
+      containers:
+        - name: scanner
+          image: clamav/clamav-debian:1.5.5
+          command: [clamd, --config-file=/etc/scanner/clamd.conf]
+          readinessProbe: { tcpSocket: { port: 3310 }, periodSeconds: 2 }
+          resources: { limits: { memory: 2Gi } }
+          volumeMounts: [{ name: config, mountPath: /etc/scanner }]
+      volumes: [{ name: config, configMap: { name: scanner } }]
+---
 # A person's computer, outside the product's own network rules. It may kill
 # copies of services, to test recovery.
 apiVersion: v1
@@ -155,5 +180,6 @@ spec:
         - { name: S3_SECRET_KEY, value: local-only }
         - { name: S3_QUARANTINE_BUCKET, value: legalai-quarantine }
         - { name: S3_DOCUMENTS_BUCKET, value: legalai-documents }
+        - { name: SCANNING, value: "on" }   # so the flow tests check malware too
       volumeMounts: [{ name: flow, mountPath: /flow }]
   volumes: [{ name: flow, configMap: { name: flow } }]
