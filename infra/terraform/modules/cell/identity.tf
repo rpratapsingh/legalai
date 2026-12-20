@@ -10,6 +10,8 @@ locals {
     ingest = [
       { actions = ["s3:GetObject", "s3:DeleteObject"], resources = ["${aws_s3_bucket.cell["quarantine"].arn}/*"] },
       { actions = ["s3:GetObject", "s3:PutObject"], resources = ["${aws_s3_bucket.cell["documents"].arn}/*"] },
+      # Only to remove a file that contains malware, and an unlocked copy once it is scanned.
+      { actions = ["s3:DeleteObject"], resources = [for copy in ["original", "unlocked", "locked"] : "${aws_s3_bucket.cell["documents"].arn}/*/${copy}"] },
       { actions = ["kms:GenerateDataKey", "kms:Decrypt"], resources = [aws_kms_key.firm.arn] },
     ]
     docproc = [

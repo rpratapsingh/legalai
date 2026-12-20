@@ -27,8 +27,17 @@ config s3 --from-file=infra/local/seaweedfs/s3.json
 sed -e 's#http://127.0.0.1:5556/dex#http://signin.deps:5556/dex#' -e 's#http://127.0.0.1:8080/#http://legalai-gateway.envoy-gateway-system/#' infra/local/dex/config.yaml > data/kind/dex.yaml
 config signin --from-file=config.yaml=data/kind/dex.yaml
 config flow --from-file=infra/local/person.py --from-file=infra/local/samples.py --from-file=infra/local/checks.py --from-file=infra/local/buckets.py $(for t in infra/local/test_*.py; do echo --from-file=$t; done)
+# The full virus list needs about 1 GB. A small container engine gets the same
+# scanner with a list of one: the fingerprint of the harmless EICAR test text.
+config scanner --from-file=infra/local/scanner/clamd.conf
+if [ "$(docker info -f '{{.MemTotal}}')" -lt 10000000000 ]; then
+  echo "the container engine is small, so the scanner knows only the test file"
+  { cat infra/local/scanner/clamd.conf; echo "DatabaseDirectory /etc/scanner"; } > data/kind/clamd.conf
+  echo "44d88612fea8a8f36de82e1278abb02f:68:Eicar-Test" > data/kind/eicar.hdb
+  config scanner --from-file=data/kind/clamd.conf --from-file=data/kind/eicar.hdb
+fi
 kubectl apply -f infra/kind/deps.yaml >/dev/null
-kubectl -n deps wait --for=condition=Available deployment --all --timeout=180s >/dev/null
+kubectl -n deps wait --for=condition=Available deployment --all --timeout=300s >/dev/null
 kubectl -n deps wait --for=condition=Ready pod/person --timeout=120s >/dev/null
 
 # The signing seed is made here and lives only in this cluster.

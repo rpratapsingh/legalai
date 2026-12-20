@@ -16,6 +16,7 @@ settings:
   LAW_INDEX: law-v4
   FIRM_INDEX: firm-v1
   ANSWER_SOURCES: "8"
+  SCANNING: "on"          # ingest then refuses to start without the cell's SCANNER_ADDR
   CORE_GRPC_ADDR: dns:///core-grpc:9089
   SEARCH_ADDR: dns:///search:9085
   INGEST_ADDR: dns:///ingest:9084
@@ -69,8 +70,8 @@ services:
     ports: { grpc: 9084 }
     listen: { INGEST_ADDR: grpc }
     callers: { grpc: [core] }   # carries a password while a locked file is opened
-    settings: [CORE_GRPC_ADDR, SEARCH_ADDR, TEMPORAL_ADDR, S3_REGION, S3_ENDPOINT, S3_QUARANTINE_BUCKET, S3_DOCUMENTS_BUCKET, SCOPE_PUBLIC_KEY]
-    reaches: [core, search, temporal, storage]
+    settings: [CORE_GRPC_ADDR, SEARCH_ADDR, TEMPORAL_ADDR, S3_REGION, S3_ENDPOINT, S3_QUARANTINE_BUCKET, S3_DOCUMENTS_BUCKET, SCOPE_PUBLIC_KEY, SCANNING, SCANNER_ADDR]
+    reaches: [core, search, temporal, storage, scanner]
     resources: { requests: { cpu: 100m, memory: 256Mi }, limits: { memory: 2Gi } }   # unlocking holds a whole file
     queue: { name: ingest, max: 20 }
   docproc:
@@ -118,6 +119,7 @@ outside:
   signin: { cidrs: [], port: 443 }
   models: { cidrs: [], port: 443 }
   temporal: { cidrs: [], namespace: temporal, port: 7233 }
+  scanner: { cidrs: [], port: 3310 }   # ClamAV, with the limits in infra/local/scanner/clamd.conf
 
 defaults:
   resources: { requests: { cpu: 100m, memory: 128Mi }, limits: { memory: 512Mi } }

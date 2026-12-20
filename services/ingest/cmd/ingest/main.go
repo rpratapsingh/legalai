@@ -25,6 +25,7 @@ import (
 	"legalai.local/legalai/libs/go/rpc"
 	"legalai.local/legalai/libs/go/temporalx"
 	"legalai.local/legalai/services/ingest/internal/reading"
+	"legalai.local/legalai/services/ingest/internal/scan"
 	"legalai.local/legalai/services/ingest/internal/unlock"
 )
 
@@ -44,6 +45,13 @@ func run(ctx context.Context) error {
 	key, err := base64.StdEncoding.DecodeString(os.Getenv("SCOPE_PUBLIC_KEY"))
 	if err != nil || len(key) != ed25519.PublicKeySize {
 		return errors.New("SCOPE_PUBLIC_KEY is missing; get it from `core public-key`")
+	}
+	scanner, err := scan.Choose(os.Getenv("SCANNING"), os.Getenv("SCANNER_ADDR"))
+	if err != nil {
+		return err
+	}
+	if _, off := scanner.(scan.Off); off {
+		slog.Warn("malware scanning is OFF: uploads are opened without being checked; never run like this with real files")
 	}
 	base, err := config.LoadDefaultConfig(ctx)
 	if err != nil {
@@ -71,7 +79,7 @@ func run(ctx context.Context) error {
 	defer t.Close()
 	w := worker.New(t, reading.Queue, worker.Options{MaxConcurrentActivityExecutionSize: 4, WorkerStopTimeout: 20 * time.Second})
 	w.RegisterWorkflowWithOptions(reading.ReadDocument, workflow.RegisterOptions{Name: reading.WorkflowName})
-	w.RegisterActivity(&reading.Activities{Core: corepb.NewDocumentJobServiceClient(core), Search: searchpb.NewSearchServiceClient(search), Files: store, Public: key})
+	w.RegisterActivity(&reading.Activities{Core: corepb.NewDocumentJobServiceClient(core), Search: searchpb.NewSearchServiceClient(search), Files: store, Scanner: scanner, Public: key})
 	// For core only: it opens locked files. See package unlock.
 	l, err := net.Listen("tcp", os.Getenv("INGEST_ADDR"))
 	if err != nil {
