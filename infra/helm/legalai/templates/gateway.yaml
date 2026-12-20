@@ -29,7 +29,7 @@ metadata: { name: app }
 spec:
   parentRefs: [{ name: legalai }]
   rules:
-    {{- range $path, $to := dict "core" (dict "name" "core-http" "port" 8081) "research" (dict "name" "research-http" "port" 8082) "agents" (dict "name" "agents" "port" 8083) }}
+    {{- range $path, $to := dict "core" (dict "name" "core-http" "port" 8081) "research" (dict "name" "research-http" "port" 8082) "agents" (dict "name" "agents" "port" 8083) "corpus" (dict "name" "corpus-http" "port" 8084) }}
     # Only /v1 is public, so an internal path can never be reached from here.
     - matches: [{ path: { type: PathPrefix, value: /api/{{ $path }}/v1/ } }]
       filters: [{ type: URLRewrite, urlRewrite: { path: { type: ReplacePrefixMatch, replacePrefixMatch: /v1/ } } }]

@@ -142,12 +142,16 @@ func (h *Handler) Check(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	var firm, user uuid.UUID
+	var reviewer bool
 	err = h.db.BeforeSignIn(r.Context(), func(tx pgx.Tx) error {
-		return tx.QueryRow(r.Context(), `SELECT firm, person FROM core.use_session($1)`, digest(c.Value)).Scan(&firm, &user)
+		return tx.QueryRow(r.Context(), `SELECT firm, person, reviewer FROM core.session_identity($1)`, digest(c.Value)).Scan(&firm, &user, &reviewer)
 	})
 	if err == nil {
-		var token string
-		if token, err = authz.Issue(h.key, firm, user, time.Now()); err == nil {
+		issue, token := authz.Issue, ""
+		if reviewer {
+			issue = authz.IssueReviewer
+		}
+		if token, err = issue(h.key, firm, user, time.Now()); err == nil {
 			w.Header().Set(authz.Header, token)
 			w.WriteHeader(http.StatusOK)
 			return

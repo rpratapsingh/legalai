@@ -163,6 +163,9 @@ func (l *Library) CheckTreatment(ctx context.Context) (Checked, error) {
 		if err := tx.QueryRow(ctx, `SELECT count(DISTINCT cited_id) FROM corpus.treatments WHERE kind = ANY($1) AND review<>'rejected'`, negative).Scan(&out.Negative); err != nil {
 			return err
 		}
+		if _, err := tx.Exec(ctx, `SELECT corpus.count_citations()`); err != nil {
+			return err
+		}
 		_, err := tx.Exec(ctx, `INSERT INTO corpus.citator_runs (judgments, latest, rules) VALUES ($1,$2,$3)`, read, latest, rulesVersion)
 		return err
 	})
@@ -309,36 +312,4 @@ func oneOfEach(all []Later) (out []Later) {
 		return cmp.Or(cmp.Compare(slices.Index(negative, a.Kind), slices.Index(negative, b.Kind)), a.In.Decided.Compare(b.In.Decided))
 	})
 	return out
-}
-
-// Waiting is the review queue: the most cited judgments first.
-func (l *Library) Waiting(ctx context.Context, limit int) ([]Later, error) {
-	rows, err := l.DB.Query(ctx, `SELECT t.id FROM corpus.treatments t WHERE t.review='open' AND t.kind = ANY($1)
-		ORDER BY (SELECT count(*) FROM corpus.treatments c WHERE c.cited_id=t.cited_id) DESC, t.cited_id, t.id LIMIT $2`, negative, limit)
-	if err != nil {
-		return nil, err
-	}
-	ids, err := pgx.CollectRows(rows, pgx.RowTo[uuid.UUID])
-	if err != nil {
-		return nil, err
-	}
-	found, err := l.later(ctx, `t.id = ANY($1)`, limit, ids)
-	slices.SortFunc(found, func(a, b Later) int { return cmp.Compare(slices.Index(ids, a.ID), slices.Index(ids, b.ID)) })
-	return found, err
-}
-
-// Review records a lawyer's decision. It can be changed later.
-func (l *Library) Review(ctx context.Context, treatment uuid.UUID, confirm bool, who string) error {
-	if who == "" {
-		return errors.New("library: say who reviewed it")
-	}
-	state := "rejected"
-	if confirm {
-		state = "confirmed"
-	}
-	done, err := l.DB.Exec(ctx, `UPDATE corpus.treatments SET review=$2, reviewed_by=$3, reviewed_at=now() WHERE id=$1`, treatment, state, who)
-	if err == nil && done.RowsAffected() == 0 {
-		return ErrNotFound
-	}
-	return err
 }

@@ -4,11 +4,14 @@ package main
 
 import (
 	"context"
+	"crypto/ed25519"
 	"database/sql"
+	"encoding/base64"
 	"errors"
 	"flag"
 	"fmt"
 	"net"
+	"net/http"
 	"os"
 	"os/signal"
 	"syscall"
@@ -27,6 +30,7 @@ import (
 	"legalai.local/legalai/libs/go/rpc"
 	"legalai.local/legalai/services/corpus/internal/codes"
 	"legalai.local/legalai/services/corpus/internal/library"
+	"legalai.local/legalai/services/corpus/internal/review"
 	"legalai.local/legalai/services/corpus/migrations"
 )
 
@@ -74,8 +78,8 @@ func run(ctx context.Context, args []string) error {
 				}
 				said = time.Now()
 				took := time.Since(began)
-				left := time.Duration(float64(took) / float64(p.Done) * float64(p.Judgments-p.Done))
-				fmt.Printf("%d of %d judgments, %d passages, %.0f a minute, about %s left\n", p.Done, p.Judgments, p.Passages, float64(p.Passages)/took.Minutes(), left.Round(time.Minute))
+				left := time.Duration(float64(took) / float64(p.Passages) * float64(p.Of-p.Passages))
+				fmt.Printf("%d of %d judgments, %d of %d passages, %.0f a minute, about %s left\n", p.Done, p.Judgments, p.Passages, p.Of, float64(p.Passages)/took.Minutes(), left.Round(time.Minute))
 			})
 		})
 	case len(args) == 3 && args[0] == "load":
@@ -112,24 +116,6 @@ func run(ctx context.Context, args []string) error {
 			fmt.Printf("\n%d known, %d not in the library. Of the rest, %d marked and %d with the right later judgment. False alarms: %d\n", s.Known, s.Missing, s.Marked, s.RightCourt, s.FalseAlarms)
 			return err
 		})
-	case len(args) == 1 && args[0] == "review":
-		return withLibrary(ctx, func(l *library.Library) error {
-			found, err := l.Waiting(ctx, 20)
-			for _, x := range found {
-				by := "an unnamed judgment"
-				if x.By != nil {
-					by = x.By.Title
-				}
-				fmt.Printf("%s\n  %s by %s\n  in %s, paragraph %d, page %d\n  %s\n\n", x.ID, x.Kind, by, x.In.Title, x.Paragraph, x.Page, x.Sentence)
-			}
-			return err
-		})
-	case len(args) == 4 && args[0] == "review" && (args[2] == "confirm" || args[2] == "reject"):
-		which, err := uuid.Parse(args[1])
-		if err != nil {
-			return err
-		}
-		return withLibrary(ctx, func(l *library.Library) error { return l.Review(ctx, which, args[2] == "confirm", args[3]) })
 	case len(args) == 2 && args[0] == "load-codes":
 		pairs, err := codes.Read(args[1])
 		if err != nil {
@@ -184,7 +170,7 @@ func run(ctx context.Context, args []string) error {
 			return nil
 		})
 	}
-	return errors.New("usage: corpus serve | corpus migrate | corpus load <metadata folder> <text folder> | corpus index [-most-cited n] | corpus check-treatment | corpus score-treatment | corpus review [<id> confirm|reject <your name>] | corpus load-codes <folder> | corpus review-codes [<id> confirm|reject <your name>] | corpus score-codes")
+	return errors.New("usage: corpus serve | corpus migrate | corpus load <metadata folder> <text folder> | corpus index [-most-cited n] | corpus check-treatment | corpus score-treatment | corpus load-codes <folder> | corpus review-codes [<id> confirm|reject <your name>] | corpus score-codes")
 }
 
 func withLibrary(ctx context.Context, do func(*library.Library) error) error {
@@ -218,8 +204,25 @@ func serve(ctx context.Context) error {
 		return err
 	}
 	cpb.RegisterCorpusServiceServer(g, &library.Server{Models: pb.NewModelGatewayServiceClient(conn), Library: law})
-	go func() { <-ctx.Done(); g.GracefulStop() }()
+	key, err := base64.StdEncoding.DecodeString(os.Getenv("SCOPE_PUBLIC_KEY"))
+	if err != nil || len(key) != ed25519.PublicKeySize {
+		return errors.New("SCOPE_PUBLIC_KEY is missing; get it from `core public-key`")
+	}
+	// Only the review pages are reached from outside, and only by a reviewer.
+	web := &http.Server{Addr: os.Getenv("CORPUS_HTTP_ADDR"), Handler: review.New(law, key), ReadHeaderTimeout: 5 * time.Second, ReadTimeout: 15 * time.Second, WriteTimeout: 30 * time.Second, IdleTimeout: 2 * time.Minute}
+	errs := make(chan error, 2)
+	go func() { errs <- web.ListenAndServe() }()
+	go func() { errs <- g.Serve(l) }()
 	health.Ready(ctx)
 	fmt.Println("corpus ready on", l.Addr())
-	return g.Serve(l)
+	select {
+	case err = <-errs:
+	case <-ctx.Done():
+		err = nil
+	}
+	bye, cancel := context.WithTimeout(context.Background(), 20*time.Second)
+	defer cancel()
+	_ = web.Shutdown(bye)
+	g.GracefulStop()
+	return err
 }

@@ -4,7 +4,7 @@
   "type": "module",
   "exports": "./src/index.ts",
   "scripts": {
-    "generate": "openapi-typescript ../../../contracts/openapi/core.yaml -o src/core.gen.ts && openapi-typescript ../../../contracts/openapi/research.yaml -o src/research.gen.ts && openapi-typescript ../../../contracts/openapi/agents.yaml -o src/agents.gen.ts"
+    "generate": "openapi-typescript ../../../contracts/openapi/core.yaml -o src/core.gen.ts && openapi-typescript ../../../contracts/openapi/research.yaml -o src/research.gen.ts && openapi-typescript ../../../contracts/openapi/agents.yaml -o src/agents.gen.ts && openapi-typescript ../../../contracts/openapi/corpus.yaml -o src/corpus.gen.ts"
   },
   "dependencies": {
     "openapi-fetch": "^0.17.0"

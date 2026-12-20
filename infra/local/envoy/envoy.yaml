@@ -34,6 +34,8 @@ static_resources:
                           route: { cluster: research, prefix_rewrite: /, timeout: 0s, idle_timeout: 60s }   # streams send a heartbeat every 15s
                         - match: { prefix: /api/agents/ }
                           route: { cluster: agents, prefix_rewrite: /, timeout: 0s, idle_timeout: 60s }   # streams send a heartbeat every 15s
+                        - match: { prefix: /api/corpus/ }   # the law review, for our own lawyers
+                          route: { cluster: corpus, prefix_rewrite: /, timeout: 30s }
                         - match: { prefix: /api }
                           direct_response: { status: 404 }
                         - match: { prefix: /internal }
@@ -76,6 +78,10 @@ static_resources:
       type: STRICT_DNS
       connect_timeout: 2s
       load_assignment: { cluster_name: agents, endpoints: [{ lb_endpoints: [{ endpoint: { address: { socket_address: { address: host.docker.internal, port_value: 8083 } } } }] }] }
+    - name: corpus
+      type: STRICT_DNS
+      connect_timeout: 2s
+      load_assignment: { cluster_name: corpus, endpoints: [{ lb_endpoints: [{ endpoint: { address: { socket_address: { address: host.docker.internal, port_value: 8084 } } } }] }] }
     - name: core_internal   # session check only; no route leads here
       type: STRICT_DNS
       connect_timeout: 2s

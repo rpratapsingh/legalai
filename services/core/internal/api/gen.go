@@ -141,6 +141,9 @@ type Me struct {
 	Firm    string             `json:"firm"`
 	Id      openapi_types.UUID `json:"id"`
 	IsAdmin bool               `json:"isAdmin"`
+
+	// IsReviewer One of our own lawyers, who sees only the law review.
+	IsReviewer bool `json:"isReviewer"`
 }
 
 // NewClient defines model for NewClient.

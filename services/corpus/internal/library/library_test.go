@@ -107,7 +107,7 @@ func TestLoadSearchAndReload(t *testing.T) {
 		}
 		return p
 	}
-	if p := fill(); p != (Progress{Done: 2, Judgments: 2, Passages: 2}) { // never the one held back
+	if p := fill(); p != (Progress{Done: 2, Judgments: 2, Passages: 2, Of: 2}) { // never the one held back
 		t.Fatalf("filled %+v", p)
 	}
 	load()

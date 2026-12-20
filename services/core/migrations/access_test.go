@@ -228,3 +228,34 @@ func TestReadsCannotWrite(t *testing.T) {
 		t.Error("a read transaction wrote data")
 	}
 }
+
+func TestReviewersStayOutOfMatters(t *testing.T) {
+	ctx := context.Background()
+	w := setup(t)
+	try := func(q string, a ...any) error { _, err := w.admin.Exec(ctx, q, a...); return err }
+	if err := try("UPDATE core.users SET is_reviewer=true WHERE id=$1", w.asha.UserID()); err == nil {
+		t.Error("someone in a matter became a reviewer")
+	}
+	if err := try("UPDATE core.users SET is_reviewer=true WHERE id=$1", w.boss.UserID()); err == nil {
+		t.Error("a firm's admin became a reviewer")
+	}
+	if err := try("UPDATE core.users SET is_reviewer=true WHERE id=$1", w.bilal.UserID()); err != nil {
+		t.Fatal(err)
+	}
+	if err := try("INSERT INTO core.project_members VALUES ($1,$2,$3,'viewer')", w.bilal.FirmID(), w.project, w.bilal.UserID()); err == nil {
+		t.Error("a reviewer joined a matter")
+	}
+	for who, want := range map[uuid.UUID]bool{w.bilal.UserID(): true, w.asha.UserID(): false} {
+		hash := []byte(who.String())
+		if err := try("INSERT INTO core.sessions (token_hash,firm_id,user_id) VALUES ($1,$2,$3)", hash, w.asha.FirmID(), who); err != nil {
+			t.Fatal(err)
+		}
+		var person uuid.UUID
+		var reviewer bool
+		if err := w.db.BeforeSignIn(ctx, func(tx pgx.Tx) error {
+			return tx.QueryRow(ctx, `SELECT person, reviewer FROM core.session_identity($1)`, hash).Scan(&person, &reviewer)
+		}); err != nil || person != who || reviewer != want {
+			t.Errorf("the session says %v reviewer %v, %v", person, reviewer, err)
+		}
+	}
+}

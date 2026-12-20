@@ -185,5 +185,10 @@ func seedLocal(ctx context.Context) error {
 		('11111111-1111-4111-8111-111111111111','00000000-0000-4000-8000-000000000001','asha@example.test',false),
 		('22222222-2222-4222-8222-222222222222','00000000-0000-4000-8000-000000000001','bilal@example.test',false),
 		('33333333-3333-4333-8333-333333333333','00000000-0000-4000-8000-000000000001','admin@example.test',true) ON CONFLICT DO NOTHING`)
+	if err != nil {
+		return err
+	}
+	_, err = db.ExecContext(ctx, `WITH f AS (INSERT INTO core.firms VALUES ('00000000-0000-4000-8000-000000000009','legalAI law review') ON CONFLICT DO NOTHING)
+		INSERT INTO core.users (id, firm_id, email, is_reviewer) VALUES ('99999999-9999-4999-8999-999999999999','00000000-0000-4000-8000-000000000009','reviewer@example.test',true) ON CONFLICT DO NOTHING`)
 	return err
 }

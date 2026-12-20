@@ -6,6 +6,8 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"slices"
+	"strings"
 	"testing"
 
 	"github.com/google/uuid"
@@ -73,17 +75,45 @@ func TestTreatmentFromLoadToReview(t *testing.T) {
 	if len(got) != 1 || got[0].Kind != "overruled" || got[0].Confirmed || got[0].By == nil || got[0].By.ID != got[0].In.ID || got[0].By.Bench != 3 {
 		t.Fatalf("one event, in the words of the judgment that did it: %+v", got)
 	}
-	queue, err := l.Waiting(ctx, 10)
+	queue, _, err := l.Queue(ctx, "open", 10)
 	if err != nil || len(queue) != 2 {
 		t.Fatalf("both sentences wait for review: %d %v", len(queue), err)
 	}
-	if err := l.Review(ctx, got[0].ID, true, ""); err == nil {
+	if err := l.Decide(ctx, got[0].ID, "confirmed", "", ""); err == nil {
 		t.Error("a review needs a name")
 	}
-	if err := l.Review(ctx, uuid.New(), true, "A Lawyer"); err != ErrNotFound {
+	if err := l.Decide(ctx, uuid.New(), "confirmed", "", "A Lawyer"); err != ErrNotFound {
 		t.Errorf("got %v", err)
 	}
-	if err := l.Review(ctx, got[0].ID, true, "A Lawyer"); err != nil {
+	if err := l.Decide(ctx, got[0].ID, "confirmed", "It says so.", "A Lawyer"); err != nil {
+		t.Fatal(err)
+	}
+	if err := l.Decide(ctx, got[0].ID, "certain", "", "A Lawyer"); err == nil {
+		t.Error("an unknown decision was saved")
+	}
+	one, around, history, err := l.Open(ctx, got[0].ID)
+	if err != nil || one.State != "confirmed" || one.Of.Title == "" || len(history) != 1 || history[0].Note != "It says so." {
+		t.Errorf("opened %+v, history %+v, %v", one, history, err)
+	}
+	held := false
+	for _, p := range around {
+		held = held || p.Id == one.Passage.String() && strings.Contains(p.Text, one.Sentence[:20])
+	}
+	if !held {
+		t.Error("the sentence is not in the text shown around it")
+	}
+	// Taken back, it waits again, and both decisions are kept.
+	if err := l.Decide(ctx, got[0].ID, "open", "", "A Lawyer"); err != nil {
+		t.Fatal(err)
+	}
+	open, counts, err := l.Queue(ctx, "open", 50)
+	if err != nil || counts["open"] != len(open) || counts["confirmed"] != 0 || !slices.ContainsFunc(open, func(e Entry) bool { return e.ID == got[0].ID }) {
+		t.Errorf("after an undo: %v %v", counts, err)
+	}
+	if _, _, history, _ = l.Open(ctx, got[0].ID); len(history) != 2 || history[0].Decision != "open" {
+		t.Errorf("the undo was not kept: %+v", history)
+	}
+	if err := l.Decide(ctx, got[0].ID, "confirmed", "", "A Lawyer"); err != nil {
 		t.Fatal(err)
 	}
 	check() // running it again must keep the lawyer's decision
@@ -91,7 +121,7 @@ func TestTreatmentFromLoadToReview(t *testing.T) {
 		t.Fatalf("%+v", got)
 	}
 	for _, q := range queue {
-		if err := l.Review(ctx, q.ID, false, "A Lawyer"); err != nil {
+		if err := l.Decide(ctx, q.ID, "rejected", "", "A Lawyer"); err != nil {
 			t.Fatal(err)
 		}
 	}

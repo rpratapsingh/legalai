@@ -51,8 +51,9 @@ func (l *Library) EnsureIndex(ctx context.Context) error {
 	}, nil)
 }
 
-// Progress says how far a run is. Judgments counts those this run will do.
-type Progress struct{ Done, Judgments, Passages int }
+// Progress says how far a run is. Judgments and Of count what this run will do.
+// The most cited judgments are long, so only passages tell how much time is left.
+type Progress struct{ Done, Judgments, Passages, Of int }
 
 // Fill puts judgments into the index, the ones other judgments cite most first.
 // Most limits it to that many from the top; 0 means all. Those already there are
@@ -82,6 +83,9 @@ func (l *Library) Fill(ctx context.Context, models pb.ModelGatewayServiceClient,
 		return err
 	}
 	p := Progress{Judgments: len(todo)}
+	for _, w := range todo {
+		p.Of += w.passages
+	}
 	for len(todo) > 0 {
 		n, size := 0, 0
 		for n < len(todo) && (n == 0 || size+todo[n].passages <= fillBatch) {
@@ -107,12 +111,12 @@ type wanted struct {
 // wanted lists the judgments to add, in order. A judgment counts once for each
 // other judgment that cites it, by any of the numbers we know it under.
 func (l *Library) wanted(ctx context.Context, most int) ([]wanted, error) {
-	rows, err := l.DB.Query(ctx, `WITH names AS (SELECT key, judgment_id FROM corpus.judgment_citations UNION SELECT key, judgment_id FROM corpus.citation_aliases),
-		cited AS (SELECT n.judgment_id, count(DISTINCT p.judgment_id) AS times FROM corpus.references r JOIN names n ON n.key=r.cited_key JOIN corpus.passages p ON p.id=r.passage_id AND p.current
-			WHERE p.judgment_id<>n.judgment_id GROUP BY 1),
-		sized AS (SELECT judgment_id, count(*) AS passages FROM corpus.passages WHERE current GROUP BY 1),
-		top AS (SELECT j.id, s.passages, row_number() OVER (ORDER BY coalesce(c.times,0) DESC, j.decided DESC, j.id) AS place
-			FROM corpus.judgments j JOIN sized s ON s.judgment_id=j.id LEFT JOIN cited c ON c.judgment_id=j.id WHERE j.held_back='')
+	if _, err := l.DB.Exec(ctx, `SELECT corpus.count_citations()`); err != nil {
+		return nil, err
+	}
+	rows, err := l.DB.Query(ctx, `WITH sized AS (SELECT judgment_id, count(*) AS passages FROM corpus.passages WHERE current GROUP BY 1),
+		top AS (SELECT j.id, s.passages, row_number() OVER (ORDER BY j.times_cited DESC, j.decided DESC, j.id) AS place
+			FROM corpus.judgments j JOIN sized s ON s.judgment_id=j.id WHERE j.held_back='')
 		SELECT t.id, t.passages FROM top t WHERE ($2=0 OR t.place<=$2) AND NOT EXISTS (SELECT 1 FROM corpus.indexed i WHERE i.index_name=$1 AND i.judgment_id=t.id) ORDER BY t.place`, l.Index, most)
 	if err != nil {
 		return nil, err

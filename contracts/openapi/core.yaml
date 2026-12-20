@@ -42,7 +42,7 @@ components:
   schemas:
     Role: { type: string, enum: [owner, editor, viewer] }
     Kind: { type: string, enum: [litigation, due_diligence, contract, advisory] }
-    Me: { type: object, required: [id, email, isAdmin, firm], properties: { id: { type: string, format: uuid }, email: { type: string }, isAdmin: { type: boolean }, firm: { type: string } } }
+    Me: { type: object, required: [id, email, isAdmin, isReviewer, firm], properties: { isReviewer: { type: boolean, description: "One of our own lawyers, who sees only the law review." }, id: { type: string, format: uuid }, email: { type: string }, isAdmin: { type: boolean }, firm: { type: string } } }
     NewClient: { type: object, required: [name], properties: { name: { type: string, minLength: 1, maxLength: 200 } } }
     Client: { type: object, required: [id, name, projectCount], properties: { id: { type: string, format: uuid }, name: { type: string }, projectCount: { type: integer, description: Only projects this person can open. } } }
     ClientList: { type: object, required: [clients], properties: { clients: { type: array, items: { $ref: "#/components/schemas/Client" } } } }

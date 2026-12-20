@@ -70,7 +70,7 @@ function Threads({ projectId, threadId }: { projectId: string; threadId?: string
   return <ul className="m-0 list-none p-0">{recent(threads.data, threadId, 8).map((t) => <li key={t.id}><Link to="/projects/$projectId/threads/$threadId" params={{ projectId, threadId: t.id }} title={t.title} className="block truncate border-l-2 border-transparent py-1 pr-3 pl-[34px] text-[13px] text-soft no-underline hover:bg-side" activeProps={{ className: "border-l-accent! bg-side font-medium text-ink!" }}>{t.title}</Link></li>)}</ul>;
 }
 
-function Person({ me }: { me: Me }) {
+export function Person({ me }: { me: Me }) {
   const queries = useQueryClient();
   const [theme, setTheme] = useState<Theme>(savedTheme);
   const out = useMutation({ mutationFn: () => read(core.POST("/v1/auth/logout" as never)), onSuccess: () => { queries.clear(); window.location.assign("/"); } });

@@ -25,6 +25,6 @@ The local models are tiny. They show that the parts work together, not how good 
 | A long task | `recipes/` (what it does), `services/agents/internal/runs` (how it runs) |
 | How the screens look | `libs/ts/ui` (colours, type, shared parts), then `apps/web/src/shell.tsx` (sidebar) and `matter.tsx` (tabs) |
 | Which model does a job | `config/models.*.yaml` |
-| What later judgments did to a case | `services/corpus/internal/citator` (the rules), `corpus review` (the queue for lawyers) |
+| What later judgments did to a case | `services/corpus/internal/citator` (the rules), `services/corpus/internal/review` and `apps/web/src/review.tsx` (the queue for our own lawyers; sign in as `reviewer@example.test`) |
 | What an old criminal law section became | `services/corpus/codes` (the rows), then `corpus load-codes`, `corpus review-codes` and `corpus score-codes` |
 | What one service says to another | `contracts/`, then `go generate ./...` and `pnpm run generate` |

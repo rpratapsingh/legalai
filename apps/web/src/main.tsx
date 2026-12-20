@@ -5,6 +5,7 @@ import { StrictMode } from "react";
 import { createRoot } from "react-dom/client";
 import { useMe } from "./data";
 import { DatesTab, DocumentsTab, FindingsTab, MatterLayout, ThreadPage, ThreadsTab, WorkTab } from "./matter";
+import { Review } from "./review";
 import { Page, Shell } from "./shell";
 import "./styles.css";
 import { applyTheme, savedTheme } from "./theme";
@@ -24,6 +25,7 @@ function App() {
     return <main className="mx-auto mt-32 max-w-sm p-6"><Mark size={32} /><h1 className="mt-4 mb-0 text-2xl font-semibold tracking-tight">legalAI</h1><p className="mt-1 mb-6 text-soft">Legal research and case work, with every source checked.</p><a href="/api/core/v1/auth/login" className="inline-block rounded bg-act px-4 py-2 text-[13px] font-medium text-on-act no-underline">Sign in with your firm account</a></main>;
   }
   if (!me.data) return <main className="p-10"><Problem error={me.error} retry={() => void me.refetch()} /></main>;
+  if (me.data.isReviewer) return <Review me={me.data} />; // our own lawyers see no firm's work
   return <Shell me={me.data}><Outlet /></Shell>;
 }
 
