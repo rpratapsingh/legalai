@@ -570,6 +570,30 @@ type Upload struct {
 	UploadUrl string             `json:"uploadUrl"`
 }
 
+// Usage defines model for Usage.
+type Usage struct {
+	Jobs    []UsageLine `json:"jobs"`
+	Limit   *int64      `json:"limit,omitempty"`
+	Matters []UsageLine `json:"matters"`
+	Month   string      `json:"month"`
+	People  []UsageLine `json:"people"`
+
+	// ThisMonth What counts towards the limit now.
+	ThisMonth int64 `json:"thisMonth"`
+
+	// Tokens Read and written by the models in that month.
+	Tokens int64 `json:"tokens"`
+}
+
+// UsageLine defines model for UsageLine.
+type UsageLine struct {
+	Calls      int64  `json:"calls"`
+	Client     string `json:"client"`
+	Name       string `json:"name"`
+	Restricted bool   `json:"restricted"`
+	Tokens     int64  `json:"tokens"`
+}
+
 // WaitToUnlock defines model for WaitToUnlock.
 type WaitToUnlock struct {
 	Minutes int `json:"minutes"`
@@ -720,6 +744,18 @@ type SetTrashDaysJSONBody struct {
 	Days int `json:"days"`
 }
 
+// GetUsageParams defines parameters for GetUsage.
+type GetUsageParams struct {
+	// Month YYYY-MM, this month when left out.
+	Month *string `form:"month,omitempty" json:"month,omitempty"`
+}
+
+// SetUsageLimitJSONBody defines body for SetUsageLimit for application/json ContentType.
+type SetUsageLimitJSONBody struct {
+	// Tokens Leave out for no limit.
+	Tokens *int64 `json:"tokens,omitempty"`
+}
+
 // FindWallTargetsParams defines parameters for FindWallTargets.
 type FindWallTargetsParams struct {
 	Name string `form:"name" json:"name"`
@@ -775,6 +811,9 @@ type SetMemberJSONRequestBody SetMemberJSONBody
 
 // SetTrashDaysJSONRequestBody defines body for SetTrashDays for application/json ContentType.
 type SetTrashDaysJSONRequestBody SetTrashDaysJSONBody
+
+// SetUsageLimitJSONRequestBody defines body for SetUsageLimit for application/json ContentType.
+type SetUsageLimitJSONRequestBody SetUsageLimitJSONBody
 
 // AddWallJSONRequestBody defines body for AddWall for application/json ContentType.
 type AddWallJSONRequestBody = NewWall
@@ -934,6 +973,12 @@ type ServerInterface interface {
 
 	// (DELETE /v1/trash/{projectId})
 	RestoreMatter(w http.ResponseWriter, r *http.Request, projectId ProjectId)
+
+	// (GET /v1/usage)
+	GetUsage(w http.ResponseWriter, r *http.Request, params GetUsageParams)
+
+	// (PUT /v1/usage-limit)
+	SetUsageLimit(w http.ResponseWriter, r *http.Request)
 
 	// (GET /v1/wall-targets)
 	FindWallTargets(w http.ResponseWriter, r *http.Request, params FindWallTargetsParams)
@@ -1203,6 +1248,16 @@ func (_ Unimplemented) SetTrashDays(w http.ResponseWriter, r *http.Request) {
 
 // (DELETE /v1/trash/{projectId})
 func (_ Unimplemented) RestoreMatter(w http.ResponseWriter, r *http.Request, projectId ProjectId) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// (GET /v1/usage)
+func (_ Unimplemented) GetUsage(w http.ResponseWriter, r *http.Request, params GetUsageParams) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// (PUT /v1/usage-limit)
+func (_ Unimplemented) SetUsageLimit(w http.ResponseWriter, r *http.Request) {
 	w.WriteHeader(http.StatusNotImplemented)
 }
 
@@ -2773,6 +2828,53 @@ func (siw *ServerInterfaceWrapper) RestoreMatter(w http.ResponseWriter, r *http.
 	handler.ServeHTTP(w, r)
 }
 
+// GetUsage operation middleware
+func (siw *ServerInterfaceWrapper) GetUsage(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params GetUsageParams
+
+	// ------------- Optional query parameter "month" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "month", r.URL.Query(), &params.Month, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "month"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "month", Err: err})
+		}
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.GetUsage(w, r, params)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// SetUsageLimit operation middleware
+func (siw *ServerInterfaceWrapper) SetUsageLimit(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.SetUsageLimit(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
 // FindWallTargets operation middleware
 func (siw *ServerInterfaceWrapper) FindWallTargets(w http.ResponseWriter, r *http.Request) {
 
@@ -3102,6 +3204,12 @@ func HandlerWithOptions(si ServerInterface, options ChiServerOptions) http.Handl
 	})
 	r.Group(func(r chi.Router) {
 		r.Delete(options.BaseURL+"/v1/holds/{holdId}", wrapper.LiftHold)
+	})
+	r.Group(func(r chi.Router) {
+		r.Get(options.BaseURL+"/v1/usage", wrapper.GetUsage)
+	})
+	r.Group(func(r chi.Router) {
+		r.Put(options.BaseURL+"/v1/usage-limit", wrapper.SetUsageLimit)
 	})
 	r.Group(func(r chi.Router) {
 		r.Get(options.BaseURL+"/v1/projects/{projectId}/documents", wrapper.ListDocuments)
@@ -4226,6 +4334,44 @@ func (response RestoreMatter204Response) VisitRestoreMatterResponse(w http.Respo
 	return nil
 }
 
+type GetUsageRequestObject struct {
+	Params GetUsageParams
+}
+
+type GetUsageResponseObject interface {
+	VisitGetUsageResponse(w http.ResponseWriter) error
+}
+
+type GetUsage200JSONResponse Usage
+
+func (response GetUsage200JSONResponse) VisitGetUsageResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type SetUsageLimitRequestObject struct {
+	Body *SetUsageLimitJSONRequestBody
+}
+
+type SetUsageLimitResponseObject interface {
+	VisitSetUsageLimitResponse(w http.ResponseWriter) error
+}
+
+type SetUsageLimit204Response struct {
+}
+
+func (response SetUsageLimit204Response) VisitSetUsageLimitResponse(w http.ResponseWriter) error {
+	w.WriteHeader(204)
+	return nil
+}
+
 type FindWallTargetsRequestObject struct {
 	Params FindWallTargetsParams
 }
@@ -4456,6 +4602,12 @@ type StrictServerInterface interface {
 
 	// (DELETE /v1/trash/{projectId})
 	RestoreMatter(ctx context.Context, request RestoreMatterRequestObject) (RestoreMatterResponseObject, error)
+
+	// (GET /v1/usage)
+	GetUsage(ctx context.Context, request GetUsageRequestObject) (GetUsageResponseObject, error)
+
+	// (PUT /v1/usage-limit)
+	SetUsageLimit(ctx context.Context, request SetUsageLimitRequestObject) (SetUsageLimitResponseObject, error)
 
 	// (GET /v1/wall-targets)
 	FindWallTargets(ctx context.Context, request FindWallTargetsRequestObject) (FindWallTargetsResponseObject, error)
@@ -5938,6 +6090,63 @@ func (sh *strictHandler) RestoreMatter(w http.ResponseWriter, r *http.Request, p
 		sh.options.ResponseErrorHandlerFunc(w, r, err)
 	} else if validResponse, ok := response.(RestoreMatterResponseObject); ok {
 		if err := validResponse.VisitRestoreMatterResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// GetUsage operation middleware
+func (sh *strictHandler) GetUsage(w http.ResponseWriter, r *http.Request, params GetUsageParams) {
+	var request GetUsageRequestObject
+
+	request.Params = params
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.GetUsage(ctx, request.(GetUsageRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "GetUsage")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(GetUsageResponseObject); ok {
+		if err := validResponse.VisitGetUsageResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// SetUsageLimit operation middleware
+func (sh *strictHandler) SetUsageLimit(w http.ResponseWriter, r *http.Request) {
+	var request SetUsageLimitRequestObject
+
+	var body SetUsageLimitJSONRequestBody
+	if err := runtime.BindJSONBody(r, &body); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.SetUsageLimit(ctx, request.(SetUsageLimitRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "SetUsageLimit")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(SetUsageLimitResponseObject); ok {
+		if err := validResponse.VisitSetUsageLimitResponse(w); err != nil {
 			sh.options.ResponseErrorHandlerFunc(w, r, err)
 		}
 	} else if response != nil {

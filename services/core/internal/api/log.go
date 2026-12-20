@@ -26,7 +26,7 @@ var logKinds = map[LogKind][]string{
 	LogSignin:    {"session"},
 	LogUse:       {"matter", "question", "source", "files", "work"},
 	LogFiles:     {"document", "folder"},
-	LogAccess:    {"project", "client", "member", "group", "owner", "wall", "person"},
+	LogAccess:    {"project", "client", "member", "group", "owner", "wall", "person", "usage"},
 	LogDeletions: {"deletion", "hold"},
 	LogExports:   {"file", "log"},
 }
@@ -101,6 +101,7 @@ type logDetail struct {
 	What, Format, Kind, Role string
 	Documents                []uuid.UUID
 	Entries, Days            int
+	Tokens                   int64
 }
 
 func (s *server) page(ctx context.Context, f logFilter) (Log, error) {
@@ -258,6 +259,11 @@ func said(action, about string, d logDetail) string {
 		return "Brought the matter back from the trash"
 	case "deletion.erased":
 		return "The matter was erased, as approved"
+	case "usage.limit":
+		if d.Tokens == 0 {
+			return "Removed the monthly limit on model use"
+		}
+		return fmt.Sprintf("Set the monthly limit to %d tokens", d.Tokens)
 	case "deletion.days":
 		return fmt.Sprintf("Set the time in the trash to %d days", d.Days)
 	case "hold.placed":

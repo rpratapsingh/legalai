@@ -39,6 +39,20 @@ message OpenWorkResponse {
 message EndWorkRequest { string work_id = 1; }
 message EndWorkResponse {}
 
+// What model calls used. For the model gateway, which says whom each call was for.
+service UsageService {
+  // The same report ID counts once.
+  rpc RecordUsage(RecordUsageRequest) returns (RecordUsageResponse);
+}
+message Used {
+  string firm_id = 1; string user_id = 2;
+  string project_id = 3; // all zeros when there is no matter
+  string job = 4; string model = 5; int64 at = 6; // seconds since 1970
+  int64 calls = 7; int64 input_tokens = 8; int64 output_tokens = 9; int64 cached_tokens = 10;
+}
+message RecordUsageRequest { string report_id = 1; repeated Used used = 2; }
+message RecordUsageResponse {}
+
 // Erasing what was approved and is due. No identity comes with these calls, and
 // none is needed: they only name a deletion, and core decides whether it may happen.
 service DeletionService {

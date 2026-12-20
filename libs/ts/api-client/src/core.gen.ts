@@ -563,6 +563,40 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/usage": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** @description For admins. How much the models were used in one month, by kind of work, person and matter. */
+        get: operations["getUsage"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/usage-limit": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** @description For admins. Once it is used up, new work is refused with 402 until the month ends. Running work finishes. */
+        put: operations["setUsageLimit"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/projects/{projectId}/documents": {
         parameters: {
             query?: never;
@@ -1104,6 +1138,33 @@ export interface components {
         };
         HoldList: {
             holds: components["schemas"]["Hold"][];
+        };
+        UsageLine: {
+            name: string;
+            client: string;
+            restricted: boolean;
+            /** Format: int64 */
+            calls: number;
+            /** Format: int64 */
+            tokens: number;
+        };
+        Usage: {
+            month: string;
+            /**
+             * Format: int64
+             * @description Read and written by the models in that month.
+             */
+            tokens: number;
+            /**
+             * Format: int64
+             * @description What counts towards the limit now.
+             */
+            thisMonth: number;
+            /** Format: int64 */
+            limit?: number;
+            jobs: components["schemas"]["UsageLine"][];
+            people: components["schemas"]["UsageLine"][];
+            matters: components["schemas"]["UsageLine"][];
         };
     };
     responses: never;
@@ -2089,6 +2150,57 @@ export interface operations {
         requestBody?: never;
         responses: {
             /** @description asked or lifted */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    getUsage: {
+        parameters: {
+            query?: {
+                /** @description YYYY-MM, this month when left out. */
+                month?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description ok */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Usage"];
+                };
+            };
+        };
+    };
+    setUsageLimit: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    /**
+                     * Format: int64
+                     * @description Leave out for no limit.
+                     */
+                    tokens?: number;
+                };
+            };
+        };
+        responses: {
+            /** @description saved */
             204: {
                 headers: {
                     [name: string]: unknown;

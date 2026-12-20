@@ -16,6 +16,8 @@ import (
 	"google.golang.org/grpc/status"
 
 	pb "legalai.local/legalai/contracts/gen/go/modelgwv1"
+	"legalai.local/legalai/libs/go/usage"
+	"legalai.local/legalai/services/modelgw/internal/meter"
 	"legalai.local/legalai/services/modelgw/internal/provider"
 	"legalai.local/legalai/services/modelgw/internal/routes"
 )
@@ -23,6 +25,7 @@ import (
 const maxTexts, maxPrompt = 128, 400_000
 
 type Server struct {
+	Meter *meter.Meter // nil counts nothing
 	pb.UnimplementedModelGatewayServiceServer
 	table     *routes.Table
 	providers map[string]provider.Provider
@@ -251,12 +254,19 @@ func (s *Server) Generate(in *pb.GenerateRequest, out pb.ModelGatewayService_Gen
 			use, err = s.retry(out.Context(), fr, func(ctx context.Context) (provider.Usage, error) { return fp.Generate(ctx, fr, prompt, emit) }, func() bool { return !sent })
 		}
 	}
+	s.count(out.Context(), in.Job, r.Model, use) // a call that failed halfway was paid for too
 	// Never log the prompt or the answer.
 	slog.InfoContext(out.Context(), "model call", "job", in.Job, "model", r.Model, "input", use.Input, "output", use.Output, "cached", use.Cached, "ms", time.Since(began).Milliseconds(), "ok", err == nil)
 	if err != nil {
 		return grpcError(err)
 	}
 	return out.Send(&pb.GenerateResponse{Event: &pb.GenerateResponse_Done{Done: &pb.Usage{Model: r.Model, InputTokens: use.Input, OutputTokens: use.Output, CachedTokens: use.Cached, CutShort: use.CutShort, Declined: use.Declined, ContextTokens: int64(r.ContextTokens)}}})
+}
+
+func (s *Server) count(ctx context.Context, job, model string, u provider.Usage) {
+	if who, ok := usage.From(ctx); ok && u.Input+u.Output > 0 {
+		s.Meter.Add(who, job, model, u.Input, u.Output, u.Cached)
+	}
 }
 
 func (s *Server) Embed(ctx context.Context, in *pb.EmbedRequest) (*pb.EmbedResponse, error) {
@@ -283,13 +293,14 @@ func (s *Server) Embed(ctx context.Context, in *pb.EmbedRequest) (*pb.EmbedRespo
 	}
 	defer leave()
 	var vectors [][]float32
-	_, err = s.retry(ctx, r, func(ctx context.Context) (u provider.Usage, err error) {
-		vectors, err = p.Embed(ctx, r, texts)
+	use, err := s.retry(ctx, r, func(ctx context.Context) (u provider.Usage, err error) {
+		vectors, u.Input, err = p.Embed(ctx, r, texts)
 		return u, err
 	}, func() bool { return true })
 	if err != nil {
 		return nil, grpcError(err)
 	}
+	s.count(ctx, in.Job, r.Model, use)
 	if len(vectors) != len(in.Texts) {
 		return nil, status.Error(codes.Internal, "the model returned the wrong number of vectors")
 	}

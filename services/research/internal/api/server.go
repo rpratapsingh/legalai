@@ -64,6 +64,8 @@ func fail(w http.ResponseWriter, r *http.Request, err error) {
 	// 42501: the row rules refused it. Say the same as for something missing.
 	case errors.Is(err, pgx.ErrNoRows), pg != nil && pg.Code == "42501":
 		problem(w, http.StatusNotFound, "not found")
+	case pg != nil && pg.Code == "53400":
+		problem(w, http.StatusPaymentRequired, "your firm has used its limit for this month")
 	case errors.Is(err, errInvalid), pg != nil && pg.Code == "23505":
 		problem(w, http.StatusBadRequest, "the request is not valid")
 	default:

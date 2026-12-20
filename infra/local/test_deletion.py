@@ -135,7 +135,7 @@ if local:
     record = next(d for d in admin.call("GET", CORE + "/deletions")[1]["deletions"] if d["id"] == request["id"])
     check("the record says who, when and how much", record["askedBy"] == "asha@example.test" and record["decidedBy"] == "admin@example.test" and record["erasedAt"] and record["counts"]["files"] == 2 and all(record["counts"][k] > 0 for k in ("passages", "stored", "work")), record)
     left = {t: n for t in sql("SELECT string_agg(format('%I.%I', table_schema, table_name), ' ') FROM information_schema.columns WHERE table_schema IN ('core','research','agents','search') AND column_name='project_id'").split()
-            if not t.startswith(("core.audit_events", "core.deletions")) and (n := int(sql(f"SELECT count(*) FROM {t} WHERE project_id = '{gone}'")))}
+            if not t.startswith(("core.audit_events", "core.deletions", "core.usage")) and (n := int(sql(f"SELECT count(*) FROM {t} WHERE project_id = '{gone}'")))}
     check("no table holds a row of the matter", not left, left)
     others = {t: n for t, n in traces(ODD).items() if int(sql(f"SELECT count(*) FROM {t} x WHERE x::text ILIKE '%{ODD}%' AND x::text NOT LIKE '%{kept}%'"))}
     check("the odd word is left only in the other matter", not others, others)

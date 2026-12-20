@@ -15,6 +15,7 @@ import (
 	"net/http"
 	"os"
 	"os/signal"
+	"strconv"
 	"syscall"
 	"time"
 
@@ -99,11 +100,15 @@ func serve(ctx context.Context) error {
 		return err
 	}
 	defer ingest.Close()
+	perMinute, err := strconv.Atoi(env("REQUESTS_PER_MINUTE"))
+	if err != nil || perMinute < 0 {
+		return errors.New("REQUESTS_PER_MINUTE must be a number, 0 for no limit")
+	}
 	var si *signin.Handler
 	err = health.Reach(ctx, "the sign-in service", func(context.Context) error {
 		// It keeps the context it is given, so it gets the one that lasts.
 		si, err = signin.New(ctx, db, key, signin.Config{Issuer: env("OIDC_ISSUER"), ClientID: env("OIDC_CLIENT_ID"), ClientSecret: env("OIDC_CLIENT_SECRET"),
-			RedirectURL: base + "/api/core/v1/auth/callback", HomeURL: env("HOME_URL"), SecureCookies: os.Getenv("LEGALAI_ENV") != "local"})
+			RedirectURL: base + "/api/core/v1/auth/callback", HomeURL: env("HOME_URL"), SecureCookies: os.Getenv("LEGALAI_ENV") != "local", PerMinute: perMinute})
 		return err
 	})
 	if err != nil {
@@ -127,6 +132,7 @@ func serve(ctx context.Context) error {
 	corepb.RegisterWorkServiceServer(background, tasks)
 	corepb.RegisterProjectServiceServer(background, tasks)
 	corepb.RegisterDeletionServiceServer(background, &work.Eraser{DB: db})
+	corepb.RegisterUsageServiceServer(background, &work.Usage{DB: db})
 	corepb.RegisterDocumentJobServiceServer(background, &documents.Server{DB: db, Key: key})
 	defer background.GracefulStop()
 

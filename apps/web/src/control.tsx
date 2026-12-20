@@ -3,6 +3,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useRef, useState } from "react";
 import { Deletions, Holds, useDeletions } from "./deletions";
 import { ActivityLog } from "./log";
+import { ModelUsage, UsageWarning } from "./usage";
 import { Walls } from "./walls";
 import { called, people, useGroups, usePeople } from "./access";
 import { useMe } from "./data";
@@ -12,7 +13,7 @@ import { Button, Dot, Eyebrow, Field, Label, Problem, Waiting } from "./ui";
 const useOrphans = () => useQuery<Orphan[]>({ queryKey: ["orphans"], queryFn: async () => (await read(core.GET("/v1/matters-without-owner"))).matters });
 const taken = (e: unknown) => e instanceof ApiError && e.status === 409;
 
-type Part = "people" | "groups" | "walls" | "orphans" | "deletions" | "holds" | "log";
+type Part = "people" | "groups" | "walls" | "orphans" | "deletions" | "holds" | "usage" | "log";
 
 /** Where a firm's admins run the firm. Nothing here opens a matter. */
 export function ControlCenter() {
@@ -30,8 +31,9 @@ function Admin({ part, onPart, myId, firm }: { part: Part; onPart: (p: Part) => 
     <Page>
       <h1 className="m-0 text-2xl font-semibold tracking-tight">Control center</h1>
       <p className="mt-1 mb-5 text-soft">{firm}. Admins manage people here and cannot read matters.</p>
-      <div role="group" aria-label="What to manage" className="mb-6 flex flex-wrap gap-5 border-b border-line">{([["people", "People"], ["groups", "Groups"], ["walls", "Ethical walls"], ["orphans", "Matters without an owner"], ["deletions", "Deletion"], ["holds", "Legal holds"], ["log", "Activity"]] as const).map(([k, name]) => <button key={k} type="button" aria-pressed={part === k} onClick={() => onPart(k)} className={`-mb-px flex cursor-pointer items-center gap-1.5 border-0 border-b-2 bg-transparent px-0 pb-2 ${part === k ? "border-b-accent font-medium text-ink" : "border-b-transparent text-soft hover:text-ink"}`}>{name}{!!waits[k] && <Dot>{`${waits[k]} waiting`}</Dot>}</button>)}</div>
-      {part === "people" ? <PeopleList myId={myId} /> : part === "groups" ? <Groups myId={myId} /> : part === "walls" ? <Walls myId={myId} /> : part === "log" ? <ActivityLog /> : part === "deletions" ? <Deletions /> : part === "holds" ? <Holds /> : <Orphans myId={myId} list={orphans} />}
+      {part !== "usage" && <UsageWarning onOpen={() => onPart("usage")} />}
+      <div role="group" aria-label="What to manage" className="mb-6 flex flex-wrap gap-5 border-b border-line">{([["people", "People"], ["groups", "Groups"], ["walls", "Ethical walls"], ["orphans", "Matters without an owner"], ["deletions", "Deletion"], ["holds", "Legal holds"], ["usage", "Usage"], ["log", "Activity"]] as const).map(([k, name]) => <button key={k} type="button" aria-pressed={part === k} onClick={() => onPart(k)} className={`-mb-px flex cursor-pointer items-center gap-1.5 border-0 border-b-2 bg-transparent px-0 pb-2 ${part === k ? "border-b-accent font-medium text-ink" : "border-b-transparent text-soft hover:text-ink"}`}>{name}{!!waits[k] && <Dot>{`${waits[k]} waiting`}</Dot>}</button>)}</div>
+      {part === "people" ? <PeopleList myId={myId} /> : part === "groups" ? <Groups myId={myId} /> : part === "walls" ? <Walls myId={myId} /> : part === "log" ? <ActivityLog /> : part === "deletions" ? <Deletions /> : part === "holds" ? <Holds /> : part === "usage" ? <ModelUsage /> : <Orphans myId={myId} list={orphans} />}
     </Page>
   );
 }

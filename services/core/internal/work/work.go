@@ -47,6 +47,9 @@ func hide(err error) error {
 	if errors.Is(err, pgx.ErrNoRows) || errors.As(err, &pg) && pg.Code == "42501" {
 		return status.Error(codes.NotFound, "not found")
 	}
+	if pg != nil && pg.Code == "53400" {
+		return status.Error(codes.ResourceExhausted, "the monthly limit is used up")
+	}
 	slog.Error("work call failed")
 	return status.Error(codes.Unavailable, "try again")
 }
@@ -68,6 +71,9 @@ func (s *Server) StartWork(ctx context.Context, in *pb.StartWorkRequest) (*pb.St
 			return err
 		}
 		if done.RowsAffected() == 1 {
+			if _, err := tx.Exec(ctx, `SELECT core.check_usage()`); err != nil {
+				return err
+			}
 			_, err = tx.Exec(ctx, `INSERT INTO core.audit_events (firm_id,user_id,project_id,action,detail) VALUES ($1,$2,$3,'work.started',jsonb_build_object('work',$4::uuid,'kind',$5::text))`, who.FirmID(), who.UserID(), project, id, in.Kind)
 			return err
 		}

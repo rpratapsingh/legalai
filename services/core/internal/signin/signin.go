@@ -32,6 +32,7 @@ const (
 type Config struct {
 	Issuer, ClientID, ClientSecret, RedirectURL, HomeURL string
 	SecureCookies                                        bool
+	PerMinute                                            int // requests one person may make, counted by each copy; 0 for no limit
 }
 
 type Handler struct {
@@ -40,6 +41,7 @@ type Handler struct {
 	cfg    Config
 	oauth  oauth2.Config
 	verify *oidc.IDTokenVerifier
+	pace   *pace
 }
 
 func New(ctx context.Context, db *tenantdb.DB, key ed25519.PrivateKey, cfg Config) (*Handler, error) {
@@ -47,7 +49,7 @@ func New(ctx context.Context, db *tenantdb.DB, key ed25519.PrivateKey, cfg Confi
 	if err != nil {
 		return nil, err
 	}
-	return &Handler{db: db, key: key, cfg: cfg, verify: p.Verifier(&oidc.Config{ClientID: cfg.ClientID}),
+	return &Handler{pace: newPace(cfg.PerMinute), db: db, key: key, cfg: cfg, verify: p.Verifier(&oidc.Config{ClientID: cfg.ClientID}),
 		oauth: oauth2.Config{ClientID: cfg.ClientID, ClientSecret: cfg.ClientSecret, Endpoint: p.Endpoint(), RedirectURL: cfg.RedirectURL, Scopes: []string{oidc.ScopeOpenID, "email"}}}, nil
 }
 
@@ -146,6 +148,10 @@ func (h *Handler) Check(w http.ResponseWriter, r *http.Request) {
 	err = h.db.BeforeSignIn(r.Context(), func(tx pgx.Tx) error {
 		return tx.QueryRow(r.Context(), `SELECT firm, person, reviewer FROM core.session_identity($1)`, digest(c.Value)).Scan(&firm, &user, &reviewer)
 	})
+	if err == nil && !h.pace.allow(user, time.Now()) {
+		w.WriteHeader(http.StatusTooManyRequests)
+		return
+	}
 	if err == nil {
 		issue, token := authz.Issue, ""
 		if reviewer {

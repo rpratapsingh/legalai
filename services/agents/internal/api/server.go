@@ -82,6 +82,8 @@ func fail(w http.ResponseWriter, r *http.Request, err error) {
 	switch {
 	case errors.Is(err, pgx.ErrNoRows), pg != nil && pg.Code == "42501", status.Code(err) == codes.NotFound:
 		problem(w, http.StatusNotFound, "not found")
+	case status.Code(err) == codes.ResourceExhausted:
+		problem(w, http.StatusPaymentRequired, "your firm has used its limit for this month")
 	case errors.Is(err, errInvalid), pg != nil && pg.Code == "23505":
 		problem(w, http.StatusBadRequest, "the request is not valid")
 	default:

@@ -15,6 +15,7 @@ import (
 
 	"legalai.local/legalai/libs/go/authz"
 	"legalai.local/legalai/libs/go/tenantdb"
+	"legalai.local/legalai/libs/go/usage"
 	"legalai.local/legalai/services/research/internal/answer"
 )
 
@@ -103,6 +104,9 @@ func (s *Service) Start(ctx context.Context, who authz.AccessScope, a Ask) (thre
 		if !errors.Is(err, pgx.ErrNoRows) {
 			return err
 		}
+		if _, err := tx.Exec(ctx, `SELECT core.check_usage()`); err != nil {
+			return err
+		}
 		if a.Thread != nil {
 			thread = *a.Thread
 		} else {
@@ -130,6 +134,7 @@ func (s *Service) run(who authz.AccessScope, a Ask) {
 	defer s.running.Done()
 	ctx, cancel := context.WithTimeout(s.quit, s.Limit)
 	defer cancel()
+	ctx = usage.With(ctx, who, a.Project)
 	go s.watch(ctx, cancel, who, a.ID)
 	n := 0
 	began := time.Now()

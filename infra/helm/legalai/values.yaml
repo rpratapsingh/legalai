@@ -17,6 +17,7 @@ settings:
   FIRM_INDEX: firm-v1
   ANSWER_SOURCES: "8"
   CORE_GRPC_ADDR: dns:///core-grpc:9089
+  REQUESTS_PER_MINUTE: "600"   # by one person, counted by each copy of core
   SEARCH_ADDR: dns:///search:9085
   INGEST_ADDR: dns:///ingest:9084
   MODELGW_ADDR: dns:///modelgw:9086
@@ -30,8 +31,8 @@ services:
     replicas: 2
     ports: { http: 8081, session: 9081, grpc: 9089 }
     listen: { CORE_ADDR: http, CORE_INTERNAL_ADDR: session, CORE_GRPC_ADDR: grpc }
-    callers: { http: [gateway], session: [gateway], grpc: [ingest, agents, agents-worker] }
-    settings: [LEGALAI_ENV, PUBLIC_URL, HOME_URL, OIDC_ISSUER, OIDC_CLIENT_ID, S3_REGION, S3_ENDPOINT, S3_QUARANTINE_BUCKET, S3_DOCUMENTS_BUCKET, TEMPORAL_ADDR, SEARCH_ADDR, INGEST_ADDR]
+    callers: { http: [gateway], session: [gateway], grpc: [ingest, agents, agents-worker, modelgw] }
+    settings: [LEGALAI_ENV, PUBLIC_URL, HOME_URL, OIDC_ISSUER, OIDC_CLIENT_ID, S3_REGION, S3_ENDPOINT, S3_QUARANTINE_BUCKET, S3_DOCUMENTS_BUCKET, TEMPORAL_ADDR, SEARCH_ADDR, INGEST_ADDR, REQUESTS_PER_MINUTE]
     secrets: [DB_WRITE_URL, DB_READ_URL, OIDC_CLIENT_SECRET, SCOPE_SIGNING_SEED]
     reaches: [postgres, temporal, storage, signin, search, ingest]
     migrate: true
@@ -95,8 +96,8 @@ services:
     ports: { grpc: 9086 }
     listen: { MODELGW_ADDR: grpc }
     callers: { grpc: [research, agents-worker, search, corpus] }
-    settings: [OLLAMA_URL]
-    reaches: [models]
+    settings: [OLLAMA_URL, CORE_GRPC_ADDR]
+    reaches: [models, core]
   corpus:
     replicas: 2
     args: [serve]

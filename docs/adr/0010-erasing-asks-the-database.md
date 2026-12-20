@@ -25,5 +25,7 @@ dangerous thing in the system.
   task that read it.
 - Backups, and space a database or index has not reused yet, can hold erased data
   for a while. Backups expire within 35 days.
+- The activity log and the count of model use keep the matter's ID and numbers, with
+  no words from it.
 - The record keeps the names of the matter and the client, so that the firm can show
   what was erased.

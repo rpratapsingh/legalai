@@ -24,6 +24,7 @@ import (
 	"go.temporal.io/api/serviceerror"
 	"go.temporal.io/sdk/activity"
 	"go.temporal.io/sdk/client"
+	"go.temporal.io/sdk/interceptor"
 	"go.temporal.io/sdk/worker"
 	"go.temporal.io/sdk/workflow"
 	"google.golang.org/grpc"
@@ -37,6 +38,7 @@ import (
 	"legalai.local/legalai/libs/go/rpc"
 	"legalai.local/legalai/libs/go/temporalx"
 	"legalai.local/legalai/libs/go/tenantdb"
+	"legalai.local/legalai/libs/go/usage"
 	"legalai.local/legalai/recipes"
 	"legalai.local/legalai/services/agents/internal/api"
 	"legalai.local/legalai/services/agents/internal/erasing"
@@ -190,7 +192,11 @@ func serve(ctx context.Context, web, work bool) error {
 	defer db.Close()
 	links := map[string]*grpc.ClientConn{}
 	for _, name := range []string{"CORE_GRPC_ADDR", "SEARCH_ADDR", "MODELGW_ADDR", "CORPUS_ADDR", "RESEARCH_GRPC_ADDR"} {
-		c, err := rpc.Dial(os.Getenv(name), grpc.WithDefaultCallOptions(grpc.MaxCallRecvMsgSize(16<<20)))
+		options := []grpc.DialOption{grpc.WithDefaultCallOptions(grpc.MaxCallRecvMsgSize(16 << 20))}
+		if name == "MODELGW_ADDR" {
+			options = append(options, usage.Dial()...)
+		}
+		c, err := rpc.Dial(os.Getenv(name), options...)
 		if err != nil {
 			return err
 		}
@@ -204,7 +210,7 @@ func serve(ctx context.Context, web, work bool) error {
 	}
 	defer t.Close()
 	if work {
-		w := worker.New(t, runs.Queue, worker.Options{MaxConcurrentActivityExecutionSize: 8, WorkerStopTimeout: 20 * time.Second})
+		w := worker.New(t, runs.Queue, worker.Options{MaxConcurrentActivityExecutionSize: 8, WorkerStopTimeout: 20 * time.Second, Interceptors: []interceptor.WorkerInterceptor{&job.Counted{}}})
 		w.RegisterWorkflowWithOptions(runs.RunRecipe, workflow.RegisterOptions{Name: runs.WorkflowName})
 		w.RegisterWorkflowWithOptions(runs.RunPart, workflow.RegisterOptions{Name: runs.PartName})
 		w.RegisterActivity(&runs.Activities{DB: db, Work: corepb.NewWorkServiceClient(links["CORE_GRPC_ADDR"]), Projects: core, Files: spb.NewSearchServiceClient(links["SEARCH_ADDR"]),

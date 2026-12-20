@@ -29,6 +29,7 @@ import (
 	"legalai.local/legalai/libs/go/health"
 	"legalai.local/legalai/libs/go/rpc"
 	"legalai.local/legalai/libs/go/tenantdb"
+	"legalai.local/legalai/libs/go/usage"
 	"legalai.local/legalai/services/research/internal/answer"
 	"legalai.local/legalai/services/research/internal/api"
 	"legalai.local/legalai/services/research/internal/threads"
@@ -78,7 +79,7 @@ func serve(ctx context.Context) error {
 		return err
 	}
 	defer law.Close()
-	models, err := rpc.Dial(os.Getenv("MODELGW_ADDR"))
+	models, err := rpc.Dial(os.Getenv("MODELGW_ADDR"), usage.Dial()...)
 	if err != nil {
 		return err
 	}

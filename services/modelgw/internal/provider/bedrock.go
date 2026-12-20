@@ -223,6 +223,6 @@ func plain(ctx context.Context, err error) error {
 }
 
 // Embed is not here yet. Titan has its own request format and needs its own test.
-func (Bedrock) Embed(context.Context, routes.Route, []string) ([][]float32, error) {
-	return nil, errors.New("provider: embeddings on bedrock are not built yet")
+func (Bedrock) Embed(context.Context, routes.Route, []string) ([][]float32, int64, error) {
+	return nil, 0, errors.New("provider: embeddings on bedrock are not built yet")
 }
