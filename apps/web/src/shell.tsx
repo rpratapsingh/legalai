@@ -4,7 +4,7 @@ import { Link, useParams } from "@tanstack/react-router";
 import { type ReactNode, useState } from "react";
 import { recent, useClients, useProjects, useThreads, useWaiting, waitsIn } from "./data";
 import { applyTheme, savedTheme, type Theme } from "./theme";
-import { Button, ChevronDown, ChevronRight, Dot, Eyebrow, LayoutGrid, Mark, Menu, Problem, SquarePen, Waiting } from "./ui";
+import { Button, ChevronDown, ChevronRight, Dot, Eyebrow, LayoutGrid, Mark, Menu, Problem, Settings, SquarePen, Waiting } from "./ui";
 
 export const Page = ({ children }: { children: ReactNode }) => <main className="flex-1 overflow-y-auto px-5 py-7 md:px-9"><div className="mx-auto max-w-[960px]">{children}</div></main>;
 
@@ -44,6 +44,7 @@ export function Sidebar({ me }: { me: Me }) {
         {projects.data?.length === 0 && <p className="m-0 px-3.5 text-[13px] text-soft">None yet.</p>}
         <ul className="m-0 list-none p-0">{recent(projects.data ?? [], projectId).map((p) => <Matter key={p.id} p={p} open={p.id === projectId} waits={Object.values(waitsIn(waiting.data, p.id)).some(Boolean)} />)}</ul>
       </div>
+      {me.isAdmin && <div className="border-t border-line py-1.5"><Link to="/control" className={row} activeProps={here}><Settings size={15} aria-hidden className="text-soft" />Control center</Link></div>}
       <Person me={me} />
     </nav>
   );
