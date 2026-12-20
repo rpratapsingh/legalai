@@ -12,6 +12,7 @@ export type NewProject = Core["schemas"]["NewProject"];
 export type Kind = Core["schemas"]["Kind"];
 export type Document = Core["schemas"]["Document"];
 export type LookIn = NonNullable<Research["schemas"]["NewQuestion"]["lookIn"]>;
+export type ActSection = Research["schemas"]["ActSection"];
 export type SectionNotes = Research["schemas"]["SectionNotes"];
 export type ThreadSummary = Research["schemas"]["ThreadSummary"];
 export type Thread = Research["schemas"]["Thread"];

@@ -385,8 +385,11 @@ func sources(ctx context.Context, tx pgx.Tx, task string, labels []int) ([]*mpb.
 		var kind, title, body string
 		err := row.Scan(&label, &kind, &title, &page, &body)
 		what := "Judgment: "
-		if kind == string(writer.File) {
+		switch writer.Kind(kind) {
+		case writer.File:
 			what = "File: "
+		case writer.Act: // a section has no page here; its dates are in the text
+			return &mpb.Source{Id: fmt.Sprintf("S%d", label), Text: title + "\n" + body}, err
 		}
 		return &mpb.Source{Id: fmt.Sprintf("S%d", label), Text: fmt.Sprintf("%s%s, page %d\n%s", what, title, page, body)}, err
 	})

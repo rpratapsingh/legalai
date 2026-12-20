@@ -348,7 +348,7 @@ func TestMistakesGoBackToTheModel(t *testing.T) {
 	w := setup(t)
 	w.say = []string{`run_code {"code":"x"} | read_judgment {"source":"S9"} | read_document {"document":"other matter.pdf"} | search_law {"query":" "}`, `search_files {"query":"x"}`, `read_judgment {"source":"S1"}`}
 	state, seen := w.run(nil)
-	want(t, w.results(), "failed:There is no tool with that name.\nfailed:No passage has that label.\nfailed:There is no file with that name. Call list_documents to see the names.\nfailed:Send a query of a few words.\ndone:1 passage.\nfailed:That passage comes from a file, not from a judgment.")
+	want(t, w.results(), "failed:There is no tool with that name.\nfailed:No passage has that label.\nfailed:There is no file with that name. Call list_documents to see the names.\nfailed:Send a query of a few words.\ndone:1 passage.\nfailed:That passage does not come from a judgment.")
 	if state != "answered" || strings.Contains(seen, "run_code") {
 		t.Errorf("%s:\n%s", state, seen)
 	}

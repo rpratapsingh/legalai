@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"regexp"
 	"strings"
 	"time"
 
@@ -48,6 +49,9 @@ type input struct {
 	Choices   []string `json:"choices"`
 	Code      string   `json:"code"`
 	Sections  string   `json:"sections"`
+	Act       string   `json:"act"`
+	Section   string   `json:"section"`
+	On        string   `json:"on"`
 }
 
 // Step is one line of the plan the lawyer sees.
@@ -113,6 +117,21 @@ var tools = map[string]tool{
 	"search_law":            {"Find passages in judgments of the Supreme Court of India.", one("query", "The legal point in a few plain words."), asked("Searching the judgments", "Searched the judgments"), (*Activities).searchLaw},
 	"read_judgment":         {"Read what comes just before and after a passage from a judgment.", one("source", "The passage's label, such as S3."), still("Reading more of a judgment", "Read more of a judgment"), (*Activities).readJudgment},
 	"check_later_treatment": {"Find out whether later judgments overruled or doubted the judgment a passage comes from.", one("source", "The passage's label, such as S3."), still("Checking what later judgments did", "Checked what later judgments did"), (*Activities).checkTreatment},
+	"read_section": {"Read a section of an Act as it stood on a day. Give the day the facts happened, because a section may have changed since.",
+		`{"type":"object","properties":{"act":{"type":"string","description":"The Act's name."},"section":{"type":"string","description":"One section number, such as 7 or 6A."},"on":{"type":"string","description":"The day, as YYYY-MM-DD. Today when left out."}},"required":["act","section"],"additionalProperties":false}`,
+		func(in input) (string, string) {
+			at := "a section of an Act"
+			if sectionNumber.MatchString(in.Section) {
+				at = "section " + strings.ToUpper(in.Section)
+				if name := verifier.Note(in.Act, nil, 80); name != "" {
+					at += " of “" + name + "”"
+				}
+			}
+			if d, err := time.Parse(time.DateOnly, in.On); err == nil {
+				at += " as on " + d.Format("2 January 2006")
+			}
+			return "Reading " + at, "Read " + at
+		}, (*Activities).readSection},
 	"map_section": {"Find out what sections of the old criminal codes became in the new ones, or the reverse. The old codes are IPC, CRPC and IEA (Evidence Act); the new ones are BNS, BNSS and BSA.",
 		`{"type":"object","properties":{"code":{"type":"string","enum":["IPC","CRPC","IEA","BNS","BNSS","BSA"],"description":"The code the sections are in."},"sections":{"type":"string","description":"The section numbers, such as 302 or 498A, 34."}},"required":["code","sections"],"additionalProperties":false}`,
 		func(in input) (string, string) {
@@ -321,7 +340,7 @@ func (a *Activities) labelled(ctx context.Context, c call) (writer.Source, error
 	case errors.Is(err, pgx.ErrNoRows):
 		return s, wrong("No passage has that label.")
 	case err == nil && s.Kind != writer.Law:
-		return s, wrong("That passage comes from a file, not from a judgment.")
+		return s, wrong("That passage does not come from a judgment.")
 	}
 	return s, err
 }
@@ -385,6 +404,82 @@ func (a *Activities) checkTreatment(ctx context.Context, c call) (outcome, error
 		out.found = append(out.found, fromLaw(x))
 	}
 	return out, nil
+}
+
+var sectionNumber = regexp.MustCompile(`^\d{1,3}[A-Za-z]{0,3}(?:\(\w{1,4}\))*$`)
+
+func (a *Activities) readSection(ctx context.Context, c call) (outcome, error) {
+	r, err := a.Law.GetSection(ctx, &cpb.GetSectionRequest{Act: c.input.Act, Section: c.input.Section, On: c.input.On})
+	switch status.Code(err) {
+	case codes.OK:
+	case codes.InvalidArgument:
+		return outcome{}, wrong("Name one Act and one section number, and write the date as YYYY-MM-DD.")
+	case codes.NotFound: // our own words: which Acts we hold
+		return outcome{text: status.Convert(err).Message() + " Do not say what the section provides.", summary: "Not in the library"}, nil
+	default:
+		return outcome{}, err
+	}
+	v := r.Version
+	name := "Section " + v.Number + ", " + r.Act.Title
+	on := longDay(r.On)
+	asked := ""
+	if c.input.On == "" {
+		asked = " No date was given, so this is how it stands today. Ask for the day of the facts if that matters."
+	}
+	standing := Standing(v)
+	if v.State == "before" || v.State == "unknown" {
+		return outcome{text: name + ": " + standing + " Do not guess what it said on " + on + ".", summary: "Our copy does not cover that day", about: name}, nil
+	}
+	// What we know about its life goes before its words, so a section that was
+	// struck down can be cited as exactly that.
+	body := v.Heading + ". " + standing
+	if v.Text != "" {
+		body += "\n" + v.Text
+	}
+	if r.Act.Invented {
+		body = "This Act is invented for tests. It is not law.\n" + body
+	}
+	return outcome{text: "As on " + on + "." + asked + " Amendments were checked until " + longDay(r.Act.CheckedUntil) + ".", summary: map[string]string{"in_force": "In force on " + on, "not_yet": "Not in force on " + on,
+		"struck_down": "Struck down by " + on, "omitted": "Left out by " + on, "renumbered": "Renumbered by " + on}[v.State], about: name,
+		found: []writer.Source{{Kind: writer.Act, ID: v.Id, Title: name, Text: body, Decided: r.On}}}, nil
+}
+
+func longDay(iso string) string {
+	d, err := time.Parse(time.DateOnly, iso)
+	if err != nil {
+		return "an unknown day"
+	}
+	return d.Format("2 January 2006")
+}
+
+// Standing says in one or two sentences what a version's dates mean.
+func Standing(v *cpb.SectionVersion) string {
+	by := ""
+	if v.ChangedBy != "" {
+		by = " By: " + v.ChangedBy + "."
+	}
+	last := ""
+	if v.Until != "" {
+		if d, err := time.Parse(time.DateOnly, v.Until); err == nil {
+			last = " until " + d.AddDate(0, 0, -1).Format("2 January 2006")
+		}
+	}
+	from := longDay(v.From)
+	switch v.State {
+	case "in_force":
+		return "In force from " + from + last + "." + by
+	case "not_yet":
+		return "Passed, but not in force from " + from + last + "." + by
+	case "struck_down":
+		return "Struck down from " + from + last + "." + by
+	case "omitted":
+		return "Left out of the Act from " + from + last + "." + by
+	case "renumbered":
+		return "Section " + v.Became + " from " + from + "." + by
+	case "unknown":
+		return "Our copy has a gap from " + from + last + "."
+	}
+	return "The day lies before the first version we hold."
 }
 
 // mapSection answers in our own words, from a table made by us. It is a pointer

@@ -27,6 +27,7 @@ import (
 	"legalai.local/legalai/libs/go/health"
 	"legalai.local/legalai/libs/go/osearch"
 	"legalai.local/legalai/libs/go/rpc"
+	"legalai.local/legalai/services/corpus/internal/acts"
 	"legalai.local/legalai/services/corpus/internal/codes"
 	"legalai.local/legalai/services/corpus/internal/library"
 	"legalai.local/legalai/services/corpus/internal/review"
@@ -115,6 +116,18 @@ func run(ctx context.Context, args []string) error {
 			fmt.Printf("\n%d known, %d not in the library. Of the rest, %d marked and %d with the right later judgment. False alarms: %d\n", s.Known, s.Missing, s.Marked, s.RightCourt, s.FalseAlarms)
 			return err
 		})
+	case len(args) == 2 && args[0] == "load-act":
+		act, err := acts.Read(args[1])
+		if err != nil {
+			return err
+		}
+		return withLibrary(ctx, func(l *library.Library) error {
+			c, err := l.LoadAct(ctx, act)
+			if err == nil {
+				fmt.Printf("%s: %d sections in %d versions, %d earlier versions replaced\n", act.Title, c.Sections, c.Versions, c.Replaced)
+			}
+			return err
+		})
 	case len(args) == 2 && args[0] == "load-codes":
 		pairs, err := codes.Read(args[1])
 		if err != nil {
@@ -149,7 +162,7 @@ func run(ctx context.Context, args []string) error {
 			return nil
 		})
 	}
-	return errors.New("usage: corpus serve | corpus migrate | corpus load <metadata folder> <text folder> | corpus index [-most-cited n] | corpus check-treatment | corpus score-treatment | corpus load-codes <folder> | corpus score-codes")
+	return errors.New("usage: corpus serve | corpus migrate | corpus load <metadata folder> <text folder> | corpus index [-most-cited n] | corpus check-treatment | corpus score-treatment | corpus load-act <file> | corpus load-codes <folder> | corpus score-codes")
 }
 
 func withLibrary(ctx context.Context, do func(*library.Library) error) error {

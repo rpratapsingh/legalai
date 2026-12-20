@@ -4,6 +4,7 @@ import { Link } from "@tanstack/react-router";
 import { type FormEvent, type KeyboardEvent, type ReactNode, useEffect, useRef, useState } from "react";
 import { canEdit, useTasks, useThreads } from "./data";
 import { caseTitle, citation, day, laterLabel, laterMark, place } from "./format";
+import { ActPanel } from "./act";
 import { SectionNotesView } from "./sections";
 import { AttachFiles } from "./documents";
 import { PartPanel, partsDone } from "./parts";
@@ -80,7 +81,7 @@ export function Paragraphs({ all, onSource }: { all: { number: number; text: str
 export function SourceButton({ s, onOpen }: { s: Source; onOpen: (s: Source) => void }) {
   return (
     <button type="button" onClick={() => onOpen(s)} className="cursor-pointer rounded border border-line bg-page px-2 py-1 text-left text-xs text-ink hover:bg-side">
-      {s.kind === "file" ? `${s.title}, ${place(s)}` : `${caseTitle(s.title)}, ${citation(s.citations[0] ?? "")}, ${place(s)}`}
+      {s.kind === "act" ? `${s.title}, as on ${day(s.decided)}` : s.kind === "file" ? `${s.title}, ${place(s)}` : `${caseTitle(s.title)}, ${citation(s.citations[0] ?? "")}, ${place(s)}`}
       {laterMark(s.later) && <span className={s.later?.checked ? "mt-1 flex items-center gap-1 font-medium text-warn" : "mt-1 block text-soft"}>{s.later?.checked && <TriangleAlert size={12} aria-hidden />}{laterMark(s.later)}</span>}
     </button>
   );
@@ -148,7 +149,11 @@ export function Later({ later }: { later: LaterTreatment | undefined }) {
   );
 }
 
-export function SourcePanel({ projectId, source, onClose }: { projectId: string; source: Source; onClose: () => void }) {
+export function SourcePanel(p: { projectId: string; source: Source; onClose: () => void }) {
+  return p.source.kind === "act" ? <ActPanel source={p.source} onClose={p.onClose} /> : <PassagePanel {...p} />;
+}
+
+function PassagePanel({ projectId, source, onClose }: { projectId: string; source: Source; onClose: () => void }) {
   const isFile = source.kind === "file";
   const view = useQuery<PassageView>({ queryKey: ["passage", source.kind, source.passageId], queryFn: () => isFile
     ? read(research.GET("/v1/projects/{projectId}/file-passages/{passageId}", { params: { path: { projectId, passageId: source.passageId } } }))

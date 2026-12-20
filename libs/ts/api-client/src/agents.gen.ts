@@ -575,7 +575,7 @@ export interface components {
         TaskSource: {
             later?: components["schemas"]["LaterMark"];
             /** @enum {string} */
-            kind: "law" | "file";
+            kind: "law" | "file" | "act";
             passageId: string;
             title: string;
             citations: string[];

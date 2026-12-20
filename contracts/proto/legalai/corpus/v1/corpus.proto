@@ -13,6 +13,10 @@ service CorpusService {
   rpc GetTreatment(GetTreatmentRequest) returns (GetTreatmentResponse);
   // What replaced a section of an old criminal code, or what a section of a new one replaced.
   rpc GetCounterparts(GetCounterpartsRequest) returns (GetCounterpartsResponse);
+  // A section of an Act as it stood on a day. NotFound lists the Acts we hold in its message.
+  rpc GetSection(GetSectionRequest) returns (GetSectionResponse);
+  // A cited version of a section with all its versions, for showing the source.
+  rpc GetSectionHistory(GetSectionHistoryRequest) returns (GetSectionHistoryResponse);
 }
 message SearchLawRequest {
   // Product code leaves this unset. Evaluations use it to compare methods.
@@ -109,4 +113,42 @@ message Counterpart {
   string note = 7;        // what changed
   int32 old_page = 8;     // in the source; 0 when there is no such side
   int32 new_page = 9;
+}
+message GetSectionRequest {
+  string act = 1;     // its name; the year may be left out when only one Act fits
+  string section = 2; // for example 7 or 6A
+  string on = 3;      // YYYY-MM-DD. Today when empty
+}
+message GetSectionResponse {
+  Act act = 1;
+  SectionVersion version = 2;
+  string on = 3; // the day that was looked up
+}
+message GetSectionHistoryRequest { string version_id = 1; }
+message GetSectionHistoryResponse {
+  Act act = 1;
+  SectionVersion cited = 2;
+  repeated SectionVersion versions = 3; // the oldest first
+  bool corrected = 4; // our copy was corrected after this version was cited
+}
+message Act {
+  string title = 1;
+  string number = 2;
+  bool invented = 3; // made up for tests; never law
+  string source = 4;
+  string source_url = 5;
+  string checked_until = 6; // amendments after this day may be missing, YYYY-MM-DD
+}
+message SectionVersion {
+  string id = 1; // empty when state is before
+  string number = 2;
+  string heading = 3;
+  string from = 4;  // YYYY-MM-DD
+  string until = 5; // the first day it no longer applied; empty when it still stands
+  // in_force, not_yet, struck_down, omitted, renumbered, unknown (our copy has a
+  // gap), or before (the day lies before the first version we hold).
+  string state = 6;
+  string changed_by = 7;
+  string became = 8; // the new number, when renumbered
+  string text = 9;   // only when in_force or not_yet
 }

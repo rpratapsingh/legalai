@@ -150,7 +150,7 @@ components:
       type: object
       description: The same shape as a source in the research service.
       required: [kind, passageId, title, citations, decided, paragraph, page]
-      properties: { later: { $ref: "#/components/schemas/LaterMark" }, kind: { type: string, enum: [law, file] }, passageId: { type: string }, title: { type: string }, citations: { type: array, items: { type: string } }, decided: { type: string }, paragraph: { type: integer }, page: { type: integer } }
+      properties: { later: { $ref: "#/components/schemas/LaterMark" }, kind: { type: string, enum: [law, file, act] }, passageId: { type: string }, title: { type: string }, citations: { type: array, items: { type: string } }, decided: { type: string }, paragraph: { type: integer }, page: { type: integer } }
     LaterKind: { type: string, enum: [overruled, superseded, partly_overruled, per_incuriam, disapproved, referred, doubted] }
     LaterMark: { type: object, required: [checked], properties: { checked: { type: boolean }, kind: { $ref: "#/components/schemas/LaterKind" }, confirmed: { type: boolean } } }
     StepDetail: { type: object, required: [id, text, sources], properties: { id: { type: string }, text: { type: string, description: What our own code told the agent. }, sources: { type: array, items: { $ref: "#/components/schemas/TaskSource" } } } }

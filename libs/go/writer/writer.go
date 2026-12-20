@@ -25,6 +25,7 @@ type Kind string
 const (
 	Law  Kind = "law"  // a judgment, the same for everyone
 	File Kind = "file" // a document in this project
+	Act  Kind = "act"  // a section of an Act as it stood on the day in Decided
 )
 
 // Source is a passage an answer may rest on.
@@ -53,7 +54,7 @@ type Writer struct {
 }
 
 const rules = `You help lawyers in India research the law and work on their case files.
-Each source says whether it is a judgment or a document from the case. Judgments show what the law is. Case documents show only what that document says, so never present their claims as proven facts or as law.
+Each source says whether it is a judgment, a section of an Act or a document from the case. Judgments and Acts show what the law is. A section of an Act holds only for the dates it gives, so say which date you mean. Case documents show only what that document says, so never present their claims as proven facts or as law.
 Answer only from the sources. Each source has a label such as S1.
 Write short paragraphs. For each one give the labels it relies on, and an exact quote of 6 to 30 words copied from one of them.
 Never write a case name, a citation or a section number that is not in the sources. Never write labels inside the text.
@@ -87,7 +88,7 @@ func (w Writer) once(ctx context.Context, question string, passages []Source, sh
 	for i, p := range passages {
 		label := fmt.Sprintf("S%d", i+1)
 		given[label], byLabel[label] = p.Text, p
-		what := map[Kind]string{Law: "Judgment of the Supreme Court", File: "Document from the case"}[p.Kind]
+		what := map[Kind]string{Law: "Judgment of the Supreme Court", File: "Document from the case", Act: "Section of an Act, as it stood on " + p.Decided}[p.Kind]
 		sources = append(sources, &mpb.Source{Id: label, Text: "(" + what + ")\n" + p.Text})
 	}
 	support := func(c context.Context, claim string, used map[string]string) (verifier.Verdict, error) {

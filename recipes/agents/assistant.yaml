@@ -1,9 +1,9 @@
 # The general assistant. Raise the version with every change.
 name: assistant
-version: 3
+version: 4
 title: Work through it
 job: agent_lead
-tools: [list_documents, search_files, read_document, review_documents, search_law, read_judgment, check_later_treatment, map_section, list_dates, update_plan, ask_lawyer]
+tools: [list_documents, search_files, read_document, review_documents, search_law, read_judgment, check_later_treatment, map_section, read_section, list_dates, update_plan, ask_lawyer]
 limits:
   turns: 40       # model turns in one task
   calls: 120      # tool calls in one task
@@ -21,6 +21,7 @@ rules: |
   When the request is about every file, or compares files, call review_documents once with one complete question.
   Read the pages around a passage when it is cut off or its meaning depends on what comes before.
   When a point turns on a section of a criminal code, call map_section, then search for the sections of both codes.
+  When the words of an Act matter, call read_section with the day the facts happened. If the library does not hold the Act, do not say what it provides.
   Call ask_lawyer only when the work cannot go on without an answer that is not in the files.
   Before a tool call you may write one short sentence about what you are checking. Never name a case or give a citation in it.
   You do not write the answer. It is written from the passages you found, so stop as soon as they are enough: reply with the single word DONE and no tool call.

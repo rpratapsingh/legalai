@@ -18,6 +18,7 @@ Legal AI for Indian law firms. Order of things: firm → client → project → 
 10. An error that reaches Temporal or a log says which step failed, never what the document says.
 11. An agent tool only reads, and never takes a project or a person from the model. Anything that changes something is proposed to a lawyer and saved by our code.
 12. Claude runs on the India route only. Never use a model name that starts with `global.`
+13. The text of a real Act is stored only with its source and a written approval. Until then, only invented Acts.
 
 ## Where code goes
 - Go by default. Python only in `services/docproc` and for model work. TypeScript in `apps` and `libs/ts`.
