@@ -1,4 +1,4 @@
-import { agents, type Finding, type FoundDate, type Project, read, type Review, type Run, type RunDetail, type Source } from "@legalai/api-client";
+import { agents, type DateList, type Finding, type FoundDate, type Project, read, type Review, type Run, type RunDetail, type Source, type TimeLimit } from "@legalai/api-client";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
 import { day } from "./format";
@@ -13,15 +13,46 @@ export const when = (d: FoundDate) => d.noYear
   ? `${new Date(`${d.day}T00:00:00`).toLocaleDateString("en-IN", { day: "numeric", month: "long" })}, year not stated`
   : day(`${d.day}T00:00:00`);
 
-const asSource = (d: FoundDate): Source => ({ kind: "file", passageId: d.passageId, title: d.documentName, citations: [], decided: "", paragraph: 0, page: d.page });
+type Placed = Pick<FoundDate, "passageId" | "documentName" | "page">;
+const asSource = (d: Placed): Source => ({ kind: "file", passageId: d.passageId, title: d.documentName, citations: [], decided: "", paragraph: 0, page: d.page });
 
-export function SourceLink({ date, onOpen }: { date: FoundDate; onOpen: (s: Source) => void }) {
+export function SourceLink({ date, onOpen }: { date: Placed; onOpen: (s: Source) => void }) {
   return <button type="button" onClick={() => onOpen(asSource(date))} className="cursor-pointer border-0 bg-transparent p-0 text-left text-[13px] text-ink underline decoration-line underline-offset-2 hover:decoration-ink">{date.documentName}, page {date.page}</button>;
 }
 
-function Decide({ review, can, onChange }: { review: Review; can: boolean; onChange: (r: Review) => void }) {
+function Decide({ review, can, confirm = true, onChange }: { review: Review; can: boolean; confirm?: boolean; onChange: (r: Review) => void }) {
   if (review !== "open") return <span className="flex items-center gap-2"><Label look={review === "confirmed" ? "ok" : "plain"}>{review === "confirmed" ? "Confirmed" : "Dismissed"}</Label>{can && <Button quiet onClick={() => onChange("open")}>Undo</Button>}</span>;
-  return can ? <span className="flex gap-2"><Button quiet onClick={() => onChange("confirmed")}>Confirm</Button><Button quiet onClick={() => onChange("dismissed")}>Dismiss</Button></span> : <Label>Not reviewed</Label>;
+  return can ? <span className="flex gap-2">{confirm && <Button quiet onClick={() => onChange("confirmed")}>Confirm</Button>}<Button quiet onClick={() => onChange("dismissed")}>Dismiss</Button></span> : <Label>Not reviewed</Label>;
+}
+
+/** A date the file does not contain is always called worked out. */
+export const ending = (l: TimeLimit) => l.ends ? `Ends ${day(`${l.ends}T00:00:00`)}` : l.canCount ? "Starting date needed" : "Work out yourself";
+/** There is nothing to confirm while an end date can still be worked out. */
+const canConfirm = (l: TimeLimit) => l.ends !== undefined || !l.canCount;
+
+/** How a limit was counted, and the place to give the day it runs from. */
+function Counting({ limit, can }: { limit: TimeLimit; can: boolean }) {
+  const cache = useQueryClient();
+  const [typing, setTyping] = useState(false);
+  const [start, setStart] = useState("");
+  const save = useMutation({
+    mutationFn: () => read(agents.PUT("/v1/limits/{itemId}/start", { params: { path: { itemId: limit.id } }, body: { day: start } })),
+    onSuccess: () => { setTyping(false); setStart(""); return Promise.all([cache.invalidateQueries({ queryKey: ["dates"] }), cache.invalidateQueries({ queryKey: ["findings"] })]); },
+  });
+  const asks = can && limit.canCount && limit.review !== "dismissed";
+  return (
+    <div className="my-1 text-[13px] text-soft">
+      {limit.ends ? <p className="m-0">Worked out by us: {limit.note} {limit.startFrom === "file" ? <>The starting date is written in the file as “{limit.startWritten}”.</> : "A lawyer gave the starting date."}</p>
+        : <p className="m-0">{limit.canCount ? "The file does not say for certain when this begins, so there is no end date yet." : limit.note}</p>}
+      {asks && limit.ends && !typing && <button type="button" onClick={() => setTyping(true)} className="mt-1 cursor-pointer border-0 bg-transparent p-0 text-ink underline decoration-line underline-offset-2 hover:decoration-ink">Change the starting date</button>}
+      {asks && (typing || !limit.ends) && <form className="mt-2 flex flex-wrap items-center gap-2" onSubmit={(e) => { e.preventDefault(); save.mutate(); }}>
+        <label className="flex items-center gap-2">Starting date<input type="date" required min="1800-01-01" max="2200-12-31" value={start} onChange={(e) => setStart(e.target.value)} className="rounded border border-line bg-page px-2 py-1 text-ink" /></label>
+        <Button quiet type="submit" disabled={!start || save.isPending}>Work out the end date</Button>
+        {typing && <Button quiet onClick={() => setTyping(false)}>Cancel</Button>}
+      </form>}
+      {save.error && <Problem error={save.error} />}
+    </div>
+  );
 }
 
 const partWords: Record<RunDetail["parts"][number]["status"], string> = { waiting: "Waiting", reading: "Reading", sorting: "Sorting dates", done: "Done", partial: "Check this", failed: "Could not be read", stopped: "Stopped" };
@@ -49,7 +80,7 @@ export function RunCard({ run, canEdit }: { run: Run; canEdit: boolean }) {
       {(approve.error ?? stop.error) && <Problem error={approve.error ?? stop.error} />}
       {parts.length > 0 && <details className="mt-3 text-sm" open={active(run)}><summary className="cursor-pointer text-soft">What it reads</summary>
         <ul className="m-0 mt-2 list-none p-0">{parts.map((p) => <li key={p.id} className="flex justify-between gap-4 border-t border-line py-1.5"><span className="min-w-0 truncate">{p.documentName} <span className="text-soft">{count(p.pages, "page")}</span></span>
-          <span className="shrink-0 text-right">{p.status === "partial" || p.status === "failed" ? <Label look="warn">{partWords[p.status]}</Label> : <span className="text-soft">{partWords[p.status]}</span>}{p.status !== "waiting" && p.status !== "reading" && p.status !== "failed" && <span className="ml-2">{count(p.dates, "date")}</span>}{p.note && <span className="block text-soft">{p.note}</span>}</span></li>)}</ul></details>}
+          <span className="shrink-0 text-right">{p.status === "partial" || p.status === "failed" ? <Label look="warn">{partWords[p.status]}</Label> : <span className="text-soft">{partWords[p.status]}</span>}{p.status !== "waiting" && p.status !== "reading" && p.status !== "failed" && <span className="ml-2">{count(p.dates, "date")}{p.limits > 0 && `, ${count(p.limits, "time limit")}`}</span>}{p.note && <span className="block text-soft">{p.note}</span>}</span></li>)}</ul></details>}
     </section>
   );
 }
@@ -65,30 +96,45 @@ export function Dates({ project }: { project: Project }) {
   const runs = useQuery<Run[]>({ queryKey: ["runs", project.id], queryFn: async () => (await read(agents.GET("/v1/projects/{projectId}/runs", { params: { path } }))).runs, refetchInterval: (q) => (active(q.state.data?.[0]) ? 1500 : false) });
   const last = runs.data?.[0];
   // A new status or a finished document means new dates to show.
-  const dates = useQuery<FoundDate[]>({ queryKey: ["dates", project.id, last?.status, last?.filesDone], placeholderData: (old) => old, queryFn: async () => (await read(agents.GET("/v1/projects/{projectId}/dates", { params: { path } }))).dates });
+  const dates = useQuery<DateList>({ queryKey: ["dates", project.id, last?.status, last?.filesDone], placeholderData: (old) => old, queryFn: () => read(agents.GET("/v1/projects/{projectId}/dates", { params: { path } })) });
   const start = useMutation({ mutationFn: () => read(agents.POST("/v1/projects/{projectId}/runs", { params: { path }, body: { id: crypto.randomUUID(), recipe: "chronology" } })), onSuccess: () => cache.invalidateQueries({ queryKey: ["runs", project.id] }) });
   const review = useMutation({ mutationFn: ({ id, to }: { id: string; to: Review }) => read(agents.PUT("/v1/dates/{itemId}/review", { params: { path: { itemId: id } }, body: { review: to } })), onSuccess: () => cache.invalidateQueries({ queryKey: ["dates", project.id] }) });
-  const main = dates.data?.filter((d) => d.kind !== "reference") ?? [];
-  const other = dates.data?.filter((d) => d.kind === "reference") ?? [];
+  // The end date goes back with a confirmation, so a lawyer confirms only what they saw.
+  const reviewLimit = useMutation({ mutationFn: ({ limit, to }: { limit: TimeLimit; to: Review }) => read(agents.PUT("/v1/limits/{itemId}/review", { params: { path: { itemId: limit.id } }, body: { review: to, ends: limit.ends } })), onSettled: () => cache.invalidateQueries({ queryKey: ["dates", project.id] }) });
+  const found = dates.data?.dates ?? [];
+  const limits = dates.data?.limits ?? [];
+  const main = found.filter((d) => d.kind !== "reference");
+  const other = found.filter((d) => d.kind === "reference");
   const row = (d: FoundDate) => (
     <li key={d.id} className={`grid grid-cols-[150px_1fr_auto] items-start gap-4 border-t border-line py-3 ${d.review === "dismissed" ? "opacity-60" : ""}`}>
       <span className="font-medium">{when(d)}{kindWords[d.kind] && <span className="mt-1 block"><Label look={d.kind === "deadline" ? "warn" : "plain"}>{kindWords[d.kind]}</Label></span>}</span>
       <span><span className="block">{d.sentence}</span><SourceLink date={d} onOpen={setSource} /></span>
       <Decide review={d.review} can={canEdit} onChange={(to) => review.mutate({ id: d.id, to })} />
     </li>);
+  const limitRow = (l: TimeLimit) => (
+    <li key={l.id} className={`grid grid-cols-[150px_1fr_auto] items-start gap-4 border-t border-dashed border-line py-3 ${l.review === "dismissed" ? "opacity-60" : ""}`}>
+      <span className="font-medium italic">{ending(l)}<span className="mt-1 block not-italic"><Label look={l.ends ? "open" : "warn"}>{l.ends ? "Worked out, not in the file" : "Time limit"}</Label></span></span>
+      <span><span className="block">{l.sentence}</span><Counting limit={l} can={canEdit} /><SourceLink date={l} onOpen={setSource} /></span>
+      <Decide review={l.review} can={canEdit} confirm={canConfirm(l)} onChange={(to) => reviewLimit.mutate({ limit: l, to })} />
+    </li>);
+  // Worked-out dates stand among the others by day. A date without a year comes last.
+  const timeline = [...main.map((d) => ({ at: d.noYear ? "9999" : d.day, row: row(d) })), ...limits.flatMap((l) => l.ends ? [{ at: l.ends, row: limitRow(l) }] : [])].sort((a, b) => a.at.localeCompare(b.at));
+  const open = limits.filter((l) => !l.ends);
   return (
     <div className="flex min-h-0 flex-1">
       <main className="flex-1 overflow-y-auto px-5 py-7 md:px-9"><div className="mx-auto max-w-[960px]">
         <div className="flex items-center justify-between gap-4"><h2 className="m-0 text-base font-semibold">Dates</h2>{canEdit && runs.isSuccess && !active(last) && <Button disabled={start.isPending} onClick={() => start.mutate()}>{last ? "Read the documents again" : "Build chronology"}</Button>}</div>
-        <p className="m-0 mt-1 text-sm text-soft">Dates written in this matter's documents, in the document's own words. Time limits such as “within fifteen days” and dates in Hindi are not found yet.</p>
+        <p className="m-0 mt-1 text-sm text-soft">Dates and time limits in this matter's documents, in the document's own words. End dates we worked out are marked. Some can be missed, such as dates written in words, so do not rely on this list alone.</p>
         {start.error && <Problem error={start.error} />}
         {runs.error && <Problem error={runs.error} retry={() => void runs.refetch()} />}
         {review.error && <Problem error={review.error} />}
+        {reviewLimit.error && <Problem error={reviewLimit.error} />}
         {last && <RunCard run={last} canEdit={canEdit} />}
         {dates.isPending && <Waiting>Loading dates…</Waiting>}
         {dates.error && <Problem error={dates.error} retry={() => void dates.refetch()} />}
-        {dates.data?.length === 0 && !active(last) && <p className="mt-6 text-soft">{last?.status === "finished" ? "No dates were found in these documents." : canEdit ? "Add documents first, then build a chronology from them." : "No chronology has been built yet."}</p>}
-        <ol className="m-0 mt-4 list-none p-0">{main.map(row)}</ol>
+        {dates.data && found.length + limits.length === 0 && !active(last) && <p className="mt-6 text-soft">{last?.status === "finished" ? "No dates were found in these documents." : canEdit ? "Add documents first, then build a chronology from them." : "No chronology has been built yet."}</p>}
+        {open.length > 0 && <section aria-label="Time limits without an end date" className="mt-6"><Eyebrow as="h3" className="mb-2">Time limits without an end date</Eyebrow><ol className="m-0 list-none p-0">{open.map(limitRow)}</ol></section>}
+        <ol className="m-0 mt-4 list-none p-0">{timeline.map((t) => t.row)}</ol>
         {other.length > 0 && <section className="mt-6"><Button quiet aria-expanded={references} onClick={() => setReferences(!references)}>{references ? "Hide" : "Show"} {count(other.length, "date")} that only identify a law, form or judgment</Button>{references && <ol className="m-0 mt-3 list-none p-0">{other.map(row)}</ol>}</section>}
       </div></main>
       {source && <SourcePanel projectId={project.id} source={source} onClose={() => setSource(undefined)} />}
@@ -98,16 +144,22 @@ export function Dates({ project }: { project: Project }) {
 
 /** Most serious first. "short" is the label in the table; "next" says what to do. */
 const findingWords: Record<Finding["kind"], { title: string; short: string; next: string; rank: number }> = {
+  time_limit: { title: "Time limit", short: "Check the end date", next: "Check the starting date, holidays and court rules, then confirm it.", rank: 0 },
   possible_deadline: { title: "Possible deadline", short: "Check who must act", next: "Check the date and who must act, then confirm it.", rank: 0 },
   year_missing: { title: "Date without a year", short: "Find the year", next: "Find out which year is meant before you rely on it.", rank: 1 },
 };
 type Order = "serious" | "date";
 
+const textOf = (f: Finding) => f.limit ?? f.date;
+/** A limit without an end date comes after those that have one. */
+const dayOf = (f: Finding) => (f.limit ? f.limit.ends : f.date?.day) ?? "9999";
+const nextOf = (f: Finding) => f.limit && !f.limit.ends && f.limit.canCount ? { short: "Give the starting date", next: "Type the day this time limit runs from." } : findingWords[f.kind];
+
 /** The findings to show, for what was typed and chosen. */
 export function pick(all: Finding[], words: string, openOnly: boolean, order: Order): Finding[] {
   const w = words.trim().toLowerCase();
-  return all.filter((f) => (!openOnly || f.review === "open") && (!w || `${findingWords[f.kind].title} ${f.date.sentence} ${f.date.documentName}`.toLowerCase().includes(w)))
-    .sort((a, b) => (order === "serious" ? findingWords[a.kind].rank - findingWords[b.kind].rank : 0) || a.date.day.localeCompare(b.date.day));
+  return all.filter((f) => (!openOnly || f.review === "open") && (!w || `${findingWords[f.kind].title} ${textOf(f)?.sentence} ${textOf(f)?.documentName}`.toLowerCase().includes(w)))
+    .sort((a, b) => (order === "serious" ? findingWords[a.kind].rank - findingWords[b.kind].rank : 0) || dayOf(a).localeCompare(dayOf(b)));
 }
 
 export function Findings({ project }: { project: Project }) {
@@ -119,7 +171,7 @@ export function Findings({ project }: { project: Project }) {
   const canEdit = project.role !== "viewer" && project.status === "active";
   const key = ["findings", project.id];
   const found = useQuery<Finding[]>({ queryKey: key, queryFn: async () => (await read(agents.GET("/v1/projects/{projectId}/findings", { params: { path: { projectId: project.id } } }))).findings });
-  const review = useMutation({ mutationFn: ({ id, to }: { id: string; to: Review }) => read(agents.PUT("/v1/findings/{itemId}/review", { params: { path: { itemId: id } }, body: { review: to } })), onSuccess: () => cache.invalidateQueries({ queryKey: key }) });
+  const review = useMutation({ mutationFn: ({ finding: f, to }: { finding: Finding; to: Review }) => read(agents.PUT("/v1/findings/{itemId}/review", { params: { path: { itemId: f.id } }, body: { review: to, ends: f.limit?.ends } })), onSettled: () => cache.invalidateQueries({ queryKey: key }) });
   const shown = pick(found.data ?? [], words, openOnly, order);
   const head = (text: string, wide = "") => <th scope="col" className={`border-b border-line px-2 pb-2 text-left align-bottom ${wide}`}><Eyebrow as="p">{text}</Eyebrow></th>;
   return (
@@ -141,10 +193,10 @@ export function Findings({ project }: { project: Project }) {
           {shown.length === 0 ? <p className="text-soft">No finding matches.</p> : <div className="overflow-x-auto"><table className="w-full min-w-[620px] border-collapse"><thead><tr>{head("Finding")}{head("Found by", "w-[130px]")}{head("Next step", "w-[150px]")}<th scope="col" className="w-[170px] border-b border-line"><span className="sr-only">Your review</span></th></tr></thead>
             <tbody>{shown.map((f) => <tr key={f.id} className={`align-top ${f.review === "dismissed" ? "opacity-60" : ""}`}>
               <td className="border-b border-line px-2 py-3"><div className="flex gap-3"><span aria-hidden="true" className="flex size-6 shrink-0 items-center justify-center rounded bg-gap-bg text-gap"><Flag size={12} /></span>
-                <div><p className="m-0 font-medium">{findingWords[f.kind].title}: {when(f.date)}</p><p className="my-0.5">{f.date.sentence}</p><SourceLink date={f.date} onOpen={setSource} /></div></div></td>
+                <div><p className="m-0 font-medium">{findingWords[f.kind].title}: {f.limit ? <span className="italic">{ending(f.limit)}</span> : f.date && when(f.date)}{f.limit?.ends && <span className="ml-2"><Label look="open">Worked out, not in the file</Label></span>}</p><p className="my-0.5">{textOf(f)?.sentence}</p>{f.limit && <Counting limit={f.limit} can={canEdit} />}{textOf(f) && <SourceLink date={textOf(f)!} onOpen={setSource} />}</div></div></td>
               <td className="border-b border-line px-2 py-3 text-soft">Chronology</td>
-              <td className="border-b border-line px-2 py-3">{f.review === "open" && <span title={findingWords[f.kind].next}><Label look="warn">{findingWords[f.kind].short}</Label></span>}</td>
-              <td className="border-b border-line px-2 py-2.5"><div className="flex justify-end"><Decide review={f.review} can={canEdit} onChange={(to) => review.mutate({ id: f.id, to })} /></div></td></tr>)}</tbody></table></div>}
+              <td className="border-b border-line px-2 py-3">{f.review === "open" && <span title={nextOf(f).next}><Label look="warn">{nextOf(f).short}</Label></span>}</td>
+              <td className="border-b border-line px-2 py-2.5"><div className="flex justify-end"><Decide review={f.review} can={canEdit} confirm={!f.limit || canConfirm(f.limit)} onChange={(to) => review.mutate({ finding: f, to })} /></div></td></tr>)}</tbody></table></div>}
         </>}
       </div></main>
       {source && <SourcePanel projectId={project.id} source={source} onClose={() => setSource(undefined)} />}

@@ -166,6 +166,7 @@ function PassagePanel({ projectId, source, onClose }: { projectId: string; sourc
   return (
     <Panel label="Source" onClose={onClose} title={<h2 ref={heading} tabIndex={-1} className="m-0 text-[15px] leading-snug font-semibold outline-none">{isFile ? source.title : caseTitle(source.title)}</h2>} top={<>
       <p className="my-1 text-[13px] text-soft">{isFile ? "Document in this matter. It shows what the document says, not what is proved." : source.citations.map(citation).join(" · ")}</p>
+      {isFile && <p className="my-1 text-[13px]"><Link to="/projects/$projectId/file" params={{ projectId }} search={{ passage: source.passageId }} className="text-ink">Open the file at {place(source)}</Link></p>}
       {view.data && !isFile && <><p className="my-1 text-[13px] text-soft">Supreme Court · {view.data.benchSize} {view.data.benchSize === 1 ? "judge" : "judges"} · {day(view.data.decided)}</p><Later later={view.data.later} /></>}
     </>}>
       {view.isPending && <Waiting>Opening the source…</Waiting>}

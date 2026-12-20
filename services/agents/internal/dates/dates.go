@@ -8,6 +8,8 @@ import (
 	"strconv"
 	"strings"
 	"time"
+	"unicode"
+	"unicode/utf8"
 )
 
 // Found is one date and the sentence around it, both exactly as written.
@@ -18,6 +20,11 @@ type Found struct {
 	Sentence string
 }
 
+// Hindi says whether Devanagari was needed to read the date.
+func (f Found) Hindi() bool {
+	return strings.IndexFunc(f.Written, func(r rune) bool { return r >= utf8.RuneSelf }) >= 0
+}
+
 const months = `(jan(?:uary)?|feb(?:ruary)?|mar(?:ch)?|apr(?:il)?|may|june?|july?|aug(?:ust)?|sept?(?:ember)?|oct(?:ober)?|nov(?:ember)?|dec(?:ember)?)`
 
 var (
@@ -26,6 +33,10 @@ var (
 	monthFirst = regexp.MustCompile(`(?i)\b` + months + `\.?\s+(\d{1,2})(?:st|nd|rd|th)?,?\s+((?:18|19|20)\d{2})\b`)
 	numbers    = regexp.MustCompile(`\b(\d{1,2})[./\-](\d{1,2})[./\-]((?:18|19|20)\d{2}|\d{2})\b`) // day first, as in India
 	iso        = regexp.MustCompile(`\b((?:18|19|20)\d{2})-(\d{2})-(\d{2})\b`)
+
+	// These read text that has been through simplify.
+	hindiDayFirst   = regexp.MustCompile(`\b(\d{1,2})(?:वीं|वें|ली|ला)?[\s\-]*` + hindiMonths + `(?:[\s,\-]*(?:सन्\s*)?((?:18|19|20)\d{2})\b)?`)
+	hindiMonthFirst = regexp.MustCompile(hindiMonths + `\s+(\d{1,2}),?\s+((?:18|19|20)\d{2})\b`)
 )
 
 // verb spots "may" and "march" used as ordinary words.
@@ -37,13 +48,18 @@ func month(s string) int {
 
 func number(s string) int { n, _ := strconv.Atoi(s); return n }
 
-// Find returns the dates in the order they appear.
-func Find(text string) []Found {
-	type hit struct {
-		at, end, y, m, d int
-	}
-	var hits []hit
-	scan := func(re *regexp.Regexp, read func(g []string) (y, m, d int)) {
+// hit is a date's place in simplified text.
+type hit struct {
+	at, end int
+	day     time.Time
+	noYear  bool
+}
+
+// scan finds the dates in simplified text, in order.
+func scan(text string) []hit {
+	type raw struct{ at, end, y, m, d int }
+	var found []raw
+	read := func(re *regexp.Regexp, parts func(g []string) (y, m, d int)) {
 		for _, x := range re.FindAllStringSubmatchIndex(text, -1) {
 			g := make([]string, len(x)/2)
 			for i := range g {
@@ -51,14 +67,16 @@ func Find(text string) []Found {
 					g[i] = text[x[2*i]:x[2*i+1]]
 				}
 			}
-			y, m, d := read(g)
-			hits = append(hits, hit{x[0], x[1], y, m, d})
+			y, m, d := parts(g)
+			found = append(found, raw{x[0], x[1], y, m, d})
 		}
 	}
-	scan(iso, func(g []string) (int, int, int) { return number(g[1]), number(g[2]), number(g[3]) })
-	scan(dayFirst, func(g []string) (int, int, int) { return number(g[3]), month(g[2]), number(g[1]) })
-	scan(monthFirst, func(g []string) (int, int, int) { return number(g[3]), month(g[1]), number(g[2]) })
-	scan(numbers, func(g []string) (int, int, int) {
+	read(iso, func(g []string) (int, int, int) { return number(g[1]), number(g[2]), number(g[3]) })
+	read(dayFirst, func(g []string) (int, int, int) { return number(g[3]), month(g[2]), number(g[1]) })
+	read(monthFirst, func(g []string) (int, int, int) { return number(g[3]), month(g[1]), number(g[2]) })
+	read(hindiDayFirst, func(g []string) (int, int, int) { return number(g[3]), hindiMonth[g[2]], number(g[1]) })
+	read(hindiMonthFirst, func(g []string) (int, int, int) { return number(g[3]), hindiMonth[g[1]], number(g[2]) })
+	read(numbers, func(g []string) (int, int, int) {
 		y := number(g[3])
 		if len(g[3]) == 2 {
 			if y += 2000; y > time.Now().Year()+5 {
@@ -67,15 +85,18 @@ func Find(text string) []Found {
 		}
 		return y, number(g[2]), number(g[1])
 	})
-	sort.Slice(hits, func(i, j int) bool {
-		return hits[i].at < hits[j].at || hits[i].at == hits[j].at && hits[i].end > hits[j].end
+	sort.Slice(found, func(i, j int) bool {
+		return found[i].at < found[j].at || found[i].at == found[j].at && found[i].end > found[j].end
 	})
-	var out []Found
+	var out []hit
 	last := 0
-	for _, h := range hits {
+	for _, h := range found {
 		year := h.y
 		if year == 0 && verb.MatchString(text[h.at:h.end]) {
 			continue // "Section 14 may apply" is not the 14th of May
+		}
+		if inWord(text, h.at, h.end) {
+			continue // "5 जूनागढ़" is a place, not the 5th of June
 		}
 		if year == 0 {
 			year = 2000 // a leap year, so 29 February is allowed
@@ -85,34 +106,68 @@ func Find(text string) []Found {
 			continue // overlaps the one before, or there is no such day
 		}
 		last = h.end
-		out = append(out, Found{day, h.y == 0, strings.Trim(text[h.at:h.end], " ,-\n"), sentence(text, h.at, h.end)})
+		out = append(out, hit{h.at, h.end, day, h.y == 0})
+	}
+	return out
+}
+
+// Find returns the dates in the order they appear.
+func Find(text string) []Found {
+	plain, place := simplify(text)
+	all := split(text)
+	var out []Found
+	for _, h := range scan(plain) {
+		from, to := place[h.at], place[h.end]
+		out = append(out, Found{h.day, h.noYear, strings.Trim(text[from:to], " ,-\n"), all.at(from, to)})
 	}
 	return out
 }
 
 var stop = regexp.MustCompile(`[.?!।]["”’)]*\s+(?:[A-Z(“"]|\d{1,3}\.\s|\p{Devanagari})`)
 
-// sentence returns the words around a place, cut at sentence ends.
-func sentence(text string, from, to int) string {
-	a, b := 0, len(text)
+// sentences knows where the sentences of one text end.
+type sentences struct {
+	text string
+	ends [][2]int // the closing sign, and the space after it
+}
+
+func split(text string) sentences {
+	s := sentences{text: text}
 	for _, m := range stop.FindAllStringIndex(text, -1) {
-		end := m[0] + strings.IndexFunc(text[m[0]:m[1]], func(r rune) bool { return r == ' ' || r == '\n' || r == '\t' })
-		if end <= from && !abbreviation(text[:m[0]]) {
-			a = end
+		if !abbreviation(text[:m[0]]) {
+			s.ends = append(s.ends, [2]int{m[0], m[0] + strings.IndexFunc(text[m[0]:m[1]], unicode.IsSpace)})
 		}
-		if m[0] >= to && !abbreviation(text[:m[0]]) {
-			b = end
-			break
-		}
-	}
-	s := strings.Join(strings.Fields(text[a:b]), " ")
-	if r := []rune(s); len(r) > 400 { // a page without full stops
-		s = strings.Join(strings.Fields(text[max(a, from-150):min(b, to+200)]), " ")
-		s = strings.ToValidUTF8(s, "")
 	}
 	return s
 }
 
+// around gives the start and end of the sentence a place is in.
+func (s sentences) around(from, to int) (a, b int) {
+	if i := sort.Search(len(s.ends), func(i int) bool { return s.ends[i][1] > from }); i > 0 {
+		a = s.ends[i-1][1]
+	}
+	if i := sort.Search(len(s.ends), func(i int) bool { return s.ends[i][0] >= to }); i < len(s.ends) {
+		return a, s.ends[i][1]
+	}
+	return a, len(s.text)
+}
+
+// at returns the words around a place, cut at sentence ends.
+func (s sentences) at(from, to int) string {
+	a, b := s.around(from, to)
+	words := strings.Join(strings.Fields(s.text[a:b]), " ")
+	if utf8.RuneCountInString(words) > 400 { // a page without full stops
+		words = strings.Join(strings.Fields(s.text[max(a, from-150):min(b, to+200)]), " ")
+		words = strings.ToValidUTF8(words, "")
+	}
+	return words
+}
+
 var short = regexp.MustCompile(`(?i)(?:^|\W)(?:no|nos|rs|mr|mrs|ms|dr|smt|shri|s|ss|v|vs|art|cl|ltd|co|[a-z])$`)
 
-func abbreviation(before string) bool { return short.MatchString(before[max(0, len(before)-8):]) }
+// hindiShort has "डॉ. राव" and "रु. 500", which do not end a sentence.
+var hindiShort = regexp.MustCompile(`(?:^|[\s(])(?:डॉ|डा|क्र|सं|रु|प्रा|लि|पं|एड)$`)
+
+func abbreviation(before string) bool {
+	return short.MatchString(before[max(0, len(before)-8):]) || hindiShort.MatchString(before[max(0, len(before)-24):])
+}

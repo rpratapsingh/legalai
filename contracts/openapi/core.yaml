@@ -34,11 +34,62 @@ paths:
       requestBody: { required: true, content: { application/json: { schema: { $ref: "#/components/schemas/NewDocument" } } } }
       responses: { "201": { description: created, content: { application/json: { schema: { $ref: "#/components/schemas/Upload" } } } } }
   /v1/projects/{projectId}/documents/{documentId}/uploaded:
-    parameters: [{ $ref: "#/components/parameters/ProjectId" }, { name: documentId, in: path, required: true, schema: { type: string, format: uuid } }]
+    parameters: [{ $ref: "#/components/parameters/ProjectId" }, { $ref: "#/components/parameters/DocumentId" }]
     post: { operationId: documentUploaded, description: Step 2. Starts reading the file. Calling it again changes nothing., responses: { "202": { description: started } } }
+  /v1/projects/{projectId}/documents/{documentId}/unlock:
+    parameters: [{ $ref: "#/components/parameters/ProjectId" }, { $ref: "#/components/parameters/DocumentId" }]
+    post:
+      operationId: unlockDocument
+      description: "Opens a file that needs a password. The password is used once, in memory. It is never stored or logged."
+      requestBody: { required: true, content: { application/json: { schema: { $ref: "#/components/schemas/Unlock" } } } }
+      responses:
+        "202": { description: "Unlocked, and being read." }
+        "422": { description: It did not open., content: { application/json: { schema: { $ref: "#/components/schemas/StillLocked" } } } }
+        "429": { description: "Too many wrong passwords. Nothing was tried.", content: { application/json: { schema: { $ref: "#/components/schemas/WaitToUnlock" } } } }
+  /v1/projects/{projectId}/documents/{documentId}/link:
+    parameters: [{ $ref: "#/components/parameters/ProjectId" }, { $ref: "#/components/parameters/DocumentId" }]
+    post:
+      operationId: linkDocument
+      description: A link to the file itself that stops working after about a minute.
+      responses: { "200": { description: ok, content: { application/json: { schema: { $ref: "#/components/schemas/FileLink" } } } } }
+  /v1/projects/{projectId}/documents/move:
+    parameters: [{ $ref: "#/components/parameters/ProjectId" }]
+    post:
+      operationId: moveDocuments
+      description: Moves all of them or none.
+      requestBody: { required: true, content: { application/json: { schema: { $ref: "#/components/schemas/Move" } } } }
+      responses: { "204": { description: moved } }
+  /v1/projects/{projectId}/documents/search:
+    parameters: [{ $ref: "#/components/parameters/ProjectId" }]
+    post:
+      operationId: searchDocuments
+      description: "Looks inside the files. It is a POST so that the words never appear in an address or its logs."
+      requestBody: { required: true, content: { application/json: { schema: { type: object, required: [query], properties: { query: { type: string, minLength: 1, maxLength: 200 } } } } } }
+      responses: { "200": { description: ok, content: { application/json: { schema: { $ref: "#/components/schemas/DocumentHits" } } } } }
+  /v1/projects/{projectId}/passages/{passageId}:
+    parameters: [{ $ref: "#/components/parameters/ProjectId" }, { name: passageId, in: path, required: true, schema: { type: string, format: uuid } }]
+    get:
+      operationId: findPassage
+      description: "Where a cited passage is, so the viewer can open the file there."
+      responses: { "200": { description: ok, content: { application/json: { schema: { $ref: "#/components/schemas/DocumentHit" } } } } }
+  /v1/projects/{projectId}/folders:
+    parameters: [{ $ref: "#/components/parameters/ProjectId" }]
+    get: { operationId: listFolders, responses: { "200": { description: ok, content: { application/json: { schema: { $ref: "#/components/schemas/FolderList" } } } } } }
+    post:
+      operationId: createFolder
+      requestBody: { required: true, content: { application/json: { schema: { $ref: "#/components/schemas/FolderName" } } } }
+      responses: { "201": { description: created, content: { application/json: { schema: { $ref: "#/components/schemas/Folder" } } } }, "409": { description: The name is taken. } }
+  /v1/projects/{projectId}/folders/{folderId}:
+    parameters: [{ $ref: "#/components/parameters/ProjectId" }, { name: folderId, in: path, required: true, schema: { type: string, format: uuid } }]
+    put:
+      operationId: renameFolder
+      requestBody: { required: true, content: { application/json: { schema: { $ref: "#/components/schemas/FolderName" } } } }
+      responses: { "204": { description: renamed }, "409": { description: The name is taken. } }
+    delete: { operationId: deleteFolder, responses: { "204": { description: deleted }, "409": { description: The folder still has files in it. } } }
 components:
   parameters:
     ProjectId: { name: projectId, in: path, required: true, schema: { type: string, format: uuid } }
+    DocumentId: { name: documentId, in: path, required: true, schema: { type: string, format: uuid } }
   schemas:
     Role: { type: string, enum: [owner, editor, viewer] }
     Kind: { type: string, enum: [litigation, due_diligence, contract, advisory] }
@@ -55,12 +106,22 @@ components:
       type: object
       required: [id, clientId, clientName, name, kind, status, role, opposingParty, court, caseNumber]
       properties: { id: { type: string, format: uuid }, clientId: { type: string, format: uuid }, clientName: { type: string }, name: { type: string }, kind: { $ref: "#/components/schemas/Kind" }, status: { type: string }, role: { $ref: "#/components/schemas/Role" }, opposingParty: { type: string }, court: { type: string }, caseNumber: { type: string } }
-    NewDocument: { type: object, required: [name, bytes], properties: { name: { type: string, minLength: 1, maxLength: 255 }, bytes: { type: integer, format: int64, minimum: 1 } } }
+    NewDocument: { type: object, required: [name, bytes], properties: { name: { type: string, minLength: 1, maxLength: 255 }, bytes: { type: integer, format: int64, minimum: 1 }, folderId: { type: string, format: uuid } } }
     Upload: { type: object, required: [id, uploadUrl], properties: { id: { type: string, format: uuid }, uploadUrl: { type: string } } }
-    DocumentStatus: { type: string, enum: [uploading, checking, reading, indexing, ready, failed] }
+    DocumentStatus: { type: string, enum: [uploading, checking, reading, indexing, ready, failed, needs_password] }
     Document:
       type: object
       required: [id, name, bytes, status, problem, pages, warnings, createdAt]
-      properties: { id: { type: string, format: uuid }, name: { type: string }, bytes: { type: integer, format: int64 }, status: { $ref: "#/components/schemas/DocumentStatus" }, problem: { type: string }, pages: { type: integer }, warnings: { type: array, items: { type: string } }, createdAt: { type: string, format: date-time } }
+      properties: { id: { type: string, format: uuid }, name: { type: string }, bytes: { type: integer, format: int64 }, status: { $ref: "#/components/schemas/DocumentStatus" }, problem: { type: string }, pages: { type: integer }, warnings: { type: array, items: { type: string } }, createdAt: { type: string, format: date-time }, folderId: { type: string, format: uuid, description: Left out when the file is in no folder. } }
+    Folder: { type: object, required: [id, name], properties: { id: { type: string, format: uuid }, name: { type: string } } }
+    FolderList: { type: object, required: [folders], properties: { folders: { type: array, items: { $ref: "#/components/schemas/Folder" } } } }
+    FolderName: { type: object, required: [name], properties: { name: { type: string, minLength: 1, maxLength: 100 } } }
+    Move: { type: object, required: [documentIds], properties: { documentIds: { type: array, minItems: 1, maxItems: 500, items: { type: string, format: uuid } }, folderId: { type: string, format: uuid, description: Leave out to take the files out of their folders. } } }
+    Unlock: { type: object, required: [password], properties: { password: { type: string, minLength: 1, maxLength: 500 } } }
+    StillLocked: { type: object, required: [reason, triesLeft], properties: { reason: { type: string, enum: [wrong_password, unreadable] }, triesLeft: { type: integer } } }
+    WaitToUnlock: { type: object, required: [minutes], properties: { minutes: { type: integer } } }
+    FileLink: { type: object, required: [url, kind, name], properties: { url: { type: string }, kind: { type: string, enum: [pdf, text], description: "A Word file opens as the text we read from it, in contracts/document-format." }, name: { type: string } } }
+    DocumentHit: { type: object, required: [passageId, documentId, name, page, text], properties: { passageId: { type: string, format: uuid }, documentId: { type: string, format: uuid }, name: { type: string }, page: { type: integer }, text: { type: string } } }
+    DocumentHits: { type: object, required: [hits, keywordOnly], properties: { hits: { type: array, items: { $ref: "#/components/schemas/DocumentHit" } }, keywordOnly: { type: boolean, description: Only exact words were searched this time. } } }
     DocumentList: { type: object, required: [documents], properties: { documents: { type: array, items: { $ref: "#/components/schemas/Document" } } } }
     ProjectList: { type: object, required: [projects], properties: { projects: { type: array, items: { $ref: "#/components/schemas/Project" } } } }

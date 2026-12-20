@@ -21,6 +21,8 @@ The local models are tiny. They show that the parts work together, not how good 
 | Who can see what | `services/core/migrations`, then the row rules in each service's own migrations |
 | How an answer is written and checked | `services/research/internal/answer`, `internal/verifier` |
 | How a file is read | `services/ingest/internal/reading` (order of steps), `services/docproc` (text and OCR) |
+| Folders, search and passwords in Documents | `services/core/internal/api/vault.go` (who may do it), `services/ingest/internal/unlock` (opening a locked file), `apps/web/src/documents.tsx` |
+| How a file is shown | `apps/web/src/viewer.tsx` (the page), `pdf.ts` (pdf.js), `marks.ts` (finding the cited words) |
 | What the agent can do | `recipes/agents` (rules and limits), `services/agents/internal/tasks` (tools and loop), `apps/web/src/task.tsx` (how it is shown) |
 | A long task | `recipes/` (what it does), `services/agents/internal/runs` (how it runs) |
 | How the screens look | `libs/ts/ui` (colours, type, shared parts), then `apps/web/src/shell.tsx` (sidebar) and `matter.tsx` (tabs) |
