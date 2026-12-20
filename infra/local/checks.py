@@ -38,6 +38,20 @@ def crash(name):
         urllib.request.urlopen(request, timeout=15, context=trust).close()
 
 
+
+def back(person, path):
+    """Waits until a service that was killed answers every time, not just once."""
+    good, end = 0, time.time() + 120
+    while good < 8:
+        if time.time() > end:
+            sys.exit(f"gave up waiting for {path}")
+        try:
+            good = good + 1 if person.call("GET", path)[0] == 200 else 0
+        except OSError:
+            good = 0
+        time.sleep(0.25)
+
+
 def finish():
     print(f"\n{len(failures)} failed")
     sys.exit(1 if failures else 0)
