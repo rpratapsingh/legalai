@@ -72,6 +72,22 @@ paths:
       description: For admins, who cannot choose themselves.
       requestBody: { required: true, content: { application/json: { schema: { type: object, required: [userId], properties: { userId: { type: string, format: uuid } } } } } }
       responses: { "204": { description: saved } }
+  /v1/walls:
+    get: { operationId: listWalls, description: For admins. Leaves out walls that concern the admin who asks., responses: { "200": { description: ok, content: { application/json: { schema: { $ref: "#/components/schemas/WallList" } } } } } }
+    post:
+      operationId: addWall
+      description: "For admins. Keeps a person or group away from a matter or a whole client, whatever else they were given. 400 for a wall against yourself, 409 when there already is such a wall."
+      requestBody: { required: true, content: { application/json: { schema: { $ref: "#/components/schemas/NewWall" } } } }
+      responses: { "204": { description: added } }
+  /v1/walls/{wallId}:
+    parameters: [{ name: wallId, in: path, required: true, schema: { type: string, format: uuid } }]
+    delete: { operationId: liftWall, description: For admins. The wall is kept in the records., responses: { "204": { description: lifted } } }
+  /v1/wall-targets:
+    get:
+      operationId: findWallTargets
+      description: For admins. Clients and matters by name, and nothing else about them.
+      parameters: [{ name: name, in: query, required: true, schema: { type: string, minLength: 2, maxLength: 200 } }]
+      responses: { "200": { description: ok, content: { application/json: { schema: { $ref: "#/components/schemas/WallTargetList" } } } } }
   /v1/projects/{projectId}/documents:
     parameters: [{ $ref: "#/components/parameters/ProjectId" }]
     get: { operationId: listDocuments, responses: { "200": { description: ok, content: { application/json: { schema: { $ref: "#/components/schemas/DocumentList" } } } } } }
@@ -178,8 +194,13 @@ components:
     PersonChange: { type: object, required: [name, isAdmin, active], properties: { name: { type: string, maxLength: 100 }, isAdmin: { type: boolean }, active: { type: boolean } } }
     Group: { type: object, required: [id, name, members], properties: { id: { type: string, format: uuid }, name: { type: string }, members: { type: array, items: { type: string, format: uuid } } } }
     GroupList: { type: object, required: [groups], properties: { groups: { type: array, items: { $ref: "#/components/schemas/Group" } } } }
-    AccessPerson: { type: object, required: [id, name, email, role], properties: { id: { type: string, format: uuid }, name: { type: string }, email: { type: string }, role: { $ref: "#/components/schemas/Role" } } }
-    AccessGroup: { type: object, required: [id, name, role, members], properties: { id: { type: string, format: uuid }, name: { type: string }, role: { $ref: "#/components/schemas/Role" }, members: { type: integer } } }
+    AccessPerson: { type: object, required: [id, name, email, role, keptOut], properties: { keptOut: { type: boolean, description: They were added and still cannot open the matter. Only an owner is told. }, id: { type: string, format: uuid }, name: { type: string }, email: { type: string }, role: { $ref: "#/components/schemas/Role" } } }
+    AccessGroup: { type: object, required: [id, name, role, members, keptOut], properties: { keptOut: { type: integer, description: How many of them still cannot open the matter. Only an owner is told. }, id: { type: string, format: uuid }, name: { type: string }, role: { $ref: "#/components/schemas/Role" }, members: { type: integer } } }
     Access: { type: object, required: [people, groups], properties: { people: { type: array, items: { $ref: "#/components/schemas/AccessPerson" } }, groups: { type: array, items: { $ref: "#/components/schemas/AccessGroup" } } } }
     Orphan: { type: object, required: [id, name, clientName], properties: { id: { type: string, format: uuid }, name: { type: string }, clientName: { type: string } } }
     OrphanList: { type: object, required: [matters], properties: { matters: { type: array, items: { $ref: "#/components/schemas/Orphan" } } } }
+    NewWall: { type: object, required: [id, reason], properties: { id: { type: string, format: uuid }, userId: { type: string, format: uuid }, groupId: { type: string, format: uuid }, clientId: { type: string, format: uuid }, projectId: { type: string, format: uuid }, reason: { type: string, minLength: 1, maxLength: 500 } } }
+    Wall: { type: object, required: [id, who, target, clientName, reason, createdAt, createdBy], properties: { id: { type: string, format: uuid }, userId: { type: string, format: uuid }, groupId: { type: string, format: uuid }, who: { type: string }, clientId: { type: string, format: uuid }, projectId: { type: string, format: uuid }, target: { type: string }, clientName: { type: string }, reason: { type: string }, createdAt: { type: string, format: date-time }, createdBy: { type: string } } }
+    WallList: { type: object, required: [walls], properties: { walls: { type: array, items: { $ref: "#/components/schemas/Wall" } } } }
+    WallTarget: { type: object, required: [name, clientName], properties: { clientId: { type: string, format: uuid }, projectId: { type: string, format: uuid }, name: { type: string }, clientName: { type: string } } }
+    WallTargetList: { type: object, required: [targets], properties: { targets: { type: array, items: { $ref: "#/components/schemas/WallTarget" } } } }

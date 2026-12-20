@@ -6,6 +6,7 @@ package api
 import (
 	"bytes"
 	"context"
+	"errors"
 	"fmt"
 	"net/http"
 	"time"
@@ -137,18 +138,24 @@ type Access struct {
 
 // AccessGroup defines model for AccessGroup.
 type AccessGroup struct {
-	Id      openapi_types.UUID `json:"id"`
-	Members int                `json:"members"`
-	Name    string             `json:"name"`
-	Role    Role               `json:"role"`
+	Id openapi_types.UUID `json:"id"`
+
+	// KeptOut How many of them still cannot open the matter. Only an owner is told.
+	KeptOut int    `json:"keptOut"`
+	Members int    `json:"members"`
+	Name    string `json:"name"`
+	Role    Role   `json:"role"`
 }
 
 // AccessPerson defines model for AccessPerson.
 type AccessPerson struct {
 	Email string             `json:"email"`
 	Id    openapi_types.UUID `json:"id"`
-	Name  string             `json:"name"`
-	Role  Role               `json:"role"`
+
+	// KeptOut They were added and still cannot open the matter. Only an owner is told.
+	KeptOut bool   `json:"keptOut"`
+	Name    string `json:"name"`
+	Role    Role   `json:"role"`
 }
 
 // Client defines model for Client.
@@ -304,6 +311,16 @@ type NewProject struct {
 	OpposingParty *string            `json:"opposingParty,omitempty"`
 }
 
+// NewWall defines model for NewWall.
+type NewWall struct {
+	ClientId  *openapi_types.UUID `json:"clientId,omitempty"`
+	GroupId   *openapi_types.UUID `json:"groupId,omitempty"`
+	Id        openapi_types.UUID  `json:"id"`
+	ProjectId *openapi_types.UUID `json:"projectId,omitempty"`
+	Reason    string              `json:"reason"`
+	UserId    *openapi_types.UUID `json:"userId,omitempty"`
+}
+
 // Orphan defines model for Orphan.
 type Orphan struct {
 	ClientName string             `json:"clientName"`
@@ -384,6 +401,39 @@ type WaitToUnlock struct {
 	Minutes int `json:"minutes"`
 }
 
+// Wall defines model for Wall.
+type Wall struct {
+	ClientId   *openapi_types.UUID `json:"clientId,omitempty"`
+	ClientName string              `json:"clientName"`
+	CreatedAt  time.Time           `json:"createdAt"`
+	CreatedBy  string              `json:"createdBy"`
+	GroupId    *openapi_types.UUID `json:"groupId,omitempty"`
+	Id         openapi_types.UUID  `json:"id"`
+	ProjectId  *openapi_types.UUID `json:"projectId,omitempty"`
+	Reason     string              `json:"reason"`
+	Target     string              `json:"target"`
+	UserId     *openapi_types.UUID `json:"userId,omitempty"`
+	Who        string              `json:"who"`
+}
+
+// WallList defines model for WallList.
+type WallList struct {
+	Walls []Wall `json:"walls"`
+}
+
+// WallTarget defines model for WallTarget.
+type WallTarget struct {
+	ClientId   *openapi_types.UUID `json:"clientId,omitempty"`
+	ClientName string              `json:"clientName"`
+	Name       string              `json:"name"`
+	ProjectId  *openapi_types.UUID `json:"projectId,omitempty"`
+}
+
+// WallTargetList defines model for WallTargetList.
+type WallTargetList struct {
+	Targets []WallTarget `json:"targets"`
+}
+
 // DocumentId defines model for DocumentId.
 type DocumentId = openapi_types.UUID
 
@@ -413,6 +463,11 @@ type SetGroupRoleJSONBody struct {
 // SetMemberJSONBody defines body for SetMember for application/json ContentType.
 type SetMemberJSONBody struct {
 	Role Role `json:"role"`
+}
+
+// FindWallTargetsParams defines parameters for FindWallTargets.
+type FindWallTargetsParams struct {
+	Name string `form:"name" json:"name"`
 }
 
 // CreateClientJSONRequestBody defines body for CreateClient for application/json ContentType.
@@ -456,6 +511,9 @@ type SetGroupRoleJSONRequestBody SetGroupRoleJSONBody
 
 // SetMemberJSONRequestBody defines body for SetMember for application/json ContentType.
 type SetMemberJSONRequestBody SetMemberJSONBody
+
+// AddWallJSONRequestBody defines body for AddWall for application/json ContentType.
+type AddWallJSONRequestBody = NewWall
 
 // ServerInterface represents all server handlers.
 type ServerInterface interface {
@@ -558,6 +616,18 @@ type ServerInterface interface {
 
 	// (GET /v1/projects/{projectId}/passages/{passageId})
 	FindPassage(w http.ResponseWriter, r *http.Request, projectId ProjectId, passageId openapi_types.UUID)
+
+	// (GET /v1/wall-targets)
+	FindWallTargets(w http.ResponseWriter, r *http.Request, params FindWallTargetsParams)
+
+	// (GET /v1/walls)
+	ListWalls(w http.ResponseWriter, r *http.Request)
+
+	// (POST /v1/walls)
+	AddWall(w http.ResponseWriter, r *http.Request)
+
+	// (DELETE /v1/walls/{wallId})
+	LiftWall(w http.ResponseWriter, r *http.Request, wallId openapi_types.UUID)
 }
 
 // Unimplemented server implementation that returns http.StatusNotImplemented for each endpoint.
@@ -725,6 +795,26 @@ func (_ Unimplemented) SetMember(w http.ResponseWriter, r *http.Request, project
 
 // (GET /v1/projects/{projectId}/passages/{passageId})
 func (_ Unimplemented) FindPassage(w http.ResponseWriter, r *http.Request, projectId ProjectId, passageId openapi_types.UUID) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// (GET /v1/wall-targets)
+func (_ Unimplemented) FindWallTargets(w http.ResponseWriter, r *http.Request, params FindWallTargetsParams) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// (GET /v1/walls)
+func (_ Unimplemented) ListWalls(w http.ResponseWriter, r *http.Request) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// (POST /v1/walls)
+func (_ Unimplemented) AddWall(w http.ResponseWriter, r *http.Request) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// (DELETE /v1/walls/{wallId})
+func (_ Unimplemented) LiftWall(w http.ResponseWriter, r *http.Request, wallId openapi_types.UUID) {
 	w.WriteHeader(http.StatusNotImplemented)
 }
 
@@ -1595,6 +1685,93 @@ func (siw *ServerInterfaceWrapper) FindPassage(w http.ResponseWriter, r *http.Re
 	handler.ServeHTTP(w, r)
 }
 
+// FindWallTargets operation middleware
+func (siw *ServerInterfaceWrapper) FindWallTargets(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params FindWallTargetsParams
+
+	// ------------- Required query parameter "name" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, true, "name", r.URL.Query(), &params.Name, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "name"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "name", Err: err})
+		}
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.FindWallTargets(w, r, params)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// ListWalls operation middleware
+func (siw *ServerInterfaceWrapper) ListWalls(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ListWalls(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// AddWall operation middleware
+func (siw *ServerInterfaceWrapper) AddWall(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.AddWall(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// LiftWall operation middleware
+func (siw *ServerInterfaceWrapper) LiftWall(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "wallId" -------------
+	var wallId openapi_types.UUID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "wallId", chi.URLParam(r, "wallId"), &wallId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "wallId", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.LiftWall(w, r, wallId)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
 type UnescapedCookieParamError struct {
 	ParamName string
 	Err       error
@@ -1771,6 +1948,18 @@ func HandlerWithOptions(si ServerInterface, options ChiServerOptions) http.Handl
 	})
 	r.Group(func(r chi.Router) {
 		r.Post(options.BaseURL+"/v1/matters-without-owner/{projectId}", wrapper.GiveOwner)
+	})
+	r.Group(func(r chi.Router) {
+		r.Get(options.BaseURL+"/v1/walls", wrapper.ListWalls)
+	})
+	r.Group(func(r chi.Router) {
+		r.Post(options.BaseURL+"/v1/walls", wrapper.AddWall)
+	})
+	r.Group(func(r chi.Router) {
+		r.Delete(options.BaseURL+"/v1/walls/{wallId}", wrapper.LiftWall)
+	})
+	r.Group(func(r chi.Router) {
+		r.Get(options.BaseURL+"/v1/wall-targets", wrapper.FindWallTargets)
 	})
 	r.Group(func(r chi.Router) {
 		r.Get(options.BaseURL+"/v1/projects/{projectId}/documents", wrapper.ListDocuments)
@@ -2511,6 +2700,81 @@ func (response FindPassage200JSONResponse) VisitFindPassageResponse(w http.Respo
 	return err
 }
 
+type FindWallTargetsRequestObject struct {
+	Params FindWallTargetsParams
+}
+
+type FindWallTargetsResponseObject interface {
+	VisitFindWallTargetsResponse(w http.ResponseWriter) error
+}
+
+type FindWallTargets200JSONResponse WallTargetList
+
+func (response FindWallTargets200JSONResponse) VisitFindWallTargetsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListWallsRequestObject struct {
+}
+
+type ListWallsResponseObject interface {
+	VisitListWallsResponse(w http.ResponseWriter) error
+}
+
+type ListWalls200JSONResponse WallList
+
+func (response ListWalls200JSONResponse) VisitListWallsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type AddWallRequestObject struct {
+	Body *AddWallJSONRequestBody
+}
+
+type AddWallResponseObject interface {
+	VisitAddWallResponse(w http.ResponseWriter) error
+}
+
+type AddWall204Response struct {
+}
+
+func (response AddWall204Response) VisitAddWallResponse(w http.ResponseWriter) error {
+	w.WriteHeader(204)
+	return nil
+}
+
+type LiftWallRequestObject struct {
+	WallId openapi_types.UUID `json:"wallId"`
+}
+
+type LiftWallResponseObject interface {
+	VisitLiftWallResponse(w http.ResponseWriter) error
+}
+
+type LiftWall204Response struct {
+}
+
+func (response LiftWall204Response) VisitLiftWallResponse(w http.ResponseWriter) error {
+	w.WriteHeader(204)
+	return nil
+}
+
 // StrictServerInterface represents all server handlers.
 type StrictServerInterface interface {
 
@@ -2612,6 +2876,18 @@ type StrictServerInterface interface {
 
 	// (GET /v1/projects/{projectId}/passages/{passageId})
 	FindPassage(ctx context.Context, request FindPassageRequestObject) (FindPassageResponseObject, error)
+
+	// (GET /v1/wall-targets)
+	FindWallTargets(ctx context.Context, request FindWallTargetsRequestObject) (FindWallTargetsResponseObject, error)
+
+	// (GET /v1/walls)
+	ListWalls(ctx context.Context, request ListWallsRequestObject) (ListWallsResponseObject, error)
+
+	// (POST /v1/walls)
+	AddWall(ctx context.Context, request AddWallRequestObject) (AddWallResponseObject, error)
+
+	// (DELETE /v1/walls/{wallId})
+	LiftWall(ctx context.Context, request LiftWallRequestObject) (LiftWallResponseObject, error)
 }
 
 // StrictHandlerFunc and StrictMiddlewareFunc are type aliases rather than
@@ -3599,6 +3875,113 @@ func (sh *strictHandler) FindPassage(w http.ResponseWriter, r *http.Request, pro
 		sh.options.ResponseErrorHandlerFunc(w, r, err)
 	} else if validResponse, ok := response.(FindPassageResponseObject); ok {
 		if err := validResponse.VisitFindPassageResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// FindWallTargets operation middleware
+func (sh *strictHandler) FindWallTargets(w http.ResponseWriter, r *http.Request, params FindWallTargetsParams) {
+	var request FindWallTargetsRequestObject
+
+	request.Params = params
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.FindWallTargets(ctx, request.(FindWallTargetsRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "FindWallTargets")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(FindWallTargetsResponseObject); ok {
+		if err := validResponse.VisitFindWallTargetsResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// ListWalls operation middleware
+func (sh *strictHandler) ListWalls(w http.ResponseWriter, r *http.Request) {
+	var request ListWallsRequestObject
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.ListWalls(ctx, request.(ListWallsRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "ListWalls")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(ListWallsResponseObject); ok {
+		if err := validResponse.VisitListWallsResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// AddWall operation middleware
+func (sh *strictHandler) AddWall(w http.ResponseWriter, r *http.Request) {
+	var request AddWallRequestObject
+
+	var body AddWallJSONRequestBody
+	if err := runtime.BindJSONBody(r, &body); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.AddWall(ctx, request.(AddWallRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "AddWall")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(AddWallResponseObject); ok {
+		if err := validResponse.VisitAddWallResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// LiftWall operation middleware
+func (sh *strictHandler) LiftWall(w http.ResponseWriter, r *http.Request, wallId openapi_types.UUID) {
+	var request LiftWallRequestObject
+
+	request.WallId = wallId
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.LiftWall(ctx, request.(LiftWallRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "LiftWall")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(LiftWallResponseObject); ok {
+		if err := validResponse.VisitLiftWallResponse(w); err != nil {
 			sh.options.ResponseErrorHandlerFunc(w, r, err)
 		}
 	} else if response != nil {

@@ -93,22 +93,22 @@ func (s *server) GetAccess(ctx context.Context, r GetAccessRequestObject) (GetAc
 		if err := tx.QueryRow(ctx, `SELECT 1 FROM core.projects WHERE id=$1`, r.ProjectId).Scan(&one); err != nil {
 			return err
 		}
-		rows, err := tx.Query(ctx, `SELECT u.id, u.name, u.email, m.role FROM core.project_members m JOIN core.users u ON u.firm_id=m.firm_id AND u.id=m.user_id
+		rows, err := tx.Query(ctx, `SELECT u.id, u.name, u.email, m.role, u.id IN (SELECT core.kept_out($1)) FROM core.project_members m JOIN core.users u ON u.firm_id=m.firm_id AND u.id=m.user_id
 			WHERE m.project_id=$1 AND u.active ORDER BY array_position(ARRAY['owner','editor','viewer'], m.role), lower(coalesce(nullif(u.name,''), u.email))`, r.ProjectId)
 		if err != nil {
 			return err
 		}
 		if out.People, err = pgx.CollectRows(rows, func(row pgx.CollectableRow) (p AccessPerson, err error) {
-			return p, row.Scan(&p.Id, &p.Name, &p.Email, &p.Role)
+			return p, row.Scan(&p.Id, &p.Name, &p.Email, &p.Role, &p.KeptOut)
 		}); err != nil {
 			return err
 		}
-		if rows, err = tx.Query(ctx, `SELECT g.id, g.name, p.role, (SELECT count(*) FROM core.group_members m WHERE m.group_id=g.id) FROM core.project_groups p JOIN core.groups g ON g.firm_id=p.firm_id AND g.id=p.group_id
+		if rows, err = tx.Query(ctx, `SELECT g.id, g.name, p.role, (SELECT count(*) FROM core.group_members m WHERE m.group_id=g.id), (SELECT count(*) FROM core.group_members m WHERE m.group_id=g.id AND m.user_id IN (SELECT core.kept_out($1))) FROM core.project_groups p JOIN core.groups g ON g.firm_id=p.firm_id AND g.id=p.group_id
 			WHERE p.project_id=$1 ORDER BY lower(g.name)`, r.ProjectId); err != nil {
 			return err
 		}
 		out.Groups, err = pgx.CollectRows(rows, func(row pgx.CollectableRow) (g AccessGroup, err error) {
-			return g, row.Scan(&g.Id, &g.Name, &g.Role, &g.Members)
+			return g, row.Scan(&g.Id, &g.Name, &g.Role, &g.Members, &g.KeptOut)
 		})
 		return err
 	})

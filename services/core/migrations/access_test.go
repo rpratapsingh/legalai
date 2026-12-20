@@ -121,14 +121,14 @@ func TestOneProjectDoesNotOpenTheClientsOthers(t *testing.T) {
 func TestWallsAlwaysWin(t *testing.T) {
 	w := setup(t)
 	w.must(w.member(w.asha, w.bilal, "editor"))
-	w.must(w.exec(w.boss, "SELECT core.add_wall($1,$2,NULL,'worked for the other side')", w.bilal.UserID(), w.client))
+	w.must(w.exec(w.boss, "SELECT core.add_wall(gen_random_uuid(),$1,NULL,$2,NULL,'worked for the other side')", w.bilal.UserID(), w.client))
 	w.sees(w.bilal, 0, 0, "walled from the client")
 	w.must(w.member(w.asha, w.bilal, "owner"))
 	w.sees(w.bilal, 0, 0, "added again by mistake")
 	if err := w.create(w.bilal, uuid.New()); err == nil {
 		t.Error("a walled person created a project for that client")
 	}
-	if err := w.exec(w.bilal, "SELECT core.add_wall($1,$2,NULL,'x')", w.asha.UserID(), w.client); err == nil {
+	if err := w.exec(w.bilal, "SELECT core.add_wall(gen_random_uuid(),$1,NULL,$2,NULL,'x')", w.asha.UserID(), w.client); err == nil {
 		t.Error("someone who is not an admin added a wall")
 	}
 	w.sees(w.boss, 0, 0, "adding a wall gave the admin sight of the client")
@@ -141,7 +141,7 @@ func TestAWallOnOneProjectLeavesTheOthersOpen(t *testing.T) {
 	w.must(w.member(w.asha, w.bilal, "editor"))
 	w.must(w.exec(w.asha, "SELECT core.set_member($1,$2,'editor')", second, w.bilal.UserID()))
 	w.sees(w.bilal, 2, 1, "member of both projects")
-	w.must(w.exec(w.boss, "SELECT core.add_wall($1,NULL,$2,'conflict on this case')", w.bilal.UserID(), w.project))
+	w.must(w.exec(w.boss, "SELECT core.add_wall(gen_random_uuid(),$1,NULL,NULL,$2,'conflict on this case')", w.bilal.UserID(), w.project))
 	w.sees(w.bilal, 1, 1, "walled from one project")
 	var left uuid.UUID
 	w.must(w.db.Read(context.Background(), w.bilal, func(tx pgx.Tx) error {

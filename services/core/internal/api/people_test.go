@@ -159,14 +159,17 @@ func TestGroupsOpenMatters(t *testing.T) {
 		t.Errorf("who is on the matter: %s", got)
 	}
 	// Someone who joins the group later gets in, and a wall beats the group.
-	o.ok(204, o.boss, "PUT", in+o.boss.String(), "")
-	if o.role(o.boss) != "editor" {
+	late := uuid.New()
+	o.sql("INSERT INTO core.users (id,firm_id,email) VALUES ($1,$2,'late@f.test')", late, o.firm)
+	o.ok(204, o.boss, "PUT", in+late.String(), "")
+	if o.role(late) != "editor" {
 		t.Error("a new member of the group was left out")
 	}
+	o.ok(400, o.boss, "PUT", in+o.boss.String(), "") // another admin changes an admin's own groups
 	o.sql("INSERT INTO core.ethical_walls (firm_id,user_id,client_id,reason,created_by) VALUES ($1,$2,$3,'x',$4)", o.firm, o.omar, o.client, o.boss)
 	o.ok(404, o.omar, "GET", matter, "")
-	o.ok(204, o.boss, "DELETE", in+o.boss.String(), "")
-	if o.role(o.boss) != "none" {
+	o.ok(204, o.boss, "DELETE", in+late.String(), "")
+	if o.role(late) != "none" {
 		t.Error("leaving the group left the access")
 	}
 	o.ok(204, o.asha, "DELETE", matter+"/groups/"+group, "")

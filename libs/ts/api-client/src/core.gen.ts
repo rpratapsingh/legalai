@@ -255,6 +255,60 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/walls": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** @description For admins. Leaves out walls that concern the admin who asks. */
+        get: operations["listWalls"];
+        put?: never;
+        /** @description For admins. Keeps a person or group away from a matter or a whole client, whatever else they were given. 400 for a wall against yourself, 409 when there already is such a wall. */
+        post: operations["addWall"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/walls/{wallId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                wallId: string;
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /** @description For admins. The wall is kept in the records. */
+        delete: operations["liftWall"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/wall-targets": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** @description For admins. Clients and matters by name, and nothing else about them. */
+        get: operations["findWallTargets"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/projects/{projectId}/documents": {
         parameters: {
             query?: never;
@@ -612,6 +666,8 @@ export interface components {
             groups: components["schemas"]["Group"][];
         };
         AccessPerson: {
+            /** @description They were added and still cannot open the matter. Only an owner is told. */
+            keptOut: boolean;
             /** Format: uuid */
             id: string;
             name: string;
@@ -619,6 +675,8 @@ export interface components {
             role: components["schemas"]["Role"];
         };
         AccessGroup: {
+            /** @description How many of them still cannot open the matter. Only an owner is told. */
+            keptOut: number;
             /** Format: uuid */
             id: string;
             name: string;
@@ -637,6 +695,52 @@ export interface components {
         };
         OrphanList: {
             matters: components["schemas"]["Orphan"][];
+        };
+        NewWall: {
+            /** Format: uuid */
+            id: string;
+            /** Format: uuid */
+            userId?: string;
+            /** Format: uuid */
+            groupId?: string;
+            /** Format: uuid */
+            clientId?: string;
+            /** Format: uuid */
+            projectId?: string;
+            reason: string;
+        };
+        Wall: {
+            /** Format: uuid */
+            id: string;
+            /** Format: uuid */
+            userId?: string;
+            /** Format: uuid */
+            groupId?: string;
+            who: string;
+            /** Format: uuid */
+            clientId?: string;
+            /** Format: uuid */
+            projectId?: string;
+            target: string;
+            clientName: string;
+            reason: string;
+            /** Format: date-time */
+            createdAt: string;
+            createdBy: string;
+        };
+        WallList: {
+            walls: components["schemas"]["Wall"][];
+        };
+        WallTarget: {
+            /** Format: uuid */
+            clientId?: string;
+            /** Format: uuid */
+            projectId?: string;
+            name: string;
+            clientName: string;
+        };
+        WallTargetList: {
+            targets: components["schemas"]["WallTarget"][];
         };
     };
     responses: never;
@@ -1116,6 +1220,90 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content?: never;
+            };
+        };
+    };
+    listWalls: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description ok */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WallList"];
+                };
+            };
+        };
+    };
+    addWall: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["NewWall"];
+            };
+        };
+        responses: {
+            /** @description added */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    liftWall: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                wallId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description lifted */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    findWallTargets: {
+        parameters: {
+            query: {
+                name: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description ok */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WallTargetList"];
+                };
             };
         };
     };
