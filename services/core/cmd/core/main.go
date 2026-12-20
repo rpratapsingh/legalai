@@ -26,6 +26,8 @@ import (
 	"google.golang.org/grpc"
 
 	corepb "legalai.local/legalai/contracts/gen/go/corev1"
+	ingestpb "legalai.local/legalai/contracts/gen/go/ingestv1"
+	searchpb "legalai.local/legalai/contracts/gen/go/searchv1"
 	"legalai.local/legalai/libs/go/files"
 	"legalai.local/legalai/libs/go/health"
 	"legalai.local/legalai/libs/go/rpc"
@@ -87,6 +89,16 @@ func serve(ctx context.Context) error {
 		return err
 	}
 	defer temporal.Close()
+	search, err := rpc.Dial(env("SEARCH_ADDR"))
+	if err != nil {
+		return err
+	}
+	defer search.Close()
+	ingest, err := rpc.Dial(env("INGEST_ADDR"))
+	if err != nil {
+		return err
+	}
+	defer ingest.Close()
 	var si *signin.Handler
 	err = health.Reach(ctx, "the sign-in service", func(context.Context) error {
 		// It keeps the context it is given, so it gets the one that lasts.
@@ -102,7 +114,7 @@ func serve(ctx context.Context) error {
 	public.Get("/v1/auth/login", si.Login)
 	public.Get("/v1/auth/callback", si.Callback)
 	public.Post("/v1/auth/logout", si.Logout)
-	public.Mount("/", api.New(db, store, jobs.Starter{Temporal: temporal}, key.Public().(ed25519.PublicKey)))
+	public.Mount("/", api.New(db, store, jobs.Starter{Temporal: temporal}, searchpb.NewSearchServiceClient(search), ingestpb.NewUnlockServiceClient(ingest), key.Public().(ed25519.PublicKey)))
 	internal := http.NewServeMux()
 	internal.HandleFunc("/internal/session/", si.Check)
 

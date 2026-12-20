@@ -202,7 +202,16 @@ func TestWhoCanUseATable(t *testing.T) {
 	if doc := call(viewer, 200, "GET", one+"/export?as=word", ""); !strings.HasPrefix(doc, "PK") {
 		t.Error("that is no Word file")
 	}
-	call(viewer, 200, "GET", "/projects/"+project.String()+"/dates/export?as=excel", "")
+	// An end date is ours, not the document's, and the file says so.
+	limit := uuid.New()
+	sql(`INSERT INTO agents.limits (id,firm_id,project_id,document_id,document_name,passage_id,page,position,written,sentence,amount,unit,backwards,start_day,start_written,ends)
+		VALUES ($1,$2,$3,$1,'notice.pdf',$1,1,0,'within fifteen days','Pay within fifteen days of 14 March 2024.',15,'day',false,'2024-03-14','14 March 2024','2024-03-29')`, limit, firm, project)
+	sql("INSERT INTO agents.findings (id,firm_id,project_id,limit_id,kind) VALUES ($1,$2,$3,$4,'time_limit')", uuid.New(), firm, project, limit)
+	if book, err := excelize.OpenReader(strings.NewReader(call(viewer, 200, "GET", "/projects/"+project.String()+"/dates/export?as=excel", ""))); err != nil {
+		t.Error(err)
+	} else if rows, _ := book.GetRows("Time limits"); len(rows) != 2 || rows[0][3] != "Ends (worked out by us)" || rows[1][3] != "29 Mar 2024" || rows[1][5] != "notice.pdf" {
+		t.Errorf("the time limits are %q", rows)
+	}
 	call(viewer, 200, "GET", "/projects/"+project.String()+"/findings/export?as=word", "")
 	if got := strings.Join(written.lines, ", "); got != "table excel, table word, chronology excel, findings word" {
 		t.Errorf("the activity log says %s", got)
@@ -243,6 +252,8 @@ func TestWhoCanUseATable(t *testing.T) {
 	written.down = false
 	if book, err := excelize.OpenReader(strings.NewReader(call(viewer, 200, "GET", "/projects/"+project.String()+"/findings/export?as=excel", ""))); err != nil {
 		t.Error(err)
+	} else if dates, _ := book.GetRows("Dates to check"); len(dates) != 2 || dates[1][1] != "Ends 29 March 2024 (worked out by us)" {
+		t.Errorf("the dates to check are %q", dates)
 	} else if rows, _ := book.GetRows("Problems"); len(rows) != 6 || rows[5][4] != "Accepted by a lawyer" || !strings.Contains(rows[5][3], "“Rs. 20,000” (scan.pdf, page 1)") {
 		t.Errorf("the export holds %q", rows)
 	}

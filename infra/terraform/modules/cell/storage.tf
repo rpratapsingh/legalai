@@ -120,6 +120,16 @@ resource "aws_s3_bucket_cors_configuration" "quarantine" {
   }
 }
 
+# The viewer reads one file at a time, with a link that lasts a minute.
+resource "aws_s3_bucket_cors_configuration" "documents" {
+  bucket = aws_s3_bucket.cell["documents"].id
+  cors_rule {
+    allowed_methods = ["GET"]
+    allowed_origins = [var.public_url]
+    max_age_seconds = 600
+  }
+}
+
 variable "public_url" {
   description = "The cell's address, such as https://firm-a.example.com"
   type        = string

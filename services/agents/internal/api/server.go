@@ -23,6 +23,7 @@ import (
 	"legalai.local/legalai/libs/go/authz"
 	"legalai.local/legalai/libs/go/tenantdb"
 	"legalai.local/legalai/recipes"
+	"legalai.local/legalai/services/agents/internal/dates"
 )
 
 // Starter runs the long part. Only IDs and the words "go" and "stop" pass through it.
@@ -165,12 +166,12 @@ func (s *server) GetRun(ctx context.Context, r GetRunRequestObject) (GetRunRespo
 			return errGone
 		}
 		out.Run = found[0]
-		rows, err := tx.Query(ctx, `SELECT id, document_name, pages, status, note, dates FROM agents.parts WHERE run_id=$1 ORDER BY position`, r.RunId)
+		rows, err := tx.Query(ctx, `SELECT id, document_name, pages, status, note, dates, (SELECT count(*) FROM agents.limits l WHERE l.document_id=parts.document_id) FROM agents.parts WHERE run_id=$1 ORDER BY position`, r.RunId)
 		if err != nil {
 			return err
 		}
 		out.Parts, err = pgx.CollectRows(rows, func(row pgx.CollectableRow) (p Part, err error) {
-			return p, row.Scan(&p.Id, &p.DocumentName, &p.Pages, &p.Status, &p.Note, &p.Dates)
+			return p, row.Scan(&p.Id, &p.DocumentName, &p.Pages, &p.Status, &p.Note, &p.Dates, &p.Limits)
 		})
 		return err
 	})
@@ -204,8 +205,34 @@ func dateInto(d *FoundDate, day *time.Time) []any {
 	return []any{&d.Id, day, &d.NoYear, &d.Written, &d.Sentence, &d.Kind, &d.Review, &d.DocumentName, &d.PassageId, &d.Page}
 }
 
+func readDate(row pgx.CollectableRow, d *FoundDate, first ...any) error {
+	var day time.Time
+	err := row.Scan(append(first, dateInto(d, &day)...)...)
+	d.Day = day.Format(time.DateOnly)
+	return err
+}
+
+const limitColumns = `l.id, l.written, l.sentence, l.amount, l.unit, l.backwards, l.cannot, l.start_day, l.start_written, l.ends, l.review, l.document_name, l.passage_id, l.page`
+
+func readLimit(row pgx.CollectableRow, l *TimeLimit, first ...any) error {
+	var long dates.Length
+	var start, ends *time.Time
+	if err := row.Scan(append(first, &l.Id, &l.Written, &l.Sentence, &long.Count, &long.Unit, &long.Before, &long.Cannot, &start, &l.StartWritten, &ends, &l.Review, &l.DocumentName, &l.PassageId, &l.Page)...); err != nil {
+		return err
+	}
+	l.CanCount, l.Note, l.StartFrom = long.Cannot == "", long.WhyNot(), "unknown"
+	if start != nil && ends != nil {
+		a, b := start.Format(time.DateOnly), ends.Format(time.DateOnly)
+		l.Start, l.Ends, l.Note, l.StartFrom = &a, &b, long.Counted(*start), "lawyer"
+		if l.StartWritten != "" {
+			l.StartFrom = "file"
+		}
+	}
+	return nil
+}
+
 func (s *server) ListDates(ctx context.Context, r ListDatesRequestObject) (ListDatesResponseObject, error) {
-	var out []FoundDate
+	var out DateList
 	err := s.DB.Write(ctx, authz.From(ctx), func(tx pgx.Tx) error {
 		if err := visible(ctx, tx, r.ProjectId); err != nil {
 			return err
@@ -214,15 +241,16 @@ func (s *server) ListDates(ctx context.Context, r ListDatesRequestObject) (ListD
 		if err != nil {
 			return err
 		}
-		out, err = pgx.CollectRows(rows, func(row pgx.CollectableRow) (d FoundDate, err error) {
-			var day time.Time
-			err = row.Scan(dateInto(&d, &day)...)
-			d.Day = day.Format(time.DateOnly)
-			return d, err
-		})
+		if out.Dates, err = pgx.CollectRows(rows, func(row pgx.CollectableRow) (d FoundDate, err error) { return d, readDate(row, &d) }); err != nil {
+			return err
+		}
+		if rows, err = tx.Query(ctx, `SELECT `+limitColumns+` FROM agents.limits l WHERE l.project_id=$1 ORDER BY l.ends NULLS LAST, l.document_name, l.position`, r.ProjectId); err != nil {
+			return err
+		}
+		out.Limits, err = pgx.CollectRows(rows, func(row pgx.CollectableRow) (l TimeLimit, err error) { return l, readLimit(row, &l) })
 		return err
 	})
-	return ListDates200JSONResponse{Dates: out}, err
+	return ListDates200JSONResponse(out), err
 }
 
 func (s *server) ListFindings(ctx context.Context, r ListFindingsRequestObject) (ListFindingsResponseObject, error) {
@@ -236,32 +264,85 @@ func (s *server) ListFindings(ctx context.Context, r ListFindingsRequestObject) 
 		if err != nil {
 			return err
 		}
-		out, err = pgx.CollectRows(rows, func(row pgx.CollectableRow) (f Finding, err error) {
-			var day time.Time
-			err = row.Scan(append([]any{&f.Id, &f.Kind, &f.Review}, dateInto(&f.Date, &day)...)...)
-			f.Date.Day = day.Format(time.DateOnly)
-			return f, err
+		if out, err = pgx.CollectRows(rows, func(row pgx.CollectableRow) (f Finding, err error) {
+			f.Date = &FoundDate{}
+			return f, readDate(row, f.Date, &f.Id, &f.Kind, &f.Review)
+		}); err != nil {
+			return err
+		}
+		if rows, err = tx.Query(ctx, `SELECT f.id, f.kind, f.review, `+limitColumns+` FROM agents.findings f JOIN agents.limits l ON l.id=f.limit_id
+			WHERE f.project_id=$1 ORDER BY l.ends NULLS LAST, l.document_name, l.position`, r.ProjectId); err != nil {
+			return err
+		}
+		limits, err := pgx.CollectRows(rows, func(row pgx.CollectableRow) (f Finding, err error) {
+			f.Limit = &TimeLimit{}
+			return f, readLimit(row, f.Limit, &f.Id, &f.Kind, &f.Review)
 		})
+		out = append(out, limits...)
 		return err
 	})
 	return ListFindings200JSONResponse{Findings: out}, err
 }
 
-func (s *server) review(ctx context.Context, table string, id uuid.UUID, d Review) error {
-	if d != "open" && d != "confirmed" && d != "dismissed" {
-		return errInvalid
+// SetLimitStart works out the end date from the lawyer's starting date. What was
+// confirmed before was another date, so the limit and its finding are open again.
+func (s *server) SetLimitStart(ctx context.Context, r SetLimitStartRequestObject) (SetLimitStartResponseObject, error) {
+	start, err := time.Parse(time.DateOnly, r.Body.Day)
+	if err != nil || start.Year() < 1800 || start.Year() > 2200 {
+		return nil, errInvalid
 	}
 	who := authz.From(ctx)
+	return SetLimitStart204Response{}, s.DB.Write(ctx, who, func(tx pgx.Tx) error {
+		var long dates.Length
+		if err := tx.QueryRow(ctx, `SELECT amount, unit, backwards, cannot FROM agents.limits WHERE id=$1 FOR UPDATE`, r.ItemId).Scan(&long.Count, &long.Unit, &long.Before, &long.Cannot); err != nil {
+			return err
+		}
+		ends, ok := long.End(start)
+		if !ok {
+			return errInvalid
+		}
+		if _, err := tx.Exec(ctx, `UPDATE agents.limits SET start_day=$2, start_written='', start_by=$3, start_at=now(), ends=$4, review='open', reviewed_by=NULL, reviewed_at=NULL WHERE id=$1`, r.ItemId, start, who.UserID(), ends); err != nil {
+			return err
+		}
+		_, err := tx.Exec(ctx, `UPDATE agents.findings SET review='open', reviewed_by=NULL, reviewed_at=NULL WHERE limit_id=$1`, r.ItemId)
+		return err
+	})
+}
+
+// review saves a lawyer's decision. A limit can be confirmed only with the end
+// date the lawyer saw, because a colleague may have changed it since.
+func (s *server) review(ctx context.Context, table string, id uuid.UUID, d Decision) error {
+	if d.Review != "open" && d.Review != "confirmed" && d.Review != "dismissed" {
+		return errInvalid
+	}
+	limit := map[string]string{"limits": `id=$1`, "findings": `id=(SELECT limit_id FROM agents.findings WHERE id=$1)`}[table]
+	who := authz.From(ctx)
 	return s.DB.Write(ctx, who, func(tx pgx.Tx) error {
+		if d.Review == "confirmed" && limit != "" {
+			var ends *time.Time
+			var canCount bool
+			err := tx.QueryRow(ctx, `SELECT ends, cannot='' FROM agents.limits WHERE `+limit+` FOR UPDATE`, id).Scan(&ends, &canCount)
+			switch {
+			case errors.Is(err, pgx.ErrNoRows): // a finding about a date, or nothing this person may change
+			case err != nil:
+				return err
+			case ends == nil && canCount, ends != nil && (d.Ends == nil || *d.Ends != ends.Format(time.DateOnly)):
+				return errInvalid
+			}
+		}
 		var one int
-		return tx.QueryRow(ctx, `UPDATE agents.`+table+` SET review=$2, reviewed_by=$3, reviewed_at=now() WHERE id=$1 RETURNING 1`, id, d, who.UserID()).Scan(&one)
+		return tx.QueryRow(ctx, `UPDATE agents.`+table+` SET review=$2, reviewed_by=$3, reviewed_at=now() WHERE id=$1 RETURNING 1`, id, d.Review, who.UserID()).Scan(&one)
 	})
 }
 
 func (s *server) ReviewDate(ctx context.Context, r ReviewDateRequestObject) (ReviewDateResponseObject, error) {
-	return ReviewDate204Response{}, s.review(ctx, "dates", r.ItemId, r.Body.Review)
+	return ReviewDate204Response{}, s.review(ctx, "dates", r.ItemId, *r.Body)
+}
+
+func (s *server) ReviewLimit(ctx context.Context, r ReviewLimitRequestObject) (ReviewLimitResponseObject, error) {
+	return ReviewLimit204Response{}, s.review(ctx, "limits", r.ItemId, *r.Body)
 }
 
 func (s *server) ReviewFinding(ctx context.Context, r ReviewFindingRequestObject) (ReviewFindingResponseObject, error) {
-	return ReviewFinding204Response{}, s.review(ctx, "findings", r.ItemId, r.Body.Review)
+	return ReviewFinding204Response{}, s.review(ctx, "findings", r.ItemId, *r.Body)
 }
