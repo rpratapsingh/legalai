@@ -21,7 +21,7 @@ function show(all: ReviewItem[]) {
     const state = url.searchParams.get("state");
     return json({ items: all.filter((i) => i.state === state), open: count("open"), confirmed: count("confirmed"), rejected: count("rejected") });
   }));
-  render(<QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}><Review me={{ id: "u", email: "reviewer@example.test", isAdmin: false, isReviewer: true, firm: "Law review" }} /></QueryClientProvider>);
+  render(<QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}><Review me={{ id: "u", email: "reviewer@example.test", isAdmin: false, isReviewer: true, isLibraryApprover: false, firm: "Law review" }} /></QueryClientProvider>);
   return sent;
 }
 
@@ -73,7 +73,7 @@ test("rows on the criminal codes have a queue of their own", async () => {
     if (path.endsWith("/r1")) return json({ history: [] });
     return json({ items: [], open: 0, confirmed: 0, rejected: 0 });
   }));
-  render(<QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}><Review me={{ id: "u", email: "reviewer@example.test", isAdmin: false, isReviewer: true, firm: "Law review" }} /></QueryClientProvider>);
+  render(<QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}><Review me={{ id: "u", email: "reviewer@example.test", isAdmin: false, isReviewer: true, isLibraryApprover: false, firm: "Law review" }} /></QueryClientProvider>);
   await userEvent.click(screen.getByRole("button", { name: "Criminal codes" }));
   expect(await screen.findByText("Was this section merged here?")).toBeTruthy();
   expect(screen.getByText("IPC 420 to BNS 318(4)")).toBeTruthy();

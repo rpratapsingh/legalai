@@ -14,7 +14,7 @@ afterEach(() => { cleanup(); vi.unstubAllGlobals(); });
 function show(path: string, answers: Record<string, unknown>) {
   vi.stubGlobal("scrollTo", vi.fn());
   vi.stubGlobal("fetch", vi.fn(async (r: Request) => new Response(JSON.stringify(answers[new URL(r.url).pathname] ?? {}), { headers: { "Content-Type": "application/json" } })));
-  const root = createRootRoute({ component: () => <Sidebar me={{ id: "u", email: "asha@example.test", isAdmin: false, isReviewer: false, firm: "Example Firm" }} /> });
+  const root = createRootRoute({ component: () => <Sidebar me={{ id: "u", email: "asha@example.test", isAdmin: false, isReviewer: false, isLibraryApprover: false, firm: "Example Firm" }} /> });
   const at = (p: string) => createRoute({ getParentRoute: () => root, path: p });
   const router = createRouter({ routeTree: root.addChildren([at("/"), at("/new"), at("/projects/$projectId"), at("/projects/$projectId/threads/$threadId")]), history: createMemoryHistory({ initialEntries: [path] }) });
   return render(<QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}><RouterProvider router={router as never} /></QueryClientProvider>);

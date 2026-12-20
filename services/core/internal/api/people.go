@@ -19,13 +19,13 @@ func (s *server) change(ctx context.Context, query string, args ...any) error {
 func (s *server) ListPeople(ctx context.Context, _ ListPeopleRequestObject) (ListPeopleResponseObject, error) {
 	var out []PersonInfo
 	err := s.db.Write(ctx, who(ctx), func(tx pgx.Tx) error {
-		rows, err := tx.Query(ctx, `SELECT u.id, u.name, u.email, u.is_admin, u.active, u.synced FROM core.users u WHERE NOT u.is_reviewer
+		rows, err := tx.Query(ctx, `SELECT u.id, u.name, u.email, u.is_admin, u.is_library_approver, u.active, u.synced FROM core.users u WHERE NOT u.is_reviewer
 			AND (u.active OR EXISTS (SELECT 1 FROM core.users m WHERE m.id=core.me() AND m.is_admin)) ORDER BY u.active DESC, lower(coalesce(nullif(u.name,''), u.email)), u.id`)
 		if err != nil {
 			return err
 		}
 		out, err = pgx.CollectRows(rows, func(row pgx.CollectableRow) (p PersonInfo, err error) {
-			return p, row.Scan(&p.Id, &p.Name, &p.Email, &p.IsAdmin, &p.Active, &p.Synced)
+			return p, row.Scan(&p.Id, &p.Name, &p.Email, &p.IsAdmin, &p.IsLibraryApprover, &p.Active, &p.Synced)
 		})
 		return err
 	})
