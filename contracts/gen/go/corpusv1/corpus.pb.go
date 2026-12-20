@@ -1234,6 +1234,432 @@ func (x *Counterpart) GetNewPage() int32 {
 	return 0
 }
 
+type GetSectionRequest struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Act           string                 `protobuf:"bytes,1,opt,name=act,proto3" json:"act,omitempty"`         // its name; the year may be left out when only one Act fits
+	Section       string                 `protobuf:"bytes,2,opt,name=section,proto3" json:"section,omitempty"` // for example 7 or 6A
+	On            string                 `protobuf:"bytes,3,opt,name=on,proto3" json:"on,omitempty"`           // YYYY-MM-DD. Today when empty
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *GetSectionRequest) Reset() {
+	*x = GetSectionRequest{}
+	mi := &file_legalai_corpus_v1_corpus_proto_msgTypes[17]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *GetSectionRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*GetSectionRequest) ProtoMessage() {}
+
+func (x *GetSectionRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_legalai_corpus_v1_corpus_proto_msgTypes[17]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use GetSectionRequest.ProtoReflect.Descriptor instead.
+func (*GetSectionRequest) Descriptor() ([]byte, []int) {
+	return file_legalai_corpus_v1_corpus_proto_rawDescGZIP(), []int{17}
+}
+
+func (x *GetSectionRequest) GetAct() string {
+	if x != nil {
+		return x.Act
+	}
+	return ""
+}
+
+func (x *GetSectionRequest) GetSection() string {
+	if x != nil {
+		return x.Section
+	}
+	return ""
+}
+
+func (x *GetSectionRequest) GetOn() string {
+	if x != nil {
+		return x.On
+	}
+	return ""
+}
+
+type GetSectionResponse struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Act           *Act                   `protobuf:"bytes,1,opt,name=act,proto3" json:"act,omitempty"`
+	Version       *SectionVersion        `protobuf:"bytes,2,opt,name=version,proto3" json:"version,omitempty"`
+	On            string                 `protobuf:"bytes,3,opt,name=on,proto3" json:"on,omitempty"` // the day that was looked up
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *GetSectionResponse) Reset() {
+	*x = GetSectionResponse{}
+	mi := &file_legalai_corpus_v1_corpus_proto_msgTypes[18]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *GetSectionResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*GetSectionResponse) ProtoMessage() {}
+
+func (x *GetSectionResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_legalai_corpus_v1_corpus_proto_msgTypes[18]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use GetSectionResponse.ProtoReflect.Descriptor instead.
+func (*GetSectionResponse) Descriptor() ([]byte, []int) {
+	return file_legalai_corpus_v1_corpus_proto_rawDescGZIP(), []int{18}
+}
+
+func (x *GetSectionResponse) GetAct() *Act {
+	if x != nil {
+		return x.Act
+	}
+	return nil
+}
+
+func (x *GetSectionResponse) GetVersion() *SectionVersion {
+	if x != nil {
+		return x.Version
+	}
+	return nil
+}
+
+func (x *GetSectionResponse) GetOn() string {
+	if x != nil {
+		return x.On
+	}
+	return ""
+}
+
+type GetSectionHistoryRequest struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	VersionId     string                 `protobuf:"bytes,1,opt,name=version_id,json=versionId,proto3" json:"version_id,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *GetSectionHistoryRequest) Reset() {
+	*x = GetSectionHistoryRequest{}
+	mi := &file_legalai_corpus_v1_corpus_proto_msgTypes[19]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *GetSectionHistoryRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*GetSectionHistoryRequest) ProtoMessage() {}
+
+func (x *GetSectionHistoryRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_legalai_corpus_v1_corpus_proto_msgTypes[19]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use GetSectionHistoryRequest.ProtoReflect.Descriptor instead.
+func (*GetSectionHistoryRequest) Descriptor() ([]byte, []int) {
+	return file_legalai_corpus_v1_corpus_proto_rawDescGZIP(), []int{19}
+}
+
+func (x *GetSectionHistoryRequest) GetVersionId() string {
+	if x != nil {
+		return x.VersionId
+	}
+	return ""
+}
+
+type GetSectionHistoryResponse struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Act           *Act                   `protobuf:"bytes,1,opt,name=act,proto3" json:"act,omitempty"`
+	Cited         *SectionVersion        `protobuf:"bytes,2,opt,name=cited,proto3" json:"cited,omitempty"`
+	Versions      []*SectionVersion      `protobuf:"bytes,3,rep,name=versions,proto3" json:"versions,omitempty"`    // the oldest first
+	Corrected     bool                   `protobuf:"varint,4,opt,name=corrected,proto3" json:"corrected,omitempty"` // our copy was corrected after this version was cited
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *GetSectionHistoryResponse) Reset() {
+	*x = GetSectionHistoryResponse{}
+	mi := &file_legalai_corpus_v1_corpus_proto_msgTypes[20]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *GetSectionHistoryResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*GetSectionHistoryResponse) ProtoMessage() {}
+
+func (x *GetSectionHistoryResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_legalai_corpus_v1_corpus_proto_msgTypes[20]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use GetSectionHistoryResponse.ProtoReflect.Descriptor instead.
+func (*GetSectionHistoryResponse) Descriptor() ([]byte, []int) {
+	return file_legalai_corpus_v1_corpus_proto_rawDescGZIP(), []int{20}
+}
+
+func (x *GetSectionHistoryResponse) GetAct() *Act {
+	if x != nil {
+		return x.Act
+	}
+	return nil
+}
+
+func (x *GetSectionHistoryResponse) GetCited() *SectionVersion {
+	if x != nil {
+		return x.Cited
+	}
+	return nil
+}
+
+func (x *GetSectionHistoryResponse) GetVersions() []*SectionVersion {
+	if x != nil {
+		return x.Versions
+	}
+	return nil
+}
+
+func (x *GetSectionHistoryResponse) GetCorrected() bool {
+	if x != nil {
+		return x.Corrected
+	}
+	return false
+}
+
+type Act struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Title         string                 `protobuf:"bytes,1,opt,name=title,proto3" json:"title,omitempty"`
+	Number        string                 `protobuf:"bytes,2,opt,name=number,proto3" json:"number,omitempty"`
+	Invented      bool                   `protobuf:"varint,3,opt,name=invented,proto3" json:"invented,omitempty"` // made up for tests; never law
+	Source        string                 `protobuf:"bytes,4,opt,name=source,proto3" json:"source,omitempty"`
+	SourceUrl     string                 `protobuf:"bytes,5,opt,name=source_url,json=sourceUrl,proto3" json:"source_url,omitempty"`
+	CheckedUntil  string                 `protobuf:"bytes,6,opt,name=checked_until,json=checkedUntil,proto3" json:"checked_until,omitempty"` // amendments after this day may be missing, YYYY-MM-DD
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *Act) Reset() {
+	*x = Act{}
+	mi := &file_legalai_corpus_v1_corpus_proto_msgTypes[21]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *Act) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*Act) ProtoMessage() {}
+
+func (x *Act) ProtoReflect() protoreflect.Message {
+	mi := &file_legalai_corpus_v1_corpus_proto_msgTypes[21]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use Act.ProtoReflect.Descriptor instead.
+func (*Act) Descriptor() ([]byte, []int) {
+	return file_legalai_corpus_v1_corpus_proto_rawDescGZIP(), []int{21}
+}
+
+func (x *Act) GetTitle() string {
+	if x != nil {
+		return x.Title
+	}
+	return ""
+}
+
+func (x *Act) GetNumber() string {
+	if x != nil {
+		return x.Number
+	}
+	return ""
+}
+
+func (x *Act) GetInvented() bool {
+	if x != nil {
+		return x.Invented
+	}
+	return false
+}
+
+func (x *Act) GetSource() string {
+	if x != nil {
+		return x.Source
+	}
+	return ""
+}
+
+func (x *Act) GetSourceUrl() string {
+	if x != nil {
+		return x.SourceUrl
+	}
+	return ""
+}
+
+func (x *Act) GetCheckedUntil() string {
+	if x != nil {
+		return x.CheckedUntil
+	}
+	return ""
+}
+
+type SectionVersion struct {
+	state   protoimpl.MessageState `protogen:"open.v1"`
+	Id      string                 `protobuf:"bytes,1,opt,name=id,proto3" json:"id,omitempty"` // empty when state is before
+	Number  string                 `protobuf:"bytes,2,opt,name=number,proto3" json:"number,omitempty"`
+	Heading string                 `protobuf:"bytes,3,opt,name=heading,proto3" json:"heading,omitempty"`
+	From    string                 `protobuf:"bytes,4,opt,name=from,proto3" json:"from,omitempty"`   // YYYY-MM-DD
+	Until   string                 `protobuf:"bytes,5,opt,name=until,proto3" json:"until,omitempty"` // the first day it no longer applied; empty when it still stands
+	// in_force, not_yet, struck_down, omitted, renumbered, unknown (our copy has a
+	// gap), or before (the day lies before the first version we hold).
+	State         string `protobuf:"bytes,6,opt,name=state,proto3" json:"state,omitempty"`
+	ChangedBy     string `protobuf:"bytes,7,opt,name=changed_by,json=changedBy,proto3" json:"changed_by,omitempty"`
+	Became        string `protobuf:"bytes,8,opt,name=became,proto3" json:"became,omitempty"` // the new number, when renumbered
+	Text          string `protobuf:"bytes,9,opt,name=text,proto3" json:"text,omitempty"`     // only when in_force or not_yet
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *SectionVersion) Reset() {
+	*x = SectionVersion{}
+	mi := &file_legalai_corpus_v1_corpus_proto_msgTypes[22]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *SectionVersion) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*SectionVersion) ProtoMessage() {}
+
+func (x *SectionVersion) ProtoReflect() protoreflect.Message {
+	mi := &file_legalai_corpus_v1_corpus_proto_msgTypes[22]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use SectionVersion.ProtoReflect.Descriptor instead.
+func (*SectionVersion) Descriptor() ([]byte, []int) {
+	return file_legalai_corpus_v1_corpus_proto_rawDescGZIP(), []int{22}
+}
+
+func (x *SectionVersion) GetId() string {
+	if x != nil {
+		return x.Id
+	}
+	return ""
+}
+
+func (x *SectionVersion) GetNumber() string {
+	if x != nil {
+		return x.Number
+	}
+	return ""
+}
+
+func (x *SectionVersion) GetHeading() string {
+	if x != nil {
+		return x.Heading
+	}
+	return ""
+}
+
+func (x *SectionVersion) GetFrom() string {
+	if x != nil {
+		return x.From
+	}
+	return ""
+}
+
+func (x *SectionVersion) GetUntil() string {
+	if x != nil {
+		return x.Until
+	}
+	return ""
+}
+
+func (x *SectionVersion) GetState() string {
+	if x != nil {
+		return x.State
+	}
+	return ""
+}
+
+func (x *SectionVersion) GetChangedBy() string {
+	if x != nil {
+		return x.ChangedBy
+	}
+	return ""
+}
+
+func (x *SectionVersion) GetBecame() string {
+	if x != nil {
+		return x.Became
+	}
+	return ""
+}
+
+func (x *SectionVersion) GetText() string {
+	if x != nil {
+		return x.Text
+	}
+	return ""
+}
+
 var File_legalai_corpus_v1_corpus_proto protoreflect.FileDescriptor
 
 const file_legalai_corpus_v1_corpus_proto_rawDesc = "" +
@@ -1346,14 +1772,52 @@ const file_legalai_corpus_v1_corpus_proto_rawDesc = "" +
 	"\x05topic\x18\x06 \x01(\tR\x05topic\x12\x12\n" +
 	"\x04note\x18\a \x01(\tR\x04note\x12\x19\n" +
 	"\bold_page\x18\b \x01(\x05R\aoldPage\x12\x19\n" +
-	"\bnew_page\x18\t \x01(\x05R\anewPage2\xeb\x03\n" +
+	"\bnew_page\x18\t \x01(\x05R\anewPage\"O\n" +
+	"\x11GetSectionRequest\x12\x10\n" +
+	"\x03act\x18\x01 \x01(\tR\x03act\x12\x18\n" +
+	"\asection\x18\x02 \x01(\tR\asection\x12\x0e\n" +
+	"\x02on\x18\x03 \x01(\tR\x02on\"\x8b\x01\n" +
+	"\x12GetSectionResponse\x12(\n" +
+	"\x03act\x18\x01 \x01(\v2\x16.legalai.corpus.v1.ActR\x03act\x12;\n" +
+	"\aversion\x18\x02 \x01(\v2!.legalai.corpus.v1.SectionVersionR\aversion\x12\x0e\n" +
+	"\x02on\x18\x03 \x01(\tR\x02on\"9\n" +
+	"\x18GetSectionHistoryRequest\x12\x1d\n" +
+	"\n" +
+	"version_id\x18\x01 \x01(\tR\tversionId\"\xdb\x01\n" +
+	"\x19GetSectionHistoryResponse\x12(\n" +
+	"\x03act\x18\x01 \x01(\v2\x16.legalai.corpus.v1.ActR\x03act\x127\n" +
+	"\x05cited\x18\x02 \x01(\v2!.legalai.corpus.v1.SectionVersionR\x05cited\x12=\n" +
+	"\bversions\x18\x03 \x03(\v2!.legalai.corpus.v1.SectionVersionR\bversions\x12\x1c\n" +
+	"\tcorrected\x18\x04 \x01(\bR\tcorrected\"\xab\x01\n" +
+	"\x03Act\x12\x14\n" +
+	"\x05title\x18\x01 \x01(\tR\x05title\x12\x16\n" +
+	"\x06number\x18\x02 \x01(\tR\x06number\x12\x1a\n" +
+	"\binvented\x18\x03 \x01(\bR\binvented\x12\x16\n" +
+	"\x06source\x18\x04 \x01(\tR\x06source\x12\x1d\n" +
+	"\n" +
+	"source_url\x18\x05 \x01(\tR\tsourceUrl\x12#\n" +
+	"\rchecked_until\x18\x06 \x01(\tR\fcheckedUntil\"\xdd\x01\n" +
+	"\x0eSectionVersion\x12\x0e\n" +
+	"\x02id\x18\x01 \x01(\tR\x02id\x12\x16\n" +
+	"\x06number\x18\x02 \x01(\tR\x06number\x12\x18\n" +
+	"\aheading\x18\x03 \x01(\tR\aheading\x12\x12\n" +
+	"\x04from\x18\x04 \x01(\tR\x04from\x12\x14\n" +
+	"\x05until\x18\x05 \x01(\tR\x05until\x12\x14\n" +
+	"\x05state\x18\x06 \x01(\tR\x05state\x12\x1d\n" +
+	"\n" +
+	"changed_by\x18\a \x01(\tR\tchangedBy\x12\x16\n" +
+	"\x06became\x18\b \x01(\tR\x06became\x12\x12\n" +
+	"\x04text\x18\t \x01(\tR\x04text2\xb6\x05\n" +
 	"\rCorpusService\x12V\n" +
 	"\tSearchLaw\x12#.legalai.corpus.v1.SearchLawRequest\x1a$.legalai.corpus.v1.SearchLawResponse\x12\\\n" +
 	"\vGetPassages\x12%.legalai.corpus.v1.GetPassagesRequest\x1a&.legalai.corpus.v1.GetPassagesResponse\x12Y\n" +
 	"\n" +
 	"GetContext\x12$.legalai.corpus.v1.GetContextRequest\x1a%.legalai.corpus.v1.GetContextResponse\x12_\n" +
 	"\fGetTreatment\x12&.legalai.corpus.v1.GetTreatmentRequest\x1a'.legalai.corpus.v1.GetTreatmentResponse\x12h\n" +
-	"\x0fGetCounterparts\x12).legalai.corpus.v1.GetCounterpartsRequest\x1a*.legalai.corpus.v1.GetCounterpartsResponseB:Z8legalai.local/legalai/contracts/gen/go/corpusv1;corpusv1b\x06proto3"
+	"\x0fGetCounterparts\x12).legalai.corpus.v1.GetCounterpartsRequest\x1a*.legalai.corpus.v1.GetCounterpartsResponse\x12Y\n" +
+	"\n" +
+	"GetSection\x12$.legalai.corpus.v1.GetSectionRequest\x1a%.legalai.corpus.v1.GetSectionResponse\x12n\n" +
+	"\x11GetSectionHistory\x12+.legalai.corpus.v1.GetSectionHistoryRequest\x1a,.legalai.corpus.v1.GetSectionHistoryResponseB:Z8legalai.local/legalai/contracts/gen/go/corpusv1;corpusv1b\x06proto3"
 
 var (
 	file_legalai_corpus_v1_corpus_proto_rawDescOnce sync.Once
@@ -1368,34 +1832,40 @@ func file_legalai_corpus_v1_corpus_proto_rawDescGZIP() []byte {
 }
 
 var file_legalai_corpus_v1_corpus_proto_enumTypes = make([]protoimpl.EnumInfo, 1)
-var file_legalai_corpus_v1_corpus_proto_msgTypes = make([]protoimpl.MessageInfo, 18)
+var file_legalai_corpus_v1_corpus_proto_msgTypes = make([]protoimpl.MessageInfo, 24)
 var file_legalai_corpus_v1_corpus_proto_goTypes = []any{
-	(SearchLawRequest_Method)(0),    // 0: legalai.corpus.v1.SearchLawRequest.Method
-	(*SearchLawRequest)(nil),        // 1: legalai.corpus.v1.SearchLawRequest
-	(*SearchLawResponse)(nil),       // 2: legalai.corpus.v1.SearchLawResponse
-	(*GetPassagesRequest)(nil),      // 3: legalai.corpus.v1.GetPassagesRequest
-	(*GetPassagesResponse)(nil),     // 4: legalai.corpus.v1.GetPassagesResponse
-	(*GetContextRequest)(nil),       // 5: legalai.corpus.v1.GetContextRequest
-	(*GetContextResponse)(nil),      // 6: legalai.corpus.v1.GetContextResponse
-	(*Passage)(nil),                 // 7: legalai.corpus.v1.Passage
-	(*GetTreatmentRequest)(nil),     // 8: legalai.corpus.v1.GetTreatmentRequest
-	(*GetTreatmentResponse)(nil),    // 9: legalai.corpus.v1.GetTreatmentResponse
-	(*Treatment)(nil),               // 10: legalai.corpus.v1.Treatment
-	(*LaterEvent)(nil),              // 11: legalai.corpus.v1.LaterEvent
-	(*Judgment)(nil),                // 12: legalai.corpus.v1.Judgment
-	(*GetCounterpartsRequest)(nil),  // 13: legalai.corpus.v1.GetCounterpartsRequest
-	(*GetCounterpartsResponse)(nil), // 14: legalai.corpus.v1.GetCounterpartsResponse
-	(*Code)(nil),                    // 15: legalai.corpus.v1.Code
-	(*SectionCounterparts)(nil),     // 16: legalai.corpus.v1.SectionCounterparts
-	(*Counterpart)(nil),             // 17: legalai.corpus.v1.Counterpart
-	nil,                             // 18: legalai.corpus.v1.GetTreatmentResponse.ByPassageEntry
+	(SearchLawRequest_Method)(0),      // 0: legalai.corpus.v1.SearchLawRequest.Method
+	(*SearchLawRequest)(nil),          // 1: legalai.corpus.v1.SearchLawRequest
+	(*SearchLawResponse)(nil),         // 2: legalai.corpus.v1.SearchLawResponse
+	(*GetPassagesRequest)(nil),        // 3: legalai.corpus.v1.GetPassagesRequest
+	(*GetPassagesResponse)(nil),       // 4: legalai.corpus.v1.GetPassagesResponse
+	(*GetContextRequest)(nil),         // 5: legalai.corpus.v1.GetContextRequest
+	(*GetContextResponse)(nil),        // 6: legalai.corpus.v1.GetContextResponse
+	(*Passage)(nil),                   // 7: legalai.corpus.v1.Passage
+	(*GetTreatmentRequest)(nil),       // 8: legalai.corpus.v1.GetTreatmentRequest
+	(*GetTreatmentResponse)(nil),      // 9: legalai.corpus.v1.GetTreatmentResponse
+	(*Treatment)(nil),                 // 10: legalai.corpus.v1.Treatment
+	(*LaterEvent)(nil),                // 11: legalai.corpus.v1.LaterEvent
+	(*Judgment)(nil),                  // 12: legalai.corpus.v1.Judgment
+	(*GetCounterpartsRequest)(nil),    // 13: legalai.corpus.v1.GetCounterpartsRequest
+	(*GetCounterpartsResponse)(nil),   // 14: legalai.corpus.v1.GetCounterpartsResponse
+	(*Code)(nil),                      // 15: legalai.corpus.v1.Code
+	(*SectionCounterparts)(nil),       // 16: legalai.corpus.v1.SectionCounterparts
+	(*Counterpart)(nil),               // 17: legalai.corpus.v1.Counterpart
+	(*GetSectionRequest)(nil),         // 18: legalai.corpus.v1.GetSectionRequest
+	(*GetSectionResponse)(nil),        // 19: legalai.corpus.v1.GetSectionResponse
+	(*GetSectionHistoryRequest)(nil),  // 20: legalai.corpus.v1.GetSectionHistoryRequest
+	(*GetSectionHistoryResponse)(nil), // 21: legalai.corpus.v1.GetSectionHistoryResponse
+	(*Act)(nil),                       // 22: legalai.corpus.v1.Act
+	(*SectionVersion)(nil),            // 23: legalai.corpus.v1.SectionVersion
+	nil,                               // 24: legalai.corpus.v1.GetTreatmentResponse.ByPassageEntry
 }
 var file_legalai_corpus_v1_corpus_proto_depIdxs = []int32{
 	0,  // 0: legalai.corpus.v1.SearchLawRequest.method:type_name -> legalai.corpus.v1.SearchLawRequest.Method
 	7,  // 1: legalai.corpus.v1.SearchLawResponse.passages:type_name -> legalai.corpus.v1.Passage
 	7,  // 2: legalai.corpus.v1.GetPassagesResponse.passages:type_name -> legalai.corpus.v1.Passage
 	7,  // 3: legalai.corpus.v1.GetContextResponse.passages:type_name -> legalai.corpus.v1.Passage
-	18, // 4: legalai.corpus.v1.GetTreatmentResponse.by_passage:type_name -> legalai.corpus.v1.GetTreatmentResponse.ByPassageEntry
+	24, // 4: legalai.corpus.v1.GetTreatmentResponse.by_passage:type_name -> legalai.corpus.v1.GetTreatmentResponse.ByPassageEntry
 	11, // 5: legalai.corpus.v1.Treatment.negative:type_name -> legalai.corpus.v1.LaterEvent
 	12, // 6: legalai.corpus.v1.LaterEvent.by:type_name -> legalai.corpus.v1.Judgment
 	12, // 7: legalai.corpus.v1.LaterEvent.found_in:type_name -> legalai.corpus.v1.Judgment
@@ -1403,22 +1873,31 @@ var file_legalai_corpus_v1_corpus_proto_depIdxs = []int32{
 	15, // 9: legalai.corpus.v1.GetCounterpartsResponse.old_code:type_name -> legalai.corpus.v1.Code
 	15, // 10: legalai.corpus.v1.GetCounterpartsResponse.new_code:type_name -> legalai.corpus.v1.Code
 	17, // 11: legalai.corpus.v1.SectionCounterparts.counterparts:type_name -> legalai.corpus.v1.Counterpart
-	10, // 12: legalai.corpus.v1.GetTreatmentResponse.ByPassageEntry.value:type_name -> legalai.corpus.v1.Treatment
-	1,  // 13: legalai.corpus.v1.CorpusService.SearchLaw:input_type -> legalai.corpus.v1.SearchLawRequest
-	3,  // 14: legalai.corpus.v1.CorpusService.GetPassages:input_type -> legalai.corpus.v1.GetPassagesRequest
-	5,  // 15: legalai.corpus.v1.CorpusService.GetContext:input_type -> legalai.corpus.v1.GetContextRequest
-	8,  // 16: legalai.corpus.v1.CorpusService.GetTreatment:input_type -> legalai.corpus.v1.GetTreatmentRequest
-	13, // 17: legalai.corpus.v1.CorpusService.GetCounterparts:input_type -> legalai.corpus.v1.GetCounterpartsRequest
-	2,  // 18: legalai.corpus.v1.CorpusService.SearchLaw:output_type -> legalai.corpus.v1.SearchLawResponse
-	4,  // 19: legalai.corpus.v1.CorpusService.GetPassages:output_type -> legalai.corpus.v1.GetPassagesResponse
-	6,  // 20: legalai.corpus.v1.CorpusService.GetContext:output_type -> legalai.corpus.v1.GetContextResponse
-	9,  // 21: legalai.corpus.v1.CorpusService.GetTreatment:output_type -> legalai.corpus.v1.GetTreatmentResponse
-	14, // 22: legalai.corpus.v1.CorpusService.GetCounterparts:output_type -> legalai.corpus.v1.GetCounterpartsResponse
-	18, // [18:23] is the sub-list for method output_type
-	13, // [13:18] is the sub-list for method input_type
-	13, // [13:13] is the sub-list for extension type_name
-	13, // [13:13] is the sub-list for extension extendee
-	0,  // [0:13] is the sub-list for field type_name
+	22, // 12: legalai.corpus.v1.GetSectionResponse.act:type_name -> legalai.corpus.v1.Act
+	23, // 13: legalai.corpus.v1.GetSectionResponse.version:type_name -> legalai.corpus.v1.SectionVersion
+	22, // 14: legalai.corpus.v1.GetSectionHistoryResponse.act:type_name -> legalai.corpus.v1.Act
+	23, // 15: legalai.corpus.v1.GetSectionHistoryResponse.cited:type_name -> legalai.corpus.v1.SectionVersion
+	23, // 16: legalai.corpus.v1.GetSectionHistoryResponse.versions:type_name -> legalai.corpus.v1.SectionVersion
+	10, // 17: legalai.corpus.v1.GetTreatmentResponse.ByPassageEntry.value:type_name -> legalai.corpus.v1.Treatment
+	1,  // 18: legalai.corpus.v1.CorpusService.SearchLaw:input_type -> legalai.corpus.v1.SearchLawRequest
+	3,  // 19: legalai.corpus.v1.CorpusService.GetPassages:input_type -> legalai.corpus.v1.GetPassagesRequest
+	5,  // 20: legalai.corpus.v1.CorpusService.GetContext:input_type -> legalai.corpus.v1.GetContextRequest
+	8,  // 21: legalai.corpus.v1.CorpusService.GetTreatment:input_type -> legalai.corpus.v1.GetTreatmentRequest
+	13, // 22: legalai.corpus.v1.CorpusService.GetCounterparts:input_type -> legalai.corpus.v1.GetCounterpartsRequest
+	18, // 23: legalai.corpus.v1.CorpusService.GetSection:input_type -> legalai.corpus.v1.GetSectionRequest
+	20, // 24: legalai.corpus.v1.CorpusService.GetSectionHistory:input_type -> legalai.corpus.v1.GetSectionHistoryRequest
+	2,  // 25: legalai.corpus.v1.CorpusService.SearchLaw:output_type -> legalai.corpus.v1.SearchLawResponse
+	4,  // 26: legalai.corpus.v1.CorpusService.GetPassages:output_type -> legalai.corpus.v1.GetPassagesResponse
+	6,  // 27: legalai.corpus.v1.CorpusService.GetContext:output_type -> legalai.corpus.v1.GetContextResponse
+	9,  // 28: legalai.corpus.v1.CorpusService.GetTreatment:output_type -> legalai.corpus.v1.GetTreatmentResponse
+	14, // 29: legalai.corpus.v1.CorpusService.GetCounterparts:output_type -> legalai.corpus.v1.GetCounterpartsResponse
+	19, // 30: legalai.corpus.v1.CorpusService.GetSection:output_type -> legalai.corpus.v1.GetSectionResponse
+	21, // 31: legalai.corpus.v1.CorpusService.GetSectionHistory:output_type -> legalai.corpus.v1.GetSectionHistoryResponse
+	25, // [25:32] is the sub-list for method output_type
+	18, // [18:25] is the sub-list for method input_type
+	18, // [18:18] is the sub-list for extension type_name
+	18, // [18:18] is the sub-list for extension extendee
+	0,  // [0:18] is the sub-list for field type_name
 }
 
 func init() { file_legalai_corpus_v1_corpus_proto_init() }
@@ -1432,7 +1911,7 @@ func file_legalai_corpus_v1_corpus_proto_init() {
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_legalai_corpus_v1_corpus_proto_rawDesc), len(file_legalai_corpus_v1_corpus_proto_rawDesc)),
 			NumEnums:      1,
-			NumMessages:   18,
+			NumMessages:   24,
 			NumExtensions: 0,
 			NumServices:   1,
 		},

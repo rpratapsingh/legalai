@@ -35,6 +35,12 @@ paths:
       operationId: getFilePassage
       description: A cited passage from this project's documents, with the passages just before and after it.
       responses: { "200": { description: ok, content: { application/json: { schema: { $ref: "#/components/schemas/PassageView" } } } } }
+  /v1/act-sections/{versionId}:
+    parameters: [{ name: versionId, in: path, required: true, schema: { type: string, format: uuid } }]
+    get:
+      operationId: getActSection
+      description: A cited version of a section of an Act, with every version we hold.
+      responses: { "200": { description: ok, content: { application/json: { schema: { $ref: "#/components/schemas/ActSection" } } } } }
   /v1/section-notes:
     post:
       operationId: sectionNotes
@@ -62,7 +68,7 @@ components:
     Source:
       type: object
       required: [kind, passageId, title, citations, decided, paragraph, page]
-      properties: { later: { $ref: "#/components/schemas/LaterSummary" }, kind: { type: string, enum: [law, file] }, passageId: { type: string }, title: { type: string }, citations: { type: array, items: { type: string } }, decided: { type: string }, paragraph: { type: integer, description: 0 when the judgment has no paragraph numbers. }, page: { type: integer } }
+      properties: { later: { $ref: "#/components/schemas/LaterSummary" }, kind: { type: string, enum: [law, file, act] }, passageId: { type: string }, title: { type: string }, citations: { type: array, items: { type: string } }, decided: { type: string }, paragraph: { type: integer, description: 0 when the judgment has no paragraph numbers. }, page: { type: integer } }
     LaterKind: { type: string, enum: [overruled, superseded, partly_overruled, per_incuriam, disapproved, referred, doubted] }
     LaterSummary:
       type: object
@@ -96,3 +102,11 @@ components:
       properties: { code: { type: string }, section: { type: string }, old: { type: boolean, description: The section is of an old code. }, otherCode: { type: string }, others: { type: array, description: Empty when there is no counterpart., items: { $ref: "#/components/schemas/OtherSection" } }, confirmed: { type: boolean, description: A lawyer has checked every row. Otherwise this is a draft. }, incomplete: { type: boolean, description: "A lawyer rejected a row, so this may not be everything." } }
     OtherSection: { type: object, required: [section, topic, note], properties: { section: { type: string }, topic: { type: string }, note: { type: string, description: What changed. } } }
     CodeRule: { type: object, required: [oldCode, newCode, rule, confirmed], properties: { oldCode: { type: string }, newCode: { type: string }, rule: { type: string, description: "Which cases stay under the old code. Empty when a lawyer rejected the rule, and it is then not settled." }, confirmed: { type: boolean } } }
+    ActSection:
+      type: object
+      required: [act, number, heading, invented, source, sourceUrl, checkedUntil, corrected, cited, versions]
+      properties: { act: { type: string }, number: { type: string }, heading: { type: string }, invented: { type: boolean, description: Made up for tests; never law. }, source: { type: string }, sourceUrl: { type: string }, checkedUntil: { type: string, description: Amendments after this day may be missing. }, corrected: { type: boolean, description: Our copy was corrected after this was cited. }, cited: { $ref: "#/components/schemas/ActVersion" }, versions: { type: array, items: { $ref: "#/components/schemas/ActVersion" } } }
+    ActVersion:
+      type: object
+      required: [id, from, until, state, changedBy, became, text]
+      properties: { id: { type: string }, from: { type: string }, until: { type: string, description: The first day it no longer applied. Empty when it still stands. }, state: { type: string, enum: [in_force, not_yet, struck_down, omitted, renumbered, unknown] }, changedBy: { type: string }, became: { type: string }, text: { type: string } }

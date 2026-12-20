@@ -19,11 +19,13 @@ import (
 const _ = grpc.SupportPackageIsVersion9
 
 const (
-	CorpusService_SearchLaw_FullMethodName       = "/legalai.corpus.v1.CorpusService/SearchLaw"
-	CorpusService_GetPassages_FullMethodName     = "/legalai.corpus.v1.CorpusService/GetPassages"
-	CorpusService_GetContext_FullMethodName      = "/legalai.corpus.v1.CorpusService/GetContext"
-	CorpusService_GetTreatment_FullMethodName    = "/legalai.corpus.v1.CorpusService/GetTreatment"
-	CorpusService_GetCounterparts_FullMethodName = "/legalai.corpus.v1.CorpusService/GetCounterparts"
+	CorpusService_SearchLaw_FullMethodName         = "/legalai.corpus.v1.CorpusService/SearchLaw"
+	CorpusService_GetPassages_FullMethodName       = "/legalai.corpus.v1.CorpusService/GetPassages"
+	CorpusService_GetContext_FullMethodName        = "/legalai.corpus.v1.CorpusService/GetContext"
+	CorpusService_GetTreatment_FullMethodName      = "/legalai.corpus.v1.CorpusService/GetTreatment"
+	CorpusService_GetCounterparts_FullMethodName   = "/legalai.corpus.v1.CorpusService/GetCounterparts"
+	CorpusService_GetSection_FullMethodName        = "/legalai.corpus.v1.CorpusService/GetSection"
+	CorpusService_GetSectionHistory_FullMethodName = "/legalai.corpus.v1.CorpusService/GetSectionHistory"
 )
 
 // CorpusServiceClient is the client API for CorpusService service.
@@ -41,6 +43,10 @@ type CorpusServiceClient interface {
 	GetTreatment(ctx context.Context, in *GetTreatmentRequest, opts ...grpc.CallOption) (*GetTreatmentResponse, error)
 	// What replaced a section of an old criminal code, or what a section of a new one replaced.
 	GetCounterparts(ctx context.Context, in *GetCounterpartsRequest, opts ...grpc.CallOption) (*GetCounterpartsResponse, error)
+	// A section of an Act as it stood on a day. NotFound lists the Acts we hold in its message.
+	GetSection(ctx context.Context, in *GetSectionRequest, opts ...grpc.CallOption) (*GetSectionResponse, error)
+	// A cited version of a section with all its versions, for showing the source.
+	GetSectionHistory(ctx context.Context, in *GetSectionHistoryRequest, opts ...grpc.CallOption) (*GetSectionHistoryResponse, error)
 }
 
 type corpusServiceClient struct {
@@ -101,6 +107,26 @@ func (c *corpusServiceClient) GetCounterparts(ctx context.Context, in *GetCounte
 	return out, nil
 }
 
+func (c *corpusServiceClient) GetSection(ctx context.Context, in *GetSectionRequest, opts ...grpc.CallOption) (*GetSectionResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(GetSectionResponse)
+	err := c.cc.Invoke(ctx, CorpusService_GetSection_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *corpusServiceClient) GetSectionHistory(ctx context.Context, in *GetSectionHistoryRequest, opts ...grpc.CallOption) (*GetSectionHistoryResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(GetSectionHistoryResponse)
+	err := c.cc.Invoke(ctx, CorpusService_GetSectionHistory_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
 // CorpusServiceServer is the server API for CorpusService service.
 // All implementations must embed UnimplementedCorpusServiceServer
 // for forward compatibility.
@@ -116,6 +142,10 @@ type CorpusServiceServer interface {
 	GetTreatment(context.Context, *GetTreatmentRequest) (*GetTreatmentResponse, error)
 	// What replaced a section of an old criminal code, or what a section of a new one replaced.
 	GetCounterparts(context.Context, *GetCounterpartsRequest) (*GetCounterpartsResponse, error)
+	// A section of an Act as it stood on a day. NotFound lists the Acts we hold in its message.
+	GetSection(context.Context, *GetSectionRequest) (*GetSectionResponse, error)
+	// A cited version of a section with all its versions, for showing the source.
+	GetSectionHistory(context.Context, *GetSectionHistoryRequest) (*GetSectionHistoryResponse, error)
 	mustEmbedUnimplementedCorpusServiceServer()
 }
 
@@ -140,6 +170,12 @@ func (UnimplementedCorpusServiceServer) GetTreatment(context.Context, *GetTreatm
 }
 func (UnimplementedCorpusServiceServer) GetCounterparts(context.Context, *GetCounterpartsRequest) (*GetCounterpartsResponse, error) {
 	return nil, status.Error(codes.Unimplemented, "method GetCounterparts not implemented")
+}
+func (UnimplementedCorpusServiceServer) GetSection(context.Context, *GetSectionRequest) (*GetSectionResponse, error) {
+	return nil, status.Error(codes.Unimplemented, "method GetSection not implemented")
+}
+func (UnimplementedCorpusServiceServer) GetSectionHistory(context.Context, *GetSectionHistoryRequest) (*GetSectionHistoryResponse, error) {
+	return nil, status.Error(codes.Unimplemented, "method GetSectionHistory not implemented")
 }
 func (UnimplementedCorpusServiceServer) mustEmbedUnimplementedCorpusServiceServer() {}
 func (UnimplementedCorpusServiceServer) testEmbeddedByValue()                       {}
@@ -252,6 +288,42 @@ func _CorpusService_GetCounterparts_Handler(srv interface{}, ctx context.Context
 	return interceptor(ctx, in, info, handler)
 }
 
+func _CorpusService_GetSection_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(GetSectionRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(CorpusServiceServer).GetSection(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: CorpusService_GetSection_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(CorpusServiceServer).GetSection(ctx, req.(*GetSectionRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _CorpusService_GetSectionHistory_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(GetSectionHistoryRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(CorpusServiceServer).GetSectionHistory(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: CorpusService_GetSectionHistory_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(CorpusServiceServer).GetSectionHistory(ctx, req.(*GetSectionHistoryRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
 // CorpusService_ServiceDesc is the grpc.ServiceDesc for CorpusService service.
 // It's only intended for direct use with grpc.RegisterService,
 // and not to be introspected or modified (even as a copy)
@@ -278,6 +350,14 @@ var CorpusService_ServiceDesc = grpc.ServiceDesc{
 		{
 			MethodName: "GetCounterparts",
 			Handler:    _CorpusService_GetCounterparts_Handler,
+		},
+		{
+			MethodName: "GetSection",
+			Handler:    _CorpusService_GetSection_Handler,
+		},
+		{
+			MethodName: "GetSectionHistory",
+			Handler:    _CorpusService_GetSectionHistory_Handler,
 		},
 	},
 	Streams:  []grpc.StreamDesc{},

@@ -1,0 +1,56 @@
+# An invented Act. No such law exists. It has one section for every case the
+# date lookup must get right: amended, renumbered, struck down, left out, passed
+# but not in force, and a gap in our copy.
+key: invented-tenancy-act-2001
+title: Invented Tenancy Act, 2001
+number: 99 of 2001
+invented: true
+source: { name: Written for tests, read: 2026-12-20 }
+checked_until: 2026-12-20
+sections:
+  - number: "5"
+    heading: Notice before eviction
+    versions:
+      - from: 2001-04-01
+        text: No landlord shall evict a tenant without giving fifteen days' notice in writing.
+      - from: 2010-01-01
+        changed_by: Invented Tenancy (Amendment) Act, 2009, section 3
+        text: No landlord shall evict a tenant without giving thirty days' notice in writing, stating the reason.
+  - number: 6A
+    heading: Deposit
+    versions:
+      - from: 2005-07-01
+        text: A deposit shall not be more than the rent of two months.
+      - { from: 2015-04-01, state: renumbered, became: "7", changed_by: "Invented Tenancy (Amendment) Act, 2014, section 5" }
+  - number: "7"
+    heading: Deposit
+    versions:
+      - from: 2015-04-01
+        text: A deposit shall not be more than the rent of two months, and shall be returned within thirty days.
+  - number: "8"
+    heading: Entry without permission
+    versions:
+      - from: 2001-04-01
+        text: A landlord may enter the premises at any time to inspect them.
+      - { from: 2012-08-16, state: struck_down, changed_by: Judgment of an invented court on 16 August 2012 }
+  - number: "9"
+    heading: Register of tenancies
+    versions:
+      - from: 2001-04-01
+        text: Every tenancy shall be entered in a register kept by the Controller.
+      - { from: 2018-01-01, state: omitted, changed_by: "Invented Tenancy (Amendment) Act, 2017, section 2" }
+  - number: "10"
+    heading: Online register
+    versions:
+      - from: 2017-12-01
+        state: not_yet
+        text: The Controller shall keep the register online.
+  - number: "11"
+    heading: Repairs
+    versions:
+      - from: 2001-04-01
+        text: The landlord shall keep the premises in good repair.
+      - { from: 2008-01-01, state: unknown }
+      - from: 2016-01-01
+        changed_by: An amendment we do not hold
+        text: The landlord shall keep the premises in good repair and shall begin urgent repairs within seven days.

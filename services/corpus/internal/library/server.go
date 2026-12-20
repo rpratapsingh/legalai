@@ -132,3 +132,88 @@ func hide(ctx context.Context, what string, err error) error {
 	slog.ErrorContext(ctx, "law library call failed", "call", what, "error", err.Error())
 	return status.Error(codes.Unavailable, "the law library is unavailable")
 }
+
+func (s *Server) GetSection(ctx context.Context, in *cpb.GetSectionRequest) (*cpb.GetSectionResponse, error) {
+	on := time.Now().In(india)
+	if in.On != "" {
+		var err error
+		if on, err = time.Parse(time.DateOnly, in.On); err != nil {
+			return nil, status.Error(codes.InvalidArgument, "write the date as YYYY-MM-DD")
+		}
+	}
+	if utf8.RuneCountInString(in.Act) > 200 || utf8.RuneCountInString(in.Section) > 20 {
+		return nil, status.Error(codes.InvalidArgument, "name one Act and one section")
+	}
+	on = time.Date(on.Year(), on.Month(), on.Day(), 0, 0, 0, 0, time.UTC)
+	act, err := s.Library.Act(ctx, in.Act)
+	if errors.Is(err, ErrNoAct) || errors.Is(err, ErrTwoActs) {
+		held, lerr := s.Library.Acts(ctx)
+		if lerr != nil {
+			return nil, hide(ctx, "acts", lerr)
+		}
+		return nil, status.Error(codes.NotFound, actsHeld(held, errors.Is(err, ErrTwoActs)))
+	}
+	if err != nil {
+		return nil, hide(ctx, "act", err)
+	}
+	v, err := s.Library.SectionOn(ctx, act.ID, in.Section, on)
+	if errors.Is(err, ErrNoNumber) {
+		return nil, status.Error(codes.NotFound, "Our copy of the "+act.Title+" has no section with that number.")
+	}
+	if err != nil {
+		return nil, hide(ctx, "section", err)
+	}
+	return &cpb.GetSectionResponse{Act: actOut(act), Version: versionOut(v), On: on.Format(time.DateOnly)}, nil
+}
+
+// india is the zone in which a law begins to apply.
+var india = time.FixedZone("IST", 5*3600+1800)
+
+func actsHeld(held []ActInfo, two bool) string {
+	if len(held) == 0 {
+		return "The library holds no text of any Act yet."
+	}
+	names := []string{}
+	for _, a := range held[:min(len(held), 40)] {
+		names = append(names, a.Title)
+	}
+	start := "That Act is not in the library."
+	if two {
+		start = "More than one Act fits that name."
+	}
+	return start + " It holds: " + strings.Join(names, "; ") + "."
+}
+
+func (s *Server) GetSectionHistory(ctx context.Context, in *cpb.GetSectionHistoryRequest) (*cpb.GetSectionHistoryResponse, error) {
+	version, err := uuid.Parse(in.VersionId)
+	if err != nil {
+		return nil, status.Error(codes.NotFound, "no such section")
+	}
+	act, cited, all, corrected, err := s.Library.SectionHistory(ctx, version)
+	if errors.Is(err, ErrNoNumber) {
+		return nil, status.Error(codes.NotFound, "no such section")
+	}
+	if err != nil {
+		return nil, hide(ctx, "section history", err)
+	}
+	out := &cpb.GetSectionHistoryResponse{Act: actOut(act), Cited: versionOut(cited), Corrected: corrected}
+	for _, v := range all {
+		out.Versions = append(out.Versions, versionOut(v))
+	}
+	return out, nil
+}
+
+func actOut(a ActInfo) *cpb.Act {
+	return &cpb.Act{Title: a.Title, Number: a.Number, Invented: a.Invented, Source: a.Source, SourceUrl: a.URL, CheckedUntil: a.Checked.Format(time.DateOnly)}
+}
+
+func versionOut(v SectionVersion) *cpb.SectionVersion {
+	out := &cpb.SectionVersion{Number: v.Number, Heading: v.Heading, State: v.State, ChangedBy: v.Changed, Became: v.Became, Text: v.Text}
+	if v.ID != uuid.Nil {
+		out.Id, out.From = v.ID.String(), v.From.Format(time.DateOnly)
+	}
+	if v.Until != nil {
+		out.Until = v.Until.Format(time.DateOnly)
+	}
+	return out
+}

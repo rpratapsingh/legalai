@@ -8,6 +8,7 @@ import (
 	"time"
 	"unicode/utf8"
 
+	"github.com/jackc/pgx/v5"
 	"google.golang.org/grpc/codes"
 	"google.golang.org/grpc/status"
 
@@ -80,3 +81,22 @@ func (s *server) SectionNotes(ctx context.Context, r SectionNotesRequestObject) 
 }
 
 func whole(section string) string { s, _, _ := strings.Cut(section, "("); return s }
+
+func (s *server) GetActSection(ctx context.Context, r GetActSectionRequestObject) (GetActSectionResponseObject, error) {
+	got, err := s.law.GetSectionHistory(ctx, &cpb.GetSectionHistoryRequest{VersionId: r.VersionId.String()})
+	if status.Code(err) == codes.NotFound {
+		return nil, pgx.ErrNoRows
+	}
+	if err != nil {
+		return nil, err
+	}
+	version := func(v *cpb.SectionVersion) ActVersion {
+		return ActVersion{Id: v.Id, From: v.From, Until: v.Until, State: ActVersionState(v.State), ChangedBy: v.ChangedBy, Became: v.Became, Text: v.Text}
+	}
+	out := ActSection{Act: got.Act.Title, Number: got.Cited.Number, Heading: got.Cited.Heading, Invented: got.Act.Invented, Source: got.Act.Source, SourceUrl: got.Act.SourceUrl,
+		CheckedUntil: got.Act.CheckedUntil, Corrected: got.Corrected, Cited: version(got.Cited), Versions: []ActVersion{}}
+	for _, v := range got.Versions {
+		out.Versions = append(out.Versions, version(v))
+	}
+	return GetActSection200JSONResponse(out), nil
+}

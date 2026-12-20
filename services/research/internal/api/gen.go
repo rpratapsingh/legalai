@@ -15,6 +15,36 @@ import (
 	openapi_types "github.com/oapi-codegen/runtime/types"
 )
 
+// Defines values for ActVersionState.
+const (
+	InForce    ActVersionState = "in_force"
+	NotYet     ActVersionState = "not_yet"
+	Omitted    ActVersionState = "omitted"
+	Renumbered ActVersionState = "renumbered"
+	StruckDown ActVersionState = "struck_down"
+	Unknown    ActVersionState = "unknown"
+)
+
+// Valid indicates whether the value is a known member of the ActVersionState enum.
+func (e ActVersionState) Valid() bool {
+	switch e {
+	case InForce:
+		return true
+	case NotYet:
+		return true
+	case Omitted:
+		return true
+	case Renumbered:
+		return true
+	case StruckDown:
+		return true
+	case Unknown:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for LaterKind.
 const (
 	Disapproved     LaterKind = "disapproved"
@@ -71,6 +101,7 @@ func (e NewQuestionLookIn) Valid() bool {
 
 // Defines values for SourceKind.
 const (
+	SourceKindAct  SourceKind = "act"
 	SourceKindFile SourceKind = "file"
 	SourceKindLaw  SourceKind = "law"
 )
@@ -78,6 +109,8 @@ const (
 // Valid indicates whether the value is a known member of the SourceKind enum.
 func (e SourceKind) Valid() bool {
 	switch e {
+	case SourceKindAct:
+		return true
 	case SourceKindFile:
 		return true
 	case SourceKindLaw:
@@ -119,6 +152,42 @@ func (e Status) Valid() bool {
 		return false
 	}
 }
+
+// ActSection defines model for ActSection.
+type ActSection struct {
+	Act string `json:"act"`
+
+	// CheckedUntil Amendments after this day may be missing.
+	CheckedUntil string     `json:"checkedUntil"`
+	Cited        ActVersion `json:"cited"`
+
+	// Corrected Our copy was corrected after this was cited.
+	Corrected bool   `json:"corrected"`
+	Heading   string `json:"heading"`
+
+	// Invented Made up for tests; never law.
+	Invented  bool         `json:"invented"`
+	Number    string       `json:"number"`
+	Source    string       `json:"source"`
+	SourceUrl string       `json:"sourceUrl"`
+	Versions  []ActVersion `json:"versions"`
+}
+
+// ActVersion defines model for ActVersion.
+type ActVersion struct {
+	Became    string          `json:"became"`
+	ChangedBy string          `json:"changedBy"`
+	From      string          `json:"from"`
+	Id        string          `json:"id"`
+	State     ActVersionState `json:"state"`
+	Text      string          `json:"text"`
+
+	// Until The first day it no longer applied. Empty when it still stands.
+	Until string `json:"until"`
+}
+
+// ActVersionState defines model for ActVersion.State.
+type ActVersionState string
 
 // CodeRule defines model for CodeRule.
 type CodeRule struct {
@@ -333,6 +402,9 @@ type SectionNotesJSONRequestBody SectionNotesJSONBody
 // ServerInterface represents all server handlers.
 type ServerInterface interface {
 
+	// (GET /v1/act-sections/{versionId})
+	GetActSection(w http.ResponseWriter, r *http.Request, versionId openapi_types.UUID)
+
 	// (GET /v1/passages/{passageId})
 	GetPassage(w http.ResponseWriter, r *http.Request, passageId openapi_types.UUID)
 
@@ -357,6 +429,11 @@ type ServerInterface interface {
 
 // Unimplemented server implementation that returns http.StatusNotImplemented for each endpoint.
 type Unimplemented struct{}
+
+// (GET /v1/act-sections/{versionId})
+func (_ Unimplemented) GetActSection(w http.ResponseWriter, r *http.Request, versionId openapi_types.UUID) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
 
 // (GET /v1/passages/{passageId})
 func (_ Unimplemented) GetPassage(w http.ResponseWriter, r *http.Request, passageId openapi_types.UUID) {
@@ -401,6 +478,32 @@ type ServerInterfaceWrapper struct {
 }
 
 type MiddlewareFunc func(http.Handler) http.Handler
+
+// GetActSection operation middleware
+func (siw *ServerInterfaceWrapper) GetActSection(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "versionId" -------------
+	var versionId openapi_types.UUID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "versionId", chi.URLParam(r, "versionId"), &versionId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "versionId", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.GetActSection(w, r, versionId)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
 
 // GetPassage operation middleware
 func (siw *ServerInterfaceWrapper) GetPassage(w http.ResponseWriter, r *http.Request) {
@@ -714,10 +817,35 @@ func HandlerWithOptions(si ServerInterface, options ChiServerOptions) http.Handl
 		r.Get(options.BaseURL+"/v1/projects/{projectId}/file-passages/{passageId}", wrapper.GetFilePassage)
 	})
 	r.Group(func(r chi.Router) {
+		r.Get(options.BaseURL+"/v1/act-sections/{versionId}", wrapper.GetActSection)
+	})
+	r.Group(func(r chi.Router) {
 		r.Post(options.BaseURL+"/v1/section-notes", wrapper.SectionNotes)
 	})
 
 	return r
+}
+
+type GetActSectionRequestObject struct {
+	VersionId openapi_types.UUID `json:"versionId"`
+}
+
+type GetActSectionResponseObject interface {
+	VisitGetActSectionResponse(w http.ResponseWriter) error
+}
+
+type GetActSection200JSONResponse ActSection
+
+func (response GetActSection200JSONResponse) VisitGetActSectionResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
 }
 
 type GetPassageRequestObject struct {
@@ -873,6 +1001,9 @@ func (response GetThread200JSONResponse) VisitGetThreadResponse(w http.ResponseW
 // StrictServerInterface represents all server handlers.
 type StrictServerInterface interface {
 
+	// (GET /v1/act-sections/{versionId})
+	GetActSection(ctx context.Context, request GetActSectionRequestObject) (GetActSectionResponseObject, error)
+
 	// (GET /v1/passages/{passageId})
 	GetPassage(ctx context.Context, request GetPassageRequestObject) (GetPassageResponseObject, error)
 
@@ -935,6 +1066,32 @@ type strictHandler struct {
 	ssi         StrictServerInterface
 	middlewares []StrictMiddlewareFunc
 	options     StrictHTTPServerOptions
+}
+
+// GetActSection operation middleware
+func (sh *strictHandler) GetActSection(w http.ResponseWriter, r *http.Request, versionId openapi_types.UUID) {
+	var request GetActSectionRequestObject
+
+	request.VersionId = versionId
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.GetActSection(ctx, request.(GetActSectionRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "GetActSection")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(GetActSectionResponseObject); ok {
+		if err := validResponse.VisitGetActSectionResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
 }
 
 // GetPassage operation middleware

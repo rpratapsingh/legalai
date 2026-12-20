@@ -15,6 +15,7 @@ export type Folder = Core["schemas"]["Folder"];
 export type DocumentHit = Core["schemas"]["DocumentHit"];
 export type DocumentHits = Core["schemas"]["DocumentHits"];
 export type LookIn = NonNullable<Research["schemas"]["NewQuestion"]["lookIn"]>;
+export type ActSection = Research["schemas"]["ActSection"];
 export type SectionNotes = Research["schemas"]["SectionNotes"];
 export type ThreadSummary = Research["schemas"]["ThreadSummary"];
 export type Thread = Research["schemas"]["Thread"];

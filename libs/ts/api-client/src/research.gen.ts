@@ -135,6 +135,25 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/act-sections/{versionId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                versionId: string;
+            };
+            cookie?: never;
+        };
+        /** @description A cited version of a section of an Act, with every version we hold. */
+        get: operations["getActSection"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/section-notes": {
         parameters: {
             query?: never;
@@ -208,7 +227,7 @@ export interface components {
         Source: {
             later?: components["schemas"]["LaterSummary"];
             /** @enum {string} */
-            kind: "law" | "file";
+            kind: "law" | "file" | "act";
             passageId: string;
             title: string;
             citations: string[];
@@ -314,6 +333,32 @@ export interface components {
             /** @description Which cases stay under the old code. Empty when a lawyer rejected the rule, and it is then not settled. */
             rule: string;
             confirmed: boolean;
+        };
+        ActSection: {
+            act: string;
+            number: string;
+            heading: string;
+            /** @description Made up for tests; never law. */
+            invented: boolean;
+            source: string;
+            sourceUrl: string;
+            /** @description Amendments after this day may be missing. */
+            checkedUntil: string;
+            /** @description Our copy was corrected after this was cited. */
+            corrected: boolean;
+            cited: components["schemas"]["ActVersion"];
+            versions: components["schemas"]["ActVersion"][];
+        };
+        ActVersion: {
+            id: string;
+            from: string;
+            /** @description The first day it no longer applied. Empty when it still stands. */
+            until: string;
+            /** @enum {string} */
+            state: "in_force" | "not_yet" | "struck_down" | "omitted" | "renumbered" | "unknown";
+            changedBy: string;
+            became: string;
+            text: string;
         };
     };
     responses: never;
@@ -480,6 +525,28 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["PassageView"];
+                };
+            };
+        };
+    };
+    getActSection: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                versionId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description ok */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ActSection"];
                 };
             };
         };

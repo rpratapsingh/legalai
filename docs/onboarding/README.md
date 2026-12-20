@@ -29,4 +29,5 @@ The local models are tiny. They show that the parts work together, not how good 
 | Which model does a job | `config/models.*.yaml` |
 | What later judgments did to a case | `services/corpus/internal/citator` (the rules), `services/corpus/internal/review` and `apps/web/src/review.tsx` (the queue for our own lawyers; sign in as `reviewer@example.test`) |
 | What an old criminal law section became | `services/corpus/codes` (the rows), then `corpus load-codes` and `corpus score-codes`; `library/othercode.go` uses them in search |
+| What a section of an Act said on a day | `services/corpus/internal/acts` (what a file must hold), `library/acts.go` (the lookup), `evals/acts` (an invented Act). Load one with `corpus load-act` |
 | What one service says to another | `contracts/`, then `go generate ./...` and `pnpm run generate` |

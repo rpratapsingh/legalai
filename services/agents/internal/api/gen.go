@@ -323,6 +323,7 @@ func (e TaskEventKind) Valid() bool {
 
 // Defines values for TaskSourceKind.
 const (
+	TaskSourceKindAct  TaskSourceKind = "act"
 	TaskSourceKindFile TaskSourceKind = "file"
 	TaskSourceKindLaw  TaskSourceKind = "law"
 )
@@ -330,6 +331,8 @@ const (
 // Valid indicates whether the value is a known member of the TaskSourceKind enum.
 func (e TaskSourceKind) Valid() bool {
 	switch e {
+	case TaskSourceKindAct:
+		return true
 	case TaskSourceKindFile:
 		return true
 	case TaskSourceKindLaw:
