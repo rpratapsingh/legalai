@@ -7,6 +7,7 @@ import (
 	"encoding/base64"
 	"errors"
 	"log/slog"
+	"net"
 	"os"
 	"time"
 
@@ -16,15 +17,22 @@ import (
 	"google.golang.org/grpc"
 
 	corepb "legalai.local/legalai/contracts/gen/go/corev1"
+	ingestpb "legalai.local/legalai/contracts/gen/go/ingestv1"
 	searchpb "legalai.local/legalai/contracts/gen/go/searchv1"
+	"legalai.local/legalai/libs/go/authz"
 	"legalai.local/legalai/libs/go/files"
 	"legalai.local/legalai/libs/go/health"
 	"legalai.local/legalai/libs/go/rpc"
 	"legalai.local/legalai/libs/go/temporalx"
 	"legalai.local/legalai/services/ingest/internal/reading"
+	"legalai.local/legalai/services/ingest/internal/unlock"
 )
 
 func main() {
+	if len(os.Args) > 1 && os.Args[1] == unlock.ChildArg {
+		unlock.Limit()
+		os.Exit(unlock.One(os.Stdin, os.Stdout))
+	}
 	slog.SetDefault(slog.New(slog.NewJSONHandler(os.Stdout, nil)).With("service", "ingest"))
 	if err := run(context.Background()); err != nil {
 		slog.Error("stopped", "error", err.Error())
@@ -64,6 +72,20 @@ func run(ctx context.Context) error {
 	w := worker.New(t, reading.Queue, worker.Options{MaxConcurrentActivityExecutionSize: 4, WorkerStopTimeout: 20 * time.Second})
 	w.RegisterWorkflowWithOptions(reading.ReadDocument, workflow.RegisterOptions{Name: reading.WorkflowName})
 	w.RegisterActivity(&reading.Activities{Core: corepb.NewDocumentJobServiceClient(core), Search: searchpb.NewSearchServiceClient(search), Files: store, Public: key})
+	// For core only: it opens locked files. See package unlock.
+	l, err := net.Listen("tcp", os.Getenv("INGEST_ADDR"))
+	if err != nil {
+		return err
+	}
+	g := rpc.NewServer(grpc.UnaryInterceptor(authz.RequireGRPC(key)))
+	ingestpb.RegisterUnlockServiceServer(g, unlock.New(store))
+	go func() {
+		if err := g.Serve(l); err != nil {
+			slog.Error("unlocking stopped", "error", err.Error())
+			os.Exit(1)
+		}
+	}()
+	defer g.GracefulStop()
 	health.Ready(ctx)
 	slog.Info("ready")
 	return w.Run(worker.InterruptCh())

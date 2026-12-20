@@ -1,7 +1,7 @@
 // Parts shared by the web app and, later, the Word and Google Docs add-ins.
 // They know nothing about matters, models or the API.
 import { ArrowLeft, ArrowUp, X } from "lucide-react";
-import type { ButtonHTMLAttributes, InputHTMLAttributes, ReactNode } from "react";
+import type { ButtonHTMLAttributes, InputHTMLAttributes, ReactNode, Ref } from "react";
 
 export { ArrowLeft, ArrowUpDown, Check, ChevronDown, Circle, CircleDot, ChevronRight, Flag, LayoutGrid, LoaderCircle, Menu, Paperclip, Search, SquarePen, TriangleAlert } from "lucide-react";
 
@@ -13,7 +13,7 @@ export function Button({ quiet, className = "", ...rest }: ButtonHTMLAttributes<
 /** The square black arrow. One for each reply box. */
 export const Send = (rest: ButtonHTMLAttributes<HTMLButtonElement>) => <button type="submit" aria-label="Send" {...rest} className="flex size-8 cursor-pointer items-center justify-center rounded bg-act text-on-act hover:opacity-85 disabled:cursor-default disabled:opacity-40"><ArrowUp size={16} aria-hidden /></button>;
 
-export function Field({ label, hint, ...rest }: InputHTMLAttributes<HTMLInputElement> & { label: string; hint?: string }) {
+export function Field({ label, hint, ...rest }: InputHTMLAttributes<HTMLInputElement> & { label: string; hint?: string; ref?: Ref<HTMLInputElement> }) {
   return (
     <label className="block text-[13px]">
       <span className="text-soft">{label}</span>
