@@ -705,7 +705,8 @@ func tableRecipe(t *testing.T) recipes.Table {
 
 func TestAFindingNeedsItsQuoteAndIsOnlyProposed(t *testing.T) {
 	w := setup(t)
-	w.say = []string{`search_files {"query":"x"} | search_law {"query":"y"}`,
+	// One search in each turn. Side by side, either could get the label S1.
+	w.say = []string{`search_files {"query":"x"}`, `search_law {"query":"y"}`,
 		`propose_finding {"kind":"risk","title":"The cheque bounced.","serious":"high","evidence":[{"source":"S1","quote":"words that are not there"}]} | propose_finding {"kind":"contradiction","title":"They disagree.","serious":"high","evidence":[{"source":"S1","quote":"The cheque was returned unpaid"}]} | propose_finding {"kind":"risk","title":"The law is hard.","serious":"high","evidence":[{"source":"S2","quote":"The drawer has fifteen days"}]}`,
 		`propose_finding {"kind":"risk","title":"The cheque came back unpaid.","serious":"high","evidence":[{"source":"S1","quote":"The cheque was returned unpaid"}]}`}
 	if state, _ := w.run(nil); state != "answered" {
