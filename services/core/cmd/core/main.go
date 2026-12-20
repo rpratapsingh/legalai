@@ -126,6 +126,7 @@ func serve(ctx context.Context) error {
 	tasks := &work.Server{DB: db, Key: key}
 	corepb.RegisterWorkServiceServer(background, tasks)
 	corepb.RegisterProjectServiceServer(background, tasks)
+	corepb.RegisterDeletionServiceServer(background, &work.Eraser{DB: db})
 	corepb.RegisterDocumentJobServiceServer(background, &documents.Server{DB: db, Key: key})
 	defer background.GracefulStop()
 

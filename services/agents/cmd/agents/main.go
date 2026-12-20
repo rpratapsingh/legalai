@@ -39,6 +39,7 @@ import (
 	"legalai.local/legalai/libs/go/tenantdb"
 	"legalai.local/legalai/recipes"
 	"legalai.local/legalai/services/agents/internal/api"
+	"legalai.local/legalai/services/agents/internal/erasing"
 	"legalai.local/legalai/services/agents/internal/issues"
 	"legalai.local/legalai/services/agents/internal/job"
 	"legalai.local/legalai/services/agents/internal/runs"
@@ -220,6 +221,7 @@ func serve(ctx context.Context, web, work bool) error {
 		w.RegisterWorkflowWithOptions(issues.FindIssues, workflow.RegisterOptions{Name: issues.WorkflowName})
 		w.RegisterActivityWithOptions(&issues.Activities{Base: job.Base{DB: db, Work: corepb.NewWorkServiceClient(links["CORE_GRPC_ADDR"]), Public: key}, Projects: core, Files: spb.NewSearchServiceClient(links["SEARCH_ADDR"]),
 			Models: mpb.NewModelGatewayServiceClient(links["MODELGW_ADDR"]), Recipe: problems, Batch: sources}, activity.RegisterOptions{Name: issues.Prefix})
+		w.RegisterActivityWithOptions((&erasing.Eraser{DB: db, Files: spb.NewSearchEraseServiceClient(links["SEARCH_ADDR"]), Threads: rpb.NewThreadEraseServiceClient(links["RESEARCH_GRPC_ADDR"])}).EraseWork, activity.RegisterOptions{Name: erasing.Name})
 		if err := w.Start(); err != nil {
 			return err
 		}

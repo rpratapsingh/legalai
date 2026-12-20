@@ -44,6 +44,7 @@ test-flow:   ## Use the whole product through the real gateway (needs `make dev`
 	cd infra/local && ../../services/docproc/.venv/bin/python test_tables.py
 	cd infra/local && ../../services/docproc/.venv/bin/python test_walls.py
 	cd infra/local && ../../services/docproc/.venv/bin/python test_log.py
+	cd infra/local && ../../services/docproc/.venv/bin/python test_deletion.py
 	cd infra/local && ../../services/docproc/.venv/bin/python test_issues.py
 	cd infra/local && ../../services/docproc/.venv/bin/python test_agent.py
 evals:       ## Measure search, guardrails and answers against evals/ (needs `make dev`)

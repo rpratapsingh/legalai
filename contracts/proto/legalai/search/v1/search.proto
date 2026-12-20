@@ -28,3 +28,16 @@ message GetContextResponse { repeated Passage passages = 1; }
 message Passage { string id = 1; string document_id = 2; string document_name = 3; int32 page = 4; string text = 5; int32 ordinal = 6; }
 message ListPassagesRequest { string document_id = 1; int32 from_ordinal = 2; int32 limit = 3; }
 message ListPassagesResponse { repeated Passage passages = 1; }
+
+// No identity comes with these calls. They only name a deletion, and do nothing
+// unless core says it is approved, due and not held.
+service SearchEraseService {
+  // The passages a deletion covers, so other services can remove what quotes them.
+  rpc ListErasing(ListErasingRequest) returns (ListErasingResponse);
+  // Removes passages from the database and the index. Says how many it found.
+  rpc ErasePassages(ErasePassagesRequest) returns (ErasePassagesResponse);
+}
+message ListErasingRequest { string deletion_id = 1; string after = 2; int32 limit = 3; }
+message ListErasingResponse { repeated string passage_ids = 1; }
+message ErasePassagesRequest { string deletion_id = 1; bool count_only = 2; }
+message ErasePassagesResponse { int64 found = 1; }

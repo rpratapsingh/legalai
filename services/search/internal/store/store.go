@@ -122,14 +122,17 @@ func (s *Server) SearchProject(ctx context.Context, in *pb.SearchProjectRequest)
 		return nil, status.Error(codes.InvalidArgument, "send a project, a query and a limit of 1 to 50")
 	}
 	who := authz.From(ctx)
+	trashed := []uuid.UUID{}
 	if err := s.DB.Write(ctx, who, func(tx pgx.Tx) error {
-		var one int
-		return tx.QueryRow(ctx, `SELECT 1 FROM core.project_access WHERE project_id=$1`, project).Scan(&one)
+		return tx.QueryRow(ctx, `SELECT core.trashed_files() FROM core.project_access WHERE project_id=$1`, project).Scan(&trashed)
 	}); err != nil {
 		return nil, hide(ctx, "access", err)
 	}
 	// Inside both searches, before ranking, so nothing about other projects shows.
 	only := []any{map[string]any{"term": map[string]any{"firm_id": who.FirmID()}}, map[string]any{"term": map[string]any{"project_id": project}}}
+	if len(trashed) > 0 {
+		only = append(only, map[string]any{"bool": map[string]any{"must_not": map[string]any{"terms": map[string]any{"document_id": trashed}}}})
+	}
 	should := []any{
 		map[string]any{"multi_match": map[string]any{"query": q, "fields": []string{"body", "body.hindi", "name^0.5"}}},
 		map[string]any{"match_phrase": map[string]any{"body": map[string]any{"query": q, "slop": 3, "boost": 2}}},

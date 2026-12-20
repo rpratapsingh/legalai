@@ -1,6 +1,7 @@
 import { type Access, core, type Group, type PersonInfo, type Project, read, type Role } from "@legalai/api-client";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
+import { DeleteMatter } from "./deletions";
 import { Button, Eyebrow, Label, Problem, Waiting } from "./ui";
 
 export const usePeople = () => useQuery<PersonInfo[]>({ queryKey: ["people"], queryFn: async () => (await read(core.GET("/v1/people"))).people });
@@ -52,5 +53,6 @@ export function MatterPeople({ project }: { project: Project }) {
     {change.error && <p className="m-0 mb-3 text-[13px] text-soft">A matter always keeps at least one owner.</p>}
     {on && on.groups.length > 0 && <section className="mb-5"><Eyebrow className="mb-1">Groups</Eyebrow><ul className="m-0 list-none p-0">{on.groups.map((g) => line("group", g, g.name, people(g.members), g.keptOut ? `${people(g.keptOut)} in this group cannot open this matter. Ask a firm admin.` : ""))}</ul></section>}
     {on && <section><Eyebrow className="mb-1">People</Eyebrow><ul className="m-0 list-none p-0">{on.people.map((p) => line("person", p, called(p), p.name ? p.email : "", p.keptOut ? "Cannot open this matter. Ask a firm admin." : ""))}</ul></section>}
+    {owner && <DeleteMatter project={project} />}
   </>;
 }

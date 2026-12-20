@@ -161,4 +161,51 @@ func TestDocumentsStayInTheirProject(t *testing.T) {
 	if _, err := c.SearchProject(ctx, &pb.SearchProjectRequest{ProjectId: p1.String(), Query: "x", Limit: 5}); status.Code(err) != codes.Unauthenticated {
 		t.Errorf("a call without an identity: %v", err)
 	}
+
+	// A file in the trash is gone from every read at once, and comes back whole.
+	letter, deletion := uuid.NewSHA1(p1, []byte("letter.pdf")), uuid.New()
+	sql("INSERT INTO core.deletions (id,firm_id,project_id,client_id,document_id,matter,client,state,asked_by,erase_after) VALUES ($1,$2,$3,$4,$5,'P','C','trash',$6,now())", deletion, firm, p1, client, letter, asha)
+	if got := find(asha, p1, "settlement figure"); len(got) != 0 {
+		t.Errorf("a file in the trash was found: %v", got)
+	}
+	if r, err := c.GetContext(as(asha), &pb.GetContextRequest{Id: secret}); err != nil || len(r.Passages) != 0 {
+		t.Errorf("a source in the trash opened: %v %v", r, err)
+	}
+	e := &Eraser{DB: db, Search: s.Search, Index: s.Index}
+	erase := func(id uuid.UUID, count bool) int64 {
+		t.Helper()
+		r, err := e.ErasePassages(ctx, &pb.ErasePassagesRequest{DeletionId: id.String(), CountOnly: count})
+		if err != nil {
+			t.Fatal(err)
+		}
+		return r.Found
+	}
+	if n := erase(deletion, false); n != 0 {
+		t.Errorf("%d passages were erased while still in the trash", n)
+	}
+	sql("UPDATE core.deletions SET state='restored' WHERE id=$1", deletion)
+	if got := find(asha, p1, "settlement figure"); len(got) != 2 {
+		t.Errorf("after restoring: %v", got)
+	}
+
+	// Erased: first the one file, then the whole other matter, from rows and index.
+	sql("UPDATE core.deletions SET state='erasing' WHERE id=$1", deletion)
+	if r, err := e.ListErasing(ctx, &pb.ListErasingRequest{DeletionId: deletion.String(), Limit: 1}); err != nil || len(r.PassageIds) != 1 {
+		t.Errorf("listing: %v %v", r, err)
+	}
+	if a, b, c := erase(deletion, true), erase(deletion, false), erase(deletion, true); a != 2 || b != 2 || c != 0 {
+		t.Errorf("counted %d, erased %d, left %d", a, b, c)
+	}
+	if got := find(asha, p2, "notice section 138"); len(got) == 0 {
+		t.Error("the other matter lost its passages")
+	}
+	whole := uuid.New()
+	sql("INSERT INTO core.deletions (id,firm_id,project_id,client_id,matter,client,state,asked_by,decided_by,erase_after) VALUES ($1,$2,$3,$4,'P','C','erasing',$5,$6,now())", whole, firm, p2, client, asha, bilal)
+	if a, b := erase(whole, false), erase(whole, true); a != 4 || b != 0 {
+		t.Errorf("erased %d of the matter, left %d", a, b)
+	}
+	var count struct{ Count int }
+	if err := s.Search.Do(ctx, http.MethodPost, "/"+s.Index+"/_count", nil, &count); err != nil || count.Count != 0 {
+		t.Errorf("the index still holds %d passages, %v", count.Count, err)
+	}
 }

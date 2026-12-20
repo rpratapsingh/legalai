@@ -583,6 +583,206 @@ func (x *ListPassagesResponse) GetPassages() []*Passage {
 	return nil
 }
 
+type ListErasingRequest struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	DeletionId    string                 `protobuf:"bytes,1,opt,name=deletion_id,json=deletionId,proto3" json:"deletion_id,omitempty"`
+	After         string                 `protobuf:"bytes,2,opt,name=after,proto3" json:"after,omitempty"`
+	Limit         int32                  `protobuf:"varint,3,opt,name=limit,proto3" json:"limit,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *ListErasingRequest) Reset() {
+	*x = ListErasingRequest{}
+	mi := &file_legalai_search_v1_search_proto_msgTypes[10]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ListErasingRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ListErasingRequest) ProtoMessage() {}
+
+func (x *ListErasingRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_legalai_search_v1_search_proto_msgTypes[10]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ListErasingRequest.ProtoReflect.Descriptor instead.
+func (*ListErasingRequest) Descriptor() ([]byte, []int) {
+	return file_legalai_search_v1_search_proto_rawDescGZIP(), []int{10}
+}
+
+func (x *ListErasingRequest) GetDeletionId() string {
+	if x != nil {
+		return x.DeletionId
+	}
+	return ""
+}
+
+func (x *ListErasingRequest) GetAfter() string {
+	if x != nil {
+		return x.After
+	}
+	return ""
+}
+
+func (x *ListErasingRequest) GetLimit() int32 {
+	if x != nil {
+		return x.Limit
+	}
+	return 0
+}
+
+type ListErasingResponse struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	PassageIds    []string               `protobuf:"bytes,1,rep,name=passage_ids,json=passageIds,proto3" json:"passage_ids,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *ListErasingResponse) Reset() {
+	*x = ListErasingResponse{}
+	mi := &file_legalai_search_v1_search_proto_msgTypes[11]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ListErasingResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ListErasingResponse) ProtoMessage() {}
+
+func (x *ListErasingResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_legalai_search_v1_search_proto_msgTypes[11]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ListErasingResponse.ProtoReflect.Descriptor instead.
+func (*ListErasingResponse) Descriptor() ([]byte, []int) {
+	return file_legalai_search_v1_search_proto_rawDescGZIP(), []int{11}
+}
+
+func (x *ListErasingResponse) GetPassageIds() []string {
+	if x != nil {
+		return x.PassageIds
+	}
+	return nil
+}
+
+type ErasePassagesRequest struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	DeletionId    string                 `protobuf:"bytes,1,opt,name=deletion_id,json=deletionId,proto3" json:"deletion_id,omitempty"`
+	CountOnly     bool                   `protobuf:"varint,2,opt,name=count_only,json=countOnly,proto3" json:"count_only,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *ErasePassagesRequest) Reset() {
+	*x = ErasePassagesRequest{}
+	mi := &file_legalai_search_v1_search_proto_msgTypes[12]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ErasePassagesRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ErasePassagesRequest) ProtoMessage() {}
+
+func (x *ErasePassagesRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_legalai_search_v1_search_proto_msgTypes[12]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ErasePassagesRequest.ProtoReflect.Descriptor instead.
+func (*ErasePassagesRequest) Descriptor() ([]byte, []int) {
+	return file_legalai_search_v1_search_proto_rawDescGZIP(), []int{12}
+}
+
+func (x *ErasePassagesRequest) GetDeletionId() string {
+	if x != nil {
+		return x.DeletionId
+	}
+	return ""
+}
+
+func (x *ErasePassagesRequest) GetCountOnly() bool {
+	if x != nil {
+		return x.CountOnly
+	}
+	return false
+}
+
+type ErasePassagesResponse struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Found         int64                  `protobuf:"varint,1,opt,name=found,proto3" json:"found,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *ErasePassagesResponse) Reset() {
+	*x = ErasePassagesResponse{}
+	mi := &file_legalai_search_v1_search_proto_msgTypes[13]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ErasePassagesResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ErasePassagesResponse) ProtoMessage() {}
+
+func (x *ErasePassagesResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_legalai_search_v1_search_proto_msgTypes[13]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ErasePassagesResponse.ProtoReflect.Descriptor instead.
+func (*ErasePassagesResponse) Descriptor() ([]byte, []int) {
+	return file_legalai_search_v1_search_proto_rawDescGZIP(), []int{13}
+}
+
+func (x *ErasePassagesResponse) GetFound() int64 {
+	if x != nil {
+		return x.Found
+	}
+	return 0
+}
+
 var File_legalai_search_v1_search_proto protoreflect.FileDescriptor
 
 const file_legalai_search_v1_search_proto_rawDesc = "" +
@@ -628,13 +828,31 @@ const file_legalai_search_v1_search_proto_rawDesc = "" +
 	"\ffrom_ordinal\x18\x02 \x01(\x05R\vfromOrdinal\x12\x14\n" +
 	"\x05limit\x18\x03 \x01(\x05R\x05limit\"N\n" +
 	"\x14ListPassagesResponse\x126\n" +
-	"\bpassages\x18\x01 \x03(\v2\x1a.legalai.search.v1.PassageR\bpassages2\x8d\x03\n" +
+	"\bpassages\x18\x01 \x03(\v2\x1a.legalai.search.v1.PassageR\bpassages\"a\n" +
+	"\x12ListErasingRequest\x12\x1f\n" +
+	"\vdeletion_id\x18\x01 \x01(\tR\n" +
+	"deletionId\x12\x14\n" +
+	"\x05after\x18\x02 \x01(\tR\x05after\x12\x14\n" +
+	"\x05limit\x18\x03 \x01(\x05R\x05limit\"6\n" +
+	"\x13ListErasingResponse\x12\x1f\n" +
+	"\vpassage_ids\x18\x01 \x03(\tR\n" +
+	"passageIds\"V\n" +
+	"\x14ErasePassagesRequest\x12\x1f\n" +
+	"\vdeletion_id\x18\x01 \x01(\tR\n" +
+	"deletionId\x12\x1d\n" +
+	"\n" +
+	"count_only\x18\x02 \x01(\bR\tcountOnly\"-\n" +
+	"\x15ErasePassagesResponse\x12\x14\n" +
+	"\x05found\x18\x01 \x01(\x03R\x05found2\x8d\x03\n" +
 	"\rSearchService\x12\\\n" +
 	"\vPutPassages\x12%.legalai.search.v1.PutPassagesRequest\x1a&.legalai.search.v1.PutPassagesResponse\x12b\n" +
 	"\rSearchProject\x12'.legalai.search.v1.SearchProjectRequest\x1a(.legalai.search.v1.SearchProjectResponse\x12Y\n" +
 	"\n" +
 	"GetContext\x12$.legalai.search.v1.GetContextRequest\x1a%.legalai.search.v1.GetContextResponse\x12_\n" +
-	"\fListPassages\x12&.legalai.search.v1.ListPassagesRequest\x1a'.legalai.search.v1.ListPassagesResponseB:Z8legalai.local/legalai/contracts/gen/go/searchv1;searchv1b\x06proto3"
+	"\fListPassages\x12&.legalai.search.v1.ListPassagesRequest\x1a'.legalai.search.v1.ListPassagesResponse2\xd6\x01\n" +
+	"\x12SearchEraseService\x12\\\n" +
+	"\vListErasing\x12%.legalai.search.v1.ListErasingRequest\x1a&.legalai.search.v1.ListErasingResponse\x12b\n" +
+	"\rErasePassages\x12'.legalai.search.v1.ErasePassagesRequest\x1a(.legalai.search.v1.ErasePassagesResponseB:Z8legalai.local/legalai/contracts/gen/go/searchv1;searchv1b\x06proto3"
 
 var (
 	file_legalai_search_v1_search_proto_rawDescOnce sync.Once
@@ -648,7 +866,7 @@ func file_legalai_search_v1_search_proto_rawDescGZIP() []byte {
 	return file_legalai_search_v1_search_proto_rawDescData
 }
 
-var file_legalai_search_v1_search_proto_msgTypes = make([]protoimpl.MessageInfo, 10)
+var file_legalai_search_v1_search_proto_msgTypes = make([]protoimpl.MessageInfo, 14)
 var file_legalai_search_v1_search_proto_goTypes = []any{
 	(*NewPassage)(nil),            // 0: legalai.search.v1.NewPassage
 	(*PutPassagesRequest)(nil),    // 1: legalai.search.v1.PutPassagesRequest
@@ -660,25 +878,33 @@ var file_legalai_search_v1_search_proto_goTypes = []any{
 	(*Passage)(nil),               // 7: legalai.search.v1.Passage
 	(*ListPassagesRequest)(nil),   // 8: legalai.search.v1.ListPassagesRequest
 	(*ListPassagesResponse)(nil),  // 9: legalai.search.v1.ListPassagesResponse
+	(*ListErasingRequest)(nil),    // 10: legalai.search.v1.ListErasingRequest
+	(*ListErasingResponse)(nil),   // 11: legalai.search.v1.ListErasingResponse
+	(*ErasePassagesRequest)(nil),  // 12: legalai.search.v1.ErasePassagesRequest
+	(*ErasePassagesResponse)(nil), // 13: legalai.search.v1.ErasePassagesResponse
 }
 var file_legalai_search_v1_search_proto_depIdxs = []int32{
-	0, // 0: legalai.search.v1.PutPassagesRequest.passages:type_name -> legalai.search.v1.NewPassage
-	7, // 1: legalai.search.v1.SearchProjectResponse.passages:type_name -> legalai.search.v1.Passage
-	7, // 2: legalai.search.v1.GetContextResponse.passages:type_name -> legalai.search.v1.Passage
-	7, // 3: legalai.search.v1.ListPassagesResponse.passages:type_name -> legalai.search.v1.Passage
-	1, // 4: legalai.search.v1.SearchService.PutPassages:input_type -> legalai.search.v1.PutPassagesRequest
-	3, // 5: legalai.search.v1.SearchService.SearchProject:input_type -> legalai.search.v1.SearchProjectRequest
-	5, // 6: legalai.search.v1.SearchService.GetContext:input_type -> legalai.search.v1.GetContextRequest
-	8, // 7: legalai.search.v1.SearchService.ListPassages:input_type -> legalai.search.v1.ListPassagesRequest
-	2, // 8: legalai.search.v1.SearchService.PutPassages:output_type -> legalai.search.v1.PutPassagesResponse
-	4, // 9: legalai.search.v1.SearchService.SearchProject:output_type -> legalai.search.v1.SearchProjectResponse
-	6, // 10: legalai.search.v1.SearchService.GetContext:output_type -> legalai.search.v1.GetContextResponse
-	9, // 11: legalai.search.v1.SearchService.ListPassages:output_type -> legalai.search.v1.ListPassagesResponse
-	8, // [8:12] is the sub-list for method output_type
-	4, // [4:8] is the sub-list for method input_type
-	4, // [4:4] is the sub-list for extension type_name
-	4, // [4:4] is the sub-list for extension extendee
-	0, // [0:4] is the sub-list for field type_name
+	0,  // 0: legalai.search.v1.PutPassagesRequest.passages:type_name -> legalai.search.v1.NewPassage
+	7,  // 1: legalai.search.v1.SearchProjectResponse.passages:type_name -> legalai.search.v1.Passage
+	7,  // 2: legalai.search.v1.GetContextResponse.passages:type_name -> legalai.search.v1.Passage
+	7,  // 3: legalai.search.v1.ListPassagesResponse.passages:type_name -> legalai.search.v1.Passage
+	1,  // 4: legalai.search.v1.SearchService.PutPassages:input_type -> legalai.search.v1.PutPassagesRequest
+	3,  // 5: legalai.search.v1.SearchService.SearchProject:input_type -> legalai.search.v1.SearchProjectRequest
+	5,  // 6: legalai.search.v1.SearchService.GetContext:input_type -> legalai.search.v1.GetContextRequest
+	8,  // 7: legalai.search.v1.SearchService.ListPassages:input_type -> legalai.search.v1.ListPassagesRequest
+	10, // 8: legalai.search.v1.SearchEraseService.ListErasing:input_type -> legalai.search.v1.ListErasingRequest
+	12, // 9: legalai.search.v1.SearchEraseService.ErasePassages:input_type -> legalai.search.v1.ErasePassagesRequest
+	2,  // 10: legalai.search.v1.SearchService.PutPassages:output_type -> legalai.search.v1.PutPassagesResponse
+	4,  // 11: legalai.search.v1.SearchService.SearchProject:output_type -> legalai.search.v1.SearchProjectResponse
+	6,  // 12: legalai.search.v1.SearchService.GetContext:output_type -> legalai.search.v1.GetContextResponse
+	9,  // 13: legalai.search.v1.SearchService.ListPassages:output_type -> legalai.search.v1.ListPassagesResponse
+	11, // 14: legalai.search.v1.SearchEraseService.ListErasing:output_type -> legalai.search.v1.ListErasingResponse
+	13, // 15: legalai.search.v1.SearchEraseService.ErasePassages:output_type -> legalai.search.v1.ErasePassagesResponse
+	10, // [10:16] is the sub-list for method output_type
+	4,  // [4:10] is the sub-list for method input_type
+	4,  // [4:4] is the sub-list for extension type_name
+	4,  // [4:4] is the sub-list for extension extendee
+	0,  // [0:4] is the sub-list for field type_name
 }
 
 func init() { file_legalai_search_v1_search_proto_init() }
@@ -692,9 +918,9 @@ func file_legalai_search_v1_search_proto_init() {
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_legalai_search_v1_search_proto_rawDesc), len(file_legalai_search_v1_search_proto_rawDesc)),
 			NumEnums:      0,
-			NumMessages:   10,
+			NumMessages:   14,
 			NumExtensions: 0,
-			NumServices:   1,
+			NumServices:   2,
 		},
 		GoTypes:           file_legalai_search_v1_search_proto_goTypes,
 		DependencyIndexes: file_legalai_search_v1_search_proto_depIdxs,

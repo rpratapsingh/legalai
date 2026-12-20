@@ -23,11 +23,12 @@ const (
 )
 
 var logKinds = map[LogKind][]string{
-	LogSignin:  {"session"},
-	LogUse:     {"matter", "question", "source", "files", "work"},
-	LogFiles:   {"document", "folder"},
-	LogAccess:  {"project", "client", "member", "group", "owner", "wall", "person"},
-	LogExports: {"file", "log"},
+	LogSignin:    {"session"},
+	LogUse:       {"matter", "question", "source", "files", "work"},
+	LogFiles:     {"document", "folder"},
+	LogAccess:    {"project", "client", "member", "group", "owner", "wall", "person"},
+	LogDeletions: {"deletion", "hold"},
+	LogExports:   {"file", "log"},
 }
 
 type logFilter struct {
@@ -99,7 +100,7 @@ type logDetail struct {
 	Admin, Active, In        *bool
 	What, Format, Kind, Role string
 	Documents                []uuid.UUID
-	Entries                  int
+	Entries, Days            int
 }
 
 func (s *server) page(ctx context.Context, f logFilter) (Log, error) {
@@ -239,6 +240,32 @@ func said(action, about string, d logDetail) string {
 			return "Moved a file"
 		}
 		return fmt.Sprintf("Moved %d files", len(d.Documents))
+	case "document.trashed":
+		return "Put a file in the trash"
+	case "document.restored":
+		return "Brought a file back from the trash"
+	case "document.erased":
+		return "A file was erased after its time in the trash"
+	case "deletion.asked":
+		return "Asked for the matter to be deleted"
+	case "deletion.withdrawn":
+		return "Withdrew the request to delete the matter"
+	case "deletion.approved":
+		return "Approved deleting the matter, which is now in the trash"
+	case "deletion.refused":
+		return "Refused to delete the matter"
+	case "deletion.restored":
+		return "Brought the matter back from the trash"
+	case "deletion.erased":
+		return "The matter was erased, as approved"
+	case "deletion.days":
+		return fmt.Sprintf("Set the time in the trash to %d days", d.Days)
+	case "hold.placed":
+		return "Placed a legal hold"
+	case "hold.lift_asked":
+		return "Asked to lift a legal hold"
+	case "hold.lifted":
+		return "Lifted a legal hold"
 	case "folder.created":
 		return "Created a folder"
 	case "folder.renamed":

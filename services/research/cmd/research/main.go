@@ -98,8 +98,9 @@ func serve(ctx context.Context) error {
 	if err != nil {
 		return err
 	}
-	g := rpc.NewServer(grpc.UnaryInterceptor(authz.RequireGRPC(key)))
+	g := rpc.NewServer(grpc.UnaryInterceptor(authz.RequireGRPCExcept(key, rpb.ThreadEraseService_ServiceDesc.ServiceName)))
 	rpb.RegisterThreadServiceServer(g, &threads.Server{Threads: t})
+	rpb.RegisterThreadEraseServiceServer(g, &threads.Eraser{DB: db, Files: spb.NewSearchEraseServiceClient(search)})
 	defer g.GracefulStop()
 	errs := make(chan error, 2)
 	go func() { errs <- s.ListenAndServe() }()

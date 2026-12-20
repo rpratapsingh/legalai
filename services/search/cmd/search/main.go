@@ -80,8 +80,9 @@ func serve(ctx context.Context) error {
 	if err != nil {
 		return err
 	}
-	g := rpc.NewServer(grpc.UnaryInterceptor(authz.RequireGRPC(key)), grpc.MaxRecvMsgSize(16<<20))
+	g := rpc.NewServer(grpc.UnaryInterceptor(authz.RequireGRPCExcept(key, pb.SearchEraseService_ServiceDesc.ServiceName)), grpc.MaxRecvMsgSize(16<<20))
 	pb.RegisterSearchServiceServer(g, s)
+	pb.RegisterSearchEraseServiceServer(g, &store.Eraser{DB: db, Search: s.Search, Index: s.Index})
 	go func() { <-ctx.Done(); g.GracefulStop() }()
 	health.Ready(ctx)
 	slog.Info("ready")

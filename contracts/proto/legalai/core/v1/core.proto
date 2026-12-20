@@ -39,6 +39,26 @@ message OpenWorkResponse {
 message EndWorkRequest { string work_id = 1; }
 message EndWorkResponse {}
 
+// Erasing what was approved and is due. No identity comes with these calls, and
+// none is needed: they only name a deletion, and core decides whether it may happen.
+service DeletionService {
+  rpc ListDue(ListDueRequest) returns (ListDueResponse);
+  // False when it was restored, is held, or is not due.
+  rpc StartErasing(StartErasingRequest) returns (StartErasingResponse);
+  // Counts go into the record. Only the first call counts.
+  rpc SaveCounts(SaveCountsRequest) returns (SaveCountsResponse);
+  // Removes core's own rows and completes the record.
+  rpc FinishErasing(FinishErasingRequest) returns (FinishErasingResponse);
+}
+message ListDueRequest {}
+message ListDueResponse { repeated string deletion_ids = 1; }
+message StartErasingRequest { string deletion_id = 1; }
+message StartErasingResponse { bool started = 1; string firm_id = 2; string project_id = 3; string document_id = 4; }
+message SaveCountsRequest { string deletion_id = 1; int64 passages = 2; int64 stored = 3; int64 work = 4; }
+message SaveCountsResponse {}
+message FinishErasingRequest { string deletion_id = 1; }
+message FinishErasingResponse {}
+
 // Every call here carries a signed identity.
 service ProjectService {
   rpc StartWork(StartWorkRequest) returns (StartWorkResponse);

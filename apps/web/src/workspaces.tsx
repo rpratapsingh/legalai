@@ -2,6 +2,7 @@ import { ApiError, type Client, core, type Kind, type Project, read } from "@leg
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { Link, useNavigate, useParams, useSearch } from "@tanstack/react-router";
 import { type FormEvent, useState } from "react";
+import { MattersInTrash } from "./deletions";
 import { canEdit, recent, useClients, useProjects, useWaiting } from "./data";
 import { kinds } from "./format";
 import { Page } from "./shell";
@@ -29,6 +30,7 @@ export function Workspaces() {
       {error && <Problem error={error} retry={() => { void clients.refetch(); void projects.refetch(); }} />}
       {!error && (clients.isPending || projects.isPending) && <Waiting>Loading your clients…</Waiting>}
       {clients.data?.length === 0 && !adding && <p className="text-soft">Add a client to start your first matter.</p>}
+      <MattersInTrash />
       {projects.data && clients.data?.map((c) => (
         <section key={c.id} className="mb-7">
           <h2 className="m-0 mb-2 text-[15px] font-semibold"><Link to="/clients/$clientId" params={{ clientId: c.id }} className="text-ink no-underline hover:underline">{c.name}</Link> <span className="ml-1 text-[13px] font-normal text-soft">{c.projectCount} {c.projectCount === 1 ? "matter" : "matters"}</span></h2>

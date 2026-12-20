@@ -311,6 +311,234 @@ var WorkService_ServiceDesc = grpc.ServiceDesc{
 }
 
 const (
+	DeletionService_ListDue_FullMethodName       = "/legalai.core.v1.DeletionService/ListDue"
+	DeletionService_StartErasing_FullMethodName  = "/legalai.core.v1.DeletionService/StartErasing"
+	DeletionService_SaveCounts_FullMethodName    = "/legalai.core.v1.DeletionService/SaveCounts"
+	DeletionService_FinishErasing_FullMethodName = "/legalai.core.v1.DeletionService/FinishErasing"
+)
+
+// DeletionServiceClient is the client API for DeletionService service.
+//
+// For semantics around ctx use and closing/ending streaming RPCs, please refer to https://pkg.go.dev/google.golang.org/grpc/?tab=doc#ClientConn.NewStream.
+//
+// Erasing what was approved and is due. No identity comes with these calls, and
+// none is needed: they only name a deletion, and core decides whether it may happen.
+type DeletionServiceClient interface {
+	ListDue(ctx context.Context, in *ListDueRequest, opts ...grpc.CallOption) (*ListDueResponse, error)
+	// False when it was restored, is held, or is not due.
+	StartErasing(ctx context.Context, in *StartErasingRequest, opts ...grpc.CallOption) (*StartErasingResponse, error)
+	// Counts go into the record. Only the first call counts.
+	SaveCounts(ctx context.Context, in *SaveCountsRequest, opts ...grpc.CallOption) (*SaveCountsResponse, error)
+	// Removes core's own rows and completes the record.
+	FinishErasing(ctx context.Context, in *FinishErasingRequest, opts ...grpc.CallOption) (*FinishErasingResponse, error)
+}
+
+type deletionServiceClient struct {
+	cc grpc.ClientConnInterface
+}
+
+func NewDeletionServiceClient(cc grpc.ClientConnInterface) DeletionServiceClient {
+	return &deletionServiceClient{cc}
+}
+
+func (c *deletionServiceClient) ListDue(ctx context.Context, in *ListDueRequest, opts ...grpc.CallOption) (*ListDueResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(ListDueResponse)
+	err := c.cc.Invoke(ctx, DeletionService_ListDue_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *deletionServiceClient) StartErasing(ctx context.Context, in *StartErasingRequest, opts ...grpc.CallOption) (*StartErasingResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(StartErasingResponse)
+	err := c.cc.Invoke(ctx, DeletionService_StartErasing_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *deletionServiceClient) SaveCounts(ctx context.Context, in *SaveCountsRequest, opts ...grpc.CallOption) (*SaveCountsResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(SaveCountsResponse)
+	err := c.cc.Invoke(ctx, DeletionService_SaveCounts_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *deletionServiceClient) FinishErasing(ctx context.Context, in *FinishErasingRequest, opts ...grpc.CallOption) (*FinishErasingResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(FinishErasingResponse)
+	err := c.cc.Invoke(ctx, DeletionService_FinishErasing_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+// DeletionServiceServer is the server API for DeletionService service.
+// All implementations must embed UnimplementedDeletionServiceServer
+// for forward compatibility.
+//
+// Erasing what was approved and is due. No identity comes with these calls, and
+// none is needed: they only name a deletion, and core decides whether it may happen.
+type DeletionServiceServer interface {
+	ListDue(context.Context, *ListDueRequest) (*ListDueResponse, error)
+	// False when it was restored, is held, or is not due.
+	StartErasing(context.Context, *StartErasingRequest) (*StartErasingResponse, error)
+	// Counts go into the record. Only the first call counts.
+	SaveCounts(context.Context, *SaveCountsRequest) (*SaveCountsResponse, error)
+	// Removes core's own rows and completes the record.
+	FinishErasing(context.Context, *FinishErasingRequest) (*FinishErasingResponse, error)
+	mustEmbedUnimplementedDeletionServiceServer()
+}
+
+// UnimplementedDeletionServiceServer must be embedded to have
+// forward compatible implementations.
+//
+// NOTE: this should be embedded by value instead of pointer to avoid a nil
+// pointer dereference when methods are called.
+type UnimplementedDeletionServiceServer struct{}
+
+func (UnimplementedDeletionServiceServer) ListDue(context.Context, *ListDueRequest) (*ListDueResponse, error) {
+	return nil, status.Error(codes.Unimplemented, "method ListDue not implemented")
+}
+func (UnimplementedDeletionServiceServer) StartErasing(context.Context, *StartErasingRequest) (*StartErasingResponse, error) {
+	return nil, status.Error(codes.Unimplemented, "method StartErasing not implemented")
+}
+func (UnimplementedDeletionServiceServer) SaveCounts(context.Context, *SaveCountsRequest) (*SaveCountsResponse, error) {
+	return nil, status.Error(codes.Unimplemented, "method SaveCounts not implemented")
+}
+func (UnimplementedDeletionServiceServer) FinishErasing(context.Context, *FinishErasingRequest) (*FinishErasingResponse, error) {
+	return nil, status.Error(codes.Unimplemented, "method FinishErasing not implemented")
+}
+func (UnimplementedDeletionServiceServer) mustEmbedUnimplementedDeletionServiceServer() {}
+func (UnimplementedDeletionServiceServer) testEmbeddedByValue()                         {}
+
+// UnsafeDeletionServiceServer may be embedded to opt out of forward compatibility for this service.
+// Use of this interface is not recommended, as added methods to DeletionServiceServer will
+// result in compilation errors.
+type UnsafeDeletionServiceServer interface {
+	mustEmbedUnimplementedDeletionServiceServer()
+}
+
+func RegisterDeletionServiceServer(s grpc.ServiceRegistrar, srv DeletionServiceServer) {
+	// If the following call panics, it indicates UnimplementedDeletionServiceServer was
+	// embedded by pointer and is nil.  This will cause panics if an
+	// unimplemented method is ever invoked, so we test this at initialization
+	// time to prevent it from happening at runtime later due to I/O.
+	if t, ok := srv.(interface{ testEmbeddedByValue() }); ok {
+		t.testEmbeddedByValue()
+	}
+	s.RegisterService(&DeletionService_ServiceDesc, srv)
+}
+
+func _DeletionService_ListDue_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(ListDueRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(DeletionServiceServer).ListDue(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: DeletionService_ListDue_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(DeletionServiceServer).ListDue(ctx, req.(*ListDueRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _DeletionService_StartErasing_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(StartErasingRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(DeletionServiceServer).StartErasing(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: DeletionService_StartErasing_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(DeletionServiceServer).StartErasing(ctx, req.(*StartErasingRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _DeletionService_SaveCounts_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(SaveCountsRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(DeletionServiceServer).SaveCounts(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: DeletionService_SaveCounts_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(DeletionServiceServer).SaveCounts(ctx, req.(*SaveCountsRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _DeletionService_FinishErasing_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(FinishErasingRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(DeletionServiceServer).FinishErasing(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: DeletionService_FinishErasing_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(DeletionServiceServer).FinishErasing(ctx, req.(*FinishErasingRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+// DeletionService_ServiceDesc is the grpc.ServiceDesc for DeletionService service.
+// It's only intended for direct use with grpc.RegisterService,
+// and not to be introspected or modified (even as a copy)
+var DeletionService_ServiceDesc = grpc.ServiceDesc{
+	ServiceName: "legalai.core.v1.DeletionService",
+	HandlerType: (*DeletionServiceServer)(nil),
+	Methods: []grpc.MethodDesc{
+		{
+			MethodName: "ListDue",
+			Handler:    _DeletionService_ListDue_Handler,
+		},
+		{
+			MethodName: "StartErasing",
+			Handler:    _DeletionService_StartErasing_Handler,
+		},
+		{
+			MethodName: "SaveCounts",
+			Handler:    _DeletionService_SaveCounts_Handler,
+		},
+		{
+			MethodName: "FinishErasing",
+			Handler:    _DeletionService_FinishErasing_Handler,
+		},
+	},
+	Streams:  []grpc.StreamDesc{},
+	Metadata: "legalai/core/v1/core.proto",
+}
+
+const (
 	ProjectService_StartWork_FullMethodName          = "/legalai.core.v1.ProjectService/StartWork"
 	ProjectService_ListReadyDocuments_FullMethodName = "/legalai.core.v1.ProjectService/ListReadyDocuments"
 	ProjectService_RecordExport_FullMethodName       = "/legalai.core.v1.ProjectService/RecordExport"

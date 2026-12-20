@@ -243,3 +243,153 @@ var SearchService_ServiceDesc = grpc.ServiceDesc{
 	Streams:  []grpc.StreamDesc{},
 	Metadata: "legalai/search/v1/search.proto",
 }
+
+const (
+	SearchEraseService_ListErasing_FullMethodName   = "/legalai.search.v1.SearchEraseService/ListErasing"
+	SearchEraseService_ErasePassages_FullMethodName = "/legalai.search.v1.SearchEraseService/ErasePassages"
+)
+
+// SearchEraseServiceClient is the client API for SearchEraseService service.
+//
+// For semantics around ctx use and closing/ending streaming RPCs, please refer to https://pkg.go.dev/google.golang.org/grpc/?tab=doc#ClientConn.NewStream.
+//
+// No identity comes with these calls. They only name a deletion, and do nothing
+// unless core says it is approved, due and not held.
+type SearchEraseServiceClient interface {
+	// The passages a deletion covers, so other services can remove what quotes them.
+	ListErasing(ctx context.Context, in *ListErasingRequest, opts ...grpc.CallOption) (*ListErasingResponse, error)
+	// Removes passages from the database and the index. Says how many it found.
+	ErasePassages(ctx context.Context, in *ErasePassagesRequest, opts ...grpc.CallOption) (*ErasePassagesResponse, error)
+}
+
+type searchEraseServiceClient struct {
+	cc grpc.ClientConnInterface
+}
+
+func NewSearchEraseServiceClient(cc grpc.ClientConnInterface) SearchEraseServiceClient {
+	return &searchEraseServiceClient{cc}
+}
+
+func (c *searchEraseServiceClient) ListErasing(ctx context.Context, in *ListErasingRequest, opts ...grpc.CallOption) (*ListErasingResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(ListErasingResponse)
+	err := c.cc.Invoke(ctx, SearchEraseService_ListErasing_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *searchEraseServiceClient) ErasePassages(ctx context.Context, in *ErasePassagesRequest, opts ...grpc.CallOption) (*ErasePassagesResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(ErasePassagesResponse)
+	err := c.cc.Invoke(ctx, SearchEraseService_ErasePassages_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+// SearchEraseServiceServer is the server API for SearchEraseService service.
+// All implementations must embed UnimplementedSearchEraseServiceServer
+// for forward compatibility.
+//
+// No identity comes with these calls. They only name a deletion, and do nothing
+// unless core says it is approved, due and not held.
+type SearchEraseServiceServer interface {
+	// The passages a deletion covers, so other services can remove what quotes them.
+	ListErasing(context.Context, *ListErasingRequest) (*ListErasingResponse, error)
+	// Removes passages from the database and the index. Says how many it found.
+	ErasePassages(context.Context, *ErasePassagesRequest) (*ErasePassagesResponse, error)
+	mustEmbedUnimplementedSearchEraseServiceServer()
+}
+
+// UnimplementedSearchEraseServiceServer must be embedded to have
+// forward compatible implementations.
+//
+// NOTE: this should be embedded by value instead of pointer to avoid a nil
+// pointer dereference when methods are called.
+type UnimplementedSearchEraseServiceServer struct{}
+
+func (UnimplementedSearchEraseServiceServer) ListErasing(context.Context, *ListErasingRequest) (*ListErasingResponse, error) {
+	return nil, status.Error(codes.Unimplemented, "method ListErasing not implemented")
+}
+func (UnimplementedSearchEraseServiceServer) ErasePassages(context.Context, *ErasePassagesRequest) (*ErasePassagesResponse, error) {
+	return nil, status.Error(codes.Unimplemented, "method ErasePassages not implemented")
+}
+func (UnimplementedSearchEraseServiceServer) mustEmbedUnimplementedSearchEraseServiceServer() {}
+func (UnimplementedSearchEraseServiceServer) testEmbeddedByValue()                            {}
+
+// UnsafeSearchEraseServiceServer may be embedded to opt out of forward compatibility for this service.
+// Use of this interface is not recommended, as added methods to SearchEraseServiceServer will
+// result in compilation errors.
+type UnsafeSearchEraseServiceServer interface {
+	mustEmbedUnimplementedSearchEraseServiceServer()
+}
+
+func RegisterSearchEraseServiceServer(s grpc.ServiceRegistrar, srv SearchEraseServiceServer) {
+	// If the following call panics, it indicates UnimplementedSearchEraseServiceServer was
+	// embedded by pointer and is nil.  This will cause panics if an
+	// unimplemented method is ever invoked, so we test this at initialization
+	// time to prevent it from happening at runtime later due to I/O.
+	if t, ok := srv.(interface{ testEmbeddedByValue() }); ok {
+		t.testEmbeddedByValue()
+	}
+	s.RegisterService(&SearchEraseService_ServiceDesc, srv)
+}
+
+func _SearchEraseService_ListErasing_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(ListErasingRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(SearchEraseServiceServer).ListErasing(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: SearchEraseService_ListErasing_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(SearchEraseServiceServer).ListErasing(ctx, req.(*ListErasingRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _SearchEraseService_ErasePassages_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(ErasePassagesRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(SearchEraseServiceServer).ErasePassages(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: SearchEraseService_ErasePassages_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(SearchEraseServiceServer).ErasePassages(ctx, req.(*ErasePassagesRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+// SearchEraseService_ServiceDesc is the grpc.ServiceDesc for SearchEraseService service.
+// It's only intended for direct use with grpc.RegisterService,
+// and not to be introspected or modified (even as a copy)
+var SearchEraseService_ServiceDesc = grpc.ServiceDesc{
+	ServiceName: "legalai.search.v1.SearchEraseService",
+	HandlerType: (*SearchEraseServiceServer)(nil),
+	Methods: []grpc.MethodDesc{
+		{
+			MethodName: "ListErasing",
+			Handler:    _SearchEraseService_ListErasing_Handler,
+		},
+		{
+			MethodName: "ErasePassages",
+			Handler:    _SearchEraseService_ErasePassages_Handler,
+		},
+	},
+	Streams:  []grpc.StreamDesc{},
+	Metadata: "legalai/search/v1/search.proto",
+}

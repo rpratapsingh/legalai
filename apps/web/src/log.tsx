@@ -5,7 +5,7 @@ import { called, usePeople } from "./access";
 import { ExportButtons } from "./export";
 import { Button, Label, Problem, Waiting } from "./ui";
 
-const kinds: Record<LogKind, string> = { signin: "Signing in", use: "Work on matters", files: "Files and folders", access: "People and access", exports: "Saved files" };
+const kinds: Record<LogKind, string> = { signin: "Signing in", use: "Work on matters", files: "Files and folders", access: "People and access", deletions: "Deletion and legal holds", exports: "Saved files" };
 const box = "mt-1 block w-full rounded border border-line bg-page px-2 py-1.5 text-[13px] text-ink";
 const day = new Intl.DateTimeFormat("en-IN", { dateStyle: "full", timeZone: "Asia/Kolkata" }), time = new Intl.DateTimeFormat("en-IN", { hour: "2-digit", minute: "2-digit", hour12: false, timeZone: "Asia/Kolkata" });
 

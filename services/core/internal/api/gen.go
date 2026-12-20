@@ -17,6 +17,30 @@ import (
 	openapi_types "github.com/oapi-codegen/runtime/types"
 )
 
+// Defines values for DeletionRecordState.
+const (
+	DeletionAsked   DeletionRecordState = "asked"
+	DeletionErased  DeletionRecordState = "erased"
+	DeletionErasing DeletionRecordState = "erasing"
+	DeletionTrash   DeletionRecordState = "trash"
+)
+
+// Valid indicates whether the value is a known member of the DeletionRecordState enum.
+func (e DeletionRecordState) Valid() bool {
+	switch e {
+	case DeletionAsked:
+		return true
+	case DeletionErased:
+		return true
+	case DeletionErasing:
+		return true
+	case DeletionTrash:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for DocumentStatus.
 const (
 	Checking      DocumentStatus = "checking"
@@ -94,17 +118,20 @@ func (e Kind) Valid() bool {
 
 // Defines values for LogKind.
 const (
-	LogAccess  LogKind = "access"
-	LogExports LogKind = "exports"
-	LogFiles   LogKind = "files"
-	LogSignin  LogKind = "signin"
-	LogUse     LogKind = "use"
+	LogAccess    LogKind = "access"
+	LogDeletions LogKind = "deletions"
+	LogExports   LogKind = "exports"
+	LogFiles     LogKind = "files"
+	LogSignin    LogKind = "signin"
+	LogUse       LogKind = "use"
 )
 
 // Valid indicates whether the value is a known member of the LogKind enum.
 func (e LogKind) Valid() bool {
 	switch e {
 	case LogAccess:
+		return true
+	case LogDeletions:
 		return true
 	case LogExports:
 		return true
@@ -208,6 +235,47 @@ type CreatedProject struct {
 	PossibleConflict bool `json:"possibleConflict"`
 }
 
+// Deletion defines model for Deletion.
+type Deletion struct {
+	AskedAt *time.Time `json:"askedAt,omitempty"`
+	AskedBy *string    `json:"askedBy,omitempty"`
+
+	// Held A legal hold applies.
+	Held      bool `json:"held"`
+	TrashDays int  `json:"trashDays"`
+}
+
+// DeletionList defines model for DeletionList.
+type DeletionList struct {
+	Deletions []DeletionRecord `json:"deletions"`
+	TrashDays int              `json:"trashDays"`
+}
+
+// DeletionRecord defines model for DeletionRecord.
+type DeletionRecord struct {
+	AskedAt    time.Time          `json:"askedAt"`
+	AskedBy    string             `json:"askedBy"`
+	Client     string             `json:"client"`
+	Counts     map[string]int     `json:"counts"`
+	DecidedAt  *time.Time         `json:"decidedAt,omitempty"`
+	DecidedBy  *string            `json:"decidedBy,omitempty"`
+	EraseAfter *time.Time         `json:"eraseAfter,omitempty"`
+	ErasedAt   *time.Time         `json:"erasedAt,omitempty"`
+	Held       bool               `json:"held"`
+	Id         openapi_types.UUID `json:"id"`
+
+	// IsFile One file, not the whole matter.
+	IsFile bool   `json:"isFile"`
+	Matter string `json:"matter"`
+
+	// Mine This admin asked, so another one decides.
+	Mine  bool                `json:"mine"`
+	State DeletionRecordState `json:"state"`
+}
+
+// DeletionRecordState defines model for DeletionRecord.State.
+type DeletionRecordState string
+
 // Document defines model for Document.
 type Document struct {
 	Bytes     int64     `json:"bytes"`
@@ -259,6 +327,11 @@ type FileLink struct {
 // FileLinkKind A Word file opens as the text we read from it, in contracts/document-format.
 type FileLinkKind string
 
+// FileTrash defines model for FileTrash.
+type FileTrash struct {
+	Files []TrashedFile `json:"files"`
+}
+
 // Folder defines model for Folder.
 type Folder struct {
 	Id   openapi_types.UUID `json:"id"`
@@ -287,6 +360,27 @@ type GroupList struct {
 	Groups []Group `json:"groups"`
 }
 
+// Hold defines model for Hold.
+type Hold struct {
+	ClientId    *openapi_types.UUID `json:"clientId,omitempty"`
+	ClientName  string              `json:"clientName"`
+	Id          openapi_types.UUID  `json:"id"`
+	LiftAskedBy *string             `json:"liftAskedBy,omitempty"`
+
+	// Mine This admin asked to lift it, so another one confirms.
+	Mine      bool                `json:"mine"`
+	Name      string              `json:"name"`
+	PlacedAt  time.Time           `json:"placedAt"`
+	PlacedBy  string              `json:"placedBy"`
+	ProjectId *openapi_types.UUID `json:"projectId,omitempty"`
+	Reason    string              `json:"reason"`
+}
+
+// HoldList defines model for HoldList.
+type HoldList struct {
+	Holds []Hold `json:"holds"`
+}
+
 // Kind defines model for Kind.
 type Kind string
 
@@ -311,6 +405,11 @@ type LogEntry struct {
 
 // LogKind defines model for LogKind.
 type LogKind string
+
+// MatterTrash defines model for MatterTrash.
+type MatterTrash struct {
+	Matters []TrashedMatter `json:"matters"`
+}
 
 // Me defines model for Me.
 type Me struct {
@@ -341,6 +440,14 @@ type NewDocument struct {
 	Bytes    int64               `json:"bytes"`
 	FolderId *openapi_types.UUID `json:"folderId,omitempty"`
 	Name     string              `json:"name"`
+}
+
+// NewHold defines model for NewHold.
+type NewHold struct {
+	ClientId  *openapi_types.UUID `json:"clientId,omitempty"`
+	Id        openapi_types.UUID  `json:"id"`
+	ProjectId *openapi_types.UUID `json:"projectId,omitempty"`
+	Reason    string              `json:"reason"`
 }
 
 // NewPerson defines model for NewPerson.
@@ -435,6 +542,23 @@ type StillLocked struct {
 // StillLockedReason defines model for StillLocked.Reason.
 type StillLockedReason string
 
+// TrashedFile defines model for TrashedFile.
+type TrashedFile struct {
+	EraseAfter time.Time          `json:"eraseAfter"`
+	Id         openapi_types.UUID `json:"id"`
+	Name       string             `json:"name"`
+	TrashedAt  time.Time          `json:"trashedAt"`
+	TrashedBy  string             `json:"trashedBy"`
+}
+
+// TrashedMatter defines model for TrashedMatter.
+type TrashedMatter struct {
+	ClientName string             `json:"clientName"`
+	EraseAfter time.Time          `json:"eraseAfter"`
+	Id         openapi_types.UUID `json:"id"`
+	Name       string             `json:"name"`
+}
+
 // Unlock defines model for Unlock.
 type Unlock struct {
 	Password string `json:"password"`
@@ -504,6 +628,11 @@ type ProjectId = openapi_types.UUID
 
 // To defines model for To.
 type To = openapi_types.Date
+
+// DecideDeletionJSONBody defines body for DecideDeletion for application/json ContentType.
+type DecideDeletionJSONBody struct {
+	Approve bool `json:"approve"`
+}
 
 // SaveGroupJSONBody defines body for SaveGroup for application/json ContentType.
 type SaveGroupJSONBody struct {
@@ -586,6 +715,11 @@ type SetMemberJSONBody struct {
 	Role Role `json:"role"`
 }
 
+// SetTrashDaysJSONBody defines body for SetTrashDays for application/json ContentType.
+type SetTrashDaysJSONBody struct {
+	Days int `json:"days"`
+}
+
 // FindWallTargetsParams defines parameters for FindWallTargets.
 type FindWallTargetsParams struct {
 	Name string `form:"name" json:"name"`
@@ -594,8 +728,14 @@ type FindWallTargetsParams struct {
 // CreateClientJSONRequestBody defines body for CreateClient for application/json ContentType.
 type CreateClientJSONRequestBody = NewClient
 
+// DecideDeletionJSONRequestBody defines body for DecideDeletion for application/json ContentType.
+type DecideDeletionJSONRequestBody DecideDeletionJSONBody
+
 // SaveGroupJSONRequestBody defines body for SaveGroup for application/json ContentType.
 type SaveGroupJSONRequestBody SaveGroupJSONBody
+
+// PlaceHoldJSONRequestBody defines body for PlaceHold for application/json ContentType.
+type PlaceHoldJSONRequestBody = NewHold
 
 // GiveOwnerJSONRequestBody defines body for GiveOwner for application/json ContentType.
 type GiveOwnerJSONRequestBody GiveOwnerJSONBody
@@ -633,6 +773,9 @@ type SetGroupRoleJSONRequestBody SetGroupRoleJSONBody
 // SetMemberJSONRequestBody defines body for SetMember for application/json ContentType.
 type SetMemberJSONRequestBody SetMemberJSONBody
 
+// SetTrashDaysJSONRequestBody defines body for SetTrashDays for application/json ContentType.
+type SetTrashDaysJSONRequestBody SetTrashDaysJSONBody
+
 // AddWallJSONRequestBody defines body for AddWall for application/json ContentType.
 type AddWallJSONRequestBody = NewWall
 
@@ -644,6 +787,12 @@ type ServerInterface interface {
 
 	// (POST /v1/clients)
 	CreateClient(w http.ResponseWriter, r *http.Request)
+
+	// (GET /v1/deletions)
+	ListDeletions(w http.ResponseWriter, r *http.Request)
+
+	// (POST /v1/deletions/{deletionId})
+	DecideDeletion(w http.ResponseWriter, r *http.Request, deletionId openapi_types.UUID)
 
 	// (GET /v1/groups)
 	ListGroups(w http.ResponseWriter, r *http.Request)
@@ -659,6 +808,15 @@ type ServerInterface interface {
 
 	// (PUT /v1/groups/{groupId}/members/{userId})
 	AddToGroup(w http.ResponseWriter, r *http.Request, groupId openapi_types.UUID, userId openapi_types.UUID)
+
+	// (GET /v1/holds)
+	ListHolds(w http.ResponseWriter, r *http.Request)
+
+	// (POST /v1/holds)
+	PlaceHold(w http.ResponseWriter, r *http.Request)
+
+	// (DELETE /v1/holds/{holdId})
+	LiftHold(w http.ResponseWriter, r *http.Request, holdId openapi_types.UUID)
 
 	// (GET /v1/log)
 	ReadLog(w http.ResponseWriter, r *http.Request, params ReadLogParams)
@@ -695,6 +853,15 @@ type ServerInterface interface {
 
 	// (GET /v1/projects/{projectId}/access)
 	GetAccess(w http.ResponseWriter, r *http.Request, projectId ProjectId)
+
+	// (DELETE /v1/projects/{projectId}/deletion)
+	WithdrawDeletion(w http.ResponseWriter, r *http.Request, projectId ProjectId)
+
+	// (GET /v1/projects/{projectId}/deletion)
+	GetDeletion(w http.ResponseWriter, r *http.Request, projectId ProjectId)
+
+	// (PUT /v1/projects/{projectId}/deletion)
+	AskDeletion(w http.ResponseWriter, r *http.Request, projectId ProjectId)
 
 	// (GET /v1/projects/{projectId}/documents)
 	ListDocuments(w http.ResponseWriter, r *http.Request, projectId ProjectId)
@@ -750,6 +917,24 @@ type ServerInterface interface {
 	// (GET /v1/projects/{projectId}/passages/{passageId})
 	FindPassage(w http.ResponseWriter, r *http.Request, projectId ProjectId, passageId openapi_types.UUID)
 
+	// (GET /v1/projects/{projectId}/trash)
+	ListTrashedFiles(w http.ResponseWriter, r *http.Request, projectId ProjectId)
+
+	// (DELETE /v1/projects/{projectId}/trash/{documentId})
+	RestoreFile(w http.ResponseWriter, r *http.Request, projectId ProjectId, documentId DocumentId)
+
+	// (PUT /v1/projects/{projectId}/trash/{documentId})
+	TrashFile(w http.ResponseWriter, r *http.Request, projectId ProjectId, documentId DocumentId)
+
+	// (GET /v1/trash)
+	ListTrashedMatters(w http.ResponseWriter, r *http.Request)
+
+	// (PUT /v1/trash-days)
+	SetTrashDays(w http.ResponseWriter, r *http.Request)
+
+	// (DELETE /v1/trash/{projectId})
+	RestoreMatter(w http.ResponseWriter, r *http.Request, projectId ProjectId)
+
 	// (GET /v1/wall-targets)
 	FindWallTargets(w http.ResponseWriter, r *http.Request, params FindWallTargetsParams)
 
@@ -776,6 +961,16 @@ func (_ Unimplemented) CreateClient(w http.ResponseWriter, r *http.Request) {
 	w.WriteHeader(http.StatusNotImplemented)
 }
 
+// (GET /v1/deletions)
+func (_ Unimplemented) ListDeletions(w http.ResponseWriter, r *http.Request) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// (POST /v1/deletions/{deletionId})
+func (_ Unimplemented) DecideDeletion(w http.ResponseWriter, r *http.Request, deletionId openapi_types.UUID) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
 // (GET /v1/groups)
 func (_ Unimplemented) ListGroups(w http.ResponseWriter, r *http.Request) {
 	w.WriteHeader(http.StatusNotImplemented)
@@ -798,6 +993,21 @@ func (_ Unimplemented) RemoveFromGroup(w http.ResponseWriter, r *http.Request, g
 
 // (PUT /v1/groups/{groupId}/members/{userId})
 func (_ Unimplemented) AddToGroup(w http.ResponseWriter, r *http.Request, groupId openapi_types.UUID, userId openapi_types.UUID) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// (GET /v1/holds)
+func (_ Unimplemented) ListHolds(w http.ResponseWriter, r *http.Request) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// (POST /v1/holds)
+func (_ Unimplemented) PlaceHold(w http.ResponseWriter, r *http.Request) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// (DELETE /v1/holds/{holdId})
+func (_ Unimplemented) LiftHold(w http.ResponseWriter, r *http.Request, holdId openapi_types.UUID) {
 	w.WriteHeader(http.StatusNotImplemented)
 }
 
@@ -858,6 +1068,21 @@ func (_ Unimplemented) GetProject(w http.ResponseWriter, r *http.Request, projec
 
 // (GET /v1/projects/{projectId}/access)
 func (_ Unimplemented) GetAccess(w http.ResponseWriter, r *http.Request, projectId ProjectId) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// (DELETE /v1/projects/{projectId}/deletion)
+func (_ Unimplemented) WithdrawDeletion(w http.ResponseWriter, r *http.Request, projectId ProjectId) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// (GET /v1/projects/{projectId}/deletion)
+func (_ Unimplemented) GetDeletion(w http.ResponseWriter, r *http.Request, projectId ProjectId) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// (PUT /v1/projects/{projectId}/deletion)
+func (_ Unimplemented) AskDeletion(w http.ResponseWriter, r *http.Request, projectId ProjectId) {
 	w.WriteHeader(http.StatusNotImplemented)
 }
 
@@ -951,6 +1176,36 @@ func (_ Unimplemented) FindPassage(w http.ResponseWriter, r *http.Request, proje
 	w.WriteHeader(http.StatusNotImplemented)
 }
 
+// (GET /v1/projects/{projectId}/trash)
+func (_ Unimplemented) ListTrashedFiles(w http.ResponseWriter, r *http.Request, projectId ProjectId) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// (DELETE /v1/projects/{projectId}/trash/{documentId})
+func (_ Unimplemented) RestoreFile(w http.ResponseWriter, r *http.Request, projectId ProjectId, documentId DocumentId) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// (PUT /v1/projects/{projectId}/trash/{documentId})
+func (_ Unimplemented) TrashFile(w http.ResponseWriter, r *http.Request, projectId ProjectId, documentId DocumentId) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// (GET /v1/trash)
+func (_ Unimplemented) ListTrashedMatters(w http.ResponseWriter, r *http.Request) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// (PUT /v1/trash-days)
+func (_ Unimplemented) SetTrashDays(w http.ResponseWriter, r *http.Request) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// (DELETE /v1/trash/{projectId})
+func (_ Unimplemented) RestoreMatter(w http.ResponseWriter, r *http.Request, projectId ProjectId) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
 // (GET /v1/wall-targets)
 func (_ Unimplemented) FindWallTargets(w http.ResponseWriter, r *http.Request, params FindWallTargetsParams) {
 	w.WriteHeader(http.StatusNotImplemented)
@@ -999,6 +1254,46 @@ func (siw *ServerInterfaceWrapper) CreateClient(w http.ResponseWriter, r *http.R
 
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		siw.Handler.CreateClient(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// ListDeletions operation middleware
+func (siw *ServerInterfaceWrapper) ListDeletions(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ListDeletions(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// DecideDeletion operation middleware
+func (siw *ServerInterfaceWrapper) DecideDeletion(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "deletionId" -------------
+	var deletionId openapi_types.UUID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "deletionId", chi.URLParam(r, "deletionId"), &deletionId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "deletionId", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.DecideDeletion(w, r, deletionId)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -1135,6 +1430,60 @@ func (siw *ServerInterfaceWrapper) AddToGroup(w http.ResponseWriter, r *http.Req
 
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		siw.Handler.AddToGroup(w, r, groupId, userId)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// ListHolds operation middleware
+func (siw *ServerInterfaceWrapper) ListHolds(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ListHolds(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// PlaceHold operation middleware
+func (siw *ServerInterfaceWrapper) PlaceHold(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.PlaceHold(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// LiftHold operation middleware
+func (siw *ServerInterfaceWrapper) LiftHold(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "holdId" -------------
+	var holdId openapi_types.UUID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "holdId", chi.URLParam(r, "holdId"), &holdId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "holdId", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.LiftHold(w, r, holdId)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -1506,6 +1855,84 @@ func (siw *ServerInterfaceWrapper) GetAccess(w http.ResponseWriter, r *http.Requ
 
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		siw.Handler.GetAccess(w, r, projectId)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// WithdrawDeletion operation middleware
+func (siw *ServerInterfaceWrapper) WithdrawDeletion(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "projectId" -------------
+	var projectId ProjectId
+
+	err = runtime.BindStyledParameterWithOptions("simple", "projectId", chi.URLParam(r, "projectId"), &projectId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "projectId", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.WithdrawDeletion(w, r, projectId)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// GetDeletion operation middleware
+func (siw *ServerInterfaceWrapper) GetDeletion(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "projectId" -------------
+	var projectId ProjectId
+
+	err = runtime.BindStyledParameterWithOptions("simple", "projectId", chi.URLParam(r, "projectId"), &projectId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "projectId", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.GetDeletion(w, r, projectId)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// AskDeletion operation middleware
+func (siw *ServerInterfaceWrapper) AskDeletion(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "projectId" -------------
+	var projectId ProjectId
+
+	err = runtime.BindStyledParameterWithOptions("simple", "projectId", chi.URLParam(r, "projectId"), &projectId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "projectId", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.AskDeletion(w, r, projectId)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -2196,6 +2623,156 @@ func (siw *ServerInterfaceWrapper) FindPassage(w http.ResponseWriter, r *http.Re
 	handler.ServeHTTP(w, r)
 }
 
+// ListTrashedFiles operation middleware
+func (siw *ServerInterfaceWrapper) ListTrashedFiles(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "projectId" -------------
+	var projectId ProjectId
+
+	err = runtime.BindStyledParameterWithOptions("simple", "projectId", chi.URLParam(r, "projectId"), &projectId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "projectId", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ListTrashedFiles(w, r, projectId)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// RestoreFile operation middleware
+func (siw *ServerInterfaceWrapper) RestoreFile(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "projectId" -------------
+	var projectId ProjectId
+
+	err = runtime.BindStyledParameterWithOptions("simple", "projectId", chi.URLParam(r, "projectId"), &projectId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "projectId", Err: err})
+		return
+	}
+
+	// ------------- Path parameter "documentId" -------------
+	var documentId DocumentId
+
+	err = runtime.BindStyledParameterWithOptions("simple", "documentId", chi.URLParam(r, "documentId"), &documentId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "documentId", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.RestoreFile(w, r, projectId, documentId)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// TrashFile operation middleware
+func (siw *ServerInterfaceWrapper) TrashFile(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "projectId" -------------
+	var projectId ProjectId
+
+	err = runtime.BindStyledParameterWithOptions("simple", "projectId", chi.URLParam(r, "projectId"), &projectId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "projectId", Err: err})
+		return
+	}
+
+	// ------------- Path parameter "documentId" -------------
+	var documentId DocumentId
+
+	err = runtime.BindStyledParameterWithOptions("simple", "documentId", chi.URLParam(r, "documentId"), &documentId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "documentId", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.TrashFile(w, r, projectId, documentId)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// ListTrashedMatters operation middleware
+func (siw *ServerInterfaceWrapper) ListTrashedMatters(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ListTrashedMatters(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// SetTrashDays operation middleware
+func (siw *ServerInterfaceWrapper) SetTrashDays(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.SetTrashDays(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// RestoreMatter operation middleware
+func (siw *ServerInterfaceWrapper) RestoreMatter(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "projectId" -------------
+	var projectId ProjectId
+
+	err = runtime.BindStyledParameterWithOptions("simple", "projectId", chi.URLParam(r, "projectId"), &projectId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "projectId", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.RestoreMatter(w, r, projectId)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
 // FindWallTargets operation middleware
 func (siw *ServerInterfaceWrapper) FindWallTargets(w http.ResponseWriter, r *http.Request) {
 
@@ -2485,6 +3062,48 @@ func HandlerWithOptions(si ServerInterface, options ChiServerOptions) http.Handl
 		r.Get(options.BaseURL+"/v1/projects/{projectId}/log/export", wrapper.ExportMatterLog)
 	})
 	r.Group(func(r chi.Router) {
+		r.Delete(options.BaseURL+"/v1/projects/{projectId}/deletion", wrapper.WithdrawDeletion)
+	})
+	r.Group(func(r chi.Router) {
+		r.Get(options.BaseURL+"/v1/projects/{projectId}/deletion", wrapper.GetDeletion)
+	})
+	r.Group(func(r chi.Router) {
+		r.Put(options.BaseURL+"/v1/projects/{projectId}/deletion", wrapper.AskDeletion)
+	})
+	r.Group(func(r chi.Router) {
+		r.Get(options.BaseURL+"/v1/projects/{projectId}/trash", wrapper.ListTrashedFiles)
+	})
+	r.Group(func(r chi.Router) {
+		r.Delete(options.BaseURL+"/v1/projects/{projectId}/trash/{documentId}", wrapper.RestoreFile)
+	})
+	r.Group(func(r chi.Router) {
+		r.Put(options.BaseURL+"/v1/projects/{projectId}/trash/{documentId}", wrapper.TrashFile)
+	})
+	r.Group(func(r chi.Router) {
+		r.Get(options.BaseURL+"/v1/trash", wrapper.ListTrashedMatters)
+	})
+	r.Group(func(r chi.Router) {
+		r.Delete(options.BaseURL+"/v1/trash/{projectId}", wrapper.RestoreMatter)
+	})
+	r.Group(func(r chi.Router) {
+		r.Get(options.BaseURL+"/v1/deletions", wrapper.ListDeletions)
+	})
+	r.Group(func(r chi.Router) {
+		r.Post(options.BaseURL+"/v1/deletions/{deletionId}", wrapper.DecideDeletion)
+	})
+	r.Group(func(r chi.Router) {
+		r.Put(options.BaseURL+"/v1/trash-days", wrapper.SetTrashDays)
+	})
+	r.Group(func(r chi.Router) {
+		r.Get(options.BaseURL+"/v1/holds", wrapper.ListHolds)
+	})
+	r.Group(func(r chi.Router) {
+		r.Post(options.BaseURL+"/v1/holds", wrapper.PlaceHold)
+	})
+	r.Group(func(r chi.Router) {
+		r.Delete(options.BaseURL+"/v1/holds/{holdId}", wrapper.LiftHold)
+	})
+	r.Group(func(r chi.Router) {
 		r.Get(options.BaseURL+"/v1/projects/{projectId}/documents", wrapper.ListDocuments)
 	})
 	r.Group(func(r chi.Router) {
@@ -2565,6 +3184,44 @@ func (response CreateClient201JSONResponse) VisitCreateClientResponse(w http.Res
 	w.WriteHeader(201)
 	_, err := buf.WriteTo(w)
 	return err
+}
+
+type ListDeletionsRequestObject struct {
+}
+
+type ListDeletionsResponseObject interface {
+	VisitListDeletionsResponse(w http.ResponseWriter) error
+}
+
+type ListDeletions200JSONResponse DeletionList
+
+func (response ListDeletions200JSONResponse) VisitListDeletionsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type DecideDeletionRequestObject struct {
+	DeletionId openapi_types.UUID `json:"deletionId"`
+	Body       *DecideDeletionJSONRequestBody
+}
+
+type DecideDeletionResponseObject interface {
+	VisitDecideDeletionResponse(w http.ResponseWriter) error
+}
+
+type DecideDeletion204Response struct {
+}
+
+func (response DecideDeletion204Response) VisitDecideDeletionResponse(w http.ResponseWriter) error {
+	w.WriteHeader(204)
+	return nil
 }
 
 type ListGroupsRequestObject struct {
@@ -2651,6 +3308,59 @@ type AddToGroup204Response struct {
 }
 
 func (response AddToGroup204Response) VisitAddToGroupResponse(w http.ResponseWriter) error {
+	w.WriteHeader(204)
+	return nil
+}
+
+type ListHoldsRequestObject struct {
+}
+
+type ListHoldsResponseObject interface {
+	VisitListHoldsResponse(w http.ResponseWriter) error
+}
+
+type ListHolds200JSONResponse HoldList
+
+func (response ListHolds200JSONResponse) VisitListHoldsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type PlaceHoldRequestObject struct {
+	Body *PlaceHoldJSONRequestBody
+}
+
+type PlaceHoldResponseObject interface {
+	VisitPlaceHoldResponse(w http.ResponseWriter) error
+}
+
+type PlaceHold204Response struct {
+}
+
+func (response PlaceHold204Response) VisitPlaceHoldResponse(w http.ResponseWriter) error {
+	w.WriteHeader(204)
+	return nil
+}
+
+type LiftHoldRequestObject struct {
+	HoldId openapi_types.UUID `json:"holdId"`
+}
+
+type LiftHoldResponseObject interface {
+	VisitLiftHoldResponse(w http.ResponseWriter) error
+}
+
+type LiftHold204Response struct {
+}
+
+func (response LiftHold204Response) VisitLiftHoldResponse(w http.ResponseWriter) error {
 	w.WriteHeader(204)
 	return nil
 }
@@ -2917,6 +3627,60 @@ func (response GetAccess200JSONResponse) VisitGetAccessResponse(w http.ResponseW
 	w.WriteHeader(200)
 	_, err := buf.WriteTo(w)
 	return err
+}
+
+type WithdrawDeletionRequestObject struct {
+	ProjectId ProjectId `json:"projectId"`
+}
+
+type WithdrawDeletionResponseObject interface {
+	VisitWithdrawDeletionResponse(w http.ResponseWriter) error
+}
+
+type WithdrawDeletion204Response struct {
+}
+
+func (response WithdrawDeletion204Response) VisitWithdrawDeletionResponse(w http.ResponseWriter) error {
+	w.WriteHeader(204)
+	return nil
+}
+
+type GetDeletionRequestObject struct {
+	ProjectId ProjectId `json:"projectId"`
+}
+
+type GetDeletionResponseObject interface {
+	VisitGetDeletionResponse(w http.ResponseWriter) error
+}
+
+type GetDeletion200JSONResponse Deletion
+
+func (response GetDeletion200JSONResponse) VisitGetDeletionResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type AskDeletionRequestObject struct {
+	ProjectId ProjectId `json:"projectId"`
+}
+
+type AskDeletionResponseObject interface {
+	VisitAskDeletionResponse(w http.ResponseWriter) error
+}
+
+type AskDeletion204Response struct {
+}
+
+func (response AskDeletion204Response) VisitAskDeletionResponse(w http.ResponseWriter) error {
+	w.WriteHeader(204)
+	return nil
 }
 
 type ListDocumentsRequestObject struct {
@@ -3353,6 +4117,115 @@ func (response FindPassage200JSONResponse) VisitFindPassageResponse(w http.Respo
 	return err
 }
 
+type ListTrashedFilesRequestObject struct {
+	ProjectId ProjectId `json:"projectId"`
+}
+
+type ListTrashedFilesResponseObject interface {
+	VisitListTrashedFilesResponse(w http.ResponseWriter) error
+}
+
+type ListTrashedFiles200JSONResponse FileTrash
+
+func (response ListTrashedFiles200JSONResponse) VisitListTrashedFilesResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type RestoreFileRequestObject struct {
+	ProjectId  ProjectId  `json:"projectId"`
+	DocumentId DocumentId `json:"documentId"`
+}
+
+type RestoreFileResponseObject interface {
+	VisitRestoreFileResponse(w http.ResponseWriter) error
+}
+
+type RestoreFile204Response struct {
+}
+
+func (response RestoreFile204Response) VisitRestoreFileResponse(w http.ResponseWriter) error {
+	w.WriteHeader(204)
+	return nil
+}
+
+type TrashFileRequestObject struct {
+	ProjectId  ProjectId  `json:"projectId"`
+	DocumentId DocumentId `json:"documentId"`
+}
+
+type TrashFileResponseObject interface {
+	VisitTrashFileResponse(w http.ResponseWriter) error
+}
+
+type TrashFile204Response struct {
+}
+
+func (response TrashFile204Response) VisitTrashFileResponse(w http.ResponseWriter) error {
+	w.WriteHeader(204)
+	return nil
+}
+
+type ListTrashedMattersRequestObject struct {
+}
+
+type ListTrashedMattersResponseObject interface {
+	VisitListTrashedMattersResponse(w http.ResponseWriter) error
+}
+
+type ListTrashedMatters200JSONResponse MatterTrash
+
+func (response ListTrashedMatters200JSONResponse) VisitListTrashedMattersResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type SetTrashDaysRequestObject struct {
+	Body *SetTrashDaysJSONRequestBody
+}
+
+type SetTrashDaysResponseObject interface {
+	VisitSetTrashDaysResponse(w http.ResponseWriter) error
+}
+
+type SetTrashDays204Response struct {
+}
+
+func (response SetTrashDays204Response) VisitSetTrashDaysResponse(w http.ResponseWriter) error {
+	w.WriteHeader(204)
+	return nil
+}
+
+type RestoreMatterRequestObject struct {
+	ProjectId ProjectId `json:"projectId"`
+}
+
+type RestoreMatterResponseObject interface {
+	VisitRestoreMatterResponse(w http.ResponseWriter) error
+}
+
+type RestoreMatter204Response struct {
+}
+
+func (response RestoreMatter204Response) VisitRestoreMatterResponse(w http.ResponseWriter) error {
+	w.WriteHeader(204)
+	return nil
+}
+
 type FindWallTargetsRequestObject struct {
 	Params FindWallTargetsParams
 }
@@ -3437,6 +4310,12 @@ type StrictServerInterface interface {
 	// (POST /v1/clients)
 	CreateClient(ctx context.Context, request CreateClientRequestObject) (CreateClientResponseObject, error)
 
+	// (GET /v1/deletions)
+	ListDeletions(ctx context.Context, request ListDeletionsRequestObject) (ListDeletionsResponseObject, error)
+
+	// (POST /v1/deletions/{deletionId})
+	DecideDeletion(ctx context.Context, request DecideDeletionRequestObject) (DecideDeletionResponseObject, error)
+
 	// (GET /v1/groups)
 	ListGroups(ctx context.Context, request ListGroupsRequestObject) (ListGroupsResponseObject, error)
 
@@ -3451,6 +4330,15 @@ type StrictServerInterface interface {
 
 	// (PUT /v1/groups/{groupId}/members/{userId})
 	AddToGroup(ctx context.Context, request AddToGroupRequestObject) (AddToGroupResponseObject, error)
+
+	// (GET /v1/holds)
+	ListHolds(ctx context.Context, request ListHoldsRequestObject) (ListHoldsResponseObject, error)
+
+	// (POST /v1/holds)
+	PlaceHold(ctx context.Context, request PlaceHoldRequestObject) (PlaceHoldResponseObject, error)
+
+	// (DELETE /v1/holds/{holdId})
+	LiftHold(ctx context.Context, request LiftHoldRequestObject) (LiftHoldResponseObject, error)
 
 	// (GET /v1/log)
 	ReadLog(ctx context.Context, request ReadLogRequestObject) (ReadLogResponseObject, error)
@@ -3487,6 +4375,15 @@ type StrictServerInterface interface {
 
 	// (GET /v1/projects/{projectId}/access)
 	GetAccess(ctx context.Context, request GetAccessRequestObject) (GetAccessResponseObject, error)
+
+	// (DELETE /v1/projects/{projectId}/deletion)
+	WithdrawDeletion(ctx context.Context, request WithdrawDeletionRequestObject) (WithdrawDeletionResponseObject, error)
+
+	// (GET /v1/projects/{projectId}/deletion)
+	GetDeletion(ctx context.Context, request GetDeletionRequestObject) (GetDeletionResponseObject, error)
+
+	// (PUT /v1/projects/{projectId}/deletion)
+	AskDeletion(ctx context.Context, request AskDeletionRequestObject) (AskDeletionResponseObject, error)
 
 	// (GET /v1/projects/{projectId}/documents)
 	ListDocuments(ctx context.Context, request ListDocumentsRequestObject) (ListDocumentsResponseObject, error)
@@ -3541,6 +4438,24 @@ type StrictServerInterface interface {
 
 	// (GET /v1/projects/{projectId}/passages/{passageId})
 	FindPassage(ctx context.Context, request FindPassageRequestObject) (FindPassageResponseObject, error)
+
+	// (GET /v1/projects/{projectId}/trash)
+	ListTrashedFiles(ctx context.Context, request ListTrashedFilesRequestObject) (ListTrashedFilesResponseObject, error)
+
+	// (DELETE /v1/projects/{projectId}/trash/{documentId})
+	RestoreFile(ctx context.Context, request RestoreFileRequestObject) (RestoreFileResponseObject, error)
+
+	// (PUT /v1/projects/{projectId}/trash/{documentId})
+	TrashFile(ctx context.Context, request TrashFileRequestObject) (TrashFileResponseObject, error)
+
+	// (GET /v1/trash)
+	ListTrashedMatters(ctx context.Context, request ListTrashedMattersRequestObject) (ListTrashedMattersResponseObject, error)
+
+	// (PUT /v1/trash-days)
+	SetTrashDays(ctx context.Context, request SetTrashDaysRequestObject) (SetTrashDaysResponseObject, error)
+
+	// (DELETE /v1/trash/{projectId})
+	RestoreMatter(ctx context.Context, request RestoreMatterRequestObject) (RestoreMatterResponseObject, error)
 
 	// (GET /v1/wall-targets)
 	FindWallTargets(ctx context.Context, request FindWallTargetsRequestObject) (FindWallTargetsResponseObject, error)
@@ -3645,6 +4560,63 @@ func (sh *strictHandler) CreateClient(w http.ResponseWriter, r *http.Request) {
 		sh.options.ResponseErrorHandlerFunc(w, r, err)
 	} else if validResponse, ok := response.(CreateClientResponseObject); ok {
 		if err := validResponse.VisitCreateClientResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// ListDeletions operation middleware
+func (sh *strictHandler) ListDeletions(w http.ResponseWriter, r *http.Request) {
+	var request ListDeletionsRequestObject
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.ListDeletions(ctx, request.(ListDeletionsRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "ListDeletions")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(ListDeletionsResponseObject); ok {
+		if err := validResponse.VisitListDeletionsResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// DecideDeletion operation middleware
+func (sh *strictHandler) DecideDeletion(w http.ResponseWriter, r *http.Request, deletionId openapi_types.UUID) {
+	var request DecideDeletionRequestObject
+
+	request.DeletionId = deletionId
+
+	var body DecideDeletionJSONRequestBody
+	if err := runtime.BindJSONBody(r, &body); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.DecideDeletion(ctx, request.(DecideDeletionRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "DecideDeletion")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(DecideDeletionResponseObject); ok {
+		if err := validResponse.VisitDecideDeletionResponse(w); err != nil {
 			sh.options.ResponseErrorHandlerFunc(w, r, err)
 		}
 	} else if response != nil {
@@ -3782,6 +4754,87 @@ func (sh *strictHandler) AddToGroup(w http.ResponseWriter, r *http.Request, grou
 		sh.options.ResponseErrorHandlerFunc(w, r, err)
 	} else if validResponse, ok := response.(AddToGroupResponseObject); ok {
 		if err := validResponse.VisitAddToGroupResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// ListHolds operation middleware
+func (sh *strictHandler) ListHolds(w http.ResponseWriter, r *http.Request) {
+	var request ListHoldsRequestObject
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.ListHolds(ctx, request.(ListHoldsRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "ListHolds")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(ListHoldsResponseObject); ok {
+		if err := validResponse.VisitListHoldsResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// PlaceHold operation middleware
+func (sh *strictHandler) PlaceHold(w http.ResponseWriter, r *http.Request) {
+	var request PlaceHoldRequestObject
+
+	var body PlaceHoldJSONRequestBody
+	if err := runtime.BindJSONBody(r, &body); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.PlaceHold(ctx, request.(PlaceHoldRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "PlaceHold")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(PlaceHoldResponseObject); ok {
+		if err := validResponse.VisitPlaceHoldResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// LiftHold operation middleware
+func (sh *strictHandler) LiftHold(w http.ResponseWriter, r *http.Request, holdId openapi_types.UUID) {
+	var request LiftHoldRequestObject
+
+	request.HoldId = holdId
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.LiftHold(ctx, request.(LiftHoldRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "LiftHold")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(LiftHoldResponseObject); ok {
+		if err := validResponse.VisitLiftHoldResponse(w); err != nil {
 			sh.options.ResponseErrorHandlerFunc(w, r, err)
 		}
 	} else if response != nil {
@@ -4110,6 +5163,84 @@ func (sh *strictHandler) GetAccess(w http.ResponseWriter, r *http.Request, proje
 		sh.options.ResponseErrorHandlerFunc(w, r, err)
 	} else if validResponse, ok := response.(GetAccessResponseObject); ok {
 		if err := validResponse.VisitGetAccessResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// WithdrawDeletion operation middleware
+func (sh *strictHandler) WithdrawDeletion(w http.ResponseWriter, r *http.Request, projectId ProjectId) {
+	var request WithdrawDeletionRequestObject
+
+	request.ProjectId = projectId
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.WithdrawDeletion(ctx, request.(WithdrawDeletionRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "WithdrawDeletion")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(WithdrawDeletionResponseObject); ok {
+		if err := validResponse.VisitWithdrawDeletionResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// GetDeletion operation middleware
+func (sh *strictHandler) GetDeletion(w http.ResponseWriter, r *http.Request, projectId ProjectId) {
+	var request GetDeletionRequestObject
+
+	request.ProjectId = projectId
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.GetDeletion(ctx, request.(GetDeletionRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "GetDeletion")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(GetDeletionResponseObject); ok {
+		if err := validResponse.VisitGetDeletionResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// AskDeletion operation middleware
+func (sh *strictHandler) AskDeletion(w http.ResponseWriter, r *http.Request, projectId ProjectId) {
+	var request AskDeletionRequestObject
+
+	request.ProjectId = projectId
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.AskDeletion(ctx, request.(AskDeletionRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "AskDeletion")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(AskDeletionResponseObject); ok {
+		if err := validResponse.VisitAskDeletionResponse(w); err != nil {
 			sh.options.ResponseErrorHandlerFunc(w, r, err)
 		}
 	} else if response != nil {
@@ -4646,6 +5777,167 @@ func (sh *strictHandler) FindPassage(w http.ResponseWriter, r *http.Request, pro
 		sh.options.ResponseErrorHandlerFunc(w, r, err)
 	} else if validResponse, ok := response.(FindPassageResponseObject); ok {
 		if err := validResponse.VisitFindPassageResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// ListTrashedFiles operation middleware
+func (sh *strictHandler) ListTrashedFiles(w http.ResponseWriter, r *http.Request, projectId ProjectId) {
+	var request ListTrashedFilesRequestObject
+
+	request.ProjectId = projectId
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.ListTrashedFiles(ctx, request.(ListTrashedFilesRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "ListTrashedFiles")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(ListTrashedFilesResponseObject); ok {
+		if err := validResponse.VisitListTrashedFilesResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// RestoreFile operation middleware
+func (sh *strictHandler) RestoreFile(w http.ResponseWriter, r *http.Request, projectId ProjectId, documentId DocumentId) {
+	var request RestoreFileRequestObject
+
+	request.ProjectId = projectId
+	request.DocumentId = documentId
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.RestoreFile(ctx, request.(RestoreFileRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "RestoreFile")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(RestoreFileResponseObject); ok {
+		if err := validResponse.VisitRestoreFileResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// TrashFile operation middleware
+func (sh *strictHandler) TrashFile(w http.ResponseWriter, r *http.Request, projectId ProjectId, documentId DocumentId) {
+	var request TrashFileRequestObject
+
+	request.ProjectId = projectId
+	request.DocumentId = documentId
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.TrashFile(ctx, request.(TrashFileRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "TrashFile")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(TrashFileResponseObject); ok {
+		if err := validResponse.VisitTrashFileResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// ListTrashedMatters operation middleware
+func (sh *strictHandler) ListTrashedMatters(w http.ResponseWriter, r *http.Request) {
+	var request ListTrashedMattersRequestObject
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.ListTrashedMatters(ctx, request.(ListTrashedMattersRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "ListTrashedMatters")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(ListTrashedMattersResponseObject); ok {
+		if err := validResponse.VisitListTrashedMattersResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// SetTrashDays operation middleware
+func (sh *strictHandler) SetTrashDays(w http.ResponseWriter, r *http.Request) {
+	var request SetTrashDaysRequestObject
+
+	var body SetTrashDaysJSONRequestBody
+	if err := runtime.BindJSONBody(r, &body); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.SetTrashDays(ctx, request.(SetTrashDaysRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "SetTrashDays")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(SetTrashDaysResponseObject); ok {
+		if err := validResponse.VisitSetTrashDaysResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// RestoreMatter operation middleware
+func (sh *strictHandler) RestoreMatter(w http.ResponseWriter, r *http.Request, projectId ProjectId) {
+	var request RestoreMatterRequestObject
+
+	request.ProjectId = projectId
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.RestoreMatter(ctx, request.(RestoreMatterRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "RestoreMatter")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(RestoreMatterResponseObject); ok {
+		if err := validResponse.VisitRestoreMatterResponse(w); err != nil {
 			sh.options.ResponseErrorHandlerFunc(w, r, err)
 		}
 	} else if response != nil {

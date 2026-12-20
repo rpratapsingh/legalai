@@ -113,6 +113,48 @@ paths:
       operationId: exportMatterLog
       parameters: [{ $ref: "#/components/parameters/Person" }, { $ref: "#/components/parameters/LogKind" }, { $ref: "#/components/parameters/From" }, { $ref: "#/components/parameters/To" }]
       responses: { "200": { description: the file, headers: { Content-Disposition: { schema: { type: string } } }, content: { application/octet-stream: { schema: { type: string, format: binary } } } } }
+  /v1/projects/{projectId}/deletion:
+    parameters: [{ $ref: "#/components/parameters/ProjectId" }]
+    get: { operationId: getDeletion, description: For the matter's owner., responses: { "200": { description: ok, content: { application/json: { schema: { $ref: "#/components/schemas/Deletion" } } } } } }
+    put: { operationId: askDeletion, description: "The owner asks for the whole matter to be deleted. A firm admin decides. 409 while a legal hold applies.", responses: { "204": { description: asked } } }
+    delete: { operationId: withdrawDeletion, responses: { "204": { description: withdrawn } } }
+  /v1/projects/{projectId}/trash:
+    parameters: [{ $ref: "#/components/parameters/ProjectId" }]
+    get: { operationId: listTrashedFiles, responses: { "200": { description: ok, content: { application/json: { schema: { $ref: "#/components/schemas/FileTrash" } } } } } }
+  /v1/projects/{projectId}/trash/{documentId}:
+    parameters: [{ $ref: "#/components/parameters/ProjectId" }, { $ref: "#/components/parameters/DocumentId" }]
+    put: { operationId: trashFile, description: "The file is gone from every list, search and source at once, and erased when its time in the trash is over. 409 while a legal hold applies.", responses: { "204": { description: in the trash } } }
+    delete: { operationId: restoreFile, responses: { "204": { description: back } } }
+  /v1/trash:
+    get: { operationId: listTrashedMatters, description: Matters this person owns that are in the trash. They can only be restored., responses: { "200": { description: ok, content: { application/json: { schema: { $ref: "#/components/schemas/MatterTrash" } } } } } }
+  /v1/trash/{projectId}:
+    parameters: [{ $ref: "#/components/parameters/ProjectId" }]
+    delete: { operationId: restoreMatter, responses: { "204": { description: back } } }
+  /v1/deletions:
+    get: { operationId: listDeletions, description: "For admins: requests, matters in the trash, and the records of what was erased.", responses: { "200": { description: ok, content: { application/json: { schema: { $ref: "#/components/schemas/DeletionList" } } } } } }
+  /v1/deletions/{deletionId}:
+    parameters: [{ name: deletionId, in: path, required: true, schema: { type: string, format: uuid } }]
+    post:
+      operationId: decideDeletion
+      description: "For admins. 400 about one's own request, 409 while a legal hold applies."
+      requestBody: { required: true, content: { application/json: { schema: { type: object, required: [approve], properties: { approve: { type: boolean } } } } } }
+      responses: { "204": { description: decided } }
+  /v1/trash-days:
+    put:
+      operationId: setTrashDays
+      description: For admins. Counts for what goes to the trash from now on.
+      requestBody: { required: true, content: { application/json: { schema: { type: object, required: [days], properties: { days: { type: integer, minimum: 1, maximum: 365 } } } } } }
+      responses: { "204": { description: saved } }
+  /v1/holds:
+    get: { operationId: listHolds, description: For admins., responses: { "200": { description: ok, content: { application/json: { schema: { $ref: "#/components/schemas/HoldList" } } } } } }
+    post:
+      operationId: placeHold
+      description: "For admins. Nothing of this matter, or of any matter of this client, is deleted or erased while it lasts."
+      requestBody: { required: true, content: { application/json: { schema: { $ref: "#/components/schemas/NewHold" } } } }
+      responses: { "204": { description: placed } }
+  /v1/holds/{holdId}:
+    parameters: [{ name: holdId, in: path, required: true, schema: { type: string, format: uuid } }]
+    delete: { operationId: liftHold, description: "Two admins lift a hold. The first call asks, the second, by another admin, lifts it. 400 for the same admin twice.", responses: { "204": { description: asked or lifted } } }
   /v1/projects/{projectId}/documents:
     parameters: [{ $ref: "#/components/parameters/ProjectId" }]
     get: { operationId: listDocuments, responses: { "200": { description: ok, content: { application/json: { schema: { $ref: "#/components/schemas/DocumentList" } } } } } }
@@ -235,6 +277,19 @@ components:
     WallList: { type: object, required: [walls], properties: { walls: { type: array, items: { $ref: "#/components/schemas/Wall" } } } }
     WallTarget: { type: object, required: [name, clientName], properties: { clientId: { type: string, format: uuid }, projectId: { type: string, format: uuid }, name: { type: string }, clientName: { type: string } } }
     WallTargetList: { type: object, required: [targets], properties: { targets: { type: array, items: { $ref: "#/components/schemas/WallTarget" } } } }
-    LogKind: { type: string, enum: [signin, use, files, access, exports], x-enum-varnames: [LogSignin, LogUse, LogFiles, LogAccess, LogExports] }
+    LogKind: { type: string, enum: [signin, use, files, access, deletions, exports], x-enum-varnames: [LogSignin, LogUse, LogFiles, LogAccess, LogDeletions, LogExports] }
     LogEntry: { type: object, required: [id, at, who, what, matter, client, restricted], properties: { id: { type: integer, format: int64 }, at: { type: string, format: date-time }, who: { type: string }, what: { type: string }, matter: { type: string }, client: { type: string }, restricted: { type: boolean, description: A matter that is closed to the person who asks. } } }
     Log: { type: object, required: [entries, more], properties: { entries: { type: array, items: { $ref: "#/components/schemas/LogEntry" } }, more: { type: boolean } } }
+    Deletion: { type: object, required: [held, trashDays], properties: { held: { type: boolean, description: A legal hold applies. }, trashDays: { type: integer }, askedBy: { type: string }, askedAt: { type: string, format: date-time } } }
+    TrashedFile: { type: object, required: [id, name, trashedBy, trashedAt, eraseAfter], properties: { id: { type: string, format: uuid }, name: { type: string }, trashedBy: { type: string }, trashedAt: { type: string, format: date-time }, eraseAfter: { type: string, format: date-time } } }
+    FileTrash: { type: object, required: [files], properties: { files: { type: array, items: { $ref: "#/components/schemas/TrashedFile" } } } }
+    TrashedMatter: { type: object, required: [id, name, clientName, eraseAfter], properties: { id: { type: string, format: uuid }, name: { type: string }, clientName: { type: string }, eraseAfter: { type: string, format: date-time } } }
+    MatterTrash: { type: object, required: [matters], properties: { matters: { type: array, items: { $ref: "#/components/schemas/TrashedMatter" } } } }
+    DeletionRecord:
+      type: object
+      required: [id, state, isFile, matter, client, askedBy, askedAt, mine, held, counts]
+      properties: { id: { type: string, format: uuid }, state: { type: string, enum: [asked, trash, erasing, erased], x-enum-varnames: [DeletionAsked, DeletionTrash, DeletionErasing, DeletionErased] }, isFile: { type: boolean, description: "One file, not the whole matter." }, matter: { type: string }, client: { type: string }, askedBy: { type: string }, askedAt: { type: string, format: date-time }, mine: { type: boolean, description: "This admin asked, so another one decides." }, decidedBy: { type: string }, decidedAt: { type: string, format: date-time }, eraseAfter: { type: string, format: date-time }, erasedAt: { type: string, format: date-time }, held: { type: boolean }, counts: { type: object, additionalProperties: { type: integer } } }
+    DeletionList: { type: object, required: [deletions, trashDays], properties: { trashDays: { type: integer }, deletions: { type: array, items: { $ref: "#/components/schemas/DeletionRecord" } } } }
+    NewHold: { type: object, required: [id, reason], properties: { id: { type: string, format: uuid }, clientId: { type: string, format: uuid }, projectId: { type: string, format: uuid }, reason: { type: string, minLength: 1, maxLength: 500 } } }
+    Hold: { type: object, required: [id, name, clientName, reason, placedBy, placedAt, mine], properties: { id: { type: string, format: uuid }, clientId: { type: string, format: uuid }, projectId: { type: string, format: uuid }, name: { type: string }, clientName: { type: string }, reason: { type: string }, placedBy: { type: string }, placedAt: { type: string, format: date-time }, liftAskedBy: { type: string }, mine: { type: boolean, description: "This admin asked to lift it, so another one confirms." } } }
+    HoldList: { type: object, required: [holds], properties: { holds: { type: array, items: { $ref: "#/components/schemas/Hold" } } } }

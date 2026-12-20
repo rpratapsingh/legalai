@@ -3,6 +3,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
 import { type DragEvent, type FormEvent, useRef, useState } from "react";
 import { FolderHead, Folders, inside, MoveBar, type Shelf, useFolders } from "./folders";
+import { FilesInTrash, TrashFile } from "./deletions";
 import { Unlock } from "./unlock";
 import { Button, Label, Paperclip, Problem, Search, Waiting } from "./ui";
 
@@ -140,7 +141,8 @@ export function Documents({ project }: { project: Project }) {
               <span className="min-w-0 truncate">{d.status === "ready" ? <Link to="/projects/$projectId/file" params={{ projectId: project.id }} search={{ document: d.id }} className="text-ink no-underline hover:underline">{d.name}</Link> : d.name}</span>
               {d.pages > 0 && <span className="shrink-0 text-sm text-soft">{d.pages} {d.pages === 1 ? "page" : "pages"}</span>}
               {(name || shelf === "all") && d.folderId && <span className="shrink-0 text-sm text-soft">{folders.data?.find((f) => f.id === d.folderId)?.name}</span>}</span>
-            <div className="flex flex-wrap items-start justify-end gap-x-3 gap-y-2"><Status d={d} />{canAdd && d.status === "needs_password" && <Unlock projectId={project.id} d={d} />}</div></li>)}</ul>
+            <div className="flex flex-wrap items-start justify-end gap-x-3 gap-y-2"><Status d={d} />{canAdd && d.status === "needs_password" && <Unlock projectId={project.id} d={d} />}{canAdd && <TrashFile projectId={project.id} id={d.id} name={d.name} />}</div></li>)}</ul>
+          <FilesInTrash projectId={project.id} canEdit={canAdd} />
         </div>
       </div>
     </div>
