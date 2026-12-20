@@ -1,0 +1,48 @@
+# promtool test rules infra/monitoring/alerts.test.yaml
+rule_files: [alerts.yaml]
+evaluation_interval: 1m
+tests:
+  - name: one copy down is fine, all copies down is not
+    interval: 1m
+    input_series:
+      - { series: 'up{job="legalai",app="core",pod="a"}', values: "1x5 0x20" }
+      - { series: 'up{job="legalai",app="core",pod="b"}', values: "1x10 0x15" }
+    alert_rule_test:
+      - { eval_time: 9m, alertname: ServiceDown, exp_alerts: [] }
+      - eval_time: 15m
+        alertname: ServiceDown
+        exp_alerts: [{ exp_labels: { app: core, severity: page }, exp_annotations: { summary: "No copy of core answers", runbook: service-down.md } }]
+  - name: failures count only when there is traffic
+    interval: 1m
+    input_series:
+      - { series: 'legalai_http_request_seconds_count{app="core",code="200"}', values: "0+90x30" }
+      - { series: 'legalai_http_request_seconds_count{app="core",code="500"}', values: "0+10x30" }
+      - { series: 'legalai_http_request_seconds_count{app="corpus",code="500"}', values: "0+1x30" }
+    alert_rule_test:
+      - eval_time: 20m
+        alertname: RequestsFail
+        exp_alerts: [{ exp_labels: { app: core, severity: page }, exp_annotations: { summary: "More than 2% of requests to core fail", runbook: requests-fail.md } }]
+  - name: a deletion that is late, and nobody looking
+    interval: 1m
+    input_series:
+      - { series: 'legalai_erasing_late', values: "0x10 1x120" }
+      - { series: 'legalai_erasing_looked_timestamp_seconds', values: "0+60x60 3600x70" }
+    alert_rule_test:
+      - { eval_time: 50m, alertname: ErasingLate, exp_alerts: [] }
+      - { eval_time: 50m, alertname: ErasingNotWatched, exp_alerts: [] }
+      - eval_time: 80m
+        alertname: ErasingLate
+        exp_alerts: [{ exp_labels: { severity: page }, exp_annotations: { summary: "An approved deletion is more than a day overdue", runbook: erasing-late.md } }]
+      - eval_time: 90m
+        alertname: ErasingNotWatched
+        exp_alerts: [{ exp_labels: { severity: ticket }, exp_annotations: { summary: "Nobody has looked for overdue deletions for 15 minutes", runbook: erasing-late.md } }]
+  - name: a few removed paragraphs are normal, many are not
+    interval: 1m
+    input_series:
+      - { series: 'legalai_answer_paragraphs_total{what="shown"}', values: "0+2x120" }
+      - { series: 'legalai_answer_paragraphs_total{what="removed"}', values: "0x60 0+2x60" }
+    alert_rule_test:
+      - { eval_time: 60m, alertname: SourcesDoNotHold, exp_alerts: [] }
+      - eval_time: 119m
+        alertname: SourcesDoNotHold
+        exp_alerts: [{ exp_labels: { severity: ticket }, exp_annotations: { summary: "Over 30% of paragraphs were removed because a source did not hold", runbook: sources-do-not-hold.md } }]

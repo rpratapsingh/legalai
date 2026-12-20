@@ -1,0 +1,62 @@
+# Rules for Prometheus. Each alert says what people notice and names a runbook in
+# infra/runbooks. `app` is the pod's label, added when the numbers are collected.
+groups:
+  - name: legalai
+    rules:
+      - alert: ServiceDown
+        expr: sum by (app) (up{job="legalai"}) == 0
+        for: 2m
+        labels: { severity: page }
+        annotations: { summary: "No copy of {{ $labels.app }} answers", runbook: service-down.md }
+      - alert: RequestsFail
+        expr: |
+          sum by (app) (rate(legalai_http_request_seconds_count{code=~"5.."}[5m])) / sum by (app) (rate(legalai_http_request_seconds_count[5m])) > 0.02
+          and sum by (app) (rate(legalai_http_request_seconds_count[5m])) > 0.1
+        for: 5m
+        labels: { severity: page }
+        annotations: { summary: "More than 2% of requests to {{ $labels.app }} fail", runbook: requests-fail.md }
+      - alert: RequestsSlow
+        expr: histogram_quantile(0.95, sum by (app, le) (rate(legalai_http_request_seconds_bucket{route!~".*/events"}[10m]))) > 1
+        for: 10m
+        labels: { severity: ticket }
+        annotations: { summary: "One in twenty requests to {{ $labels.app }} takes over a second", runbook: requests-slow.md }
+      - alert: ModelTrouble
+        expr: |
+          sum by (model) (rate(legalai_model_call_seconds_count{outcome=~"busy|failed"}[10m])) / sum by (model) (rate(legalai_model_call_seconds_count[10m])) > 0.1
+        for: 10m
+        labels: { severity: page }
+        annotations: { summary: "More than 10% of calls to {{ $labels.model }} fail", runbook: model-trouble.md }
+      - alert: StepsRepeat
+        expr: sum by (step) (rate(legalai_step_seconds_count{outcome="again"}[15m])) > 0.05
+        for: 15m
+        labels: { severity: ticket }
+        annotations: { summary: "The step {{ $labels.step }} keeps failing and is tried again", runbook: steps-repeat.md }
+      - alert: FilesNotRead
+        expr: sum(increase(legalai_documents_read_total{outcome="again"}[30m])) > 5
+        for: 10m
+        labels: { severity: ticket }
+        annotations: { summary: "The document reader keeps stopping", runbook: steps-repeat.md }
+      - alert: SourcesDoNotHold
+        expr: |
+          sum(increase(legalai_answer_paragraphs_total{what="removed"}[1h])) / sum(increase(legalai_answer_paragraphs_total[1h])) > 0.3
+          and sum(increase(legalai_answer_paragraphs_total[1h])) > 50
+        labels: { severity: ticket }
+        annotations: { summary: "Over 30% of paragraphs were removed because a source did not hold", runbook: sources-do-not-hold.md }
+      - alert: SignInsRefused
+        expr: sum(increase(legalai_signins_total{outcome="refused"}[10m])) > 30
+        labels: { severity: ticket }
+        annotations: { summary: "Many sign-ins are refused", runbook: sign-ins-refused.md }
+      - alert: ErasingLate
+        expr: max(legalai_erasing_late) > 0
+        for: 1h
+        labels: { severity: page }
+        annotations: { summary: "An approved deletion is more than a day overdue", runbook: erasing-late.md }
+      - alert: ErasingNotWatched
+        expr: time() - max(legalai_erasing_looked_timestamp_seconds) > 900 or absent(legalai_erasing_looked_timestamp_seconds)
+        for: 5m
+        labels: { severity: ticket }
+        annotations: { summary: "Nobody has looked for overdue deletions for 15 minutes", runbook: erasing-late.md }
+      - alert: UsageLost
+        expr: sum(increase(legalai_usage_lost_total[15m])) > 0
+        labels: { severity: ticket }
+        annotations: { summary: "Model use was not counted", runbook: usage-lost.md }
