@@ -24,6 +24,8 @@ type fakes struct{ started []uuid.UUID }
 func (f *fakes) UploadURL(_ context.Context, key string, size int64) (string, error) {
 	return fmt.Sprintf("put %d %s", size, key), nil
 }
+func (f *fakes) OpenURL(_ context.Context, key string) (string, error) { return "get " + key, nil }
+func (f *fakes) ReadUnlocked(ctx context.Context, id uuid.UUID) error  { return f.ReadDocument(ctx, id) }
 func (f *fakes) ReadDocument(_ context.Context, id uuid.UUID) error {
 	f.started = append(f.started, id)
 	return nil
@@ -51,7 +53,7 @@ func TestProjectsOverHTTP(t *testing.T) {
 	}
 	pub, key, _ := ed25519.GenerateKey(nil)
 	store := &fakes{}
-	h := New(db, store, store, pub)
+	h := New(db, store, store, nil, nil, pub)
 	call := func(user uuid.UUID, method, path, body string) (int, string) {
 		r := httptest.NewRequest(method, path, strings.NewReader(body))
 		r.Header.Set("Content-Type", "application/json")

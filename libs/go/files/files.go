@@ -15,7 +15,10 @@ import (
 	"github.com/google/uuid"
 )
 
-const linkLife = 15 * time.Minute
+const (
+	linkLife = 15 * time.Minute // for sending a file
+	openLife = time.Minute      // for opening one
+)
 
 // Key is where a document lives. Every path starts with the firm and project.
 func Key(firm, project, document uuid.UUID, part string) string {
@@ -49,6 +52,17 @@ func New(base aws.Config, c Config) *Store {
 // UploadURL allows one upload of exactly this size to this place.
 func (s *Store) UploadURL(ctx context.Context, key string, size int64) (string, error) {
 	r, err := s.signer.PresignPutObject(ctx, &s3.PutObjectInput{Bucket: &s.Quarantine, Key: &key, ContentLength: &size}, s3.WithPresignExpires(linkLife))
+	if err != nil {
+		return "", err
+	}
+	return r.URL, nil
+}
+
+// OpenURL lets a browser fetch one checked file for a minute. Opened by itself it
+// is saved and never shown, so nothing inside a file can run as a page.
+func (s *Store) OpenURL(ctx context.Context, key string) (string, error) {
+	r, err := s.signer.PresignGetObject(ctx, &s3.GetObjectInput{Bucket: &s.Documents, Key: &key, ResponseCacheControl: aws.String("no-store"),
+		ResponseContentType: aws.String("application/octet-stream"), ResponseContentDisposition: aws.String("attachment")}, s3.WithPresignExpires(openLife))
 	if err != nil {
 		return "", err
 	}

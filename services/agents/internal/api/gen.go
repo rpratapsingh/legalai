@@ -17,16 +17,19 @@ import (
 
 // Defines values for FindingKind.
 const (
-	PossibleDeadline FindingKind = "possible_deadline"
-	YearMissing      FindingKind = "year_missing"
+	FindingKindPossibleDeadline FindingKind = "possible_deadline"
+	FindingKindTimeLimit        FindingKind = "time_limit"
+	FindingKindYearMissing      FindingKind = "year_missing"
 )
 
 // Valid indicates whether the value is a known member of the FindingKind enum.
 func (e FindingKind) Valid() bool {
 	switch e {
-	case PossibleDeadline:
+	case FindingKindPossibleDeadline:
 		return true
-	case YearMissing:
+	case FindingKindTimeLimit:
+		return true
+	case FindingKindYearMissing:
 		return true
 	default:
 		return false
@@ -320,19 +323,19 @@ func (e TaskEventKind) Valid() bool {
 
 // Defines values for TaskSourceKind.
 const (
-	Act  TaskSourceKind = "act"
-	File TaskSourceKind = "file"
-	Law  TaskSourceKind = "law"
+	TaskSourceKindAct  TaskSourceKind = "act"
+	TaskSourceKindFile TaskSourceKind = "file"
+	TaskSourceKindLaw  TaskSourceKind = "law"
 )
 
 // Valid indicates whether the value is a known member of the TaskSourceKind enum.
 func (e TaskSourceKind) Valid() bool {
 	switch e {
-	case Act:
+	case TaskSourceKindAct:
 		return true
-	case File:
+	case TaskSourceKindFile:
 		return true
-	case Law:
+	case TaskSourceKindLaw:
 		return true
 	default:
 		return false
@@ -396,23 +399,51 @@ func (e TaskStepStatus) Valid() bool {
 	}
 }
 
+// Defines values for TimeLimitStartFrom.
+const (
+	TimeLimitStartFromFile    TimeLimitStartFrom = "file"
+	TimeLimitStartFromLawyer  TimeLimitStartFrom = "lawyer"
+	TimeLimitStartFromUnknown TimeLimitStartFrom = "unknown"
+)
+
+// Valid indicates whether the value is a known member of the TimeLimitStartFrom enum.
+func (e TimeLimitStartFrom) Valid() bool {
+	switch e {
+	case TimeLimitStartFromFile:
+		return true
+	case TimeLimitStartFromLawyer:
+		return true
+	case TimeLimitStartFromUnknown:
+		return true
+	default:
+		return false
+	}
+}
+
 // DateList defines model for DateList.
 type DateList struct {
-	Dates []FoundDate `json:"dates"`
+	Dates  []FoundDate `json:"dates"`
+	Limits []TimeLimit `json:"limits"`
 }
 
 // Decision defines model for Decision.
 type Decision struct {
-	Review Review `json:"review"`
+	// Ends YYYY-MM-DD. The end date the lawyer saw. Needed to confirm a time limit that has one.
+	Ends   *string `json:"ends,omitempty"`
+	Review Review  `json:"review"`
 }
 
-// Finding defines model for Finding.
+// Finding About a date, or about a time limit when the kind is time_limit.
 type Finding struct {
 	// Date The date and the sentence are exactly as the document has them.
-	Date   FoundDate          `json:"date"`
-	Id     openapi_types.UUID `json:"id"`
-	Kind   FindingKind        `json:"kind"`
-	Review Review             `json:"review"`
+	Date *FoundDate         `json:"date,omitempty"`
+	Id   openapi_types.UUID `json:"id"`
+	Kind FindingKind        `json:"kind"`
+
+	// Limit A time limit such as "within fifteen days of receipt". The words and the sentence are exactly as the document
+	// has them. The end date is not in the document: our code worked it out, and a lawyer must confirm it.
+	Limit  *TimeLimit `json:"limit,omitempty"`
+	Review Review     `json:"review"`
 }
 
 // FindingKind defines model for Finding.Kind.
@@ -449,6 +480,12 @@ type LaterMark struct {
 	Checked   bool       `json:"checked"`
 	Confirmed *bool      `json:"confirmed,omitempty"`
 	Kind      *LaterKind `json:"kind,omitempty"`
+}
+
+// LimitStart defines model for LimitStart.
+type LimitStart struct {
+	// Day YYYY-MM-DD
+	Day string `json:"day"`
 }
 
 // NewMessage defines model for NewMessage.
@@ -501,6 +538,7 @@ type Part struct {
 	Dates        int                `json:"dates"`
 	DocumentName string             `json:"documentName"`
 	Id           openapi_types.UUID `json:"id"`
+	Limits       int                `json:"limits"`
 	Note         string             `json:"note"`
 	Pages        int                `json:"pages"`
 	Status       PartStatus         `json:"status"`
@@ -697,6 +735,36 @@ type TaskStep struct {
 // TaskStepStatus defines model for TaskStep.Status.
 type TaskStepStatus string
 
+// TimeLimit A time limit such as "within fifteen days of receipt". The words and the sentence are exactly as the document
+// has them. The end date is not in the document: our code worked it out, and a lawyer must confirm it.
+type TimeLimit struct {
+	// CanCount Whether an end date can be worked out once the starting date is known.
+	CanCount     bool   `json:"canCount"`
+	DocumentName string `json:"documentName"`
+
+	// Ends YYYY-MM-DD
+	Ends *string            `json:"ends,omitempty"`
+	Id   openapi_types.UUID `json:"id"`
+
+	// Note How the end date was counted or why it cannot be.
+	Note      string             `json:"note"`
+	Page      int                `json:"page"`
+	PassageId openapi_types.UUID `json:"passageId"`
+	Review    Review             `json:"review"`
+	Sentence  string             `json:"sentence"`
+
+	// Start YYYY-MM-DD
+	Start     *string            `json:"start,omitempty"`
+	StartFrom TimeLimitStartFrom `json:"startFrom"`
+
+	// StartWritten The starting date as the document writes it.
+	StartWritten string `json:"startWritten"`
+	Written      string `json:"written"`
+}
+
+// TimeLimitStartFrom defines model for TimeLimit.StartFrom.
+type TimeLimitStartFrom string
+
 // WaitingList defines model for WaitingList.
 type WaitingList struct {
 	Runs  []Run         `json:"runs"`
@@ -750,6 +818,12 @@ type ReviewDateJSONRequestBody = Decision
 // ReviewFindingJSONRequestBody defines body for ReviewFinding for application/json ContentType.
 type ReviewFindingJSONRequestBody = Decision
 
+// ReviewLimitJSONRequestBody defines body for ReviewLimit for application/json ContentType.
+type ReviewLimitJSONRequestBody = Decision
+
+// SetLimitStartJSONRequestBody defines body for SetLimitStart for application/json ContentType.
+type SetLimitStartJSONRequestBody = LimitStart
+
 // AskPartJSONRequestBody defines body for AskPart for application/json ContentType.
 type AskPartJSONRequestBody = NewPartVersion
 
@@ -773,6 +847,12 @@ type ServerInterface interface {
 
 	// (PUT /v1/findings/{itemId}/review)
 	ReviewFinding(w http.ResponseWriter, r *http.Request, itemId ItemId)
+
+	// (PUT /v1/limits/{itemId}/review)
+	ReviewLimit(w http.ResponseWriter, r *http.Request, itemId ItemId)
+
+	// (PUT /v1/limits/{itemId}/start)
+	SetLimitStart(w http.ResponseWriter, r *http.Request, itemId ItemId)
 
 	// (GET /v1/parts/{partId})
 	GetPart(w http.ResponseWriter, r *http.Request, partId PartId)
@@ -836,6 +916,16 @@ func (_ Unimplemented) ReviewDate(w http.ResponseWriter, r *http.Request, itemId
 
 // (PUT /v1/findings/{itemId}/review)
 func (_ Unimplemented) ReviewFinding(w http.ResponseWriter, r *http.Request, itemId ItemId) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// (PUT /v1/limits/{itemId}/review)
+func (_ Unimplemented) ReviewLimit(w http.ResponseWriter, r *http.Request, itemId ItemId) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// (PUT /v1/limits/{itemId}/start)
+func (_ Unimplemented) SetLimitStart(w http.ResponseWriter, r *http.Request, itemId ItemId) {
 	w.WriteHeader(http.StatusNotImplemented)
 }
 
@@ -976,6 +1066,58 @@ func (siw *ServerInterfaceWrapper) ReviewFinding(w http.ResponseWriter, r *http.
 
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		siw.Handler.ReviewFinding(w, r, itemId)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// ReviewLimit operation middleware
+func (siw *ServerInterfaceWrapper) ReviewLimit(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "itemId" -------------
+	var itemId ItemId
+
+	err = runtime.BindStyledParameterWithOptions("simple", "itemId", chi.URLParam(r, "itemId"), &itemId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "itemId", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ReviewLimit(w, r, itemId)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// SetLimitStart operation middleware
+func (siw *ServerInterfaceWrapper) SetLimitStart(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "itemId" -------------
+	var itemId ItemId
+
+	err = runtime.BindStyledParameterWithOptions("simple", "itemId", chi.URLParam(r, "itemId"), &itemId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "itemId", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.SetLimitStart(w, r, itemId)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -1563,6 +1705,12 @@ func HandlerWithOptions(si ServerInterface, options ChiServerOptions) http.Handl
 		r.Put(options.BaseURL+"/v1/dates/{itemId}/review", wrapper.ReviewDate)
 	})
 	r.Group(func(r chi.Router) {
+		r.Put(options.BaseURL+"/v1/limits/{itemId}/start", wrapper.SetLimitStart)
+	})
+	r.Group(func(r chi.Router) {
+		r.Put(options.BaseURL+"/v1/limits/{itemId}/review", wrapper.ReviewLimit)
+	})
+	r.Group(func(r chi.Router) {
 		r.Get(options.BaseURL+"/v1/projects/{projectId}/findings", wrapper.ListFindings)
 	})
 	r.Group(func(r chi.Router) {
@@ -1629,6 +1777,40 @@ type ReviewFinding204Response struct {
 }
 
 func (response ReviewFinding204Response) VisitReviewFindingResponse(w http.ResponseWriter) error {
+	w.WriteHeader(204)
+	return nil
+}
+
+type ReviewLimitRequestObject struct {
+	ItemId ItemId `json:"itemId"`
+	Body   *ReviewLimitJSONRequestBody
+}
+
+type ReviewLimitResponseObject interface {
+	VisitReviewLimitResponse(w http.ResponseWriter) error
+}
+
+type ReviewLimit204Response struct {
+}
+
+func (response ReviewLimit204Response) VisitReviewLimitResponse(w http.ResponseWriter) error {
+	w.WriteHeader(204)
+	return nil
+}
+
+type SetLimitStartRequestObject struct {
+	ItemId ItemId `json:"itemId"`
+	Body   *SetLimitStartJSONRequestBody
+}
+
+type SetLimitStartResponseObject interface {
+	VisitSetLimitStartResponse(w http.ResponseWriter) error
+}
+
+type SetLimitStart204Response struct {
+}
+
+func (response SetLimitStart204Response) VisitSetLimitStartResponse(w http.ResponseWriter) error {
 	w.WriteHeader(204)
 	return nil
 }
@@ -1979,6 +2161,12 @@ type StrictServerInterface interface {
 	// (PUT /v1/findings/{itemId}/review)
 	ReviewFinding(ctx context.Context, request ReviewFindingRequestObject) (ReviewFindingResponseObject, error)
 
+	// (PUT /v1/limits/{itemId}/review)
+	ReviewLimit(ctx context.Context, request ReviewLimitRequestObject) (ReviewLimitResponseObject, error)
+
+	// (PUT /v1/limits/{itemId}/start)
+	SetLimitStart(ctx context.Context, request SetLimitStartRequestObject) (SetLimitStartResponseObject, error)
+
 	// (GET /v1/parts/{partId})
 	GetPart(ctx context.Context, request GetPartRequestObject) (GetPartResponseObject, error)
 
@@ -2132,6 +2320,72 @@ func (sh *strictHandler) ReviewFinding(w http.ResponseWriter, r *http.Request, i
 		sh.options.ResponseErrorHandlerFunc(w, r, err)
 	} else if validResponse, ok := response.(ReviewFindingResponseObject); ok {
 		if err := validResponse.VisitReviewFindingResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// ReviewLimit operation middleware
+func (sh *strictHandler) ReviewLimit(w http.ResponseWriter, r *http.Request, itemId ItemId) {
+	var request ReviewLimitRequestObject
+
+	request.ItemId = itemId
+
+	var body ReviewLimitJSONRequestBody
+	if err := runtime.BindJSONBody(r, &body); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.ReviewLimit(ctx, request.(ReviewLimitRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "ReviewLimit")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(ReviewLimitResponseObject); ok {
+		if err := validResponse.VisitReviewLimitResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// SetLimitStart operation middleware
+func (sh *strictHandler) SetLimitStart(w http.ResponseWriter, r *http.Request, itemId ItemId) {
+	var request SetLimitStartRequestObject
+
+	request.ItemId = itemId
+
+	var body SetLimitStartJSONRequestBody
+	if err := runtime.BindJSONBody(r, &body); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.SetLimitStart(ctx, request.(SetLimitStartRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "SetLimitStart")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(SetLimitStartResponseObject); ok {
+		if err := validResponse.VisitSetLimitStartResponse(w); err != nil {
 			sh.options.ResponseErrorHandlerFunc(w, r, err)
 		}
 	} else if response != nil {

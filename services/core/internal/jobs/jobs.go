@@ -26,3 +26,15 @@ func (s Starter) ReadDocument(ctx context.Context, document uuid.UUID) error {
 	}, ReadDocument, document.String())
 	return err
 }
+
+// ReadUnlocked reads a file again once its password has opened it. It is a run of
+// its own, because the first one ended by asking for the password. It may be
+// started again if the file turns out to be locked still.
+func (s Starter) ReadUnlocked(ctx context.Context, document uuid.UUID) error {
+	_, err := s.Temporal.ExecuteWorkflow(ctx, client.StartWorkflowOptions{
+		ID: "document-" + document.String() + "-unlocked", TaskQueue: IngestQueue,
+		WorkflowIDReusePolicy:    enums.WORKFLOW_ID_REUSE_POLICY_ALLOW_DUPLICATE,
+		WorkflowIDConflictPolicy: enums.WORKFLOW_ID_CONFLICT_POLICY_USE_EXISTING,
+	}, ReadDocument, document.String())
+	return err
+}
