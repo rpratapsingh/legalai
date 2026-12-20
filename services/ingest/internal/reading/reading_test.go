@@ -23,11 +23,12 @@ func TestWorkflowEndings(t *testing.T) {
 		check, extract, store error
 		fails                 string // the reason passed to Fail, or "-" when Fail must not run
 	}{
-		"all good":                  {nil, nil, nil, "-"},
-		"password":                  {nil, bad("password"), nil, "password"},
-		"not a real PDF":            {bad("type"), nil, nil, "type"},
-		"access lost while storing": {nil, nil, gone, "-"},
-		"keeps failing":             {nil, errors.New("private words from the file"), nil, ""},
+		"all good":                              {nil, nil, nil, "-"},
+		"password":                              {nil, bad("password"), nil, "password"},
+		"malware, and the file will not delete": {bad(malware), nil, nil, malware},
+		"not a real PDF":                        {bad("type"), nil, nil, "type"},
+		"access lost while storing":             {nil, nil, gone, "-"},
+		"keeps failing":                         {nil, errors.New("private words from the file"), nil, ""},
 	} {
 		var suite testsuite.WorkflowTestSuite
 		env := suite.NewTestWorkflowEnvironment()
@@ -38,6 +39,7 @@ func TestWorkflowEndings(t *testing.T) {
 		env.OnActivity("Place", mock.Anything, "d").Return("a/b/d/", nil).Maybe()
 		env.OnActivity(ExtractName, mock.Anything, "a/b/d/").Return(Extracted{Pages: 2}, c.extract).Maybe()
 		env.OnActivity("Store", mock.Anything, "d").Return(c.store).Maybe()
+		env.OnActivity("Remove", mock.Anything, "d").Return(errors.New("storage is away")).Maybe()
 		env.OnActivity("Fail", mock.Anything, "d", mock.Anything).Return(func(_ context.Context, _, reason string) error { failed = reason; return nil }).Maybe()
 		env.ExecuteWorkflow(ReadDocument, "d")
 		if !env.IsWorkflowCompleted() || env.GetWorkflowError() != nil || failed != c.fails {

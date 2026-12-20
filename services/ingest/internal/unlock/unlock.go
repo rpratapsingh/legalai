@@ -23,12 +23,18 @@ import (
 	pb "legalai.local/legalai/contracts/gen/go/ingestv1"
 	"legalai.local/legalai/libs/go/authz"
 	"legalai.local/legalai/libs/go/files"
+	"legalai.local/legalai/services/ingest/internal/scan"
 )
 
 const (
 	maxFile = 200 << 20 // what core lets people upload
-	maxOut  = 2 * maxFile
+	maxOut  = scan.Max  // nothing larger could be scanned
 )
+
+// Unchecked names an unlocked copy that nobody may open yet. The first malware
+// scan could not see inside it, so package reading scans it again and only then
+// makes it the original.
+const Unchecked = "unlocked"
 
 type Server struct {
 	pb.UnimplementedUnlockServiceServer
@@ -38,8 +44,8 @@ type Server struct {
 
 func New(f *files.Store) *Server { return &Server{files: f, turn: make(chan struct{}, 1)} }
 
-// Unlock replaces the working copy with an unlocked one. The file as it was
-// received stays beside it under "locked", because it may be evidence.
+// Unlock stores an unlocked copy, which becomes the original once it is scanned.
+// The file as it was received stays under "locked", because it may be evidence.
 func (s *Server) Unlock(ctx context.Context, in *pb.UnlockRequest) (*pb.UnlockResponse, error) {
 	project, e1 := uuid.Parse(in.ProjectId)
 	document, e2 := uuid.Parse(in.DocumentId)
@@ -77,7 +83,7 @@ func (s *Server) Unlock(ctx context.Context, in *pb.UnlockRequest) (*pb.UnlockRe
 			return nil, failed("keep")
 		}
 	}
-	if err := s.files.Put(ctx, s.files.Documents, at+"original", bytes.NewReader(open)); err != nil {
+	if err := s.files.Put(ctx, s.files.Documents, at+Unchecked, bytes.NewReader(open)); err != nil {
 		return nil, failed("store")
 	}
 	return &pb.UnlockResponse{Outcome: pb.Outcome_OUTCOME_UNLOCKED, Bytes: int64(len(open))}, nil
