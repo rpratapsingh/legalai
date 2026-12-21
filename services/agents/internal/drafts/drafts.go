@@ -29,6 +29,7 @@ import (
 	"legalai.local/legalai/libs/go/verifier"
 	"legalai.local/legalai/libs/go/writer"
 	"legalai.local/legalai/recipes"
+	"legalai.local/legalai/services/agents/internal/doubt"
 	"legalai.local/legalai/services/agents/internal/job"
 )
 
@@ -228,7 +229,7 @@ const fillSchema = `{"type":"object","properties":{"gaps":{"type":"array","maxIt
 type filling struct {
 	value string
 	from  cited
-	doubt string // why a lawyer should look first; empty when code found no reason
+	look  string // why a lawyer should look first; empty when code found no reason
 }
 
 // fill keeps the template's words and puts in only what a file of the matter
@@ -256,7 +257,7 @@ func (a *Activities) fill(ctx context.Context, run string, project uuid.UUID, s 
 			continue
 		}
 		gaps := Gaps(line)
-		b, missing, look := block{kind: "template", text: line}, false, []string{}
+		b, missing, looks := block{kind: "template", text: line}, false, []string{}
 		for _, g := range gaps {
 			f, ok := filled[g]
 			if !ok {
@@ -265,16 +266,16 @@ func (a *Activities) fill(ctx context.Context, run string, project uuid.UUID, s 
 			}
 			b.text = strings.ReplaceAll(b.text, "[["+g+"]]", f.value)
 			b.sources = append(b.sources, f.from)
-			if f.doubt != "" {
-				b.kind, look = "check", append(look, "“"+f.value+"”: "+f.doubt)
+			if f.look != "" {
+				b.kind, looks = "check", append(looks, "“"+f.value+"”: "+f.look)
 			} else if b.kind == "template" {
 				b.kind = "sourced"
 			}
 		}
 		if missing {
-			look = append([]string{"Something is missing here."}, look...)
+			looks = append([]string{"Something is missing here."}, looks...)
 		}
-		b.note = strings.Join(look, " ")
+		b.note = strings.Join(looks, " ")
 		blocks = append(blocks, b)
 	}
 	return blocks, left, nil
@@ -322,11 +323,11 @@ func (a *Activities) settle(ctx context.Context, s section, names []string, foun
 		if err != nil {
 			return nil, 0, err
 		}
-		if why != verifier.OK || orders(at[source].Text, r.Quote) {
+		if why != verifier.OK || doubt.Ordered(at[source].Text, r.Quote) {
 			left++
 			continue
 		}
-		out[name] = filling{value, cite(at[source], r.Quote), doubt(name, value, at[source].Text, r.Quote, texts)}
+		out[name] = filling{value, cite(at[source], r.Quote), look(name, value, at[source].Text, r.Quote, texts)}
 	}
 	return out, left, nil
 }
@@ -360,8 +361,12 @@ func (a *Activities) free(ctx context.Context, run string, project uuid.UUID, s 
 		for _, u := range used {
 			b.sources = append(b.sources, cite(u, ""))
 		}
-		if onlyOrdered(text, used) {
-			b.kind, b.note = "check", notesOrder
+		var texts []string
+		for _, u := range used {
+			texts = append(texts, u.Text)
+		}
+		if doubt.OnlyOrdered(text, texts...) {
+			b.kind, b.note = "check", doubt.Order
 		}
 		blocks = append(blocks, b)
 		return nil

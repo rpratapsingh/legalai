@@ -6,6 +6,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"slices"
 	"strings"
 	"sync"
 	"testing"
@@ -400,5 +401,28 @@ func TestUnreadPagesFailuresStopAndLostAccess(t *testing.T) {
 		if got := w.text("SELECT (SELECT status FROM agents.contract_runs)||' '||count(*) FILTER (WHERE status IN ('queued','reading'))||' '||(count(*) FILTER (WHERE status='stopped')>0) FROM agents.contract_rules"); got != "stopped 0 true" {
 			t.Errorf("%s: %s", name, got)
 		}
+	}
+}
+
+// A clause gives what the playbook wants, and a later one takes it back.
+func TestFitsFallsWhenAnotherClauseTakesItBack(t *testing.T) {
+	whole := contract
+	defer func() { contract = whole }()
+	try := func(more string) string {
+		contract = append(slices.Clone(whole), more)
+		w := setup(t)
+		w.rule("Ending the agreement", "Thirty days notice.", "", "")
+		w.find = func(_, text string) string { return at(text, "on thirty days written notice") }
+		w.judge = func(string, string) string {
+			return said("fits", "Either side may end it on notice.", "on thirty days written notice", "", "")
+		}
+		w.review(nil)
+		return w.results()
+	}
+	if got := try("The price is fixed. However, taxes are extra."); !strings.HasPrefix(got, "Ending the agreement: fits") {
+		t.Errorf("a clause on another matter: %s", got)
+	}
+	if got := try("However, the buyer may not end this agreement in the first five years."); !strings.HasPrefix(got, "Ending the agreement: unclear") || !strings.Contains(got, "first five years") {
+		t.Errorf("a clause that takes it back: %s", got)
 	}
 }

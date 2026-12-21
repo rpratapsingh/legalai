@@ -26,6 +26,7 @@ import (
 	"legalai.local/legalai/libs/go/verifier"
 	"legalai.local/legalai/libs/go/writer"
 	"legalai.local/legalai/recipes"
+	"legalai.local/legalai/services/agents/internal/doubt"
 	"legalai.local/legalai/services/agents/internal/job"
 )
 
@@ -192,7 +193,7 @@ func (a *Activities) read(ctx context.Context, r rule, passages []*spb.Passage) 
 	for _, x := range reply.Places {
 		p := at[plain(x.Source)]
 		q := strings.TrimSpace(x.Quote)
-		if p == nil || len(strings.Fields(q)) < 3 || !quote.In(p.Text, q) {
+		if p == nil || len(strings.Fields(q)) < 3 || !quote.In(p.Text, q) || doubt.Ordered(p.Text, q) {
 			left++
 			continue
 		}
@@ -269,6 +270,11 @@ func (a *Activities) judge(ctx context.Context, run string, project uuid.UUID, r
 		if out, err = a.compare(ctx, r, passages, quotes); err != nil {
 			return job.Plain("judging the rule", err)
 		}
+		if out.status == "fits" {
+			if out, err = a.stands(ctx, run, r, out); err != nil {
+				return job.Plain("looking for a clause that changes this one", err)
+			}
+		}
 	}
 	if who, _, err = a.Base.Open(ctx, run); err != nil {
 		return err
@@ -307,6 +313,40 @@ func (a *Activities) judge(ctx context.Context, run string, project uuid.UUID, r
 			uuid.New(), who.FirmID(), project, r.review, r.id, out.old, out.new, at, page)
 		return err
 	})
+}
+
+// stands reads the whole contract once more, with plain code, before "fits" may
+// stand: a clause can give what we want while a later one takes it back.
+func (a *Activities) stands(ctx context.Context, run string, r rule, out result) (result, error) {
+	about := doubt.About(r.topic)
+	for from := 0; ; {
+		who, _, err := a.Base.Open(ctx, run) // the identity lasts one minute
+		if err != nil {
+			return out, err
+		}
+		l, err := a.Files.ListPassages(authz.Pass(ctx, who), &spb.ListPassagesRequest{DocumentId: r.document, FromOrdinal: int32(from), Limit: 50})
+		if err != nil {
+			return out, err
+		}
+		for _, p := range l.Passages {
+			if s := doubt.Undone(about, out.passage.Text, out.quote, p.Text); s != "" {
+				if x := []rune(s); len(x) > 200 {
+					s = string(x[:200]) + "…"
+				}
+				out.status, out.reason, out.fallback = "unclear", "", false
+				out.note = "The contract gives what we want here, but another place may take it back: “" + s + "”. Read both."
+				return out, nil
+			}
+		}
+		if len(l.Passages) < 50 {
+			break
+		}
+		from = int(l.Passages[len(l.Passages)-1].Ordinal) + 1
+	}
+	if !doubt.Speaks(about, out.reason, out.reason) {
+		out.reason = "" // it was proved from the clause, but the model's words speak of something else
+	}
+	return out, nil
 }
 
 // compare asks for a result and keeps it only when its quote is in the contract,

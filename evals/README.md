@@ -9,6 +9,7 @@ Lawyers own these files. Engineers may propose items; a lawyer approves them.
 - `agent.yaml`: invented files and requests for the agent. `make evals-agent` checks that it looks in the right place, cites the right file, and shows nothing when there is no answer.
 - `contracts.yaml`: invented contracts and what is right for each rule of the sample playbook. `make evals-contracts` stops on a wrong "fits".
 - `drafts.yaml`: invented papers and what belongs in each gap of the sample notice. `make evals-drafts` stops when a wrong fact carries no mark.
+- `tables.yaml`: invented papers and the right answer for each cell of a review table. `make evals-tables` stops when a wrong answer carries no mark.
 - `baseline.*.json`: the last accepted scores. `make evals` compares against them.
 
 Public law and invented facts only. Never a client's words, names or documents.
