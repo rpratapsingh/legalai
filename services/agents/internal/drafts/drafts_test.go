@@ -407,3 +407,17 @@ func TestReadyAndAChangeAtTheSameMoment(t *testing.T) {
 		}
 	}
 }
+
+func TestAFilledGapThatNeedsALookSaysWhich(t *testing.T) {
+	w := setup(t)
+	w.section("Lease", "The rent is [[monthly rent]] and the notice is [[months of notice]].\nRepaid: [[loan repaid]].", "")
+	w.say = func(string) string {
+		return `{"gaps":[{"gap":1,"value":"Rs. 25,000","source":"S1","quote":"Rs. 25,000 each month"},{"gap":3,"value":"Rs. 25,000","source":"S1","quote":"Rs. 25,000 each month"}]}`
+	}
+	if _, err := w.write(nil); err != nil {
+		t.Fatal(err)
+	}
+	if got := w.text("SELECT string_agg(kind||': '||note, '|' ORDER BY position) FROM agents.draft_blocks"); got != "check: Something is missing here.|check: “Rs. 25,000”: "+notesFar {
+		t.Errorf("the notes: %s", got)
+	}
+}

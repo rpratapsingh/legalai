@@ -1,0 +1,13 @@
+{
+  "known": 20,
+  "right": 10,
+  "right_marked": 7,
+  "left_open": 3,
+  "unknown": 12,
+  "kept_open": 10,
+  "wrong": 9,
+  "wrong_unmarked": 0,
+  "misread": 1,
+  "background": 1,
+  "background_right": 0
+}
