@@ -77,15 +77,22 @@ func (w Writer) Write(ctx context.Context, question string, passages []Source, s
 	if err != nil || first.Shown > 0 || w.Unsourced != nil || !badForm(first.Reasons) {
 		return first, err
 	}
-	second, err := w.once(ctx, question, passages, show, again)
+	more := again
+	if first.Reasons[verifier.Empty] > 0 {
+		more = againText
+	}
+	second, err := w.once(ctx, question, passages, show, more)
 	second.Retried = true
 	return second, err
 }
 
 const again = "\n\nAn earlier reply could not be used, because its quote was not copied exactly or its labels were wrong. Copy a shorter quote, word for word and without leaving anything out, from the source you rely on."
 
+// A small model at times puts only a label where the sentence belongs.
+const againText = "\n\nAn earlier reply could not be used, because its text was only a label. In \"text\", answer the question in a full sentence. Labels belong only in \"sources\"."
+
 func badForm(why map[verifier.Reason]int) bool {
-	return why[verifier.QuoteMissing]+why[verifier.UnknownSource]+why[verifier.NoSource]+why[verifier.WroteCitation] > 0
+	return why[verifier.QuoteMissing]+why[verifier.UnknownSource]+why[verifier.NoSource]+why[verifier.WroteCitation]+why[verifier.Empty] > 0
 }
 
 func (w Writer) once(ctx context.Context, question string, passages []Source, show Show, more string) (Result, error) {

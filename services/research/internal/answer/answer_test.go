@@ -320,9 +320,10 @@ func replies(verdict string, texts ...string) (func(*mpb.GenerateRequest) ([]any
 	}, &n
 }
 
-func TestAMisquoteGetsOneMoreTry(t *testing.T) {
+func TestAFaultInTheFormGetsOneMoreTry(t *testing.T) {
 	const yes, no = `{"verdict":"supported","answers_question":true}`, `{"verdict":"not_supported","answers_question":true}`
 	wrong, right := para("No order, no power.", "S1", "had full power to withhold gratuity"), para("No order, no power.", "S1", "had no power to withhold gratuity")
+	label := para("S1", "S1", "had no power to withhold gratuity") // a small model does this
 	for name, c := range map[string]struct {
 		verdict string
 		texts   []string
@@ -333,6 +334,8 @@ func TestAMisquoteGetsOneMoreTry(t *testing.T) {
 		"the second reply is right": {yes, []string{wrong, right}, 2, Answered, 0},
 		"both are wrong":            {yes, []string{wrong}, 2, NothingFound, 1},
 		"something was shown":       {yes, []string{wrong + "," + right}, 1, Answered, 1},
+		"only a label, then right":  {yes, []string{label, right}, 2, Answered, 0},
+		"only a label twice":        {yes, []string{label}, 2, NothingFound, 1},
 		"the claim has no support":  {no, []string{right}, 1, NothingFound, 1},
 	} {
 		say, tries := replies(c.verdict, c.texts...)

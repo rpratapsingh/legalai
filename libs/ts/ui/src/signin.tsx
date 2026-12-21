@@ -13,14 +13,20 @@ export function SignInForm({ to }: { to?: "word" }) {
   useEffect(() => { fetch("/api/core/v1/auth/ways").then(async (r) => { if (r.ok) setWays((await r.json()) as typeof ways); }).catch(() => undefined); }, []);
   const refused = new URLSearchParams(location.search).get("signin") === "refused", shown = (Object.keys(brands) as (keyof typeof brands)[]).filter((w) => ways[w]);
   return (
-    <form method="post" action="/api/core/v1/auth/login" className="flex flex-col gap-3">
+    <div className="flex flex-col gap-3">
       {refused && <p role="alert" className="m-0 rounded bg-warn-bg px-3 py-2 text-[13px] text-warn">That did not open an account. Your firm may use another way to sign in, or nobody has added you yet. Ask a firm admin.</p>}
-      {to && <input type="hidden" name="to" value={to} />}
-      {shown.map((w) => <button key={w} type="submit" name="way" value={w} formNoValidate className="flex w-full cursor-pointer items-center justify-center gap-2.5 rounded border border-line bg-page px-3 py-2 text-sm font-medium text-ink hover:bg-side"><svg aria-hidden="true" width="18" height="18" viewBox="0 0 18 18">{brands[w].mark}</svg>Continue with {brands[w].name}</button>)}
+      {/* Two forms: Enter in the address must not press the first button, Microsoft. */}
+      {shown.length > 0 && <form method="post" action="/api/core/v1/auth/login" className="flex flex-col gap-3">
+        {to && <input type="hidden" name="to" value={to} />}
+        {shown.map((w) => <button key={w} type="submit" name="way" value={w} className="flex w-full cursor-pointer items-center justify-center gap-2.5 rounded border border-line bg-page px-3 py-2 text-sm font-medium text-ink hover:bg-side"><svg aria-hidden="true" width="18" height="18" viewBox="0 0 18 18">{brands[w].mark}</svg>Continue with {brands[w].name}</button>)}
+      </form>}
       {shown.length > 0 && <div className="my-1 flex items-center gap-3 text-[13px] text-soft"><span className="h-px flex-1 bg-line" />or<span className="h-px flex-1 bg-line" /></div>}
-      <Field label="Work email" type="email" name="email" autoComplete="username" required maxLength={254} />
-      <Button type="submit" className="justify-center">Continue with email</Button>
-      <p className="m-0 text-[13px] text-soft">Next comes your password, or your firm's own login. We never see your password.</p>
-    </form>
+      <form method="post" action="/api/core/v1/auth/login" className="flex flex-col gap-3">
+        {to && <input type="hidden" name="to" value={to} />}
+        <Field label="Work email" type="email" name="email" autoComplete="username" required maxLength={254} />
+        <Button type="submit" className="justify-center">Continue with email</Button>
+        <p className="m-0 text-[13px] text-soft">Next comes your password, or your firm's own login. We never see your password.</p>
+      </form>
+    </div>
   );
 }
