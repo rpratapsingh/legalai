@@ -8,13 +8,14 @@ afterEach(() => { cleanup(); vi.unstubAllGlobals(); });
 
 test("the address goes in the form's body, never in a link", async () => {
   vi.stubGlobal("fetch", vi.fn(async () => new Response(JSON.stringify({ microsoft: true, google: false }))));
-  const { container } = render(<SignInPage />);
-  const form = container.querySelector("form")!;
+  render(<SignInPage />);
+  const form = (screen.getByLabelText("Work email") as HTMLInputElement).form!;
   expect(form.method).toBe("post");
   expect(form.getAttribute("action")).toBe("/api/core/v1/auth/login");
   expect(screen.getByLabelText("Work email").getAttribute("name")).toBe("email");
   const button = (await screen.findByRole("button", { name: "Continue with Microsoft" })) as HTMLButtonElement;
-  expect([button.name, button.value, button.formNoValidate, button.type]).toEqual(["way", "microsoft", true, "submit"]);
+  expect([button.name, button.value, button.type]).toEqual(["way", "microsoft", "submit"]);
+  expect(button.form).not.toBe(form); // or Enter in the address would press this button
   expect(screen.queryByRole("button", { name: /Google/ })).toBeNull(); // not set up here
   expect(screen.queryByRole("alert")).toBeNull();
 });
