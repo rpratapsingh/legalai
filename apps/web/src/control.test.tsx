@@ -7,8 +7,8 @@ import { MatterPeople } from "./access";
 import { ControlCenter } from "./control";
 
 afterEach(() => { cleanup(); vi.unstubAllGlobals(); });
-const boss: PersonInfo = { id: "b", name: "Boss", email: "boss@f.test", isAdmin: true, active: true, synced: false };
-const omar: PersonInfo = { id: "o", name: "", email: "omar@f.test", isAdmin: false, active: true, synced: false };
+const boss: PersonInfo = { id: "b", name: "Boss", email: "boss@f.test", isAdmin: true, isLibraryApprover: false, active: true, synced: false };
+const omar: PersonInfo = { id: "o", name: "", email: "omar@f.test", isAdmin: false, isLibraryApprover: false, active: true, synced: false };
 const tax: Group = { id: "g", name: "Tax", members: ["o"], synced: false };
 function serve(answers: Record<string, unknown>, status = 204) {
   const sent: string[] = [];
@@ -20,7 +20,7 @@ function serve(answers: Record<string, unknown>, status = 204) {
   return sent;
 }
 const show = (what: React.ReactNode) => render(<QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>{what}</QueryClientProvider>);
-const firm = (isAdmin = true) => ({ "/me": { id: "b", email: "boss@f.test", isAdmin, isReviewer: false, firm: "Sample Firm" }, "/people": { people: [boss, omar] }, "/groups": { groups: [tax] }, "/deletions": { trashDays: 30, deletions: [] }, "/usage": { month: "2026-12", tokens: 0, thisMonth: 0, jobs: [], people: [], matters: [] }, "/projects/p/deletion": { held: false, trashDays: 30 }, "/matters-without-owner": { matters: [{ id: "m", name: "Mill dispute", clientName: "Example" }] } });
+const firm = (isAdmin = true) => ({ "/me": { id: "b", email: "boss@f.test", isAdmin, isReviewer: false, isLibraryApprover: false, firm: "Sample Firm" }, "/people": { people: [boss, omar] }, "/groups": { groups: [tax] }, "/deletions": { trashDays: 30, deletions: [] }, "/usage": { month: "2026-12", tokens: 0, thisMonth: 0, jobs: [], people: [], matters: [] }, "/projects/p/deletion": { held: false, trashDays: 30 }, "/matters-without-owner": { matters: [{ id: "m", name: "Mill dispute", clientName: "Example" }] } });
 
 test("only an admin gets the control center", async () => {
   serve(firm(false));

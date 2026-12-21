@@ -113,8 +113,8 @@ func clean(s *string, limit int, required bool) (string, error) {
 func (s *server) GetMe(ctx context.Context, _ GetMeRequestObject) (GetMeResponseObject, error) {
 	var m Me
 	err := s.db.Write(ctx, who(ctx), func(tx pgx.Tx) error {
-		return tx.QueryRow(ctx, `SELECT u.id, u.email, u.is_admin, u.is_reviewer, f.name FROM core.users u JOIN core.firms f ON f.id=u.firm_id WHERE u.id=core.me()`).
-			Scan(&m.Id, &m.Email, &m.IsAdmin, &m.IsReviewer, &m.Firm)
+		return tx.QueryRow(ctx, `SELECT u.id, u.email, u.is_admin, u.is_reviewer, u.is_library_approver, f.name FROM core.users u JOIN core.firms f ON f.id=u.firm_id WHERE u.id=core.me()`).
+			Scan(&m.Id, &m.Email, &m.IsAdmin, &m.IsReviewer, &m.IsLibraryApprover, &m.Firm)
 	})
 	return GetMe200JSONResponse(m), err
 }

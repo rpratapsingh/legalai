@@ -4,7 +4,8 @@ import { Link, useParams } from "@tanstack/react-router";
 import { type ReactNode, useState } from "react";
 import { recent, useClients, useProjects, useThreads, useWaiting, waitsIn } from "./data";
 import { applyTheme, savedTheme, type Theme } from "./theme";
-import { Button, ChevronDown, ChevronRight, Dot, Eyebrow, LayoutGrid, Mark, Menu, Problem, Settings, SquarePen, Waiting } from "./ui";
+import { LibraryWaits } from "./library";
+import { BookOpen, Button, ChevronDown, ChevronRight, Dot, Eyebrow, LayoutGrid, Mark, Menu, Problem, Settings, SquarePen, Waiting } from "./ui";
 
 export const Page = ({ children }: { children: ReactNode }) => <main className="flex-1 overflow-y-auto px-5 py-7 md:px-9"><div className="mx-auto max-w-[960px]">{children}</div></main>;
 
@@ -36,6 +37,7 @@ export function Sidebar({ me }: { me: Me }) {
       <div className="border-t border-line pt-2.5">
         <Link to="/new" search={projectId ? { matter: projectId } : {}} className={row} activeProps={here} activeOptions={{ includeSearch: false }}><SquarePen size={15} aria-hidden className="text-soft" />New thread</Link>
         <Link to="/" className={row} activeProps={here} activeOptions={{ exact: true }}><LayoutGrid size={15} aria-hidden className="text-soft" /><span className="flex-1">Workspaces</span>{total > 0 && <span className="text-xs text-soft">{total}<span className="sr-only"> clients</span></span>}</Link>
+        <Link to="/library" className={row} activeProps={here}><BookOpen size={15} aria-hidden className="text-soft" /><span className="flex-1">Firm library</span>{me.isLibraryApprover && <LibraryWaits />}</Link>
       </div>
       <div className="min-h-0 flex-1 overflow-y-auto pb-3">
         <Eyebrow className="px-3.5 pt-5 pb-1.5">Recent matters</Eyebrow>

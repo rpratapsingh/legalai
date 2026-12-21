@@ -1,0 +1,52 @@
+# Invented wording for local use and tests. No firm wrote or approved it, and it is
+# not legal advice. [[...]] is a gap that a draft fills.
+- id: aaaaaaaa-0000-4000-8000-000000000001
+  versionId: aaaaaaaa-0000-4000-8000-000000000011
+  kind: template
+  title: Notice for unpaid rent (sample)
+  about: A short notice to a tenant who has not paid. Invented, for trying things out.
+  sections:
+    - heading: Parties
+      text: "From: [[name and address of the landlord]]\nTo: [[name and address of the tenant]]"
+    - heading: The lease
+      text: "You hold [[description of the premises]] under a lease dated [[date of the lease]]. The rent is [[monthly rent]] a month."
+    - heading: What is owed
+      text: "Rent for [[months not paid]] has not been paid. The sum owed is [[total sum owed]]."
+    - heading: What we ask
+      text: "Pay the sum owed within [[number of days]] days of receiving this notice. If you do not, our client will take the steps the law allows, at your cost."
+- id: aaaaaaaa-0000-4000-8000-000000000002
+  versionId: aaaaaaaa-0000-4000-8000-000000000012
+  kind: clause
+  title: Notice in writing (sample)
+  about: For any agreement. Invented, for trying things out.
+  text: "A notice under this agreement must be in writing and delivered by hand or by registered post to the address given above. It takes effect on the day it is delivered."
+- id: aaaaaaaa-0000-4000-8000-000000000003
+  versionId: aaaaaaaa-0000-4000-8000-000000000013
+  kind: playbook
+  title: Supply agreement, buyer's side (sample)
+  about: What a buyer wants in a supply agreement. Invented, for trying things out.
+  rules:
+    - topic: Limit of liability
+      position: The supplier's liability is not capped below the price paid in the last twelve months.
+      fallback: A cap at the price paid in the last six months.
+      never: A cap that also covers fraud, or harm to people.
+      clause: "The supplier's total liability under this agreement is limited to the price paid by the buyer in the twelve months before the claim. This limit does not apply to fraud or to harm to people."
+      required: true
+    - topic: Ending the agreement
+      position: The buyer may end the agreement with thirty days' notice.
+      fallback: Sixty days' notice.
+      never: No right to end it before the term is over.
+      clause: "The buyer may end this agreement at any time by giving the supplier thirty days' notice in writing."
+      required: true
+    - topic: Late delivery
+      position: The supplier pays one per cent of the price for each week of delay.
+      fallback: Half a per cent for each week, up to five per cent.
+      never: ""
+      clause: "For each full week of delay the supplier pays the buyer one per cent of the price of the delayed goods."
+      required: false
+    - topic: Disputes
+      position: Arbitration before one person, seated in India.
+      fallback: The courts of the buyer's city.
+      never: Arbitration seated outside India.
+      clause: ""
+      required: false

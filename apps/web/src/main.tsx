@@ -9,6 +9,7 @@ import { Review } from "./review";
 import { Page, Shell } from "./shell";
 import "./styles.css";
 import { ControlCenter } from "./control";
+import { Library, LibraryItemPage } from "./library";
 import { SignInPage } from "./signin";
 import { applyTheme, savedTheme } from "./theme";
 import { Problem, Waiting } from "./ui";
@@ -35,6 +36,8 @@ function App() {
 const root = createRootRoute({ component: App, notFoundComponent: () => <Page><Problem error={new ApiError(404)} /></Page> });
 const home = createRoute({ getParentRoute: () => root, path: "/", component: Workspaces });
 const start = createRoute({ getParentRoute: () => root, path: "/new", component: NewThread, validateSearch: (s: Record<string, unknown>): { matter?: string } => (typeof s.matter === "string" ? { matter: s.matter } : {}) });
+const library = createRoute({ getParentRoute: () => root, path: "/library", component: Library });
+const libraryItem = createRoute({ getParentRoute: () => root, path: "/library/$itemId", component: LibraryItemPage });
 const control = createRoute({ getParentRoute: () => root, path: "/control", component: ControlCenter });
 const client = createRoute({ getParentRoute: () => root, path: "/clients/$clientId", component: ClientPage });
 const matter = createRoute({ getParentRoute: () => root, path: "/projects/$projectId", component: MatterLayout });
@@ -50,7 +53,7 @@ const memory = createRoute({ getParentRoute: () => matter, path: "/memory", comp
 const work = createRoute({ getParentRoute: () => matter, path: "/work", component: WorkTab });
 const thread = createRoute({ getParentRoute: () => matter, path: "/threads/$threadId", component: ThreadPage });
 const file = createRoute({ getParentRoute: () => root, path: "/projects/$projectId/file", component: FilePage, validateSearch: placeFrom });
-const router = createRouter({ routeTree: root.addChildren([home, start, control, client, file, matter.addChildren([threads, work, tables, table, documents, dates, findings, memory, people, activity, thread])]) });
+const router = createRouter({ routeTree: root.addChildren([home, start, library, libraryItem, control, client, file, matter.addChildren([threads, work, tables, table, documents, dates, findings, memory, people, activity, thread])]) });
 declare module "@tanstack/react-router" { interface Register { router: typeof router } }
 
 applyTheme(savedTheme());

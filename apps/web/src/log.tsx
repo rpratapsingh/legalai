@@ -5,7 +5,7 @@ import { called, usePeople } from "./access";
 import { ExportButtons } from "./export";
 import { Button, Label, Problem, Waiting } from "./ui";
 
-const kinds: Record<LogKind, string> = { signin: "Signing in", use: "Work on matters", files: "Files and folders", access: "People and access", deletions: "Deletion and legal holds", exports: "Saved files" };
+const kinds: Record<LogKind, string> = { signin: "Signing in", use: "Work on matters", files: "Files and folders", access: "People and access", deletions: "Deletion and legal holds", library: "Firm library", exports: "Saved files" };
 const box = "mt-1 block w-full rounded border border-line bg-page px-2 py-1.5 text-[13px] text-ink";
 const day = new Intl.DateTimeFormat("en-IN", { dateStyle: "full", timeZone: "Asia/Kolkata" }), time = new Intl.DateTimeFormat("en-IN", { hour: "2-digit", minute: "2-digit", hour12: false, timeZone: "Asia/Kolkata" });
 
@@ -31,7 +31,7 @@ export function ActivityLog({ project }: { project?: Project }) {
       {entries.length > 0 && <ExportButtons service="core" only="excel" path={`${project ? `/v1/projects/${project.id}` : "/v1"}/log/export`} query={query} name={project ? `${project.name}, activity` : "Activity log"} />}</div>
     <div className="mb-5 grid grid-cols-2 gap-3 md:grid-cols-5">
       <label className="block text-[13px] text-soft">Person<select value={f.person ?? ""} onChange={(e) => set({ person: e.target.value })} className={box}><option value="">Everyone</option>{all.data?.map((p) => <option key={p.id} value={p.id}>{called(p)}</option>)}</select></label>
-      <label className="block text-[13px] text-soft">What<select value={f.kind ?? ""} onChange={(e) => set({ kind: e.target.value as LogKind })} className={box}><option value="">Everything</option>{(Object.keys(kinds) as LogKind[]).filter((k) => !project || k !== "signin").map((k) => <option key={k} value={k}>{kinds[k]}</option>)}</select></label>
+      <label className="block text-[13px] text-soft">What<select value={f.kind ?? ""} onChange={(e) => set({ kind: e.target.value as LogKind })} className={box}><option value="">Everything</option>{(Object.keys(kinds) as LogKind[]).filter((k) => !project || k !== "signin" && k !== "library").map((k) => <option key={k} value={k}>{kinds[k]}</option>)}</select></label>
       <label className="block text-[13px] text-soft">From<input type="date" value={f.from ?? ""} max={f.to} onChange={(e) => set({ from: e.target.value })} className={box} /></label>
       <label className="block text-[13px] text-soft">To<input type="date" value={f.to ?? ""} min={f.from} onChange={(e) => set({ to: e.target.value })} className={box} /></label>
       {!project && <MatterFilter chosen={matter} onChoose={(m) => { setMatter(m); set({ matter: m?.projectId }); }} />}
