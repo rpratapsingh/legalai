@@ -1,11 +1,14 @@
 package wordfile
 
 import (
+	"slices"
 	"strings"
 	"testing"
+	"time"
 	"unicode/utf8"
 
 	ipb "legalai.local/legalai/contracts/gen/go/ingestv1"
+	"legalai.local/legalai/libs/go/docx"
 )
 
 func file(lines ...string) (out []*ipb.WordParagraph) {
@@ -85,5 +88,38 @@ func TestSections(t *testing.T) {
 	}
 	if Sections(nil) != nil {
 		t.Error("nothing gives nothing")
+	}
+}
+
+// What we find must be what the engine accepts, so this runs both on a real file.
+func TestTheEngineAcceptsWhatWeFind(t *testing.T) {
+	raw, err := docx.Make(docx.Draft{Title: "Supply agreement", Body: []docx.Block{{Text: "1. Liability  is capped at Rs. 5,000."}, {Kind: docx.Numbered, Text: "Notice is ten days."}, {Text: "Signed by both sides."}}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	read := func(b []byte) (all []*ipb.WordParagraph, lines []string) {
+		t.Helper()
+		ps, err := docx.Read(b)
+		if err != nil {
+			t.Fatal(err)
+		}
+		for _, p := range ps {
+			all = append(all, &ipb.WordParagraph{Number: int32(p.Number), Text: p.Text, ListLevel: int32(p.ListLevel), Label: p.Label, Changed: p.Changed, Place: ipb.WordPlace(p.Place + 1)})
+			lines = append(lines, p.Text)
+		}
+		return all, lines
+	}
+	all, _ := read(raw)
+	p, exact, why := Find(all, "Liability is capped at Rs. 5,000.")
+	last := Last(all)
+	if p == nil || last.GetText() != "Notice is ten days." {
+		t.Fatalf("found %v (%v), last %v", p, why, last)
+	}
+	out, refused, err := docx.Revise(raw, []docx.Edit{{Paragraph: int(p.Number), Old: exact, New: "Liability is not capped."}, {Paragraph: int(last.Number), New: "One arbitrator.\nThe goods are insured."}}, docx.Author{Name: "Asha Example", Time: time.Now()})
+	if err != nil || len(refused) != 0 {
+		t.Fatalf("refused %v, %v", refused, err)
+	}
+	if _, got := read(out); !slices.Equal(got, []string{"Supply agreement", "1. Liability is not capped.", "Notice is ten days.", "One arbitrator.", "The goods are insured.", "Signed by both sides."}) {
+		t.Errorf("%q", got)
 	}
 }
