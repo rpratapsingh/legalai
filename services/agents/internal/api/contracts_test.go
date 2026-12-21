@@ -39,6 +39,17 @@ func (c *copier) RecordExport(ctx context.Context, in *corepb.RecordExportReques
 func (c *copier) StartWork(ctx context.Context, in *corepb.StartWorkRequest, o ...grpc.CallOption) (*corepb.StartWorkResponse, error) {
 	return c.core.StartWork(ctx, in, o...)
 }
+func (c *copier) FindChanges(_ context.Context, in *corepb.FindChangesRequest, _ ...grpc.CallOption) (*corepb.FindChangesResponse, error) {
+	out := &corepb.FindChangesResponse{Outcome: "found"}
+	for _, x := range in.Changes {
+		at := &corepb.ChangePlace{Paragraph: "A clause with " + x.Old, Old: x.Old}
+		if x.Old == "" {
+			at.Reason = "not_possible"
+		}
+		out.Places = append(out.Places, at)
+	}
+	return out, nil
+}
 func (c *copier) CopyWithChanges(_ context.Context, in *corepb.CopyWithChangesRequest, _ ...grpc.CallOption) (*corepb.CopyWithChangesResponse, error) {
 	c.asked = in
 	if c.refuse {
@@ -186,6 +197,18 @@ func TestWhoCanReviewAContract(t *testing.T) {
 	copies := &copier{core: shelf{files: files, log: written}}
 	srv.Config.Handler = New(Needs{DB: db, Core: copies, Threads: threads{}, Law: law{}, Library: shelfOf, Jobs: jobs, Contract: recipe, Key: pub})
 	fresh := fmt.Sprintf(`{"id":%q}`, uuid.New())
+	for _, who := range []uuid.UUID{stranger, abroad} {
+		call(who, 404, "GET", one+"/word", "")
+		call(who, 404, "POST", one+"/word", "")
+	}
+	if got := call(viewer, 200, "GET", one+"/word", ""); strings.Count(got, `"ruleId"`) != 1 || !strings.Contains(got, `"new":"Rs. 12,000"`) || !strings.Contains(got, `"paragraph":"A clause with Rs. 5,000"`) || !strings.Contains(got, `"canEdit":false`) {
+		t.Errorf("for Word: %s", got) // the rejected edit stays out
+	}
+	call(viewer, 204, "POST", one+"/word", "")
+	if fmt.Sprint(written.lines) != "[contract addin]" {
+		t.Errorf("the log: %v", written.lines)
+	}
+	written.lines = nil
 	for _, who := range []uuid.UUID{viewer, stranger, abroad} {
 		call(who, 404, "POST", one+"/copy", fresh)
 	}

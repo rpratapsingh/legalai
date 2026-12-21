@@ -82,6 +82,8 @@ service ProjectService {
   // Adds a copy of a Word file to the matter, with changes that a lawyer accepted as
   // Word's own tracked changes. The caller has checked that they were accepted.
   rpc CopyWithChanges(CopyWithChangesRequest) returns (CopyWithChangesResponse);
+  // Says where each change belongs, for the add-in, which makes it in an open document.
+  rpc FindChanges(FindChangesRequest) returns (FindChangesResponse);
 }
 // The firm's own wording. Only what was approved and is in use, so a suggestion
 // or a retired item can never reach a draft or the AI.
@@ -100,7 +102,7 @@ message RecordExportRequest {
   string project_id = 1;
   string what = 2;    // table, chronology, findings or draft
   string item_id = 3; // the table or draft; empty for the others
-  string format = 4;  // excel or word
+  string format = 4;  // excel or word; addin when edits go into an open document
 }
 message RecordExportResponse {}
 message CopyWithChangesRequest {
@@ -108,6 +110,20 @@ message CopyWithChangesRequest {
   string document_id = 2;
   string new_document_id = 3; // the same ID gives the same copy
   repeated WordChange changes = 4;
+}
+message FindChangesRequest {
+  string project_id = 1;
+  string document_id = 2;
+  repeated WordChange changes = 3;
+}
+message FindChangesResponse {
+  string outcome = 1; // found, not_word, unreadable or too_big
+  repeated ChangePlace places = 2; // one for each change, in the same order
+}
+message ChangePlace {
+  string paragraph = 1; // all of its text; a new clause follows it
+  string old = 2; // the old words exactly as they stand there
+  string reason = 3; // why it has no place, as in RefusedChange; empty when it has one
 }
 message WordChange {
   string old = 1; // must stand in the file once; empty for a new clause

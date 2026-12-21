@@ -1,0 +1,28 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- What a firm's IT adds to Microsoft 365. `make word-manifest HOST=...` fills in the address. -->
+<OfficeApp xmlns="http://schemas.microsoft.com/office/appforoffice/1.1" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xmlns:bt="http://schemas.microsoft.com/office/officeappbasictypes/1.0" xmlns:ov="http://schemas.microsoft.com/office/taskpaneappversionoverrides" xsi:type="TaskPaneApp">
+  <Id>6f0c7a52-3d0e-4d0b-9a55-6b1f6a3f2c11</Id>
+  <Version>1.0.0.0</Version>
+  <ProviderName>legalAI</ProviderName>
+  <DefaultLocale>en-IN</DefaultLocale>
+  <DisplayName DefaultValue="legalAI" />
+  <Description DefaultValue="Puts the edits you accepted in a contract review into the open document, as tracked changes." />
+  <IconUrl DefaultValue="https://ADDIN-HOST/word-addin/icon-32.png" />
+  <HighResolutionIconUrl DefaultValue="https://ADDIN-HOST/word-addin/icon-64.png" />
+  <SupportUrl DefaultValue="https://ADDIN-HOST/" />
+  <Hosts><Host Name="Document" /></Hosts>
+  <Requirements><Sets DefaultMinVersion="1.4"><Set Name="WordApi" MinVersion="1.4" /></Sets></Requirements>
+  <DefaultSettings><SourceLocation DefaultValue="https://ADDIN-HOST/word-addin/index.html" /></DefaultSettings>
+  <Permissions>ReadWriteDocument</Permissions>
+  <VersionOverrides xmlns="http://schemas.microsoft.com/office/taskpaneappversionoverrides" xsi:type="VersionOverridesV1_0">
+    <Hosts><Host xsi:type="Document"><DesktopFormFactor><ExtensionPoint xsi:type="PrimaryCommandSurface"><OfficeTab id="TabReview"><Group id="LegalAI.Group"><Label resid="Name" /><Icon><bt:Image size="16" resid="Icon16" /><bt:Image size="32" resid="Icon32" /><bt:Image size="80" resid="Icon80" /></Icon>
+      <Control xsi:type="Button" id="LegalAI.Open"><Label resid="Name" /><Supertip><Title resid="Name" /><Description resid="Tip" /></Supertip><Icon><bt:Image size="16" resid="Icon16" /><bt:Image size="32" resid="Icon32" /><bt:Image size="80" resid="Icon80" /></Icon><Action xsi:type="ShowTaskpane"><TaskpaneId>LegalAI.Panel</TaskpaneId><SourceLocation resid="Panel" /></Action></Control>
+    </Group></OfficeTab></ExtensionPoint></DesktopFormFactor></Host></Hosts>
+    <Resources>
+      <bt:Images><bt:Image id="Icon16" DefaultValue="https://ADDIN-HOST/word-addin/icon-16.png" /><bt:Image id="Icon32" DefaultValue="https://ADDIN-HOST/word-addin/icon-32.png" /><bt:Image id="Icon80" DefaultValue="https://ADDIN-HOST/word-addin/icon-80.png" /></bt:Images>
+      <bt:Urls><bt:Url id="Panel" DefaultValue="https://ADDIN-HOST/word-addin/index.html" /></bt:Urls>
+      <bt:ShortStrings><bt:String id="Name" DefaultValue="legalAI" /></bt:ShortStrings>
+      <bt:LongStrings><bt:String id="Tip" DefaultValue="Put accepted edits into this document as tracked changes" /></bt:LongStrings>
+    </Resources>
+  </VersionOverrides>
+</OfficeApp>

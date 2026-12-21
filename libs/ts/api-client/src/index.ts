@@ -77,6 +77,8 @@ export type DraftSource = Agents["schemas"]["DraftSource"];
 export type DraftSummary = Agents["schemas"]["DraftSummary"];
 export type SectionVersions = Agents["schemas"]["SectionVersions"];
 export type ContractCopy = Agents["schemas"]["ContractCopy"];
+export type ContractForWord = Agents["schemas"]["ContractForWord"];
+export type EditForWord = Agents["schemas"]["EditForWord"];
 export type ContractReview = Agents["schemas"]["ContractReview"];
 export type ContractReviewSummary = Agents["schemas"]["ContractReviewSummary"];
 export type ContractRule = Agents["schemas"]["ContractRule"];
@@ -111,13 +113,23 @@ export class ApiError extends Error {
 }
 
 const origin = globalThis.location?.origin ?? "";
-export const core = createClient<CorePaths>({ baseUrl: `${origin}/api/core`, fetch: (r) => globalThis.fetch(r) });
-export const research = createClient<ResearchPaths>({ baseUrl: `${origin}/api/research`, fetch: (r) => globalThis.fetch(r) });
+let key: string | undefined;
+/** The Word add-in sends a key of its own, because Word may hold cookies back. */
+export const sendKey = (k: string | undefined) => { key = k; };
+function send(r: Request): Promise<Response> {
+  if (!key) return globalThis.fetch(r);
+  const mine = new Request(r, { credentials: "omit" });
+  mine.headers.set("Authorization", `Bearer ${key}`);
+  return globalThis.fetch(mine);
+}
 
-export const agents = createClient<AgentsPaths>({ baseUrl: `${origin}/api/agents`, fetch: (r) => globalThis.fetch(r) });
+export const core = createClient<CorePaths>({ baseUrl: `${origin}/api/core`, fetch: send });
+export const research = createClient<ResearchPaths>({ baseUrl: `${origin}/api/research`, fetch: send });
+
+export const agents = createClient<AgentsPaths>({ baseUrl: `${origin}/api/agents`, fetch: send });
 
 /** The law review, which only our own lawyers can open. */
-export const corpus = createClient<CorpusPaths>({ baseUrl: `${origin}/api/corpus`, fetch: (r) => globalThis.fetch(r) });
+export const corpus = createClient<CorpusPaths>({ baseUrl: `${origin}/api/corpus`, fetch: send });
 
 /** Returns the data, or throws an ApiError carrying only the status. */
 export async function read<T>(call: Promise<{ data?: T; response: Response }>): Promise<T> {

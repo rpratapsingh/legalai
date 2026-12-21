@@ -46,6 +46,13 @@ static_resources:
                           direct_response: { status: 404 }
                         - match: { prefix: /internal }
                           direct_response: { status: 404 }
+                        # The panel inside Word: static files, too.
+                        - match: { prefix: /word-addin/ }
+                          route: { cluster: word_addin, timeout: 30s }
+                          typed_per_filter_config:
+                            envoy.filters.http.ext_authz:
+                              "@type": type.googleapis.com/envoy.extensions.filters.http.ext_authz.v3.ExtAuthzPerRoute
+                              disabled: true
                         # Everything else is the web app: static files with no data in them.
                         - match: { prefix: / }
                           route: { cluster: web, timeout: 30s }
@@ -96,3 +103,7 @@ static_resources:
       type: STRICT_DNS
       connect_timeout: 2s
       load_assignment: { cluster_name: web, endpoints: [{ lb_endpoints: [{ endpoint: { address: { socket_address: { address: host.docker.internal, port_value: 5173 } } } }] }] }
+    - name: word_addin
+      type: STRICT_DNS
+      connect_timeout: 2s
+      load_assignment: { cluster_name: word_addin, endpoints: [{ lb_endpoints: [{ endpoint: { address: { socket_address: { address: host.docker.internal, port_value: 5174 } } } }] }] }

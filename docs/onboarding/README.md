@@ -29,6 +29,7 @@ The local models are tiny. They show that the parts work together, not how good 
 | How a file is shown | `apps/web/src/viewer.tsx` (the page), `pdf.ts` (pdf.js), `marks.ts` (finding the cited words) |
 | What the agent can do | `recipes/agents` (rules and limits), `services/agents/internal/tasks` (tools and loop), `apps/web/src/task.tsx` (how it is shown) |
 | A long task | `recipes/` (what it does), `services/agents/internal/runs` (how it runs) |
+| The panel inside Word | `apps/word-addin` (`place.ts` decides where edits belong, `word.ts` makes them; `make dev` shows it beside a stand-in for Word at /word-addin/index.html), `services/core/internal/signin/addin.go` (its key) |
 | How the screens look | `libs/ts/ui` (colours, type, shared parts), then `apps/web/src/shell.tsx` (sidebar) and `matter.tsx` (tabs) |
 | Which model does a job | `config/models.*.yaml` |
 | What later judgments did to a case | `services/corpus/internal/citator` (the rules), `services/corpus/internal/review` and `apps/web/src/review.tsx` (the queue for our own lawyers; sign in as `reviewer@example.test`) |

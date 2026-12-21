@@ -1434,7 +1434,7 @@ type RecordExportRequest struct {
 	ProjectId     string                 `protobuf:"bytes,1,opt,name=project_id,json=projectId,proto3" json:"project_id,omitempty"`
 	What          string                 `protobuf:"bytes,2,opt,name=what,proto3" json:"what,omitempty"`                   // table, chronology, findings or draft
 	ItemId        string                 `protobuf:"bytes,3,opt,name=item_id,json=itemId,proto3" json:"item_id,omitempty"` // the table or draft; empty for the others
-	Format        string                 `protobuf:"bytes,4,opt,name=format,proto3" json:"format,omitempty"`               // excel or word
+	Format        string                 `protobuf:"bytes,4,opt,name=format,proto3" json:"format,omitempty"`               // excel or word; addin when edits go into an open document
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -1601,6 +1601,178 @@ func (x *CopyWithChangesRequest) GetChanges() []*WordChange {
 	return nil
 }
 
+type FindChangesRequest struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	ProjectId     string                 `protobuf:"bytes,1,opt,name=project_id,json=projectId,proto3" json:"project_id,omitempty"`
+	DocumentId    string                 `protobuf:"bytes,2,opt,name=document_id,json=documentId,proto3" json:"document_id,omitempty"`
+	Changes       []*WordChange          `protobuf:"bytes,3,rep,name=changes,proto3" json:"changes,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *FindChangesRequest) Reset() {
+	*x = FindChangesRequest{}
+	mi := &file_legalai_core_v1_core_proto_msgTypes[29]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *FindChangesRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*FindChangesRequest) ProtoMessage() {}
+
+func (x *FindChangesRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_legalai_core_v1_core_proto_msgTypes[29]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use FindChangesRequest.ProtoReflect.Descriptor instead.
+func (*FindChangesRequest) Descriptor() ([]byte, []int) {
+	return file_legalai_core_v1_core_proto_rawDescGZIP(), []int{29}
+}
+
+func (x *FindChangesRequest) GetProjectId() string {
+	if x != nil {
+		return x.ProjectId
+	}
+	return ""
+}
+
+func (x *FindChangesRequest) GetDocumentId() string {
+	if x != nil {
+		return x.DocumentId
+	}
+	return ""
+}
+
+func (x *FindChangesRequest) GetChanges() []*WordChange {
+	if x != nil {
+		return x.Changes
+	}
+	return nil
+}
+
+type FindChangesResponse struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Outcome       string                 `protobuf:"bytes,1,opt,name=outcome,proto3" json:"outcome,omitempty"` // found, not_word, unreadable or too_big
+	Places        []*ChangePlace         `protobuf:"bytes,2,rep,name=places,proto3" json:"places,omitempty"`   // one for each change, in the same order
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *FindChangesResponse) Reset() {
+	*x = FindChangesResponse{}
+	mi := &file_legalai_core_v1_core_proto_msgTypes[30]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *FindChangesResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*FindChangesResponse) ProtoMessage() {}
+
+func (x *FindChangesResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_legalai_core_v1_core_proto_msgTypes[30]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use FindChangesResponse.ProtoReflect.Descriptor instead.
+func (*FindChangesResponse) Descriptor() ([]byte, []int) {
+	return file_legalai_core_v1_core_proto_rawDescGZIP(), []int{30}
+}
+
+func (x *FindChangesResponse) GetOutcome() string {
+	if x != nil {
+		return x.Outcome
+	}
+	return ""
+}
+
+func (x *FindChangesResponse) GetPlaces() []*ChangePlace {
+	if x != nil {
+		return x.Places
+	}
+	return nil
+}
+
+type ChangePlace struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Paragraph     string                 `protobuf:"bytes,1,opt,name=paragraph,proto3" json:"paragraph,omitempty"` // all of its text; a new clause follows it
+	Old           string                 `protobuf:"bytes,2,opt,name=old,proto3" json:"old,omitempty"`             // the old words exactly as they stand there
+	Reason        string                 `protobuf:"bytes,3,opt,name=reason,proto3" json:"reason,omitempty"`       // why it has no place, as in RefusedChange; empty when it has one
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *ChangePlace) Reset() {
+	*x = ChangePlace{}
+	mi := &file_legalai_core_v1_core_proto_msgTypes[31]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ChangePlace) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ChangePlace) ProtoMessage() {}
+
+func (x *ChangePlace) ProtoReflect() protoreflect.Message {
+	mi := &file_legalai_core_v1_core_proto_msgTypes[31]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ChangePlace.ProtoReflect.Descriptor instead.
+func (*ChangePlace) Descriptor() ([]byte, []int) {
+	return file_legalai_core_v1_core_proto_rawDescGZIP(), []int{31}
+}
+
+func (x *ChangePlace) GetParagraph() string {
+	if x != nil {
+		return x.Paragraph
+	}
+	return ""
+}
+
+func (x *ChangePlace) GetOld() string {
+	if x != nil {
+		return x.Old
+	}
+	return ""
+}
+
+func (x *ChangePlace) GetReason() string {
+	if x != nil {
+		return x.Reason
+	}
+	return ""
+}
+
 type WordChange struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
 	Old           string                 `protobuf:"bytes,1,opt,name=old,proto3" json:"old,omitempty"` // must stand in the file once; empty for a new clause
@@ -1612,7 +1784,7 @@ type WordChange struct {
 
 func (x *WordChange) Reset() {
 	*x = WordChange{}
-	mi := &file_legalai_core_v1_core_proto_msgTypes[29]
+	mi := &file_legalai_core_v1_core_proto_msgTypes[32]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1624,7 +1796,7 @@ func (x *WordChange) String() string {
 func (*WordChange) ProtoMessage() {}
 
 func (x *WordChange) ProtoReflect() protoreflect.Message {
-	mi := &file_legalai_core_v1_core_proto_msgTypes[29]
+	mi := &file_legalai_core_v1_core_proto_msgTypes[32]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1637,7 +1809,7 @@ func (x *WordChange) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use WordChange.ProtoReflect.Descriptor instead.
 func (*WordChange) Descriptor() ([]byte, []int) {
-	return file_legalai_core_v1_core_proto_rawDescGZIP(), []int{29}
+	return file_legalai_core_v1_core_proto_rawDescGZIP(), []int{32}
 }
 
 func (x *WordChange) GetOld() string {
@@ -1673,7 +1845,7 @@ type CopyWithChangesResponse struct {
 
 func (x *CopyWithChangesResponse) Reset() {
 	*x = CopyWithChangesResponse{}
-	mi := &file_legalai_core_v1_core_proto_msgTypes[30]
+	mi := &file_legalai_core_v1_core_proto_msgTypes[33]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1685,7 +1857,7 @@ func (x *CopyWithChangesResponse) String() string {
 func (*CopyWithChangesResponse) ProtoMessage() {}
 
 func (x *CopyWithChangesResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_legalai_core_v1_core_proto_msgTypes[30]
+	mi := &file_legalai_core_v1_core_proto_msgTypes[33]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1698,7 +1870,7 @@ func (x *CopyWithChangesResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use CopyWithChangesResponse.ProtoReflect.Descriptor instead.
 func (*CopyWithChangesResponse) Descriptor() ([]byte, []int) {
-	return file_legalai_core_v1_core_proto_rawDescGZIP(), []int{30}
+	return file_legalai_core_v1_core_proto_rawDescGZIP(), []int{33}
 }
 
 func (x *CopyWithChangesResponse) GetOutcome() string {
@@ -1739,7 +1911,7 @@ type RefusedChange struct {
 
 func (x *RefusedChange) Reset() {
 	*x = RefusedChange{}
-	mi := &file_legalai_core_v1_core_proto_msgTypes[31]
+	mi := &file_legalai_core_v1_core_proto_msgTypes[34]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1751,7 +1923,7 @@ func (x *RefusedChange) String() string {
 func (*RefusedChange) ProtoMessage() {}
 
 func (x *RefusedChange) ProtoReflect() protoreflect.Message {
-	mi := &file_legalai_core_v1_core_proto_msgTypes[31]
+	mi := &file_legalai_core_v1_core_proto_msgTypes[34]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1764,7 +1936,7 @@ func (x *RefusedChange) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use RefusedChange.ProtoReflect.Descriptor instead.
 func (*RefusedChange) Descriptor() ([]byte, []int) {
-	return file_legalai_core_v1_core_proto_rawDescGZIP(), []int{31}
+	return file_legalai_core_v1_core_proto_rawDescGZIP(), []int{34}
 }
 
 func (x *RefusedChange) GetChange() int32 {
@@ -1793,7 +1965,7 @@ type StartWorkRequest struct {
 
 func (x *StartWorkRequest) Reset() {
 	*x = StartWorkRequest{}
-	mi := &file_legalai_core_v1_core_proto_msgTypes[32]
+	mi := &file_legalai_core_v1_core_proto_msgTypes[35]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1805,7 +1977,7 @@ func (x *StartWorkRequest) String() string {
 func (*StartWorkRequest) ProtoMessage() {}
 
 func (x *StartWorkRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_legalai_core_v1_core_proto_msgTypes[32]
+	mi := &file_legalai_core_v1_core_proto_msgTypes[35]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1818,7 +1990,7 @@ func (x *StartWorkRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use StartWorkRequest.ProtoReflect.Descriptor instead.
 func (*StartWorkRequest) Descriptor() ([]byte, []int) {
-	return file_legalai_core_v1_core_proto_rawDescGZIP(), []int{32}
+	return file_legalai_core_v1_core_proto_rawDescGZIP(), []int{35}
 }
 
 func (x *StartWorkRequest) GetWorkId() string {
@@ -1850,7 +2022,7 @@ type StartWorkResponse struct {
 
 func (x *StartWorkResponse) Reset() {
 	*x = StartWorkResponse{}
-	mi := &file_legalai_core_v1_core_proto_msgTypes[33]
+	mi := &file_legalai_core_v1_core_proto_msgTypes[36]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1862,7 +2034,7 @@ func (x *StartWorkResponse) String() string {
 func (*StartWorkResponse) ProtoMessage() {}
 
 func (x *StartWorkResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_legalai_core_v1_core_proto_msgTypes[33]
+	mi := &file_legalai_core_v1_core_proto_msgTypes[36]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1875,7 +2047,7 @@ func (x *StartWorkResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use StartWorkResponse.ProtoReflect.Descriptor instead.
 func (*StartWorkResponse) Descriptor() ([]byte, []int) {
-	return file_legalai_core_v1_core_proto_rawDescGZIP(), []int{33}
+	return file_legalai_core_v1_core_proto_rawDescGZIP(), []int{36}
 }
 
 type ListReadyDocumentsRequest struct {
@@ -1887,7 +2059,7 @@ type ListReadyDocumentsRequest struct {
 
 func (x *ListReadyDocumentsRequest) Reset() {
 	*x = ListReadyDocumentsRequest{}
-	mi := &file_legalai_core_v1_core_proto_msgTypes[34]
+	mi := &file_legalai_core_v1_core_proto_msgTypes[37]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1899,7 +2071,7 @@ func (x *ListReadyDocumentsRequest) String() string {
 func (*ListReadyDocumentsRequest) ProtoMessage() {}
 
 func (x *ListReadyDocumentsRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_legalai_core_v1_core_proto_msgTypes[34]
+	mi := &file_legalai_core_v1_core_proto_msgTypes[37]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1912,7 +2084,7 @@ func (x *ListReadyDocumentsRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListReadyDocumentsRequest.ProtoReflect.Descriptor instead.
 func (*ListReadyDocumentsRequest) Descriptor() ([]byte, []int) {
-	return file_legalai_core_v1_core_proto_rawDescGZIP(), []int{34}
+	return file_legalai_core_v1_core_proto_rawDescGZIP(), []int{37}
 }
 
 func (x *ListReadyDocumentsRequest) GetProjectId() string {
@@ -1931,7 +2103,7 @@ type ListReadyDocumentsResponse struct {
 
 func (x *ListReadyDocumentsResponse) Reset() {
 	*x = ListReadyDocumentsResponse{}
-	mi := &file_legalai_core_v1_core_proto_msgTypes[35]
+	mi := &file_legalai_core_v1_core_proto_msgTypes[38]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1943,7 +2115,7 @@ func (x *ListReadyDocumentsResponse) String() string {
 func (*ListReadyDocumentsResponse) ProtoMessage() {}
 
 func (x *ListReadyDocumentsResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_legalai_core_v1_core_proto_msgTypes[35]
+	mi := &file_legalai_core_v1_core_proto_msgTypes[38]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1956,7 +2128,7 @@ func (x *ListReadyDocumentsResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListReadyDocumentsResponse.ProtoReflect.Descriptor instead.
 func (*ListReadyDocumentsResponse) Descriptor() ([]byte, []int) {
-	return file_legalai_core_v1_core_proto_rawDescGZIP(), []int{35}
+	return file_legalai_core_v1_core_proto_rawDescGZIP(), []int{38}
 }
 
 func (x *ListReadyDocumentsResponse) GetDocuments() []*ReadyDocument {
@@ -1978,7 +2150,7 @@ type ReadyDocument struct {
 
 func (x *ReadyDocument) Reset() {
 	*x = ReadyDocument{}
-	mi := &file_legalai_core_v1_core_proto_msgTypes[36]
+	mi := &file_legalai_core_v1_core_proto_msgTypes[39]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1990,7 +2162,7 @@ func (x *ReadyDocument) String() string {
 func (*ReadyDocument) ProtoMessage() {}
 
 func (x *ReadyDocument) ProtoReflect() protoreflect.Message {
-	mi := &file_legalai_core_v1_core_proto_msgTypes[36]
+	mi := &file_legalai_core_v1_core_proto_msgTypes[39]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2003,7 +2175,7 @@ func (x *ReadyDocument) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ReadyDocument.ProtoReflect.Descriptor instead.
 func (*ReadyDocument) Descriptor() ([]byte, []int) {
-	return file_legalai_core_v1_core_proto_rawDescGZIP(), []int{36}
+	return file_legalai_core_v1_core_proto_rawDescGZIP(), []int{39}
 }
 
 func (x *ReadyDocument) GetId() string {
@@ -2149,7 +2321,20 @@ const file_legalai_core_v1_core_proto_rawDesc = "" +
 	"\vdocument_id\x18\x02 \x01(\tR\n" +
 	"documentId\x12&\n" +
 	"\x0fnew_document_id\x18\x03 \x01(\tR\rnewDocumentId\x125\n" +
-	"\achanges\x18\x04 \x03(\v2\x1b.legalai.core.v1.WordChangeR\achanges\"J\n" +
+	"\achanges\x18\x04 \x03(\v2\x1b.legalai.core.v1.WordChangeR\achanges\"\x8b\x01\n" +
+	"\x12FindChangesRequest\x12\x1d\n" +
+	"\n" +
+	"project_id\x18\x01 \x01(\tR\tprojectId\x12\x1f\n" +
+	"\vdocument_id\x18\x02 \x01(\tR\n" +
+	"documentId\x125\n" +
+	"\achanges\x18\x03 \x03(\v2\x1b.legalai.core.v1.WordChangeR\achanges\"e\n" +
+	"\x13FindChangesResponse\x12\x18\n" +
+	"\aoutcome\x18\x01 \x01(\tR\aoutcome\x124\n" +
+	"\x06places\x18\x02 \x03(\v2\x1c.legalai.core.v1.ChangePlaceR\x06places\"U\n" +
+	"\vChangePlace\x12\x1c\n" +
+	"\tparagraph\x18\x01 \x01(\tR\tparagraph\x12\x10\n" +
+	"\x03old\x18\x02 \x01(\tR\x03old\x12\x16\n" +
+	"\x06reason\x18\x03 \x01(\tR\x06reason\"J\n" +
 	"\n" +
 	"WordChange\x12\x10\n" +
 	"\x03old\x18\x01 \x01(\tR\x03old\x12\x10\n" +
@@ -2193,12 +2378,13 @@ const file_legalai_core_v1_core_proto_rawDesc = "" +
 	"\fStartErasing\x12$.legalai.core.v1.StartErasingRequest\x1a%.legalai.core.v1.StartErasingResponse\x12U\n" +
 	"\n" +
 	"SaveCounts\x12\".legalai.core.v1.SaveCountsRequest\x1a#.legalai.core.v1.SaveCountsResponse\x12^\n" +
-	"\rFinishErasing\x12%.legalai.core.v1.FinishErasingRequest\x1a&.legalai.core.v1.FinishErasingResponse2\x96\x03\n" +
+	"\rFinishErasing\x12%.legalai.core.v1.FinishErasingRequest\x1a&.legalai.core.v1.FinishErasingResponse2\xf0\x03\n" +
 	"\x0eProjectService\x12R\n" +
 	"\tStartWork\x12!.legalai.core.v1.StartWorkRequest\x1a\".legalai.core.v1.StartWorkResponse\x12m\n" +
 	"\x12ListReadyDocuments\x12*.legalai.core.v1.ListReadyDocumentsRequest\x1a+.legalai.core.v1.ListReadyDocumentsResponse\x12[\n" +
 	"\fRecordExport\x12$.legalai.core.v1.RecordExportRequest\x1a%.legalai.core.v1.RecordExportResponse\x12d\n" +
-	"\x0fCopyWithChanges\x12'.legalai.core.v1.CopyWithChangesRequest\x1a(.legalai.core.v1.CopyWithChangesResponse2\xca\x01\n" +
+	"\x0fCopyWithChanges\x12'.legalai.core.v1.CopyWithChangesRequest\x1a(.legalai.core.v1.CopyWithChangesResponse\x12X\n" +
+	"\vFindChanges\x12#.legalai.core.v1.FindChangesRequest\x1a$.legalai.core.v1.FindChangesResponse2\xca\x01\n" +
 	"\x0eLibraryService\x12[\n" +
 	"\fListApproved\x12$.legalai.core.v1.ListApprovedRequest\x1a%.legalai.core.v1.ListApprovedResponse\x12[\n" +
 	"\fReadApproved\x12$.legalai.core.v1.ReadApprovedRequest\x1a%.legalai.core.v1.ReadApprovedResponseB6Z4legalai.local/legalai/contracts/gen/go/corev1;corev1b\x06proto3"
@@ -2215,7 +2401,7 @@ func file_legalai_core_v1_core_proto_rawDescGZIP() []byte {
 	return file_legalai_core_v1_core_proto_rawDescData
 }
 
-var file_legalai_core_v1_core_proto_msgTypes = make([]protoimpl.MessageInfo, 37)
+var file_legalai_core_v1_core_proto_msgTypes = make([]protoimpl.MessageInfo, 40)
 var file_legalai_core_v1_core_proto_goTypes = []any{
 	(*OpenJobRequest)(nil),             // 0: legalai.core.v1.OpenJobRequest
 	(*OpenJobResponse)(nil),            // 1: legalai.core.v1.OpenJobResponse
@@ -2246,14 +2432,17 @@ var file_legalai_core_v1_core_proto_goTypes = []any{
 	(*RecordExportRequest)(nil),        // 26: legalai.core.v1.RecordExportRequest
 	(*RecordExportResponse)(nil),       // 27: legalai.core.v1.RecordExportResponse
 	(*CopyWithChangesRequest)(nil),     // 28: legalai.core.v1.CopyWithChangesRequest
-	(*WordChange)(nil),                 // 29: legalai.core.v1.WordChange
-	(*CopyWithChangesResponse)(nil),    // 30: legalai.core.v1.CopyWithChangesResponse
-	(*RefusedChange)(nil),              // 31: legalai.core.v1.RefusedChange
-	(*StartWorkRequest)(nil),           // 32: legalai.core.v1.StartWorkRequest
-	(*StartWorkResponse)(nil),          // 33: legalai.core.v1.StartWorkResponse
-	(*ListReadyDocumentsRequest)(nil),  // 34: legalai.core.v1.ListReadyDocumentsRequest
-	(*ListReadyDocumentsResponse)(nil), // 35: legalai.core.v1.ListReadyDocumentsResponse
-	(*ReadyDocument)(nil),              // 36: legalai.core.v1.ReadyDocument
+	(*FindChangesRequest)(nil),         // 29: legalai.core.v1.FindChangesRequest
+	(*FindChangesResponse)(nil),        // 30: legalai.core.v1.FindChangesResponse
+	(*ChangePlace)(nil),                // 31: legalai.core.v1.ChangePlace
+	(*WordChange)(nil),                 // 32: legalai.core.v1.WordChange
+	(*CopyWithChangesResponse)(nil),    // 33: legalai.core.v1.CopyWithChangesResponse
+	(*RefusedChange)(nil),              // 34: legalai.core.v1.RefusedChange
+	(*StartWorkRequest)(nil),           // 35: legalai.core.v1.StartWorkRequest
+	(*StartWorkResponse)(nil),          // 36: legalai.core.v1.StartWorkResponse
+	(*ListReadyDocumentsRequest)(nil),  // 37: legalai.core.v1.ListReadyDocumentsRequest
+	(*ListReadyDocumentsResponse)(nil), // 38: legalai.core.v1.ListReadyDocumentsResponse
+	(*ReadyDocument)(nil),              // 39: legalai.core.v1.ReadyDocument
 }
 var file_legalai_core_v1_core_proto_depIdxs = []int32{
 	8,  // 0: legalai.core.v1.RecordUsageRequest.used:type_name -> legalai.core.v1.Used
@@ -2261,44 +2450,48 @@ var file_legalai_core_v1_core_proto_depIdxs = []int32{
 	21, // 2: legalai.core.v1.ReadApprovedResponse.item:type_name -> legalai.core.v1.LibraryItem
 	24, // 3: legalai.core.v1.ReadApprovedResponse.sections:type_name -> legalai.core.v1.LibrarySection
 	25, // 4: legalai.core.v1.ReadApprovedResponse.rules:type_name -> legalai.core.v1.LibraryRule
-	29, // 5: legalai.core.v1.CopyWithChangesRequest.changes:type_name -> legalai.core.v1.WordChange
-	31, // 6: legalai.core.v1.CopyWithChangesResponse.refused:type_name -> legalai.core.v1.RefusedChange
-	36, // 7: legalai.core.v1.ListReadyDocumentsResponse.documents:type_name -> legalai.core.v1.ReadyDocument
-	0,  // 8: legalai.core.v1.DocumentJobService.OpenJob:input_type -> legalai.core.v1.OpenJobRequest
-	2,  // 9: legalai.core.v1.DocumentJobService.ReportProgress:input_type -> legalai.core.v1.ReportProgressRequest
-	4,  // 10: legalai.core.v1.WorkService.OpenWork:input_type -> legalai.core.v1.OpenWorkRequest
-	6,  // 11: legalai.core.v1.WorkService.EndWork:input_type -> legalai.core.v1.EndWorkRequest
-	9,  // 12: legalai.core.v1.UsageService.RecordUsage:input_type -> legalai.core.v1.RecordUsageRequest
-	11, // 13: legalai.core.v1.DeletionService.ListDue:input_type -> legalai.core.v1.ListDueRequest
-	13, // 14: legalai.core.v1.DeletionService.StartErasing:input_type -> legalai.core.v1.StartErasingRequest
-	15, // 15: legalai.core.v1.DeletionService.SaveCounts:input_type -> legalai.core.v1.SaveCountsRequest
-	17, // 16: legalai.core.v1.DeletionService.FinishErasing:input_type -> legalai.core.v1.FinishErasingRequest
-	32, // 17: legalai.core.v1.ProjectService.StartWork:input_type -> legalai.core.v1.StartWorkRequest
-	34, // 18: legalai.core.v1.ProjectService.ListReadyDocuments:input_type -> legalai.core.v1.ListReadyDocumentsRequest
-	26, // 19: legalai.core.v1.ProjectService.RecordExport:input_type -> legalai.core.v1.RecordExportRequest
-	28, // 20: legalai.core.v1.ProjectService.CopyWithChanges:input_type -> legalai.core.v1.CopyWithChangesRequest
-	19, // 21: legalai.core.v1.LibraryService.ListApproved:input_type -> legalai.core.v1.ListApprovedRequest
-	22, // 22: legalai.core.v1.LibraryService.ReadApproved:input_type -> legalai.core.v1.ReadApprovedRequest
-	1,  // 23: legalai.core.v1.DocumentJobService.OpenJob:output_type -> legalai.core.v1.OpenJobResponse
-	3,  // 24: legalai.core.v1.DocumentJobService.ReportProgress:output_type -> legalai.core.v1.ReportProgressResponse
-	5,  // 25: legalai.core.v1.WorkService.OpenWork:output_type -> legalai.core.v1.OpenWorkResponse
-	7,  // 26: legalai.core.v1.WorkService.EndWork:output_type -> legalai.core.v1.EndWorkResponse
-	10, // 27: legalai.core.v1.UsageService.RecordUsage:output_type -> legalai.core.v1.RecordUsageResponse
-	12, // 28: legalai.core.v1.DeletionService.ListDue:output_type -> legalai.core.v1.ListDueResponse
-	14, // 29: legalai.core.v1.DeletionService.StartErasing:output_type -> legalai.core.v1.StartErasingResponse
-	16, // 30: legalai.core.v1.DeletionService.SaveCounts:output_type -> legalai.core.v1.SaveCountsResponse
-	18, // 31: legalai.core.v1.DeletionService.FinishErasing:output_type -> legalai.core.v1.FinishErasingResponse
-	33, // 32: legalai.core.v1.ProjectService.StartWork:output_type -> legalai.core.v1.StartWorkResponse
-	35, // 33: legalai.core.v1.ProjectService.ListReadyDocuments:output_type -> legalai.core.v1.ListReadyDocumentsResponse
-	27, // 34: legalai.core.v1.ProjectService.RecordExport:output_type -> legalai.core.v1.RecordExportResponse
-	30, // 35: legalai.core.v1.ProjectService.CopyWithChanges:output_type -> legalai.core.v1.CopyWithChangesResponse
-	20, // 36: legalai.core.v1.LibraryService.ListApproved:output_type -> legalai.core.v1.ListApprovedResponse
-	23, // 37: legalai.core.v1.LibraryService.ReadApproved:output_type -> legalai.core.v1.ReadApprovedResponse
-	23, // [23:38] is the sub-list for method output_type
-	8,  // [8:23] is the sub-list for method input_type
-	8,  // [8:8] is the sub-list for extension type_name
-	8,  // [8:8] is the sub-list for extension extendee
-	0,  // [0:8] is the sub-list for field type_name
+	32, // 5: legalai.core.v1.CopyWithChangesRequest.changes:type_name -> legalai.core.v1.WordChange
+	32, // 6: legalai.core.v1.FindChangesRequest.changes:type_name -> legalai.core.v1.WordChange
+	31, // 7: legalai.core.v1.FindChangesResponse.places:type_name -> legalai.core.v1.ChangePlace
+	34, // 8: legalai.core.v1.CopyWithChangesResponse.refused:type_name -> legalai.core.v1.RefusedChange
+	39, // 9: legalai.core.v1.ListReadyDocumentsResponse.documents:type_name -> legalai.core.v1.ReadyDocument
+	0,  // 10: legalai.core.v1.DocumentJobService.OpenJob:input_type -> legalai.core.v1.OpenJobRequest
+	2,  // 11: legalai.core.v1.DocumentJobService.ReportProgress:input_type -> legalai.core.v1.ReportProgressRequest
+	4,  // 12: legalai.core.v1.WorkService.OpenWork:input_type -> legalai.core.v1.OpenWorkRequest
+	6,  // 13: legalai.core.v1.WorkService.EndWork:input_type -> legalai.core.v1.EndWorkRequest
+	9,  // 14: legalai.core.v1.UsageService.RecordUsage:input_type -> legalai.core.v1.RecordUsageRequest
+	11, // 15: legalai.core.v1.DeletionService.ListDue:input_type -> legalai.core.v1.ListDueRequest
+	13, // 16: legalai.core.v1.DeletionService.StartErasing:input_type -> legalai.core.v1.StartErasingRequest
+	15, // 17: legalai.core.v1.DeletionService.SaveCounts:input_type -> legalai.core.v1.SaveCountsRequest
+	17, // 18: legalai.core.v1.DeletionService.FinishErasing:input_type -> legalai.core.v1.FinishErasingRequest
+	35, // 19: legalai.core.v1.ProjectService.StartWork:input_type -> legalai.core.v1.StartWorkRequest
+	37, // 20: legalai.core.v1.ProjectService.ListReadyDocuments:input_type -> legalai.core.v1.ListReadyDocumentsRequest
+	26, // 21: legalai.core.v1.ProjectService.RecordExport:input_type -> legalai.core.v1.RecordExportRequest
+	28, // 22: legalai.core.v1.ProjectService.CopyWithChanges:input_type -> legalai.core.v1.CopyWithChangesRequest
+	29, // 23: legalai.core.v1.ProjectService.FindChanges:input_type -> legalai.core.v1.FindChangesRequest
+	19, // 24: legalai.core.v1.LibraryService.ListApproved:input_type -> legalai.core.v1.ListApprovedRequest
+	22, // 25: legalai.core.v1.LibraryService.ReadApproved:input_type -> legalai.core.v1.ReadApprovedRequest
+	1,  // 26: legalai.core.v1.DocumentJobService.OpenJob:output_type -> legalai.core.v1.OpenJobResponse
+	3,  // 27: legalai.core.v1.DocumentJobService.ReportProgress:output_type -> legalai.core.v1.ReportProgressResponse
+	5,  // 28: legalai.core.v1.WorkService.OpenWork:output_type -> legalai.core.v1.OpenWorkResponse
+	7,  // 29: legalai.core.v1.WorkService.EndWork:output_type -> legalai.core.v1.EndWorkResponse
+	10, // 30: legalai.core.v1.UsageService.RecordUsage:output_type -> legalai.core.v1.RecordUsageResponse
+	12, // 31: legalai.core.v1.DeletionService.ListDue:output_type -> legalai.core.v1.ListDueResponse
+	14, // 32: legalai.core.v1.DeletionService.StartErasing:output_type -> legalai.core.v1.StartErasingResponse
+	16, // 33: legalai.core.v1.DeletionService.SaveCounts:output_type -> legalai.core.v1.SaveCountsResponse
+	18, // 34: legalai.core.v1.DeletionService.FinishErasing:output_type -> legalai.core.v1.FinishErasingResponse
+	36, // 35: legalai.core.v1.ProjectService.StartWork:output_type -> legalai.core.v1.StartWorkResponse
+	38, // 36: legalai.core.v1.ProjectService.ListReadyDocuments:output_type -> legalai.core.v1.ListReadyDocumentsResponse
+	27, // 37: legalai.core.v1.ProjectService.RecordExport:output_type -> legalai.core.v1.RecordExportResponse
+	33, // 38: legalai.core.v1.ProjectService.CopyWithChanges:output_type -> legalai.core.v1.CopyWithChangesResponse
+	30, // 39: legalai.core.v1.ProjectService.FindChanges:output_type -> legalai.core.v1.FindChangesResponse
+	20, // 40: legalai.core.v1.LibraryService.ListApproved:output_type -> legalai.core.v1.ListApprovedResponse
+	23, // 41: legalai.core.v1.LibraryService.ReadApproved:output_type -> legalai.core.v1.ReadApprovedResponse
+	26, // [26:42] is the sub-list for method output_type
+	10, // [10:26] is the sub-list for method input_type
+	10, // [10:10] is the sub-list for extension type_name
+	10, // [10:10] is the sub-list for extension extendee
+	0,  // [0:10] is the sub-list for field type_name
 }
 
 func init() { file_legalai_core_v1_core_proto_init() }
@@ -2312,7 +2505,7 @@ func file_legalai_core_v1_core_proto_init() {
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_legalai_core_v1_core_proto_rawDesc), len(file_legalai_core_v1_core_proto_rawDesc)),
 			NumEnums:      0,
-			NumMessages:   37,
+			NumMessages:   40,
 			NumExtensions: 0,
 			NumServices:   6,
 		},

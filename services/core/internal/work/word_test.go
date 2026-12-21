@@ -128,6 +128,24 @@ func TestCopyWithChanges(t *testing.T) {
 		t.Fatal("a copy was made for nothing")
 	}
 
+	find := func(user, from uuid.UUID) (out *pb.FindChangesResponse, err error) {
+		token, _ := authz.Issue(key, firm, user, time.Now())
+		c := metadata.NewIncomingContext(ctx, metadata.Pairs("x-legalai-scope", token))
+		_, err = Guard(pub)(c, nil, &grpc.UnaryServerInfo{FullMethod: pb.ProjectService_FindChanges_FullMethodName}, func(c context.Context, _ any) (any, error) {
+			var err error
+			out, err = s.FindChanges(c, &pb.FindChangesRequest{ProjectId: project.String(), DocumentId: from.String(), Changes: []*pb.WordChange{cap, lost, law}})
+			return nil, err
+		})
+		return out, err
+	}
+	if at, err := find(vera, word); err != nil || at.Outcome != "found" || len(at.Places) != 3 || at.Places[0].Paragraph != "1. Liability  is capped." || at.Places[0].Old != "Liability  is capped." || at.Places[1].Reason != "not_found" || at.Places[2].Paragraph != "2. Notice is ten days." {
+		t.Errorf("where the changes belong: %v %v", at, err)
+	}
+	for _, c := range [][2]uuid.UUID{{bilal, word}, {asha, elsewhere}} {
+		if _, err := find(c[0], c[1]); status.Code(err) != codes.NotFound {
+			t.Errorf("a file that is hidden: %v", err)
+		}
+	}
 	got, err := make(asha, word, fresh, lost, law, cap, sure)
 	if err != nil || got.Outcome != "made" || !strings.HasPrefix(got.Name, "supply (edits ") || !strings.HasSuffix(got.Name, ").docx") || got.AddedAfter != "2. Notice is ten days." || len(got.Refused) != 1 || got.Refused[0].Change != 0 {
 		t.Fatalf("the copy: %v %v", got, err)

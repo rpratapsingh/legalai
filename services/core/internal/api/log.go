@@ -177,6 +177,8 @@ func said(action, about string, d logDetail) string {
 	}
 	someone, group := or(about, "someone"), or(about, "a group that was deleted")
 	switch action {
+	case "session.addin":
+		return "Opened the Word add-in"
 	case "session.started":
 		return "Signed in"
 	case "session.refused":
@@ -321,6 +323,9 @@ func said(action, about string, d logDetail) string {
 	case "folder.deleted":
 		return "Deleted a folder"
 	case "file.exported":
+		if d.Format == "addin" {
+			return "Put edits of a contract review into Word"
+		}
 		return "Saved " + or(map[string]string{"table": "a table", "chronology": "the chronology", "findings": "the findings", "draft": "a draft", "contract": "a contract review"}[d.What], "a file") + " as " + or(map[string]string{"excel": "Excel", "word": "Word"}[d.Format], "a file")
 	case "log.opened":
 		return "Opened the activity log"

@@ -146,6 +146,30 @@ func (e ContractCopyOutcome) Valid() bool {
 	}
 }
 
+// Defines values for ContractForWordOutcome.
+const (
+	ContractForWordOutcomeFound      ContractForWordOutcome = "found"
+	ContractForWordOutcomeNotWord    ContractForWordOutcome = "not_word"
+	ContractForWordOutcomeTooBig     ContractForWordOutcome = "too_big"
+	ContractForWordOutcomeUnreadable ContractForWordOutcome = "unreadable"
+)
+
+// Valid indicates whether the value is a known member of the ContractForWordOutcome enum.
+func (e ContractForWordOutcome) Valid() bool {
+	switch e {
+	case ContractForWordOutcomeFound:
+		return true
+	case ContractForWordOutcomeNotWord:
+		return true
+	case ContractForWordOutcomeTooBig:
+		return true
+	case ContractForWordOutcomeUnreadable:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for DraftBlockChangeAction.
 const (
 	DraftBlockChangeActionConfirmed DraftBlockChangeAction = "confirmed"
@@ -290,6 +314,51 @@ func (e EditDecisionAction) Valid() bool {
 	case EditDecisionActionRejected:
 		return true
 	case EditDecisionActionReopened:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for EditForWordDecision.
+const (
+	EditForWordDecisionAccepted EditForWordDecision = "accepted"
+	EditForWordDecisionOpen     EditForWordDecision = "open"
+)
+
+// Valid indicates whether the value is a known member of the EditForWordDecision enum.
+func (e EditForWordDecision) Valid() bool {
+	switch e {
+	case EditForWordDecisionAccepted:
+		return true
+	case EditForWordDecisionOpen:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for EditForWordProblem.
+const (
+	EditForWordProblemAlreadyChanged EditForWordProblem = "already_changed"
+	EditForWordProblemNotFound       EditForWordProblem = "not_found"
+	EditForWordProblemNotPossible    EditForWordProblem = "not_possible"
+	EditForWordProblemOverlaps       EditForWordProblem = "overlaps"
+	EditForWordProblemRepeated       EditForWordProblem = "repeated"
+)
+
+// Valid indicates whether the value is a known member of the EditForWordProblem enum.
+func (e EditForWordProblem) Valid() bool {
+	switch e {
+	case EditForWordProblemAlreadyChanged:
+		return true
+	case EditForWordProblemNotFound:
+		return true
+	case EditForWordProblemNotPossible:
+		return true
+	case EditForWordProblemOverlaps:
+		return true
+	case EditForWordProblemRepeated:
 		return true
 	default:
 		return false
@@ -1050,6 +1119,18 @@ type ContractCopy struct {
 // ContractCopyOutcome defines model for ContractCopy.Outcome.
 type ContractCopyOutcome string
 
+// ContractForWord defines model for ContractForWord.
+type ContractForWord struct {
+	CanEdit  bool                   `json:"canEdit"`
+	Document string                 `json:"document"`
+	Edits    []EditForWord          `json:"edits"`
+	Outcome  ContractForWordOutcome `json:"outcome"`
+	Playbook string                 `json:"playbook"`
+}
+
+// ContractForWordOutcome defines model for ContractForWord.Outcome.
+type ContractForWordOutcome string
+
 // ContractReview defines model for ContractReview.
 type ContractReview struct {
 	CreatedAt  time.Time          `json:"createdAt"`
@@ -1263,6 +1344,27 @@ type EditDecision struct {
 
 // EditDecisionAction defines model for EditDecision.Action.
 type EditDecisionAction string
+
+// EditForWord defines model for EditForWord.
+type EditForWord struct {
+	Decision     EditForWordDecision `json:"decision"`
+	FromPlaybook bool                `json:"fromPlaybook"`
+	New          string              `json:"new"`
+
+	// Old Exactly as in the paragraph. Empty for a new clause, which follows the paragraph.
+	Old       string              `json:"old"`
+	Paragraph string              `json:"paragraph"`
+	Problem   *EditForWordProblem `json:"problem,omitempty"`
+	Reason    string              `json:"reason"`
+	RuleId    openapi_types.UUID  `json:"ruleId"`
+	Topic     string              `json:"topic"`
+}
+
+// EditForWordDecision defines model for EditForWord.Decision.
+type EditForWordDecision string
+
+// EditForWordProblem defines model for EditForWord.Problem.
+type EditForWordProblem string
 
 // EditNotMade defines model for EditNotMade.
 type EditNotMade struct {
@@ -2150,6 +2252,12 @@ type ServerInterface interface {
 	// (POST /v1/contracts/{reviewId}/stop)
 	StopContractReview(w http.ResponseWriter, r *http.Request, reviewId ReviewId)
 
+	// (GET /v1/contracts/{reviewId}/word)
+	GetContractForWord(w http.ResponseWriter, r *http.Request, reviewId ReviewId)
+
+	// (POST /v1/contracts/{reviewId}/word)
+	TakeEditsToWord(w http.ResponseWriter, r *http.Request, reviewId ReviewId)
+
 	// (PUT /v1/dates/{itemId}/review)
 	ReviewDate(w http.ResponseWriter, r *http.Request, itemId ItemId)
 
@@ -2358,6 +2466,16 @@ func (_ Unimplemented) ExportContractReview(w http.ResponseWriter, r *http.Reque
 
 // (POST /v1/contracts/{reviewId}/stop)
 func (_ Unimplemented) StopContractReview(w http.ResponseWriter, r *http.Request, reviewId ReviewId) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// (GET /v1/contracts/{reviewId}/word)
+func (_ Unimplemented) GetContractForWord(w http.ResponseWriter, r *http.Request, reviewId ReviewId) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// (POST /v1/contracts/{reviewId}/word)
+func (_ Unimplemented) TakeEditsToWord(w http.ResponseWriter, r *http.Request, reviewId ReviewId) {
 	w.WriteHeader(http.StatusNotImplemented)
 }
 
@@ -2881,6 +2999,58 @@ func (siw *ServerInterfaceWrapper) StopContractReview(w http.ResponseWriter, r *
 
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		siw.Handler.StopContractReview(w, r, reviewId)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// GetContractForWord operation middleware
+func (siw *ServerInterfaceWrapper) GetContractForWord(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "reviewId" -------------
+	var reviewId ReviewId
+
+	err = runtime.BindStyledParameterWithOptions("simple", "reviewId", chi.URLParam(r, "reviewId"), &reviewId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "reviewId", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.GetContractForWord(w, r, reviewId)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// TakeEditsToWord operation middleware
+func (siw *ServerInterfaceWrapper) TakeEditsToWord(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "reviewId" -------------
+	var reviewId ReviewId
+
+	err = runtime.BindStyledParameterWithOptions("simple", "reviewId", chi.URLParam(r, "reviewId"), &reviewId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "reviewId", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.TakeEditsToWord(w, r, reviewId)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -4611,6 +4781,12 @@ func HandlerWithOptions(si ServerInterface, options ChiServerOptions) http.Handl
 		r.Post(options.BaseURL+"/v1/contracts/{reviewId}/copy", wrapper.CopyContract)
 	})
 	r.Group(func(r chi.Router) {
+		r.Get(options.BaseURL+"/v1/contracts/{reviewId}/word", wrapper.GetContractForWord)
+	})
+	r.Group(func(r chi.Router) {
+		r.Post(options.BaseURL+"/v1/contracts/{reviewId}/word", wrapper.TakeEditsToWord)
+	})
+	r.Group(func(r chi.Router) {
 		r.Put(options.BaseURL+"/v1/contract-rules/{ruleId}", wrapper.SettleContractRule)
 	})
 	r.Group(func(r chi.Router) {
@@ -4841,6 +5017,44 @@ type StopContractReview202Response struct {
 
 func (response StopContractReview202Response) VisitStopContractReviewResponse(w http.ResponseWriter) error {
 	w.WriteHeader(202)
+	return nil
+}
+
+type GetContractForWordRequestObject struct {
+	ReviewId ReviewId `json:"reviewId"`
+}
+
+type GetContractForWordResponseObject interface {
+	VisitGetContractForWordResponse(w http.ResponseWriter) error
+}
+
+type GetContractForWord200JSONResponse ContractForWord
+
+func (response GetContractForWord200JSONResponse) VisitGetContractForWordResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type TakeEditsToWordRequestObject struct {
+	ReviewId ReviewId `json:"reviewId"`
+}
+
+type TakeEditsToWordResponseObject interface {
+	VisitTakeEditsToWordResponse(w http.ResponseWriter) error
+}
+
+type TakeEditsToWord204Response struct {
+}
+
+func (response TakeEditsToWord204Response) VisitTakeEditsToWordResponse(w http.ResponseWriter) error {
+	w.WriteHeader(204)
 	return nil
 }
 
@@ -5989,6 +6203,12 @@ type StrictServerInterface interface {
 	// (POST /v1/contracts/{reviewId}/stop)
 	StopContractReview(ctx context.Context, request StopContractReviewRequestObject) (StopContractReviewResponseObject, error)
 
+	// (GET /v1/contracts/{reviewId}/word)
+	GetContractForWord(ctx context.Context, request GetContractForWordRequestObject) (GetContractForWordResponseObject, error)
+
+	// (POST /v1/contracts/{reviewId}/word)
+	TakeEditsToWord(ctx context.Context, request TakeEditsToWordRequestObject) (TakeEditsToWordResponseObject, error)
+
 	// (PUT /v1/dates/{itemId}/review)
 	ReviewDate(ctx context.Context, request ReviewDateRequestObject) (ReviewDateResponseObject, error)
 
@@ -6457,6 +6677,58 @@ func (sh *strictHandler) StopContractReview(w http.ResponseWriter, r *http.Reque
 		sh.options.ResponseErrorHandlerFunc(w, r, err)
 	} else if validResponse, ok := response.(StopContractReviewResponseObject); ok {
 		if err := validResponse.VisitStopContractReviewResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// GetContractForWord operation middleware
+func (sh *strictHandler) GetContractForWord(w http.ResponseWriter, r *http.Request, reviewId ReviewId) {
+	var request GetContractForWordRequestObject
+
+	request.ReviewId = reviewId
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.GetContractForWord(ctx, request.(GetContractForWordRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "GetContractForWord")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(GetContractForWordResponseObject); ok {
+		if err := validResponse.VisitGetContractForWordResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// TakeEditsToWord operation middleware
+func (sh *strictHandler) TakeEditsToWord(w http.ResponseWriter, r *http.Request, reviewId ReviewId) {
+	var request TakeEditsToWordRequestObject
+
+	request.ReviewId = reviewId
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.TakeEditsToWord(ctx, request.(TakeEditsToWordRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "TakeEditsToWord")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(TakeEditsToWordResponseObject); ok {
+		if err := validResponse.VisitTakeEditsToWordResponse(w); err != nil {
 			sh.options.ResponseErrorHandlerFunc(w, r, err)
 		}
 	} else if response != nil {
