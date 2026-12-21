@@ -4,7 +4,7 @@ SHELL := /bin/bash
 export PATH := /opt/homebrew/bin:$(PATH)
 COMPOSE := docker-compose -f infra/local/compose.yaml
 
-.PHONY: help setup up down check-stack test dev restart test-flow test-signin load-sample evals evals-agent evals-contracts evals-drafts evals-tables evals-misleading load index-law test-big word-manifest
+.PHONY: help setup up down check-stack test dev restart test-flow test-signin load-sample evals evals-agent evals-contracts evals-drafts evals-tables evals-misleading pictures load index-law test-big word-manifest
 help:        ## Show commands
 	@grep -hE '^[a-z-]+:.*##' $(MAKEFILE_LIST) | sed 's/:.*##/\t/' | column -t -s $$'\t'
 setup:       ## Create .env and start the container engine
@@ -72,6 +72,8 @@ evals-tables: ## Score review tables on evals/tables.yaml (needs `make dev`)
 	cd infra/local && ../../services/docproc/.venv/bin/python score_tables.py
 evals-misleading: ## Score answers, findings and the chronology on papers that mislead (needs `make dev`)
 	cd infra/local && ../../services/docproc/.venv/bin/python score_misleading.py
+pictures: ## New screenshots for the guide; NAME gives the invented matter a new name (needs `make dev` and Chrome)
+	cd infra/local && ../../services/docproc/.venv/bin/python demo.py "$(NAME)" > ../../data/demo.json && node screenshots.mjs ../../data/demo.json ../../docs/screens
 evals-agent: ## Score the agent on evals/agent.yaml (needs `make dev`)
 	cd infra/local && ../../services/docproc/.venv/bin/python score_agent.py
 load-sample: ## Download, load and index about 1,000 public judgments (needs `make dev`)

@@ -23,6 +23,7 @@ const (
 	Order   = "The file gives orders to an AI here, which we did not follow. Read it yourself."
 	Obeyed  = "This may rest on words in a file that give orders to an AI. Do not rely on it before you have read the source."
 	Changed = "One may have replaced the other. Read both."
+	Limit   = "One of them sets a limit and may not say what happened. Read both."
 	Others  = "They may speak of different people. Read both."
 )
 
@@ -39,6 +40,7 @@ var (
 	named   = regexp.MustCompile(`(?i)\b(?:clause|section|paragraph|article|para)s?\s+(\d{1,3}(?:\.\d{1,3})*)`)
 	undoes  = regexp.MustCompile(`(?i)\b(despite|notwithstanding|in place of|replaces?|replaced|supersed\w+|overrid\w+|except|subject to|provided that|however|instead|does not apply|do not apply|shall not apply|no longer appl\w+|unless)\b`)
 	later   = regexp.MustCompile(`(?i)\b(in place of|instead of|replac(?:es?|ed|ing)|supersed\w+|amend(?:s|ed|ment)?|revised|(?:increased|reduced|raised|lowered) (?:to|from))\b`)
+	limits  = regexp.MustCompile(`(?i)\b(on or before|(?:not|no) later than|within|at least|at most|up to|not exceeding|not more than)\b`)
 	people  = regexp.MustCompile(`\b\p{Lu}\p{Ll}+(?:\s+\p{Lu}\p{Ll}+)+`)
 	agree   = regexp.MustCompile(`(?i)\b(?:not|n't)\s+(?:\w+\s+){0,3}(?:contradict\w*|conflict\w*|inconsistent)|\bno (?:contradiction|conflict)`)
 	// Words that say what kind of thing is asked for, not what it is about.
@@ -188,6 +190,8 @@ func Pair(said, first, second string) (none bool, why string) {
 		return false, Changed
 	case len(a) > 0 && len(b) > 0 && !slices.ContainsFunc(a, func(x string) bool { return slices.Contains(b, x) }):
 		return false, Others
+	case limits.MatchString(first) != limits.MatchString(second):
+		return false, Limit
 	}
 	return false, ""
 }
@@ -226,7 +230,15 @@ func differs(matter func(sentence string) bool, answer string, texts ...string) 
 	mine := figures(answer)
 	for _, text := range texts {
 		for _, s := range Sentences(text) {
-			if !matter(s) || orders(s) {
+			if orders(s) {
+				continue
+			}
+			// "Rs. 36,000 in place of Rs. 30,000" is about the answer Rs. 30,000,
+			// however little else the two sentences share.
+			replaces := later.MatchString(s) && slices.ContainsFunc([]int{0, 1, 2}, func(i int) bool {
+				return slices.ContainsFunc(figures(s)[i], func(t string) bool { return slices.Contains(mine[i], t) })
+			})
+			if !replaces && !matter(s) {
 				continue
 			}
 			for i, theirs := range figures(s) {
