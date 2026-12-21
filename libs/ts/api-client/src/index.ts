@@ -76,6 +76,7 @@ export type DraftSection = Agents["schemas"]["DraftSection"];
 export type DraftSource = Agents["schemas"]["DraftSource"];
 export type DraftSummary = Agents["schemas"]["DraftSummary"];
 export type SectionVersions = Agents["schemas"]["SectionVersions"];
+export type ContractCopy = Agents["schemas"]["ContractCopy"];
 export type ContractReview = Agents["schemas"]["ContractReview"];
 export type ContractReviewSummary = Agents["schemas"]["ContractReviewSummary"];
 export type ContractRule = Agents["schemas"]["ContractRule"];

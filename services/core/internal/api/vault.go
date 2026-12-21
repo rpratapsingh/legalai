@@ -15,6 +15,7 @@ import (
 	spb "legalai.local/legalai/contracts/gen/go/searchv1"
 	"legalai.local/legalai/libs/go/authz"
 	"legalai.local/legalai/libs/go/files"
+	"legalai.local/legalai/services/core/internal/wordfile"
 )
 
 func isPg(err error, code string) bool {
@@ -193,10 +194,13 @@ func (s *server) FindPassage(ctx context.Context, r FindPassageRequestObject) (F
 // LinkDocument gives a link to one file, for someone who may open it now. The
 // link lasts about a minute, so a copied one is soon worthless.
 func (s *server) LinkDocument(ctx context.Context, r LinkDocumentRequestObject) (LinkDocumentResponseObject, error) {
-	out, me := FileLink{Kind: Pdf}, who(ctx)
+	out, me, save := FileLink{Kind: Pdf}, who(ctx), r.Params.Save != nil && *r.Params.Save
 	if err := s.db.Write(ctx, me, func(tx pgx.Tx) error {
 		if err := tx.QueryRow(ctx, `SELECT name FROM core.documents WHERE id=$1 AND project_id=$2 AND status='ready'`, r.DocumentId, r.ProjectId).Scan(&out.Name); err != nil {
 			return err
+		}
+		if save {
+			return record(ctx, tx, r.ProjectId, "document.saved", "document", r.DocumentId)
 		}
 		return record(ctx, tx, r.ProjectId, "document.opened", "document", r.DocumentId)
 	}); err != nil {
@@ -204,11 +208,58 @@ func (s *server) LinkDocument(ctx context.Context, r LinkDocumentRequestObject) 
 	}
 	part := "original"
 	if strings.EqualFold(filepath.Ext(out.Name), ".docx") {
-		out.Kind, part = Text, "text.json"
+		if out.Kind = Word; !save {
+			out.Kind, part = Text, "text.json"
+		}
 	}
 	var err error
 	out.Url, err = s.files.OpenURL(ctx, files.Key(me.FirmID(), r.ProjectId, r.DocumentId, part))
 	return LinkDocument200JSONResponse(out), err
+}
+
+// ReadAsTemplate gives the wording of a file that was scanned when it was added.
+// It is not stored, so the person still suggests it like anything else.
+func (s *server) ReadAsTemplate(ctx context.Context, r ReadAsTemplateRequestObject) (ReadAsTemplateResponseObject, error) {
+	me := who(ctx)
+	var name string
+	if err := s.db.Write(ctx, me, func(tx pgx.Tx) error {
+		if err := tx.QueryRow(ctx, `SELECT name FROM core.documents WHERE id=$1 AND project_id=$2 AND status='ready'`, r.DocumentId, r.ProjectId).Scan(&name); err != nil {
+			return err
+		}
+		return record(ctx, tx, r.ProjectId, "document.opened", "document", r.DocumentId)
+	}); err != nil {
+		return nil, err
+	}
+	if !strings.EqualFold(filepath.Ext(name), ".docx") {
+		return ReadAsTemplate422JSONResponse{Reason: WordProblemReasonNotWord}, nil
+	}
+	c, cancel := context.WithTimeout(authz.Pass(ctx, me), unlockTime)
+	defer cancel()
+	all, outcome, err := wordfile.Read(c, s.word, r.ProjectId, r.DocumentId)
+	if err != nil {
+		return nil, errors.New("the file could not be read just now")
+	}
+	switch outcome {
+	case ipb.WordOutcome_WORD_OUTCOME_DONE:
+	case ipb.WordOutcome_WORD_OUTCOME_NOT_WORD:
+		return ReadAsTemplate422JSONResponse{Reason: WordProblemReasonNotWord}, nil
+	case ipb.WordOutcome_WORD_OUTCOME_TOO_BIG:
+		return ReadAsTemplate422JSONResponse{Reason: WordProblemReasonTooBig}, nil
+	default:
+		return ReadAsTemplate422JSONResponse{Reason: WordProblemReasonUnreadable}, nil
+	}
+	parts := wordfile.Sections(all)
+	if len(parts) == 0 {
+		return ReadAsTemplate422JSONResponse{Reason: WordProblemReasonEmpty}, nil
+	}
+	if len(parts) > mostSections {
+		return ReadAsTemplate422JSONResponse{Reason: WordProblemReasonTooBig}, nil
+	}
+	out := ReadAsTemplate200JSONResponse{}
+	for _, p := range parts {
+		out.Sections = append(out.Sections, LibrarySection(p))
+	}
+	return out, nil
 }
 
 // unlockTime is shorter than the minute after which the gateway gives up.
@@ -239,9 +290,9 @@ func (s *server) UnlockDocument(ctx context.Context, r UnlockDocumentRequestObje
 	switch done.Outcome {
 	case ipb.Outcome_OUTCOME_UNLOCKED:
 	case ipb.Outcome_OUTCOME_UNREADABLE:
-		return UnlockDocument422JSONResponse{Reason: Unreadable, TriesLeft: left}, nil
+		return UnlockDocument422JSONResponse{Reason: StillLockedReasonUnreadable, TriesLeft: left}, nil
 	default:
-		return UnlockDocument422JSONResponse{Reason: WrongPassword, TriesLeft: left}, nil
+		return UnlockDocument422JSONResponse{Reason: StillLockedReasonWrongPassword, TriesLeft: left}, nil
 	}
 	if err := s.db.Write(ctx, me, func(tx pgx.Tx) error {
 		if _, err := tx.Exec(ctx, `SELECT core.document_unlocked($1,$2,$3)`, r.ProjectId, r.DocumentId, done.Bytes); err != nil {

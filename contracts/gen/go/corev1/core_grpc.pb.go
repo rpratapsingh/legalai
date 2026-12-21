@@ -650,6 +650,7 @@ const (
 	ProjectService_StartWork_FullMethodName          = "/legalai.core.v1.ProjectService/StartWork"
 	ProjectService_ListReadyDocuments_FullMethodName = "/legalai.core.v1.ProjectService/ListReadyDocuments"
 	ProjectService_RecordExport_FullMethodName       = "/legalai.core.v1.ProjectService/RecordExport"
+	ProjectService_CopyWithChanges_FullMethodName    = "/legalai.core.v1.ProjectService/CopyWithChanges"
 )
 
 // ProjectServiceClient is the client API for ProjectService service.
@@ -662,6 +663,9 @@ type ProjectServiceClient interface {
 	ListReadyDocuments(ctx context.Context, in *ListReadyDocumentsRequest, opts ...grpc.CallOption) (*ListReadyDocumentsResponse, error)
 	// Writes to the activity log that this person takes a file out of the matter. No file is given without it.
 	RecordExport(ctx context.Context, in *RecordExportRequest, opts ...grpc.CallOption) (*RecordExportResponse, error)
+	// Adds a copy of a Word file to the matter, with changes that a lawyer accepted as
+	// Word's own tracked changes. The caller has checked that they were accepted.
+	CopyWithChanges(ctx context.Context, in *CopyWithChangesRequest, opts ...grpc.CallOption) (*CopyWithChangesResponse, error)
 }
 
 type projectServiceClient struct {
@@ -702,6 +706,16 @@ func (c *projectServiceClient) RecordExport(ctx context.Context, in *RecordExpor
 	return out, nil
 }
 
+func (c *projectServiceClient) CopyWithChanges(ctx context.Context, in *CopyWithChangesRequest, opts ...grpc.CallOption) (*CopyWithChangesResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(CopyWithChangesResponse)
+	err := c.cc.Invoke(ctx, ProjectService_CopyWithChanges_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
 // ProjectServiceServer is the server API for ProjectService service.
 // All implementations must embed UnimplementedProjectServiceServer
 // for forward compatibility.
@@ -712,6 +726,9 @@ type ProjectServiceServer interface {
 	ListReadyDocuments(context.Context, *ListReadyDocumentsRequest) (*ListReadyDocumentsResponse, error)
 	// Writes to the activity log that this person takes a file out of the matter. No file is given without it.
 	RecordExport(context.Context, *RecordExportRequest) (*RecordExportResponse, error)
+	// Adds a copy of a Word file to the matter, with changes that a lawyer accepted as
+	// Word's own tracked changes. The caller has checked that they were accepted.
+	CopyWithChanges(context.Context, *CopyWithChangesRequest) (*CopyWithChangesResponse, error)
 	mustEmbedUnimplementedProjectServiceServer()
 }
 
@@ -730,6 +747,9 @@ func (UnimplementedProjectServiceServer) ListReadyDocuments(context.Context, *Li
 }
 func (UnimplementedProjectServiceServer) RecordExport(context.Context, *RecordExportRequest) (*RecordExportResponse, error) {
 	return nil, status.Error(codes.Unimplemented, "method RecordExport not implemented")
+}
+func (UnimplementedProjectServiceServer) CopyWithChanges(context.Context, *CopyWithChangesRequest) (*CopyWithChangesResponse, error) {
+	return nil, status.Error(codes.Unimplemented, "method CopyWithChanges not implemented")
 }
 func (UnimplementedProjectServiceServer) mustEmbedUnimplementedProjectServiceServer() {}
 func (UnimplementedProjectServiceServer) testEmbeddedByValue()                        {}
@@ -806,6 +826,24 @@ func _ProjectService_RecordExport_Handler(srv interface{}, ctx context.Context, 
 	return interceptor(ctx, in, info, handler)
 }
 
+func _ProjectService_CopyWithChanges_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(CopyWithChangesRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(ProjectServiceServer).CopyWithChanges(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: ProjectService_CopyWithChanges_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(ProjectServiceServer).CopyWithChanges(ctx, req.(*CopyWithChangesRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
 // ProjectService_ServiceDesc is the grpc.ServiceDesc for ProjectService service.
 // It's only intended for direct use with grpc.RegisterService,
 // and not to be introspected or modified (even as a copy)
@@ -824,6 +862,10 @@ var ProjectService_ServiceDesc = grpc.ServiceDesc{
 		{
 			MethodName: "RecordExport",
 			Handler:    _ProjectService_RecordExport_Handler,
+		},
+		{
+			MethodName: "CopyWithChanges",
+			Handler:    _ProjectService_CopyWithChanges_Handler,
 		},
 	},
 	Streams:  []grpc.StreamDesc{},

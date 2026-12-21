@@ -621,6 +621,28 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/drafts/{draftId}/export": {
+        parameters: {
+            query?: {
+                /** @description Number the sourced points and list their sources at the end. */
+                sources?: boolean;
+            };
+            header?: never;
+            path: {
+                draftId: components["parameters"]["DraftId"];
+            };
+            cookie?: never;
+        };
+        /** @description The draft as a Word file. One that is not ready says so at the top. Written to the activity log first. */
+        get: operations["exportDraft"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/drafts/{draftId}/ready": {
         parameters: {
             query?: never;
@@ -804,6 +826,25 @@ export interface paths {
         get: operations["exportContractReview"];
         put?: never;
         post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/contracts/{reviewId}/copy": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                reviewId: components["parameters"]["ReviewId"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** @description Adds a copy of the Word file to the matter, with the accepted edits as tracked changes. The contract itself stays as it is. The same ID gives the same copy. */
+        post: operations["copyContract"];
         delete?: never;
         options?: never;
         head?: never;
@@ -1667,6 +1708,26 @@ export interface components {
             places: components["schemas"]["RulePlace"][];
             edit?: components["schemas"]["ProposedEdit"];
             decisions: components["schemas"]["RuleDecision"][];
+        };
+        NewContractCopy: {
+            /** Format: uuid */
+            id: string;
+            /** @description Put the reason beside each change. Whoever gets the file can read it. */
+            comments?: boolean;
+        };
+        ContractCopy: {
+            /** @enum {string} */
+            outcome: "made" | "not_word" | "unreadable" | "too_big" | "nothing";
+            name: string;
+            made: number;
+            /** @description How the paragraph begins that the new clauses follow. */
+            addedAfter: string;
+            notMade: components["schemas"]["EditNotMade"][];
+        };
+        EditNotMade: {
+            topic: string;
+            /** @enum {string} */
+            reason: "not_found" | "repeated" | "already_changed" | "overlaps" | "not_possible";
         };
         ContractReview: {
             /** Format: uuid */
@@ -2636,6 +2697,32 @@ export interface operations {
             };
         };
     };
+    exportDraft: {
+        parameters: {
+            query?: {
+                /** @description Number the sourced points and list their sources at the end. */
+                sources?: boolean;
+            };
+            header?: never;
+            path: {
+                draftId: components["parameters"]["DraftId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description the file */
+            200: {
+                headers: {
+                    "Content-Disposition"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/octet-stream": string;
+                };
+            };
+        };
+    };
     setDraftReady: {
         parameters: {
             query?: never;
@@ -2933,6 +3020,32 @@ export interface operations {
                 };
                 content: {
                     "application/octet-stream": string;
+                };
+            };
+        };
+    };
+    copyContract: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                reviewId: components["parameters"]["ReviewId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["NewContractCopy"];
+            };
+        };
+        responses: {
+            /** @description ok */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ContractCopy"];
                 };
             };
         };

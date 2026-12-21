@@ -101,3 +101,18 @@ test("a viewer reads the draft and changes nothing", async () => {
   expect(await screen.findByText("Ready")).toBeTruthy();
   for (const name of ["Edit", "Take out", "Write again…", "Add a paragraph", "Change the outline", "Not ready after all"]) expect(screen.queryByRole("button", { name })).toBeNull();
 });
+
+test("the Word file has its sources unless they are not wanted, and its name says it is not ready", async () => {
+  const asked: string[] = [], saved: string[] = [];
+  vi.stubGlobal("fetch", vi.fn(async (r: Request | string) => { if (typeof r === "string") { asked.push(r); return new Response("PK"); } return new Response(JSON.stringify(draft()), { headers: { "Content-Type": "application/json" } }); }));
+  URL.createObjectURL = vi.fn(() => "blob:x");
+  URL.revokeObjectURL = vi.fn();
+  vi.spyOn(HTMLAnchorElement.prototype, "click").mockImplementation(function (this: HTMLAnchorElement) { saved.push(this.download); });
+  show(<DraftView project={project("viewer")} draftId="d" />);
+  await userEvent.click(await screen.findByRole("button", { name: "Save as Word" }));
+  await userEvent.click(screen.getByLabelText("With sources"));
+  await userEvent.click(button("Save as Word"));
+  await waitFor(() => expect(asked).toEqual(["/api/agents/v1/drafts/d/export?sources=true", "/api/agents/v1/drafts/d/export?sources=false"]));
+  await waitFor(() => expect(saved).toEqual(["Rent notice (not ready).docx", "Rent notice (not ready).docx"]));
+  vi.restoreAllMocks();
+});

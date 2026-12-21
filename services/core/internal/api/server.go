@@ -41,16 +41,17 @@ type server struct {
 	jobs   Jobs
 	search spb.SearchServiceClient
 	unlock ipb.UnlockServiceClient
+	word   ipb.WordServiceClient
 }
 
 var errInvalid = errors.New("invalid input")
 
 // New returns the API. Every route needs a scope signed by core itself, so
 // reaching this port without passing the gateway gives nothing.
-func New(db *tenantdb.DB, f Files, j Jobs, search spb.SearchServiceClient, unlock ipb.UnlockServiceClient, key ed25519.PublicKey) http.Handler {
+func New(db *tenantdb.DB, f Files, j Jobs, search spb.SearchServiceClient, unlock ipb.UnlockServiceClient, word ipb.WordServiceClient, key ed25519.PublicKey) http.Handler {
 	r := chi.NewRouter()
 	r.Use(authz.Require(key, "/v1/me")) // the app asks who is signed in before it knows what to show
-	strict := NewStrictHandlerWithOptions(&server{db, f, j, search, unlock}, []StrictMiddlewareFunc{longer}, StrictHTTPServerOptions{
+	strict := NewStrictHandlerWithOptions(&server{db, f, j, search, unlock, word}, []StrictMiddlewareFunc{longer}, StrictHTTPServerOptions{
 		RequestErrorHandlerFunc:  func(w http.ResponseWriter, _ *http.Request, _ error) { problem(w, 400, "the request is not valid") },
 		ResponseErrorHandlerFunc: fail,
 	})
@@ -58,10 +59,10 @@ func New(db *tenantdb.DB, f Files, j Jobs, search spb.SearchServiceClient, unloc
 		ErrorHandlerFunc: func(w http.ResponseWriter, _ *http.Request, _ error) { problem(w, 400, "the request is not valid") }})
 }
 
-// longer gives unlocking a big file more time than other answers get.
+// longer gives opening a big file more time than other answers get.
 func longer(next StrictHandlerFunc, operation string) StrictHandlerFunc {
 	return func(ctx context.Context, w http.ResponseWriter, r *http.Request, in any) (any, error) {
-		if operation == "UnlockDocument" {
+		if operation == "UnlockDocument" || operation == "ReadAsTemplate" {
 			_ = http.NewResponseController(w).SetWriteDeadline(time.Now().Add(unlockTime + 5*time.Second))
 		}
 		return next(ctx, w, r, in)

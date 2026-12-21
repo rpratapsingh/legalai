@@ -96,6 +96,26 @@ type vault struct {
 	unlock            *unlocker
 	search            *searcher
 	temporal          *queue
+	word              *wordReader
+}
+
+// wordReader gives a Word file in two answers.
+type wordReader struct {
+	ipb.WordServiceClient
+	outcome ipb.WordOutcome
+	asked   int
+}
+
+func (w *wordReader) ReadParagraphs(_ context.Context, in *ipb.ReadParagraphsRequest, _ ...grpc.CallOption) (*ipb.ReadParagraphsResponse, error) {
+	w.asked++
+	if w.outcome != ipb.WordOutcome_WORD_OUTCOME_DONE {
+		return &ipb.ReadParagraphsResponse{Outcome: w.outcome}, nil
+	}
+	body := ipb.WordPlace_WORD_PLACE_BODY
+	if in.From <= 1 {
+		return &ipb.ReadParagraphsResponse{Outcome: w.outcome, Paragraphs: []*ipb.WordParagraph{{Number: 1, Text: "Facts", Heading: 1, Place: body}}, Next: 2}, nil
+	}
+	return &ipb.ReadParagraphsResponse{Outcome: w.outcome, Paragraphs: []*ipb.WordParagraph{{Number: 2, Text: "The rent is due.", Place: body}}}, nil
 }
 
 func newVault(t *testing.T) *vault {
@@ -106,7 +126,7 @@ func newVault(t *testing.T) *vault {
 		t.Fatal(err)
 	}
 	t.Cleanup(db.Close)
-	v := &vault{t: t, firm: uuid.New(), asha: uuid.New(), vera: uuid.New(), bilal: uuid.New(), unlock: &unlocker{}, search: &searcher{}, temporal: &queue{}}
+	v := &vault{t: t, firm: uuid.New(), asha: uuid.New(), vera: uuid.New(), bilal: uuid.New(), unlock: &unlocker{}, search: &searcher{}, temporal: &queue{}, word: &wordReader{outcome: ipb.WordOutcome_WORD_OUTCOME_DONE}}
 	if v.admin, err = pgx.Connect(ctx, adminURL); err != nil {
 		t.Fatal(err)
 	}
@@ -127,7 +147,7 @@ func newVault(t *testing.T) *vault {
 	v.sql("INSERT INTO core.project_members VALUES ($1,$2,$3,'viewer')", v.firm, v.matter, v.vera)
 	var pub ed25519.PublicKey
 	pub, v.key, _ = ed25519.GenerateKey(nil)
-	v.h = New(db, &fakes{}, jobs.Starter{Temporal: v.temporal}, v.search, v.unlock, pub)
+	v.h = New(db, &fakes{}, jobs.Starter{Temporal: v.temporal}, v.search, v.unlock, v.word, pub)
 	return v
 }
 
@@ -248,6 +268,25 @@ func TestOpeningAndFindingFiles(t *testing.T) {
 	}
 	if b := v.ok(200, v.vera, "POST", link(word), ""); !strings.Contains(b, place+word+"/text.json") || !strings.Contains(b, `"kind":"text"`) {
 		t.Errorf("word link: %s", b)
+	}
+	if b := v.ok(200, v.vera, "POST", link(word)+"?save=true", ""); !strings.Contains(b, place+word+"/original") || !strings.Contains(b, `"kind":"word"`) {
+		t.Errorf("saving a word file: %s", b)
+	}
+	v.ok(404, v.bilal, "POST", link(word)+"?save=true", "")
+	v.ok(404, v.asha, "POST", link(busy)+"?save=true", "")
+	template := func(id string) string { return v.matter + "/documents/" + id + "/template" }
+	if b := v.ok(200, v.vera, "GET", template(word), ""); !strings.Contains(b, `"heading":"Facts"`) || !strings.Contains(b, "The rent is due.") || v.word.asked != 2 {
+		t.Errorf("a template: %s, asked %d times", b, v.word.asked)
+	}
+	v.ok(404, v.bilal, "GET", template(word), "")
+	v.ok(404, v.asha, "GET", v.other+"/documents/"+word+"/template", "")
+	v.ok(422, v.asha, "GET", template(pdf), "")
+	if v.word.asked != 2 {
+		t.Error("a file was opened for nothing")
+	}
+	v.word.outcome = ipb.WordOutcome_WORD_OUTCOME_UNREADABLE
+	if b := v.ok(422, v.asha, "GET", template(word), ""); !strings.Contains(b, "unreadable") {
+		t.Errorf("a damaged file: %s", b)
 	}
 	v.ok(404, v.asha, "POST", link(busy), "")
 	v.ok(404, v.bilal, "POST", link(pdf), "")

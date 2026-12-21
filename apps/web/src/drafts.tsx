@@ -3,6 +3,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Link, useNavigate } from "@tanstack/react-router";
 import { useState } from "react";
 import { canEdit } from "./data";
+import { ExportButtons } from "./export";
 import { day } from "./format";
 import { Wording } from "./library";
 import { Files } from "./tables";
@@ -92,11 +93,12 @@ export function DraftView({ project, draftId }: { project: Project; draftId: str
         <div className="flex flex-wrap items-start justify-between gap-3">
           <div className="min-w-0"><h2 className="m-0 flex flex-wrap items-center gap-2 text-lg font-semibold">{d.title}<State working={writing} ready={d.ready} written={written} open={d.open} /></h2>
             <p className="m-0 text-[13px] text-soft">From {d.template} · {d.files.length ? `draws on ${d.files.length === 1 ? d.files[0]!.name : `${d.files.length} files`}` : "draws on every file in the matter"}</p></div>
-          {edit && <div className="flex flex-wrap items-center gap-2">
+          <div className="flex flex-wrap items-center gap-2">
+            {written && !writing && <WordFile draft={d} />}{edit && <>
             {!planning && !writing && <Button quiet onClick={() => setPlanning(true)}>Change the outline</Button>}
             {writing ? <Button quiet disabled={stop.isPending || stop.isSuccess} onClick={() => stop.mutate()}>Stop</Button> : left.length > 0 && !planning && <Button disabled={write.isPending} onClick={() => write.mutate(undefined)}>{written ? `Write ${left.length === 1 ? "the missing section" : `the ${left.length} missing sections`}` : "Write it"}</Button>}
-            {written && !left.length && !writing && (d.ready ? <Button quiet disabled={ready.isPending} onClick={() => ready.mutate(false)}>Not ready after all</Button> : <Button disabled={d.open > 0 || ready.isPending} onClick={() => ready.mutate(true)}>Mark as ready</Button>)}
-          </div>}
+            {written && !left.length && !writing && (d.ready ? <Button quiet disabled={ready.isPending} onClick={() => ready.mutate(false)}>Not ready after all</Button> : <Button disabled={d.open > 0 || ready.isPending} onClick={() => ready.mutate(true)}>Mark as ready</Button>)}</>}
+          </div>
         </div>
         {(write.error ?? stop.error ?? ready.error) && <Problem error={write.error ?? stop.error ?? ready.error} />}
         {marks.length > 0 && !writing && <div className="mt-4 flex flex-wrap items-center gap-3 rounded bg-warn-bg px-3 py-2 text-[13px] text-warn"><span>{marks.length === 1 ? "One place needs you" : `${marks.length} places need you`} before this is ready.</span><Button quiet onClick={() => jump(`b-${marks[0]!.id}`)}>Go to the first</Button></div>}
@@ -105,6 +107,12 @@ export function DraftView({ project, draftId }: { project: Project; draftId: str
       {source ? <SourcePanel projectId={project.id} source={asSource(source)} onClose={() => setSource(undefined)} /> : past && <Versions key={past.id} section={d.sections.find((s) => s.id === past.id) ?? past} edit={edit && !writing} onClose={() => setPast(undefined)} onChanged={settle} />}
     </div>
   );
+}
+
+/** One that is not ready says so in the file, too. */
+function WordFile({ draft: d }: { draft: Draft }) {
+  const [sources, setSources] = useState(true);
+  return <span className="flex flex-wrap items-center gap-2"><label className="flex items-center gap-1.5 text-[13px] text-soft"><input type="checkbox" className="accent-act" checked={sources} onChange={(e) => setSources(e.target.checked)} />With sources</label><ExportButtons only="word" path={`/v1/drafts/${d.id}/export`} query={`sources=${sources}`} name={d.ready ? d.title : `${d.title} (not ready)`} /></span>;
 }
 
 const asSource = ({ quote: _, ...s }: DraftSource): Source => s;

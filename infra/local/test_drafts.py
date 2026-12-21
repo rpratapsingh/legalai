@@ -2,11 +2,13 @@
 
 With the small local model this proves behaviour, not that a draft is good.
 """
+import io
 import sys
 import uuid
+import zipfile
 
 from checks import check, crash, failures, wait
-from person import Person
+from person import BASE, Person
 from samples import LETTER, TYPED, add, typed_pdf, word
 
 NOTICE, PLAYBOOK = (f"aaaaaaaa-0000-4000-8000-00000000000{n}" for n in (1, 3))
@@ -67,6 +69,13 @@ check("every source opens and holds its quote", not bad, bad[:2])
 check("a colleague cannot read it", bilal.call("GET", path)[0] == 404 and bilal.call("GET", base)[0] == 404)
 check("what is open blocks ready", d["open"] > 0 and asha.call("PUT", path + "/ready", {"ready": True})[0] == 400, d["open"])
 
+def as_word(query=""):
+    with zipfile.ZipFile(io.BytesIO(asha.web.open(BASE + path + "/export" + query).read())) as z:
+        return z.read("word/document.xml").decode()
+
+
+check("as Word it says that it is not ready", "Draft, not ready." in as_word() and "[Check this]" in as_word())
+check("a colleague cannot take it out", bilal.call("GET", path + "/export")[0] == 404)
 gaps = [b for b in blocks if "[[" in b["text"]]
 if gaps:
     check("a gap cannot be waved through", asha.call("PUT", f"/api/agents/v1/draft-blocks/{gaps[0]['id']}", {"action": "confirmed"})[0] == 400)
@@ -77,6 +86,7 @@ for s in d["sections"]:
         if b["kind"] == "check" and not b["confirmed"]:
             asha.call("PUT", f"/api/agents/v1/draft-blocks/{b['id']}", {"action": "edited", "text": "Settled by a lawyer."} if "[[" in b["text"] else {"action": "confirmed"})
 check("once all is settled it can be ready", asha.call("PUT", path + "/ready", {"ready": True})[0] == 204 and look()["ready"])
+check("and the Word file no longer warns", "not ready" not in as_word("?sources=false") and "[Check this]" not in as_word())
 first = d["sections"][0]
 check("one section is written again", asha.call("POST", path + "/write", {"id": new(), "sections": [first["id"]]})[0] == 202)
 d = quiet()

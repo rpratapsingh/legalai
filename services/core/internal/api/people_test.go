@@ -50,7 +50,7 @@ func newOffice(t *testing.T) *testFirm {
 	o.sql("INSERT INTO core.project_members VALUES ($1,$2,$3,'owner'),($1,$2,$4,'viewer')", o.firm, o.project, o.asha, o.vera)
 	pub, key, _ := ed25519.GenerateKey(nil)
 	store := &fakes{}
-	h := New(db, store, store, nil, nil, pub)
+	h := New(db, store, store, nil, nil, nil, pub)
 	o.call = func(user uuid.UUID, method, path, body string) (int, string) {
 		r := httptest.NewRequest(method, "/v1"+path, strings.NewReader(body))
 		r.Header.Set("Content-Type", "application/json")

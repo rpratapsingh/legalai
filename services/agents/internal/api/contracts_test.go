@@ -14,6 +14,7 @@ import (
 
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
+	"google.golang.org/grpc"
 
 	corepb "legalai.local/legalai/contracts/gen/go/corev1"
 	"legalai.local/legalai/libs/go/authz"
@@ -23,6 +24,28 @@ import (
 	"legalai.local/legalai/services/agents/migrations"
 	coredb "legalai.local/legalai/services/core/migrations"
 )
+
+// copier stands in for core when a copy is made.
+type copier struct {
+	core   shelf
+	asked  *corepb.CopyWithChangesRequest
+	refuse bool
+	corepb.ProjectServiceClient
+}
+
+func (c *copier) RecordExport(ctx context.Context, in *corepb.RecordExportRequest, o ...grpc.CallOption) (*corepb.RecordExportResponse, error) {
+	return c.core.RecordExport(ctx, in, o...)
+}
+func (c *copier) StartWork(ctx context.Context, in *corepb.StartWorkRequest, o ...grpc.CallOption) (*corepb.StartWorkResponse, error) {
+	return c.core.StartWork(ctx, in, o...)
+}
+func (c *copier) CopyWithChanges(_ context.Context, in *corepb.CopyWithChangesRequest, _ ...grpc.CallOption) (*corepb.CopyWithChangesResponse, error) {
+	c.asked = in
+	if c.refuse {
+		return &corepb.CopyWithChangesResponse{Outcome: "nothing", Refused: []*corepb.RefusedChange{{Change: 0, Reason: "repeated"}}}, nil
+	}
+	return &corepb.CopyWithChangesResponse{Outcome: "made", Name: "supply (edits).docx"}, nil
+}
 
 func TestWhoCanReviewAContract(t *testing.T) {
 	ctx := context.Background()
@@ -160,7 +183,27 @@ func TestWhoCanReviewAContract(t *testing.T) {
 	if len(r.Grids) != 2 || len(r.Grids[1].Rows) != 1 || r.Grids[1].Rows[0][3].Text != "Rs. 12,000" || !strings.Contains(strings.Join(r.Notes, " "), "could not be read: 2") {
 		t.Errorf("the report: %+v", r)
 	}
+	copies := &copier{core: shelf{files: files, log: written}}
+	srv.Config.Handler = New(Needs{DB: db, Core: copies, Threads: threads{}, Law: law{}, Library: shelfOf, Jobs: jobs, Contract: recipe, Key: pub})
+	fresh := fmt.Sprintf(`{"id":%q}`, uuid.New())
+	for _, who := range []uuid.UUID{viewer, stranger, abroad} {
+		call(who, 404, "POST", one+"/copy", fresh)
+	}
+	if copies.asked != nil {
+		t.Fatal("a copy was made for someone who may not")
+	}
+	if got := call(owner, 200, "POST", one+"/copy", fresh); !strings.Contains(got, `"made":1`) || len(copies.asked.Changes) != 1 || copies.asked.Changes[0].New != "Rs. 12,000" || copies.asked.Changes[0].Comment != "" || copies.asked.DocumentId != files[0].Id {
+		t.Errorf("the copy: %s, from %v", got, copies.asked) // the rejected edit stays out, and so do the reasons
+	}
+	copies.refuse = true
+	if got := call(owner, 200, "POST", one+"/copy", strings.Replace(fresh, "}", `,"comments":true}`, 1)); !strings.Contains(got, `"topic":"Liability"`) || !strings.Contains(got, `"made":0`) || !strings.HasPrefix(copies.asked.Changes[0].Comment, "Liability") {
+		t.Errorf("a refused edit: %s, from %v", got, copies.asked)
+	}
+	copies.asked = nil
 	call(owner, 204, "PUT", rule(liability)+"/edit", `{"action":"reopened"}`)
+	if got := call(owner, 200, "POST", one+"/copy", fresh); !strings.Contains(got, `"nothing"`) || copies.asked != nil {
+		t.Errorf("without accepted edits: %s", got)
+	}
 	if c = look(); c.Open != 1 || c.Rules[0].Edit.Own != nil {
 		t.Errorf("after taking it back: %+v", c.Rules[0].Edit)
 	}

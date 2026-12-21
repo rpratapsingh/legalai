@@ -19,6 +19,7 @@ import (
 	"google.golang.org/grpc/status"
 
 	pb "legalai.local/legalai/contracts/gen/go/corev1"
+	ipb "legalai.local/legalai/contracts/gen/go/ingestv1"
 	"legalai.local/legalai/libs/go/authz"
 	"legalai.local/legalai/libs/go/tenantdb"
 )
@@ -26,8 +27,10 @@ import (
 type Server struct {
 	pb.UnimplementedWorkServiceServer
 	pb.UnimplementedProjectServiceServer
-	DB  *tenantdb.DB
-	Key ed25519.PrivateKey
+	DB     *tenantdb.DB
+	Key    ed25519.PrivateKey
+	Word   ipb.WordServiceClient
+	Reader Reader
 }
 
 // Guard asks for an identity on every ProjectService and LibraryService call. The job services hand

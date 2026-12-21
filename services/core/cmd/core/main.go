@@ -130,7 +130,7 @@ func serve(ctx context.Context) error {
 	public.Mount("/v1/scim/v2", scim.New(db, perMinute)) // a firm's directory, with a key of its own
 	public.Get("/v1/auth/callback", si.Callback)
 	public.Post("/v1/auth/logout", si.Logout)
-	public.Mount("/", api.New(db, store, jobs.Starter{Temporal: temporal}, searchpb.NewSearchServiceClient(search), ingestpb.NewUnlockServiceClient(ingest), key.Public().(ed25519.PublicKey)))
+	public.Mount("/", api.New(db, store, jobs.Starter{Temporal: temporal}, searchpb.NewSearchServiceClient(search), ingestpb.NewUnlockServiceClient(ingest), ingestpb.NewWordServiceClient(ingest), key.Public().(ed25519.PublicKey)))
 	internal := http.NewServeMux()
 	internal.HandleFunc("/internal/session/", si.Check)
 
@@ -139,7 +139,7 @@ func serve(ctx context.Context) error {
 		return err
 	}
 	background := rpc.NewServer(grpc.UnaryInterceptor(work.Guard(key.Public().(ed25519.PublicKey)))) // reachable only inside the cluster
-	tasks := &work.Server{DB: db, Key: key}
+	tasks := &work.Server{DB: db, Key: key, Word: ingestpb.NewWordServiceClient(ingest), Reader: jobs.Starter{Temporal: temporal}}
 	corepb.RegisterWorkServiceServer(background, tasks)
 	corepb.RegisterProjectServiceServer(background, tasks)
 	corepb.RegisterLibraryServiceServer(background, &work.Library{DB: db})

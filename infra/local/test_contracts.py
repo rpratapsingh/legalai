@@ -5,6 +5,7 @@ With the small local model this proves behaviour, not that a result is right.
 """
 import io
 import sys
+import urllib.request
 import uuid
 import zipfile
 
@@ -75,4 +76,29 @@ with zipfile.ZipFile(io.BytesIO(asha.web.open(BASE + path + "/export?as=word").r
 check("the results can be taken out, with the edits a lawyer accepted", "Limit of liability" in words and ("Settled by a lawyer." in words) == any(x.get("edit") for x in r["rules"]))
 original = asha.call("GET", docs)[1]["documents"]
 check("the contract itself is unchanged", len(original) == 1 and original[0]["id"] == file)
+
+
+def fetch(who, document):
+    code, link = who.call("POST", f"{docs}/{document}/link?save=true")
+    return urllib.request.urlopen(link["url"], timeout=30).read() if code == 200 else code
+
+
+def parts(raw):
+    with zipfile.ZipFile(io.BytesIO(raw)) as z:
+        return {n: z.read(n).decode() for n in z.namelist() if n.endswith(".xml")}
+
+
+accepted, before, copy = [x for x in r["rules"] if x.get("edit")], fetch(asha, file), new()
+check("a colleague gets no copy", bilal.call("POST", path + "/copy", {"id": copy})[0] == 404)
+(code, made), (_, twice) = asha.call("POST", path + "/copy", {"id": copy}), asha.call("POST", path + "/copy", {"id": copy})
+print(f"        copy: {made}")
+check("accepted edits are either in the copy or named", code == 200 and made["made"] + len(made["notMade"]) == len(accepted), made)
+if made["outcome"] == "made":
+    wait("the scan of the copy", lambda: any(d["id"] == copy and d["status"] in ("ready", "failed") for d in asha.call("GET", docs)[1]["documents"]) or None)
+    files = asha.call("GET", docs)[1]["documents"]
+    check("asking twice makes one copy, which was read like an upload", len(files) == 2 and next(d["status"] for d in files if d["id"] == copy) == "ready" and twice["name"] == made["name"], files)
+    inside = parts(fetch(asha, copy))
+    check("the edits are tracked changes, without the firm's reasons", "<w:ins " in inside["word/document.xml"] and "Settled by a lawyer." in inside["word/document.xml"] and not any("comments" in n for n in inside), list(inside))
+    check("a colleague cannot fetch it", fetch(bilal, copy) == 404)
+check("the contract's own file is byte for byte the same", fetch(asha, file) == before)
 sys.exit(bool(failures))

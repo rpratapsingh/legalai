@@ -1,9 +1,9 @@
-import { agents, type ContractReview, type ContractReviewSummary, type ContractRule, core, type LibraryLine, type Project, read, type Source } from "@legalai/api-client";
+import { agents, type ContractCopy, type ContractReview, type ContractReviewSummary, type ContractRule, core, type Document, type LibraryLine, type Project, read, type Source } from "@legalai/api-client";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Link, useNavigate } from "@tanstack/react-router";
 import { useState } from "react";
 import { canEdit } from "./data";
-import { ExportButtons } from "./export";
+import { ExportButtons, SaveFile } from "./export";
 import { day } from "./format";
 import { SourcePanel } from "./thread";
 import { Button, Eyebrow, Label, type Look, Problem, Waiting } from "./ui";
@@ -93,6 +93,7 @@ export function ContractView({ project, reviewId }: { project: Project; reviewId
             {edit && c.working && <Button quiet disabled={stop.isPending || stop.isSuccess} onClick={() => stop.mutate()}>Stop</Button>}
             {edit && !c.working && left > 0 && <Button disabled={again.isPending} onClick={() => again.mutate()}>Check {left} again</Button>}</div>
         </div>
+        {edit && !c.working && accepted > 0 && <Copy project={project} review={c} accepted={accepted} />}
         {(stop.error ?? again.error) && <Problem error={stop.error ?? again.error} />}
         {c.unread && <p className="m-0 mt-3 rounded bg-warn-bg px-3 py-2 text-[13px] text-warn">These pages could not be read: {c.unread}. A clause on them would not be found.</p>}
         {shown.length === 0 && <p className="text-soft">Nothing needs you now.</p>}
@@ -100,6 +101,42 @@ export function ContractView({ project, reviewId }: { project: Project; reviewId
       </div></main>
       {source && <SourcePanel projectId={project.id} source={source} onClose={() => setSource(undefined)} />}
     </div>
+  );
+}
+
+const whyNot: Record<ContractCopy["notMade"][number]["reason"], string> = {
+  not_found: "the words do not stand together in one paragraph of the file", repeated: "the words stand in more than one place", already_changed: "someone's tracked changes are in that paragraph already",
+  overlaps: "it touches the same words as another edit", not_possible: "the words are in a place we cannot change, such as a link, a field or a header",
+};
+const noCopy: Record<Exclude<ContractCopy["outcome"], "made">, string> = {
+  not_word: "This is not a Word file we can open.", unreadable: "The file is damaged or built in an unusual way, so no copy was made.", too_big: "The file is too big for this.", nothing: "None of the edits could be made, so there is no copy.",
+};
+
+/** The accepted edits as tracked changes, in a copy that is scanned like any upload. */
+function Copy({ project, review: c, accepted }: { project: Project; review: ContractReview; accepted: number }) {
+  const cache = useQueryClient();
+  const [id, setId] = useState(newId); // the same copy, however often it is sent
+  const [comments, setComments] = useState(false);
+  const make = useMutation({ mutationFn: (copy: string) => read(agents.POST("/v1/contracts/{reviewId}/copy", { params: { path: { reviewId: c.id } }, body: { id: copy, comments } })), onSuccess: () => { setId(newId()); void cache.invalidateQueries({ queryKey: ["documents", project.id] }); } });
+  const got = make.data, made = got?.outcome === "made" ? make.variables : undefined;
+  const files = useQuery<Document[]>({ queryKey: ["documents", project.id], enabled: !!made, queryFn: async () => (await read(core.GET("/v1/projects/{projectId}/documents", { params: { path: { projectId: project.id } } }))).documents, refetchInterval: (q) => { const f = q.state.data?.find((d) => d.id === made); return f && (f.status === "ready" || f.status === "failed") ? false : 1500; } });
+  const file = files.data?.find((d) => d.id === made);
+  if (!/\.docx$/i.test(c.document)) return <p className="m-0 mt-3 text-[13px] text-soft">Tracked changes need a Word file, and this is a PDF. Save the review as Word or Excel for a list of the edits.</p>;
+  return (
+    <section aria-label="Copy with tracked changes" className="mt-4 rounded border border-line px-4 py-3 text-[13px]">
+      <div className="flex flex-wrap items-center gap-x-4 gap-y-2"><Button disabled={make.isPending} onClick={() => make.mutate(id)}>{got ? "Make another copy" : "Make a copy with tracked changes"}</Button>
+        <label className="flex items-center gap-1.5"><input type="checkbox" className="accent-act" checked={comments} onChange={(e) => setComments(e.target.checked)} />Add the reasons as comments</label></div>
+      <p className="m-0 mt-2 text-soft">{comments ? "Whoever gets the file can read the reasons, the other side too. Take the comments out before you send it." : `It holds ${accepted === 1 ? "the edit" : `the ${accepted} edits`} you accepted. The contract itself stays as it is.`}</p>
+      {make.isPending && <Waiting>Making the copy…</Waiting>}
+      {make.error && <Problem error={make.error} />}
+      {got && <div role="status" className="mt-3 border-t border-line pt-3">
+        {got.outcome !== "made" ? <p className="m-0 text-warn">{noCopy[got.outcome]}</p> : <>
+          <p className="m-0 font-medium wrap-anywhere">{got.name}</p>
+          <div className="mt-1.5">{file?.status === "ready" ? <SaveFile projectId={project.id} id={file.id} name={file.name} label="Download" quiet={false} /> : file?.status === "failed" ? <p className="m-0 text-warn">The copy could not be used. {file.problem}</p> : files.error ? <Problem error={files.error} retry={() => void files.refetch()} /> : <Waiting>The copy is being scanned…</Waiting>}</div>
+          {got.addedAfter && <p className="m-0 mt-2">New clauses were put after “{got.addedAfter}”. Check that they belong there, and their numbers.</p>}</>}
+        {got.notMade.length > 0 && <><p className="m-0 mt-2 font-medium text-warn">{got.notMade.length === 1 ? "One edit is not in a copy. Make it by hand:" : `${got.notMade.length} edits are not in a copy. Make them by hand:`}</p><ul className="m-0 pl-5">{got.notMade.map((x, i) => <li key={i}>{x.topic}: {whyNot[x.reason]}.</li>)}</ul></>}
+      </div>}
+    </section>
   );
 }
 

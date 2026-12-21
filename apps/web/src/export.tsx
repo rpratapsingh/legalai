@@ -1,4 +1,4 @@
-import { ApiError } from "@legalai/api-client";
+import { ApiError, core, read } from "@legalai/api-client";
 import { useMutation } from "@tanstack/react-query";
 import { Button, Download, Problem } from "./ui";
 
@@ -7,18 +7,36 @@ const kinds = { excel: { label: "Excel", end: "xlsx" }, word: { label: "Word", e
 /** A file name any computer accepts. */
 export const fileName = (name: string) => name.replace(/[\\/:*?"<>|\u0000-\u001f]+/g, " ").replace(/\s+/g, " ").trim().slice(0, 100) || "export";
 
+function keep(file: Blob, name: string) {
+  const url = URL.createObjectURL(file);
+  const a = document.createElement("a");
+  a.href = url;
+  a.download = name;
+  a.click();
+  URL.revokeObjectURL(url);
+}
+
+/** Saves a file of the matter as it is. The link lasts a minute, so it is used at once and without our cookies. */
+export function SaveFile({ projectId, id, name, label = "Save", quiet = true }: { projectId: string; id: string; name: string; label?: string; quiet?: boolean }) {
+  const save = useMutation({
+    mutationFn: async () => {
+      const link = await read(core.POST("/v1/projects/{projectId}/documents/{documentId}/link", { params: { path: { projectId, documentId: id }, query: { save: true } } }));
+      const got = await fetch(link.url, { credentials: "omit", referrerPolicy: "no-referrer", cache: "no-store" });
+      if (!got.ok) throw new Error("the file could not be fetched");
+      const end = /\.\w+$/.exec(name)?.[0] ?? "";
+      keep(await got.blob(), fileName(name.slice(0, name.length - end.length)) + end);
+    },
+  });
+  return <span className="inline-flex flex-wrap items-center gap-2"><Button quiet={quiet} disabled={save.isPending} aria-label={`${label} ${name}`} onClick={() => save.mutate()}><Download size={13} aria-hidden />{label}</Button>{save.error && <Problem error={save.error} />}</span>;
+}
+
 /** Saves what is shown as a file. The server writes it to the activity log first. */
 export function ExportButtons({ path, name, service = "agents", query = "", only }: { path: string; name: string; service?: "agents" | "core"; query?: string; only?: keyof typeof kinds }) {
   const save = useMutation({
     mutationFn: async (as: keyof typeof kinds) => {
       const r = await fetch(`/api/${service}${path}?${only ? query : `as=${as}`}`);
       if (!r.ok) throw new ApiError(r.status);
-      const url = URL.createObjectURL(await r.blob());
-      const a = document.createElement("a");
-      a.href = url;
-      a.download = `${fileName(name)}.${kinds[as].end}`;
-      a.click();
-      URL.revokeObjectURL(url);
+      keep(await r.blob(), `${fileName(name)}.${kinds[as].end}`);
     },
   });
   return (

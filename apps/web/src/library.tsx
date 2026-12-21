@@ -1,9 +1,9 @@
-import { ApiError, core, type LibraryItem, type LibraryKind, type LibraryLine, type LibraryRule, type LibrarySection, type LibraryVersion, type NewLibraryItem, read } from "@legalai/api-client";
+import { ApiError, core, type Document, type LibraryItem, type LibraryKind, type LibraryLine, type LibraryRule, type LibrarySection, type LibraryVersion, type NewLibraryItem, read } from "@legalai/api-client";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Link, useNavigate, useParams } from "@tanstack/react-router";
 import { type ReactNode, useRef, useState } from "react";
 import { called, usePeople } from "./access";
-import { useMe } from "./data";
+import { useMe, useProjects } from "./data";
 import { Page } from "./shell";
 import { Button, Dot, Eyebrow, Field, Label, Problem, Waiting } from "./ui";
 
@@ -133,6 +133,35 @@ function Body({ v, before }: { v: LibraryVersion; before?: LibraryVersion }) {
 
 const noRule: LibraryRule = { topic: "", position: "", fallback: "", never: "", clause: "", required: false };
 
+const unusable = { not_word: "Only a Word file (.docx) can be used here.", unreadable: "This file could not be opened.", too_big: "This file has too many sections for one template.", empty: "There is no text in this file." };
+
+/** Starts a template from a Word file in a matter, where it was scanned already. */
+function FromWord({ onWords }: { onWords: (s: LibrarySection[]) => void }) {
+  const [open, setOpen] = useState(false);
+  const [matter, setMatter] = useState("");
+  const [file, setFile] = useState("");
+  const matters = useProjects();
+  const files = useQuery<Document[]>({ queryKey: ["documents", matter], enabled: open && !!matter, queryFn: async () => (await read(core.GET("/v1/projects/{projectId}/documents", { params: { path: { projectId: matter } } }))).documents });
+  const word = files.data?.filter((f) => f.status === "ready" && /\.docx$/i.test(f.name)) ?? [];
+  const bring = useMutation({
+    mutationFn: async () => {
+      const { data, error, response } = await core.GET("/v1/projects/{projectId}/documents/{documentId}/template", { params: { path: { projectId: matter, documentId: file } } });
+      if (data) return { sections: data.sections, problem: "" };
+      if (response.status === 422 && error) return { sections: [], problem: unusable[error.reason] };
+      throw new ApiError(response.status);
+    },
+    onSuccess: (r) => { if (r.sections.length) onWords(r.sections); },
+  });
+  if (!open) return <div><Button quiet onClick={() => setOpen(true)}>Start from a Word file</Button></div>;
+  return <fieldset className="m-0 rounded border border-line p-4 text-[13px]"><legend className="px-1 text-soft">Start from a Word file</legend>
+    <p className="m-0 mb-3 text-soft">Choose a file that is in one of your matters. Its headings become sections. Tables, headers, footers and pictures lose their layout or are left out.</p>
+    <div className="grid gap-3 md:grid-cols-2"><label className="text-soft">Matter<select value={matter} onChange={(e) => { setMatter(e.target.value); setFile(""); bring.reset(); }} className={box}><option value="">Choose…</option>{matters.data?.map((p) => <option key={p.id} value={p.id}>{p.clientName}: {p.name}</option>)}</select></label>
+      <label className="text-soft">File<select value={file} disabled={!files.data} onChange={(e) => { setFile(e.target.value); bring.reset(); }} className={box}><option value="">{matter && files.data && !word.length ? "No Word file here" : "Choose…"}</option>{word.map((f) => <option key={f.id} value={f.id}>{f.name}</option>)}</select></label></div>
+    {(matters.error ?? files.error ?? bring.error) && <Problem error={matters.error ?? files.error ?? bring.error} />}
+    {bring.data && <p role="status" className={`m-0 mt-3 ${bring.data.problem ? "text-warn" : ""}`}>{bring.data.problem || `${bring.data.sections.length === 1 ? "One section was" : `${bring.data.sections.length} sections were`} filled in below. Replace every name, sum and date with a gap.`}</p>}
+    <div className="mt-3 flex flex-wrap items-center gap-3"><Button disabled={!file || bring.isPending} onClick={() => bring.mutate()}>Use its wording</Button><span className="text-soft">This replaces the sections below.</span></div></fieldset>;
+}
+
 /** Writes a suggestion. The same form serves a new item and a new version. */
 export function Editor({ kind, itemId, from, onClose }: { kind: LibraryKind; itemId?: string; from?: LibraryVersion; onClose: () => void }) {
   const cache = useQueryClient(), go = useNavigate();
@@ -144,6 +173,7 @@ export function Editor({ kind, itemId, from, onClose }: { kind: LibraryKind; ite
   const [rules, setRules] = useState<LibraryRule[]>(from?.rules.length ? from.rules : [noRule]);
   const [fromMatter, setFromMatter] = useState(false);
   const [clean, setClean] = useState(false);
+  const [brought, setBrought] = useState(false); // the words were taken from a file of a matter
   const body: NewLibraryItem = { ...ids.current, kind, title: title.trim(), about: about.trim(), fromMatter, ...(kind === "clause" ? { text } : kind === "template" ? { sections } : { rules }) };
   const save = useMutation({
     mutationFn: () => itemId ? read(core.POST("/v1/library/{itemId}/versions", { params: { path: { itemId } }, body })) : read(core.POST("/v1/library", { body })),
@@ -156,13 +186,14 @@ export function Editor({ kind, itemId, from, onClose }: { kind: LibraryKind; ite
     <form className="flex flex-col gap-4" onSubmit={(e) => { e.preventDefault(); save.mutate(); }}>
       <Field label="Name" required maxLength={200} value={title} onChange={(e) => setTitle(e.target.value)} /><Field label="When to use it" maxLength={1000} value={about} onChange={(e) => setAbout(e.target.value)} />
       {kind !== "playbook" && <p className="m-0 text-[13px] text-soft">Write a gap as <code>[[what belongs here]]</code>, for example <code>[[name of the tenant]]</code>.</p>}
+      {kind === "template" && <FromWord onWords={(s) => { setSections(s); setFromMatter(true); setBrought(true); setClean(false); }} />}
       {kind === "clause" && area("Wording", text, setText, 20000, 8)}
       {kind === "template" && sections.map((s, i) => <fieldset key={i} className="m-0 flex flex-col gap-3 rounded border border-line p-4"><legend className="sr-only">Section {i + 1}</legend><Field label={`Section ${i + 1}, heading`} maxLength={200} value={s.heading} onChange={(e) => setSections(at(sections, i, { heading: e.target.value }))} />{area("Wording", s.text, (v) => setSections(at(sections, i, { text: v })), 20000, 5)}{sections.length > 1 && <div><Button quiet aria-label={`Remove section ${i + 1}`} onClick={() => setSections(sections.filter((_, n) => n !== i))}>Remove</Button></div>}</fieldset>)}
       {kind === "template" && <div><Button quiet disabled={sections.length >= 60} onClick={() => setSections([...sections, { heading: "", text: "" }])}>Add a section</Button></div>}
       {kind === "playbook" && rules.map((r, i) => <fieldset key={i} className="m-0 flex flex-col gap-3 rounded border border-line p-4"><legend className="sr-only">Rule {i + 1}</legend><Field label={`Rule ${i + 1}, what it is about`} maxLength={120} value={r.topic} onChange={(e) => setRules(at(rules, i, { topic: e.target.value }))} />{area("What we want", r.position, (v) => setRules(at(rules, i, { position: v })), 2000, 2)}{area("What we can still accept", r.fallback, (v) => setRules(at(rules, i, { fallback: v })), 2000, 2)}{area("What we never accept", r.never, (v) => setRules(at(rules, i, { never: v })), 2000, 2)}{area("Wording to use", r.clause, (v) => setRules(at(rules, i, { clause: v })), 5000)}
         <label className="flex items-center gap-2 text-[13px]"><input type="checkbox" checked={r.required} onChange={(e) => setRules(at(rules, i, { required: e.target.checked }))} />A contract without this is incomplete{r.required && !r.clause.trim() && <span className="text-warn">Give the wording to add.</span>}</label>{rules.length > 1 && <div><Button quiet aria-label={`Remove rule ${i + 1}`} onClick={() => setRules(rules.filter((_, n) => n !== i))}>Remove</Button></div>}</fieldset>)}
       {kind === "playbook" && <div><Button quiet disabled={rules.length >= 60} onClick={() => setRules([...rules, noRule])}>Add a rule</Button></div>}
-      <div className="rounded bg-side px-4 py-3 text-[13px]"><label className="flex items-center gap-2"><input type="checkbox" checked={fromMatter} onChange={(e) => { setFromMatter(e.target.checked); setClean(false); }} />This wording comes from a matter</label>
+      <div className="rounded bg-side px-4 py-3 text-[13px]"><label className="flex items-center gap-2"><input type="checkbox" checked={fromMatter} disabled={brought} onChange={(e) => { setFromMatter(e.target.checked); setClean(false); }} />This wording comes from a matter</label>
         {fromMatter && <label className="mt-2 flex items-center gap-2"><input type="checkbox" checked={clean} onChange={(e) => setClean(e.target.checked)} />I took out names, sums and everything else that could point to the client. Everyone in the firm can read the library.</label>}</div>
       {save.error && (status(save.error) === 400 ? <p role="alert" className="m-0 text-[13px] text-warn">Something is missing, or a gap is not closed with ]].</p> : <Problem error={save.error} />)}
       <div className="flex gap-2"><Button type="submit" disabled={!full || (fromMatter && !clean) || save.isPending}>Suggest it</Button><Button quiet onClick={onClose}>Cancel</Button></div>

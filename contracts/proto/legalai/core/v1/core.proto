@@ -79,6 +79,9 @@ service ProjectService {
   rpc ListReadyDocuments(ListReadyDocumentsRequest) returns (ListReadyDocumentsResponse);
   // Writes to the activity log that this person takes a file out of the matter. No file is given without it.
   rpc RecordExport(RecordExportRequest) returns (RecordExportResponse);
+  // Adds a copy of a Word file to the matter, with changes that a lawyer accepted as
+  // Word's own tracked changes. The caller has checked that they were accepted.
+  rpc CopyWithChanges(CopyWithChangesRequest) returns (CopyWithChangesResponse);
 }
 // The firm's own wording. Only what was approved and is in use, so a suggestion
 // or a retired item can never reach a draft or the AI.
@@ -100,6 +103,27 @@ message RecordExportRequest {
   string format = 4;  // excel or word
 }
 message RecordExportResponse {}
+message CopyWithChangesRequest {
+  string project_id = 1;
+  string document_id = 2;
+  string new_document_id = 3; // the same ID gives the same copy
+  repeated WordChange changes = 4;
+}
+message WordChange {
+  string old = 1; // must stand in the file once; empty for a new clause
+  string new = 2;
+  string comment = 3; // shown in Word to whoever gets the file; may be empty
+}
+message CopyWithChangesResponse {
+  string outcome = 1; // made, not_word, unreadable, too_big or nothing
+  string name = 2; // of the copy
+  repeated RefusedChange refused = 3; // the others were made
+  string added_after = 4; // how the paragraph begins that the new clauses follow
+}
+message RefusedChange {
+  int32 change = 1; // its place in the request, from 0
+  string reason = 2; // not_found, repeated, already_changed, overlaps or not_possible
+}
 // kind is what the activity log says was started: task, part, table, dates or problems.
 message StartWorkRequest { string work_id = 1; string project_id = 2; string kind = 3; }
 message StartWorkResponse {}
