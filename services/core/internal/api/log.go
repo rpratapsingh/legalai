@@ -29,6 +29,7 @@ var logKinds = map[LogKind][]string{
 	LogAccess:    {"project", "client", "member", "group", "owner", "wall", "person", "sync", "usage"},
 	LogDeletions: {"deletion", "hold"},
 	LogExports:   {"file", "log"},
+	LogLibrary:   {"library"},
 }
 
 type logFilter struct {
@@ -282,6 +283,25 @@ func said(action, about string, d logDetail) string {
 			return "Removed the monthly limit on model use"
 		}
 		return fmt.Sprintf("Set the monthly limit to %d tokens", d.Tokens)
+	case "person.approver":
+		if is(d.In) {
+			return "Made " + someone + " a library approver"
+		}
+		return someone + " is no longer a library approver"
+	case "library.suggested":
+		return "Suggested " + libraryKind(d.Kind) + " for the library"
+	case "library.withdrawn":
+		return "Withdrew a suggestion for the library"
+	case "library.approved":
+		return "Approved " + libraryKind(d.Kind) + " for the library"
+	case "library.refused":
+		return "Refused " + libraryKind(d.Kind) + " for the library"
+	case "library.retired":
+		return "Retired a library item"
+	case "library.returned":
+		return "Brought back a retired library item"
+	case "library.owner":
+		return "Made " + someone + " the owner of a library item"
 	case "deletion.days":
 		return fmt.Sprintf("Set the time in the trash to %d days", d.Days)
 	case "hold.placed":
@@ -304,4 +324,11 @@ func said(action, about string, d logDetail) string {
 		return fmt.Sprintf("Saved the activity log as Excel, %d entries", d.Entries)
 	}
 	return action
+}
+
+func libraryKind(kind string) string {
+	if kind == "" {
+		return "an item"
+	}
+	return "a " + kind
 }

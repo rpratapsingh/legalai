@@ -230,6 +230,24 @@ func seedLocal(ctx context.Context) error {
 	if err != nil {
 		return err
 	}
+	// Asha and Bilal approve library items. The samples are suggested by one and approved by the other.
+	if _, err := db.ExecContext(ctx, `UPDATE core.users SET is_library_approver=true WHERE id IN ('11111111-1111-4111-8111-111111111111','22222222-2222-4222-8222-222222222222')`); err != nil {
+		return err
+	}
+	samples, err := api.LibrarySamples()
+	if err != nil {
+		return err
+	}
+	for _, s := range samples {
+		if _, err := db.ExecContext(ctx, `WITH i AS (INSERT INTO core.library_items (id,firm_id,kind,owner_id) VALUES ($1,'00000000-0000-4000-8000-000000000001',$3,'11111111-1111-4111-8111-111111111111') ON CONFLICT DO NOTHING RETURNING id, firm_id, owner_id)
+			INSERT INTO core.library_versions (id,firm_id,item_id,number,title,about,body,state,made_by,decided_by,decided_at,review_by)
+			SELECT $2, i.firm_id, i.id, 1, $4, $5, $6, 'approved', i.owner_id, '22222222-2222-4222-8222-222222222222', now(), (now() + interval '1 year')::date FROM i`, s.Id, s.VersionId, string(s.Kind), s.Title, s.About, s.Body); err != nil {
+			return err
+		}
+		if _, err := db.ExecContext(ctx, `UPDATE core.library_items SET live_version=$2 WHERE id=$1 AND live_version IS NULL`, s.Id, s.VersionId); err != nil {
+			return err
+		}
+	}
 	_, err = db.ExecContext(ctx, `WITH f AS (INSERT INTO core.firms VALUES ('00000000-0000-4000-8000-000000000009','legalAI law review') ON CONFLICT DO NOTHING)
 		INSERT INTO core.users (id, firm_id, email, is_reviewer) VALUES ('99999999-9999-4999-8999-999999999999','00000000-0000-4000-8000-000000000009','reviewer@example.test',true) ON CONFLICT DO NOTHING`)
 	return err

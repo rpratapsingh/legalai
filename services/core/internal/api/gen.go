@@ -116,12 +116,58 @@ func (e Kind) Valid() bool {
 	}
 }
 
+// Defines values for LibraryKind.
+const (
+	LibraryClause   LibraryKind = "clause"
+	LibraryPlaybook LibraryKind = "playbook"
+	LibraryTemplate LibraryKind = "template"
+)
+
+// Valid indicates whether the value is a known member of the LibraryKind enum.
+func (e LibraryKind) Valid() bool {
+	switch e {
+	case LibraryClause:
+		return true
+	case LibraryPlaybook:
+		return true
+	case LibraryTemplate:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for LibraryVersionState.
+const (
+	VersionApproved  LibraryVersionState = "approved"
+	VersionRefused   LibraryVersionState = "refused"
+	VersionSuggested LibraryVersionState = "suggested"
+	VersionWithdrawn LibraryVersionState = "withdrawn"
+)
+
+// Valid indicates whether the value is a known member of the LibraryVersionState enum.
+func (e LibraryVersionState) Valid() bool {
+	switch e {
+	case VersionApproved:
+		return true
+	case VersionRefused:
+		return true
+	case VersionSuggested:
+		return true
+	case VersionWithdrawn:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for LogKind.
 const (
 	LogAccess    LogKind = "access"
 	LogDeletions LogKind = "deletions"
 	LogExports   LogKind = "exports"
 	LogFiles     LogKind = "files"
+	LogLibrary   LogKind = "library"
 	LogSignin    LogKind = "signin"
 	LogUse       LogKind = "use"
 )
@@ -136,6 +182,8 @@ func (e LogKind) Valid() bool {
 	case LogExports:
 		return true
 	case LogFiles:
+		return true
+	case LogLibrary:
 		return true
 	case LogSignin:
 		return true
@@ -393,6 +441,107 @@ type HoldList struct {
 // Kind defines model for Kind.
 type Kind string
 
+// LibraryDecision defines model for LibraryDecision.
+type LibraryDecision struct {
+	Approve bool   `json:"approve"`
+	Note    string `json:"note"`
+
+	// ReviewBy When to look at it again. Needed to approve.
+	ReviewBy *openapi_types.Date `json:"reviewBy,omitempty"`
+}
+
+// LibraryItem defines model for LibraryItem.
+type LibraryItem struct {
+	Id          openapi_types.UUID  `json:"id"`
+	Kind        LibraryKind         `json:"kind"`
+	LiveVersion *openapi_types.UUID `json:"liveVersion,omitempty"`
+	Owner       string              `json:"owner"`
+	OwnerId     openapi_types.UUID  `json:"ownerId"`
+	Retired     bool                `json:"retired"`
+
+	// Versions Newest first.
+	Versions []LibraryVersion `json:"versions"`
+}
+
+// LibraryKind defines model for LibraryKind.
+type LibraryKind string
+
+// LibraryLine defines model for LibraryLine.
+type LibraryLine struct {
+	About string             `json:"about"`
+	Id    openapi_types.UUID `json:"id"`
+	Kind  LibraryKind        `json:"kind"`
+
+	// Live It has an approved version.
+	Live bool `json:"live"`
+
+	// Mine All of those are this person's own.
+	Mine     bool                `json:"mine"`
+	Number   *int                `json:"number,omitempty"`
+	Owner    string              `json:"owner"`
+	Retired  bool                `json:"retired"`
+	ReviewBy *openapi_types.Date `json:"reviewBy,omitempty"`
+	Title    string              `json:"title"`
+
+	// Waiting Suggestions this person may see that wait for a decision.
+	Waiting int `json:"waiting"`
+}
+
+// LibraryList defines model for LibraryList.
+type LibraryList struct {
+	Items []LibraryLine `json:"items"`
+}
+
+// LibraryRule defines model for LibraryRule.
+type LibraryRule struct {
+	// Clause The wording to use.
+	Clause string `json:"clause"`
+
+	// Fallback What it can still accept.
+	Fallback string `json:"fallback"`
+
+	// Never What it does not accept.
+	Never string `json:"never"`
+
+	// Position What the firm wants.
+	Position string `json:"position"`
+
+	// Required A contract without it is incomplete.
+	Required bool   `json:"required"`
+	Topic    string `json:"topic"`
+}
+
+// LibrarySection defines model for LibrarySection.
+type LibrarySection struct {
+	Heading string `json:"heading"`
+
+	// Text A gap is written as [[what belongs here]].
+	Text string `json:"text"`
+}
+
+// LibraryVersion defines model for LibraryVersion.
+type LibraryVersion struct {
+	About      string              `json:"about"`
+	DecidedAt  *time.Time          `json:"decidedAt,omitempty"`
+	DecidedBy  *string             `json:"decidedBy,omitempty"`
+	FromMatter bool                `json:"fromMatter"`
+	Id         openapi_types.UUID  `json:"id"`
+	MadeAt     time.Time           `json:"madeAt"`
+	MadeBy     string              `json:"madeBy"`
+	Mine       bool                `json:"mine"`
+	Note       string              `json:"note"`
+	Number     int                 `json:"number"`
+	ReviewBy   *openapi_types.Date `json:"reviewBy,omitempty"`
+	Rules      []LibraryRule       `json:"rules"`
+	Sections   []LibrarySection    `json:"sections"`
+	State      LibraryVersionState `json:"state"`
+	Text       string              `json:"text"`
+	Title      string              `json:"title"`
+}
+
+// LibraryVersionState defines model for LibraryVersion.State.
+type LibraryVersionState string
+
 // Log defines model for Log.
 type Log struct {
 	Entries []LogEntry `json:"entries"`
@@ -422,10 +571,11 @@ type MatterTrash struct {
 
 // Me defines model for Me.
 type Me struct {
-	Email   string             `json:"email"`
-	Firm    string             `json:"firm"`
-	Id      openapi_types.UUID `json:"id"`
-	IsAdmin bool               `json:"isAdmin"`
+	Email             string             `json:"email"`
+	Firm              string             `json:"firm"`
+	Id                openapi_types.UUID `json:"id"`
+	IsAdmin           bool               `json:"isAdmin"`
+	IsLibraryApprover bool               `json:"isLibraryApprover"`
 
 	// IsReviewer One of our own lawyers, who sees only the law review.
 	IsReviewer bool `json:"isReviewer"`
@@ -457,6 +607,21 @@ type NewHold struct {
 	Id        openapi_types.UUID  `json:"id"`
 	ProjectId *openapi_types.UUID `json:"projectId,omitempty"`
 	Reason    string              `json:"reason"`
+}
+
+// NewLibraryItem A template has sections, a clause has text, a playbook has rules.
+type NewLibraryItem struct {
+	About string `json:"about"`
+
+	// FromMatter The wording comes from a matter. Which one is not kept.
+	FromMatter bool               `json:"fromMatter"`
+	Id         openapi_types.UUID `json:"id"`
+	Kind       LibraryKind        `json:"kind"`
+	Rules      *[]LibraryRule     `json:"rules,omitempty"`
+	Sections   *[]LibrarySection  `json:"sections,omitempty"`
+	Text       *string            `json:"text,omitempty"`
+	Title      string             `json:"title"`
+	VersionId  openapi_types.UUID `json:"versionId"`
 }
 
 // NewPerson defines model for NewPerson.
@@ -519,11 +684,12 @@ type PersonChange struct {
 
 // PersonInfo defines model for PersonInfo.
 type PersonInfo struct {
-	Active  bool               `json:"active"`
-	Email   string             `json:"email"`
-	Id      openapi_types.UUID `json:"id"`
-	IsAdmin bool               `json:"isAdmin"`
-	Name    string             `json:"name"`
+	Active            bool               `json:"active"`
+	Email             string             `json:"email"`
+	Id                openapi_types.UUID `json:"id"`
+	IsAdmin           bool               `json:"isAdmin"`
+	IsLibraryApprover bool               `json:"isLibraryApprover"`
+	Name              string             `json:"name"`
 
 	// Synced The firm's directory keeps this person.
 	Synced bool `json:"synced"`
@@ -695,6 +861,16 @@ type SaveGroupJSONBody struct {
 	Name string `json:"name"`
 }
 
+// SetLibraryOwnerJSONBody defines body for SetLibraryOwner for application/json ContentType.
+type SetLibraryOwnerJSONBody struct {
+	UserId openapi_types.UUID `json:"userId"`
+}
+
+// RetireLibraryItemJSONBody defines body for RetireLibraryItem for application/json ContentType.
+type RetireLibraryItemJSONBody struct {
+	Retired bool `json:"retired"`
+}
+
 // ReadLogParams defines parameters for ReadLog.
 type ReadLogParams struct {
 	Person *Person  `form:"person,omitempty" json:"person,omitempty"`
@@ -727,6 +903,11 @@ type ExportLogParams struct {
 // GiveOwnerJSONBody defines body for GiveOwner for application/json ContentType.
 type GiveOwnerJSONBody struct {
 	UserId openapi_types.UUID `json:"userId"`
+}
+
+// SetLibraryApproverJSONBody defines body for SetLibraryApprover for application/json ContentType.
+type SetLibraryApproverJSONBody struct {
+	Approver bool `json:"approver"`
 }
 
 // SearchDocumentsJSONBody defines body for SearchDocuments for application/json ContentType.
@@ -805,6 +986,21 @@ type SaveGroupJSONRequestBody SaveGroupJSONBody
 // PlaceHoldJSONRequestBody defines body for PlaceHold for application/json ContentType.
 type PlaceHoldJSONRequestBody = NewHold
 
+// AddLibraryItemJSONRequestBody defines body for AddLibraryItem for application/json ContentType.
+type AddLibraryItemJSONRequestBody = NewLibraryItem
+
+// DecideLibraryVersionJSONRequestBody defines body for DecideLibraryVersion for application/json ContentType.
+type DecideLibraryVersionJSONRequestBody = LibraryDecision
+
+// SetLibraryOwnerJSONRequestBody defines body for SetLibraryOwner for application/json ContentType.
+type SetLibraryOwnerJSONRequestBody SetLibraryOwnerJSONBody
+
+// RetireLibraryItemJSONRequestBody defines body for RetireLibraryItem for application/json ContentType.
+type RetireLibraryItemJSONRequestBody RetireLibraryItemJSONBody
+
+// AddLibraryVersionJSONRequestBody defines body for AddLibraryVersion for application/json ContentType.
+type AddLibraryVersionJSONRequestBody = NewLibraryItem
+
 // GiveOwnerJSONRequestBody defines body for GiveOwner for application/json ContentType.
 type GiveOwnerJSONRequestBody GiveOwnerJSONBody
 
@@ -813,6 +1009,9 @@ type AddPersonJSONRequestBody = NewPerson
 
 // ChangePersonJSONRequestBody defines body for ChangePerson for application/json ContentType.
 type ChangePersonJSONRequestBody = PersonChange
+
+// SetLibraryApproverJSONRequestBody defines body for SetLibraryApprover for application/json ContentType.
+type SetLibraryApproverJSONRequestBody SetLibraryApproverJSONBody
 
 // CreateProjectJSONRequestBody defines body for CreateProject for application/json ContentType.
 type CreateProjectJSONRequestBody = NewProject
@@ -889,6 +1088,30 @@ type ServerInterface interface {
 	// (DELETE /v1/holds/{holdId})
 	LiftHold(w http.ResponseWriter, r *http.Request, holdId openapi_types.UUID)
 
+	// (GET /v1/library)
+	ListLibrary(w http.ResponseWriter, r *http.Request)
+
+	// (POST /v1/library)
+	AddLibraryItem(w http.ResponseWriter, r *http.Request)
+
+	// (DELETE /v1/library-versions/{versionId})
+	WithdrawLibraryVersion(w http.ResponseWriter, r *http.Request, versionId openapi_types.UUID)
+
+	// (POST /v1/library-versions/{versionId}/decision)
+	DecideLibraryVersion(w http.ResponseWriter, r *http.Request, versionId openapi_types.UUID)
+
+	// (GET /v1/library/{itemId})
+	GetLibraryItem(w http.ResponseWriter, r *http.Request, itemId openapi_types.UUID)
+
+	// (PUT /v1/library/{itemId}/owner)
+	SetLibraryOwner(w http.ResponseWriter, r *http.Request, itemId openapi_types.UUID)
+
+	// (PUT /v1/library/{itemId}/retired)
+	RetireLibraryItem(w http.ResponseWriter, r *http.Request, itemId openapi_types.UUID)
+
+	// (POST /v1/library/{itemId}/versions)
+	AddLibraryVersion(w http.ResponseWriter, r *http.Request, itemId openapi_types.UUID)
+
 	// (GET /v1/log)
 	ReadLog(w http.ResponseWriter, r *http.Request, params ReadLogParams)
 
@@ -912,6 +1135,9 @@ type ServerInterface interface {
 
 	// (PUT /v1/people/{userId})
 	ChangePerson(w http.ResponseWriter, r *http.Request, userId openapi_types.UUID)
+
+	// (PUT /v1/people/{userId}/approver)
+	SetLibraryApprover(w http.ResponseWriter, r *http.Request, userId openapi_types.UUID)
 
 	// (GET /v1/projects)
 	ListProjects(w http.ResponseWriter, r *http.Request)
@@ -1097,6 +1323,46 @@ func (_ Unimplemented) LiftHold(w http.ResponseWriter, r *http.Request, holdId o
 	w.WriteHeader(http.StatusNotImplemented)
 }
 
+// (GET /v1/library)
+func (_ Unimplemented) ListLibrary(w http.ResponseWriter, r *http.Request) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// (POST /v1/library)
+func (_ Unimplemented) AddLibraryItem(w http.ResponseWriter, r *http.Request) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// (DELETE /v1/library-versions/{versionId})
+func (_ Unimplemented) WithdrawLibraryVersion(w http.ResponseWriter, r *http.Request, versionId openapi_types.UUID) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// (POST /v1/library-versions/{versionId}/decision)
+func (_ Unimplemented) DecideLibraryVersion(w http.ResponseWriter, r *http.Request, versionId openapi_types.UUID) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// (GET /v1/library/{itemId})
+func (_ Unimplemented) GetLibraryItem(w http.ResponseWriter, r *http.Request, itemId openapi_types.UUID) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// (PUT /v1/library/{itemId}/owner)
+func (_ Unimplemented) SetLibraryOwner(w http.ResponseWriter, r *http.Request, itemId openapi_types.UUID) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// (PUT /v1/library/{itemId}/retired)
+func (_ Unimplemented) RetireLibraryItem(w http.ResponseWriter, r *http.Request, itemId openapi_types.UUID) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// (POST /v1/library/{itemId}/versions)
+func (_ Unimplemented) AddLibraryVersion(w http.ResponseWriter, r *http.Request, itemId openapi_types.UUID) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
 // (GET /v1/log)
 func (_ Unimplemented) ReadLog(w http.ResponseWriter, r *http.Request, params ReadLogParams) {
 	w.WriteHeader(http.StatusNotImplemented)
@@ -1134,6 +1400,11 @@ func (_ Unimplemented) AddPerson(w http.ResponseWriter, r *http.Request) {
 
 // (PUT /v1/people/{userId})
 func (_ Unimplemented) ChangePerson(w http.ResponseWriter, r *http.Request, userId openapi_types.UUID) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// (PUT /v1/people/{userId}/approver)
+func (_ Unimplemented) SetLibraryApprover(w http.ResponseWriter, r *http.Request, userId openapi_types.UUID) {
 	w.WriteHeader(http.StatusNotImplemented)
 }
 
@@ -1604,6 +1875,190 @@ func (siw *ServerInterfaceWrapper) LiftHold(w http.ResponseWriter, r *http.Reque
 	handler.ServeHTTP(w, r)
 }
 
+// ListLibrary operation middleware
+func (siw *ServerInterfaceWrapper) ListLibrary(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ListLibrary(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// AddLibraryItem operation middleware
+func (siw *ServerInterfaceWrapper) AddLibraryItem(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.AddLibraryItem(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// WithdrawLibraryVersion operation middleware
+func (siw *ServerInterfaceWrapper) WithdrawLibraryVersion(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "versionId" -------------
+	var versionId openapi_types.UUID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "versionId", chi.URLParam(r, "versionId"), &versionId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "versionId", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.WithdrawLibraryVersion(w, r, versionId)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// DecideLibraryVersion operation middleware
+func (siw *ServerInterfaceWrapper) DecideLibraryVersion(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "versionId" -------------
+	var versionId openapi_types.UUID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "versionId", chi.URLParam(r, "versionId"), &versionId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "versionId", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.DecideLibraryVersion(w, r, versionId)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// GetLibraryItem operation middleware
+func (siw *ServerInterfaceWrapper) GetLibraryItem(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "itemId" -------------
+	var itemId openapi_types.UUID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "itemId", chi.URLParam(r, "itemId"), &itemId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "itemId", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.GetLibraryItem(w, r, itemId)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// SetLibraryOwner operation middleware
+func (siw *ServerInterfaceWrapper) SetLibraryOwner(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "itemId" -------------
+	var itemId openapi_types.UUID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "itemId", chi.URLParam(r, "itemId"), &itemId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "itemId", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.SetLibraryOwner(w, r, itemId)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// RetireLibraryItem operation middleware
+func (siw *ServerInterfaceWrapper) RetireLibraryItem(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "itemId" -------------
+	var itemId openapi_types.UUID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "itemId", chi.URLParam(r, "itemId"), &itemId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "itemId", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.RetireLibraryItem(w, r, itemId)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// AddLibraryVersion operation middleware
+func (siw *ServerInterfaceWrapper) AddLibraryVersion(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "itemId" -------------
+	var itemId openapi_types.UUID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "itemId", chi.URLParam(r, "itemId"), &itemId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "itemId", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.AddLibraryVersion(w, r, itemId)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
 // ReadLog operation middleware
 func (siw *ServerInterfaceWrapper) ReadLog(w http.ResponseWriter, r *http.Request) {
 
@@ -1886,6 +2341,32 @@ func (siw *ServerInterfaceWrapper) ChangePerson(w http.ResponseWriter, r *http.R
 
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		siw.Handler.ChangePerson(w, r, userId)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// SetLibraryApprover operation middleware
+func (siw *ServerInterfaceWrapper) SetLibraryApprover(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "userId" -------------
+	var userId openapi_types.UUID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "userId", chi.URLParam(r, "userId"), &userId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "userId", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.SetLibraryApprover(w, r, userId)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -3331,6 +3812,33 @@ func HandlerWithOptions(si ServerInterface, options ChiServerOptions) http.Handl
 		r.Delete(options.BaseURL+"/v1/sync-keys/{keyId}", wrapper.RevokeSyncKey)
 	})
 	r.Group(func(r chi.Router) {
+		r.Get(options.BaseURL+"/v1/library", wrapper.ListLibrary)
+	})
+	r.Group(func(r chi.Router) {
+		r.Post(options.BaseURL+"/v1/library", wrapper.AddLibraryItem)
+	})
+	r.Group(func(r chi.Router) {
+		r.Get(options.BaseURL+"/v1/library/{itemId}", wrapper.GetLibraryItem)
+	})
+	r.Group(func(r chi.Router) {
+		r.Post(options.BaseURL+"/v1/library/{itemId}/versions", wrapper.AddLibraryVersion)
+	})
+	r.Group(func(r chi.Router) {
+		r.Put(options.BaseURL+"/v1/library/{itemId}/retired", wrapper.RetireLibraryItem)
+	})
+	r.Group(func(r chi.Router) {
+		r.Put(options.BaseURL+"/v1/library/{itemId}/owner", wrapper.SetLibraryOwner)
+	})
+	r.Group(func(r chi.Router) {
+		r.Delete(options.BaseURL+"/v1/library-versions/{versionId}", wrapper.WithdrawLibraryVersion)
+	})
+	r.Group(func(r chi.Router) {
+		r.Post(options.BaseURL+"/v1/library-versions/{versionId}/decision", wrapper.DecideLibraryVersion)
+	})
+	r.Group(func(r chi.Router) {
+		r.Put(options.BaseURL+"/v1/people/{userId}/approver", wrapper.SetLibraryApprover)
+	})
+	r.Group(func(r chi.Router) {
 		r.Get(options.BaseURL+"/v1/projects/{projectId}/documents", wrapper.ListDocuments)
 	})
 	r.Group(func(r chi.Router) {
@@ -3592,6 +4100,149 @@ func (response LiftHold204Response) VisitLiftHoldResponse(w http.ResponseWriter)
 	return nil
 }
 
+type ListLibraryRequestObject struct {
+}
+
+type ListLibraryResponseObject interface {
+	VisitListLibraryResponse(w http.ResponseWriter) error
+}
+
+type ListLibrary200JSONResponse LibraryList
+
+func (response ListLibrary200JSONResponse) VisitListLibraryResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type AddLibraryItemRequestObject struct {
+	Body *AddLibraryItemJSONRequestBody
+}
+
+type AddLibraryItemResponseObject interface {
+	VisitAddLibraryItemResponse(w http.ResponseWriter) error
+}
+
+type AddLibraryItem204Response struct {
+}
+
+func (response AddLibraryItem204Response) VisitAddLibraryItemResponse(w http.ResponseWriter) error {
+	w.WriteHeader(204)
+	return nil
+}
+
+type WithdrawLibraryVersionRequestObject struct {
+	VersionId openapi_types.UUID `json:"versionId"`
+}
+
+type WithdrawLibraryVersionResponseObject interface {
+	VisitWithdrawLibraryVersionResponse(w http.ResponseWriter) error
+}
+
+type WithdrawLibraryVersion204Response struct {
+}
+
+func (response WithdrawLibraryVersion204Response) VisitWithdrawLibraryVersionResponse(w http.ResponseWriter) error {
+	w.WriteHeader(204)
+	return nil
+}
+
+type DecideLibraryVersionRequestObject struct {
+	VersionId openapi_types.UUID `json:"versionId"`
+	Body      *DecideLibraryVersionJSONRequestBody
+}
+
+type DecideLibraryVersionResponseObject interface {
+	VisitDecideLibraryVersionResponse(w http.ResponseWriter) error
+}
+
+type DecideLibraryVersion204Response struct {
+}
+
+func (response DecideLibraryVersion204Response) VisitDecideLibraryVersionResponse(w http.ResponseWriter) error {
+	w.WriteHeader(204)
+	return nil
+}
+
+type GetLibraryItemRequestObject struct {
+	ItemId openapi_types.UUID `json:"itemId"`
+}
+
+type GetLibraryItemResponseObject interface {
+	VisitGetLibraryItemResponse(w http.ResponseWriter) error
+}
+
+type GetLibraryItem200JSONResponse LibraryItem
+
+func (response GetLibraryItem200JSONResponse) VisitGetLibraryItemResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type SetLibraryOwnerRequestObject struct {
+	ItemId openapi_types.UUID `json:"itemId"`
+	Body   *SetLibraryOwnerJSONRequestBody
+}
+
+type SetLibraryOwnerResponseObject interface {
+	VisitSetLibraryOwnerResponse(w http.ResponseWriter) error
+}
+
+type SetLibraryOwner204Response struct {
+}
+
+func (response SetLibraryOwner204Response) VisitSetLibraryOwnerResponse(w http.ResponseWriter) error {
+	w.WriteHeader(204)
+	return nil
+}
+
+type RetireLibraryItemRequestObject struct {
+	ItemId openapi_types.UUID `json:"itemId"`
+	Body   *RetireLibraryItemJSONRequestBody
+}
+
+type RetireLibraryItemResponseObject interface {
+	VisitRetireLibraryItemResponse(w http.ResponseWriter) error
+}
+
+type RetireLibraryItem204Response struct {
+}
+
+func (response RetireLibraryItem204Response) VisitRetireLibraryItemResponse(w http.ResponseWriter) error {
+	w.WriteHeader(204)
+	return nil
+}
+
+type AddLibraryVersionRequestObject struct {
+	ItemId openapi_types.UUID `json:"itemId"`
+	Body   *AddLibraryVersionJSONRequestBody
+}
+
+type AddLibraryVersionResponseObject interface {
+	VisitAddLibraryVersionResponse(w http.ResponseWriter) error
+}
+
+type AddLibraryVersion204Response struct {
+}
+
+func (response AddLibraryVersion204Response) VisitAddLibraryVersionResponse(w http.ResponseWriter) error {
+	w.WriteHeader(204)
+	return nil
+}
+
 type ReadLogRequestObject struct {
 	Params ReadLogParams
 }
@@ -3765,6 +4416,23 @@ type ChangePerson204Response struct {
 }
 
 func (response ChangePerson204Response) VisitChangePersonResponse(w http.ResponseWriter) error {
+	w.WriteHeader(204)
+	return nil
+}
+
+type SetLibraryApproverRequestObject struct {
+	UserId openapi_types.UUID `json:"userId"`
+	Body   *SetLibraryApproverJSONRequestBody
+}
+
+type SetLibraryApproverResponseObject interface {
+	VisitSetLibraryApproverResponse(w http.ResponseWriter) error
+}
+
+type SetLibraryApprover204Response struct {
+}
+
+func (response SetLibraryApprover204Response) VisitSetLibraryApproverResponse(w http.ResponseWriter) error {
 	w.WriteHeader(204)
 	return nil
 }
@@ -4663,6 +5331,30 @@ type StrictServerInterface interface {
 	// (DELETE /v1/holds/{holdId})
 	LiftHold(ctx context.Context, request LiftHoldRequestObject) (LiftHoldResponseObject, error)
 
+	// (GET /v1/library)
+	ListLibrary(ctx context.Context, request ListLibraryRequestObject) (ListLibraryResponseObject, error)
+
+	// (POST /v1/library)
+	AddLibraryItem(ctx context.Context, request AddLibraryItemRequestObject) (AddLibraryItemResponseObject, error)
+
+	// (DELETE /v1/library-versions/{versionId})
+	WithdrawLibraryVersion(ctx context.Context, request WithdrawLibraryVersionRequestObject) (WithdrawLibraryVersionResponseObject, error)
+
+	// (POST /v1/library-versions/{versionId}/decision)
+	DecideLibraryVersion(ctx context.Context, request DecideLibraryVersionRequestObject) (DecideLibraryVersionResponseObject, error)
+
+	// (GET /v1/library/{itemId})
+	GetLibraryItem(ctx context.Context, request GetLibraryItemRequestObject) (GetLibraryItemResponseObject, error)
+
+	// (PUT /v1/library/{itemId}/owner)
+	SetLibraryOwner(ctx context.Context, request SetLibraryOwnerRequestObject) (SetLibraryOwnerResponseObject, error)
+
+	// (PUT /v1/library/{itemId}/retired)
+	RetireLibraryItem(ctx context.Context, request RetireLibraryItemRequestObject) (RetireLibraryItemResponseObject, error)
+
+	// (POST /v1/library/{itemId}/versions)
+	AddLibraryVersion(ctx context.Context, request AddLibraryVersionRequestObject) (AddLibraryVersionResponseObject, error)
+
 	// (GET /v1/log)
 	ReadLog(ctx context.Context, request ReadLogRequestObject) (ReadLogResponseObject, error)
 
@@ -4686,6 +5378,9 @@ type StrictServerInterface interface {
 
 	// (PUT /v1/people/{userId})
 	ChangePerson(ctx context.Context, request ChangePersonRequestObject) (ChangePersonResponseObject, error)
+
+	// (PUT /v1/people/{userId}/approver)
+	SetLibraryApprover(ctx context.Context, request SetLibraryApproverRequestObject) (SetLibraryApproverResponseObject, error)
 
 	// (GET /v1/projects)
 	ListProjects(ctx context.Context, request ListProjectsRequestObject) (ListProjectsResponseObject, error)
@@ -5180,6 +5875,245 @@ func (sh *strictHandler) LiftHold(w http.ResponseWriter, r *http.Request, holdId
 	}
 }
 
+// ListLibrary operation middleware
+func (sh *strictHandler) ListLibrary(w http.ResponseWriter, r *http.Request) {
+	var request ListLibraryRequestObject
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.ListLibrary(ctx, request.(ListLibraryRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "ListLibrary")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(ListLibraryResponseObject); ok {
+		if err := validResponse.VisitListLibraryResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// AddLibraryItem operation middleware
+func (sh *strictHandler) AddLibraryItem(w http.ResponseWriter, r *http.Request) {
+	var request AddLibraryItemRequestObject
+
+	var body AddLibraryItemJSONRequestBody
+	if err := runtime.BindJSONBody(r, &body); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.AddLibraryItem(ctx, request.(AddLibraryItemRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "AddLibraryItem")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(AddLibraryItemResponseObject); ok {
+		if err := validResponse.VisitAddLibraryItemResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// WithdrawLibraryVersion operation middleware
+func (sh *strictHandler) WithdrawLibraryVersion(w http.ResponseWriter, r *http.Request, versionId openapi_types.UUID) {
+	var request WithdrawLibraryVersionRequestObject
+
+	request.VersionId = versionId
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.WithdrawLibraryVersion(ctx, request.(WithdrawLibraryVersionRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "WithdrawLibraryVersion")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(WithdrawLibraryVersionResponseObject); ok {
+		if err := validResponse.VisitWithdrawLibraryVersionResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// DecideLibraryVersion operation middleware
+func (sh *strictHandler) DecideLibraryVersion(w http.ResponseWriter, r *http.Request, versionId openapi_types.UUID) {
+	var request DecideLibraryVersionRequestObject
+
+	request.VersionId = versionId
+
+	var body DecideLibraryVersionJSONRequestBody
+	if err := runtime.BindJSONBody(r, &body); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.DecideLibraryVersion(ctx, request.(DecideLibraryVersionRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "DecideLibraryVersion")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(DecideLibraryVersionResponseObject); ok {
+		if err := validResponse.VisitDecideLibraryVersionResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// GetLibraryItem operation middleware
+func (sh *strictHandler) GetLibraryItem(w http.ResponseWriter, r *http.Request, itemId openapi_types.UUID) {
+	var request GetLibraryItemRequestObject
+
+	request.ItemId = itemId
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.GetLibraryItem(ctx, request.(GetLibraryItemRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "GetLibraryItem")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(GetLibraryItemResponseObject); ok {
+		if err := validResponse.VisitGetLibraryItemResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// SetLibraryOwner operation middleware
+func (sh *strictHandler) SetLibraryOwner(w http.ResponseWriter, r *http.Request, itemId openapi_types.UUID) {
+	var request SetLibraryOwnerRequestObject
+
+	request.ItemId = itemId
+
+	var body SetLibraryOwnerJSONRequestBody
+	if err := runtime.BindJSONBody(r, &body); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.SetLibraryOwner(ctx, request.(SetLibraryOwnerRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "SetLibraryOwner")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(SetLibraryOwnerResponseObject); ok {
+		if err := validResponse.VisitSetLibraryOwnerResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// RetireLibraryItem operation middleware
+func (sh *strictHandler) RetireLibraryItem(w http.ResponseWriter, r *http.Request, itemId openapi_types.UUID) {
+	var request RetireLibraryItemRequestObject
+
+	request.ItemId = itemId
+
+	var body RetireLibraryItemJSONRequestBody
+	if err := runtime.BindJSONBody(r, &body); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.RetireLibraryItem(ctx, request.(RetireLibraryItemRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "RetireLibraryItem")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(RetireLibraryItemResponseObject); ok {
+		if err := validResponse.VisitRetireLibraryItemResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// AddLibraryVersion operation middleware
+func (sh *strictHandler) AddLibraryVersion(w http.ResponseWriter, r *http.Request, itemId openapi_types.UUID) {
+	var request AddLibraryVersionRequestObject
+
+	request.ItemId = itemId
+
+	var body AddLibraryVersionJSONRequestBody
+	if err := runtime.BindJSONBody(r, &body); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.AddLibraryVersion(ctx, request.(AddLibraryVersionRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "AddLibraryVersion")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(AddLibraryVersionResponseObject); ok {
+		if err := validResponse.VisitAddLibraryVersionResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
 // ReadLog operation middleware
 func (sh *strictHandler) ReadLog(w http.ResponseWriter, r *http.Request, params ReadLogParams) {
 	var request ReadLogRequestObject
@@ -5394,6 +6328,39 @@ func (sh *strictHandler) ChangePerson(w http.ResponseWriter, r *http.Request, us
 		sh.options.ResponseErrorHandlerFunc(w, r, err)
 	} else if validResponse, ok := response.(ChangePersonResponseObject); ok {
 		if err := validResponse.VisitChangePersonResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// SetLibraryApprover operation middleware
+func (sh *strictHandler) SetLibraryApprover(w http.ResponseWriter, r *http.Request, userId openapi_types.UUID) {
+	var request SetLibraryApproverRequestObject
+
+	request.UserId = userId
+
+	var body SetLibraryApproverJSONRequestBody
+	if err := runtime.BindJSONBody(r, &body); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.SetLibraryApprover(ctx, request.(SetLibraryApproverRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "SetLibraryApprover")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(SetLibraryApproverResponseObject); ok {
+		if err := validResponse.VisitSetLibraryApproverResponse(w); err != nil {
 			sh.options.ResponseErrorHandlerFunc(w, r, err)
 		}
 	} else if response != nil {

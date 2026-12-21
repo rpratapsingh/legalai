@@ -174,6 +174,53 @@ paths:
   /v1/sync-keys/{keyId}:
     parameters: [{ name: keyId, in: path, required: true, schema: { type: string, format: uuid } }]
     delete: { operationId: revokeSyncKey, description: For admins. It stops working at once., responses: { "204": { description: ended } } }
+  /v1/library:
+    get: { operationId: listLibrary, description: "Approved items for everyone. Suggestions for whoever made them and for approvers.", responses: { "200": { description: ok, content: { application/json: { schema: { $ref: "#/components/schemas/LibraryList" } } } } } }
+    post:
+      operationId: addLibraryItem
+      description: Suggests a new item. Nobody is offered it before someone else approves it.
+      requestBody: { required: true, content: { application/json: { schema: { $ref: "#/components/schemas/NewLibraryItem" } } } }
+      responses: { "204": { description: done } }
+  /v1/library/{itemId}:
+    parameters: [{ name: itemId, in: path, required: true, schema: { type: string, format: uuid } }]
+    get: { operationId: getLibraryItem, responses: { "200": { description: ok, content: { application/json: { schema: { $ref: "#/components/schemas/LibraryItem" } } } } } }
+  /v1/library/{itemId}/versions:
+    parameters: [{ name: itemId, in: path, required: true, schema: { type: string, format: uuid } }]
+    post:
+      operationId: addLibraryVersion
+      requestBody: { required: true, content: { application/json: { schema: { $ref: "#/components/schemas/NewLibraryItem" } } } }
+      responses: { "204": { description: done } }
+  /v1/library/{itemId}/retired:
+    parameters: [{ name: itemId, in: path, required: true, schema: { type: string, format: uuid } }]
+    put:
+      operationId: retireLibraryItem
+      description: For approvers.
+      requestBody: { required: true, content: { application/json: { schema: { type: object, required: [retired], properties: { retired: { type: boolean } } } } } }
+      responses: { "204": { description: done } }
+  /v1/library/{itemId}/owner:
+    parameters: [{ name: itemId, in: path, required: true, schema: { type: string, format: uuid } }]
+    put:
+      operationId: setLibraryOwner
+      description: For the owner and for approvers.
+      requestBody: { required: true, content: { application/json: { schema: { type: object, required: [userId], properties: { userId: { type: string, format: uuid } } } } } }
+      responses: { "204": { description: done } }
+  /v1/library-versions/{versionId}:
+    parameters: [{ name: versionId, in: path, required: true, schema: { type: string, format: uuid } }]
+    delete: { operationId: withdrawLibraryVersion, description: "For whoever suggested it, until it is decided.", responses: { "204": { description: done } } }
+  /v1/library-versions/{versionId}/decision:
+    parameters: [{ name: versionId, in: path, required: true, schema: { type: string, format: uuid } }]
+    post:
+      operationId: decideLibraryVersion
+      description: "For approvers, about someone else's version. 400 about one's own, 409 when a newer version is approved already."
+      requestBody: { required: true, content: { application/json: { schema: { $ref: "#/components/schemas/LibraryDecision" } } } }
+      responses: { "204": { description: done } }
+  /v1/people/{userId}/approver:
+    parameters: [{ name: userId, in: path, required: true, schema: { type: string, format: uuid } }]
+    put:
+      operationId: setLibraryApprover
+      description: For admins.
+      requestBody: { required: true, content: { application/json: { schema: { type: object, required: [approver], properties: { approver: { type: boolean } } } } } }
+      responses: { "204": { description: done } }
   /v1/projects/{projectId}/documents:
     parameters: [{ $ref: "#/components/parameters/ProjectId" }]
     get: { operationId: listDocuments, responses: { "200": { description: ok, content: { application/json: { schema: { $ref: "#/components/schemas/DocumentList" } } } } } }
@@ -248,7 +295,7 @@ components:
   schemas:
     Role: { type: string, enum: [owner, editor, viewer] }
     Kind: { type: string, enum: [litigation, due_diligence, contract, advisory] }
-    Me: { type: object, required: [id, email, isAdmin, isReviewer, firm], properties: { isReviewer: { type: boolean, description: "One of our own lawyers, who sees only the law review." }, id: { type: string, format: uuid }, email: { type: string }, isAdmin: { type: boolean }, firm: { type: string } } }
+    Me: { type: object, required: [id, email, isAdmin, isReviewer, isLibraryApprover, firm], properties: { isLibraryApprover: { type: boolean }, isReviewer: { type: boolean, description: "One of our own lawyers, who sees only the law review." }, id: { type: string, format: uuid }, email: { type: string }, isAdmin: { type: boolean }, firm: { type: string } } }
     NewClient: { type: object, required: [name], properties: { name: { type: string, minLength: 1, maxLength: 200 } } }
     Client: { type: object, required: [id, name, projectCount], properties: { id: { type: string, format: uuid }, name: { type: string }, projectCount: { type: integer, description: Only projects this person can open. } } }
     ClientList: { type: object, required: [clients], properties: { clients: { type: array, items: { $ref: "#/components/schemas/Client" } } } }
@@ -280,7 +327,7 @@ components:
     DocumentHits: { type: object, required: [hits, keywordOnly], properties: { hits: { type: array, items: { $ref: "#/components/schemas/DocumentHit" } }, keywordOnly: { type: boolean, description: Only exact words were searched this time. } } }
     DocumentList: { type: object, required: [documents], properties: { documents: { type: array, items: { $ref: "#/components/schemas/Document" } } } }
     ProjectList: { type: object, required: [projects], properties: { projects: { type: array, items: { $ref: "#/components/schemas/Project" } } } }
-    PersonInfo: { type: object, required: [id, name, email, isAdmin, active, synced], properties: { synced: { type: boolean, description: The firm's directory keeps this person. }, id: { type: string, format: uuid }, name: { type: string }, email: { type: string }, isAdmin: { type: boolean }, active: { type: boolean } } }
+    PersonInfo: { type: object, required: [id, name, email, isAdmin, isLibraryApprover, active, synced], properties: { isLibraryApprover: { type: boolean }, synced: { type: boolean, description: The firm's directory keeps this person. }, id: { type: string, format: uuid }, name: { type: string }, email: { type: string }, isAdmin: { type: boolean }, active: { type: boolean } } }
     PeopleList: { type: object, required: [people], properties: { people: { type: array, items: { $ref: "#/components/schemas/PersonInfo" } } } }
     NewPerson: { type: object, required: [id, email, name, isAdmin], properties: { id: { type: string, format: uuid }, email: { type: string, maxLength: 254 }, name: { type: string, maxLength: 100 }, isAdmin: { type: boolean } } }
     PersonChange: { type: object, required: [name, isAdmin, active], properties: { name: { type: string, maxLength: 100 }, isAdmin: { type: boolean }, active: { type: boolean } } }
@@ -296,7 +343,7 @@ components:
     WallList: { type: object, required: [walls], properties: { walls: { type: array, items: { $ref: "#/components/schemas/Wall" } } } }
     WallTarget: { type: object, required: [name, clientName], properties: { clientId: { type: string, format: uuid }, projectId: { type: string, format: uuid }, name: { type: string }, clientName: { type: string } } }
     WallTargetList: { type: object, required: [targets], properties: { targets: { type: array, items: { $ref: "#/components/schemas/WallTarget" } } } }
-    LogKind: { type: string, enum: [signin, use, files, access, deletions, exports], x-enum-varnames: [LogSignin, LogUse, LogFiles, LogAccess, LogDeletions, LogExports] }
+    LogKind: { type: string, enum: [signin, use, files, access, deletions, exports, library], x-enum-varnames: [LogSignin, LogUse, LogFiles, LogAccess, LogDeletions, LogExports, LogLibrary] }
     LogEntry: { type: object, required: [id, at, who, what, matter, client, restricted], properties: { id: { type: integer, format: int64 }, at: { type: string, format: date-time }, who: { type: string }, what: { type: string }, matter: { type: string }, client: { type: string }, restricted: { type: boolean, description: A matter that is closed to the person who asks. } } }
     Log: { type: object, required: [entries, more], properties: { entries: { type: array, items: { $ref: "#/components/schemas/LogEntry" } }, more: { type: boolean } } }
     Deletion: { type: object, required: [held, trashDays], properties: { held: { type: boolean, description: A legal hold applies. }, trashDays: { type: integer }, askedBy: { type: string }, askedAt: { type: string, format: date-time } } }
@@ -321,3 +368,28 @@ components:
     SyncKey: { type: object, required: [id, createdBy, createdAt], properties: { id: { type: string, format: uuid }, createdBy: { type: string }, createdAt: { type: string, format: date-time }, lastUsed: { type: string, format: date-time } } }
     NewSyncKey: { type: object, required: [id, key], properties: { id: { type: string, format: uuid }, key: { type: string } } }
     SignIn: { type: object, required: [logins, keys], properties: { logins: { type: array, items: { $ref: "#/components/schemas/FirmLogin" } }, keys: { type: array, items: { $ref: "#/components/schemas/SyncKey" } } } }
+    LibraryKind: { type: string, enum: [template, clause, playbook], x-enum-varnames: [LibraryTemplate, LibraryClause, LibraryPlaybook] }
+    LibrarySection: { type: object, required: [heading, text], properties: { heading: { type: string, maxLength: 200 }, text: { type: string, maxLength: 20000, description: "A gap is written as [[what belongs here]]." } } }
+    LibraryRule:
+      type: object
+      required: [topic, position, fallback, never, clause, required]
+      properties: { topic: { type: string, maxLength: 120 }, position: { type: string, maxLength: 2000, description: What the firm wants. }, fallback: { type: string, maxLength: 2000, description: What it can still accept. }, never: { type: string, maxLength: 2000, description: What it does not accept. }, clause: { type: string, maxLength: 5000, description: The wording to use. }, required: { type: boolean, description: A contract without it is incomplete. } }
+    NewLibraryItem:
+      type: object
+      description: "A template has sections, a clause has text, a playbook has rules."
+      required: [id, versionId, kind, title, about, fromMatter]
+      properties: { id: { type: string, format: uuid }, versionId: { type: string, format: uuid }, kind: { $ref: "#/components/schemas/LibraryKind" }, title: { type: string, minLength: 1, maxLength: 200 }, about: { type: string, maxLength: 1000 }, fromMatter: { type: boolean, description: The wording comes from a matter. Which one is not kept. }, sections: { type: array, items: { $ref: "#/components/schemas/LibrarySection" } }, text: { type: string }, rules: { type: array, items: { $ref: "#/components/schemas/LibraryRule" } } }
+    LibraryDecision: { type: object, required: [approve, note], properties: { approve: { type: boolean }, note: { type: string, maxLength: 1000 }, reviewBy: { type: string, format: date, description: "When to look at it again. Needed to approve." } } }
+    LibraryLine:
+      type: object
+      required: [id, kind, title, about, live, retired, waiting, mine, owner]
+      properties: { id: { type: string, format: uuid }, kind: { $ref: "#/components/schemas/LibraryKind" }, title: { type: string }, about: { type: string }, live: { type: boolean, description: It has an approved version. }, number: { type: integer }, retired: { type: boolean }, reviewBy: { type: string, format: date }, owner: { type: string }, waiting: { type: integer, description: Suggestions this person may see that wait for a decision. }, mine: { type: boolean, description: All of those are this person's own. } }
+    LibraryList: { type: object, required: [items], properties: { items: { type: array, items: { $ref: "#/components/schemas/LibraryLine" } } } }
+    LibraryVersion:
+      type: object
+      required: [id, number, title, about, state, fromMatter, madeBy, madeAt, mine, note, sections, text, rules]
+      properties: { id: { type: string, format: uuid }, number: { type: integer }, title: { type: string }, about: { type: string }, state: { type: string, enum: [suggested, approved, refused, withdrawn], x-enum-varnames: [VersionSuggested, VersionApproved, VersionRefused, VersionWithdrawn] }, fromMatter: { type: boolean }, madeBy: { type: string }, madeAt: { type: string, format: date-time }, mine: { type: boolean }, decidedBy: { type: string }, decidedAt: { type: string, format: date-time }, note: { type: string }, reviewBy: { type: string, format: date }, sections: { type: array, items: { $ref: "#/components/schemas/LibrarySection" } }, text: { type: string }, rules: { type: array, items: { $ref: "#/components/schemas/LibraryRule" } } }
+    LibraryItem:
+      type: object
+      required: [id, kind, ownerId, owner, retired, versions]
+      properties: { id: { type: string, format: uuid }, kind: { $ref: "#/components/schemas/LibraryKind" }, ownerId: { type: string, format: uuid }, owner: { type: string }, liveVersion: { type: string, format: uuid }, retired: { type: boolean }, versions: { type: array, description: Newest first., items: { $ref: "#/components/schemas/LibraryVersion" } } }

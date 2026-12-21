@@ -650,6 +650,155 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/library": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** @description Approved items for everyone. Suggestions for whoever made them and for approvers. */
+        get: operations["listLibrary"];
+        put?: never;
+        /** @description Suggests a new item. Nobody is offered it before someone else approves it. */
+        post: operations["addLibraryItem"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/library/{itemId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                itemId: string;
+            };
+            cookie?: never;
+        };
+        get: operations["getLibraryItem"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/library/{itemId}/versions": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                itemId: string;
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["addLibraryVersion"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/library/{itemId}/retired": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                itemId: string;
+            };
+            cookie?: never;
+        };
+        get?: never;
+        /** @description For approvers. */
+        put: operations["retireLibraryItem"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/library/{itemId}/owner": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                itemId: string;
+            };
+            cookie?: never;
+        };
+        get?: never;
+        /** @description For the owner and for approvers. */
+        put: operations["setLibraryOwner"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/library-versions/{versionId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                versionId: string;
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /** @description For whoever suggested it, until it is decided. */
+        delete: operations["withdrawLibraryVersion"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/library-versions/{versionId}/decision": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                versionId: string;
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** @description For approvers, about someone else's version. 400 about one's own, 409 when a newer version is approved already. */
+        post: operations["decideLibraryVersion"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/people/{userId}/approver": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                userId: string;
+            };
+            cookie?: never;
+        };
+        get?: never;
+        /** @description For admins. */
+        put: operations["setLibraryApprover"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/projects/{projectId}/documents": {
         parameters: {
             query?: never;
@@ -833,6 +982,7 @@ export interface components {
         /** @enum {string} */
         Kind: "litigation" | "due_diligence" | "contract" | "advisory";
         Me: {
+            isLibraryApprover: boolean;
             /** @description One of our own lawyers, who sees only the law review. */
             isReviewer: boolean;
             /** Format: uuid */
@@ -975,6 +1125,7 @@ export interface components {
             projects: components["schemas"]["Project"][];
         };
         PersonInfo: {
+            isLibraryApprover: boolean;
             /** @description The firm's directory keeps this person. */
             synced: boolean;
             /** Format: uuid */
@@ -1088,7 +1239,7 @@ export interface components {
             targets: components["schemas"]["WallTarget"][];
         };
         /** @enum {string} */
-        LogKind: "signin" | "use" | "files" | "access" | "deletions" | "exports";
+        LogKind: "signin" | "use" | "files" | "access" | "deletions" | "exports" | "library";
         LogEntry: {
             /** Format: int64 */
             id: number;
@@ -1244,6 +1395,107 @@ export interface components {
         SignIn: {
             logins: components["schemas"]["FirmLogin"][];
             keys: components["schemas"]["SyncKey"][];
+        };
+        /** @enum {string} */
+        LibraryKind: "template" | "clause" | "playbook";
+        LibrarySection: {
+            heading: string;
+            /** @description A gap is written as [[what belongs here]]. */
+            text: string;
+        };
+        LibraryRule: {
+            topic: string;
+            /** @description What the firm wants. */
+            position: string;
+            /** @description What it can still accept. */
+            fallback: string;
+            /** @description What it does not accept. */
+            never: string;
+            /** @description The wording to use. */
+            clause: string;
+            /** @description A contract without it is incomplete. */
+            required: boolean;
+        };
+        /** @description A template has sections, a clause has text, a playbook has rules. */
+        NewLibraryItem: {
+            /** Format: uuid */
+            id: string;
+            /** Format: uuid */
+            versionId: string;
+            kind: components["schemas"]["LibraryKind"];
+            title: string;
+            about: string;
+            /** @description The wording comes from a matter. Which one is not kept. */
+            fromMatter: boolean;
+            sections?: components["schemas"]["LibrarySection"][];
+            text?: string;
+            rules?: components["schemas"]["LibraryRule"][];
+        };
+        LibraryDecision: {
+            approve: boolean;
+            note: string;
+            /**
+             * Format: date
+             * @description When to look at it again. Needed to approve.
+             */
+            reviewBy?: string;
+        };
+        LibraryLine: {
+            /** Format: uuid */
+            id: string;
+            kind: components["schemas"]["LibraryKind"];
+            title: string;
+            about: string;
+            /** @description It has an approved version. */
+            live: boolean;
+            number?: number;
+            retired: boolean;
+            /** Format: date */
+            reviewBy?: string;
+            owner: string;
+            /** @description Suggestions this person may see that wait for a decision. */
+            waiting: number;
+            /** @description All of those are this person's own. */
+            mine: boolean;
+        };
+        LibraryList: {
+            items: components["schemas"]["LibraryLine"][];
+        };
+        LibraryVersion: {
+            /** Format: uuid */
+            id: string;
+            number: number;
+            title: string;
+            about: string;
+            /** @enum {string} */
+            state: "suggested" | "approved" | "refused" | "withdrawn";
+            fromMatter: boolean;
+            madeBy: string;
+            /** Format: date-time */
+            madeAt: string;
+            mine: boolean;
+            decidedBy?: string;
+            /** Format: date-time */
+            decidedAt?: string;
+            note: string;
+            /** Format: date */
+            reviewBy?: string;
+            sections: components["schemas"]["LibrarySection"][];
+            text: string;
+            rules: components["schemas"]["LibraryRule"][];
+        };
+        LibraryItem: {
+            /** Format: uuid */
+            id: string;
+            kind: components["schemas"]["LibraryKind"];
+            /** Format: uuid */
+            ownerId: string;
+            owner: string;
+            /** Format: uuid */
+            liveVersion?: string;
+            retired: boolean;
+            /** @description Newest first. */
+            versions: components["schemas"]["LibraryVersion"][];
         };
     };
     responses: never;
@@ -2340,6 +2592,217 @@ export interface operations {
         requestBody?: never;
         responses: {
             /** @description ended */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    listLibrary: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description ok */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LibraryList"];
+                };
+            };
+        };
+    };
+    addLibraryItem: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["NewLibraryItem"];
+            };
+        };
+        responses: {
+            /** @description done */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    getLibraryItem: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                itemId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description ok */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LibraryItem"];
+                };
+            };
+        };
+    };
+    addLibraryVersion: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                itemId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["NewLibraryItem"];
+            };
+        };
+        responses: {
+            /** @description done */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    retireLibraryItem: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                itemId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    retired: boolean;
+                };
+            };
+        };
+        responses: {
+            /** @description done */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    setLibraryOwner: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                itemId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    /** Format: uuid */
+                    userId: string;
+                };
+            };
+        };
+        responses: {
+            /** @description done */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    withdrawLibraryVersion: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                versionId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description done */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    decideLibraryVersion: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                versionId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["LibraryDecision"];
+            };
+        };
+        responses: {
+            /** @description done */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    setLibraryApprover: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                userId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    approver: boolean;
+                };
+            };
+        };
+        responses: {
+            /** @description done */
             204: {
                 headers: {
                     [name: string]: unknown;
