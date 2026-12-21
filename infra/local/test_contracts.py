@@ -9,7 +9,7 @@ import urllib.request
 import uuid
 import zipfile
 
-from checks import check, crash, failures, wait
+from checks import back, check, crash, failures, wait
 from person import BASE, Person
 from samples import add, word
 
@@ -47,6 +47,7 @@ def look():
 wait("the first reading", lambda: (r := look()) and any(x["status"] != "queued" for x in r["rules"]) or None)
 crash("agents")
 r = wait("the review", lambda: (r := look()) and not r["working"] and r or None, 420)
+back(asha, "/api/agents/v1/waiting")  # one killed copy may still be starting
 check("every rule has a result after a crash in the middle", len(r["rules"]) == 4 and all(x["status"] in OVER for x in r["rules"]), [(x["topic"], x["status"], x["note"]) for x in r["rules"]])
 bad, whole = [], " ".join(CONTRACT)
 squash = lambda s: " ".join(s.lower().split())
