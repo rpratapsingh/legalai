@@ -16,7 +16,6 @@ import (
 
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
-	"go.temporal.io/sdk/temporal"
 	"go.temporal.io/sdk/workflow"
 
 	corepb "legalai.local/legalai/contracts/gen/go/corev1"
@@ -25,6 +24,7 @@ import (
 	spb "legalai.local/legalai/contracts/gen/go/searchv1"
 	"legalai.local/legalai/libs/go/authz"
 	"legalai.local/legalai/libs/go/guard"
+	"legalai.local/legalai/libs/go/quote"
 	"legalai.local/legalai/libs/go/temporalx"
 	"legalai.local/legalai/libs/go/verifier"
 	"legalai.local/legalai/libs/go/writer"
@@ -39,80 +39,10 @@ const (
 	Longest      = 24 * time.Hour
 )
 
-func steps(ctx workflow.Context, limit, beat time.Duration, tries int32) workflow.Context {
-	return workflow.WithActivityOptions(ctx, workflow.ActivityOptions{StartToCloseTimeout: limit, HeartbeatTimeout: beat, WaitForCancellation: true,
-		RetryPolicy: &temporal.RetryPolicy{InitialInterval: time.Second, MaximumInterval: time.Minute, MaximumAttempts: tries, NonRetryableErrorTypes: []string{job.NoAccess}}})
-}
-
 // WriteDraft writes every section that waits in this run, or finds a source for
-// one block. A section that fails does not stop the others.
+// one block.
 func WriteDraft(ctx workflow.Context, run string, parallel int) error {
-	clean, _ := workflow.NewDisconnectedContext(ctx)
-	end := func(status string, cause error) error {
-		var err error
-		if !job.Is(cause, job.NoAccess) {
-			err = workflow.ExecuteActivity(steps(clean, time.Minute, 0, 20), Prefix+"Finish", run, status).Get(clean, nil)
-		}
-		if job.Is(cause, job.NoAccess) || job.Is(err, job.NoAccess) {
-			return workflow.ExecuteActivity(steps(clean, time.Minute, 0, 20), Prefix+"Abandon", run).Get(clean, nil)
-		}
-		return err
-	}
-	work, cancel := workflow.WithCancel(ctx)
-	defer cancel()
-	stopped := false
-	workflow.Go(work, func(c workflow.Context) {
-		s := workflow.NewSelector(c)
-		s.AddReceive(workflow.GetSignalChannel(ctx, Signal), func(ch workflow.ReceiveChannel, _ bool) { ch.Receive(c, nil); stopped = true; cancel() })
-		s.AddReceive(c.Done(), func(workflow.ReceiveChannel, bool) {})
-		s.Select(c)
-	})
-	over := func(err error) error {
-		if stopped {
-			return end("stopped", nil)
-		}
-		return end("failed", err)
-	}
-	var plan Plan
-	if err := workflow.ExecuteActivity(steps(work, time.Minute, 0, 10), Prefix+"Next", run).Get(work, &plan); err != nil {
-		return over(err)
-	}
-	if plan.Block != "" {
-		if err := workflow.ExecuteActivity(steps(work, 30*time.Minute, temporalx.DeadAfter, 4), Prefix+"FindSource", run, plan.Block).Get(work, nil); err != nil {
-			return over(err)
-		}
-		return end("done", nil)
-	}
-	slots, all := workflow.NewSemaphore(work, int64(max(parallel, 1))), workflow.NewWaitGroup(work)
-	var lost error
-	for _, id := range plan.Sections {
-		if err := slots.Acquire(work, 1); err != nil || lost != nil {
-			break
-		}
-		all.Add(1)
-		workflow.Go(work, func(c workflow.Context) {
-			defer all.Done()
-			defer slots.Release(1)
-			err := workflow.ExecuteActivity(steps(c, 2*time.Hour, temporalx.DeadAfter, 4), Prefix+"WriteSection", run, id).Get(c, nil)
-			if err != nil && !job.Is(err, job.NoAccess) && !temporal.IsCanceledError(err) {
-				err = workflow.ExecuteActivity(steps(c, time.Minute, 0, 8), Prefix+"SectionFailed", run, id).Get(c, nil)
-			}
-			if err != nil {
-				lost = cmp.Or(lost, err)
-			}
-		})
-	}
-	all.Wait(clean) // a stop waits for what is being saved
-	if err := cmp.Or(lost, work.Err()); err != nil {
-		return over(err)
-	}
-	return end("done", nil)
-}
-
-// Plan is what one run has to do. IDs only.
-type Plan struct {
-	Block    string
-	Sections []string
+	return job.Each(ctx, Prefix, Signal, run, parallel, 2*time.Hour)
 }
 
 type Activities struct {
@@ -127,23 +57,40 @@ type Activities struct {
 
 func (a *Activities) most() int { return cmp.Or(a.Sources, a.Recipe.Limits.Sources) }
 
-func (a *Activities) Next(ctx context.Context, run string) (p Plan, err error) {
+// Next gives the sections of a run, or the one block it finds a source for.
+func (a *Activities) Next(ctx context.Context, run string) (ids []string, err error) {
 	who, _, err := a.Base.Open(ctx, run)
 	if err != nil {
-		return p, err
+		return nil, err
 	}
 	err = a.Base.Save(ctx, who, "listing the sections", func(tx pgx.Tx) error {
-		if err := tx.QueryRow(ctx, `SELECT coalesce(block_id::text,'') FROM agents.draft_runs WHERE id=$1 AND status='working'`, run).Scan(&p.Block); err != nil {
-			return err
-		}
-		rows, err := tx.Query(ctx, `SELECT id::text FROM agents.draft_sections WHERE run_id=$1 AND status IN ('queued','writing') AND NOT removed ORDER BY position`, run)
+		rows, err := tx.Query(ctx, `SELECT block_id::text FROM agents.draft_runs WHERE id=$1 AND status='working' AND block_id IS NOT NULL
+			UNION ALL SELECT id::text FROM (SELECT id FROM agents.draft_sections WHERE run_id=$1 AND status IN ('queued','writing') AND NOT removed ORDER BY position) s`, run)
 		if err != nil {
 			return err
 		}
-		p.Sections, err = pgx.CollectRows(rows, pgx.RowTo[string])
+		ids, err = pgx.CollectRows(rows, pgx.RowTo[string])
 		return err
 	})
-	return p, err
+	return ids, err
+}
+
+// Do writes a section, or finds a source when the item is a block.
+func (a *Activities) Do(ctx context.Context, run, id string) error {
+	who, _, err := a.Base.Open(ctx, run)
+	if err != nil {
+		return err
+	}
+	var block bool
+	if err := a.Base.Save(ctx, who, "opening the item", func(tx pgx.Tx) error {
+		return tx.QueryRow(ctx, `SELECT coalesce(block_id=$2,false) FROM agents.draft_runs WHERE id=$1`, run, id).Scan(&block)
+	}); err != nil {
+		return err
+	}
+	if block {
+		return a.FindSource(ctx, run, id)
+	}
+	return a.WriteSection(ctx, run, id)
 }
 
 // cited is a source as the screen shows it, with the words it rests on.
@@ -158,8 +105,8 @@ type cited struct {
 	Quote     string      `json:"quote"`
 }
 
-func cite(s writer.Source, quote string) cited {
-	return cited{s.Kind, s.ID, s.Title, append([]string{}, s.Citations...), s.Decided, s.Paragraph, s.Page, strings.TrimSpace(quote)}
+func cite(s writer.Source, words string) cited {
+	return cited{s.Kind, s.ID, s.Title, append([]string{}, s.Citations...), s.Decided, s.Paragraph, s.Page, strings.TrimSpace(words)}
 }
 
 type block struct {
@@ -283,22 +230,6 @@ type filling struct {
 	from  cited
 }
 
-// figures reports whether every figure in the value stands in the quote. A model
-// that gets one digit of a sum wrong must not fill a gap.
-func figures(value, quote string) bool {
-	runs := func(s string) (out []string) {
-		s = strings.ReplaceAll(s, ",", "")
-		return strings.FieldsFunc(s, func(r rune) bool { return r < '0' || r > '9' })
-	}
-	have := runs(quote)
-	for _, n := range runs(value) {
-		if !slices.Contains(have, n) {
-			return false
-		}
-	}
-	return true
-}
-
 // fill keeps the template's words and puts in only what a file of the matter
 // settles. A gap that is not settled stays open, for the lawyer.
 func (a *Activities) fill(ctx context.Context, run string, project uuid.UUID, s section) (blocks []block, left int, err error) {
@@ -372,7 +303,7 @@ func (a *Activities) settle(ctx context.Context, s section, names []string, foun
 			continue
 		}
 		source := strings.Trim(strings.ToUpper(strings.TrimSpace(r.Source)), "[]()")
-		if value == "" || len(value) > 400 || strings.ContainsAny(value, "[]") || strings.TrimSpace(r.Quote) == "" || !figures(value, r.Quote) {
+		if value == "" || len(value) > 400 || strings.ContainsAny(value, "[]") || strings.TrimSpace(r.Quote) == "" || !quote.Figures(value, r.Quote) {
 			left++
 			continue
 		}
@@ -556,8 +487,18 @@ func (a *Activities) fail(ctx context.Context, run, id, note string) error {
 	})
 }
 
-// SectionFailed records that a section could not be written.
-func (a *Activities) SectionFailed(ctx context.Context, run, id string) error {
+// Failed records that a section could not be written, or a source not looked for.
+func (a *Activities) Failed(ctx context.Context, run, id string) error {
+	who, _, err := a.Base.Open(ctx, run)
+	if err != nil {
+		return err
+	}
+	if err := a.Base.Save(ctx, who, "recording the failure", func(tx pgx.Tx) error {
+		_, err := tx.Exec(ctx, `UPDATE agents.draft_blocks SET note='The search for a source did not work. Try again.' WHERE id=$1 AND NOT removed`, id)
+		return err
+	}); err != nil {
+		return err
+	}
 	return a.fail(ctx, run, id, "This section could not be written. Try again.")
 }
 

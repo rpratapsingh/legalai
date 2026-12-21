@@ -42,6 +42,7 @@ import (
 	"legalai.local/legalai/libs/go/usage"
 	"legalai.local/legalai/recipes"
 	"legalai.local/legalai/services/agents/internal/api"
+	"legalai.local/legalai/services/agents/internal/contracts"
 	"legalai.local/legalai/services/agents/internal/drafts"
 	"legalai.local/legalai/services/agents/internal/erasing"
 	"legalai.local/legalai/services/agents/internal/issues"
@@ -178,6 +179,25 @@ func (s starter) StopDraft(ctx context.Context, run uuid.UUID) error {
 	return err
 }
 
+func (s starter) ReviewContract(ctx context.Context, run uuid.UUID, parallel int) error {
+	_, err := s.ExecuteWorkflow(ctx, client.StartWorkflowOptions{ID: "contract-" + run.String(), TaskQueue: runs.Queue,
+		WorkflowIDReusePolicy: enums.WORKFLOW_ID_REUSE_POLICY_REJECT_DUPLICATE, WorkflowExecutionTimeout: contracts.Longest}, contracts.WorkflowName, run.String(), parallel)
+	var already *serviceerror.WorkflowExecutionAlreadyStarted
+	if errors.As(err, &already) {
+		return nil
+	}
+	return err
+}
+
+func (s starter) StopContract(ctx context.Context, run uuid.UUID) error {
+	err := s.SignalWorkflow(ctx, "contract-"+run.String(), "", contracts.Signal, "stop")
+	var gone *serviceerror.NotFound
+	if errors.As(err, &gone) {
+		return nil // it has just finished
+	}
+	return err
+}
+
 func (s starter) Tell(ctx context.Context, task uuid.UUID, what string) error {
 	return s.SignalWorkflow(ctx, "task-"+task.String(), "", tasks.Signal, what)
 }
@@ -203,6 +223,10 @@ func serve(ctx context.Context, web, work bool) error {
 		return err
 	}
 	draft, err := recipes.LoadDraft()
+	if err != nil {
+		return err
+	}
+	contract, err := recipes.LoadContract()
 	if err != nil {
 		return err
 	}
@@ -252,6 +276,9 @@ func serve(ctx context.Context, web, work bool) error {
 		w.RegisterWorkflowWithOptions(drafts.WriteDraft, workflow.RegisterOptions{Name: drafts.WorkflowName})
 		w.RegisterActivityWithOptions(&drafts.Activities{Base: job.Base{DB: db, Work: corepb.NewWorkServiceClient(links["CORE_GRPC_ADDR"]), Public: key}, Files: spb.NewSearchServiceClient(links["SEARCH_ADDR"]),
 			Law: law, Models: mpb.NewModelGatewayServiceClient(links["MODELGW_ADDR"]), Recipe: draft, Sources: sources}, activity.RegisterOptions{Name: drafts.Prefix})
+		w.RegisterWorkflowWithOptions(contracts.ReviewContract, workflow.RegisterOptions{Name: contracts.WorkflowName})
+		w.RegisterActivityWithOptions(&contracts.Activities{Base: job.Base{DB: db, Work: corepb.NewWorkServiceClient(links["CORE_GRPC_ADDR"]), Public: key}, Files: spb.NewSearchServiceClient(links["SEARCH_ADDR"]),
+			Models: mpb.NewModelGatewayServiceClient(links["MODELGW_ADDR"]), Recipe: contract, Batch: sources}, activity.RegisterOptions{Name: contracts.Prefix})
 		w.RegisterWorkflowWithOptions(issues.FindIssues, workflow.RegisterOptions{Name: issues.WorkflowName})
 		w.RegisterActivityWithOptions(&issues.Activities{Base: job.Base{DB: db, Work: corepb.NewWorkServiceClient(links["CORE_GRPC_ADDR"]), Public: key}, Projects: core, Files: spb.NewSearchServiceClient(links["SEARCH_ADDR"]),
 			Models: mpb.NewModelGatewayServiceClient(links["MODELGW_ADDR"]), Recipe: problems, Batch: sources}, activity.RegisterOptions{Name: issues.Prefix})
@@ -263,7 +290,7 @@ func serve(ctx context.Context, web, work bool) error {
 	}
 	errs := make(chan error, 1)
 	if web {
-		s := &http.Server{Addr: os.Getenv("AGENTS_ADDR"), Handler: api.New(api.Needs{DB: db, Core: core, Threads: threads, Law: law, Jobs: starter{t}, Recipes: known, Agents: agents, Table: table, Issues: problems, Draft: draft, Library: corepb.NewLibraryServiceClient(links["CORE_GRPC_ADDR"]), Key: key}), ReadHeaderTimeout: 5 * time.Second, ReadTimeout: 15 * time.Second, WriteTimeout: 30 * time.Second, IdleTimeout: 2 * time.Minute}
+		s := &http.Server{Addr: os.Getenv("AGENTS_ADDR"), Handler: api.New(api.Needs{DB: db, Core: core, Threads: threads, Law: law, Jobs: starter{t}, Recipes: known, Agents: agents, Table: table, Issues: problems, Draft: draft, Contract: contract, Library: corepb.NewLibraryServiceClient(links["CORE_GRPC_ADDR"]), Key: key}), ReadHeaderTimeout: 5 * time.Second, ReadTimeout: 15 * time.Second, WriteTimeout: 30 * time.Second, IdleTimeout: 2 * time.Minute}
 		go func() { errs <- s.ListenAndServe() }()
 		defer func() {
 			bye, cancel := context.WithTimeout(context.Background(), 20*time.Second)

@@ -179,3 +179,32 @@ func TestErasingAFileReopensTheDraftsThatUsedIt(t *testing.T) {
 		t.Errorf("%d rows of the matter are left", n)
 	}
 }
+
+func TestErasingAContractRemovesItsReview(t *testing.T) {
+	w := setup(t)
+	for _, doc := range []uuid.UUID{w.doc, uuid.New()} {
+		review, rule := uuid.New(), uuid.New()
+		w.sql("INSERT INTO agents.contract_reviews (id,firm_id,project_id,document_id,document_name,pages,item_id,version_id,playbook,recipe_version,started_by) VALUES ($1,$2,$3,$4,'zanzibar.docx',1,$1,$1,'P',1,$5)", review, w.firm, w.project, doc, w.asha)
+		w.sql("INSERT INTO agents.contract_runs (id,firm_id,project_id,review_id,started_by) VALUES ($1,$2,$3,$1,$4)", review, w.firm, w.project, w.asha)
+		w.sql("INSERT INTO agents.contract_rules (id,firm_id,project_id,review_id,position,topic,want,fallback,never,clause,required,run_id) VALUES ($1,$2,$3,$4,1,'T','W','','','',false,$4)", rule, w.firm, w.project, review)
+		w.sql("INSERT INTO agents.contract_quotes (rule_id,number,firm_id,project_id,review_id,quote,passage_id,page) VALUES ($1,1,$2,$3,$4,'zanzibar',$1,1)", rule, w.firm, w.project, review)
+		w.sql("INSERT INTO agents.contract_edits (id,firm_id,project_id,review_id,rule_id,old_text,new_text,passage_id,page) VALUES ($1,$2,$3,$4,$1,'zanzibar','x',$1,1)", rule, w.firm, w.project, review)
+		w.sql("INSERT INTO agents.contract_decisions (firm_id,project_id,review_id,rule_id,action,made_by) VALUES ($1,$2,$3,$4,'accepted',$5)", w.firm, w.project, review, rule, w.asha)
+	}
+	left := func() int {
+		return w.number("SELECT (SELECT count(*) FROM agents.contract_reviews)+(SELECT count(*) FROM agents.contract_runs)+(SELECT count(*) FROM agents.contract_rules)+(SELECT count(*) FROM agents.contract_quotes)+(SELECT count(*) FROM agents.contract_edits)+(SELECT count(*) FROM agents.contract_decisions)")
+	}
+	one := w.deletion(&w.doc, "erasing")
+	if n := w.number("SELECT agents.erase($1,'{}',true)", one); n != 1 {
+		t.Errorf("counted %d", n)
+	}
+	w.sql("SELECT agents.erase($1,'{}',false)", one)
+	if left() != 6 { // the other contract keeps its review
+		t.Errorf("%d rows are left after one file", left())
+	}
+	w.sql("DELETE FROM core.deletions")
+	w.sql("SELECT agents.erase($1,'{}',false)", w.deletion(nil, "erasing"))
+	if left() != 0 {
+		t.Errorf("%d rows are left after the matter", left())
+	}
+}

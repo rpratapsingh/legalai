@@ -715,6 +715,139 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/projects/{projectId}/contracts": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                projectId: components["parameters"]["ProjectId"];
+            };
+            cookie?: never;
+        };
+        get: operations["listContractReviews"];
+        put?: never;
+        /** @description Holds one file against the approved version of a playbook. Sending the same id again makes one review. */
+        post: operations["reviewContract"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/contracts/{reviewId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                reviewId: components["parameters"]["ReviewId"];
+            };
+            cookie?: never;
+        };
+        get: operations["getContractReview"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/contracts/{reviewId}/again": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                reviewId: components["parameters"]["ReviewId"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** @description Takes up the rules that failed or were stopped. */
+        post: operations["continueContractReview"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/contracts/{reviewId}/stop": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                reviewId: components["parameters"]["ReviewId"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["stopContractReview"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/contracts/{reviewId}/export": {
+        parameters: {
+            query: {
+                as: components["parameters"]["As"];
+            };
+            header?: never;
+            path: {
+                reviewId: components["parameters"]["ReviewId"];
+            };
+            cookie?: never;
+        };
+        /** @description The results and the list of edits. Written to the activity log first. */
+        get: operations["exportContractReview"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/contract-rules/{ruleId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                ruleId: components["parameters"]["RuleId"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        /** @description A lawyer has looked at this rule and needs nothing more here, or takes that back. */
+        put: operations["settleContractRule"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/contract-rules/{ruleId}/edit": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                ruleId: components["parameters"]["RuleId"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        /** @description Accept the proposed edit, accept it with other words, reject it, or open it again. The contract itself is never changed. */
+        put: operations["decideContractEdit"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/projects/{projectId}/dates/export": {
         parameters: {
             query: {
@@ -1454,6 +1587,112 @@ export interface components {
         DraftBlockHistory: {
             edits: components["schemas"]["DraftEdit"][];
         };
+        NewContractReview: {
+            /** Format: uuid */
+            id: string;
+            /** Format: uuid */
+            documentId: string;
+            /** Format: uuid */
+            playbookId: string;
+        };
+        NewContractRun: {
+            /** Format: uuid */
+            id: string;
+        };
+        ContractReviewSummary: {
+            /** Format: uuid */
+            id: string;
+            document: string;
+            playbook: string;
+            /** Format: date-time */
+            createdAt: string;
+            rules: number;
+            done: number;
+            /** @description Rules that need a lawyer. */
+            open: number;
+            working: boolean;
+        };
+        ContractReviewList: {
+            reviews: components["schemas"]["ContractReviewSummary"][];
+        };
+        /** @enum {string} */
+        RuleStatus: "queued" | "reading" | "fits" | "differs" | "missing" | "unclear" | "failed" | "stopped";
+        RulePlace: {
+            quote: string;
+            passageId: string;
+            page: number;
+            /** @description The result rests on this one. */
+            decides: boolean;
+        };
+        ProposedEdit: {
+            /** @description Empty when the new words are a paragraph of their own. */
+            old: string;
+            new: string;
+            /** @description What a lawyer wrote instead. */
+            own?: string;
+            /** @description The new words are exactly the firm's. */
+            fromPlaybook: boolean;
+            passageId?: string;
+            page?: number;
+            /** @enum {string} */
+            decision: "open" | "accepted" | "rejected";
+        };
+        RuleDecision: {
+            /** @enum {string} */
+            action: "accepted" | "changed" | "rejected" | "reopened" | "settled" | "unsettled";
+            text: string;
+            mine: boolean;
+            /** Format: date-time */
+            at: string;
+        };
+        ContractRule: {
+            /** Format: uuid */
+            id: string;
+            topic: string;
+            want: string;
+            fallback: string;
+            never: string;
+            clause: string;
+            required: boolean;
+            status: components["schemas"]["RuleStatus"];
+            /** @description It fits only what the firm can accept. */
+            withinFallback: boolean;
+            reason: string;
+            note: string;
+            leftOut: number;
+            settled: boolean;
+            needsYou: boolean;
+            places: components["schemas"]["RulePlace"][];
+            edit?: components["schemas"]["ProposedEdit"];
+            decisions: components["schemas"]["RuleDecision"][];
+        };
+        ContractReview: {
+            /** Format: uuid */
+            id: string;
+            /** Format: uuid */
+            projectId: string;
+            /** Format: uuid */
+            documentId: string;
+            document: string;
+            pages: number;
+            /** @description Pages nobody could read. */
+            unread: string;
+            playbook: string;
+            /** Format: date-time */
+            createdAt: string;
+            working: boolean;
+            open: number;
+            rules: components["schemas"]["ContractRule"][];
+        };
+        RuleSettled: {
+            settled: boolean;
+        };
+        EditDecision: {
+            /** @enum {string} */
+            action: "accepted" | "changed" | "rejected" | "reopened";
+            /** @description Needed for changed. */
+            text?: string;
+        };
         /** @enum {string} */
         IssueReview: "open" | "accepted" | "dismissed";
         IssueSource: {
@@ -1517,6 +1756,8 @@ export interface components {
     parameters: {
         As: "excel" | "word";
         TableId: string;
+        ReviewId: string;
+        RuleId: string;
         DraftId: string;
         SectionId: string;
         BlockId: string;
@@ -2525,6 +2766,191 @@ export interface operations {
         responses: {
             /** @description started */
             202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    listContractReviews: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                projectId: components["parameters"]["ProjectId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description ok */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ContractReviewList"];
+                };
+            };
+        };
+    };
+    reviewContract: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                projectId: components["parameters"]["ProjectId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["NewContractReview"];
+            };
+        };
+        responses: {
+            /** @description started */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    getContractReview: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                reviewId: components["parameters"]["ReviewId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description ok */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ContractReview"];
+                };
+            };
+        };
+    };
+    continueContractReview: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                reviewId: components["parameters"]["ReviewId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["NewContractRun"];
+            };
+        };
+        responses: {
+            /** @description started */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    stopContractReview: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                reviewId: components["parameters"]["ReviewId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description stopping */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    exportContractReview: {
+        parameters: {
+            query: {
+                as: components["parameters"]["As"];
+            };
+            header?: never;
+            path: {
+                reviewId: components["parameters"]["ReviewId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description the file */
+            200: {
+                headers: {
+                    "Content-Disposition"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/octet-stream": string;
+                };
+            };
+        };
+    };
+    settleContractRule: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                ruleId: components["parameters"]["RuleId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RuleSettled"];
+            };
+        };
+        responses: {
+            /** @description saved */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    decideContractEdit: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                ruleId: components["parameters"]["RuleId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["EditDecision"];
+            };
+        };
+        responses: {
+            /** @description saved */
+            204: {
                 headers: {
                     [name: string]: unknown;
                 };

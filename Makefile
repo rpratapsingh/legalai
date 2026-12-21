@@ -4,7 +4,7 @@ SHELL := /bin/bash
 export PATH := /opt/homebrew/bin:$(PATH)
 COMPOSE := docker-compose -f infra/local/compose.yaml
 
-.PHONY: help setup up down check-stack test dev restart test-flow test-signin load-sample evals evals-agent load index-law test-big
+.PHONY: help setup up down check-stack test dev restart test-flow test-signin load-sample evals evals-agent evals-contracts load index-law test-big
 help:        ## Show commands
 	@grep -hE '^[a-z-]+:.*##' $(MAKEFILE_LIST) | sed 's/:.*##/\t/' | column -t -s $$'\t'
 setup:       ## Create .env and start the container engine
@@ -47,6 +47,7 @@ test-flow:   ## Use the whole product through the real gateway (needs `make dev`
 	cd infra/local && ../../services/docproc/.venv/bin/python test_chronology.py
 	cd infra/local && ../../services/docproc/.venv/bin/python test_tables.py
 	cd infra/local && ../../services/docproc/.venv/bin/python test_drafts.py
+	cd infra/local && ../../services/docproc/.venv/bin/python test_contracts.py
 	cd infra/local && ../../services/docproc/.venv/bin/python test_walls.py
 	cd infra/local && ../../services/docproc/.venv/bin/python test_log.py
 	cd infra/local && ../../services/docproc/.venv/bin/python test_deletion.py
@@ -58,6 +59,8 @@ test-big:     ## Read 10,000 invented pages and check every answer (needs `MODEL
 evals:       ## Measure search, guardrails and answers against evals/ (needs `make dev`)
 	go build -o bin/evals ./services/research/cmd/evals
 	set -a; . ./.env; set +a; ./bin/evals
+evals-contracts: ## Score contract reviews on evals/contracts.yaml (needs `make dev`)
+	cd infra/local && ../../services/docproc/.venv/bin/python score_contracts.py
 evals-agent: ## Score the agent on evals/agent.yaml (needs `make dev`)
 	cd infra/local && ../../services/docproc/.venv/bin/python score_agent.py
 load-sample: ## Download, load and index about 1,000 public judgments (needs `make dev`)

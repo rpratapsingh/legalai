@@ -245,6 +245,30 @@ func (e DraftSourceKind) Valid() bool {
 	}
 }
 
+// Defines values for EditDecisionAction.
+const (
+	EditDecisionActionAccepted EditDecisionAction = "accepted"
+	EditDecisionActionChanged  EditDecisionAction = "changed"
+	EditDecisionActionRejected EditDecisionAction = "rejected"
+	EditDecisionActionReopened EditDecisionAction = "reopened"
+)
+
+// Valid indicates whether the value is a known member of the EditDecisionAction enum.
+func (e EditDecisionAction) Valid() bool {
+	switch e {
+	case EditDecisionActionAccepted:
+		return true
+	case EditDecisionActionChanged:
+		return true
+	case EditDecisionActionRejected:
+		return true
+	case EditDecisionActionReopened:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for FindingKind.
 const (
 	FindingKindPossibleDeadline FindingKind = "possible_deadline"
@@ -554,6 +578,27 @@ func (e PlanStepState) Valid() bool {
 	}
 }
 
+// Defines values for ProposedEditDecision.
+const (
+	ProposedEditDecisionAccepted ProposedEditDecision = "accepted"
+	ProposedEditDecisionOpen     ProposedEditDecision = "open"
+	ProposedEditDecisionRejected ProposedEditDecision = "rejected"
+)
+
+// Valid indicates whether the value is a known member of the ProposedEditDecision enum.
+func (e ProposedEditDecision) Valid() bool {
+	switch e {
+	case ProposedEditDecisionAccepted:
+		return true
+	case ProposedEditDecisionOpen:
+		return true
+	case ProposedEditDecisionRejected:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for ReadingStatus.
 const (
 	ReadingStatusFailed   ReadingStatus = "failed"
@@ -602,6 +647,72 @@ func (e Review) Valid() bool {
 	case ReviewDismissed:
 		return true
 	case ReviewOpen:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for RuleDecisionAction.
+const (
+	RuleDecisionActionAccepted  RuleDecisionAction = "accepted"
+	RuleDecisionActionChanged   RuleDecisionAction = "changed"
+	RuleDecisionActionRejected  RuleDecisionAction = "rejected"
+	RuleDecisionActionReopened  RuleDecisionAction = "reopened"
+	RuleDecisionActionSettled   RuleDecisionAction = "settled"
+	RuleDecisionActionUnsettled RuleDecisionAction = "unsettled"
+)
+
+// Valid indicates whether the value is a known member of the RuleDecisionAction enum.
+func (e RuleDecisionAction) Valid() bool {
+	switch e {
+	case RuleDecisionActionAccepted:
+		return true
+	case RuleDecisionActionChanged:
+		return true
+	case RuleDecisionActionRejected:
+		return true
+	case RuleDecisionActionReopened:
+		return true
+	case RuleDecisionActionSettled:
+		return true
+	case RuleDecisionActionUnsettled:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for RuleStatus.
+const (
+	RuleStatusDiffers RuleStatus = "differs"
+	RuleStatusFailed  RuleStatus = "failed"
+	RuleStatusFits    RuleStatus = "fits"
+	RuleStatusMissing RuleStatus = "missing"
+	RuleStatusQueued  RuleStatus = "queued"
+	RuleStatusReading RuleStatus = "reading"
+	RuleStatusStopped RuleStatus = "stopped"
+	RuleStatusUnclear RuleStatus = "unclear"
+)
+
+// Valid indicates whether the value is a known member of the RuleStatus enum.
+func (e RuleStatus) Valid() bool {
+	switch e {
+	case RuleStatusDiffers:
+		return true
+	case RuleStatusFailed:
+		return true
+	case RuleStatusFits:
+		return true
+	case RuleStatusMissing:
+		return true
+	case RuleStatusQueued:
+		return true
+	case RuleStatusReading:
+		return true
+	case RuleStatusStopped:
+		return true
+	case RuleStatusUnclear:
 		return true
 	default:
 		return false
@@ -866,6 +977,65 @@ type ColumnQuestion struct {
 	Title    string     `json:"title"`
 }
 
+// ContractReview defines model for ContractReview.
+type ContractReview struct {
+	CreatedAt  time.Time          `json:"createdAt"`
+	Document   string             `json:"document"`
+	DocumentId openapi_types.UUID `json:"documentId"`
+	Id         openapi_types.UUID `json:"id"`
+	Open       int                `json:"open"`
+	Pages      int                `json:"pages"`
+	Playbook   string             `json:"playbook"`
+	ProjectId  openapi_types.UUID `json:"projectId"`
+	Rules      []ContractRule     `json:"rules"`
+
+	// Unread Pages nobody could read.
+	Unread  string `json:"unread"`
+	Working bool   `json:"working"`
+}
+
+// ContractReviewList defines model for ContractReviewList.
+type ContractReviewList struct {
+	Reviews []ContractReviewSummary `json:"reviews"`
+}
+
+// ContractReviewSummary defines model for ContractReviewSummary.
+type ContractReviewSummary struct {
+	CreatedAt time.Time          `json:"createdAt"`
+	Document  string             `json:"document"`
+	Done      int                `json:"done"`
+	Id        openapi_types.UUID `json:"id"`
+
+	// Open Rules that need a lawyer.
+	Open     int    `json:"open"`
+	Playbook string `json:"playbook"`
+	Rules    int    `json:"rules"`
+	Working  bool   `json:"working"`
+}
+
+// ContractRule defines model for ContractRule.
+type ContractRule struct {
+	Clause    string             `json:"clause"`
+	Decisions []RuleDecision     `json:"decisions"`
+	Edit      *ProposedEdit      `json:"edit,omitempty"`
+	Fallback  string             `json:"fallback"`
+	Id        openapi_types.UUID `json:"id"`
+	LeftOut   int                `json:"leftOut"`
+	NeedsYou  bool               `json:"needsYou"`
+	Never     string             `json:"never"`
+	Note      string             `json:"note"`
+	Places    []RulePlace        `json:"places"`
+	Reason    string             `json:"reason"`
+	Required  bool               `json:"required"`
+	Settled   bool               `json:"settled"`
+	Status    RuleStatus         `json:"status"`
+	Topic     string             `json:"topic"`
+	Want      string             `json:"want"`
+
+	// WithinFallback It fits only what the firm can accept.
+	WithinFallback bool `json:"withinFallback"`
+}
+
 // DateList defines model for DateList.
 type DateList struct {
 	Dates  []FoundDate `json:"dates"`
@@ -1010,6 +1180,17 @@ type DraftWriting struct {
 	Sections *[]openapi_types.UUID `json:"sections,omitempty"`
 }
 
+// EditDecision defines model for EditDecision.
+type EditDecision struct {
+	Action EditDecisionAction `json:"action"`
+
+	// Text Needed for changed.
+	Text *string `json:"text,omitempty"`
+}
+
+// EditDecisionAction defines model for EditDecision.Action.
+type EditDecisionAction string
+
 // Finding About a date, or about a time limit when the kind is time_limit.
 type Finding struct {
 	// Date The date and the sentence are exactly as the document has them.
@@ -1121,6 +1302,18 @@ type LaterMark struct {
 type LimitStart struct {
 	// Day YYYY-MM-DD
 	Day string `json:"day"`
+}
+
+// NewContractReview defines model for NewContractReview.
+type NewContractReview struct {
+	DocumentId openapi_types.UUID `json:"documentId"`
+	Id         openapi_types.UUID `json:"id"`
+	PlaybookId openapi_types.UUID `json:"playbookId"`
+}
+
+// NewContractRun defines model for NewContractRun.
+type NewContractRun struct {
+	Id openapi_types.UUID `json:"id"`
 }
 
 // NewDraft defines model for NewDraft.
@@ -1287,6 +1480,26 @@ type PlanStep struct {
 // PlanStepState defines model for PlanStep.State.
 type PlanStepState string
 
+// ProposedEdit defines model for ProposedEdit.
+type ProposedEdit struct {
+	Decision ProposedEditDecision `json:"decision"`
+
+	// FromPlaybook The new words are exactly the firm's.
+	FromPlaybook bool   `json:"fromPlaybook"`
+	New          string `json:"new"`
+
+	// Old Empty when the new words are a paragraph of their own.
+	Old string `json:"old"`
+
+	// Own What a lawyer wrote instead.
+	Own       *string `json:"own,omitempty"`
+	Page      *int    `json:"page,omitempty"`
+	PassageId *string `json:"passageId,omitempty"`
+}
+
+// ProposedEditDecision defines model for ProposedEdit.Decision.
+type ProposedEditDecision string
+
 // ProposedTable A table the agent suggests. It exists once someone creates it with this id.
 type ProposedTable struct {
 	Columns []ColumnQuestion `json:"columns"`
@@ -1303,6 +1516,34 @@ type ReadingStatus string
 
 // Review defines model for Review.
 type Review string
+
+// RuleDecision defines model for RuleDecision.
+type RuleDecision struct {
+	Action RuleDecisionAction `json:"action"`
+	At     time.Time          `json:"at"`
+	Mine   bool               `json:"mine"`
+	Text   string             `json:"text"`
+}
+
+// RuleDecisionAction defines model for RuleDecision.Action.
+type RuleDecisionAction string
+
+// RulePlace defines model for RulePlace.
+type RulePlace struct {
+	// Decides The result rests on this one.
+	Decides   bool   `json:"decides"`
+	Page      int    `json:"page"`
+	PassageId string `json:"passageId"`
+	Quote     string `json:"quote"`
+}
+
+// RuleSettled defines model for RuleSettled.
+type RuleSettled struct {
+	Settled bool `json:"settled"`
+}
+
+// RuleStatus defines model for RuleStatus.
+type RuleStatus string
 
 // Run defines model for Run.
 type Run struct {
@@ -1609,6 +1850,12 @@ type PartId = openapi_types.UUID
 // ProjectId defines model for ProjectId.
 type ProjectId = openapi_types.UUID
 
+// ReviewId defines model for ReviewId.
+type ReviewId = openapi_types.UUID
+
+// RuleId defines model for RuleId.
+type RuleId = openapi_types.UUID
+
 // RunId defines model for RunId.
 type RunId = openapi_types.UUID
 
@@ -1620,6 +1867,11 @@ type TableId = openapi_types.UUID
 
 // TaskId defines model for TaskId.
 type TaskId = openapi_types.UUID
+
+// ExportContractReviewParams defines parameters for ExportContractReview.
+type ExportContractReviewParams struct {
+	As As `form:"as" json:"as"`
+}
 
 // ReviewIssueJSONBody defines body for ReviewIssue for application/json ContentType.
 type ReviewIssueJSONBody struct {
@@ -1659,6 +1911,15 @@ type ExportTableParams struct {
 
 // ReviewCellJSONRequestBody defines body for ReviewCell for application/json ContentType.
 type ReviewCellJSONRequestBody = CellReview
+
+// SettleContractRuleJSONRequestBody defines body for SettleContractRule for application/json ContentType.
+type SettleContractRuleJSONRequestBody = RuleSettled
+
+// DecideContractEditJSONRequestBody defines body for DecideContractEdit for application/json ContentType.
+type DecideContractEditJSONRequestBody = EditDecision
+
+// ContinueContractReviewJSONRequestBody defines body for ContinueContractReview for application/json ContentType.
+type ContinueContractReviewJSONRequestBody = NewContractRun
 
 // ReviewDateJSONRequestBody defines body for ReviewDate for application/json ContentType.
 type ReviewDateJSONRequestBody = Decision
@@ -1702,6 +1963,9 @@ type SaveNoteJSONRequestBody SaveNoteJSONBody
 // AskPartJSONRequestBody defines body for AskPart for application/json ContentType.
 type AskPartJSONRequestBody = NewPartVersion
 
+// ReviewContractJSONRequestBody defines body for ReviewContract for application/json ContentType.
+type ReviewContractJSONRequestBody = NewContractReview
+
 // CreateDraftJSONRequestBody defines body for CreateDraft for application/json ContentType.
 type CreateDraftJSONRequestBody = NewDraft
 
@@ -1737,6 +2001,24 @@ type ServerInterface interface {
 
 	// (PUT /v1/cells/{cellId})
 	ReviewCell(w http.ResponseWriter, r *http.Request, cellId openapi_types.UUID)
+
+	// (PUT /v1/contract-rules/{ruleId})
+	SettleContractRule(w http.ResponseWriter, r *http.Request, ruleId RuleId)
+
+	// (PUT /v1/contract-rules/{ruleId}/edit)
+	DecideContractEdit(w http.ResponseWriter, r *http.Request, ruleId RuleId)
+
+	// (GET /v1/contracts/{reviewId})
+	GetContractReview(w http.ResponseWriter, r *http.Request, reviewId ReviewId)
+
+	// (POST /v1/contracts/{reviewId}/again)
+	ContinueContractReview(w http.ResponseWriter, r *http.Request, reviewId ReviewId)
+
+	// (GET /v1/contracts/{reviewId}/export)
+	ExportContractReview(w http.ResponseWriter, r *http.Request, reviewId ReviewId, params ExportContractReviewParams)
+
+	// (POST /v1/contracts/{reviewId}/stop)
+	StopContractReview(w http.ResponseWriter, r *http.Request, reviewId ReviewId)
 
 	// (PUT /v1/dates/{itemId}/review)
 	ReviewDate(w http.ResponseWriter, r *http.Request, itemId ItemId)
@@ -1800,6 +2082,12 @@ type ServerInterface interface {
 
 	// (POST /v1/parts/{partId}/versions)
 	AskPart(w http.ResponseWriter, r *http.Request, partId PartId)
+
+	// (GET /v1/projects/{projectId}/contracts)
+	ListContractReviews(w http.ResponseWriter, r *http.Request, projectId ProjectId)
+
+	// (POST /v1/projects/{projectId}/contracts)
+	ReviewContract(w http.ResponseWriter, r *http.Request, projectId ProjectId)
 
 	// (GET /v1/projects/{projectId}/dates)
 	ListDates(w http.ResponseWriter, r *http.Request, projectId ProjectId)
@@ -1905,6 +2193,36 @@ func (_ Unimplemented) ReviewCell(w http.ResponseWriter, r *http.Request, cellId
 	w.WriteHeader(http.StatusNotImplemented)
 }
 
+// (PUT /v1/contract-rules/{ruleId})
+func (_ Unimplemented) SettleContractRule(w http.ResponseWriter, r *http.Request, ruleId RuleId) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// (PUT /v1/contract-rules/{ruleId}/edit)
+func (_ Unimplemented) DecideContractEdit(w http.ResponseWriter, r *http.Request, ruleId RuleId) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// (GET /v1/contracts/{reviewId})
+func (_ Unimplemented) GetContractReview(w http.ResponseWriter, r *http.Request, reviewId ReviewId) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// (POST /v1/contracts/{reviewId}/again)
+func (_ Unimplemented) ContinueContractReview(w http.ResponseWriter, r *http.Request, reviewId ReviewId) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// (GET /v1/contracts/{reviewId}/export)
+func (_ Unimplemented) ExportContractReview(w http.ResponseWriter, r *http.Request, reviewId ReviewId, params ExportContractReviewParams) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// (POST /v1/contracts/{reviewId}/stop)
+func (_ Unimplemented) StopContractReview(w http.ResponseWriter, r *http.Request, reviewId ReviewId) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
 // (PUT /v1/dates/{itemId}/review)
 func (_ Unimplemented) ReviewDate(w http.ResponseWriter, r *http.Request, itemId ItemId) {
 	w.WriteHeader(http.StatusNotImplemented)
@@ -2007,6 +2325,16 @@ func (_ Unimplemented) GetPart(w http.ResponseWriter, r *http.Request, partId Pa
 
 // (POST /v1/parts/{partId}/versions)
 func (_ Unimplemented) AskPart(w http.ResponseWriter, r *http.Request, partId PartId) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// (GET /v1/projects/{projectId}/contracts)
+func (_ Unimplemented) ListContractReviews(w http.ResponseWriter, r *http.Request, projectId ProjectId) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// (POST /v1/projects/{projectId}/contracts)
+func (_ Unimplemented) ReviewContract(w http.ResponseWriter, r *http.Request, projectId ProjectId) {
 	w.WriteHeader(http.StatusNotImplemented)
 }
 
@@ -2212,6 +2540,178 @@ func (siw *ServerInterfaceWrapper) ReviewCell(w http.ResponseWriter, r *http.Req
 
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		siw.Handler.ReviewCell(w, r, cellId)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// SettleContractRule operation middleware
+func (siw *ServerInterfaceWrapper) SettleContractRule(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "ruleId" -------------
+	var ruleId RuleId
+
+	err = runtime.BindStyledParameterWithOptions("simple", "ruleId", chi.URLParam(r, "ruleId"), &ruleId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "ruleId", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.SettleContractRule(w, r, ruleId)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// DecideContractEdit operation middleware
+func (siw *ServerInterfaceWrapper) DecideContractEdit(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "ruleId" -------------
+	var ruleId RuleId
+
+	err = runtime.BindStyledParameterWithOptions("simple", "ruleId", chi.URLParam(r, "ruleId"), &ruleId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "ruleId", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.DecideContractEdit(w, r, ruleId)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// GetContractReview operation middleware
+func (siw *ServerInterfaceWrapper) GetContractReview(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "reviewId" -------------
+	var reviewId ReviewId
+
+	err = runtime.BindStyledParameterWithOptions("simple", "reviewId", chi.URLParam(r, "reviewId"), &reviewId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "reviewId", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.GetContractReview(w, r, reviewId)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// ContinueContractReview operation middleware
+func (siw *ServerInterfaceWrapper) ContinueContractReview(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "reviewId" -------------
+	var reviewId ReviewId
+
+	err = runtime.BindStyledParameterWithOptions("simple", "reviewId", chi.URLParam(r, "reviewId"), &reviewId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "reviewId", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ContinueContractReview(w, r, reviewId)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// ExportContractReview operation middleware
+func (siw *ServerInterfaceWrapper) ExportContractReview(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "reviewId" -------------
+	var reviewId ReviewId
+
+	err = runtime.BindStyledParameterWithOptions("simple", "reviewId", chi.URLParam(r, "reviewId"), &reviewId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "reviewId", Err: err})
+		return
+	}
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params ExportContractReviewParams
+
+	// ------------- Required query parameter "as" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, true, "as", r.URL.Query(), &params.As, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "as"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "as", Err: err})
+		}
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ExportContractReview(w, r, reviewId, params)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// StopContractReview operation middleware
+func (siw *ServerInterfaceWrapper) StopContractReview(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "reviewId" -------------
+	var reviewId ReviewId
+
+	err = runtime.BindStyledParameterWithOptions("simple", "reviewId", chi.URLParam(r, "reviewId"), &reviewId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "reviewId", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.StopContractReview(w, r, reviewId)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -2758,6 +3258,58 @@ func (siw *ServerInterfaceWrapper) AskPart(w http.ResponseWriter, r *http.Reques
 
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		siw.Handler.AskPart(w, r, partId)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// ListContractReviews operation middleware
+func (siw *ServerInterfaceWrapper) ListContractReviews(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "projectId" -------------
+	var projectId ProjectId
+
+	err = runtime.BindStyledParameterWithOptions("simple", "projectId", chi.URLParam(r, "projectId"), &projectId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "projectId", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ListContractReviews(w, r, projectId)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// ReviewContract operation middleware
+func (siw *ServerInterfaceWrapper) ReviewContract(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "projectId" -------------
+	var projectId ProjectId
+
+	err = runtime.BindStyledParameterWithOptions("simple", "projectId", chi.URLParam(r, "projectId"), &projectId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "projectId", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ReviewContract(w, r, projectId)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -3824,6 +4376,30 @@ func HandlerWithOptions(si ServerInterface, options ChiServerOptions) http.Handl
 		r.Post(options.BaseURL+"/v1/draft-blocks/{blockId}/source", wrapper.FindDraftSource)
 	})
 	r.Group(func(r chi.Router) {
+		r.Get(options.BaseURL+"/v1/projects/{projectId}/contracts", wrapper.ListContractReviews)
+	})
+	r.Group(func(r chi.Router) {
+		r.Post(options.BaseURL+"/v1/projects/{projectId}/contracts", wrapper.ReviewContract)
+	})
+	r.Group(func(r chi.Router) {
+		r.Get(options.BaseURL+"/v1/contracts/{reviewId}", wrapper.GetContractReview)
+	})
+	r.Group(func(r chi.Router) {
+		r.Post(options.BaseURL+"/v1/contracts/{reviewId}/again", wrapper.ContinueContractReview)
+	})
+	r.Group(func(r chi.Router) {
+		r.Post(options.BaseURL+"/v1/contracts/{reviewId}/stop", wrapper.StopContractReview)
+	})
+	r.Group(func(r chi.Router) {
+		r.Get(options.BaseURL+"/v1/contracts/{reviewId}/export", wrapper.ExportContractReview)
+	})
+	r.Group(func(r chi.Router) {
+		r.Put(options.BaseURL+"/v1/contract-rules/{ruleId}", wrapper.SettleContractRule)
+	})
+	r.Group(func(r chi.Router) {
+		r.Put(options.BaseURL+"/v1/contract-rules/{ruleId}/edit", wrapper.DecideContractEdit)
+	})
+	r.Group(func(r chi.Router) {
 		r.Get(options.BaseURL+"/v1/projects/{projectId}/dates/export", wrapper.ExportDates)
 	})
 	r.Group(func(r chi.Router) {
@@ -3893,6 +4469,138 @@ type ReviewCell204Response struct {
 
 func (response ReviewCell204Response) VisitReviewCellResponse(w http.ResponseWriter) error {
 	w.WriteHeader(204)
+	return nil
+}
+
+type SettleContractRuleRequestObject struct {
+	RuleId RuleId `json:"ruleId"`
+	Body   *SettleContractRuleJSONRequestBody
+}
+
+type SettleContractRuleResponseObject interface {
+	VisitSettleContractRuleResponse(w http.ResponseWriter) error
+}
+
+type SettleContractRule204Response struct {
+}
+
+func (response SettleContractRule204Response) VisitSettleContractRuleResponse(w http.ResponseWriter) error {
+	w.WriteHeader(204)
+	return nil
+}
+
+type DecideContractEditRequestObject struct {
+	RuleId RuleId `json:"ruleId"`
+	Body   *DecideContractEditJSONRequestBody
+}
+
+type DecideContractEditResponseObject interface {
+	VisitDecideContractEditResponse(w http.ResponseWriter) error
+}
+
+type DecideContractEdit204Response struct {
+}
+
+func (response DecideContractEdit204Response) VisitDecideContractEditResponse(w http.ResponseWriter) error {
+	w.WriteHeader(204)
+	return nil
+}
+
+type GetContractReviewRequestObject struct {
+	ReviewId ReviewId `json:"reviewId"`
+}
+
+type GetContractReviewResponseObject interface {
+	VisitGetContractReviewResponse(w http.ResponseWriter) error
+}
+
+type GetContractReview200JSONResponse ContractReview
+
+func (response GetContractReview200JSONResponse) VisitGetContractReviewResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ContinueContractReviewRequestObject struct {
+	ReviewId ReviewId `json:"reviewId"`
+	Body     *ContinueContractReviewJSONRequestBody
+}
+
+type ContinueContractReviewResponseObject interface {
+	VisitContinueContractReviewResponse(w http.ResponseWriter) error
+}
+
+type ContinueContractReview202Response struct {
+}
+
+func (response ContinueContractReview202Response) VisitContinueContractReviewResponse(w http.ResponseWriter) error {
+	w.WriteHeader(202)
+	return nil
+}
+
+type ExportContractReviewRequestObject struct {
+	ReviewId ReviewId `json:"reviewId"`
+	Params   ExportContractReviewParams
+}
+
+type ExportContractReviewResponseObject interface {
+	VisitExportContractReviewResponse(w http.ResponseWriter) error
+}
+
+type ExportContractReview200ResponseHeaders struct {
+	ContentDisposition *string
+}
+
+type ExportContractReview200ApplicationoctetStreamResponse struct {
+	Body          io.Reader
+	Headers       ExportContractReview200ResponseHeaders
+	ContentLength int64
+}
+
+func (response ExportContractReview200ApplicationoctetStreamResponse) VisitExportContractReviewResponse(w http.ResponseWriter) error {
+
+	w.Header().Set("Content-Type", "application/octet-stream")
+	if response.ContentLength != 0 {
+		w.Header().Set("Content-Length", fmt.Sprint(response.ContentLength))
+	}
+	if response.Headers.ContentDisposition != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "Content-Disposition", *response.Headers.ContentDisposition, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header Content-Disposition: %w", err)
+			}
+			w.Header().Set("Content-Disposition", v)
+		}
+	}
+	w.WriteHeader(200)
+
+	if closer, ok := response.Body.(io.ReadCloser); ok {
+		defer closer.Close()
+	}
+	_, err := io.Copy(w, response.Body)
+	return err
+}
+
+type StopContractReviewRequestObject struct {
+	ReviewId ReviewId `json:"reviewId"`
+}
+
+type StopContractReviewResponseObject interface {
+	VisitStopContractReviewResponse(w http.ResponseWriter) error
+}
+
+type StopContractReview202Response struct {
+}
+
+func (response StopContractReview202Response) VisitStopContractReviewResponse(w http.ResponseWriter) error {
+	w.WriteHeader(202)
 	return nil
 }
 
@@ -4266,6 +4974,45 @@ type AskPart202Response struct {
 }
 
 func (response AskPart202Response) VisitAskPartResponse(w http.ResponseWriter) error {
+	w.WriteHeader(202)
+	return nil
+}
+
+type ListContractReviewsRequestObject struct {
+	ProjectId ProjectId `json:"projectId"`
+}
+
+type ListContractReviewsResponseObject interface {
+	VisitListContractReviewsResponse(w http.ResponseWriter) error
+}
+
+type ListContractReviews200JSONResponse ContractReviewList
+
+func (response ListContractReviews200JSONResponse) VisitListContractReviewsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ReviewContractRequestObject struct {
+	ProjectId ProjectId `json:"projectId"`
+	Body      *ReviewContractJSONRequestBody
+}
+
+type ReviewContractResponseObject interface {
+	VisitReviewContractResponse(w http.ResponseWriter) error
+}
+
+type ReviewContract202Response struct {
+}
+
+func (response ReviewContract202Response) VisitReviewContractResponse(w http.ResponseWriter) error {
 	w.WriteHeader(202)
 	return nil
 }
@@ -4938,6 +5685,24 @@ type StrictServerInterface interface {
 	// (PUT /v1/cells/{cellId})
 	ReviewCell(ctx context.Context, request ReviewCellRequestObject) (ReviewCellResponseObject, error)
 
+	// (PUT /v1/contract-rules/{ruleId})
+	SettleContractRule(ctx context.Context, request SettleContractRuleRequestObject) (SettleContractRuleResponseObject, error)
+
+	// (PUT /v1/contract-rules/{ruleId}/edit)
+	DecideContractEdit(ctx context.Context, request DecideContractEditRequestObject) (DecideContractEditResponseObject, error)
+
+	// (GET /v1/contracts/{reviewId})
+	GetContractReview(ctx context.Context, request GetContractReviewRequestObject) (GetContractReviewResponseObject, error)
+
+	// (POST /v1/contracts/{reviewId}/again)
+	ContinueContractReview(ctx context.Context, request ContinueContractReviewRequestObject) (ContinueContractReviewResponseObject, error)
+
+	// (GET /v1/contracts/{reviewId}/export)
+	ExportContractReview(ctx context.Context, request ExportContractReviewRequestObject) (ExportContractReviewResponseObject, error)
+
+	// (POST /v1/contracts/{reviewId}/stop)
+	StopContractReview(ctx context.Context, request StopContractReviewRequestObject) (StopContractReviewResponseObject, error)
+
 	// (PUT /v1/dates/{itemId}/review)
 	ReviewDate(ctx context.Context, request ReviewDateRequestObject) (ReviewDateResponseObject, error)
 
@@ -5000,6 +5765,12 @@ type StrictServerInterface interface {
 
 	// (POST /v1/parts/{partId}/versions)
 	AskPart(ctx context.Context, request AskPartRequestObject) (AskPartResponseObject, error)
+
+	// (GET /v1/projects/{projectId}/contracts)
+	ListContractReviews(ctx context.Context, request ListContractReviewsRequestObject) (ListContractReviewsResponseObject, error)
+
+	// (POST /v1/projects/{projectId}/contracts)
+	ReviewContract(ctx context.Context, request ReviewContractRequestObject) (ReviewContractResponseObject, error)
 
 	// (GET /v1/projects/{projectId}/dates)
 	ListDates(ctx context.Context, request ListDatesRequestObject) (ListDatesResponseObject, error)
@@ -5186,6 +5957,184 @@ func (sh *strictHandler) ReviewCell(w http.ResponseWriter, r *http.Request, cell
 		sh.options.ResponseErrorHandlerFunc(w, r, err)
 	} else if validResponse, ok := response.(ReviewCellResponseObject); ok {
 		if err := validResponse.VisitReviewCellResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// SettleContractRule operation middleware
+func (sh *strictHandler) SettleContractRule(w http.ResponseWriter, r *http.Request, ruleId RuleId) {
+	var request SettleContractRuleRequestObject
+
+	request.RuleId = ruleId
+
+	var body SettleContractRuleJSONRequestBody
+	if err := runtime.BindJSONBody(r, &body); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.SettleContractRule(ctx, request.(SettleContractRuleRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "SettleContractRule")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(SettleContractRuleResponseObject); ok {
+		if err := validResponse.VisitSettleContractRuleResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// DecideContractEdit operation middleware
+func (sh *strictHandler) DecideContractEdit(w http.ResponseWriter, r *http.Request, ruleId RuleId) {
+	var request DecideContractEditRequestObject
+
+	request.RuleId = ruleId
+
+	var body DecideContractEditJSONRequestBody
+	if err := runtime.BindJSONBody(r, &body); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.DecideContractEdit(ctx, request.(DecideContractEditRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "DecideContractEdit")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(DecideContractEditResponseObject); ok {
+		if err := validResponse.VisitDecideContractEditResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// GetContractReview operation middleware
+func (sh *strictHandler) GetContractReview(w http.ResponseWriter, r *http.Request, reviewId ReviewId) {
+	var request GetContractReviewRequestObject
+
+	request.ReviewId = reviewId
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.GetContractReview(ctx, request.(GetContractReviewRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "GetContractReview")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(GetContractReviewResponseObject); ok {
+		if err := validResponse.VisitGetContractReviewResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// ContinueContractReview operation middleware
+func (sh *strictHandler) ContinueContractReview(w http.ResponseWriter, r *http.Request, reviewId ReviewId) {
+	var request ContinueContractReviewRequestObject
+
+	request.ReviewId = reviewId
+
+	var body ContinueContractReviewJSONRequestBody
+	if err := runtime.BindJSONBody(r, &body); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.ContinueContractReview(ctx, request.(ContinueContractReviewRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "ContinueContractReview")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(ContinueContractReviewResponseObject); ok {
+		if err := validResponse.VisitContinueContractReviewResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// ExportContractReview operation middleware
+func (sh *strictHandler) ExportContractReview(w http.ResponseWriter, r *http.Request, reviewId ReviewId, params ExportContractReviewParams) {
+	var request ExportContractReviewRequestObject
+
+	request.ReviewId = reviewId
+	request.Params = params
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.ExportContractReview(ctx, request.(ExportContractReviewRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "ExportContractReview")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(ExportContractReviewResponseObject); ok {
+		if err := validResponse.VisitExportContractReviewResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// StopContractReview operation middleware
+func (sh *strictHandler) StopContractReview(w http.ResponseWriter, r *http.Request, reviewId ReviewId) {
+	var request StopContractReviewRequestObject
+
+	request.ReviewId = reviewId
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.StopContractReview(ctx, request.(StopContractReviewRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "StopContractReview")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(StopContractReviewResponseObject); ok {
+		if err := validResponse.VisitStopContractReviewResponse(w); err != nil {
 			sh.options.ResponseErrorHandlerFunc(w, r, err)
 		}
 	} else if response != nil {
@@ -5830,6 +6779,65 @@ func (sh *strictHandler) AskPart(w http.ResponseWriter, r *http.Request, partId 
 		sh.options.ResponseErrorHandlerFunc(w, r, err)
 	} else if validResponse, ok := response.(AskPartResponseObject); ok {
 		if err := validResponse.VisitAskPartResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// ListContractReviews operation middleware
+func (sh *strictHandler) ListContractReviews(w http.ResponseWriter, r *http.Request, projectId ProjectId) {
+	var request ListContractReviewsRequestObject
+
+	request.ProjectId = projectId
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.ListContractReviews(ctx, request.(ListContractReviewsRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "ListContractReviews")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(ListContractReviewsResponseObject); ok {
+		if err := validResponse.VisitListContractReviewsResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// ReviewContract operation middleware
+func (sh *strictHandler) ReviewContract(w http.ResponseWriter, r *http.Request, projectId ProjectId) {
+	var request ReviewContractRequestObject
+
+	request.ProjectId = projectId
+
+	var body ReviewContractJSONRequestBody
+	if err := runtime.BindJSONBody(r, &body); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.ReviewContract(ctx, request.(ReviewContractRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "ReviewContract")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(ReviewContractResponseObject); ok {
+		if err := validResponse.VisitReviewContractResponse(w); err != nil {
 			sh.options.ResponseErrorHandlerFunc(w, r, err)
 		}
 	} else if response != nil {

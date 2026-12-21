@@ -65,6 +65,14 @@ func (l *log) StopDraft(context.Context, uuid.UUID) error {
 	l.lines = append(l.lines, "stop draft")
 	return nil
 }
+func (l *log) ReviewContract(context.Context, uuid.UUID, int) error {
+	l.lines = append(l.lines, "contract")
+	return nil
+}
+func (l *log) StopContract(context.Context, uuid.UUID) error {
+	l.lines = append(l.lines, "stop contract")
+	return nil
+}
 func (l *log) FindIssues(context.Context, uuid.UUID, int) error {
 	l.lines = append(l.lines, "issues")
 	return nil

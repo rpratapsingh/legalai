@@ -188,6 +188,43 @@ paths:
       description: "Looks for a file or a judgment that says what this says. The words stay as they are."
       requestBody: { required: true, content: { application/json: { schema: { $ref: "#/components/schemas/NewDraftSearch" } } } }
       responses: { "202": { description: started } }
+  /v1/projects/{projectId}/contracts:
+    parameters: [{ $ref: "#/components/parameters/ProjectId" }]
+    get: { operationId: listContractReviews, responses: { "200": { description: ok, content: { application/json: { schema: { $ref: "#/components/schemas/ContractReviewList" } } } } } }
+    post:
+      operationId: reviewContract
+      description: "Holds one file against the approved version of a playbook. Sending the same id again makes one review."
+      requestBody: { required: true, content: { application/json: { schema: { $ref: "#/components/schemas/NewContractReview" } } } }
+      responses: { "202": { description: started } }
+  /v1/contracts/{reviewId}:
+    parameters: [{ $ref: "#/components/parameters/ReviewId" }]
+    get: { operationId: getContractReview, responses: { "200": { description: ok, content: { application/json: { schema: { $ref: "#/components/schemas/ContractReview" } } } } } }
+  /v1/contracts/{reviewId}/again:
+    parameters: [{ $ref: "#/components/parameters/ReviewId" }]
+    post: { operationId: continueContractReview, description: Takes up the rules that failed or were stopped., requestBody: { required: true, content: { application/json: { schema: { $ref: "#/components/schemas/NewContractRun" } } } }, responses: { "202": { description: started } } }
+  /v1/contracts/{reviewId}/stop:
+    parameters: [{ $ref: "#/components/parameters/ReviewId" }]
+    post: { operationId: stopContractReview, responses: { "202": { description: stopping } } }
+  /v1/contracts/{reviewId}/export:
+    parameters: [{ $ref: "#/components/parameters/ReviewId" }, { $ref: "#/components/parameters/As" }]
+    get:
+      operationId: exportContractReview
+      description: "The results and the list of edits. Written to the activity log first."
+      responses: { "200": { description: the file, headers: { Content-Disposition: { schema: { type: string } } }, content: { application/octet-stream: { schema: { type: string, format: binary } } } } }
+  /v1/contract-rules/{ruleId}:
+    parameters: [{ $ref: "#/components/parameters/RuleId" }]
+    put:
+      operationId: settleContractRule
+      description: "A lawyer has looked at this rule and needs nothing more here, or takes that back."
+      requestBody: { required: true, content: { application/json: { schema: { $ref: "#/components/schemas/RuleSettled" } } } }
+      responses: { "204": { description: saved } }
+  /v1/contract-rules/{ruleId}/edit:
+    parameters: [{ $ref: "#/components/parameters/RuleId" }]
+    put:
+      operationId: decideContractEdit
+      description: "Accept the proposed edit, accept it with other words, reject it, or open it again. The contract itself is never changed."
+      requestBody: { required: true, content: { application/json: { schema: { $ref: "#/components/schemas/EditDecision" } } } }
+      responses: { "204": { description: saved } }
   /v1/projects/{projectId}/dates/export:
     parameters: [{ $ref: "#/components/parameters/ProjectId" }, { $ref: "#/components/parameters/As" }]
     get:
@@ -237,6 +274,8 @@ components:
   parameters:
     As: { name: as, in: query, required: true, schema: { type: string, enum: [excel, word] } }
     TableId: { name: tableId, in: path, required: true, schema: { type: string, format: uuid } }
+    ReviewId: { name: reviewId, in: path, required: true, schema: { type: string, format: uuid } }
+    RuleId: { name: ruleId, in: path, required: true, schema: { type: string, format: uuid } }
     DraftId: { name: draftId, in: path, required: true, schema: { type: string, format: uuid } }
     SectionId: { name: sectionId, in: path, required: true, schema: { type: string, format: uuid } }
     BlockId: { name: blockId, in: path, required: true, schema: { type: string, format: uuid } }
@@ -372,6 +411,18 @@ components:
     NewDraftSearch: { type: object, required: [id], properties: { id: { type: string, format: uuid } } }
     DraftEdit: { type: object, required: [action, before, mine, at], properties: { action: { type: string, enum: [edited, confirmed, reopened, removed, added] }, before: { type: string }, mine: { type: boolean }, at: { type: string, format: date-time } } }
     DraftBlockHistory: { type: object, required: [edits], properties: { edits: { type: array, items: { $ref: "#/components/schemas/DraftEdit" } } } }
+    NewContractReview: { type: object, required: [id, documentId, playbookId], properties: { id: { type: string, format: uuid }, documentId: { type: string, format: uuid }, playbookId: { type: string, format: uuid } } }
+    NewContractRun: { type: object, required: [id], properties: { id: { type: string, format: uuid } } }
+    ContractReviewSummary: { type: object, required: [id, document, playbook, createdAt, rules, done, open, working], properties: { id: { type: string, format: uuid }, document: { type: string }, playbook: { type: string }, createdAt: { type: string, format: date-time }, rules: { type: integer }, done: { type: integer }, open: { type: integer, description: Rules that need a lawyer. }, working: { type: boolean } } }
+    ContractReviewList: { type: object, required: [reviews], properties: { reviews: { type: array, items: { $ref: "#/components/schemas/ContractReviewSummary" } } } }
+    RuleStatus: { type: string, enum: [queued, reading, fits, differs, missing, unclear, failed, stopped] }
+    RulePlace: { type: object, required: [quote, passageId, page, decides], properties: { quote: { type: string }, passageId: { type: string }, page: { type: integer }, decides: { type: boolean, description: The result rests on this one. } } }
+    ProposedEdit: { type: object, required: [old, new, fromPlaybook, decision], properties: { old: { type: string, description: Empty when the new words are a paragraph of their own. }, new: { type: string }, own: { type: string, description: What a lawyer wrote instead. }, fromPlaybook: { type: boolean, description: The new words are exactly the firm's. }, passageId: { type: string }, page: { type: integer }, decision: { type: string, enum: [open, accepted, rejected] } } }
+    RuleDecision: { type: object, required: [action, text, mine, at], properties: { action: { type: string, enum: [accepted, changed, rejected, reopened, settled, unsettled] }, text: { type: string }, mine: { type: boolean }, at: { type: string, format: date-time } } }
+    ContractRule: { type: object, required: [id, topic, want, fallback, never, clause, required, status, withinFallback, reason, note, leftOut, settled, needsYou, places, decisions], properties: { id: { type: string, format: uuid }, topic: { type: string }, want: { type: string }, fallback: { type: string }, never: { type: string }, clause: { type: string }, required: { type: boolean }, status: { $ref: "#/components/schemas/RuleStatus" }, withinFallback: { type: boolean, description: It fits only what the firm can accept. }, reason: { type: string }, note: { type: string }, leftOut: { type: integer }, settled: { type: boolean }, needsYou: { type: boolean }, places: { type: array, items: { $ref: "#/components/schemas/RulePlace" } }, edit: { $ref: "#/components/schemas/ProposedEdit" }, decisions: { type: array, items: { $ref: "#/components/schemas/RuleDecision" } } } }
+    ContractReview: { type: object, required: [id, projectId, documentId, document, pages, unread, playbook, createdAt, working, open, rules], properties: { id: { type: string, format: uuid }, projectId: { type: string, format: uuid }, documentId: { type: string, format: uuid }, document: { type: string }, pages: { type: integer }, unread: { type: string, description: Pages nobody could read. }, playbook: { type: string }, createdAt: { type: string, format: date-time }, working: { type: boolean }, open: { type: integer }, rules: { type: array, items: { $ref: "#/components/schemas/ContractRule" } } } }
+    RuleSettled: { type: object, required: [settled], properties: { settled: { type: boolean } } }
+    EditDecision: { type: object, required: [action], properties: { action: { type: string, enum: [accepted, changed, rejected, reopened] }, text: { type: string, maxLength: 5000, description: Needed for changed. } } }
     IssueReview: { type: string, enum: [open, accepted, dismissed] }
     IssueSource: { type: object, required: [passageId, title, page, quote], properties: { passageId: { type: string }, title: { type: string, description: The file. }, page: { type: integer }, quote: { type: string } } }
     Issue: { type: object, required: [id, kind, serious, title, sources, foundBy, review], properties: { id: { type: string, format: uuid }, kind: { type: string, enum: [risk, missing_paper, contradiction] }, serious: { type: string, enum: [high, medium, low] }, title: { type: string }, sources: { type: array, description: A contradiction has two or more., items: { $ref: "#/components/schemas/IssueSource" } }, foundBy: { type: string, enum: [run, agent] }, review: { $ref: "#/components/schemas/IssueReview" } } }

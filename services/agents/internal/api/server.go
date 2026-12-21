@@ -40,6 +40,8 @@ type Starter interface {
 	StopIssues(ctx context.Context, run uuid.UUID) error
 	WriteDraft(ctx context.Context, run uuid.UUID, parallel int) error
 	StopDraft(ctx context.Context, run uuid.UUID) error
+	ReviewContract(ctx context.Context, run uuid.UUID, parallel int) error
+	StopContract(ctx context.Context, run uuid.UUID) error
 }
 
 var (
@@ -51,18 +53,19 @@ type server struct{ Needs }
 
 // Needs is what the service reaches.
 type Needs struct {
-	DB      *tenantdb.DB
-	Core    corepb.ProjectServiceClient
-	Threads rpb.ThreadServiceClient
-	Law     cpb.CorpusServiceClient
-	Jobs    Starter
-	Recipes map[string]recipes.Recipe
-	Agents  map[string]recipes.Agent
-	Table   recipes.Table
-	Draft   recipes.Draft
-	Library corepb.LibraryServiceClient
-	Issues  recipes.Issues
-	Key     ed25519.PublicKey
+	DB       *tenantdb.DB
+	Core     corepb.ProjectServiceClient
+	Threads  rpb.ThreadServiceClient
+	Law      cpb.CorpusServiceClient
+	Jobs     Starter
+	Recipes  map[string]recipes.Recipe
+	Agents   map[string]recipes.Agent
+	Table    recipes.Table
+	Draft    recipes.Draft
+	Contract recipes.Contract
+	Library  corepb.LibraryServiceClient
+	Issues   recipes.Issues
+	Key      ed25519.PublicKey
 }
 
 func New(n Needs) http.Handler {

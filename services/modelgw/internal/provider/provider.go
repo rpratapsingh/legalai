@@ -125,6 +125,18 @@ func played(p Prompt) string {
 		b, _ := json.Marshal(map[string]any{"answers": []map[string]string{{"answer": "Yes, it begins: " + quote, "source": m[1], "quote": quote}}})
 		return string(b)
 	}
+	if strings.Contains(string(p.Schema), `"places"`) { // what a contract says on one topic
+		b, _ := json.Marshal(map[string]any{"places": []map[string]string{{"source": m[1], "quote": quote}}})
+		return string(b)
+	}
+	if strings.Contains(string(p.Schema), `"fallback"`) { // one rule of a playbook held against it: always differs, so a test sees an edit
+		b, _ := json.Marshal(map[string]string{"result": "differs", "reason": "The contract begins with these words: " + quote, "source": m[1], "quote": quote})
+		return string(b)
+	}
+	if strings.Contains(string(p.Schema), `"old"`) { // the change that would make it meet the rule
+		b, _ := json.Marshal(map[string]string{"old": quote, "new": "Other words"})
+		return string(b)
+	}
 	if strings.Contains(string(p.Schema), `"gaps"`) { // the gaps of one section of a draft: the first is filled, the others stay open
 		b, _ := json.Marshal(map[string]any{"gaps": []map[string]any{{"gap": 1, "value": quote, "source": m[1], "quote": quote}}})
 		return string(b)
