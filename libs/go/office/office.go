@@ -4,9 +4,9 @@
 package office
 
 import (
-	"strings"
 	"time"
-	"unicode/utf8"
+
+	"legalai.local/legalai/libs/go/docx"
 )
 
 // Report is what a lawyer exports. Notes come first in the file, because they
@@ -77,16 +77,5 @@ func itoa(n int64) string {
 	return itoa(n/10) + string([]byte{byte('0' + n%10)})
 }
 
-// clean drops what neither file format can hold, such as control characters that
-// a scan may leave in a text.
-func clean(s string) string {
-	if !utf8.ValidString(s) {
-		s = strings.ToValidUTF8(s, "\uFFFD")
-	}
-	return strings.Map(func(r rune) rune {
-		if r == '\n' || r == '\t' || r >= 0x20 && r != 0x7f && r != 0xFFFE && r != 0xFFFF {
-			return r
-		}
-		return -1
-	}, strings.ReplaceAll(s, "\r\n", "\n"))
-}
+// clean drops what neither file format can hold.
+func clean(s string) string { return docx.Clean(s) }

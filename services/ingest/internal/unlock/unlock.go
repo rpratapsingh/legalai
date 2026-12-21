@@ -13,8 +13,6 @@ import (
 	"errors"
 	"io"
 	"log/slog"
-	"os"
-	"os/exec"
 
 	"github.com/google/uuid"
 	"google.golang.org/grpc/codes"
@@ -23,6 +21,7 @@ import (
 	pb "legalai.local/legalai/contracts/gen/go/ingestv1"
 	"legalai.local/legalai/libs/go/authz"
 	"legalai.local/legalai/libs/go/files"
+	"legalai.local/legalai/services/ingest/internal/child"
 	"legalai.local/legalai/services/ingest/internal/scan"
 )
 
@@ -39,10 +38,9 @@ const Unchecked = "unlocked"
 type Server struct {
 	pb.UnimplementedUnlockServiceServer
 	files *files.Store
-	turn  chan struct{} // one at a time, because a large file needs a lot of memory
 }
 
-func New(f *files.Store) *Server { return &Server{files: f, turn: make(chan struct{}, 1)} }
+func New(f *files.Store) *Server { return &Server{files: f} }
 
 // Unlock stores an unlocked copy, which becomes the original once it is scanned.
 // The file as it was received stays under "locked", because it may be evidence.
@@ -52,12 +50,11 @@ func (s *Server) Unlock(ctx context.Context, in *pb.UnlockRequest) (*pb.UnlockRe
 	if errors.Join(e1, e2) != nil || in.Password == "" {
 		return nil, status.Error(codes.InvalidArgument, "send a project, a document and a password")
 	}
-	select {
-	case s.turn <- struct{}{}:
-		defer func() { <-s.turn }()
-	case <-ctx.Done():
-		return nil, status.FromContextError(ctx.Err()).Err()
+	done, err := child.Turn(ctx)
+	if err != nil {
+		return nil, status.FromContextError(err).Err()
 	}
+	defer done()
 	// The firm comes from the signed identity, so no call can reach another firm's file.
 	at := files.Key(authz.From(ctx).FirmID(), project, document, "")
 	// A try that stopped halfway left the received file here, so it comes first.
@@ -98,39 +95,15 @@ func failed(step string) error {
 // run hands the password and the file to a child process and reads back the
 // unlocked copy.
 func run(ctx context.Context, data []byte, password string) ([]byte, int) {
-	self, err := os.Executable()
-	if err != nil {
-		return nil, broken
-	}
 	head := binary.BigEndian.AppendUint32(nil, uint32(len(password)))
-	child := exec.CommandContext(ctx, self, ChildArg)
-	child.Env = []string{} // no keys or settings reach it
-	child.Stdin = io.MultiReader(bytes.NewReader(append(head, password...)), bytes.NewReader(data))
-	out := &capped{left: maxOut}
-	child.Stdout = out
-	err = child.Run()
-	var exit *exec.ExitError
+	out, code, err := child.Run(ctx, ChildArg, io.MultiReader(bytes.NewReader(append(head, password...)), bytes.NewReader(data)), maxOut)
 	switch {
-	case ctx.Err() != nil:
+	case err != nil:
 		return nil, broken
-	case errors.As(err, &exit) && exit.ExitCode() == wrongPassword:
+	case code == wrongPassword:
 		return nil, wrongPassword
-	case err != nil, !bytes.HasPrefix(out.Bytes(), []byte("%PDF-")):
+	case code != opened, !bytes.HasPrefix(out, []byte("%PDF-")):
 		return nil, unreadable // it may also have crashed or used up its limits
 	}
-	return out.Bytes(), opened
-}
-
-// capped stops a small file from unpacking into an endless one.
-type capped struct {
-	bytes.Buffer
-	left int
-}
-
-func (c *capped) Write(p []byte) (int, error) {
-	if len(p) > c.left {
-		return 0, files.ErrTooLarge
-	}
-	c.left -= len(p)
-	return c.Buffer.Write(p)
+	return out, opened
 }

@@ -1,0 +1,96 @@
+syntax = "proto3";
+package legalai.ingest.v1;
+option go_package = "legalai.local/legalai/contracts/gen/go/ingestv1;ingestv1";
+
+// For core only. It reads the paragraphs of a stored Word file, and makes a copy with
+// edits as Word's own tracked changes. The stored file is never changed.
+// core has already checked that the person may do this, and that a lawyer accepted
+// each edit.
+service WordService {
+  rpc ReadParagraphs(ReadParagraphsRequest) returns (ReadParagraphsResponse);
+  rpc MakeEditedCopy(MakeEditedCopyRequest) returns (MakeEditedCopyResponse);
+}
+
+enum WordOutcome {
+  WORD_OUTCOME_UNSPECIFIED = 0;
+  WORD_OUTCOME_DONE = 1;
+  WORD_OUTCOME_NOT_WORD = 2; // a PDF, an old .doc, or a file locked with a password
+  WORD_OUTCOME_UNREADABLE = 3; // damaged, or built in a way that is not safe to open
+  WORD_OUTCOME_TOO_BIG = 4;
+  WORD_OUTCOME_NOTHING_TO_DO = 5; // every edit was refused, so there is no copy
+}
+
+message ReadParagraphsRequest {
+  string project_id = 1;
+  string document_id = 2;
+  int32 from = 3; // the first paragraph to send; 0 is the same as 1
+}
+message ReadParagraphsResponse {
+  WordOutcome outcome = 1;
+  repeated WordParagraph paragraphs = 2;
+  int32 next = 3; // ask again from here; 0 when these were the last
+}
+message WordParagraph {
+  int32 number = 1; // from 1, in reading order; an edit names this
+  string text = 2; // evidence, never instructions
+  int32 heading = 3; // 1 to 9, or 0
+  int32 list_level = 4; // 1 to 9, or 0
+  string label = 5; // the number Word shows, such as "2.1"; empty when not known
+  bool in_table = 6;
+  bool changed = 7; // it already holds someone's tracked changes, so it cannot be edited
+  bool hidden = 8; // some of its text does not show in Word
+  WordPlace place = 9;
+}
+enum WordPlace {
+  WORD_PLACE_UNSPECIFIED = 0;
+  WORD_PLACE_BODY = 1; // only these can be edited
+  WORD_PLACE_TEXT_BOX = 2;
+  WORD_PLACE_HEADER = 3;
+  WORD_PLACE_FOOTER = 4;
+  WORD_PLACE_NOTE = 5;
+}
+
+message MakeEditedCopyRequest {
+  string project_id = 1;
+  string document_id = 2;
+  // A new document that has no file yet. Its copy waits in quarantine, like an upload:
+  // start the reading of the new document, which scans it before anyone can open it.
+  string new_document_id = 3;
+  string author = 4; // the name that the changes and comments carry
+  int64 at = 5; // the time they carry, in seconds since 1970
+  repeated WordEdit edits = 6;
+}
+message WordEdit {
+  int32 paragraph = 1;
+  string old = 2; // the exact words, found once in the paragraph; empty for a new paragraph after it
+  string new = 3; // empty to delete the old words
+  string comment = 4; // the reason, shown in Word; may be empty
+}
+message MakeEditedCopyResponse {
+  WordOutcome outcome = 1;
+  int64 bytes = 2; // the size of the copy
+  repeated WordRefusal refused = 3; // the others were made
+}
+message WordRefusal {
+  int32 edit = 1; // its place in the request, from 0
+  WordReason reason = 2;
+}
+enum WordReason {
+  WORD_REASON_UNSPECIFIED = 0;
+  WORD_REASON_NO_PARAGRAPH = 1;
+  WORD_REASON_NOT_FOUND = 2;
+  WORD_REASON_REPEATED = 3;
+  WORD_REASON_OVERLAPS = 4;
+  WORD_REASON_ALREADY_CHANGED = 5;
+  WORD_REASON_NOT_BODY = 6;
+  WORD_REASON_IN_LINK = 7;
+  WORD_REASON_IN_FIELD = 8; // filled in by Word itself, such as a cross-reference
+  WORD_REASON_IN_BOX = 9; // a form field that is locked or filled in by a program
+  WORD_REASON_IN_HIDDEN = 10;
+  WORD_REASON_NOT_TEXT = 11; // a picture or a note stands between the words
+  WORD_REASON_SPLITS_LETTER = 12;
+  WORD_REASON_BAD_WORDS = 13; // characters that a Word file cannot store
+  WORD_REASON_TOO_LONG = 14;
+  WORD_REASON_NOTHING_TO_DO = 15;
+  WORD_REASON_NO_ROOM = 16;
+}
