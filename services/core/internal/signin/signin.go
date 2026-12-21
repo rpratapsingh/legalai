@@ -38,9 +38,6 @@ const (
 // directory at a service that stands in front of several, such as Amazon Cognito.
 type Provider struct{ Name, Issuer, ClientID, ClientSecret, IDP string }
 
-// Main is the login of every firm that has none of its own.
-const Main = "main"
-
 type Config struct {
 	Main                 Provider
 	More                 []Provider
@@ -73,12 +70,16 @@ func (l *login) ready() (*oauth2.Config, *oidc.IDTokenVerifier, error) {
 	defer l.mu.Unlock()
 	if l.oauth == nil {
 		// The client bounds each call, because the context must outlive this one.
-		p, err := oidc.NewProvider(oidc.ClientContext(l.last, &http.Client{Timeout: 5 * time.Second}), l.Issuer)
+		ctx := oidc.ClientContext(l.last, &http.Client{Timeout: 5 * time.Second})
+		if l.Name == Microsoft {
+			ctx = oidc.InsecureIssuerURLContext(ctx, l.issuers()) // who() checks the issuer of each token instead
+		}
+		p, err := oidc.NewProvider(ctx, l.Issuer)
 		if err != nil {
 			return nil, nil, err
 		}
-		l.verify = p.Verifier(&oidc.Config{ClientID: l.ClientID})
-		l.oauth = &oauth2.Config{ClientID: l.ClientID, ClientSecret: l.ClientSecret, Endpoint: p.Endpoint(), RedirectURL: l.redirect, Scopes: []string{oidc.ScopeOpenID, "email"}}
+		l.verify = p.Verifier(&oidc.Config{ClientID: l.ClientID, SkipIssuerCheck: l.Name == Microsoft})
+		l.oauth = &oauth2.Config{ClientID: l.ClientID, ClientSecret: l.ClientSecret, Endpoint: p.Endpoint(), RedirectURL: l.redirect, Scopes: []string{oidc.ScopeOpenID, "email", "profile"}}
 	}
 	return l.oauth, l.verify, nil
 }
@@ -86,6 +87,11 @@ func (l *login) ready() (*oauth2.Config, *oidc.IDTokenVerifier, error) {
 func New(ctx context.Context, db *tenantdb.DB, key ed25519.PrivateKey, cfg Config) (*Handler, error) {
 	h := &Handler{pace: pace.New(cfg.PerMinute), db: db, key: key, cfg: cfg, logins: map[string]*login{}}
 	cfg.Main.Name = Main
+	for _, p := range cfg.More {
+		if p.Name == Microsoft && !strings.Contains(p.Issuer, "/organizations/") {
+			return nil, errors.New("the Microsoft login needs the issuer for organizations")
+		}
+	}
 	for _, p := range append([]Provider{cfg.Main}, cfg.More...) {
 		if p.Name == "" || p.Issuer == "" || p.ClientID == "" || strings.Contains(p.Name, "|") || h.logins[p.Name] != nil {
 			return nil, errors.New("each login needs its own name, an issuer and a client ID")
@@ -125,12 +131,13 @@ func (h *Handler) Login(w http.ResponseWriter, r *http.Request) {
 	name, to := Main, ""
 	if r.Method == http.MethodPost {
 		r.Body = http.MaxBytesReader(w, r.Body, 4096)
-		_, domain, _ := strings.Cut(strings.TrimSpace(r.PostFormValue("email")), "@")
 		if r.PostFormValue("to") == "word" { // the only other place to return to
 			to = "word"
 		}
-		if err := h.db.BeforeSignIn(r.Context(), func(tx pgx.Tx) error {
-			return tx.QueryRow(r.Context(), `SELECT core.login_for($1)`, domain).Scan(&name)
+		if way := r.PostFormValue("way"); way == Microsoft || way == Google {
+			name = way
+		} else if err := h.db.BeforeSignIn(r.Context(), func(tx pgx.Tx) error {
+			return tx.QueryRow(r.Context(), `SELECT core.login_for_address($1)`, strings.TrimSpace(r.PostFormValue("email"))).Scan(&name)
 		}); err != nil {
 			slog.ErrorContext(r.Context(), "looking up a login failed")
 			http.Error(w, "Sign-in is not available right now. Try again.", http.StatusServiceUnavailable)
@@ -199,29 +206,32 @@ func (h *Handler) Callback(w http.ResponseWriter, r *http.Request) {
 		deny("identity token not valid")
 		return
 	}
-	var who struct {
-		Email    string `json:"email"`
-		Verified bool   `json:"email_verified"`
-	}
-	if err := id.Claims(&who); err != nil || !who.Verified {
-		deny("email not verified by the firm")
+	email, proof, err := l.who(id)
+	if err != nil {
+		deny(err.Error())
 		return
 	}
-	// The database checks that this login may speak for this address.
-	session, ok := random(), false
-	err = h.db.BeforeSignIn(ctx, func(tx pgx.Tx) error {
-		return tx.QueryRow(ctx, `SELECT core.start_session($1,$2,$3)`, who.Email, digest(session), l.Name).Scan(&ok)
-	})
-	if err != nil || !ok {
-		deny("no active account")
-		return
-	}
-	telemetry.SignIns.WithLabelValues("ok").Inc()
-	http.SetCookie(w, h.cookie(sessionCookie, session, "/", 12*3600))
 	home := h.cfg.HomeURL
 	if part[4] == "word" {
 		home = strings.TrimSuffix(home, "/") + "/" + addinPage
 	}
+	// The database checks that this login may speak for this address.
+	session, ok := random(), false
+	err = h.db.BeforeSignIn(ctx, func(tx pgx.Tx) error {
+		return tx.QueryRow(ctx, `SELECT core.start_session($1,$2,$3,$4)`, email, digest(session), l.Name, proof).Scan(&ok)
+	})
+	if err != nil {
+		deny("the session could not be saved")
+		return
+	}
+	if !ok { // the same answer whether the account, the firm or the way is wrong
+		telemetry.SignIns.WithLabelValues("refused").Inc()
+		slog.WarnContext(r.Context(), "sign-in refused", "reason", "no active account for this login")
+		http.Redirect(w, r, home+"?signin=refused", http.StatusFound)
+		return
+	}
+	telemetry.SignIns.WithLabelValues("ok").Inc()
+	http.SetCookie(w, h.cookie(sessionCookie, session, "/", 12*3600))
 	http.Redirect(w, r, home, http.StatusFound)
 }
 

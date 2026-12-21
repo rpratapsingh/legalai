@@ -147,7 +147,7 @@ func newVault(t *testing.T) *vault {
 	v.sql("INSERT INTO core.project_members VALUES ($1,$2,$3,'viewer')", v.firm, v.matter, v.vera)
 	var pub ed25519.PublicKey
 	pub, v.key, _ = ed25519.GenerateKey(nil)
-	v.h = New(db, &fakes{}, jobs.Starter{Temporal: v.temporal}, v.search, v.unlock, v.word, pub)
+	v.h = New(db, &fakes{}, jobs.Starter{Temporal: v.temporal}, v.search, v.unlock, v.word, nil, pub)
 	return v
 }
 

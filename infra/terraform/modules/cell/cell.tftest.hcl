@@ -100,3 +100,19 @@ run "another_region_is_refused" {
   }
   expect_failures = [check.mumbai_only]
 }
+
+run "passwords_are_guarded" {
+  command = plan
+  assert {
+    condition     = aws_cognito_user_pool.people["code"].mfa_configuration == "ON" && aws_cognito_user_pool.people["password"].mfa_configuration == "OFF"
+    error_message = "Only the second pool may stand for a password and a code."
+  }
+  assert {
+    condition     = alltrue([for p in aws_cognito_user_pool.people : p.admin_create_user_config[0].allow_admin_create_user_only && p.password_policy[0].minimum_length >= 12 && p.deletion_protection == "ACTIVE"])
+    error_message = "People could sign up by themselves, choose a short password, or the pool could be deleted."
+  }
+  assert {
+    condition     = alltrue([for c in aws_cognito_user_pool_client.people : c.supported_identity_providers == toset(["COGNITO"]) && c.prevent_user_existence_errors == "ENABLED"])
+    error_message = "A pool lets another login in, or tells strangers who has an account."
+  }
+}

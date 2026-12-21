@@ -1,4 +1,4 @@
-import { ApiError, core, type Group, type Orphan, type PersonInfo, read } from "@legalai/api-client";
+import { ApiError, core, type Group, type Orphan, type PersonInfo, read, type SignIn } from "@legalai/api-client";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useRef, useState } from "react";
 import { Deletions, Holds, useDeletions } from "./deletions";
@@ -45,31 +45,37 @@ function PeopleList({ myId }: { myId: string }) {
   const id = useRef(crypto.randomUUID()); // the same person, however often it is sent
   const [email, setEmail] = useState("");
   const [name, setName] = useState("");
+  const signIn = useQuery<SignIn>({ queryKey: ["sign-in"], queryFn: () => read(core.GET("/v1/sign-in")) }).data;
+  const invites = !!signIn?.password && signIn.invitations;
   const settle = () => Promise.all(["people", "orphans", "groups"].map((k) => cache.invalidateQueries({ queryKey: [k] })));
   const add = useMutation({ mutationFn: () => read(core.POST("/v1/people", { body: { id: id.current, email, name: name.trim(), isAdmin: false } })), onSuccess: () => { id.current = crypto.randomUUID(); setEmail(""); setName(""); return settle(); } });
   return <>
     <form className="mb-5 grid gap-3 rounded border border-line p-4 md:grid-cols-[1fr_1fr_auto] md:items-end" onSubmit={(e) => { e.preventDefault(); add.mutate(); }}>
       <Field label="Work email" type="email" required maxLength={254} value={email} onChange={(e) => setEmail(e.target.value)} /><Field label="Name" maxLength={100} value={name} onChange={(e) => setName(e.target.value)} /><Button type="submit" disabled={!email.trim() || add.isPending}>Add person</Button>
-      <p className="m-0 text-[13px] text-soft md:col-span-3">They sign in with your firm's own login. A new person sees no matter until its owner adds them.</p>
+      <p className="m-0 text-[13px] text-soft md:col-span-3">{invites ? "After adding someone, send them an invitation. It lets them choose a password." : signIn?.password ? "They sign in with a password, or with Microsoft or Google if your firm uses those." : "They sign in the way your firm does."} A new person sees no matter until its owner adds them.</p>
     </form>
     {add.error && (taken(add.error) ? <p role="alert" className="text-[13px] text-warn">That address cannot be added. It is already in use.</p> : <Problem error={add.error} />)}
     {all.isPending && <Waiting>Loading people…</Waiting>}
     {all.error && <Problem error={all.error} retry={() => void all.refetch()} />}
-    <ul className="m-0 list-none border-b border-line p-0">{all.data?.map((p) => <PersonLine key={p.id} person={p} mine={p.id === myId} onDone={settle} />)}</ul>
+    <ul className="m-0 list-none border-b border-line p-0">{all.data?.map((p) => <PersonLine key={p.id} person={p} mine={p.id === myId} invites={invites} onDone={settle} />)}</ul>
   </>;
 }
 
-function PersonLine({ person: p, mine, onDone }: { person: PersonInfo; mine: boolean; onDone: () => Promise<unknown> }) {
+function PersonLine({ person: p, mine, invites, onDone }: { person: PersonInfo; mine: boolean; invites: boolean; onDone: () => Promise<unknown> }) {
   const [sure, setSure] = useState(false);
   const save = useMutation({ mutationFn: (to: Partial<PersonInfo>) => read(core.PUT("/v1/people/{userId}", { params: { path: { userId: p.id } }, body: { name: p.name, isAdmin: p.isAdmin, active: p.active, ...to } })), onSuccess: () => { setSure(false); return onDone(); } });
   const approver = useMutation({ mutationFn: () => read(core.PUT("/v1/people/{userId}/approver", { params: { path: { userId: p.id } }, body: { approver: !p.isLibraryApprover } })), onSuccess: onDone });
+  const invite = useMutation({ mutationFn: async (startOver: boolean) => { try { await read(core.POST("/v1/people/{userId}/invitation", { params: { path: { userId: p.id } }, body: { startOver } })); return "sent"; } catch (e) { if (e instanceof ApiError && e.status === 409) return "has one"; throw e; } } });
   return (
     <li className={`border-t border-line py-2.5 ${p.active ? "" : "text-soft"}`}>
       <div className="flex flex-wrap items-center justify-between gap-3">
         <span className="min-w-0"><span className="flex items-center gap-2"><span className="truncate font-medium">{called(p)}</span>{mine && <span className="text-[13px] text-soft">You</span>}{p.isAdmin && <Label look="open">Admin</Label>}{p.isLibraryApprover && <Label>Library approver</Label>}{!p.active && <Label>Deactivated</Label>}{p.synced && <Label>From your directory</Label>}</span>{p.name && <span className="block truncate text-[13px] text-soft">{p.email}</span>}</span>
-        <span className="flex flex-wrap gap-2">{p.active ? <><Button quiet disabled={approver.isPending} aria-label={`${p.isLibraryApprover ? "Remove" : "Make"} ${called(p)} ${p.isLibraryApprover ? "as" : "a"} library approver`} onClick={() => approver.mutate()}>{p.isLibraryApprover ? "Remove as approver" : "Make library approver"}</Button><Button quiet disabled={save.isPending} onClick={() => save.mutate({ isAdmin: !p.isAdmin })}>{p.isAdmin ? "Remove as admin" : "Make admin"}</Button>{!sure && <Button quiet onClick={() => setSure(true)}>Deactivate</Button>}</> : <Button quiet disabled={save.isPending} onClick={() => save.mutate({ active: true, isAdmin: false })}>Activate again</Button>}</span>
+        <span className="flex flex-wrap gap-2">{p.active ? <>{invites && <Button quiet disabled={invite.isPending} aria-label={`Send ${called(p)} an invitation`} onClick={() => invite.mutate(false)}>Send invitation</Button>}<Button quiet disabled={approver.isPending} aria-label={`${p.isLibraryApprover ? "Remove" : "Make"} ${called(p)} ${p.isLibraryApprover ? "as" : "a"} library approver`} onClick={() => approver.mutate()}>{p.isLibraryApprover ? "Remove as approver" : "Make library approver"}</Button><Button quiet disabled={save.isPending} onClick={() => save.mutate({ isAdmin: !p.isAdmin })}>{p.isAdmin ? "Remove as admin" : "Make admin"}</Button>{!sure && <Button quiet onClick={() => setSure(true)}>Deactivate</Button>}</> : <Button quiet disabled={save.isPending} onClick={() => save.mutate({ active: true, isAdmin: false })}>Activate again</Button>}</span>
       </div>
       {sure && <div role="alertdialog" aria-label={`Deactivate ${called(p)}?`} className="mt-2 rounded bg-side px-3 py-2.5 text-[13px]"><p className="m-0 mb-2">{called(p)} is signed out everywhere at once, and work running for them stops. Their matters stay. Any that lose their only owner are listed under “Matters without an owner”.</p><Button disabled={save.isPending} onClick={() => save.mutate({ active: false })}>Deactivate</Button> <Button quiet onClick={() => setSure(false)}>Cancel</Button></div>}
+      {invite.data === "sent" && <p role="status" className="m-0 mt-1 text-[13px] text-soft">An email with a first password is on its way to {p.email}.</p>}
+      {invite.data === "has one" && <div role="alertdialog" aria-label={`${called(p)} has a password`} className="mt-2 rounded bg-side px-3 py-2.5 text-[13px]"><p className="m-0 mb-2">{called(p)} has chosen a password already. If it is forgotten, “Forgot your password?” on the sign-in page helps. After a lost phone, start over: the old password and app stop working.</p><Button onClick={() => invite.mutate(true)}>Start over</Button> <Button quiet onClick={() => invite.reset()}>Leave it</Button></div>}
+      {invite.error && <p role="alert" className="m-0 mt-1 text-[13px] text-warn">The invitation could not be sent. Try again.</p>}
       {save.error && (save.error instanceof ApiError && save.error.status === 400 ? <p role="alert" className="m-0 mt-1 text-[13px] text-warn">Your firm needs at least one admin. Make someone else an admin first.</p> : <Problem error={save.error} />)}
     </li>
   );

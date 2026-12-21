@@ -289,6 +289,13 @@ func said(action, about string, d logDetail) string {
 			return "Removed the monthly limit on model use"
 		}
 		return fmt.Sprintf("Set the monthly limit to %d tokens", d.Tokens)
+	case "person.invited":
+		return "Sent " + someone + " an invitation to choose a password"
+	case "person.password_code":
+		if is(d.In) {
+			return "Turned on the code from an app for signing in with a password"
+		}
+		return "Turned off the code from an app for signing in with a password"
 	case "person.approver":
 		if is(d.In) {
 			return "Made " + someone + " a library approver"

@@ -21,6 +21,7 @@ import (
 	"time"
 
 	"github.com/aws/aws-sdk-go-v2/config"
+	"github.com/aws/aws-sdk-go-v2/service/cognitoidentityprovider"
 	"github.com/go-chi/chi/v5"
 	"github.com/google/uuid"
 	_ "github.com/jackc/pgx/v5/stdlib"
@@ -51,10 +52,10 @@ func main() {
 	defer stop()
 	run := serve
 	if len(os.Args) > 1 {
-		run = map[string]func(context.Context) error{"migrate": migrate, "seed-local": seedLocal, "public-key": publicKey, "add-firm": addFirm, "firm-login": firmLogin, "add-admin": addAdmin}[os.Args[1]]
+		run = map[string]func(context.Context) error{"migrate": migrate, "seed-local": seedLocal, "public-key": publicKey, "add-firm": addFirm, "firm-login": firmLogin, "firm-way": firmWay, "firm-password": firmPassword, "add-admin": addAdmin}[os.Args[1]]
 	}
 	if run == nil {
-		fmt.Fprintln(os.Stderr, "usage: core [migrate|seed-local|public-key|add-firm|firm-login|add-admin]")
+		fmt.Fprintln(os.Stderr, "usage: core [migrate|seed-local|public-key|add-firm|firm-login|firm-way|firm-password|add-admin]")
 		os.Exit(2)
 	}
 	if err := run(ctx); err != nil {
@@ -122,17 +123,22 @@ func serve(ctx context.Context) error {
 	if err != nil {
 		return err
 	}
+	var invites api.Invites
+	if a, b := os.Getenv("COGNITO_PASSWORD_POOL"), os.Getenv("COGNITO_CODE_POOL"); a != "" && b != "" {
+		invites = &signin.Invites{API: cognitoidentityprovider.NewFromConfig(awsConfig, func(o *cognitoidentityprovider.Options) { o.Region = env("S3_REGION") }), Password: a, Coded: b}
+	}
 	public := chi.NewRouter()
 	public.Use(telemetry.HTTP)
 	public.Use(http.NewCrossOriginProtection().Handler) // other websites cannot act for a signed-in person
 	public.Get("/v1/auth/login", si.Login)
 	public.Post("/v1/auth/login", si.Login)
+	public.Get("/v1/auth/ways", si.Ways)
 	public.Mount("/v1/scim/v2", scim.New(db, perMinute)) // a firm's directory, with a key of its own
 	public.Get("/v1/auth/callback", si.Callback)
 	public.Post("/v1/auth/logout", si.Logout)
 	public.Post("/v1/auth/addin", si.StartAddin)
 	public.Post("/v1/auth/addin/end", si.EndAddin)
-	public.Mount("/", api.New(db, store, jobs.Starter{Temporal: temporal}, searchpb.NewSearchServiceClient(search), ingestpb.NewUnlockServiceClient(ingest), ingestpb.NewWordServiceClient(ingest), key.Public().(ed25519.PublicKey)))
+	public.Mount("/", api.New(db, store, jobs.Starter{Temporal: temporal}, searchpb.NewSearchServiceClient(search), ingestpb.NewUnlockServiceClient(ingest), ingestpb.NewWordServiceClient(ingest), invites, key.Public().(ed25519.PublicKey)))
 	internal := http.NewServeMux()
 	internal.HandleFunc("/internal/session/", si.Check)
 
@@ -230,6 +236,9 @@ func seedLocal(ctx context.Context) error {
 	if err == nil {
 		_, err = db.ExecContext(ctx, `INSERT INTO core.firm_logins (domain, firm_id, provider) VALUES ('example.test','00000000-0000-4000-8000-000000000001','main'),('north.test','00000000-0000-4000-8000-000000000002','north') ON CONFLICT DO NOTHING`)
 	}
+	if err == nil { // for the stand-ins of Microsoft and Google that `make dev` starts
+		_, err = db.ExecContext(ctx, `INSERT INTO core.firm_ways VALUES ('00000000-0000-4000-8000-000000000001','microsoft','aaaaaaaa-0000-4000-8000-000000000001'),('00000000-0000-4000-8000-000000000001','google','example.test') ON CONFLICT DO NOTHING`)
+	}
 	if err != nil {
 		return err
 	}
@@ -310,8 +319,36 @@ func firmLogin(ctx context.Context) error {
 	if err != nil {
 		return err
 	}
+	switch *o["provider"] {
+	case signin.Code, signin.Microsoft, signin.Google:
+		return errors.New("that is no firm's own login; see firm-way and firm-password")
+	}
 	return asOwner(ctx, `INSERT INTO core.firm_logins (firm_id, domain, provider) VALUES ($1,lower($2),$3)
 		ON CONFLICT (domain) DO UPDATE SET provider=EXCLUDED.provider WHERE firm_logins.firm_id=EXCLUDED.firm_id`, *o["firm"], *o["domain"], *o["provider"])
+}
+
+// firmWay lets a firm's people use Microsoft or Google. The proof is the firm's own
+// tenant ID, or its Workspace domain (gmail.com for private accounts at Google).
+// Check that it belongs to the firm: whoever runs it can sign in as anyone there.
+func firmWay(ctx context.Context) error {
+	o, err := options("firm", "way", "proof")
+	if err != nil {
+		return err
+	}
+	return asOwner(ctx, `INSERT INTO core.firm_ways (firm_id, way, proof) VALUES ($1,$2,lower($3)) ON CONFLICT (firm_id, way, proof) DO UPDATE SET proof=EXCLUDED.proof`, *o["firm"], *o["way"], *o["proof"])
+}
+
+// firmPassword says whether a firm's people may use a password at all. It also
+// turns the code off, which helps a firm whose admins have locked themselves out.
+func firmPassword(ctx context.Context) error {
+	o, err := options("firm", "allowed")
+	if err != nil {
+		return err
+	}
+	if *o["allowed"] != "yes" && *o["allowed"] != "no" {
+		return errors.New("say -allowed yes or -allowed no")
+	}
+	return asOwner(ctx, `UPDATE core.firms SET password_login=$2, password_code=false WHERE id=$1`, *o["firm"], *o["allowed"] == "yes")
 }
 
 // addAdmin names a firm's first admin, or a new one when the last has left.

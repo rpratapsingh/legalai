@@ -50,3 +50,5 @@ export function Panel({ label, title, top, children, onClose, onBack }: { label:
 }
 
 export const Waiting = ({ children }: { children: ReactNode }) => <p role="status" className="py-4 text-soft">{children}</p>;
+
+export { SignInForm } from "./signin";

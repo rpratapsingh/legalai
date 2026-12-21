@@ -95,6 +95,24 @@ func (e FileLinkKind) Valid() bool {
 	}
 }
 
+// Defines values for FirmWayWay.
+const (
+	Google    FirmWayWay = "google"
+	Microsoft FirmWayWay = "microsoft"
+)
+
+// Valid indicates whether the value is a known member of the FirmWayWay enum.
+func (e FirmWayWay) Valid() bool {
+	switch e {
+	case Google:
+		return true
+	case Microsoft:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for Kind.
 const (
 	Advisory     Kind = "advisory"
@@ -412,6 +430,16 @@ type FirmLogin struct {
 	Domain   string `json:"domain"`
 	Provider string `json:"provider"`
 }
+
+// FirmWay defines model for FirmWay.
+type FirmWay struct {
+	// Proof The firm's Microsoft tenant, or its Google Workspace domain.
+	Proof string     `json:"proof"`
+	Way   FirmWayWay `json:"way"`
+}
+
+// FirmWayWay defines model for FirmWay.Way.
+type FirmWayWay string
 
 // Folder defines model for Folder.
 type Folder struct {
@@ -746,8 +774,17 @@ type Role string
 
 // SignIn defines model for SignIn.
 type SignIn struct {
-	Keys   []SyncKey   `json:"keys"`
-	Logins []FirmLogin `json:"logins"`
+	// Invitations This system can send them.
+	Invitations bool        `json:"invitations"`
+	Keys        []SyncKey   `json:"keys"`
+	Logins      []FirmLogin `json:"logins"`
+
+	// Password People may use an email address and a password.
+	Password bool `json:"password"`
+
+	// PasswordCode And need a code from an app as well.
+	PasswordCode bool      `json:"passwordCode"`
+	Ways         []FirmWay `json:"ways"`
 }
 
 // StillLocked defines model for StillLocked.
@@ -950,6 +987,11 @@ type SetLibraryApproverJSONBody struct {
 	Approver bool `json:"approver"`
 }
 
+// InvitePersonJSONBody defines body for InvitePerson for application/json ContentType.
+type InvitePersonJSONBody struct {
+	StartOver bool `json:"startOver"`
+}
+
 // SearchDocumentsJSONBody defines body for SearchDocuments for application/json ContentType.
 type SearchDocumentsJSONBody struct {
 	Query string `json:"query"`
@@ -995,6 +1037,11 @@ type ExportMatterLogParams struct {
 // SetMemberJSONBody defines body for SetMember for application/json ContentType.
 type SetMemberJSONBody struct {
 	Role Role `json:"role"`
+}
+
+// SetPasswordCodeJSONBody defines body for SetPasswordCode for application/json ContentType.
+type SetPasswordCodeJSONBody struct {
+	On bool `json:"on"`
 }
 
 // SetTrashDaysJSONBody defines body for SetTrashDays for application/json ContentType.
@@ -1058,6 +1105,9 @@ type ChangePersonJSONRequestBody = PersonChange
 // SetLibraryApproverJSONRequestBody defines body for SetLibraryApprover for application/json ContentType.
 type SetLibraryApproverJSONRequestBody SetLibraryApproverJSONBody
 
+// InvitePersonJSONRequestBody defines body for InvitePerson for application/json ContentType.
+type InvitePersonJSONRequestBody InvitePersonJSONBody
+
 // CreateProjectJSONRequestBody defines body for CreateProject for application/json ContentType.
 type CreateProjectJSONRequestBody = NewProject
 
@@ -1084,6 +1134,9 @@ type SetGroupRoleJSONRequestBody SetGroupRoleJSONBody
 
 // SetMemberJSONRequestBody defines body for SetMember for application/json ContentType.
 type SetMemberJSONRequestBody SetMemberJSONBody
+
+// SetPasswordCodeJSONRequestBody defines body for SetPasswordCode for application/json ContentType.
+type SetPasswordCodeJSONRequestBody SetPasswordCodeJSONBody
 
 // SetTrashDaysJSONRequestBody defines body for SetTrashDays for application/json ContentType.
 type SetTrashDaysJSONRequestBody SetTrashDaysJSONBody
@@ -1184,6 +1237,9 @@ type ServerInterface interface {
 	// (PUT /v1/people/{userId}/approver)
 	SetLibraryApprover(w http.ResponseWriter, r *http.Request, userId openapi_types.UUID)
 
+	// (POST /v1/people/{userId}/invitation)
+	InvitePerson(w http.ResponseWriter, r *http.Request, userId openapi_types.UUID)
+
 	// (GET /v1/projects)
 	ListProjects(w http.ResponseWriter, r *http.Request)
 
@@ -1273,6 +1329,9 @@ type ServerInterface interface {
 
 	// (GET /v1/sign-in)
 	GetSignIn(w http.ResponseWriter, r *http.Request)
+
+	// (PUT /v1/sign-in/code)
+	SetPasswordCode(w http.ResponseWriter, r *http.Request)
 
 	// (POST /v1/sync-keys)
 	AddSyncKey(w http.ResponseWriter, r *http.Request)
@@ -1456,6 +1515,11 @@ func (_ Unimplemented) SetLibraryApprover(w http.ResponseWriter, r *http.Request
 	w.WriteHeader(http.StatusNotImplemented)
 }
 
+// (POST /v1/people/{userId}/invitation)
+func (_ Unimplemented) InvitePerson(w http.ResponseWriter, r *http.Request, userId openapi_types.UUID) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
 // (GET /v1/projects)
 func (_ Unimplemented) ListProjects(w http.ResponseWriter, r *http.Request) {
 	w.WriteHeader(http.StatusNotImplemented)
@@ -1603,6 +1667,11 @@ func (_ Unimplemented) TrashFile(w http.ResponseWriter, r *http.Request, project
 
 // (GET /v1/sign-in)
 func (_ Unimplemented) GetSignIn(w http.ResponseWriter, r *http.Request) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// (PUT /v1/sign-in/code)
+func (_ Unimplemented) SetPasswordCode(w http.ResponseWriter, r *http.Request) {
 	w.WriteHeader(http.StatusNotImplemented)
 }
 
@@ -2420,6 +2489,32 @@ func (siw *ServerInterfaceWrapper) SetLibraryApprover(w http.ResponseWriter, r *
 
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		siw.Handler.SetLibraryApprover(w, r, userId)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// InvitePerson operation middleware
+func (siw *ServerInterfaceWrapper) InvitePerson(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "userId" -------------
+	var userId openapi_types.UUID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "userId", chi.URLParam(r, "userId"), &userId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "userId", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.InvitePerson(w, r, userId)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -3429,6 +3524,20 @@ func (siw *ServerInterfaceWrapper) GetSignIn(w http.ResponseWriter, r *http.Requ
 	handler.ServeHTTP(w, r)
 }
 
+// SetPasswordCode operation middleware
+func (siw *ServerInterfaceWrapper) SetPasswordCode(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.SetPasswordCode(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
 // AddSyncKey operation middleware
 func (siw *ServerInterfaceWrapper) AddSyncKey(w http.ResponseWriter, r *http.Request) {
 
@@ -3905,6 +4014,12 @@ func HandlerWithOptions(si ServerInterface, options ChiServerOptions) http.Handl
 	})
 	r.Group(func(r chi.Router) {
 		r.Put(options.BaseURL+"/v1/usage-limit", wrapper.SetUsageLimit)
+	})
+	r.Group(func(r chi.Router) {
+		r.Put(options.BaseURL+"/v1/sign-in/code", wrapper.SetPasswordCode)
+	})
+	r.Group(func(r chi.Router) {
+		r.Post(options.BaseURL+"/v1/people/{userId}/invitation", wrapper.InvitePerson)
 	})
 	r.Group(func(r chi.Router) {
 		r.Get(options.BaseURL+"/v1/sign-in", wrapper.GetSignIn)
@@ -4541,6 +4656,31 @@ type SetLibraryApprover204Response struct {
 
 func (response SetLibraryApprover204Response) VisitSetLibraryApproverResponse(w http.ResponseWriter) error {
 	w.WriteHeader(204)
+	return nil
+}
+
+type InvitePersonRequestObject struct {
+	UserId openapi_types.UUID `json:"userId"`
+	Body   *InvitePersonJSONRequestBody
+}
+
+type InvitePersonResponseObject interface {
+	VisitInvitePersonResponse(w http.ResponseWriter) error
+}
+
+type InvitePerson204Response struct {
+}
+
+func (response InvitePerson204Response) VisitInvitePersonResponse(w http.ResponseWriter) error {
+	w.WriteHeader(204)
+	return nil
+}
+
+type InvitePerson409Response struct {
+}
+
+func (response InvitePerson409Response) VisitInvitePersonResponse(w http.ResponseWriter) error {
+	w.WriteHeader(409)
 	return nil
 }
 
@@ -5234,6 +5374,22 @@ func (response GetSignIn200JSONResponse) VisitGetSignInResponse(w http.ResponseW
 	return err
 }
 
+type SetPasswordCodeRequestObject struct {
+	Body *SetPasswordCodeJSONRequestBody
+}
+
+type SetPasswordCodeResponseObject interface {
+	VisitSetPasswordCodeResponse(w http.ResponseWriter) error
+}
+
+type SetPasswordCode204Response struct {
+}
+
+func (response SetPasswordCode204Response) VisitSetPasswordCodeResponse(w http.ResponseWriter) error {
+	w.WriteHeader(204)
+	return nil
+}
+
 type AddSyncKeyRequestObject struct {
 }
 
@@ -5527,6 +5683,9 @@ type StrictServerInterface interface {
 	// (PUT /v1/people/{userId}/approver)
 	SetLibraryApprover(ctx context.Context, request SetLibraryApproverRequestObject) (SetLibraryApproverResponseObject, error)
 
+	// (POST /v1/people/{userId}/invitation)
+	InvitePerson(ctx context.Context, request InvitePersonRequestObject) (InvitePersonResponseObject, error)
+
 	// (GET /v1/projects)
 	ListProjects(ctx context.Context, request ListProjectsRequestObject) (ListProjectsResponseObject, error)
 
@@ -5616,6 +5775,9 @@ type StrictServerInterface interface {
 
 	// (GET /v1/sign-in)
 	GetSignIn(ctx context.Context, request GetSignInRequestObject) (GetSignInResponseObject, error)
+
+	// (PUT /v1/sign-in/code)
+	SetPasswordCode(ctx context.Context, request SetPasswordCodeRequestObject) (SetPasswordCodeResponseObject, error)
 
 	// (POST /v1/sync-keys)
 	AddSyncKey(ctx context.Context, request AddSyncKeyRequestObject) (AddSyncKeyResponseObject, error)
@@ -6516,6 +6678,39 @@ func (sh *strictHandler) SetLibraryApprover(w http.ResponseWriter, r *http.Reque
 	}
 }
 
+// InvitePerson operation middleware
+func (sh *strictHandler) InvitePerson(w http.ResponseWriter, r *http.Request, userId openapi_types.UUID) {
+	var request InvitePersonRequestObject
+
+	request.UserId = userId
+
+	var body InvitePersonJSONRequestBody
+	if err := runtime.BindJSONBody(r, &body); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.InvitePerson(ctx, request.(InvitePersonRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "InvitePerson")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(InvitePersonResponseObject); ok {
+		if err := validResponse.VisitInvitePersonResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
 // ListProjects operation middleware
 func (sh *strictHandler) ListProjects(w http.ResponseWriter, r *http.Request) {
 	var request ListProjectsRequestObject
@@ -7362,6 +7557,37 @@ func (sh *strictHandler) GetSignIn(w http.ResponseWriter, r *http.Request) {
 		sh.options.ResponseErrorHandlerFunc(w, r, err)
 	} else if validResponse, ok := response.(GetSignInResponseObject); ok {
 		if err := validResponse.VisitGetSignInResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// SetPasswordCode operation middleware
+func (sh *strictHandler) SetPasswordCode(w http.ResponseWriter, r *http.Request) {
+	var request SetPasswordCodeRequestObject
+
+	var body SetPasswordCodeJSONRequestBody
+	if err := runtime.BindJSONBody(r, &body); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.SetPasswordCode(ctx, request.(SetPasswordCodeRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "SetPasswordCode")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(SetPasswordCodeResponseObject); ok {
+		if err := validResponse.VisitSetPasswordCodeResponse(w); err != nil {
 			sh.options.ResponseErrorHandlerFunc(w, r, err)
 		}
 	} else if response != nil {

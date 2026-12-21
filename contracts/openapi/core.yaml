@@ -167,6 +167,19 @@ paths:
       description: For admins. Once it is used up, new work is refused with 402 until the month ends. Running work finishes.
       requestBody: { required: true, content: { application/json: { schema: { type: object, properties: { tokens: { type: integer, format: int64, minimum: 1, description: Leave out for no limit. } } } } } }
       responses: { "204": { description: saved } }
+  /v1/sign-in/code:
+    put:
+      operationId: setPasswordCode
+      description: "For admins of a firm that uses passwords. Turning it on or off moves everyone to another login, so each person needs a new invitation."
+      requestBody: { required: true, content: { application/json: { schema: { type: object, required: [on], properties: { on: { type: boolean } } } } } }
+      responses: { "204": { description: done } }
+  /v1/people/{userId}/invitation:
+    parameters: [{ name: userId, in: path, required: true, schema: { type: string, format: uuid } }]
+    post:
+      operationId: invitePerson
+      description: "For admins. Emails someone a first password, which they must change. startOver forgets the old password and app first, such as for a lost phone."
+      requestBody: { required: true, content: { application/json: { schema: { type: object, required: [startOver], properties: { startOver: { type: boolean } } } } } }
+      responses: { "204": { description: sent }, "409": { description: They have chosen a password already. } }
   /v1/sign-in:
     get: { operationId: getSignIn, description: "For admins. Which login the firm uses, which our staff set, and the keys for user sync.", responses: { "200": { description: ok, content: { application/json: { schema: { $ref: "#/components/schemas/SignIn" } } } } } }
   /v1/sync-keys:
@@ -376,7 +389,8 @@ components:
     FirmLogin: { type: object, required: [domain, provider], properties: { domain: { type: string }, provider: { type: string } } }
     SyncKey: { type: object, required: [id, createdBy, createdAt], properties: { id: { type: string, format: uuid }, createdBy: { type: string }, createdAt: { type: string, format: date-time }, lastUsed: { type: string, format: date-time } } }
     NewSyncKey: { type: object, required: [id, key], properties: { id: { type: string, format: uuid }, key: { type: string } } }
-    SignIn: { type: object, required: [logins, keys], properties: { logins: { type: array, items: { $ref: "#/components/schemas/FirmLogin" } }, keys: { type: array, items: { $ref: "#/components/schemas/SyncKey" } } } }
+    FirmWay: { type: object, required: [way, proof], properties: { way: { type: string, enum: [microsoft, google] }, proof: { type: string, description: "The firm's Microsoft tenant, or its Google Workspace domain." } } }
+    SignIn: { type: object, required: [logins, keys, ways, password, passwordCode, invitations], properties: { ways: { type: array, items: { $ref: "#/components/schemas/FirmWay" } }, password: { type: boolean, description: People may use an email address and a password. }, passwordCode: { type: boolean, description: And need a code from an app as well. }, invitations: { type: boolean, description: This system can send them. }, logins: { type: array, items: { $ref: "#/components/schemas/FirmLogin" } }, keys: { type: array, items: { $ref: "#/components/schemas/SyncKey" } } } }
     LibraryKind: { type: string, enum: [template, clause, playbook], x-enum-varnames: [LibraryTemplate, LibraryClause, LibraryPlaybook] }
     WordTemplate: { type: object, required: [sections], properties: { sections: { type: array, items: { $ref: "#/components/schemas/LibrarySection" } } } }
     WordProblem: { type: object, required: [reason], properties: { reason: { type: string, enum: [not_word, unreadable, too_big, empty] } } }
