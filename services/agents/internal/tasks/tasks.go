@@ -50,6 +50,7 @@ type Activities struct {
 	Recipes  map[string]recipes.Agent
 	Sources  int           // 0 means 16. Small models do better with fewer.
 	Table    recipes.Table // the limits of a table it may propose
+	Library  corepb.LibraryServiceClient
 }
 
 func (a *Activities) open(ctx context.Context, id string) (authz.AccessScope, uuid.UUID, error) {
@@ -133,7 +134,14 @@ func (a *Activities) Admit(ctx context.Context, id string) (string, error) {
 	return "", ctx.Err()
 }
 
-const reminder = "You have not looked anything up yet. Use a tool to find passages first."
+const (
+	reminder = "You have not looked anything up yet. Use a tool to find passages first."
+	// A request for a document that ends without a proposal is asked about once.
+	proposeNow = "You have proposed nothing yet. Call search_library, then propose_draft for a document to write, or propose_contract_review for a contract to check. If the library has nothing that suits, reply DONE."
+)
+
+// proposes says whether this recipe is there to propose a document.
+func (t task) proposes() bool { return slices.Contains(t.recipe.Tools, "propose_draft") }
 
 // Think lets the model take turn n. Turn n is two saved rows: what it was told,
 // 2n, and what it said, 2n+1. If both are there this step was already done.
@@ -324,7 +332,11 @@ func (a *Activities) told(ctx context.Context, t *task, n int) (*mpb.Turn, error
 			say("Few steps are left. Finish with what you have.")
 		}
 		if len(turn.Blocks) == 0 {
-			say(reminder)
+			if t.proposes() {
+				say(proposeNow)
+			} else {
+				say(reminder)
+			}
 		}
 		if _, err := tx.Exec(ctx, `UPDATE agents.tasks SET heard=$2 WHERE id=$1`, t.id, heard); err != nil {
 			return err
@@ -468,7 +480,7 @@ func (a *Activities) after(ctx context.Context, t task, n int) (out Turn, err er
 		// something meanwhile or it never looked anything up.
 		var unheard, looked, reminded bool
 		if err := tx.QueryRow(ctx, `SELECT EXISTS (SELECT 1 FROM agents.events e WHERE e.task_id=t.id AND e.kind='message' AND e.number>t.heard),
-			EXISTS (SELECT 1 FROM agents.task_passages p WHERE p.task_id=t.id) OR EXISTS (SELECT 1 FROM agents.events e WHERE e.task_id=t.id AND e.kind='table'), t.reminded FROM agents.tasks t WHERE t.id=$1`, t.id).Scan(&unheard, &looked, &reminded); err != nil {
+			NOT $2 AND EXISTS (SELECT 1 FROM agents.task_passages p WHERE p.task_id=t.id) OR EXISTS (SELECT 1 FROM agents.events e WHERE e.task_id=t.id AND e.kind IN ('table','draft','contract')), t.reminded FROM agents.tasks t WHERE t.id=$1`, t.id, t.proposes()).Scan(&unheard, &looked, &reminded); err != nil {
 			return err
 		}
 		out.Done = !unheard && (looked || reminded)
@@ -527,6 +539,12 @@ func (a *Activities) UseTool(ctx context.Context, id, step string) (Used, error)
 	}
 	if err == nil && name == "propose_table" {
 		return Used{}, a.proposeTable(ctx, t, step, c.input)
+	}
+	if err == nil && name == "propose_draft" {
+		return Used{}, a.proposeDraft(ctx, t, step, c.input)
+	}
+	if err == nil && name == "propose_contract_review" {
+		return Used{}, a.proposeReview(ctx, t, step, c.input)
 	}
 	shown := map[string]any{"id": step, "tool": name}
 	if known && tl.title != nil && err == nil {
@@ -698,7 +716,7 @@ func (a *Activities) Write(ctx context.Context, id string) (string, error) {
 	question, written, proposed := t.body, 0, false
 	var found []writer.Source
 	if err := a.save(ctx, t.who, "reading what was found", func(tx pgx.Tx) error {
-		if err := tx.QueryRow(ctx, `SELECT count(*) FILTER (WHERE kind='paragraph'), count(*) FILTER (WHERE kind='table')>0 FROM agents.events WHERE task_id=$1`, id).Scan(&written, &proposed); err != nil {
+		if err := tx.QueryRow(ctx, `SELECT count(*) FILTER (WHERE kind='paragraph'), count(*) FILTER (WHERE kind IN ('table','draft','contract'))>0 FROM agents.events WHERE task_id=$1`, id).Scan(&written, &proposed); err != nil {
 			return err
 		}
 		rows, err := tx.Query(ctx, `SELECT CASE kind WHEN 'reply' THEN 'The lawyer answered: ' ELSE 'The lawyer added: ' END || (data->>'text') FROM agents.events WHERE task_id=$1 AND kind IN ('message','reply') ORDER BY number`, id)

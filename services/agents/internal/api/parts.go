@@ -73,7 +73,7 @@ func (s *server) ListWork(ctx context.Context, r ListWorkRequestObject) (ListWor
 			return err
 		}
 		rows, err := tx.Query(ctx, `SELECT t.id, t.thread_id, t.body, t.created_at, t.status, extract(epoch FROM coalesce(t.finished_at, clock_timestamp())-t.created_at)::int,
-			(SELECT count(*) FROM agents.steps s WHERE s.task_id=t.id AND s.tool NOT IN ('update_plan','ask_lawyer','propose_table')),
+			(SELECT count(*) FROM agents.steps s WHERE s.task_id=t.id AND s.tool NOT IN ('update_plan','ask_lawyer','propose_table','propose_draft','propose_contract_review')),
 			(SELECT count(*) FROM agents.task_parts p WHERE p.task_id=t.id),
 			(SELECT count(*) FROM agents.task_parts p JOIN agents.part_versions v ON v.id=p.id WHERE p.task_id=t.id AND v.status NOT IN ('queued','working'))
 			FROM agents.tasks t WHERE t.project_id=$1 ORDER BY t.created_at DESC LIMIT 50`, r.ProjectId)

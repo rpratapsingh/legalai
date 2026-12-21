@@ -1097,8 +1097,10 @@ export interface components {
         TaskEvent: {
             number: number;
             /** @enum {string} */
-            kind: "step" | "note" | "plan" | "message" | "question" | "reply" | "paragraph" | "part" | "table";
+            kind: "step" | "note" | "plan" | "message" | "question" | "reply" | "paragraph" | "part" | "table" | "draft" | "contract";
             table?: components["schemas"]["ProposedTable"];
+            draft?: components["schemas"]["ProposedDraft"];
+            contract?: components["schemas"]["ProposedReview"];
             part?: components["schemas"]["TaskPart"];
             step?: components["schemas"]["TaskStep"];
             /** @description For a note, message, reply or paragraph. */
@@ -1692,6 +1694,31 @@ export interface components {
             action: "accepted" | "changed" | "rejected" | "reopened";
             /** @description Needed for changed. */
             text?: string;
+        };
+        /** @description A draft the agent suggests. It exists once someone creates it with this id. */
+        ProposedDraft: {
+            /** Format: uuid */
+            id: string;
+            title: string;
+            /** Format: uuid */
+            templateId: string;
+            template: string;
+            /** @description Empty means every file. */
+            files: components["schemas"]["ProposedFile"][];
+        };
+        /** @description A contract review the agent suggests. It exists once someone starts it with this id. */
+        ProposedReview: {
+            /** Format: uuid */
+            id: string;
+            file: components["schemas"]["ProposedFile"];
+            /** Format: uuid */
+            playbookId: string;
+            playbook: string;
+        };
+        ProposedFile: {
+            /** Format: uuid */
+            id: string;
+            name: string;
         };
         /** @enum {string} */
         IssueReview: "open" | "accepted" | "dismissed";

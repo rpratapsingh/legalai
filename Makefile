@@ -54,6 +54,7 @@ test-flow:   ## Use the whole product through the real gateway (needs `make dev`
 	cd infra/local && ../../services/docproc/.venv/bin/python test_usage.py
 	cd infra/local && ../../services/docproc/.venv/bin/python test_issues.py
 	cd infra/local && ../../services/docproc/.venv/bin/python test_agent.py
+	cd infra/local && ../../services/docproc/.venv/bin/python test_proposals.py
 test-big:     ## Read 10,000 invented pages and check every answer (needs `MODEL_PROFILE=big make dev`)
 	cd infra/local && ../../services/docproc/.venv/bin/python -u test_big.py
 evals:       ## Measure search, guardrails and answers against evals/ (needs `make dev`)

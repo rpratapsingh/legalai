@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"net/http"
+	"regexp"
 	"slices"
 	"strconv"
 	"strings"
@@ -23,7 +24,8 @@ import (
 )
 
 const (
-	assistant = "assistant" // the only agent recipe for now
+	assistant = "assistant"
+	documents = "documents" // writes nothing itself, but proposes drafts and contract reviews
 	poll      = 300 * time.Millisecond
 	heartbeat = 15 * time.Second
 	// A stream ends after this and the browser reconnects through the gateway,
@@ -39,9 +41,25 @@ func text(s string, most int) (string, error) {
 	return s, nil
 }
 
+const paper = `(?:notice|letter|agreement|contract|lease|deed|petition|affidavit|application|repl(?:y|ies)|memo(?:randum)?|undertaking|document)s?`
+
+var (
+	toWrite = regexp.MustCompile(`(?i)(?:^|[.;:,!?\n]\s*|\b(?:please|to|you|and|then|also|now|must|should|let us|let's)\s+)(?:draft|write|prepare|compose|draw up)\b[^.?!\n]{0,80}\b` + paper + `\b`)
+	toCheck = regexp.MustCompile(`(?i)\bplaybook\b|\b(?:review|check|mark up|redline|vet)\b[^.?!\n]{0,60}\b(?:contract|agreement|lease|deed)\b`)
+)
+
+// recipeFor picks the recipe from the words of the request. Our code does it, so
+// an ordinary question is never slowed or confused by tools it does not need.
+func recipeFor(asked string) string {
+	if toWrite.MatchString(asked) || toCheck.MatchString(asked) {
+		return documents
+	}
+	return assistant
+}
+
 func (s *server) StartTask(ctx context.Context, r StartTaskRequestObject) (StartTaskResponseObject, error) {
 	asked, err := text(r.Body.Text, 4000)
-	recipe, ok := s.Agents[assistant]
+	recipe, ok := s.Agents[recipeFor(asked)]
 	if err != nil || !ok || r.Body.Id == uuid.Nil {
 		return nil, errInvalid
 	}

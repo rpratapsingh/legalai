@@ -7,10 +7,12 @@ import (
 	"io"
 	"net/http"
 	"net/http/httptest"
+	"os"
 	"strings"
 	"testing"
 	"time"
 
+	"github.com/goccy/go-yaml"
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
 
@@ -186,5 +188,45 @@ func TestTasksAreSeenOnlyByTheirMatter(t *testing.T) {
 	sql("UPDATE agents.tasks SET status='working', events=0, finished_at=NULL, created_at=now()-interval '1 hour'")
 	if got := call(owner, 200, "GET", list, ""); !strings.Contains(got, "did not start") {
 		t.Errorf("a lost start still looks busy: %s", got)
+	}
+}
+
+// Every question of the evaluation set goes to the general assistant, so the
+// tools for documents cannot change how those are answered.
+func TestOnlyRequestsForADocumentGetItsTools(t *testing.T) {
+	raw, err := os.ReadFile("../../../../evals/agent.yaml")
+	if err != nil {
+		t.Fatal(err)
+	}
+	var set struct {
+		Tasks []struct {
+			Ask string `yaml:"ask"`
+		} `yaml:"tasks"`
+	}
+	if err := yaml.Unmarshal(raw, &set); err != nil || len(set.Tasks) < 10 {
+		t.Fatalf("%d tasks, %v", len(set.Tasks), err)
+	}
+	ordinary := []string{"Who wrote the letter to the factory?", "When was the agreement written?", "Does the contract cap liability?", "The other side's draft agreement is dated when?", "What did the notice say about the lease?", "Who had to prepare the accounts?"}
+	for _, x := range set.Tasks {
+		ordinary = append(ordinary, x.Ask)
+	}
+	for _, q := range ordinary {
+		if recipeFor(q) != assistant {
+			t.Errorf("%q got the tools for documents", q)
+		}
+	}
+	for _, q := range []string{"Draft a notice to the tenant for the unpaid rent.", "Please write a reply to the bank's letter", "Check this supply agreement against our playbook", "Review the contract and mark it up", "Find the facts and then prepare a legal notice", "Can you draw up a lease?"} {
+		if recipeFor(q) != documents {
+			t.Errorf("%q did not get the tools for documents", q)
+		}
+	}
+	known, err := recipes.LoadAgents()
+	if err != nil || known[documents].Version < 1 {
+		t.Fatalf("%v", err)
+	}
+	for _, name := range known[assistant].Tools {
+		if strings.Contains(name, "library") || name == "propose_draft" || name == "propose_contract_review" {
+			t.Errorf("the general assistant has %s", name)
+		}
 	}
 }
