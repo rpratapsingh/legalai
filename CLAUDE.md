@@ -24,3 +24,4 @@ Legal AI for Indian law firms. Order of things: firm → client → project → 
 - Go by default. Python only in `services/docproc` and for model work. TypeScript in `apps` and `libs/ts`.
 - A service never imports another service or reads its tables. Change `contracts/` first.
 - Migrations are timestamped, add first, and remove in a later release.
+- A change to what the product does also changes `docs/legalai-guide.html`, in the same pull request. Say what is built, what is planned and what is not proven.
