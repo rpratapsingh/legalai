@@ -1,4 +1,4 @@
-import { Button, Field, Mark } from "@legalai/ui";
+import { Button, Mark, SignInForm } from "@legalai/ui";
 import { useEffect, useState } from "react";
 import { createRoot } from "react-dom/client";
 import "./styles.css";
@@ -25,7 +25,7 @@ export function Dialog() {
       {state === "asking" && <p role="status" className="text-soft">One moment…</p>}
       {state === "done" && <p role="status" className="text-soft">You are signed in. Go back to Word.</p>}
       {state === "broken" && <><p role="alert" className="text-warn">That didn't work. Check your connection and try again.</p><Button onClick={ask}>Try again</Button></>}
-      {state === "signed-out" && <form method="post" action="/api/core/v1/auth/login" className="mt-4 flex flex-col gap-3"><input type="hidden" name="to" value="word" /><Field label="Work email" name="email" type="email" required autoFocus autoComplete="username" /><div><Button type="submit">Sign in with your firm account</Button></div><p className="m-0 text-[13px] text-soft">You sign in on your firm's own page. We never see your password.</p></form>}
+      {state === "signed-out" && <div className="mt-4"><SignInForm to="word" /></div>}
     </main>
   );
 }

@@ -3,6 +3,7 @@
 `dev.py restart research web` rebuilds and restarts only those.
 `dev.py crash docproc` kills one without warning and starts it again, to test recovery.
 """
+import json
 import os
 import pathlib
 import signal
@@ -28,7 +29,14 @@ for line in pathlib.Path(".env").read_text().splitlines():
         if name not in os.environ or name not in ("MODEL_PROFILE", "REQUESTS_PER_MINUTE"):  # these two can be set for one run
             env[name] = value.split(" #")[0].strip()
 
+# Stand-ins for Microsoft's and Google's logins, so their buttons work here.
+logins = json.loads(env.get("SIGNIN_PROVIDERS") or "[]")
+if not {"microsoft", "google"} & {p["name"] for p in logins}:
+    logins += [{"name": "microsoft", "issuer": "http://127.0.0.1:5558/organizations/v2.0", "clientId": "legalai", "clientSecret": "local-only"}, {"name": "google", "issuer": "http://127.0.0.1:5558/google", "clientId": "legalai", "clientSecret": "local-only"}]
+    env["SIGNIN_PROVIDERS"] = json.dumps(logins)
+
 SERVICES = {
+    "logins": (["bin/logins"], "127.0.0.1:5558"),
     "modelgw": (["bin/modelgw"], env["MODELGW_ADDR"]),
     "corpus": (["bin/corpus", "serve"], env["CORPUS_ADDR"]),
     "core": (["bin/core"], env["CORE_ADDR"]),
@@ -58,7 +66,7 @@ MIGRATES = ("core", "corpus", "research", "search", "agents")
 
 
 def build(names):
-    subprocess.run(["go", "build", "-o", "bin/", *(f"./services/{n}/cmd/{n}" for n in names)], check=True)
+    subprocess.run(["go", "build", "-o", "bin/", *("./infra/local/logins" if n == "logins" else f"./services/{n}/cmd/{n}" for n in names)], check=True)
 
 
 build(GO)

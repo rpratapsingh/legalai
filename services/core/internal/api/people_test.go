@@ -50,7 +50,7 @@ func newOffice(t *testing.T) *testFirm {
 	o.sql("INSERT INTO core.project_members VALUES ($1,$2,$3,'owner'),($1,$2,$4,'viewer')", o.firm, o.project, o.asha, o.vera)
 	pub, key, _ := ed25519.GenerateKey(nil)
 	store := &fakes{}
-	h := New(db, store, store, nil, nil, nil, pub)
+	h := New(db, store, store, nil, nil, nil, nil, pub)
 	o.call = func(user uuid.UUID, method, path, body string) (int, string) {
 		r := httptest.NewRequest(method, "/v1"+path, strings.NewReader(body))
 		r.Header.Set("Content-Type", "application/json")
@@ -114,6 +114,8 @@ func TestWhoMayManagePeople(t *testing.T) {
 		{"PUT", matter + "/members/" + o.vera.String(), `{"role":"viewer"}`, 204, 404, 404, 404, 404},
 		{"PUT", matter + "/groups/" + group.String(), `{"role":"viewer"}`, 204, 404, 404, 404, 404},
 		{"DELETE", matter + "/groups/" + group.String(), "", 204, 404, 404, 404, 404},
+		{"PUT", "/sign-in/code", `{"on":true}`, 404, 404, 404, 204, 204},
+		{"POST", "/people/" + o.omar.String() + "/invitation", `{"startOver":false}`, 404, 404, 404, 400, 404}, // no service for it here
 		{"GET", "/matters-without-owner", "", 404, 404, 404, 200, 200},
 		{"POST", "/matters-without-owner/" + o.project.String(), `{"userId":"` + o.omar.String() + `"}`, 404, 404, 404, 404, 404}, // it has an owner
 		{"GET", matter, "", 200, 200, 404, 404, 404},
@@ -260,4 +262,18 @@ func TestAnAddressBelongsToOnePerson(t *testing.T) {
 	if err := o.admin.QueryRow(context.Background(), "SELECT count(*) FROM core.audit_events WHERE action='person.added' AND user_id=$1", o.boss).Scan(&lines); err != nil || lines != 1 {
 		t.Errorf("the log has %d lines, %v", lines, err)
 	}
+}
+
+func TestAnAdminSeesTheWaysToSignIn(t *testing.T) {
+	o := newOffice(t)
+	o.sql("INSERT INTO core.firm_ways VALUES ($1,'google','f.test')", o.firm)
+	if got := o.ok(200, o.boss, "GET", "/sign-in", ""); !strings.Contains(got, `{"proof":"f.test","way":"google"}`) || !strings.Contains(got, `"password":true`) {
+		t.Errorf("the ways: %s", got)
+	}
+	o.ok(404, o.asha, "GET", "/sign-in", "")
+	o.sql("INSERT INTO core.firm_logins VALUES ('f.test',$1,'own')", o.firm)
+	if got := o.ok(200, o.boss, "GET", "/sign-in", ""); !strings.Contains(got, `"ways":[]`) || !strings.Contains(got, `"password":false`) {
+		t.Errorf("with a login of its own: %s", got)
+	}
+	o.ok(400, o.boss, "PUT", "/sign-in/code", `{"on":true}`)
 }

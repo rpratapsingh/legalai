@@ -3,6 +3,8 @@
 locals {
   can = {
     core = [
+      # It asks Cognito to invite people, and to forget someone who starts over. Nothing else there.
+      { actions = ["cognito-idp:AdminCreateUser", "cognito-idp:AdminDeleteUser"], resources = [for p in aws_cognito_user_pool.people : p.arn] },
       { actions = ["s3:PutObject"], resources = ["${aws_s3_bucket.cell["quarantine"].arn}/*"] },
       { actions = ["s3:GetObject"], resources = ["${aws_s3_bucket.cell["documents"].arn}/*"] },
       { actions = ["kms:GenerateDataKey", "kms:Decrypt"], resources = [aws_kms_key.firm.arn] },

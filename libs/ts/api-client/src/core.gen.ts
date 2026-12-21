@@ -597,6 +597,42 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/sign-in/code": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** @description For admins of a firm that uses passwords. Turning it on or off moves everyone to another login, so each person needs a new invitation. */
+        put: operations["setPasswordCode"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/people/{userId}/invitation": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                userId: string;
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** @description For admins. Emails someone a first password, which they must change. startOver forgets the old password and app first, such as for a lost phone. */
+        post: operations["invitePerson"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/sign-in": {
         parameters: {
             query?: never;
@@ -1412,7 +1448,20 @@ export interface components {
             id: string;
             key: string;
         };
+        FirmWay: {
+            /** @enum {string} */
+            way: "microsoft" | "google";
+            /** @description The firm's Microsoft tenant, or its Google Workspace domain. */
+            proof: string;
+        };
         SignIn: {
+            ways: components["schemas"]["FirmWay"][];
+            /** @description People may use an email address and a password. */
+            password: boolean;
+            /** @description And need a code from an app as well. */
+            passwordCode: boolean;
+            /** @description This system can send them. */
+            invitations: boolean;
             logins: components["schemas"]["FirmLogin"][];
             keys: components["schemas"]["SyncKey"][];
         };
@@ -2560,6 +2609,63 @@ export interface operations {
         responses: {
             /** @description saved */
             204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    setPasswordCode: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    on: boolean;
+                };
+            };
+        };
+        responses: {
+            /** @description done */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    invitePerson: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                userId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    startOver: boolean;
+                };
+            };
+        };
+        responses: {
+            /** @description sent */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description They have chosen a password already. */
+            409: {
                 headers: {
                     [name: string]: unknown;
                 };

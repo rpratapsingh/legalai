@@ -6,3 +6,4 @@ output "search_endpoint" { value = aws_opensearch_domain.cell.endpoint }
 output "cache_endpoint" { value = aws_elasticache_replication_group.cell.primary_endpoint_address }
 output "buckets" { value = { for k, b in aws_s3_bucket.cell : k => b.bucket } }
 output "key_arn" { value = aws_kms_key.firm.arn }
+output "password_pools" { value = { for k, p in aws_cognito_user_pool.people : k => p.id } }

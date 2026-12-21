@@ -17,6 +17,8 @@ scaleOnQueue: false       # needs KEDA in the cluster
 # Settings that are not secret, given to the services that ask for them.
 settings:
   LEGALAI_ENV: cell
+  COGNITO_PASSWORD_POOL: ""   # both, from Terraform; empty means nobody can be invited
+  COGNITO_CODE_POOL: ""
   S3_REGION: ap-south-1
   LAW_INDEX: law-v4
   FIRM_INDEX: firm-v1
@@ -38,7 +40,7 @@ services:
     ports: { http: 8081, session: 9081, grpc: 9089 }
     listen: { CORE_ADDR: http, CORE_INTERNAL_ADDR: session, CORE_GRPC_ADDR: grpc }
     callers: { http: [gateway], session: [gateway], grpc: [ingest, agents, agents-worker, modelgw] }
-    settings: [LEGALAI_ENV, PUBLIC_URL, HOME_URL, OIDC_ISSUER, OIDC_CLIENT_ID, S3_REGION, S3_ENDPOINT, S3_QUARANTINE_BUCKET, S3_DOCUMENTS_BUCKET, TEMPORAL_ADDR, SEARCH_ADDR, INGEST_ADDR, REQUESTS_PER_MINUTE]
+    settings: [LEGALAI_ENV, PUBLIC_URL, HOME_URL, OIDC_ISSUER, OIDC_CLIENT_ID, S3_REGION, S3_ENDPOINT, S3_QUARANTINE_BUCKET, S3_DOCUMENTS_BUCKET, TEMPORAL_ADDR, SEARCH_ADDR, INGEST_ADDR, REQUESTS_PER_MINUTE, COGNITO_PASSWORD_POOL, COGNITO_CODE_POOL]
     secrets: [DB_WRITE_URL, DB_READ_URL, OIDC_CLIENT_SECRET, SIGNIN_PROVIDERS, SCOPE_SIGNING_SEED]   # SIGNIN_PROVIDERS is [] when no firm has its own login
     reaches: [postgres, temporal, storage, signin, search, ingest]
     migrate: true

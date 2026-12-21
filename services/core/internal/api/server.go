@@ -35,6 +35,11 @@ type Jobs interface {
 	ReadUnlocked(ctx context.Context, document uuid.UUID) error
 }
 
+// Invites sends someone a first password. It is nil where no such service is set up.
+type Invites interface {
+	Invite(ctx context.Context, email string, code, startOver bool) error
+}
+
 type server struct {
 	db     *tenantdb.DB
 	files  Files
@@ -42,16 +47,17 @@ type server struct {
 	search spb.SearchServiceClient
 	unlock ipb.UnlockServiceClient
 	word   ipb.WordServiceClient
+	invite Invites
 }
 
 var errInvalid = errors.New("invalid input")
 
 // New returns the API. Every route needs a scope signed by core itself, so
 // reaching this port without passing the gateway gives nothing.
-func New(db *tenantdb.DB, f Files, j Jobs, search spb.SearchServiceClient, unlock ipb.UnlockServiceClient, word ipb.WordServiceClient, key ed25519.PublicKey) http.Handler {
+func New(db *tenantdb.DB, f Files, j Jobs, search spb.SearchServiceClient, unlock ipb.UnlockServiceClient, word ipb.WordServiceClient, invite Invites, key ed25519.PublicKey) http.Handler {
 	r := chi.NewRouter()
 	r.Use(authz.Require(key, "/v1/me")) // the app asks who is signed in before it knows what to show
-	strict := NewStrictHandlerWithOptions(&server{db, f, j, search, unlock, word}, []StrictMiddlewareFunc{longer}, StrictHTTPServerOptions{
+	strict := NewStrictHandlerWithOptions(&server{db, f, j, search, unlock, word, invite}, []StrictMiddlewareFunc{longer}, StrictHTTPServerOptions{
 		RequestErrorHandlerFunc:  func(w http.ResponseWriter, _ *http.Request, _ error) { problem(w, 400, "the request is not valid") },
 		ResponseErrorHandlerFunc: fail,
 	})
