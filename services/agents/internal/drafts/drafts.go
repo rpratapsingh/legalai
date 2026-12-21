@@ -228,6 +228,7 @@ const fillSchema = `{"type":"object","properties":{"gaps":{"type":"array","maxIt
 type filling struct {
 	value string
 	from  cited
+	doubt string // why a lawyer should look first; empty when code found no reason
 }
 
 // fill keeps the template's words and puts in only what a file of the matter
@@ -255,19 +256,25 @@ func (a *Activities) fill(ctx context.Context, run string, project uuid.UUID, s 
 			continue
 		}
 		gaps := Gaps(line)
-		b := block{kind: "template", text: line}
+		b, missing, look := block{kind: "template", text: line}, false, []string{}
 		for _, g := range gaps {
 			f, ok := filled[g]
 			if !ok {
-				b.kind, b.note = "check", "Something is missing here."
+				b.kind, missing = "check", true
 				continue
 			}
 			b.text = strings.ReplaceAll(b.text, "[["+g+"]]", f.value)
 			b.sources = append(b.sources, f.from)
-			if b.kind == "template" {
+			if f.doubt != "" {
+				b.kind, look = "check", append(look, "“"+f.value+"”: "+f.doubt)
+			} else if b.kind == "template" {
 				b.kind = "sourced"
 			}
 		}
+		if missing {
+			look = append([]string{"Something is missing here."}, look...)
+		}
+		b.note = strings.Join(look, " ")
 		blocks = append(blocks, b)
 	}
 	return blocks, left, nil
@@ -275,6 +282,10 @@ func (a *Activities) fill(ctx context.Context, run string, project uuid.UUID, s 
 
 func (a *Activities) settle(ctx context.Context, s section, names []string, found []writer.Source) (map[string]filling, int, error) {
 	given, sources, at := label(found)
+	var texts []string
+	for _, f := range found {
+		texts = append(texts, f.Text)
+	}
 	var list strings.Builder
 	for i, n := range names {
 		fmt.Fprintf(&list, "%d. %s\n", i+1, n)
@@ -311,11 +322,11 @@ func (a *Activities) settle(ctx context.Context, s section, names []string, foun
 		if err != nil {
 			return nil, 0, err
 		}
-		if why != verifier.OK {
+		if why != verifier.OK || orders(at[source].Text, r.Quote) {
 			left++
 			continue
 		}
-		out[name] = filling{value, cite(at[source], r.Quote)}
+		out[name] = filling{value, cite(at[source], r.Quote), doubt(name, value, at[source].Text, r.Quote, texts)}
 	}
 	return out, left, nil
 }
@@ -348,6 +359,9 @@ func (a *Activities) free(ctx context.Context, run string, project uuid.UUID, s 
 		b := block{kind: "sourced", text: text}
 		for _, u := range used {
 			b.sources = append(b.sources, cite(u, ""))
+		}
+		if onlyOrdered(text, used) {
+			b.kind, b.note = "check", notesOrder
 		}
 		blocks = append(blocks, b)
 		return nil

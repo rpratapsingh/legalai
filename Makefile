@@ -4,7 +4,7 @@ SHELL := /bin/bash
 export PATH := /opt/homebrew/bin:$(PATH)
 COMPOSE := docker-compose -f infra/local/compose.yaml
 
-.PHONY: help setup up down check-stack test dev restart test-flow test-signin load-sample evals evals-agent evals-contracts load index-law test-big word-manifest
+.PHONY: help setup up down check-stack test dev restart test-flow test-signin load-sample evals evals-agent evals-contracts evals-drafts load index-law test-big word-manifest
 help:        ## Show commands
 	@grep -hE '^[a-z-]+:.*##' $(MAKEFILE_LIST) | sed 's/:.*##/\t/' | column -t -s $$'\t'
 setup:       ## Create .env and start the container engine
@@ -66,6 +66,8 @@ evals:       ## Measure search, guardrails and answers against evals/ (needs `ma
 	set -a; . ./.env; set +a; ./bin/evals
 evals-contracts: ## Score contract reviews on evals/contracts.yaml (needs `make dev`)
 	cd infra/local && ../../services/docproc/.venv/bin/python score_contracts.py
+evals-drafts: ## Score drafts on evals/drafts.yaml (needs `make dev`)
+	cd infra/local && ../../services/docproc/.venv/bin/python score_drafts.py
 evals-agent: ## Score the agent on evals/agent.yaml (needs `make dev`)
 	cd infra/local && ../../services/docproc/.venv/bin/python score_agent.py
 load-sample: ## Download, load and index about 1,000 public judgments (needs `make dev`)
