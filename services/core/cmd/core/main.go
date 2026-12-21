@@ -130,6 +130,8 @@ func serve(ctx context.Context) error {
 	public.Mount("/v1/scim/v2", scim.New(db, perMinute)) // a firm's directory, with a key of its own
 	public.Get("/v1/auth/callback", si.Callback)
 	public.Post("/v1/auth/logout", si.Logout)
+	public.Post("/v1/auth/addin", si.StartAddin)
+	public.Post("/v1/auth/addin/end", si.EndAddin)
 	public.Mount("/", api.New(db, store, jobs.Starter{Temporal: temporal}, searchpb.NewSearchServiceClient(search), ingestpb.NewUnlockServiceClient(ingest), ingestpb.NewWordServiceClient(ingest), key.Public().(ed25519.PublicKey)))
 	internal := http.NewServeMux()
 	internal.HandleFunc("/internal/session/", si.Check)

@@ -37,6 +37,48 @@ func reason(r ipb.WordReason) string {
 	return "not_possible" // a link, a locked field, a picture between the words and so on
 }
 
+// FindChanges reads the file as it was reviewed. The add-in compares it with the
+// document that is open, so an edit is never made to words that have changed since.
+func (s *Server) FindChanges(ctx context.Context, in *pb.FindChangesRequest) (*pb.FindChangesResponse, error) {
+	project, e1 := uuid.Parse(in.ProjectId)
+	document, e2 := uuid.Parse(in.DocumentId)
+	if e1 != nil || e2 != nil || len(in.Changes) > mostChanges {
+		return nil, status.Error(codes.InvalidArgument, "send a matter, a file and the changes")
+	}
+	who := authz.From(ctx)
+	var name string
+	if err := s.DB.Write(ctx, who, func(tx pgx.Tx) error {
+		return tx.QueryRow(ctx, `SELECT name FROM core.documents WHERE id=$1 AND project_id=$2 AND status='ready'`, document, project).Scan(&name)
+	}); err != nil {
+		return nil, hide(err)
+	}
+	if !strings.EqualFold(filepath.Ext(name), ".docx") {
+		return &pb.FindChangesResponse{Outcome: "not_word"}, nil
+	}
+	all, outcome, err := wordfile.Read(authz.Pass(ctx, who), s.Word, project, document)
+	if err != nil {
+		return nil, hide(err)
+	}
+	if outcome != ipb.WordOutcome_WORD_OUTCOME_DONE {
+		return &pb.FindChangesResponse{Outcome: outcomes[outcome]}, nil
+	}
+	out := &pb.FindChangesResponse{Outcome: "found"}
+	last := wordfile.Last(all)
+	for _, c := range in.Changes {
+		at := &pb.ChangePlace{}
+		if strings.TrimSpace(c.Old) != "" {
+			p, exact, why := wordfile.Find(all, c.Old)
+			if at.Paragraph, at.Old = p.GetText(), exact; p == nil {
+				at.Reason = reason(why)
+			}
+		} else if at.Paragraph = last.GetText(); last == nil {
+			at.Reason = reason(ipb.WordReason_WORD_REASON_NO_ROOM)
+		}
+		out.Places = append(out.Places, at)
+	}
+	return out, nil
+}
+
 // CopyWithChanges adds a copy of a Word file to its matter, with the changes as
 // tracked changes in this person's name. The file itself stays as it is. The copy
 // is read like an upload, so nobody can open it before it has been scanned. Asking

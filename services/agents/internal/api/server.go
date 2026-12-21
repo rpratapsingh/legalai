@@ -85,7 +85,7 @@ const copyTime = 50 * time.Second
 // longer gives copying a big contract more time than other answers get.
 func longer(next StrictHandlerFunc, operation string) StrictHandlerFunc {
 	return func(ctx context.Context, w http.ResponseWriter, r *http.Request, in any) (any, error) {
-		if operation == "CopyContract" {
+		if operation == "CopyContract" || operation == "GetContractForWord" {
 			_ = http.NewResponseController(w).SetWriteDeadline(time.Now().Add(copyTime + 5*time.Second))
 		}
 		return next(ctx, w, r, in)

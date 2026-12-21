@@ -4,7 +4,7 @@ SHELL := /bin/bash
 export PATH := /opt/homebrew/bin:$(PATH)
 COMPOSE := docker-compose -f infra/local/compose.yaml
 
-.PHONY: help setup up down check-stack test dev restart test-flow test-signin load-sample evals evals-agent evals-contracts load index-law test-big
+.PHONY: help setup up down check-stack test dev restart test-flow test-signin load-sample evals evals-agent evals-contracts load index-law test-big word-manifest
 help:        ## Show commands
 	@grep -hE '^[a-z-]+:.*##' $(MAKEFILE_LIST) | sed 's/:.*##/\t/' | column -t -s $$'\t'
 setup:       ## Create .env and start the container engine
@@ -22,6 +22,9 @@ dev:         ## Build and run every service (needs `make up` and Ollama)
 	python3 infra/local/dev.py
 restart:     ## Rebuild and restart some services: make restart S="research web"
 	python3 infra/local/dev.py restart $(S)
+word-manifest: ## Write the file that adds the panel to Word: make word-manifest HOST=app.example.in
+	@test -n "$(HOST)" || { echo "say HOST=..., without https://"; exit 1; }
+	@mkdir -p data && sed 's/ADDIN-HOST/$(HOST)/g' apps/word-addin/manifest.xml > data/legalai-word.xml && echo "data/legalai-word.xml"
 images:      ## Build a container image for every service
 	for s in agents core corpus ingest modelgw research search; do $(BUILDX) -f infra/docker/go.Dockerfile --build-arg SERVICE=$$s -t legalai/$$s:dev . || exit 1; done
 	$(BUILDX) -f infra/docker/docproc.Dockerfile -t legalai/docproc:dev .
@@ -55,6 +58,7 @@ test-flow:   ## Use the whole product through the real gateway (needs `make dev`
 	cd infra/local && ../../services/docproc/.venv/bin/python test_issues.py
 	cd infra/local && ../../services/docproc/.venv/bin/python test_agent.py
 	cd infra/local && ../../services/docproc/.venv/bin/python test_proposals.py
+	cd infra/local && ../../services/docproc/.venv/bin/python test_addin.py
 test-big:     ## Read 10,000 invented pages and check every answer (needs `MODEL_PROFILE=big make dev`)
 	cd infra/local && ../../services/docproc/.venv/bin/python -u test_big.py
 evals:       ## Measure search, guardrails and answers against evals/ (needs `make dev`)

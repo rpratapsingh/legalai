@@ -247,6 +247,61 @@ importers:
         specifier: ^5.1.2
         version: 5.1.2(@types/node@26.6.12)(jsdom@31.3.0(@napi-rs/canvas@1.2.1))(vite@8.4.4(@types/node@26.6.12)(jiti@2.7.0))
 
+  apps/word-addin:
+    dependencies:
+      '@legalai/api-client':
+        specifier: workspace:*
+        version: link:../../libs/ts/api-client
+      '@legalai/ui':
+        specifier: workspace:*
+        version: link:../../libs/ts/ui
+      '@tanstack/react-query':
+        specifier: ^5.108.8
+        version: 5.108.8(@types/react@19.3.4)(react@19.3.1)
+      react:
+        specifier: ^19.3.1
+        version: 19.3.1
+      react-dom:
+        specifier: ^19.3.1
+        version: 19.3.1(react@19.3.1)
+    devDependencies:
+      '@tailwindcss/vite':
+        specifier: ^4.3.5
+        version: 4.3.5(vite@8.4.4(@types/node@26.6.12)(jiti@2.7.0))
+      '@testing-library/react':
+        specifier: ^16.3.3
+        version: 16.3.3(@testing-library/dom@10.4.2)(@types/react-dom@19.3.0(@types/react@19.3.4))(@types/react@19.3.4)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
+      '@testing-library/user-event':
+        specifier: ^14.6.15
+        version: 14.6.15(@testing-library/dom@10.4.2)
+      '@types/node':
+        specifier: ^26.6.12
+        version: 26.6.12
+      '@types/office-js':
+        specifier: ^1.0.618
+        version: 1.0.618
+      '@types/react':
+        specifier: ^19.3.4
+        version: 19.3.4
+      '@types/react-dom':
+        specifier: ^19.3.0
+        version: 19.3.0(@types/react@19.3.4)
+      '@vitejs/plugin-react':
+        specifier: ^6.3.1
+        version: 6.3.1(vite@8.4.4(@types/node@26.6.12)(jiti@2.7.0))
+      jsdom:
+        specifier: ^31.3.0
+        version: 31.3.0(@napi-rs/canvas@1.2.1)
+      tailwindcss:
+        specifier: ^4.3.5
+        version: 4.3.5
+      vite:
+        specifier: ^8.4.4
+        version: 8.4.4(@types/node@26.6.12)(jiti@2.7.0)
+      vitest:
+        specifier: ^5.1.2
+        version: 5.1.2(@types/node@26.6.12)(jsdom@31.3.0(@napi-rs/canvas@1.2.1))(vite@8.4.4(@types/node@26.6.12)(jiti@2.7.0))
+
   libs/ts/api-client:
     dependencies:
       openapi-fetch:
@@ -676,6 +731,9 @@ packages:
 
   '@types/node@26.6.12':
     resolution: {integrity: sha512-h66s0eBOU3ft10iH445vz5xkINr7pxStqYUwrKDsTPlSFX8cpr95NvPL7//EXRZSWHAS5lhQMp+sRWO5a3teXg==}
+
+  '@types/office-js@1.0.618':
+    resolution: {integrity: sha512-XiXFGvwz6tpz5A3dAZZQu8EZtNZHCqJLKrk3Cj5oRuxoBN2pP6pI+HYVpKyo+tQ3N3bYtRsHf5zBV4nAV5iiZA==}
 
   '@types/react-dom@19.3.0':
     resolution: {integrity: sha512-ZI7bU42mZXXKHn/qNLEw2IrbiINU7X5+vfgdixBHkCNpYWXjKgfQ/P+uyGb5CjOLB9UcnTeg3rylQtV2hym44Q==}
@@ -1719,6 +1777,8 @@ snapshots:
   '@types/node@26.6.12':
     dependencies:
       undici-types: 8.9.0
+
+  '@types/office-js@1.0.618': {}
 
   '@types/react-dom@19.3.0(@types/react@19.3.4)':
     dependencies:

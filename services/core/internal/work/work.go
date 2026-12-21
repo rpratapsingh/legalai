@@ -115,7 +115,7 @@ func (s *Server) ListReadyDocuments(ctx context.Context, in *pb.ListReadyDocumen
 // RecordExport is for anyone who can see the matter, viewers too.
 func (s *Server) RecordExport(ctx context.Context, in *pb.RecordExportRequest) (*pb.RecordExportResponse, error) {
 	project, err := uuid.Parse(in.ProjectId)
-	known := (in.What == "table" || in.What == "chronology" || in.What == "findings" || in.What == "contract") && (in.Format == "excel" || in.Format == "word") || in.What == "draft" && in.Format == "word"
+	known := (in.What == "table" || in.What == "chronology" || in.What == "findings" || in.What == "contract") && (in.Format == "excel" || in.Format == "word") || in.What == "draft" && in.Format == "word" || in.What == "contract" && in.Format == "addin"
 	if _, bad := uuid.Parse(in.ItemId); err != nil || !known || in.ItemId != "" && bad != nil {
 		return nil, status.Error(codes.InvalidArgument, "say which matter, what and in which format")
 	}

@@ -122,10 +122,13 @@ func (h *Handler) cookie(name, value, path string, age int) *http.Cookie {
 // Login sends someone to their firm's login. The address comes in the body of a
 // form, never in the link, so it does not end up in logs.
 func (h *Handler) Login(w http.ResponseWriter, r *http.Request) {
-	name := Main
+	name, to := Main, ""
 	if r.Method == http.MethodPost {
 		r.Body = http.MaxBytesReader(w, r.Body, 4096)
 		_, domain, _ := strings.Cut(strings.TrimSpace(r.PostFormValue("email")), "@")
+		if r.PostFormValue("to") == "word" { // the only other place to return to
+			to = "word"
+		}
 		if err := h.db.BeforeSignIn(r.Context(), func(tx pgx.Tx) error {
 			return tx.QueryRow(r.Context(), `SELECT core.login_for($1)`, domain).Scan(&name)
 		}); err != nil {
@@ -147,7 +150,7 @@ func (h *Handler) Login(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	state, nonce, verifier := random(), random(), oauth2.GenerateVerifier()
-	http.SetCookie(w, h.cookie(flowCookie, strings.Join([]string{state, nonce, verifier, name}, "|"), flowPath, 600))
+	http.SetCookie(w, h.cookie(flowCookie, strings.Join([]string{state, nonce, verifier, name, to}, "|"), flowPath, 600))
 	w.Header().Set("Cache-Control", "no-store")
 	extra := []oauth2.AuthCodeOption{oidc.Nonce(nonce), oauth2.S256ChallengeOption(verifier)}
 	if l.IDP != "" {
@@ -169,7 +172,7 @@ func (h *Handler) Callback(w http.ResponseWriter, r *http.Request) {
 	}
 	http.SetCookie(w, h.cookie(flowCookie, "", flowPath, -1))
 	part := strings.Split(c.Value, "|")
-	if len(part) != 4 || subtle.ConstantTimeCompare([]byte(part[0]), []byte(r.URL.Query().Get("state"))) != 1 {
+	if len(part) != 5 || subtle.ConstantTimeCompare([]byte(part[0]), []byte(r.URL.Query().Get("state"))) != 1 {
 		deny("state mismatch")
 		return
 	}
@@ -215,7 +218,11 @@ func (h *Handler) Callback(w http.ResponseWriter, r *http.Request) {
 	}
 	telemetry.SignIns.WithLabelValues("ok").Inc()
 	http.SetCookie(w, h.cookie(sessionCookie, session, "/", 12*3600))
-	http.Redirect(w, r, h.cfg.HomeURL, http.StatusFound)
+	home := h.cfg.HomeURL
+	if part[4] == "word" {
+		home = strings.TrimSuffix(home, "/") + "/" + addinPage
+	}
+	http.Redirect(w, r, home, http.StatusFound)
 }
 
 func (h *Handler) Logout(w http.ResponseWriter, r *http.Request) {
@@ -235,15 +242,23 @@ func (h *Handler) Logout(w http.ResponseWriter, r *http.Request) {
 // Check answers the gateway: is this session good, and whose is it? It runs on
 // a separate port that is never routed from outside.
 func (h *Handler) Check(w http.ResponseWriter, r *http.Request) {
-	c, err := r.Cookie(sessionCookie)
-	if err != nil {
+	question, args := `SELECT firm, person, reviewer FROM core.session_identity($1)`, ""
+	if key, ok := bearer(r); ok { // the Word add-in; a cookie that came along does not count
+		if !addinMay(r.Method, strings.TrimPrefix(r.URL.Path, "/internal/session")) {
+			w.WriteHeader(http.StatusUnauthorized)
+			return
+		}
+		question, args = `SELECT firm, person, false FROM core.addin_identity($1)`, key
+	} else if c, err := r.Cookie(sessionCookie); err == nil {
+		args = c.Value
+	} else {
 		w.WriteHeader(http.StatusUnauthorized)
 		return
 	}
 	var firm, user uuid.UUID
 	var reviewer bool
-	err = h.db.BeforeSignIn(r.Context(), func(tx pgx.Tx) error {
-		return tx.QueryRow(r.Context(), `SELECT firm, person, reviewer FROM core.session_identity($1)`, digest(c.Value)).Scan(&firm, &user, &reviewer)
+	err := h.db.BeforeSignIn(r.Context(), func(tx pgx.Tx) error {
+		return tx.QueryRow(r.Context(), question, digest(args)).Scan(&firm, &user, &reviewer)
 	})
 	if err == nil && !h.pace.Allow(user, time.Now()) {
 		w.WriteHeader(http.StatusTooManyRequests)

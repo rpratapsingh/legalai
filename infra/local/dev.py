@@ -38,8 +38,9 @@ SERVICES = {
     "docproc": (["services/docproc/.venv/bin/python", "-m", "docproc.worker"], None),  # waits for work and listens on nothing
     "agents": (["bin/agents"], env["AGENTS_ADDR"]),
     "web": (["pnpm", "--dir", "apps/web", "dev"], "127.0.0.1:5173"),
+    "word-addin": (["pnpm", "--dir", "apps/word-addin", "dev"], "127.0.0.1:5174"),  # with a stand-in for Word
 }
-GO = [name for name in SERVICES if name not in ("web", "docproc")]
+GO = [name for name in SERVICES if name not in ("web", "word-addin", "docproc")]
 FOLDER = {"docproc": "services/docproc"}
 
 

@@ -851,6 +851,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/contracts/{reviewId}/word": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                reviewId: components["parameters"]["ReviewId"];
+            };
+            cookie?: never;
+        };
+        /** @description For the Word add-in: the edits nobody rejected, each with its paragraph as it was when the contract was reviewed. */
+        get: operations["getContractForWord"];
+        put?: never;
+        /** @description Writes to the activity log that edits go into an open document. The add-in asks this first. */
+        post: operations["takeEditsToWord"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/contract-rules/{ruleId}": {
         parameters: {
             query?: never;
@@ -1708,6 +1728,29 @@ export interface components {
             places: components["schemas"]["RulePlace"][];
             edit?: components["schemas"]["ProposedEdit"];
             decisions: components["schemas"]["RuleDecision"][];
+        };
+        ContractForWord: {
+            document: string;
+            playbook: string;
+            /** @enum {string} */
+            outcome: "found" | "not_word" | "unreadable" | "too_big";
+            canEdit: boolean;
+            edits: components["schemas"]["EditForWord"][];
+        };
+        EditForWord: {
+            /** Format: uuid */
+            ruleId: string;
+            topic: string;
+            reason: string;
+            /** @enum {string} */
+            decision: "open" | "accepted";
+            fromPlaybook: boolean;
+            /** @description Exactly as in the paragraph. Empty for a new clause, which follows the paragraph. */
+            old: string;
+            new: string;
+            paragraph: string;
+            /** @enum {string} */
+            problem?: "not_found" | "repeated" | "already_changed" | "overlaps" | "not_possible";
         };
         NewContractCopy: {
             /** Format: uuid */
@@ -3047,6 +3090,48 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["ContractCopy"];
                 };
+            };
+        };
+    };
+    getContractForWord: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                reviewId: components["parameters"]["ReviewId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description ok */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ContractForWord"];
+                };
+            };
+        };
+    };
+    takeEditsToWord: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                reviewId: components["parameters"]["ReviewId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description written */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
         };
     };
