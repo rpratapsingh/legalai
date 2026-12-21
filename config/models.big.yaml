@@ -1,0 +1,17 @@
+# For the test with 10,000 pages: exact answers from a scripted model, and real embeddings.
+profile: big
+defaults: { provider: fake, timeout_seconds: 120 }
+routes:
+  legal_reasoning: { model: fake }
+  research_answer: { model: fake }
+  drafting:        { model: fake }
+  agent_lead:      { model: fake, needs: [tools] }
+  bulk_review:     { model: finder, needs: [json] }
+  claim_support:   { model: finder, needs: [json] }
+  scope_check:     { model: finder, needs: [json] }
+  query_rewrite:   { model: finder, needs: [json] }
+  date_sorting:    { model: finder, needs: [json] }
+  embedding:       { provider: ollama, model: "qwen3-embedding:0.6b", dimensions: 1024 }
+  rerank:          { provider: none }
+  ocr:             { provider: docproc, model: rapidocr }
+  vision_ocr:      { provider: none }

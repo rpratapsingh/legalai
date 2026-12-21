@@ -6,7 +6,6 @@ import (
 	"encoding/binary"
 	"errors"
 	"io"
-	"syscall"
 
 	"github.com/pdfcpu/pdfcpu/pkg/api"
 	"github.com/pdfcpu/pdfcpu/pkg/pdfcpu"
@@ -23,13 +22,6 @@ const (
 	wrongPassword = 3
 	unreadable    = 4
 )
-
-// Limit keeps a hostile file from using up the computer.
-func Limit() {
-	for what, most := range map[int]uint64{syscall.RLIMIT_CPU: 45, syscall.RLIMIT_AS: 3 << 30, syscall.RLIMIT_CORE: 0} {
-		_ = syscall.Setrlimit(what, &syscall.Rlimit{Cur: most, Max: most})
-	}
-}
 
 // One reads the password's length, the password and the file, and writes the
 // unlocked file. It prints nothing else, because an error could quote the file.
