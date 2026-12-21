@@ -1,0 +1,145 @@
+// Takes a picture of every screen for docs/legalai-guide.html, from the demo matter.
+// It drives a headless Chrome over its own protocol, so nothing has to be installed.
+//   node screenshots.mjs demo.json ../../docs/screens [only,these]
+// demo.json comes from demo.py. For the Word panel add "panel": {email, matter, review}. The two sign in as sample people on this computer.
+import { spawn } from "node:child_process";
+import { mkdtempSync, readFileSync, mkdirSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+
+const [demoFile, outDir, only] = process.argv.slice(2);
+const d = JSON.parse(readFileSync(demoFile, "utf8"));
+const BASE = process.env.LEGALAI_URL ?? "http://127.0.0.1:8080";
+const CHROME = process.env.CHROME ?? "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome";
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+mkdirSync(outDir, { recursive: true });
+
+const m = `/projects/${d.matter}`;
+// name, address, words that show the page is ready, then what to click (first match).
+const shots = [
+  ["home", "/", "Example Textiles"],
+  ["client", `/clients/${d.client}`, "Loom supply dispute"],
+  ["matter", m, "Loom supply dispute"],
+  ["nothing", `${m}/threads/${d.threads.files}`, null, []],
+  ["law", `${m}/threads/${d.threads.law}`, null, ["source"]],
+  ["answer", `${m}/threads/${d.threads.warning}`, null, ["source"]],
+  ["file", `${m}/threads/${d.threads.warning}`, null, ["source", "text:Open the file"]],
+  ["agent", `${m}/threads/${d.threads.agent}`, null, ["text:Worked through"]],
+  ["part", `${m}/threads/${d.threads.agent}`, null, ["text:letter from the supplier.docx"]],
+  ["work", `${m}/work`, "looms"],
+  ["documents", `${m}/documents`, "notice scan.pdf"],
+  ["dates", `${m}/dates`, "2024"],
+  ["findings", `${m}/findings`, null],
+  ["table", `${m}/tables/${d.table}`, "amendment.docx", ["cell"]],
+  ["draft", `/projects/${d.lease}/drafts/${d.draft}`, "Parties"],
+  ["contract", `${m}/contracts/${d.review}`, "Disputes"],
+  ["memory", `${m}/memory`, "We act for the buyer"],
+  ["people", `${m}/people`, "Arjun"],
+  ["activity", `${m}/activity`, null],
+  ["library", "/library", "sample"],
+  ["playbook", `/library/${d.playbook}`, "Limit of liability"],
+  ["admin-people", "/control", "Arjun", []],
+  ["admin-groups", "/control", "Arjun", ["text:Groups"]],
+  ["admin-walls", "/control", "Arjun", ["text:Ethical walls"]],
+  ["admin-deletion", "/control", "Arjun", ["text:Deletion"]],
+  ["admin-holds", "/control", "Arjun", ["text:Legal holds"]],
+  ["admin-usage", "/control", "Arjun", ["text:Usage"]],
+  ["admin-signin", "/control", "Arjun", ["text:Sign-in"]],
+  ["admin-log", "/control", "Arjun", ["text:Activity#last"]],
+];
+
+const profile = mkdtempSync(join(tmpdir(), "legalai-shots-"));
+const chrome = spawn(CHROME, ["--headless=new", "--remote-debugging-port=0", `--user-data-dir=${profile}`, "--no-first-run", "--hide-scrollbars", "about:blank"], { stdio: ["ignore", "ignore", "pipe"] });
+const ws = await new Promise((ok, no) => {
+  let seen = "";
+  chrome.stderr.on("data", (b) => { const at = (seen += b).match(/ws:\/\/\S+/); if (at) ok(new WebSocket(at[0])); });
+  chrome.on("exit", () => no(new Error("Chrome did not start")));
+});
+await new Promise((ok) => ws.addEventListener("open", ok, { once: true }));
+let n = 0;
+const waiting = new Map();
+ws.addEventListener("message", (e) => { const r = JSON.parse(e.data); if (r.id) { waiting.get(r.id)?.(r); waiting.delete(r.id); } });
+const send = (method, params = {}, sessionId) => new Promise((ok, no) => { waiting.set(++n, (r) => r.error ? no(new Error(`${method}: ${r.error.message}`)) : ok(r.result)); ws.send(JSON.stringify({ id: n, method, params, sessionId })); });
+
+/** A page in a room of its own, so two people can be signed in side by side. */
+async function open(width = 1360, height = 850) {
+  const { browserContextId } = await send("Target.createBrowserContext");
+  const { targetId } = await send("Target.createTarget", { url: "about:blank", browserContextId });
+  const { sessionId } = await send("Target.attachToTarget", { targetId, flatten: true });
+  const to = (method, params) => send(method, params, sessionId);
+  await to("Page.enable");
+  await to("Emulation.setDeviceMetricsOverride", { width, height, deviceScaleFactor: 1.5, mobile: false });
+  await to("Emulation.setEmulatedMedia", { features: [{ name: "prefers-color-scheme", value: "light" }] });
+  const js = async (expression) => { const r = await to("Runtime.evaluate", { expression, awaitPromise: true, returnByValue: true }); if (r.exceptionDetails) throw new Error(expression.slice(0, 80)); return r.result.value; };
+  const until = async (expression, what) => { for (let i = 0; i < 60; i++) { if (await js(expression).catch(() => false)) return; await sleep(250); } console.error(`  still waiting for ${what}`); };
+  const go = async (path) => { await to("Page.navigate", { url: path.startsWith("http") ? path : BASE + path }); await sleep(400); await until("document.readyState === 'complete' && document.body.innerText.trim().length > 40", path); };
+  const picture = async (name) => { const { data } = await to("Page.captureScreenshot", { format: "webp", quality: 82 }); writeFileSync(join(outDir, `${name}.webp`), Buffer.from(data, "base64")); console.log(name, Math.round(data.length * 0.75 / 1024), "KB"); };
+  return { js, until, go, picture };
+}
+const settled = "!/(Loading|Opening|Checking the next point)…?/.test(document.body.innerText)";
+const finders = {
+  source: `[...document.querySelectorAll("article ul button")].at(0)`,
+  cell: `[...document.querySelectorAll("table td button")].find((b) => /2024|Rs|INR/.test(b.innerText))`,
+};
+const finder = (what) => {
+  if (!what.startsWith("text:")) return finders[what];
+  const [words, last] = what.slice(5).split("#");
+  return `[...document.querySelectorAll("button, summary, a")].filter((b) => b.innerText.trim().startsWith(${JSON.stringify(words)})).at(${last ? -1 : 0})`;
+};
+
+/** Signs in on the sample login of this computer, as anyone would. */
+async function signIn(page, email, name) {
+  await page.go("/");
+  if (name) await page.picture(name);
+  await page.js(`(() => { const f = document.createElement("form"); f.method = "post"; f.action = "/api/core/v1/auth/login"; const i = document.createElement("input"); i.name = "email"; i.value = ${JSON.stringify(email)}; f.append(i); document.body.append(f); f.submit(); })()`);
+  await page.until(`!!document.querySelector("input[type=password]")`, "the login page");
+  await page.js(`(() => { document.querySelector("input[name=login]").value = ${JSON.stringify(email)}; document.querySelector("input[type=password]").value = "local-only"; document.querySelector("form").submit(); })()`);
+  await page.until(`location.origin === ${JSON.stringify(BASE)} && document.body.innerText.length > 60`, "the app");
+}
+
+try {
+  const wanted = (name) => !only || only.split(",").includes(name);
+  const page = await open();
+  await signIn(page, "nina@north.test", wanted("sign-in") && "sign-in");
+  for (const [name, path, words, clicks = []] of shots) {
+    if (!wanted(name)) continue;
+    await page.go(path);
+    if (words) await page.until(`document.body.innerText.includes(${JSON.stringify(words)})`, `${name}: ${words}`);
+    await page.until(settled, name);
+    for (const c of clicks) {
+      await page.until(`!!(${finder(c)})`, `${name}: ${c}`);
+      await page.js(`(${finder(c)})?.click()`);
+      await sleep(600);
+    }
+    await page.until(settled, name);
+    await sleep(500);
+    await page.picture(name);
+  }
+  if (d.panel && wanted("word")) { // a review whose edits fit the text in our stand-in for Word
+    const author = await open();
+    await signIn(author, d.panel.email);
+    await author.go("/word-addin/index.html");
+    await author.until(`!!(${finder("text:Sign in")})`, "the panel");
+    await author.js(`(${finder("text:Sign in")}).click()`);
+    for (const [i, id] of [d.panel.matter, d.panel.review].entries()) {
+      const box = `document.querySelectorAll("select")[${i}]`;
+      await author.until(`!!${box}?.querySelector('option[value="${id}"]')`, "the panel's list");
+      await author.js(`(() => { const s = ${box}; Object.getOwnPropertyDescriptor(HTMLSelectElement.prototype, "value").set.call(s, "${id}"); s.dispatchEvent(new Event("change", { bubbles: true })); })()`);
+    }
+    await sleep(2000);
+    await author.picture("word");
+  }
+  if (wanted("review")) {
+    const lawyer = await open();
+    await signIn(lawyer, "reviewer@example.test");
+    await lawyer.until(settled, "review");
+    await sleep(1500);
+    await lawyer.picture("review");
+  }
+} finally {
+  ws.close();
+  const over = new Promise((r) => chrome.once("exit", r));
+  chrome.kill();
+  await over;
+  rmSync(profile, { recursive: true, force: true, maxRetries: 5 });
+}

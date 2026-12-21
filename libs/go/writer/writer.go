@@ -15,6 +15,7 @@ import (
 	"golang.org/x/sync/errgroup"
 
 	mpb "legalai.local/legalai/contracts/gen/go/modelgwv1"
+	"legalai.local/legalai/libs/go/doubt"
 	"legalai.local/legalai/libs/go/verifier"
 )
 
@@ -39,7 +40,9 @@ type Source struct {
 }
 
 // Show receives each paragraph that passed every check, in order.
-type Show func(text string, sources []Source) error
+// Warning says why a lawyer should look at it first; it is empty when plain code
+// found no reason.
+type Show func(text string, sources []Source, warning string) error
 
 type Result struct {
 	Shown, Removed int
@@ -89,7 +92,11 @@ func (w Writer) once(ctx context.Context, question string, passages []Source, sh
 	res := Result{Reasons: map[verifier.Reason]int{}}
 	given, byLabel := map[string]string{}, map[string]Source{}
 	var sources []*mpb.Source
+	var files []string
 	for i, p := range passages {
+		if p.Kind == File {
+			files = append(files, p.Text)
+		}
 		label := fmt.Sprintf("S%d", i+1)
 		given[label], byLabel[label] = p.Text, p
 		what := map[Kind]string{Law: "Judgment of the Supreme Court", File: "Document from the case", Act: "Section of an Act, as it stood on " + p.Decided}[p.Kind]
@@ -149,10 +156,20 @@ func (w Writer) once(ctx context.Context, question string, passages []Source, sh
 				continue
 			}
 			var used []Source
+			var read []string
 			for _, s := range p.Sources {
 				used = append(used, byLabel[s])
+				if byLabel[s].Kind == File {
+					read = append(read, byLabel[s].Text)
+				}
 			}
-			if err := show(strings.TrimSpace(p.Text), used); err != nil {
+			// Judgments and Acts are public and hold no orders to us; a file may.
+			quoted := p.Quote
+			if len(read) < len(used) && !verifier.Contains(texts(read), quoted) {
+				quoted = "" // the quote is from a judgment
+				read = nil
+			}
+			if err := show(strings.TrimSpace(p.Text), used, doubt.Paragraph(question, p.Text, quoted, read, files)); err != nil {
 				return err
 			}
 			res.Shown++
@@ -163,6 +180,14 @@ func (w Writer) once(ctx context.Context, question string, passages []Source, sh
 	pr.Close()
 	res.BadReply = badReply
 	return res, err
+}
+
+func texts(all []string) map[string]string {
+	out := map[string]string{}
+	for i, s := range all {
+		out[fmt.Sprint(i)] = s
+	}
+	return out
 }
 
 var errUnreadable = errors.New("writer: the model's reply was not in the agreed shape")

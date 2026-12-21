@@ -274,6 +274,9 @@ type Paragraph struct {
 	Number  int      `json:"number"`
 	Sources []Source `json:"sources"`
 	Text    string   `json:"text"`
+
+	// Warning Why a lawyer should look at it first. Left out when there is no reason.
+	Warning *string `json:"warning,omitempty"`
 }
 
 // PassageText defines model for PassageText.

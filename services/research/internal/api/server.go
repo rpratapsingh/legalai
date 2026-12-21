@@ -124,7 +124,7 @@ func (s *server) GetThread(ctx context.Context, r GetThreadRequestObject) (GetTh
 		if err := tx.QueryRow(ctx, `SELECT project_id, title FROM research.threads WHERE id=$1`, r.ThreadId).Scan(&out.ProjectId, &out.Title); err != nil {
 			return err
 		}
-		rows, err := tx.Query(ctx, `SELECT q.id, q.body, q.asked_at, q.status, q.removed, q.keyword_only, COALESCE((SELECT jsonb_agg(jsonb_build_object('number',p.ordinal,'text',p.body,'sources',p.sources) ORDER BY p.ordinal)
+		rows, err := tx.Query(ctx, `SELECT q.id, q.body, q.asked_at, q.status, q.removed, q.keyword_only, COALESCE((SELECT jsonb_agg(jsonb_build_object('number',p.ordinal,'text',p.body,'sources',p.sources,'warning',nullif(p.warning,'')) ORDER BY p.ordinal)
 			FROM research.paragraphs p WHERE p.question_id=q.id),'[]') FROM research.questions q WHERE q.thread_id=$1 ORDER BY q.asked_at, q.id`, r.ThreadId)
 		if err != nil {
 			return err
@@ -214,6 +214,9 @@ func (s *server) stream(w http.ResponseWriter, r *http.Request) {
 		shown := make([]Paragraph, len(ps))
 		for i, p := range ps {
 			shown[i] = Paragraph{Number: p.Number, Text: p.Text, Sources: make([]Source, len(p.Sources))}
+			if p.Warning != "" {
+				shown[i].Warning = &p.Warning
+			}
 			for j, x := range p.Sources {
 				shown[i].Sources[j] = Source{Kind: SourceKind(x.Kind), PassageId: x.PassageID, Title: x.Title, Citations: x.Citations, Decided: x.Decided, Paragraph: x.Paragraph, Page: x.Page}
 			}

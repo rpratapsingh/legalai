@@ -75,7 +75,7 @@ func run(t *testing.T, l law, question string, confirmed bool, say func(*mpb.Gen
 	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
 	defer cancel()
 	e := Engine{Law: l, Models: model{say: say}}
-	r, err = e.Run(ctx, Question{Text: question, Confirmed: confirmed}, Out{Status: func(string) error { return nil }, Paragraph: func(text string, s []Source) error {
+	r, err = e.Run(ctx, Question{Text: question, Confirmed: confirmed}, Out{Status: func(string) error { return nil }, Paragraph: func(text string, s []Source, _ string) error {
 		shown = append(shown, text+" ["+s[0].ID+"]")
 		return nil
 	}})
@@ -122,7 +122,7 @@ func TestTheFirstParagraphIsShownWhileTheSecondIsWritten(t *testing.T) {
 	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
 	defer cancel()
 	var shown []string
-	_, err := e.Run(ctx, Question{Text: question}, Out{Status: func(string) error { return nil }, Paragraph: func(text string, _ []Source) error {
+	_, err := e.Run(ctx, Question{Text: question}, Out{Status: func(string) error { return nil }, Paragraph: func(text string, _ []Source, _ string) error {
 		if shown = append(shown, text); len(shown) == 1 {
 			close(firstShown) // the model cannot go on until this has happened
 		}
@@ -232,7 +232,7 @@ func TestCaseFilesAndLaw(t *testing.T) {
 	for look, want := range map[string]string{"both": "file law", "files": "file file", "law": "law law"} {
 		var kinds []string
 		e := Engine{Law: found, Files: caseFiles{}, Models: model{say: say}}
-		r, err := e.Run(context.Background(), Question{Text: question, LookIn: look, Project: "project-1"}, Out{Status: func(string) error { return nil }, Paragraph: func(_ string, s []Source) error {
+		r, err := e.Run(context.Background(), Question{Text: question, LookIn: look, Project: "project-1"}, Out{Status: func(string) error { return nil }, Paragraph: func(_ string, s []Source, _ string) error {
 			kinds = append(kinds, string(s[0].Kind))
 			return nil
 		}})

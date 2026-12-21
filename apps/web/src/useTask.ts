@@ -2,7 +2,7 @@ import type { ProposedDraft, ProposedReview, ProposedTable, Source, Task, TaskEn
 import { useEffect, useRef, useState } from "react";
 
 type Item = { number: number } & ({ kind: "step"; step: TaskStep } | { kind: "note" | "message" | "reply"; text: string } | { kind: "question"; id: string; text: string; choices: string[]; open: boolean });
-export type View = { items: Item[]; plan: { text: string; state: "todo" | "doing" | "done" }[]; paragraphs: { number: number; text: string; sources: Source[] }[]; steps: number; parts: TaskPart[]; tables: ProposedTable[]; drafts: ProposedDraft[]; reviews: ProposedReview[] };
+export type View = { items: Item[]; plan: { text: string; state: "todo" | "doing" | "done" }[]; paragraphs: { number: number; text: string; sources: Source[]; warning?: string }[]; steps: number; parts: TaskPart[]; tables: ProposedTable[]; drafts: ProposedDraft[]; reviews: ProposedReview[] };
 
 /** Puts events in the order they happened. A step comes twice, when it starts
  *  and when it ends, and stays where it started. */
@@ -22,7 +22,7 @@ export function view(events: TaskEvent[]): View {
     else if (e.kind === "contract" && e.contract) reviews.push(e.contract);
     else if (e.kind === "part" && e.part) parts.set(e.part.id, e.part);
     else if (e.kind === "question" && e.question) items.push({ number: e.number, kind: "question", ...e.question, open: true });
-    else if (e.kind === "paragraph" && e.text && e.sources) paragraphs.push({ number: e.number, text: e.text, sources: e.sources });
+    else if (e.kind === "paragraph" && e.text && e.sources) paragraphs.push({ number: e.number, text: e.text, sources: e.sources, warning: e.warning });
     else if ((e.kind === "note" || e.kind === "message" || e.kind === "reply") && e.text) {
       const asked = e.kind === "reply" ? items.findLast((x) => x.kind === "question" && x.open) : undefined;
       if (asked?.kind === "question") asked.open = false;

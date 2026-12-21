@@ -20,7 +20,7 @@ func (s *server) GetPart(ctx context.Context, r GetPartRequestObject) (GetPartRe
 		}
 		// A question that never reached Temporal must not look busy for ever.
 		rows, err := tx.Query(ctx, `SELECT v.id, v.kind, v.asked, CASE WHEN v.status='queued' AND v.kind<>'first' AND v.created_at < now()-interval '30 minutes' THEN 'failed' ELSE v.status END, v.removed, v.created_at,
-			coalesce((SELECT jsonb_agg(jsonb_build_object('text',x.body,'sources',x.sources) ORDER BY x.number) FROM agents.part_points x WHERE x.version_id=v.id),'[]')
+			coalesce((SELECT jsonb_agg(jsonb_build_object('text',x.body,'sources',x.sources,'warning',nullif(x.warning,'')) ORDER BY x.number) FROM agents.part_points x WHERE x.version_id=v.id),'[]')
 			FROM agents.part_versions v WHERE v.part_id=$1 ORDER BY v.created_at, v.id LIMIT 100`, r.PartId)
 		if err != nil {
 			return err

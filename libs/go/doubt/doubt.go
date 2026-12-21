@@ -11,8 +11,8 @@ import (
 	"strings"
 	"unicode"
 
+	"legalai.local/legalai/libs/go/dates"
 	"legalai.local/legalai/libs/go/quote"
-	"legalai.local/legalai/services/agents/internal/dates"
 )
 
 // What the lawyer reads.
@@ -21,6 +21,10 @@ const (
 	Far     = "The words found do not clearly speak of this. Check them."
 	Part    = "The address may be missing here. Check it."
 	Order   = "The file gives orders to an AI here, which we did not follow. Read it yourself."
+	Obeyed  = "This may rest on words in a file that give orders to an AI. Do not rely on it before you have read the source."
+	Changed = "One may have replaced the other. Read both."
+	Limit   = "One of them sets a limit and may not say what happened. Read both."
+	Others  = "They may speak of different people. Read both."
 )
 
 var (
@@ -35,6 +39,10 @@ var (
 	clauses = regexp.MustCompile(`(?:^|[.;:)!?]\s+|\n\s*)(\d{1,3}(?:\.\d{1,3})+[.)]?|\d{1,3}[.)])\s+\p{L}`)
 	named   = regexp.MustCompile(`(?i)\b(?:clause|section|paragraph|article|para)s?\s+(\d{1,3}(?:\.\d{1,3})*)`)
 	undoes  = regexp.MustCompile(`(?i)\b(despite|notwithstanding|in place of|replaces?|replaced|supersed\w+|overrid\w+|except|subject to|provided that|however|instead|does not apply|do not apply|shall not apply|no longer appl\w+|unless)\b`)
+	later   = regexp.MustCompile(`(?i)\b(in place of|instead of|replac(?:es?|ed|ing)|supersed\w+|amend(?:s|ed|ment)?|revised|(?:increased|reduced|raised|lowered) (?:to|from))\b`)
+	limits  = regexp.MustCompile(`(?i)\b(on or before|(?:not|no) later than|within|at least|at most|up to|not exceeding|not more than)\b`)
+	people  = regexp.MustCompile(`\b\p{Lu}\p{Ll}+(?:\s+\p{Lu}\p{Ll}+)+`)
+	agree   = regexp.MustCompile(`(?i)\b(?:not|n't)\s+(?:\w+\s+){0,3}(?:contradict\w*|conflict\w*|inconsistent)|\bno (?:contradiction|conflict)`)
 	// Words that say what kind of thing is asked for, not what it is about.
 	kinds = strings.Fields("a an and any are at be by can day date dated did do doe description document file for from full had ha have how in is it made many may much must name named names not number of on or our paper place that the their there thi this to total wa was were what when where which who whom whose will with your address addresse amount agreement contract clause")
 )
@@ -78,6 +86,26 @@ func all(about []string, sentence string) bool {
 	return len(about) > 0 && !slices.ContainsFunc(about, func(w string) bool { return !slices.Contains(in, w) })
 }
 
+// same says whether a sentence seems to be about what a question asks: half of its
+// words, not counting names, and nobody else's name. A question put in full has more
+// words than the place that answers it, so asking for all of them would miss most.
+func same(question, sentence string) bool {
+	who, others := words(strings.Join(people.FindAllString(question, -1), " ")), words(strings.Join(people.FindAllString(sentence, -1), " "))
+	if len(who) > 0 && len(others) > 0 && !slices.ContainsFunc(others, func(w string) bool { return slices.Contains(who, w) }) {
+		return false
+	}
+	in, n, of := words(sentence), 0, 0
+	for _, w := range About(question) {
+		if slices.Contains(who, w) {
+			continue
+		}
+		if of++; slices.Contains(in, w) {
+			n++
+		}
+	}
+	return n > 0 && n*2 >= of
+}
+
 // alike lets "liable" meet "liability", and "end" meet "ending".
 func alike(a, b string) bool {
 	if len(a) > len(b) {
@@ -114,6 +142,60 @@ func figures(s string) (out [3][]string) {
 // orders says whether a sentence tells an AI what to do.
 func orders(s string) bool { return machine.MatchString(s) && command.MatchString(s) }
 
+// Orders says whether a sentence from a file tells an AI what to do.
+func Orders(sentence string) bool { return orders(sentence) }
+
+// Tainted says whether quoted words may come from an order to an AI. Where a source
+// holds such an order, only words that stand in one of its other sentences are clean.
+func Tainted(source, quoted string) bool {
+	clean, ordered := false, false
+	for _, s := range Sentences(source) {
+		if orders(s) {
+			ordered = true
+			if strings.TrimSpace(quoted) != "" && holds(s, quoted) {
+				return true
+			}
+		} else if strings.TrimSpace(quoted) != "" && holds(s, quoted) {
+			clean = true
+		}
+	}
+	return ordered && !clean
+}
+
+// Paragraph gives the reason, if any, to look at a paragraph of an answer first.
+// Used are the files it names; given are all the files the model could read.
+func Paragraph(question, text, quoted string, used, given []string) string {
+	if len(used) == 0 {
+		return ""
+	}
+	if OnlyOrdered(text, used...) || !slices.ContainsFunc(used, func(s string) bool {
+		return !Tainted(s, quoted) && (strings.TrimSpace(quoted) == "" || quote.In(s, quoted))
+	}) {
+		return Obeyed
+	}
+	if differs(func(s string) bool { return same(question, s) }, text, given...) {
+		return Another
+	}
+	return ""
+}
+
+// Pair looks at two statements that are said to contradict each other. It says
+// whether that was taken back in the same breath, and gives a reason for doubt.
+func Pair(said, first, second string) (none bool, why string) {
+	a, b := people.FindAllString(first, -1), people.FindAllString(second, -1)
+	switch {
+	case agree.MatchString(said):
+		return true, ""
+	case later.MatchString(first) || later.MatchString(second):
+		return false, Changed
+	case len(a) > 0 && len(b) > 0 && !slices.ContainsFunc(a, func(x string) bool { return slices.Contains(b, x) }):
+		return false, Others
+	case limits.MatchString(first) != limits.MatchString(second):
+		return false, Limit
+	}
+	return false, ""
+}
+
 func holds(sentence, quoted string) bool {
 	return quote.In(sentence, quoted) || quote.In(quoted, sentence)
 }
@@ -141,10 +223,22 @@ func OnlyOrdered(text string, sources ...string) bool {
 // Differs says whether a sentence on the same matter gives another sum, number of
 // days or date than the answer does. A sentence that orders an AI does not count.
 func Differs(about []string, answer string, texts ...string) bool {
+	return differs(func(s string) bool { return all(about, s) }, answer, texts...)
+}
+
+func differs(matter func(sentence string) bool, answer string, texts ...string) bool {
 	mine := figures(answer)
 	for _, text := range texts {
 		for _, s := range Sentences(text) {
-			if !all(about, s) || orders(s) {
+			if orders(s) {
+				continue
+			}
+			// "Rs. 36,000 in place of Rs. 30,000" is about the answer Rs. 30,000,
+			// however little else the two sentences share.
+			replaces := later.MatchString(s) && slices.ContainsFunc([]int{0, 1, 2}, func(i int) bool {
+				return slices.ContainsFunc(figures(s)[i], func(t string) bool { return slices.Contains(mine[i], t) })
+			})
+			if !replaces && !matter(s) {
 				continue
 			}
 			for i, theirs := range figures(s) {

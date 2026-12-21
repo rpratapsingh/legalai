@@ -39,7 +39,7 @@ func (e *engine) Run(ctx context.Context, q answer.Question, out answer.Out) (an
 			if !more {
 				return answer.Result{Outcome: answer.Answered, Removed: 1}, nil
 			}
-			if err := out.Paragraph(text, []answer.Source{{Kind: answer.Law, ID: "p", Title: "A v. B", Citations: []string{"INSC:1989:1"}, Paragraph: 7, Page: 3}}); err != nil {
+			if err := out.Paragraph(text, []answer.Source{{Kind: answer.Law, ID: "p", Title: "A v. B", Citations: []string{"INSC:1989:1"}, Paragraph: 7, Page: 3}}, ""); err != nil {
 				e.gone <- err
 				return answer.Result{}, err
 			}

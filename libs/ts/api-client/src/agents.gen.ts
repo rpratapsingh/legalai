@@ -1166,6 +1166,8 @@ export interface components {
             step?: components["schemas"]["TaskStep"];
             /** @description For a note, message, reply or paragraph. */
             text?: string;
+            /** @description Why a lawyer should look at this paragraph first. */
+            warning?: string;
             plan?: components["schemas"]["PlanStep"][];
             question?: components["schemas"]["TaskQuestion"];
             sources?: components["schemas"]["TaskSource"][];
@@ -1197,6 +1199,8 @@ export interface components {
         };
         PartPoint: {
             text: string;
+            /** @description Why a lawyer should look at it first. Left out when there is no reason. */
+            warning?: string;
             sources: components["schemas"]["TaskSource"][];
         };
         PartVersion: {
@@ -1312,6 +1316,8 @@ export interface components {
             noYear: boolean;
             written: string;
             sentence: string;
+            /** @description Why a lawyer should look at it first. Left out when there is no reason. */
+            warning?: string;
             /** @enum {string} */
             kind: "unsorted" | "event" | "deadline" | "reference";
             review: components["schemas"]["Review"];
@@ -1337,6 +1343,8 @@ export interface components {
             id: string;
             written: string;
             sentence: string;
+            /** @description Why a lawyer should look at it first. Left out when there is no reason. */
+            warning?: string;
             /** @description YYYY-MM-DD */
             start?: string;
             /** @enum {string} */

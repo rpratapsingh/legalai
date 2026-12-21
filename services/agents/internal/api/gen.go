@@ -1408,7 +1408,10 @@ type FoundDate struct {
 	PassageId    openapi_types.UUID `json:"passageId"`
 	Review       Review             `json:"review"`
 	Sentence     string             `json:"sentence"`
-	Written      string             `json:"written"`
+
+	// Warning Why a lawyer should look at it first. Left out when there is no reason.
+	Warning *string `json:"warning,omitempty"`
+	Written string  `json:"written"`
 }
 
 // FoundDateKind defines model for FoundDate.Kind.
@@ -1646,6 +1649,9 @@ type PartDetail struct {
 type PartPoint struct {
 	Sources []TaskSource `json:"sources"`
 	Text    string       `json:"text"`
+
+	// Warning Why a lawyer should look at it first. Left out when there is no reason.
+	Warning *string `json:"warning,omitempty"`
 }
 
 // PartVersion defines model for PartVersion.
@@ -1923,6 +1929,9 @@ type TaskEvent struct {
 
 	// Text For a note, message, reply or paragraph.
 	Text *string `json:"text,omitempty"`
+
+	// Warning Why a lawyer should look at this paragraph first.
+	Warning *string `json:"warning,omitempty"`
 }
 
 // TaskEventKind defines model for TaskEvent.Kind.
@@ -2014,7 +2023,10 @@ type TimeLimit struct {
 
 	// StartWritten The starting date as the document writes it.
 	StartWritten string `json:"startWritten"`
-	Written      string `json:"written"`
+
+	// Warning Why a lawyer should look at it first. Left out when there is no reason.
+	Warning *string `json:"warning,omitempty"`
+	Written string  `json:"written"`
 }
 
 // TimeLimitStartFrom defines model for TimeLimit.StartFrom.

@@ -275,6 +275,8 @@ export interface components {
         Paragraph: {
             number: number;
             text: string;
+            /** @description Why a lawyer should look at it first. Left out when there is no reason. */
+            warning?: string;
             sources: components["schemas"]["Source"][];
         };
         Ending: {

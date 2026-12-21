@@ -42,7 +42,9 @@ type Verdict struct{ Supported, Relevant bool }
 type Support func(ctx context.Context, claim string, sources map[string]string) (Verdict, error)
 
 var (
-	quoted = regexp.MustCompile(`["“”]([^"“”]{12,})["“”]`)
+	// A small model at times writes "The source" and stops.
+	nothing = regexp.MustCompile(`(?i)^\W*(?:the |this |these )?(?:sources?|passages?|documents?|files?|judgments?|answer)(?: (?:says?|states?|shows?)(?: that)?)?\W*$`)
+	quoted  = regexp.MustCompile(`["“”]([^"“”]{12,})["“”]`)
 	// Finding nothing in a few passages does not show that a file is silent. A
 	// sentence about "the agreement" is about the document and stays.
 	silent   = regexp.MustCompile(`(?i)\b(?:sources?|passages?|(?:provided|given|available) (?:documents?|files?|texts?|information|judgments?))\b[^.;]{0,30}\b(?:(?:do|does|did)(?:n't| not)|(?:is|are) silent|(?:contains?|has|have|provides?|gives?) no)\b|\bno (?:information|mention)\b[^.;]{0,60}\b(?:sources?|passages?|provided)\b`)
@@ -52,7 +54,7 @@ var (
 // Check runs the exact checks first, because they are free and certain.
 // An error means the answer must stop, not that the paragraph failed.
 func Check(ctx context.Context, p Paragraph, given map[string]string, support Support) (Reason, error) {
-	if strings.TrimSpace(p.Text) == "" {
+	if strings.TrimSpace(p.Text) == "" || nothing.MatchString(p.Text) {
 		return Empty, nil
 	}
 	if len(p.Sources) == 0 {

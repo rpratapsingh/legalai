@@ -7,7 +7,7 @@ import (
 	"strings"
 	"time"
 
-	"legalai.local/legalai/services/agents/internal/dates"
+	"legalai.local/legalai/libs/go/dates"
 )
 
 // The kinds of answer a column can ask for.

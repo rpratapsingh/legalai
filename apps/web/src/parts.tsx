@@ -33,7 +33,7 @@ export function PartPanel(p: Props) {
   return <Panel label="Parts" onClose={p.onClose} title={<h2 className="m-0 text-[15px] font-semibold">Parts of this work</h2>} top={<p className="my-1 text-[13px] text-soft">{partsDone(p.parts)}</p>}><PartList parts={p.parts} onOpen={p.onOpen} /></Panel>;
 }
 
-const points = (v: PartVersion) => v.points.map((x, i) => ({ number: i, text: x.text, sources: x.sources }));
+const points = (v: PartVersion) => v.points.map((x, i) => ({ number: i, text: x.text, sources: x.sources, warning: x.warning }));
 const none: Partial<Record<TaskPart["status"], string>> = {
   nothing: "Nothing in this file answers that, or no point could be supported with a source.", failed: "The file could not be read. Nothing is known about it yet.", refused: "That isn't something legalAI does.", stopped: "Stopped before it was finished.",
 };

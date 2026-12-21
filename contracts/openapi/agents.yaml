@@ -348,13 +348,14 @@ components:
         part: { $ref: "#/components/schemas/TaskPart" }
         step: { $ref: "#/components/schemas/TaskStep" }
         text: { type: string, description: "For a note, message, reply or paragraph." }
+        warning: { type: string, description: Why a lawyer should look at this paragraph first. }
         plan: { type: array, items: { $ref: "#/components/schemas/PlanStep" } }
         question: { $ref: "#/components/schemas/TaskQuestion" }
         sources: { type: array, items: { $ref: "#/components/schemas/TaskSource" } }
     TaskStep: { type: object, required: [id, tool, now, done, status], properties: { id: { type: string }, tool: { type: string }, now: { type: string, description: The title while it runs. }, done: { type: string, description: The title afterwards. }, status: { type: string, enum: [running, done, failed] }, summary: { type: string }, about: { type: string, description: The judgment it read. }, found: { type: integer, description: Passages that can be opened. } } }
     ReadingStatus: { type: string, enum: [queued, working, reported, nothing, refused, failed, stopped] }
     TaskPart: { type: object, required: [id, title, status, found, version], properties: { id: { type: string }, title: { type: string }, status: { $ref: "#/components/schemas/ReadingStatus" }, found: { type: integer, description: Checked points. }, version: { type: integer } } }
-    PartPoint: { type: object, required: [text, sources], properties: { text: { type: string }, sources: { type: array, items: { $ref: "#/components/schemas/TaskSource" } } } }
+    PartPoint: { type: object, required: [text, sources], properties: { text: { type: string }, warning: { type: string, description: Why a lawyer should look at it first. Left out when there is no reason. }, sources: { type: array, items: { $ref: "#/components/schemas/TaskSource" } } } }
     PartVersion: { type: object, required: [id, kind, asked, status, removed, createdAt, points], properties: { id: { type: string, format: uuid }, kind: { type: string, enum: [first, question, improve] }, asked: { type: string }, status: { $ref: "#/components/schemas/ReadingStatus" }, removed: { type: integer }, createdAt: { type: string, format: date-time }, points: { type: array, items: { $ref: "#/components/schemas/PartPoint" } } } }
     PartDetail: { type: object, required: [id, taskId, threadId, projectId, title, covers, versions], properties: { id: { type: string, format: uuid }, taskId: { type: string, format: uuid }, threadId: { type: string, format: uuid }, projectId: { type: string, format: uuid }, title: { type: string }, covers: { type: string }, current: { type: string, format: uuid, description: The version in use. }, versions: { type: array, items: { $ref: "#/components/schemas/PartVersion" } } } }
     NewPartVersion: { type: object, required: [id, kind, text], properties: { id: { type: string, format: uuid }, kind: { type: string, enum: [question, improve] }, text: { type: string, minLength: 1, maxLength: 1000 } } }
@@ -379,7 +380,7 @@ components:
       type: object
       description: The date and the sentence are exactly as the document has them.
       required: [id, day, noYear, written, sentence, kind, review, documentName, passageId, page]
-      properties: { id: { type: string, format: uuid }, day: { type: string, description: "YYYY-MM-DD. When noYear is true the year here means nothing." }, noYear: { type: boolean }, written: { type: string }, sentence: { type: string }, kind: { type: string, enum: [unsorted, event, deadline, reference] }, review: { $ref: "#/components/schemas/Review" }, documentName: { type: string }, passageId: { type: string, format: uuid }, page: { type: integer } }
+      properties: { id: { type: string, format: uuid }, day: { type: string, description: "YYYY-MM-DD. When noYear is true the year here means nothing." }, noYear: { type: boolean }, written: { type: string }, sentence: { type: string }, warning: { type: string, description: Why a lawyer should look at it first. Left out when there is no reason. }, kind: { type: string, enum: [unsorted, event, deadline, reference] }, review: { $ref: "#/components/schemas/Review" }, documentName: { type: string }, passageId: { type: string, format: uuid }, page: { type: integer } }
     DateList: { type: object, required: [dates, limits], properties: { dates: { type: array, items: { $ref: "#/components/schemas/FoundDate" } }, limits: { type: array, items: { $ref: "#/components/schemas/TimeLimit" } } } }
     LimitStart: { type: object, required: [day], properties: { day: { type: string, description: YYYY-MM-DD } } }
     TimeLimit:
@@ -388,7 +389,7 @@ components:
         A time limit such as "within fifteen days of receipt". The words and the sentence are exactly as the document
         has them. The end date is not in the document: our code worked it out, and a lawyer must confirm it.
       required: [id, written, sentence, startFrom, startWritten, canCount, note, review, documentName, passageId, page]
-      properties: { id: { type: string, format: uuid }, written: { type: string }, sentence: { type: string }, start: { type: string, description: YYYY-MM-DD }, startFrom: { type: string, enum: [unknown, file, lawyer] }, startWritten: { type: string, description: The starting date as the document writes it. }, ends: { type: string, description: YYYY-MM-DD }, canCount: { type: boolean, description: Whether an end date can be worked out once the starting date is known. }, note: { type: string, description: How the end date was counted or why it cannot be. }, review: { $ref: "#/components/schemas/Review" }, documentName: { type: string }, passageId: { type: string, format: uuid }, page: { type: integer } }
+      properties: { id: { type: string, format: uuid }, written: { type: string }, sentence: { type: string }, warning: { type: string, description: Why a lawyer should look at it first. Left out when there is no reason. }, start: { type: string, description: YYYY-MM-DD }, startFrom: { type: string, enum: [unknown, file, lawyer] }, startWritten: { type: string, description: The starting date as the document writes it. }, ends: { type: string, description: YYYY-MM-DD }, canCount: { type: boolean, description: Whether an end date can be worked out once the starting date is known. }, note: { type: string, description: How the end date was counted or why it cannot be. }, review: { $ref: "#/components/schemas/Review" }, documentName: { type: string }, passageId: { type: string, format: uuid }, page: { type: integer } }
     Finding:
       type: object
       description: About a date, or about a time limit when the kind is time_limit.
