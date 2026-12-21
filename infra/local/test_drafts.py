@@ -7,7 +7,7 @@ import sys
 import uuid
 import zipfile
 
-from checks import check, crash, failures, wait
+from checks import back, check, crash, failures, wait
 from person import BASE, Person
 from samples import LETTER, TYPED, add, typed_pdf, word
 
@@ -50,6 +50,7 @@ def quiet():
 wait("the first section", lambda: (d := look()) and any(s["status"] != "queued" for s in d["sections"]) or None)
 crash("agents")
 d = quiet()
+back(asha, "/api/agents/v1/waiting")  # one killed copy may still be starting
 check("it is written whole after a crash in the middle", [s["status"] for s in d["sections"]] == ["written"] * 5, [(s["status"], s["note"]) for s in d["sections"]])
 blocks = [b for s in d["sections"] for b in s["blocks"]]
 for b in blocks:

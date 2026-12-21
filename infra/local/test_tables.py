@@ -11,7 +11,7 @@ import zipfile
 
 from docx import Document
 
-from checks import check, crash, failures, wait
+from checks import back, check, crash, failures, wait
 from person import BASE, Person
 from samples import LETTER, SCAN, TYPED, add, scanned_pdf, typed_pdf, word
 
@@ -50,6 +50,7 @@ def filled():
 wait("the first reading", lambda: (t := look()) and any(c["status"] != "queued" for c in t["cells"]) or None)
 crash("agents")
 t = filled()
+back(asha, "/api/agents/v1/waiting")  # one killed copy may still be starting
 check("it fills up after a crash in the middle", len(t["cells"]) == 6 and all(c["status"] in OVER[:3] for c in t["cells"]), t["cells"])
 names = {r["documentId"]: r["name"] for r in t["rows"]}
 for c in t["cells"]:
