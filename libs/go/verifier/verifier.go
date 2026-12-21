@@ -98,6 +98,12 @@ func Check(ctx context.Context, p Paragraph, given map[string]string, support Su
 	return OK, nil
 }
 
+// MayStand says whether a text without a source may stay in a draft, marked for a
+// lawyer to check. It may not name a case or a citation, or claim to quote.
+func MayStand(text string) bool {
+	return strings.TrimSpace(text) != "" && !silent.MatchString(text) && len(citation.Find(text)) == 0 && !caseName.MatchString(text) && !quoted.MatchString(text)
+}
+
 // Contains reports whether one source holds the quote, ignoring spacing,
 // punctuation and capitals, which scans often change. Every word must match.
 func Contains(sources map[string]string, words string) bool {

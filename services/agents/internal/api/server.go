@@ -38,6 +38,8 @@ type Starter interface {
 	StopTable(ctx context.Context, fill uuid.UUID) error
 	FindIssues(ctx context.Context, run uuid.UUID, parallel int) error
 	StopIssues(ctx context.Context, run uuid.UUID) error
+	WriteDraft(ctx context.Context, run uuid.UUID, parallel int) error
+	StopDraft(ctx context.Context, run uuid.UUID) error
 }
 
 var (
@@ -57,6 +59,8 @@ type Needs struct {
 	Recipes map[string]recipes.Recipe
 	Agents  map[string]recipes.Agent
 	Table   recipes.Table
+	Draft   recipes.Draft
+	Library corepb.LibraryServiceClient
 	Issues  recipes.Issues
 	Key     ed25519.PublicKey
 }
@@ -86,7 +90,7 @@ func fail(w http.ResponseWriter, r *http.Request, err error) {
 		problem(w, http.StatusNotFound, "not found")
 	case status.Code(err) == codes.ResourceExhausted:
 		problem(w, http.StatusPaymentRequired, "your firm has used its limit for this month")
-	case errors.Is(err, errInvalid), pg != nil && pg.Code == "23505":
+	case errors.Is(err, errInvalid), pg != nil && (pg.Code == "23505" || pg.Code == "23514"):
 		problem(w, http.StatusBadRequest, "the request is not valid")
 	default:
 		slog.ErrorContext(r.Context(), "request failed", "route", chi.RouteContext(r.Context()).RoutePattern())

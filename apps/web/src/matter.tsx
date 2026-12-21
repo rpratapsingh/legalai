@@ -5,6 +5,7 @@ import { Link, Outlet, useNavigate, useParams } from "@tanstack/react-router";
 import { Dates, Findings } from "./chronology";
 import { canEdit, useThreads, useWaiting, useWork, waitsIn } from "./data";
 import { Documents } from "./documents";
+import { Drafts, DraftView } from "./drafts";
 import { day, kinds } from "./format";
 import { MatterPeople } from "./access";
 import { ActivityLog } from "./log";
@@ -30,7 +31,7 @@ export function MatterLayout() {
   if (threadId) return <Outlet />;
   const p = project.data;
   const waits = waitsIn(waiting.data, projectId);
-  const tabs = [["/projects/$projectId", "Threads"], ["/projects/$projectId/work", "Work"], ["/projects/$projectId/tables", "Tables"], ["/projects/$projectId/findings", "Findings"], ["/projects/$projectId/documents", "Documents"], ["/projects/$projectId/dates", "Dates"], ["/projects/$projectId/memory", "Memory"], ["/projects/$projectId/people", "People"], ...(p.role === "owner" ? [["/projects/$projectId/activity", "Activity"]] as const : [])] as const;
+  const tabs = [["/projects/$projectId", "Threads"], ["/projects/$projectId/work", "Work"], ["/projects/$projectId/tables", "Tables"], ["/projects/$projectId/drafts", "Drafts"], ["/projects/$projectId/findings", "Findings"], ["/projects/$projectId/documents", "Documents"], ["/projects/$projectId/dates", "Dates"], ["/projects/$projectId/memory", "Memory"], ["/projects/$projectId/people", "People"], ...(p.role === "owner" ? [["/projects/$projectId/activity", "Activity"]] as const : [])] as const;
   return <>
     <header className="px-5 pt-6 md:px-9"><div className="mx-auto max-w-[960px]">
       <p className="m-0 text-[13px]"><Link to="/clients/$clientId" params={{ clientId: p.clientId }} className="text-soft no-underline hover:underline">{p.clientName}</Link></p>
@@ -72,6 +73,15 @@ export function TablePage() {
   const { tableId } = useParams({ strict: false });
   const project = useQuery(projectQuery(useProjectId()));
   return project.data && tableId ? <TableView key={tableId} project={project.data} tableId={tableId} /> : null;
+}
+export function DraftsTab() {
+  const project = useQuery(projectQuery(useProjectId()));
+  return <Page>{project.data && <Drafts key={project.data.id} project={project.data} />}</Page>;
+}
+export function DraftPage() {
+  const { draftId } = useParams({ strict: false });
+  const project = useQuery(projectQuery(useProjectId()));
+  return project.data && draftId ? <DraftView key={draftId} project={project.data} draftId={draftId} /> : null;
 }
 export function FindingsTab() {
   const project = useQuery(projectQuery(useProjectId()));

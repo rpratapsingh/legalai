@@ -119,6 +119,132 @@ func (e ColumnKind) Valid() bool {
 	}
 }
 
+// Defines values for DraftBlockChangeAction.
+const (
+	DraftBlockChangeActionConfirmed DraftBlockChangeAction = "confirmed"
+	DraftBlockChangeActionEdited    DraftBlockChangeAction = "edited"
+	DraftBlockChangeActionRemoved   DraftBlockChangeAction = "removed"
+	DraftBlockChangeActionReopened  DraftBlockChangeAction = "reopened"
+)
+
+// Valid indicates whether the value is a known member of the DraftBlockChangeAction enum.
+func (e DraftBlockChangeAction) Valid() bool {
+	switch e {
+	case DraftBlockChangeActionConfirmed:
+		return true
+	case DraftBlockChangeActionEdited:
+		return true
+	case DraftBlockChangeActionRemoved:
+		return true
+	case DraftBlockChangeActionReopened:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for DraftBlockKind.
+const (
+	DraftBlockKindCheck    DraftBlockKind = "check"
+	DraftBlockKindLawyer   DraftBlockKind = "lawyer"
+	DraftBlockKindSourced  DraftBlockKind = "sourced"
+	DraftBlockKindTemplate DraftBlockKind = "template"
+)
+
+// Valid indicates whether the value is a known member of the DraftBlockKind enum.
+func (e DraftBlockKind) Valid() bool {
+	switch e {
+	case DraftBlockKindCheck:
+		return true
+	case DraftBlockKindLawyer:
+		return true
+	case DraftBlockKindSourced:
+		return true
+	case DraftBlockKindTemplate:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for DraftEditAction.
+const (
+	DraftEditActionAdded     DraftEditAction = "added"
+	DraftEditActionConfirmed DraftEditAction = "confirmed"
+	DraftEditActionEdited    DraftEditAction = "edited"
+	DraftEditActionRemoved   DraftEditAction = "removed"
+	DraftEditActionReopened  DraftEditAction = "reopened"
+)
+
+// Valid indicates whether the value is a known member of the DraftEditAction enum.
+func (e DraftEditAction) Valid() bool {
+	switch e {
+	case DraftEditActionAdded:
+		return true
+	case DraftEditActionConfirmed:
+		return true
+	case DraftEditActionEdited:
+		return true
+	case DraftEditActionRemoved:
+		return true
+	case DraftEditActionReopened:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for DraftSectionStatus.
+const (
+	DraftSectionStatusFailed  DraftSectionStatus = "failed"
+	DraftSectionStatusPlanned DraftSectionStatus = "planned"
+	DraftSectionStatusQueued  DraftSectionStatus = "queued"
+	DraftSectionStatusStopped DraftSectionStatus = "stopped"
+	DraftSectionStatusWriting DraftSectionStatus = "writing"
+	DraftSectionStatusWritten DraftSectionStatus = "written"
+)
+
+// Valid indicates whether the value is a known member of the DraftSectionStatus enum.
+func (e DraftSectionStatus) Valid() bool {
+	switch e {
+	case DraftSectionStatusFailed:
+		return true
+	case DraftSectionStatusPlanned:
+		return true
+	case DraftSectionStatusQueued:
+		return true
+	case DraftSectionStatusStopped:
+		return true
+	case DraftSectionStatusWriting:
+		return true
+	case DraftSectionStatusWritten:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for DraftSourceKind.
+const (
+	DraftSourceKindAct  DraftSourceKind = "act"
+	DraftSourceKindFile DraftSourceKind = "file"
+	DraftSourceKindLaw  DraftSourceKind = "law"
+)
+
+// Valid indicates whether the value is a known member of the DraftSourceKind enum.
+func (e DraftSourceKind) Valid() bool {
+	switch e {
+	case DraftSourceKindAct:
+		return true
+	case DraftSourceKindFile:
+		return true
+	case DraftSourceKindLaw:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for FindingKind.
 const (
 	FindingKindPossibleDeadline FindingKind = "possible_deadline"
@@ -753,6 +879,137 @@ type Decision struct {
 	Review Review  `json:"review"`
 }
 
+// Draft defines model for Draft.
+type Draft struct {
+	CreatedAt time.Time          `json:"createdAt"`
+	Files     []DraftFile        `json:"files"`
+	Id        openapi_types.UUID `json:"id"`
+	Open      int                `json:"open"`
+	ProjectId openapi_types.UUID `json:"projectId"`
+	Ready     bool               `json:"ready"`
+
+	// Searching The block a source is being looked for.
+	Searching *openapi_types.UUID `json:"searching,omitempty"`
+	Sections  []DraftSection      `json:"sections"`
+	Template  string              `json:"template"`
+	Title     string              `json:"title"`
+	Working   bool                `json:"working"`
+}
+
+// DraftBlock template is the firm's wording, sourced passed the checks, check is open until a lawyer settles it, lawyer was written by a person
+type DraftBlock struct {
+	Confirmed bool               `json:"confirmed"`
+	Id        openapi_types.UUID `json:"id"`
+	Kind      DraftBlockKind     `json:"kind"`
+	Note      string             `json:"note"`
+	Sources   []DraftSource      `json:"sources"`
+	Text      string             `json:"text"`
+}
+
+// DraftBlockChange defines model for DraftBlockChange.
+type DraftBlockChange struct {
+	Action DraftBlockChangeAction `json:"action"`
+
+	// Text Needed for edited.
+	Text *string `json:"text,omitempty"`
+}
+
+// DraftBlockChangeAction defines model for DraftBlockChange.Action.
+type DraftBlockChangeAction string
+
+// DraftBlockHistory defines model for DraftBlockHistory.
+type DraftBlockHistory struct {
+	Edits []DraftEdit `json:"edits"`
+}
+
+// DraftBlockKind defines model for DraftBlockKind.
+type DraftBlockKind string
+
+// DraftEdit defines model for DraftEdit.
+type DraftEdit struct {
+	Action DraftEditAction `json:"action"`
+	At     time.Time       `json:"at"`
+	Before string          `json:"before"`
+	Mine   bool            `json:"mine"`
+}
+
+// DraftEditAction defines model for DraftEdit.Action.
+type DraftEditAction string
+
+// DraftFile defines model for DraftFile.
+type DraftFile struct {
+	DocumentId openapi_types.UUID `json:"documentId"`
+	Name       string             `json:"name"`
+}
+
+// DraftList defines model for DraftList.
+type DraftList struct {
+	Drafts []DraftSummary `json:"drafts"`
+}
+
+// DraftOutline defines model for DraftOutline.
+type DraftOutline struct {
+	Sections []OutlineSection `json:"sections"`
+}
+
+// DraftReady defines model for DraftReady.
+type DraftReady struct {
+	Ready bool `json:"ready"`
+}
+
+// DraftSection defines model for DraftSection.
+type DraftSection struct {
+	Ask     string             `json:"ask"`
+	Blocks  []DraftBlock       `json:"blocks"`
+	Heading string             `json:"heading"`
+	Id      openapi_types.UUID `json:"id"`
+
+	// LeftOut What was removed because it did not hold up.
+	LeftOut  int                `json:"leftOut"`
+	Note     string             `json:"note"`
+	Status   DraftSectionStatus `json:"status"`
+	Template string             `json:"template"`
+	Version  int                `json:"version"`
+}
+
+// DraftSectionStatus defines model for DraftSection.Status.
+type DraftSectionStatus string
+
+// DraftSource defines model for DraftSource.
+type DraftSource struct {
+	Citations []string        `json:"citations"`
+	Decided   string          `json:"decided"`
+	Kind      DraftSourceKind `json:"kind"`
+	Page      int             `json:"page"`
+	Paragraph int             `json:"paragraph"`
+	PassageId string          `json:"passageId"`
+	Quote     string          `json:"quote"`
+	Title     string          `json:"title"`
+}
+
+// DraftSourceKind defines model for DraftSource.Kind.
+type DraftSourceKind string
+
+// DraftSummary defines model for DraftSummary.
+type DraftSummary struct {
+	CreatedAt time.Time          `json:"createdAt"`
+	Id        openapi_types.UUID `json:"id"`
+
+	// Open How much must be settled before it is ready.
+	Open     int    `json:"open"`
+	Ready    bool   `json:"ready"`
+	Template string `json:"template"`
+	Title    string `json:"title"`
+	Working  bool   `json:"working"`
+	Written  bool   `json:"written"`
+}
+
+// DraftWriting defines model for DraftWriting.
+type DraftWriting struct {
+	Id       openapi_types.UUID    `json:"id"`
+	Sections *[]openapi_types.UUID `json:"sections,omitempty"`
+}
+
 // Finding About a date, or about a time limit when the kind is time_limit.
 type Finding struct {
 	// Date The date and the sentence are exactly as the document has them.
@@ -866,6 +1123,28 @@ type LimitStart struct {
 	Day string `json:"day"`
 }
 
+// NewDraft defines model for NewDraft.
+type NewDraft struct {
+	// Documents The files it may draw on. All when left out.
+	Documents  *[]openapi_types.UUID `json:"documents,omitempty"`
+	Id         openapi_types.UUID    `json:"id"`
+	TemplateId openapi_types.UUID    `json:"templateId"`
+	Title      string                `json:"title"`
+}
+
+// NewDraftBlock defines model for NewDraftBlock.
+type NewDraftBlock struct {
+	// After At the start when left out.
+	After *openapi_types.UUID `json:"after,omitempty"`
+	Id    openapi_types.UUID  `json:"id"`
+	Text  string              `json:"text"`
+}
+
+// NewDraftSearch defines model for NewDraftSearch.
+type NewDraftSearch struct {
+	Id openapi_types.UUID `json:"id"`
+}
+
 // NewMessage defines model for NewMessage.
 type NewMessage struct {
 	Id   openapi_types.UUID `json:"id"`
@@ -941,6 +1220,14 @@ type NoteList struct {
 	// Most How many a matter can keep.
 	Most  int    `json:"most"`
 	Notes []Note `json:"notes"`
+}
+
+// OutlineSection defines model for OutlineSection.
+type OutlineSection struct {
+	// Ask What it should hold beyond the template's words.
+	Ask     string             `json:"ask"`
+	Heading string             `json:"heading"`
+	Id      openapi_types.UUID `json:"id"`
 }
 
 // Part defines model for Part.
@@ -1044,6 +1331,24 @@ type RunList struct {
 
 // RunStatus defines model for RunStatus.
 type RunStatus string
+
+// SectionVersion defines model for SectionVersion.
+type SectionVersion struct {
+	Blocks  []DraftBlock `json:"blocks"`
+	InUse   bool         `json:"inUse"`
+	MadeAt  time.Time    `json:"madeAt"`
+	Version int          `json:"version"`
+}
+
+// SectionVersionChoice defines model for SectionVersionChoice.
+type SectionVersionChoice struct {
+	Version int `json:"version"`
+}
+
+// SectionVersions defines model for SectionVersions.
+type SectionVersions struct {
+	Versions []SectionVersion `json:"versions"`
+}
 
 // StartedTask defines model for StartedTask.
 type StartedTask struct {
@@ -1289,6 +1594,12 @@ type WorkList struct {
 // As defines model for As.
 type As string
 
+// BlockId defines model for BlockId.
+type BlockId = openapi_types.UUID
+
+// DraftId defines model for DraftId.
+type DraftId = openapi_types.UUID
+
 // ItemId defines model for ItemId.
 type ItemId = openapi_types.UUID
 
@@ -1300,6 +1611,9 @@ type ProjectId = openapi_types.UUID
 
 // RunId defines model for RunId.
 type RunId = openapi_types.UUID
+
+// SectionId defines model for SectionId.
+type SectionId = openapi_types.UUID
 
 // TableId defines model for TableId.
 type TableId = openapi_types.UUID
@@ -1349,6 +1663,27 @@ type ReviewCellJSONRequestBody = CellReview
 // ReviewDateJSONRequestBody defines body for ReviewDate for application/json ContentType.
 type ReviewDateJSONRequestBody = Decision
 
+// ChangeDraftBlockJSONRequestBody defines body for ChangeDraftBlock for application/json ContentType.
+type ChangeDraftBlockJSONRequestBody = DraftBlockChange
+
+// FindDraftSourceJSONRequestBody defines body for FindDraftSource for application/json ContentType.
+type FindDraftSourceJSONRequestBody = NewDraftSearch
+
+// AddDraftBlockJSONRequestBody defines body for AddDraftBlock for application/json ContentType.
+type AddDraftBlockJSONRequestBody = NewDraftBlock
+
+// UseSectionVersionJSONRequestBody defines body for UseSectionVersion for application/json ContentType.
+type UseSectionVersionJSONRequestBody = SectionVersionChoice
+
+// SetDraftOutlineJSONRequestBody defines body for SetDraftOutline for application/json ContentType.
+type SetDraftOutlineJSONRequestBody = DraftOutline
+
+// SetDraftReadyJSONRequestBody defines body for SetDraftReady for application/json ContentType.
+type SetDraftReadyJSONRequestBody = DraftReady
+
+// WriteDraftJSONRequestBody defines body for WriteDraft for application/json ContentType.
+type WriteDraftJSONRequestBody = DraftWriting
+
 // ReviewFindingJSONRequestBody defines body for ReviewFinding for application/json ContentType.
 type ReviewFindingJSONRequestBody = Decision
 
@@ -1366,6 +1701,9 @@ type SaveNoteJSONRequestBody SaveNoteJSONBody
 
 // AskPartJSONRequestBody defines body for AskPart for application/json ContentType.
 type AskPartJSONRequestBody = NewPartVersion
+
+// CreateDraftJSONRequestBody defines body for CreateDraft for application/json ContentType.
+type CreateDraftJSONRequestBody = NewDraft
 
 // FindIssuesJSONRequestBody defines body for FindIssues for application/json ContentType.
 type FindIssuesJSONRequestBody FindIssuesJSONBody
@@ -1403,6 +1741,39 @@ type ServerInterface interface {
 	// (PUT /v1/dates/{itemId}/review)
 	ReviewDate(w http.ResponseWriter, r *http.Request, itemId ItemId)
 
+	// (GET /v1/draft-blocks/{blockId})
+	GetDraftBlock(w http.ResponseWriter, r *http.Request, blockId BlockId)
+
+	// (PUT /v1/draft-blocks/{blockId})
+	ChangeDraftBlock(w http.ResponseWriter, r *http.Request, blockId BlockId)
+
+	// (POST /v1/draft-blocks/{blockId}/source)
+	FindDraftSource(w http.ResponseWriter, r *http.Request, blockId BlockId)
+
+	// (POST /v1/draft-sections/{sectionId}/blocks)
+	AddDraftBlock(w http.ResponseWriter, r *http.Request, sectionId SectionId)
+
+	// (GET /v1/draft-sections/{sectionId}/versions)
+	ListSectionVersions(w http.ResponseWriter, r *http.Request, sectionId SectionId)
+
+	// (PUT /v1/draft-sections/{sectionId}/versions)
+	UseSectionVersion(w http.ResponseWriter, r *http.Request, sectionId SectionId)
+
+	// (GET /v1/drafts/{draftId})
+	GetDraft(w http.ResponseWriter, r *http.Request, draftId DraftId)
+
+	// (PUT /v1/drafts/{draftId}/outline)
+	SetDraftOutline(w http.ResponseWriter, r *http.Request, draftId DraftId)
+
+	// (PUT /v1/drafts/{draftId}/ready)
+	SetDraftReady(w http.ResponseWriter, r *http.Request, draftId DraftId)
+
+	// (POST /v1/drafts/{draftId}/stop)
+	StopDraft(w http.ResponseWriter, r *http.Request, draftId DraftId)
+
+	// (POST /v1/drafts/{draftId}/write)
+	WriteDraft(w http.ResponseWriter, r *http.Request, draftId DraftId)
+
 	// (PUT /v1/findings/{itemId}/review)
 	ReviewFinding(w http.ResponseWriter, r *http.Request, itemId ItemId)
 
@@ -1435,6 +1806,12 @@ type ServerInterface interface {
 
 	// (GET /v1/projects/{projectId}/dates/export)
 	ExportDates(w http.ResponseWriter, r *http.Request, projectId ProjectId, params ExportDatesParams)
+
+	// (GET /v1/projects/{projectId}/drafts)
+	ListDrafts(w http.ResponseWriter, r *http.Request, projectId ProjectId)
+
+	// (POST /v1/projects/{projectId}/drafts)
+	CreateDraft(w http.ResponseWriter, r *http.Request, projectId ProjectId)
 
 	// (GET /v1/projects/{projectId}/findings)
 	ListFindings(w http.ResponseWriter, r *http.Request, projectId ProjectId)
@@ -1533,6 +1910,61 @@ func (_ Unimplemented) ReviewDate(w http.ResponseWriter, r *http.Request, itemId
 	w.WriteHeader(http.StatusNotImplemented)
 }
 
+// (GET /v1/draft-blocks/{blockId})
+func (_ Unimplemented) GetDraftBlock(w http.ResponseWriter, r *http.Request, blockId BlockId) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// (PUT /v1/draft-blocks/{blockId})
+func (_ Unimplemented) ChangeDraftBlock(w http.ResponseWriter, r *http.Request, blockId BlockId) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// (POST /v1/draft-blocks/{blockId}/source)
+func (_ Unimplemented) FindDraftSource(w http.ResponseWriter, r *http.Request, blockId BlockId) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// (POST /v1/draft-sections/{sectionId}/blocks)
+func (_ Unimplemented) AddDraftBlock(w http.ResponseWriter, r *http.Request, sectionId SectionId) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// (GET /v1/draft-sections/{sectionId}/versions)
+func (_ Unimplemented) ListSectionVersions(w http.ResponseWriter, r *http.Request, sectionId SectionId) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// (PUT /v1/draft-sections/{sectionId}/versions)
+func (_ Unimplemented) UseSectionVersion(w http.ResponseWriter, r *http.Request, sectionId SectionId) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// (GET /v1/drafts/{draftId})
+func (_ Unimplemented) GetDraft(w http.ResponseWriter, r *http.Request, draftId DraftId) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// (PUT /v1/drafts/{draftId}/outline)
+func (_ Unimplemented) SetDraftOutline(w http.ResponseWriter, r *http.Request, draftId DraftId) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// (PUT /v1/drafts/{draftId}/ready)
+func (_ Unimplemented) SetDraftReady(w http.ResponseWriter, r *http.Request, draftId DraftId) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// (POST /v1/drafts/{draftId}/stop)
+func (_ Unimplemented) StopDraft(w http.ResponseWriter, r *http.Request, draftId DraftId) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// (POST /v1/drafts/{draftId}/write)
+func (_ Unimplemented) WriteDraft(w http.ResponseWriter, r *http.Request, draftId DraftId) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
 // (PUT /v1/findings/{itemId}/review)
 func (_ Unimplemented) ReviewFinding(w http.ResponseWriter, r *http.Request, itemId ItemId) {
 	w.WriteHeader(http.StatusNotImplemented)
@@ -1585,6 +2017,16 @@ func (_ Unimplemented) ListDates(w http.ResponseWriter, r *http.Request, project
 
 // (GET /v1/projects/{projectId}/dates/export)
 func (_ Unimplemented) ExportDates(w http.ResponseWriter, r *http.Request, projectId ProjectId, params ExportDatesParams) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// (GET /v1/projects/{projectId}/drafts)
+func (_ Unimplemented) ListDrafts(w http.ResponseWriter, r *http.Request, projectId ProjectId) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// (POST /v1/projects/{projectId}/drafts)
+func (_ Unimplemented) CreateDraft(w http.ResponseWriter, r *http.Request, projectId ProjectId) {
 	w.WriteHeader(http.StatusNotImplemented)
 }
 
@@ -1796,6 +2238,292 @@ func (siw *ServerInterfaceWrapper) ReviewDate(w http.ResponseWriter, r *http.Req
 
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		siw.Handler.ReviewDate(w, r, itemId)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// GetDraftBlock operation middleware
+func (siw *ServerInterfaceWrapper) GetDraftBlock(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "blockId" -------------
+	var blockId BlockId
+
+	err = runtime.BindStyledParameterWithOptions("simple", "blockId", chi.URLParam(r, "blockId"), &blockId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "blockId", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.GetDraftBlock(w, r, blockId)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// ChangeDraftBlock operation middleware
+func (siw *ServerInterfaceWrapper) ChangeDraftBlock(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "blockId" -------------
+	var blockId BlockId
+
+	err = runtime.BindStyledParameterWithOptions("simple", "blockId", chi.URLParam(r, "blockId"), &blockId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "blockId", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ChangeDraftBlock(w, r, blockId)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// FindDraftSource operation middleware
+func (siw *ServerInterfaceWrapper) FindDraftSource(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "blockId" -------------
+	var blockId BlockId
+
+	err = runtime.BindStyledParameterWithOptions("simple", "blockId", chi.URLParam(r, "blockId"), &blockId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "blockId", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.FindDraftSource(w, r, blockId)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// AddDraftBlock operation middleware
+func (siw *ServerInterfaceWrapper) AddDraftBlock(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "sectionId" -------------
+	var sectionId SectionId
+
+	err = runtime.BindStyledParameterWithOptions("simple", "sectionId", chi.URLParam(r, "sectionId"), &sectionId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "sectionId", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.AddDraftBlock(w, r, sectionId)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// ListSectionVersions operation middleware
+func (siw *ServerInterfaceWrapper) ListSectionVersions(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "sectionId" -------------
+	var sectionId SectionId
+
+	err = runtime.BindStyledParameterWithOptions("simple", "sectionId", chi.URLParam(r, "sectionId"), &sectionId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "sectionId", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ListSectionVersions(w, r, sectionId)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// UseSectionVersion operation middleware
+func (siw *ServerInterfaceWrapper) UseSectionVersion(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "sectionId" -------------
+	var sectionId SectionId
+
+	err = runtime.BindStyledParameterWithOptions("simple", "sectionId", chi.URLParam(r, "sectionId"), &sectionId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "sectionId", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.UseSectionVersion(w, r, sectionId)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// GetDraft operation middleware
+func (siw *ServerInterfaceWrapper) GetDraft(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "draftId" -------------
+	var draftId DraftId
+
+	err = runtime.BindStyledParameterWithOptions("simple", "draftId", chi.URLParam(r, "draftId"), &draftId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "draftId", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.GetDraft(w, r, draftId)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// SetDraftOutline operation middleware
+func (siw *ServerInterfaceWrapper) SetDraftOutline(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "draftId" -------------
+	var draftId DraftId
+
+	err = runtime.BindStyledParameterWithOptions("simple", "draftId", chi.URLParam(r, "draftId"), &draftId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "draftId", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.SetDraftOutline(w, r, draftId)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// SetDraftReady operation middleware
+func (siw *ServerInterfaceWrapper) SetDraftReady(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "draftId" -------------
+	var draftId DraftId
+
+	err = runtime.BindStyledParameterWithOptions("simple", "draftId", chi.URLParam(r, "draftId"), &draftId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "draftId", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.SetDraftReady(w, r, draftId)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// StopDraft operation middleware
+func (siw *ServerInterfaceWrapper) StopDraft(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "draftId" -------------
+	var draftId DraftId
+
+	err = runtime.BindStyledParameterWithOptions("simple", "draftId", chi.URLParam(r, "draftId"), &draftId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "draftId", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.StopDraft(w, r, draftId)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// WriteDraft operation middleware
+func (siw *ServerInterfaceWrapper) WriteDraft(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "draftId" -------------
+	var draftId DraftId
+
+	err = runtime.BindStyledParameterWithOptions("simple", "draftId", chi.URLParam(r, "draftId"), &draftId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "draftId", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.WriteDraft(w, r, draftId)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -2098,6 +2826,58 @@ func (siw *ServerInterfaceWrapper) ExportDates(w http.ResponseWriter, r *http.Re
 
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		siw.Handler.ExportDates(w, r, projectId, params)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// ListDrafts operation middleware
+func (siw *ServerInterfaceWrapper) ListDrafts(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "projectId" -------------
+	var projectId ProjectId
+
+	err = runtime.BindStyledParameterWithOptions("simple", "projectId", chi.URLParam(r, "projectId"), &projectId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "projectId", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ListDrafts(w, r, projectId)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// CreateDraft operation middleware
+func (siw *ServerInterfaceWrapper) CreateDraft(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "projectId" -------------
+	var projectId ProjectId
+
+	err = runtime.BindStyledParameterWithOptions("simple", "projectId", chi.URLParam(r, "projectId"), &projectId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "projectId", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.CreateDraft(w, r, projectId)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -3005,6 +3785,45 @@ func HandlerWithOptions(si ServerInterface, options ChiServerOptions) http.Handl
 		r.Get(options.BaseURL+"/v1/tables/{tableId}/export", wrapper.ExportTable)
 	})
 	r.Group(func(r chi.Router) {
+		r.Get(options.BaseURL+"/v1/projects/{projectId}/drafts", wrapper.ListDrafts)
+	})
+	r.Group(func(r chi.Router) {
+		r.Post(options.BaseURL+"/v1/projects/{projectId}/drafts", wrapper.CreateDraft)
+	})
+	r.Group(func(r chi.Router) {
+		r.Get(options.BaseURL+"/v1/drafts/{draftId}", wrapper.GetDraft)
+	})
+	r.Group(func(r chi.Router) {
+		r.Put(options.BaseURL+"/v1/drafts/{draftId}/outline", wrapper.SetDraftOutline)
+	})
+	r.Group(func(r chi.Router) {
+		r.Post(options.BaseURL+"/v1/drafts/{draftId}/write", wrapper.WriteDraft)
+	})
+	r.Group(func(r chi.Router) {
+		r.Post(options.BaseURL+"/v1/drafts/{draftId}/stop", wrapper.StopDraft)
+	})
+	r.Group(func(r chi.Router) {
+		r.Put(options.BaseURL+"/v1/drafts/{draftId}/ready", wrapper.SetDraftReady)
+	})
+	r.Group(func(r chi.Router) {
+		r.Get(options.BaseURL+"/v1/draft-sections/{sectionId}/versions", wrapper.ListSectionVersions)
+	})
+	r.Group(func(r chi.Router) {
+		r.Put(options.BaseURL+"/v1/draft-sections/{sectionId}/versions", wrapper.UseSectionVersion)
+	})
+	r.Group(func(r chi.Router) {
+		r.Post(options.BaseURL+"/v1/draft-sections/{sectionId}/blocks", wrapper.AddDraftBlock)
+	})
+	r.Group(func(r chi.Router) {
+		r.Get(options.BaseURL+"/v1/draft-blocks/{blockId}", wrapper.GetDraftBlock)
+	})
+	r.Group(func(r chi.Router) {
+		r.Put(options.BaseURL+"/v1/draft-blocks/{blockId}", wrapper.ChangeDraftBlock)
+	})
+	r.Group(func(r chi.Router) {
+		r.Post(options.BaseURL+"/v1/draft-blocks/{blockId}/source", wrapper.FindDraftSource)
+	})
+	r.Group(func(r chi.Router) {
 		r.Get(options.BaseURL+"/v1/projects/{projectId}/dates/export", wrapper.ExportDates)
 	})
 	r.Group(func(r chi.Router) {
@@ -3091,6 +3910,207 @@ type ReviewDate204Response struct {
 
 func (response ReviewDate204Response) VisitReviewDateResponse(w http.ResponseWriter) error {
 	w.WriteHeader(204)
+	return nil
+}
+
+type GetDraftBlockRequestObject struct {
+	BlockId BlockId `json:"blockId"`
+}
+
+type GetDraftBlockResponseObject interface {
+	VisitGetDraftBlockResponse(w http.ResponseWriter) error
+}
+
+type GetDraftBlock200JSONResponse DraftBlockHistory
+
+func (response GetDraftBlock200JSONResponse) VisitGetDraftBlockResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ChangeDraftBlockRequestObject struct {
+	BlockId BlockId `json:"blockId"`
+	Body    *ChangeDraftBlockJSONRequestBody
+}
+
+type ChangeDraftBlockResponseObject interface {
+	VisitChangeDraftBlockResponse(w http.ResponseWriter) error
+}
+
+type ChangeDraftBlock204Response struct {
+}
+
+func (response ChangeDraftBlock204Response) VisitChangeDraftBlockResponse(w http.ResponseWriter) error {
+	w.WriteHeader(204)
+	return nil
+}
+
+type FindDraftSourceRequestObject struct {
+	BlockId BlockId `json:"blockId"`
+	Body    *FindDraftSourceJSONRequestBody
+}
+
+type FindDraftSourceResponseObject interface {
+	VisitFindDraftSourceResponse(w http.ResponseWriter) error
+}
+
+type FindDraftSource202Response struct {
+}
+
+func (response FindDraftSource202Response) VisitFindDraftSourceResponse(w http.ResponseWriter) error {
+	w.WriteHeader(202)
+	return nil
+}
+
+type AddDraftBlockRequestObject struct {
+	SectionId SectionId `json:"sectionId"`
+	Body      *AddDraftBlockJSONRequestBody
+}
+
+type AddDraftBlockResponseObject interface {
+	VisitAddDraftBlockResponse(w http.ResponseWriter) error
+}
+
+type AddDraftBlock204Response struct {
+}
+
+func (response AddDraftBlock204Response) VisitAddDraftBlockResponse(w http.ResponseWriter) error {
+	w.WriteHeader(204)
+	return nil
+}
+
+type ListSectionVersionsRequestObject struct {
+	SectionId SectionId `json:"sectionId"`
+}
+
+type ListSectionVersionsResponseObject interface {
+	VisitListSectionVersionsResponse(w http.ResponseWriter) error
+}
+
+type ListSectionVersions200JSONResponse SectionVersions
+
+func (response ListSectionVersions200JSONResponse) VisitListSectionVersionsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type UseSectionVersionRequestObject struct {
+	SectionId SectionId `json:"sectionId"`
+	Body      *UseSectionVersionJSONRequestBody
+}
+
+type UseSectionVersionResponseObject interface {
+	VisitUseSectionVersionResponse(w http.ResponseWriter) error
+}
+
+type UseSectionVersion204Response struct {
+}
+
+func (response UseSectionVersion204Response) VisitUseSectionVersionResponse(w http.ResponseWriter) error {
+	w.WriteHeader(204)
+	return nil
+}
+
+type GetDraftRequestObject struct {
+	DraftId DraftId `json:"draftId"`
+}
+
+type GetDraftResponseObject interface {
+	VisitGetDraftResponse(w http.ResponseWriter) error
+}
+
+type GetDraft200JSONResponse Draft
+
+func (response GetDraft200JSONResponse) VisitGetDraftResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type SetDraftOutlineRequestObject struct {
+	DraftId DraftId `json:"draftId"`
+	Body    *SetDraftOutlineJSONRequestBody
+}
+
+type SetDraftOutlineResponseObject interface {
+	VisitSetDraftOutlineResponse(w http.ResponseWriter) error
+}
+
+type SetDraftOutline204Response struct {
+}
+
+func (response SetDraftOutline204Response) VisitSetDraftOutlineResponse(w http.ResponseWriter) error {
+	w.WriteHeader(204)
+	return nil
+}
+
+type SetDraftReadyRequestObject struct {
+	DraftId DraftId `json:"draftId"`
+	Body    *SetDraftReadyJSONRequestBody
+}
+
+type SetDraftReadyResponseObject interface {
+	VisitSetDraftReadyResponse(w http.ResponseWriter) error
+}
+
+type SetDraftReady204Response struct {
+}
+
+func (response SetDraftReady204Response) VisitSetDraftReadyResponse(w http.ResponseWriter) error {
+	w.WriteHeader(204)
+	return nil
+}
+
+type StopDraftRequestObject struct {
+	DraftId DraftId `json:"draftId"`
+}
+
+type StopDraftResponseObject interface {
+	VisitStopDraftResponse(w http.ResponseWriter) error
+}
+
+type StopDraft202Response struct {
+}
+
+func (response StopDraft202Response) VisitStopDraftResponse(w http.ResponseWriter) error {
+	w.WriteHeader(202)
+	return nil
+}
+
+type WriteDraftRequestObject struct {
+	DraftId DraftId `json:"draftId"`
+	Body    *WriteDraftJSONRequestBody
+}
+
+type WriteDraftResponseObject interface {
+	VisitWriteDraftResponse(w http.ResponseWriter) error
+}
+
+type WriteDraft202Response struct {
+}
+
+func (response WriteDraft202Response) VisitWriteDraftResponse(w http.ResponseWriter) error {
+	w.WriteHeader(202)
 	return nil
 }
 
@@ -3313,6 +4333,45 @@ func (response ExportDates200ApplicationoctetStreamResponse) VisitExportDatesRes
 	}
 	_, err := io.Copy(w, response.Body)
 	return err
+}
+
+type ListDraftsRequestObject struct {
+	ProjectId ProjectId `json:"projectId"`
+}
+
+type ListDraftsResponseObject interface {
+	VisitListDraftsResponse(w http.ResponseWriter) error
+}
+
+type ListDrafts200JSONResponse DraftList
+
+func (response ListDrafts200JSONResponse) VisitListDraftsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type CreateDraftRequestObject struct {
+	ProjectId ProjectId `json:"projectId"`
+	Body      *CreateDraftJSONRequestBody
+}
+
+type CreateDraftResponseObject interface {
+	VisitCreateDraftResponse(w http.ResponseWriter) error
+}
+
+type CreateDraft204Response struct {
+}
+
+func (response CreateDraft204Response) VisitCreateDraftResponse(w http.ResponseWriter) error {
+	w.WriteHeader(204)
+	return nil
 }
 
 type ListFindingsRequestObject struct {
@@ -3882,6 +4941,39 @@ type StrictServerInterface interface {
 	// (PUT /v1/dates/{itemId}/review)
 	ReviewDate(ctx context.Context, request ReviewDateRequestObject) (ReviewDateResponseObject, error)
 
+	// (GET /v1/draft-blocks/{blockId})
+	GetDraftBlock(ctx context.Context, request GetDraftBlockRequestObject) (GetDraftBlockResponseObject, error)
+
+	// (PUT /v1/draft-blocks/{blockId})
+	ChangeDraftBlock(ctx context.Context, request ChangeDraftBlockRequestObject) (ChangeDraftBlockResponseObject, error)
+
+	// (POST /v1/draft-blocks/{blockId}/source)
+	FindDraftSource(ctx context.Context, request FindDraftSourceRequestObject) (FindDraftSourceResponseObject, error)
+
+	// (POST /v1/draft-sections/{sectionId}/blocks)
+	AddDraftBlock(ctx context.Context, request AddDraftBlockRequestObject) (AddDraftBlockResponseObject, error)
+
+	// (GET /v1/draft-sections/{sectionId}/versions)
+	ListSectionVersions(ctx context.Context, request ListSectionVersionsRequestObject) (ListSectionVersionsResponseObject, error)
+
+	// (PUT /v1/draft-sections/{sectionId}/versions)
+	UseSectionVersion(ctx context.Context, request UseSectionVersionRequestObject) (UseSectionVersionResponseObject, error)
+
+	// (GET /v1/drafts/{draftId})
+	GetDraft(ctx context.Context, request GetDraftRequestObject) (GetDraftResponseObject, error)
+
+	// (PUT /v1/drafts/{draftId}/outline)
+	SetDraftOutline(ctx context.Context, request SetDraftOutlineRequestObject) (SetDraftOutlineResponseObject, error)
+
+	// (PUT /v1/drafts/{draftId}/ready)
+	SetDraftReady(ctx context.Context, request SetDraftReadyRequestObject) (SetDraftReadyResponseObject, error)
+
+	// (POST /v1/drafts/{draftId}/stop)
+	StopDraft(ctx context.Context, request StopDraftRequestObject) (StopDraftResponseObject, error)
+
+	// (POST /v1/drafts/{draftId}/write)
+	WriteDraft(ctx context.Context, request WriteDraftRequestObject) (WriteDraftResponseObject, error)
+
 	// (PUT /v1/findings/{itemId}/review)
 	ReviewFinding(ctx context.Context, request ReviewFindingRequestObject) (ReviewFindingResponseObject, error)
 
@@ -3914,6 +5006,12 @@ type StrictServerInterface interface {
 
 	// (GET /v1/projects/{projectId}/dates/export)
 	ExportDates(ctx context.Context, request ExportDatesRequestObject) (ExportDatesResponseObject, error)
+
+	// (GET /v1/projects/{projectId}/drafts)
+	ListDrafts(ctx context.Context, request ListDraftsRequestObject) (ListDraftsResponseObject, error)
+
+	// (POST /v1/projects/{projectId}/drafts)
+	CreateDraft(ctx context.Context, request CreateDraftRequestObject) (CreateDraftResponseObject, error)
 
 	// (GET /v1/projects/{projectId}/findings)
 	ListFindings(ctx context.Context, request ListFindingsRequestObject) (ListFindingsResponseObject, error)
@@ -4121,6 +5219,341 @@ func (sh *strictHandler) ReviewDate(w http.ResponseWriter, r *http.Request, item
 		sh.options.ResponseErrorHandlerFunc(w, r, err)
 	} else if validResponse, ok := response.(ReviewDateResponseObject); ok {
 		if err := validResponse.VisitReviewDateResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// GetDraftBlock operation middleware
+func (sh *strictHandler) GetDraftBlock(w http.ResponseWriter, r *http.Request, blockId BlockId) {
+	var request GetDraftBlockRequestObject
+
+	request.BlockId = blockId
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.GetDraftBlock(ctx, request.(GetDraftBlockRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "GetDraftBlock")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(GetDraftBlockResponseObject); ok {
+		if err := validResponse.VisitGetDraftBlockResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// ChangeDraftBlock operation middleware
+func (sh *strictHandler) ChangeDraftBlock(w http.ResponseWriter, r *http.Request, blockId BlockId) {
+	var request ChangeDraftBlockRequestObject
+
+	request.BlockId = blockId
+
+	var body ChangeDraftBlockJSONRequestBody
+	if err := runtime.BindJSONBody(r, &body); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.ChangeDraftBlock(ctx, request.(ChangeDraftBlockRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "ChangeDraftBlock")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(ChangeDraftBlockResponseObject); ok {
+		if err := validResponse.VisitChangeDraftBlockResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// FindDraftSource operation middleware
+func (sh *strictHandler) FindDraftSource(w http.ResponseWriter, r *http.Request, blockId BlockId) {
+	var request FindDraftSourceRequestObject
+
+	request.BlockId = blockId
+
+	var body FindDraftSourceJSONRequestBody
+	if err := runtime.BindJSONBody(r, &body); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.FindDraftSource(ctx, request.(FindDraftSourceRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "FindDraftSource")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(FindDraftSourceResponseObject); ok {
+		if err := validResponse.VisitFindDraftSourceResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// AddDraftBlock operation middleware
+func (sh *strictHandler) AddDraftBlock(w http.ResponseWriter, r *http.Request, sectionId SectionId) {
+	var request AddDraftBlockRequestObject
+
+	request.SectionId = sectionId
+
+	var body AddDraftBlockJSONRequestBody
+	if err := runtime.BindJSONBody(r, &body); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.AddDraftBlock(ctx, request.(AddDraftBlockRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "AddDraftBlock")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(AddDraftBlockResponseObject); ok {
+		if err := validResponse.VisitAddDraftBlockResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// ListSectionVersions operation middleware
+func (sh *strictHandler) ListSectionVersions(w http.ResponseWriter, r *http.Request, sectionId SectionId) {
+	var request ListSectionVersionsRequestObject
+
+	request.SectionId = sectionId
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.ListSectionVersions(ctx, request.(ListSectionVersionsRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "ListSectionVersions")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(ListSectionVersionsResponseObject); ok {
+		if err := validResponse.VisitListSectionVersionsResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// UseSectionVersion operation middleware
+func (sh *strictHandler) UseSectionVersion(w http.ResponseWriter, r *http.Request, sectionId SectionId) {
+	var request UseSectionVersionRequestObject
+
+	request.SectionId = sectionId
+
+	var body UseSectionVersionJSONRequestBody
+	if err := runtime.BindJSONBody(r, &body); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.UseSectionVersion(ctx, request.(UseSectionVersionRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "UseSectionVersion")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(UseSectionVersionResponseObject); ok {
+		if err := validResponse.VisitUseSectionVersionResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// GetDraft operation middleware
+func (sh *strictHandler) GetDraft(w http.ResponseWriter, r *http.Request, draftId DraftId) {
+	var request GetDraftRequestObject
+
+	request.DraftId = draftId
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.GetDraft(ctx, request.(GetDraftRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "GetDraft")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(GetDraftResponseObject); ok {
+		if err := validResponse.VisitGetDraftResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// SetDraftOutline operation middleware
+func (sh *strictHandler) SetDraftOutline(w http.ResponseWriter, r *http.Request, draftId DraftId) {
+	var request SetDraftOutlineRequestObject
+
+	request.DraftId = draftId
+
+	var body SetDraftOutlineJSONRequestBody
+	if err := runtime.BindJSONBody(r, &body); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.SetDraftOutline(ctx, request.(SetDraftOutlineRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "SetDraftOutline")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(SetDraftOutlineResponseObject); ok {
+		if err := validResponse.VisitSetDraftOutlineResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// SetDraftReady operation middleware
+func (sh *strictHandler) SetDraftReady(w http.ResponseWriter, r *http.Request, draftId DraftId) {
+	var request SetDraftReadyRequestObject
+
+	request.DraftId = draftId
+
+	var body SetDraftReadyJSONRequestBody
+	if err := runtime.BindJSONBody(r, &body); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.SetDraftReady(ctx, request.(SetDraftReadyRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "SetDraftReady")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(SetDraftReadyResponseObject); ok {
+		if err := validResponse.VisitSetDraftReadyResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// StopDraft operation middleware
+func (sh *strictHandler) StopDraft(w http.ResponseWriter, r *http.Request, draftId DraftId) {
+	var request StopDraftRequestObject
+
+	request.DraftId = draftId
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.StopDraft(ctx, request.(StopDraftRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "StopDraft")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(StopDraftResponseObject); ok {
+		if err := validResponse.VisitStopDraftResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// WriteDraft operation middleware
+func (sh *strictHandler) WriteDraft(w http.ResponseWriter, r *http.Request, draftId DraftId) {
+	var request WriteDraftRequestObject
+
+	request.DraftId = draftId
+
+	var body WriteDraftJSONRequestBody
+	if err := runtime.BindJSONBody(r, &body); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.WriteDraft(ctx, request.(WriteDraftRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "WriteDraft")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(WriteDraftResponseObject); ok {
+		if err := validResponse.VisitWriteDraftResponse(w); err != nil {
 			sh.options.ResponseErrorHandlerFunc(w, r, err)
 		}
 	} else if response != nil {
@@ -4450,6 +5883,65 @@ func (sh *strictHandler) ExportDates(w http.ResponseWriter, r *http.Request, pro
 		sh.options.ResponseErrorHandlerFunc(w, r, err)
 	} else if validResponse, ok := response.(ExportDatesResponseObject); ok {
 		if err := validResponse.VisitExportDatesResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// ListDrafts operation middleware
+func (sh *strictHandler) ListDrafts(w http.ResponseWriter, r *http.Request, projectId ProjectId) {
+	var request ListDraftsRequestObject
+
+	request.ProjectId = projectId
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.ListDrafts(ctx, request.(ListDraftsRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "ListDrafts")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(ListDraftsResponseObject); ok {
+		if err := validResponse.VisitListDraftsResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// CreateDraft operation middleware
+func (sh *strictHandler) CreateDraft(w http.ResponseWriter, r *http.Request, projectId ProjectId) {
+	var request CreateDraftRequestObject
+
+	request.ProjectId = projectId
+
+	var body CreateDraftJSONRequestBody
+	if err := runtime.BindJSONBody(r, &body); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.CreateDraft(ctx, request.(CreateDraftRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "CreateDraft")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(CreateDraftResponseObject); ok {
+		if err := validResponse.VisitCreateDraftResponse(w); err != nil {
 			sh.options.ResponseErrorHandlerFunc(w, r, err)
 		}
 	} else if response != nil {

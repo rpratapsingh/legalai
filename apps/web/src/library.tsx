@@ -112,8 +112,8 @@ function Decide({ v, onDone }: { v: LibraryVersion; onDone: () => Promise<unknow
 }
 
 /** Wording with its gaps made visible. */
-export function Wording({ text }: { text: string }) {
-  return <p className="m-0 whitespace-pre-wrap">{text.split(/(\[\[[^\]]*\]\])/).map((part, i) => part.startsWith("[[") ? <mark key={i} className="rounded bg-warn-bg px-1 text-warn"><span className="sr-only">Gap: </span>{part.slice(2, -2)}</mark> : part)}</p>;
+export function Wording({ text, as: Tag = "p" }: { text: string; as?: "p" | "span" }) {
+  return <Tag className="m-0 whitespace-pre-wrap">{text.split(/(\[\[[^\]]*\]\])/).map((part, i) => part.startsWith("[[") ? <mark key={i} className="rounded bg-warn-bg px-1 text-warn"><span className="sr-only">Gap: </span>{part.slice(2, -2)}</mark> : part)}</Tag>;
 }
 
 const parts = (v: Pick<LibraryVersion, "sections" | "text" | "rules">): { key: string; title: string; node: ReactNode; plain: string }[] => [
@@ -127,7 +127,7 @@ function Body({ v, before }: { v: LibraryVersion; before?: LibraryVersion }) {
   const now = parts(v), old = before ? parts(before) : [];
   const same = (p: { title: string; plain: string }) => old.some((o) => o.title === p.title && o.plain === p.plain);
   const gone = old.filter((o) => !now.some((p) => p.title === o.title));
-  return <div className="flex flex-col gap-5">{now.map((p) => { const was = old.find((o) => o.title === p.title); return <section key={p.key}>{(p.title || before) && <h2 className="m-0 mb-1 flex items-center gap-2 text-[15px] font-semibold">{p.title && <Wording text={p.title} />}{before && !same(p) && <Label look="open">{was ? "Changed" : "New"}</Label>}</h2>}{p.node}{before && was && !same(p) && <details className="mt-1 text-[13px] text-soft"><summary className="cursor-pointer">What is in use now</summary><div className="mt-1 border-l-2 border-line pl-3">{was.node}</div></details>}</section>; })}
+  return <div className="flex flex-col gap-5">{now.map((p) => { const was = old.find((o) => o.title === p.title); return <section key={p.key}>{(p.title || before) && <h2 className="m-0 mb-1 flex items-center gap-2 text-[15px] font-semibold">{p.title && <Wording as="span" text={p.title} />}{before && !same(p) && <Label look="open">{was ? "Changed" : "New"}</Label>}</h2>}{p.node}{before && was && !same(p) && <details className="mt-1 text-[13px] text-soft"><summary className="cursor-pointer">What is in use now</summary><div className="mt-1 border-l-2 border-line pl-3">{was.node}</div></details>}</section>; })}
     {gone.length > 0 && <p className="m-0 text-[13px] text-warn">Left out of this version: {gone.map((g) => g.title || "the text").join(", ")}.</p>}</div>;
 }
 

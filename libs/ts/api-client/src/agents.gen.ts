@@ -528,6 +528,193 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/projects/{projectId}/drafts": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                projectId: components["parameters"]["ProjectId"];
+            };
+            cookie?: never;
+        };
+        get: operations["listDrafts"];
+        put?: never;
+        /** @description Makes the outline from the approved version of a template. Nothing is written yet. Sending the same id again makes one draft. */
+        post: operations["createDraft"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/drafts/{draftId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                draftId: components["parameters"]["DraftId"];
+            };
+            cookie?: never;
+        };
+        get: operations["getDraft"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/drafts/{draftId}/outline": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                draftId: components["parameters"]["DraftId"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        /** @description The whole outline in its new order. A section that is left out is taken out of the draft, and its words are kept. */
+        put: operations["setDraftOutline"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/drafts/{draftId}/write": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                draftId: components["parameters"]["DraftId"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** @description Writes these sections, or with none every section that is not written. A section written again gets a new version, and the old one is kept. */
+        post: operations["writeDraft"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/drafts/{draftId}/stop": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                draftId: components["parameters"]["DraftId"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["stopDraft"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/drafts/{draftId}/ready": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                draftId: components["parameters"]["DraftId"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        /** @description 400 while something is open. Any later change takes it back. */
+        put: operations["setDraftReady"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/draft-sections/{sectionId}/versions": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                sectionId: components["parameters"]["SectionId"];
+            };
+            cookie?: never;
+        };
+        get: operations["listSectionVersions"];
+        put: operations["useSectionVersion"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/draft-sections/{sectionId}/blocks": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                sectionId: components["parameters"]["SectionId"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["addDraftBlock"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/draft-blocks/{blockId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                blockId: components["parameters"]["BlockId"];
+            };
+            cookie?: never;
+        };
+        /** @description What people did with it. */
+        get: operations["getDraftBlock"];
+        /** @description Edit it, confirm a mark, take that back, or take it out. Earlier words are kept. */
+        put: operations["changeDraftBlock"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/draft-blocks/{blockId}/source": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                blockId: components["parameters"]["BlockId"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** @description Looks for a file or a judgment that says what this says. The words stay as they are. */
+        post: operations["findDraftSource"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/projects/{projectId}/dates/export": {
         parameters: {
             query: {
@@ -1118,6 +1305,155 @@ export interface components {
                 name: string;
             }[];
         };
+        NewDraft: {
+            /** Format: uuid */
+            id: string;
+            title: string;
+            /** Format: uuid */
+            templateId: string;
+            /** @description The files it may draw on. All when left out. */
+            documents?: string[];
+        };
+        DraftSummary: {
+            /** Format: uuid */
+            id: string;
+            title: string;
+            template: string;
+            /** Format: date-time */
+            createdAt: string;
+            /** @description How much must be settled before it is ready. */
+            open: number;
+            working: boolean;
+            ready: boolean;
+            written: boolean;
+        };
+        DraftList: {
+            drafts: components["schemas"]["DraftSummary"][];
+        };
+        /** @enum {string} */
+        DraftBlockKind: "template" | "sourced" | "check" | "lawyer";
+        DraftSource: {
+            /** @enum {string} */
+            kind: "law" | "file" | "act";
+            passageId: string;
+            title: string;
+            citations: string[];
+            decided: string;
+            paragraph: number;
+            page: number;
+            quote: string;
+        };
+        /** @description template is the firm's wording, sourced passed the checks, check is open until a lawyer settles it, lawyer was written by a person */
+        DraftBlock: {
+            /** Format: uuid */
+            id: string;
+            kind: components["schemas"]["DraftBlockKind"];
+            text: string;
+            note: string;
+            confirmed: boolean;
+            sources: components["schemas"]["DraftSource"][];
+        };
+        DraftSection: {
+            /** Format: uuid */
+            id: string;
+            heading: string;
+            template: string;
+            ask: string;
+            /** @enum {string} */
+            status: "planned" | "queued" | "writing" | "written" | "failed" | "stopped";
+            version: number;
+            note: string;
+            /** @description What was removed because it did not hold up. */
+            leftOut: number;
+            blocks: components["schemas"]["DraftBlock"][];
+        };
+        DraftFile: {
+            /** Format: uuid */
+            documentId: string;
+            name: string;
+        };
+        Draft: {
+            /** Format: uuid */
+            id: string;
+            /** Format: uuid */
+            projectId: string;
+            title: string;
+            template: string;
+            /** Format: date-time */
+            createdAt: string;
+            working: boolean;
+            /**
+             * Format: uuid
+             * @description The block a source is being looked for.
+             */
+            searching?: string;
+            ready: boolean;
+            open: number;
+            files: components["schemas"]["DraftFile"][];
+            sections: components["schemas"]["DraftSection"][];
+        };
+        OutlineSection: {
+            /** Format: uuid */
+            id: string;
+            heading: string;
+            /** @description What it should hold beyond the template's words. */
+            ask: string;
+        };
+        DraftOutline: {
+            sections: components["schemas"]["OutlineSection"][];
+        };
+        DraftWriting: {
+            /** Format: uuid */
+            id: string;
+            sections?: string[];
+        };
+        DraftReady: {
+            ready: boolean;
+        };
+        SectionVersion: {
+            version: number;
+            inUse: boolean;
+            /** Format: date-time */
+            madeAt: string;
+            blocks: components["schemas"]["DraftBlock"][];
+        };
+        SectionVersions: {
+            versions: components["schemas"]["SectionVersion"][];
+        };
+        SectionVersionChoice: {
+            version: number;
+        };
+        NewDraftBlock: {
+            /** Format: uuid */
+            id: string;
+            /**
+             * Format: uuid
+             * @description At the start when left out.
+             */
+            after?: string;
+            text: string;
+        };
+        DraftBlockChange: {
+            /** @enum {string} */
+            action: "edited" | "confirmed" | "reopened" | "removed";
+            /** @description Needed for edited. */
+            text?: string;
+        };
+        NewDraftSearch: {
+            /** Format: uuid */
+            id: string;
+        };
+        DraftEdit: {
+            /** @enum {string} */
+            action: "edited" | "confirmed" | "reopened" | "removed" | "added";
+            before: string;
+            mine: boolean;
+            /** Format: date-time */
+            at: string;
+        };
+        DraftBlockHistory: {
+            edits: components["schemas"]["DraftEdit"][];
+        };
         /** @enum {string} */
         IssueReview: "open" | "accepted" | "dismissed";
         IssueSource: {
@@ -1181,6 +1517,9 @@ export interface components {
     parameters: {
         As: "excel" | "word";
         TableId: string;
+        DraftId: string;
+        SectionId: string;
+        BlockId: string;
         PartId: string;
         TaskId: string;
         ProjectId: string;
@@ -1890,6 +2229,306 @@ export interface operations {
                 content: {
                     "application/octet-stream": string;
                 };
+            };
+        };
+    };
+    listDrafts: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                projectId: components["parameters"]["ProjectId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description ok */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DraftList"];
+                };
+            };
+        };
+    };
+    createDraft: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                projectId: components["parameters"]["ProjectId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["NewDraft"];
+            };
+        };
+        responses: {
+            /** @description made */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    getDraft: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                draftId: components["parameters"]["DraftId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description ok */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Draft"];
+                };
+            };
+        };
+    };
+    setDraftOutline: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                draftId: components["parameters"]["DraftId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["DraftOutline"];
+            };
+        };
+        responses: {
+            /** @description saved */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    writeDraft: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                draftId: components["parameters"]["DraftId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["DraftWriting"];
+            };
+        };
+        responses: {
+            /** @description started */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    stopDraft: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                draftId: components["parameters"]["DraftId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description stopping */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    setDraftReady: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                draftId: components["parameters"]["DraftId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["DraftReady"];
+            };
+        };
+        responses: {
+            /** @description saved */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    listSectionVersions: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                sectionId: components["parameters"]["SectionId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description ok */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SectionVersions"];
+                };
+            };
+        };
+    };
+    useSectionVersion: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                sectionId: components["parameters"]["SectionId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SectionVersionChoice"];
+            };
+        };
+        responses: {
+            /** @description saved */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    addDraftBlock: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                sectionId: components["parameters"]["SectionId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["NewDraftBlock"];
+            };
+        };
+        responses: {
+            /** @description saved */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    getDraftBlock: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                blockId: components["parameters"]["BlockId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description ok */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DraftBlockHistory"];
+                };
+            };
+        };
+    };
+    changeDraftBlock: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                blockId: components["parameters"]["BlockId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["DraftBlockChange"];
+            };
+        };
+        responses: {
+            /** @description saved */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    findDraftSource: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                blockId: components["parameters"]["BlockId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["NewDraftSearch"];
+            };
+        };
+        responses: {
+            /** @description started */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
         };
     };

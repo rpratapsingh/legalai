@@ -66,7 +66,7 @@ function OwnQuestion({ onAdd }: { onAdd: (q: ColumnQuestion) => void }) {
   );
 }
 
-function Files({ projectId, without = [], chosen, onChange }: { projectId: string; without?: string[]; chosen: string[]; onChange: (ids: string[]) => void }) {
+export function Files({ projectId, without = [], chosen, onChange }: { projectId: string; without?: string[]; chosen: string[]; onChange: (ids: string[]) => void }) {
   const files = useFiles(projectId);
   const all = (files.data ?? []).filter((f) => f.status === "ready" && !without.includes(f.id));
   const left = (files.data ?? []).filter((f) => f.status !== "ready").length;
