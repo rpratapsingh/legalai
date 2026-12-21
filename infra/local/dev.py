@@ -86,7 +86,22 @@ def start(name):
     command = SERVICES[name][0]
     command = [str(root / command[0]) if "/" in command[0] else command[0], *command[1:]]
     own = env | {"HEALTH_ADDR": f"127.0.0.1:{9101 + list(SERVICES).index(name)}"}  # /metrics and /livez
-    running[name] = subprocess.Popen(command, env=own, cwd=FOLDER.get(name, "."), stdout=open(logs / f"{name}.log", "a"), stderr=subprocess.STDOUT)
+    # A group of its own: pnpm starts vite as a child, and stopping pnpm alone left vite running.
+    running[name] = subprocess.Popen(command, env=own, cwd=FOLDER.get(name, "."), stdout=open(logs / f"{name}.log", "a"), stderr=subprocess.STDOUT, start_new_session=True)
+
+
+def stop(name, how=signal.SIGTERM):
+    """Stops a service with everything it started, and waits for it."""
+    p = running[name]
+    try:
+        os.killpg(p.pid, how)
+    except ProcessLookupError:
+        pass
+    try:
+        p.wait(timeout=10)
+    except subprocess.TimeoutExpired:
+        os.killpg(p.pid, signal.SIGKILL)
+        p.wait()
 
 
 def restart(*_):
@@ -101,8 +116,7 @@ def restart(*_):
             if n in MIGRATES and how == "restart":
                 subprocess.run([f"bin/{n}", "migrate"], env=env, check=True)
         for n in names:
-            running[n].kill() if how == "crash" else running[n].terminate()
-            running[n].wait()
+            stop(n, signal.SIGKILL if how == "crash" else signal.SIGTERM)
             start(n)
             while SERVICES[n][1] and not listening(SERVICES[n][1]) and running[n].poll() is None:
                 time.sleep(0.05)
@@ -136,8 +150,6 @@ try:
 except KeyboardInterrupt:
     pass
 finally:
-    for p in running.values():
-        if p.poll() is None:
-            p.terminate()
-    for p in running.values():
-        p.wait()
+    # Ctrl-C reaches only this script now that each service has a group of its own.
+    for name in running:
+        stop(name)
