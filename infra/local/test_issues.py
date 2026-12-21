@@ -5,7 +5,7 @@ With the small local model this proves behaviour, not that it finds what matters
 import sys
 import uuid
 
-from checks import check, crash, failures, wait
+from checks import back, check, crash, failures, wait
 from person import Person
 from samples import LETTER, SCAN, TYPED, add, scanned_pdf, typed_pdf, word
 
@@ -42,6 +42,7 @@ check("a search starts, and sending it twice starts it once", code == 202 and as
 wait("the first file", lambda: (b := look()) and b["run"]["files"] == 3 or None)
 crash("agents")
 found = over()
+back(asha, "/api/agents/v1/waiting")  # one killed copy may still be starting
 check("it finishes after a crash in the middle", found["run"]["status"] == "done" and found["run"]["filesDone"] == 3 and not found["run"]["notRead"], found["run"])
 squash = lambda s: "".join(c for c in s.lower() if c.isalnum())
 bad = []

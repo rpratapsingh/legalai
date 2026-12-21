@@ -78,6 +78,7 @@ func (e DocumentStatus) Valid() bool {
 const (
 	Pdf  FileLinkKind = "pdf"
 	Text FileLinkKind = "text"
+	Word FileLinkKind = "word"
 )
 
 // Valid indicates whether the value is a known member of the FileLinkKind enum.
@@ -86,6 +87,8 @@ func (e FileLinkKind) Valid() bool {
 	case Pdf:
 		return true
 	case Text:
+		return true
+	case Word:
 		return true
 	default:
 		return false
@@ -217,16 +220,40 @@ func (e Role) Valid() bool {
 
 // Defines values for StillLockedReason.
 const (
-	Unreadable    StillLockedReason = "unreadable"
-	WrongPassword StillLockedReason = "wrong_password"
+	StillLockedReasonUnreadable    StillLockedReason = "unreadable"
+	StillLockedReasonWrongPassword StillLockedReason = "wrong_password"
 )
 
 // Valid indicates whether the value is a known member of the StillLockedReason enum.
 func (e StillLockedReason) Valid() bool {
 	switch e {
-	case Unreadable:
+	case StillLockedReasonUnreadable:
 		return true
-	case WrongPassword:
+	case StillLockedReasonWrongPassword:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for WordProblemReason.
+const (
+	WordProblemReasonEmpty      WordProblemReason = "empty"
+	WordProblemReasonNotWord    WordProblemReason = "not_word"
+	WordProblemReasonTooBig     WordProblemReason = "too_big"
+	WordProblemReasonUnreadable WordProblemReason = "unreadable"
+)
+
+// Valid indicates whether the value is a known member of the WordProblemReason enum.
+func (e WordProblemReason) Valid() bool {
+	switch e {
+	case WordProblemReasonEmpty:
+		return true
+	case WordProblemReasonNotWord:
+		return true
+	case WordProblemReasonTooBig:
+		return true
+	case WordProblemReasonUnreadable:
 		return true
 	default:
 		return false
@@ -830,6 +857,19 @@ type WallTargetList struct {
 	Targets []WallTarget `json:"targets"`
 }
 
+// WordProblem defines model for WordProblem.
+type WordProblem struct {
+	Reason WordProblemReason `json:"reason"`
+}
+
+// WordProblemReason defines model for WordProblem.Reason.
+type WordProblemReason string
+
+// WordTemplate defines model for WordTemplate.
+type WordTemplate struct {
+	Sections []LibrarySection `json:"sections"`
+}
+
 // Before defines model for Before.
 type Before = int64
 
@@ -913,6 +953,11 @@ type SetLibraryApproverJSONBody struct {
 // SearchDocumentsJSONBody defines body for SearchDocuments for application/json ContentType.
 type SearchDocumentsJSONBody struct {
 	Query string `json:"query"`
+}
+
+// LinkDocumentParams defines parameters for LinkDocument.
+type LinkDocumentParams struct {
+	Save *bool `form:"save,omitempty" json:"save,omitempty"`
 }
 
 // SetGroupRoleJSONBody defines body for SetGroupRole for application/json ContentType.
@@ -1173,7 +1218,10 @@ type ServerInterface interface {
 	SearchDocuments(w http.ResponseWriter, r *http.Request, projectId ProjectId)
 
 	// (POST /v1/projects/{projectId}/documents/{documentId}/link)
-	LinkDocument(w http.ResponseWriter, r *http.Request, projectId ProjectId, documentId DocumentId)
+	LinkDocument(w http.ResponseWriter, r *http.Request, projectId ProjectId, documentId DocumentId, params LinkDocumentParams)
+
+	// (GET /v1/projects/{projectId}/documents/{documentId}/template)
+	ReadAsTemplate(w http.ResponseWriter, r *http.Request, projectId ProjectId, documentId DocumentId)
 
 	// (POST /v1/projects/{projectId}/documents/{documentId}/unlock)
 	UnlockDocument(w http.ResponseWriter, r *http.Request, projectId ProjectId, documentId DocumentId)
@@ -1464,7 +1512,12 @@ func (_ Unimplemented) SearchDocuments(w http.ResponseWriter, r *http.Request, p
 }
 
 // (POST /v1/projects/{projectId}/documents/{documentId}/link)
-func (_ Unimplemented) LinkDocument(w http.ResponseWriter, r *http.Request, projectId ProjectId, documentId DocumentId) {
+func (_ Unimplemented) LinkDocument(w http.ResponseWriter, r *http.Request, projectId ProjectId, documentId DocumentId, params LinkDocumentParams) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// (GET /v1/projects/{projectId}/documents/{documentId}/template)
+func (_ Unimplemented) ReadAsTemplate(w http.ResponseWriter, r *http.Request, projectId ProjectId, documentId DocumentId) {
 	w.WriteHeader(http.StatusNotImplemented)
 }
 
@@ -2662,8 +2715,59 @@ func (siw *ServerInterfaceWrapper) LinkDocument(w http.ResponseWriter, r *http.R
 		return
 	}
 
+	// Parameter object where we will unmarshal all parameters from the context
+	var params LinkDocumentParams
+
+	// ------------- Optional query parameter "save" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "save", r.URL.Query(), &params.Save, runtime.BindQueryParameterOptions{Type: "boolean", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "save"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "save", Err: err})
+		}
+		return
+	}
+
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		siw.Handler.LinkDocument(w, r, projectId, documentId)
+		siw.Handler.LinkDocument(w, r, projectId, documentId, params)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// ReadAsTemplate operation middleware
+func (siw *ServerInterfaceWrapper) ReadAsTemplate(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "projectId" -------------
+	var projectId ProjectId
+
+	err = runtime.BindStyledParameterWithOptions("simple", "projectId", chi.URLParam(r, "projectId"), &projectId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "projectId", Err: err})
+		return
+	}
+
+	// ------------- Path parameter "documentId" -------------
+	var documentId DocumentId
+
+	err = runtime.BindStyledParameterWithOptions("simple", "documentId", chi.URLParam(r, "documentId"), &documentId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "documentId", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ReadAsTemplate(w, r, projectId, documentId)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -3854,6 +3958,9 @@ func HandlerWithOptions(si ServerInterface, options ChiServerOptions) http.Handl
 		r.Post(options.BaseURL+"/v1/projects/{projectId}/documents/{documentId}/link", wrapper.LinkDocument)
 	})
 	r.Group(func(r chi.Router) {
+		r.Get(options.BaseURL+"/v1/projects/{projectId}/documents/{documentId}/template", wrapper.ReadAsTemplate)
+	})
+	r.Group(func(r chi.Router) {
 		r.Post(options.BaseURL+"/v1/projects/{projectId}/documents/move", wrapper.MoveDocuments)
 	})
 	r.Group(func(r chi.Router) {
@@ -4666,6 +4773,7 @@ func (response SearchDocuments200JSONResponse) VisitSearchDocumentsResponse(w ht
 type LinkDocumentRequestObject struct {
 	ProjectId  ProjectId  `json:"projectId"`
 	DocumentId DocumentId `json:"documentId"`
+	Params     LinkDocumentParams
 }
 
 type LinkDocumentResponseObject interface {
@@ -4682,6 +4790,43 @@ func (response LinkDocument200JSONResponse) VisitLinkDocumentResponse(w http.Res
 	}
 	w.Header().Set("Content-Type", "application/json")
 	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ReadAsTemplateRequestObject struct {
+	ProjectId  ProjectId  `json:"projectId"`
+	DocumentId DocumentId `json:"documentId"`
+}
+
+type ReadAsTemplateResponseObject interface {
+	VisitReadAsTemplateResponse(w http.ResponseWriter) error
+}
+
+type ReadAsTemplate200JSONResponse WordTemplate
+
+func (response ReadAsTemplate200JSONResponse) VisitReadAsTemplateResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ReadAsTemplate422JSONResponse WordProblem
+
+func (response ReadAsTemplate422JSONResponse) VisitReadAsTemplateResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(422)
 	_, err := buf.WriteTo(w)
 	return err
 }
@@ -5417,6 +5562,9 @@ type StrictServerInterface interface {
 
 	// (POST /v1/projects/{projectId}/documents/{documentId}/link)
 	LinkDocument(ctx context.Context, request LinkDocumentRequestObject) (LinkDocumentResponseObject, error)
+
+	// (GET /v1/projects/{projectId}/documents/{documentId}/template)
+	ReadAsTemplate(ctx context.Context, request ReadAsTemplateRequestObject) (ReadAsTemplateResponseObject, error)
 
 	// (POST /v1/projects/{projectId}/documents/{documentId}/unlock)
 	UnlockDocument(ctx context.Context, request UnlockDocumentRequestObject) (UnlockDocumentResponseObject, error)
@@ -6679,11 +6827,12 @@ func (sh *strictHandler) SearchDocuments(w http.ResponseWriter, r *http.Request,
 }
 
 // LinkDocument operation middleware
-func (sh *strictHandler) LinkDocument(w http.ResponseWriter, r *http.Request, projectId ProjectId, documentId DocumentId) {
+func (sh *strictHandler) LinkDocument(w http.ResponseWriter, r *http.Request, projectId ProjectId, documentId DocumentId, params LinkDocumentParams) {
 	var request LinkDocumentRequestObject
 
 	request.ProjectId = projectId
 	request.DocumentId = documentId
+	request.Params = params
 
 	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
 		return sh.ssi.LinkDocument(ctx, request.(LinkDocumentRequestObject))
@@ -6698,6 +6847,33 @@ func (sh *strictHandler) LinkDocument(w http.ResponseWriter, r *http.Request, pr
 		sh.options.ResponseErrorHandlerFunc(w, r, err)
 	} else if validResponse, ok := response.(LinkDocumentResponseObject); ok {
 		if err := validResponse.VisitLinkDocumentResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// ReadAsTemplate operation middleware
+func (sh *strictHandler) ReadAsTemplate(w http.ResponseWriter, r *http.Request, projectId ProjectId, documentId DocumentId) {
+	var request ReadAsTemplateRequestObject
+
+	request.ProjectId = projectId
+	request.DocumentId = documentId
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.ReadAsTemplate(ctx, request.(ReadAsTemplateRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "ReadAsTemplate")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(ReadAsTemplateResponseObject); ok {
+		if err := validResponse.VisitReadAsTemplateResponse(w); err != nil {
 			sh.options.ResponseErrorHandlerFunc(w, r, err)
 		}
 	} else if response != nil {

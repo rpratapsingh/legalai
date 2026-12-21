@@ -3,7 +3,7 @@ import sys
 import time
 import uuid
 
-from checks import check, crash, failures, wait
+from checks import back, check, crash, failures, wait
 from person import Person
 from samples import LETTER, SCAN, add, scan_of_many_pages, scanned_pdf, word
 
@@ -66,6 +66,7 @@ check("it can be approved after the agent service crashed", code == 202, code)
 wait("work to begin", lambda: (r := status(run)) and r["run"]["status"] != "waiting" or None)
 crash("agents")
 done = finished(run)
+back(asha, "/api/agents/v1/waiting")  # one killed copy may still be starting
 check("it finishes after a crash in the middle", done["run"]["status"] == "finished" and done["run"]["filesDone"] == 3, done)
 
 dates = asha.call("GET", base + "/dates")[1]["dates"]

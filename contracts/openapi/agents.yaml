@@ -159,6 +159,12 @@ paths:
   /v1/drafts/{draftId}/stop:
     parameters: [{ $ref: "#/components/parameters/DraftId" }]
     post: { operationId: stopDraft, responses: { "202": { description: stopping } } }
+  /v1/drafts/{draftId}/export:
+    parameters: [{ $ref: "#/components/parameters/DraftId" }, { name: sources, in: query, description: Number the sourced points and list their sources at the end., schema: { type: boolean, default: true } }]
+    get:
+      operationId: exportDraft
+      description: "The draft as a Word file. One that is not ready says so at the top. Written to the activity log first."
+      responses: { "200": { description: the file, headers: { Content-Disposition: { schema: { type: string } } }, content: { application/octet-stream: { schema: { type: string, format: binary } } } } }
   /v1/drafts/{draftId}/ready:
     parameters: [{ $ref: "#/components/parameters/DraftId" }]
     put:
@@ -211,6 +217,13 @@ paths:
       operationId: exportContractReview
       description: "The results and the list of edits. Written to the activity log first."
       responses: { "200": { description: the file, headers: { Content-Disposition: { schema: { type: string } } }, content: { application/octet-stream: { schema: { type: string, format: binary } } } } }
+  /v1/contracts/{reviewId}/copy:
+    parameters: [{ $ref: "#/components/parameters/ReviewId" }]
+    post:
+      operationId: copyContract
+      description: "Adds a copy of the Word file to the matter, with the accepted edits as tracked changes. The contract itself stays as it is. The same ID gives the same copy."
+      requestBody: { required: true, content: { application/json: { schema: { $ref: "#/components/schemas/NewContractCopy" } } } }
+      responses: { "200": { description: ok, content: { application/json: { schema: { $ref: "#/components/schemas/ContractCopy" } } } } }
   /v1/contract-rules/{ruleId}:
     parameters: [{ $ref: "#/components/parameters/RuleId" }]
     put:
@@ -422,6 +435,9 @@ components:
     ProposedEdit: { type: object, required: [old, new, fromPlaybook, decision], properties: { old: { type: string, description: Empty when the new words are a paragraph of their own. }, new: { type: string }, own: { type: string, description: What a lawyer wrote instead. }, fromPlaybook: { type: boolean, description: The new words are exactly the firm's. }, passageId: { type: string }, page: { type: integer }, decision: { type: string, enum: [open, accepted, rejected] } } }
     RuleDecision: { type: object, required: [action, text, mine, at], properties: { action: { type: string, enum: [accepted, changed, rejected, reopened, settled, unsettled] }, text: { type: string }, mine: { type: boolean }, at: { type: string, format: date-time } } }
     ContractRule: { type: object, required: [id, topic, want, fallback, never, clause, required, status, withinFallback, reason, note, leftOut, settled, needsYou, places, decisions], properties: { id: { type: string, format: uuid }, topic: { type: string }, want: { type: string }, fallback: { type: string }, never: { type: string }, clause: { type: string }, required: { type: boolean }, status: { $ref: "#/components/schemas/RuleStatus" }, withinFallback: { type: boolean, description: It fits only what the firm can accept. }, reason: { type: string }, note: { type: string }, leftOut: { type: integer }, settled: { type: boolean }, needsYou: { type: boolean }, places: { type: array, items: { $ref: "#/components/schemas/RulePlace" } }, edit: { $ref: "#/components/schemas/ProposedEdit" }, decisions: { type: array, items: { $ref: "#/components/schemas/RuleDecision" } } } }
+    NewContractCopy: { type: object, required: [id], properties: { id: { type: string, format: uuid }, comments: { type: boolean, description: "Put the reason beside each change. Whoever gets the file can read it." } } }
+    ContractCopy: { type: object, required: [outcome, name, made, addedAfter, notMade], properties: { outcome: { type: string, enum: [made, not_word, unreadable, too_big, nothing] }, name: { type: string }, made: { type: integer }, addedAfter: { type: string, description: How the paragraph begins that the new clauses follow. }, notMade: { type: array, items: { $ref: "#/components/schemas/EditNotMade" } } } }
+    EditNotMade: { type: object, required: [topic, reason], properties: { topic: { type: string }, reason: { type: string, enum: [not_found, repeated, already_changed, overlaps, not_possible] } } }
     ContractReview: { type: object, required: [id, projectId, documentId, document, pages, unread, playbook, createdAt, working, open, rules], properties: { id: { type: string, format: uuid }, projectId: { type: string, format: uuid }, documentId: { type: string, format: uuid }, document: { type: string }, pages: { type: integer }, unread: { type: string, description: Pages nobody could read. }, playbook: { type: string }, createdAt: { type: string, format: date-time }, working: { type: boolean }, open: { type: integer }, rules: { type: array, items: { $ref: "#/components/schemas/ContractRule" } } } }
     RuleSettled: { type: object, required: [settled], properties: { settled: { type: boolean } } }
     EditDecision: { type: object, required: [action], properties: { action: { type: string, enum: [accepted, changed, rejected, reopened] }, text: { type: string, maxLength: 5000, description: Needed for changed. } } }

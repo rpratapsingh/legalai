@@ -53,7 +53,7 @@ func TestProjectsOverHTTP(t *testing.T) {
 	}
 	pub, key, _ := ed25519.GenerateKey(nil)
 	store := &fakes{}
-	h := New(db, store, store, nil, nil, pub)
+	h := New(db, store, store, nil, nil, nil, pub)
 	call := func(user uuid.UUID, method, path, body string) (int, string) {
 		r := httptest.NewRequest(method, path, strings.NewReader(body))
 		r.Header.Set("Content-Type", "application/json")

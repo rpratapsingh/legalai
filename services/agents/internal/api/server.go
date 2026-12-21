@@ -75,8 +75,21 @@ func New(n Needs) http.Handler {
 	bad := func(w http.ResponseWriter, _ *http.Request, _ error) { problem(w, 400, "the request is not valid") }
 	s := &server{n}
 	router.Get("/v1/tasks/{taskId}/events", s.stream)
-	return HandlerWithOptions(NewStrictHandlerWithOptions(s, nil, StrictHTTPServerOptions{RequestErrorHandlerFunc: bad, ResponseErrorHandlerFunc: fail}),
+	return HandlerWithOptions(NewStrictHandlerWithOptions(s, []StrictMiddlewareFunc{longer}, StrictHTTPServerOptions{RequestErrorHandlerFunc: bad, ResponseErrorHandlerFunc: fail}),
 		ChiServerOptions{BaseRouter: router, ErrorHandlerFunc: bad})
+}
+
+// copyTime is shorter than the minute after which the gateway gives up.
+const copyTime = 50 * time.Second
+
+// longer gives copying a big contract more time than other answers get.
+func longer(next StrictHandlerFunc, operation string) StrictHandlerFunc {
+	return func(ctx context.Context, w http.ResponseWriter, r *http.Request, in any) (any, error) {
+		if operation == "CopyContract" {
+			_ = http.NewResponseController(w).SetWriteDeadline(time.Now().Add(copyTime + 5*time.Second))
+		}
+		return next(ctx, w, r, in)
+	}
 }
 
 func problem(w http.ResponseWriter, code int, msg string) {

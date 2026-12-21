@@ -246,8 +246,17 @@ paths:
     parameters: [{ $ref: "#/components/parameters/ProjectId" }, { $ref: "#/components/parameters/DocumentId" }]
     post:
       operationId: linkDocument
-      description: A link to the file itself that stops working after about a minute.
+      description: "A link that stops working after about a minute. With save, it is always the file itself, to keep a copy of."
+      parameters: [{ name: save, in: query, schema: { type: boolean } }]
       responses: { "200": { description: ok, content: { application/json: { schema: { $ref: "#/components/schemas/FileLink" } } } } }
+  /v1/projects/{projectId}/documents/{documentId}/template:
+    parameters: [{ $ref: "#/components/parameters/ProjectId" }, { $ref: "#/components/parameters/DocumentId" }]
+    get:
+      operationId: readAsTemplate
+      description: "The wording of a Word file, cut at its headings, to start a template from. Nothing is stored."
+      responses:
+        "200": { description: ok, content: { application/json: { schema: { $ref: "#/components/schemas/WordTemplate" } } } }
+        "422": { description: "Not a Word file, or one we cannot open.", content: { application/json: { schema: { $ref: "#/components/schemas/WordProblem" } } } }
   /v1/projects/{projectId}/documents/move:
     parameters: [{ $ref: "#/components/parameters/ProjectId" }]
     post:
@@ -322,7 +331,7 @@ components:
     Unlock: { type: object, required: [password], properties: { password: { type: string, minLength: 1, maxLength: 500 } } }
     StillLocked: { type: object, required: [reason, triesLeft], properties: { reason: { type: string, enum: [wrong_password, unreadable] }, triesLeft: { type: integer } } }
     WaitToUnlock: { type: object, required: [minutes], properties: { minutes: { type: integer } } }
-    FileLink: { type: object, required: [url, kind, name], properties: { url: { type: string }, kind: { type: string, enum: [pdf, text], description: "A Word file opens as the text we read from it, in contracts/document-format." }, name: { type: string } } }
+    FileLink: { type: object, required: [url, kind, name], properties: { url: { type: string }, kind: { type: string, enum: [pdf, text, word], description: "A Word file opens as the text we read from it, in contracts/document-format." }, name: { type: string } } }
     DocumentHit: { type: object, required: [passageId, documentId, name, page, text], properties: { passageId: { type: string, format: uuid }, documentId: { type: string, format: uuid }, name: { type: string }, page: { type: integer }, text: { type: string } } }
     DocumentHits: { type: object, required: [hits, keywordOnly], properties: { hits: { type: array, items: { $ref: "#/components/schemas/DocumentHit" } }, keywordOnly: { type: boolean, description: Only exact words were searched this time. } } }
     DocumentList: { type: object, required: [documents], properties: { documents: { type: array, items: { $ref: "#/components/schemas/Document" } } } }
@@ -369,6 +378,8 @@ components:
     NewSyncKey: { type: object, required: [id, key], properties: { id: { type: string, format: uuid }, key: { type: string } } }
     SignIn: { type: object, required: [logins, keys], properties: { logins: { type: array, items: { $ref: "#/components/schemas/FirmLogin" } }, keys: { type: array, items: { $ref: "#/components/schemas/SyncKey" } } } }
     LibraryKind: { type: string, enum: [template, clause, playbook], x-enum-varnames: [LibraryTemplate, LibraryClause, LibraryPlaybook] }
+    WordTemplate: { type: object, required: [sections], properties: { sections: { type: array, items: { $ref: "#/components/schemas/LibrarySection" } } } }
+    WordProblem: { type: object, required: [reason], properties: { reason: { type: string, enum: [not_word, unreadable, too_big, empty] } } }
     LibrarySection: { type: object, required: [heading, text], properties: { heading: { type: string, maxLength: 200 }, text: { type: string, maxLength: 20000, description: "A gap is written as [[what belongs here]]." } } }
     LibraryRule:
       type: object

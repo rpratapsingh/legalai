@@ -870,8 +870,28 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** @description A link to the file itself that stops working after about a minute. */
+        /** @description A link that stops working after about a minute. With save, it is always the file itself, to keep a copy of. */
         post: operations["linkDocument"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/projects/{projectId}/documents/{documentId}/template": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                projectId: components["parameters"]["ProjectId"];
+                documentId: components["parameters"]["DocumentId"];
+            };
+            cookie?: never;
+        };
+        /** @description The wording of a Word file, cut at its headings, to start a template from. Nothing is stored. */
+        get: operations["readAsTemplate"];
+        put?: never;
+        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -1101,7 +1121,7 @@ export interface components {
              * @description A Word file opens as the text we read from it, in contracts/document-format.
              * @enum {string}
              */
-            kind: "pdf" | "text";
+            kind: "pdf" | "text" | "word";
             name: string;
         };
         DocumentHit: {
@@ -1398,6 +1418,13 @@ export interface components {
         };
         /** @enum {string} */
         LibraryKind: "template" | "clause" | "playbook";
+        WordTemplate: {
+            sections: components["schemas"]["LibrarySection"][];
+        };
+        WordProblem: {
+            /** @enum {string} */
+            reason: "not_word" | "unreadable" | "too_big" | "empty";
+        };
         LibrarySection: {
             heading: string;
             /** @description A gap is written as [[what belongs here]]. */
@@ -2925,7 +2952,9 @@ export interface operations {
     };
     linkDocument: {
         parameters: {
-            query?: never;
+            query?: {
+                save?: boolean;
+            };
             header?: never;
             path: {
                 projectId: components["parameters"]["ProjectId"];
@@ -2942,6 +2971,38 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["FileLink"];
+                };
+            };
+        };
+    };
+    readAsTemplate: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                projectId: components["parameters"]["ProjectId"];
+                documentId: components["parameters"]["DocumentId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description ok */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WordTemplate"];
+                };
+            };
+            /** @description Not a Word file, or one we cannot open. */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WordProblem"];
                 };
             };
         };

@@ -17,8 +17,7 @@ import (
 	"legalai.local/legalai/libs/go/office"
 )
 
-// file makes the export after it has been written to the activity log. If the
-// log cannot be written, there is no file.
+// file makes an export. If the activity log cannot be written, there is no file.
 func (s *server) file(ctx context.Context, project uuid.UUID, what string, item *uuid.UUID, as string, make func() (office.Report, error)) (io.Reader, int64, string, error) {
 	if as != "excel" && as != "word" {
 		return nil, 0, "", errInvalid
@@ -35,6 +34,11 @@ func (s *server) file(ctx context.Context, project uuid.UUID, what string, item 
 	if err != nil {
 		return nil, 0, "", err
 	}
+	return s.logged(ctx, project, what, item, as, end, raw)
+}
+
+// logged gives a finished file, but only once the activity log has it.
+func (s *server) logged(ctx context.Context, project uuid.UUID, what string, item *uuid.UUID, as, end string, raw []byte) (io.Reader, int64, string, error) {
 	in := &corepb.RecordExportRequest{ProjectId: project.String(), What: what, Format: as}
 	if item != nil {
 		in.ItemId = item.String()

@@ -78,3 +78,39 @@ test("a viewer decides nothing", async () => {
   expect(await screen.findByText("Differs")).toBeTruthy();
   for (const name of ["Accept", "Change", "Reject", "I have dealt with this"]) expect(screen.queryByRole("button", { name })).toBeNull();
 });
+
+test("accepted edits go into a copy, and what is not in it is said", async () => {
+  const c = review({ rules: [rule("cap", { status: "differs", edit: { old: "a", new: "b", fromPlaybook: false, decision: "accepted" } })] });
+  const asked: unknown[] = [];
+  let scanned = false;
+  vi.stubGlobal("fetch", vi.fn(async (r: Request) => {
+    const path = new URL(r.url).pathname, json = (x: unknown) => new Response(JSON.stringify(x), { headers: { "Content-Type": "application/json" } });
+    if (path.endsWith("/copy")) { asked.push(await r.json()); return json({ outcome: "made", name: "supply (edits).docx", made: 1, addedAfter: "5. Notices", notMade: [{ topic: "Notice", reason: "repeated" }] }); }
+    if (path.endsWith("/documents")) { const now = scanned; scanned = true; return json({ documents: [{ id: (asked[0] as { id: string }).id, name: "supply (edits).docx", status: now ? "ready" : "checking", problem: "" }] }); }
+    return json(c);
+  }));
+  show(<ContractView project={project()} reviewId="r" />);
+  await userEvent.click(await screen.findByLabelText("Add the reasons as comments"));
+  expect(screen.getByText(/the other side too/)).toBeTruthy();
+  await userEvent.click(screen.getByLabelText("Add the reasons as comments")); // off unless asked for
+  await userEvent.click(screen.getByRole("button", { name: "Make a copy with tracked changes" }));
+  expect(await screen.findByText("The copy is being scanned…")).toBeTruthy();
+  expect(screen.queryByRole("button", { name: /^Download/ })).toBeNull();
+  expect(screen.getByText(/New clauses were put after “5. Notices”/)).toBeTruthy();
+  expect(screen.getByText(/Notice: the words stand in more than one place/)).toBeTruthy();
+  expect(await screen.findByRole("button", { name: "Download supply (edits).docx" }, { timeout: 4000 })).toBeTruthy();
+  expect(asked[0]).toMatchObject({ comments: false });
+});
+
+test("no copy is offered to a viewer or for a PDF", async () => {
+  const c = (document: string) => review({ document, rules: [rule("cap", { edit: { old: "a", new: "b", fromPlaybook: false, decision: "accepted" } })] });
+  serve({ "/contracts/r": c("supply.docx") });
+  show(<ContractView project={project("viewer")} reviewId="r" />);
+  await screen.findByText("supply.docx");
+  expect(screen.queryByRole("button", { name: /tracked changes/ })).toBeNull();
+  cleanup();
+  serve({ "/contracts/r": c("supply.pdf") });
+  show(<ContractView project={project()} reviewId="r" />);
+  expect(await screen.findByText(/this is a PDF/)).toBeTruthy();
+  expect(screen.queryByRole("button", { name: /tracked changes/ })).toBeNull();
+});

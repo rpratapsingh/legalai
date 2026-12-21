@@ -94,3 +94,24 @@ test("the list says what waits, what is old and what is retired", async () => {
   expect(within(screen.getByText("Retired").closest("section")!).getByText("Old wording")).toBeTruthy();
   expect(await screen.findByText("1 waiting for you")).toBeTruthy();
 });
+
+test("a template started from a matter's Word file counts as from a matter", async () => {
+  const sent = serve({ "/projects": { projects: [{ id: "p", clientName: "C", name: "Lease" }] }, "/projects/p/documents": { documents: [{ id: "w", name: "notice.docx", status: "ready" }, { id: "x", name: "scan.pdf", status: "ready" }, { id: "y", name: "late.docx", status: "reading" }] }, "/projects/p/documents/w/template": { sections: [{ heading: "Facts", text: "The rent is due." }, { heading: "Demand", text: "Pay it." }] } });
+  show(<Editor kind="template" onClose={() => undefined} />);
+  await userEvent.click(await screen.findByRole("button", { name: "Start from a Word file" }));
+  await screen.findByRole("option", { name: "C: Lease" });
+  await userEvent.selectOptions(screen.getByLabelText("Matter"), "p");
+  await screen.findByRole("option", { name: "notice.docx" });
+  for (const n of ["scan.pdf", "late.docx"]) expect(screen.queryByRole("option", { name: n })).toBeNull();
+  await userEvent.selectOptions(screen.getByLabelText("File"), "w");
+  await userEvent.click(screen.getByRole("button", { name: "Use its wording" }));
+  expect(await screen.findByDisplayValue("Pay it.")).toBeTruthy();
+  const from = screen.getByLabelText("This wording comes from a matter") as HTMLInputElement;
+  expect([from.checked, from.disabled]).toEqual([true, true]);
+  await userEvent.type(screen.getByLabelText("Name"), "Notice");
+  const go = screen.getByRole("button", { name: "Suggest it" }) as HTMLButtonElement;
+  expect(go.disabled).toBe(true);
+  await userEvent.click(screen.getByLabelText(/I took out names/));
+  await userEvent.click(go);
+  await waitFor(() => expect(JSON.parse(sent[0]!.body)).toMatchObject({ fromMatter: true, sections: [{ heading: "Facts" }, { heading: "Demand" }] }));
+});

@@ -253,6 +253,10 @@ func said(action, about string, d logDetail) string {
 		return "Uploaded a file"
 	case "document.opened":
 		return "Opened a file"
+	case "document.saved":
+		return "Saved a file to their computer"
+	case "document.edited":
+		return "Made a copy of a contract with tracked changes"
 	case "document.unlocked":
 		return "Unlocked a file with its password"
 	case "document.moved":

@@ -189,7 +189,7 @@ func TestWhoCanDraft(t *testing.T) {
 			}
 		}
 	}
-	for _, path := range []string{base, one, "/draft-sections/" + lease.String() + "/versions", block(loose)} {
+	for _, path := range []string{base, one, one + "/export", "/draft-sections/" + lease.String() + "/versions", block(loose)} {
 		call(viewer, 200, "GET", path, "")
 		call(stranger, 404, "GET", path, "")
 		call(abroad, 404, "GET", path, "")

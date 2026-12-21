@@ -119,6 +119,33 @@ func (e ColumnKind) Valid() bool {
 	}
 }
 
+// Defines values for ContractCopyOutcome.
+const (
+	ContractCopyOutcomeMade       ContractCopyOutcome = "made"
+	ContractCopyOutcomeNotWord    ContractCopyOutcome = "not_word"
+	ContractCopyOutcomeNothing    ContractCopyOutcome = "nothing"
+	ContractCopyOutcomeTooBig     ContractCopyOutcome = "too_big"
+	ContractCopyOutcomeUnreadable ContractCopyOutcome = "unreadable"
+)
+
+// Valid indicates whether the value is a known member of the ContractCopyOutcome enum.
+func (e ContractCopyOutcome) Valid() bool {
+	switch e {
+	case ContractCopyOutcomeMade:
+		return true
+	case ContractCopyOutcomeNotWord:
+		return true
+	case ContractCopyOutcomeNothing:
+		return true
+	case ContractCopyOutcomeTooBig:
+		return true
+	case ContractCopyOutcomeUnreadable:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for DraftBlockChangeAction.
 const (
 	DraftBlockChangeActionConfirmed DraftBlockChangeAction = "confirmed"
@@ -263,6 +290,33 @@ func (e EditDecisionAction) Valid() bool {
 	case EditDecisionActionRejected:
 		return true
 	case EditDecisionActionReopened:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for EditNotMadeReason.
+const (
+	EditNotMadeReasonAlreadyChanged EditNotMadeReason = "already_changed"
+	EditNotMadeReasonNotFound       EditNotMadeReason = "not_found"
+	EditNotMadeReasonNotPossible    EditNotMadeReason = "not_possible"
+	EditNotMadeReasonOverlaps       EditNotMadeReason = "overlaps"
+	EditNotMadeReasonRepeated       EditNotMadeReason = "repeated"
+)
+
+// Valid indicates whether the value is a known member of the EditNotMadeReason enum.
+func (e EditNotMadeReason) Valid() bool {
+	switch e {
+	case EditNotMadeReasonAlreadyChanged:
+		return true
+	case EditNotMadeReasonNotFound:
+		return true
+	case EditNotMadeReasonNotPossible:
+		return true
+	case EditNotMadeReasonOverlaps:
+		return true
+	case EditNotMadeReasonRepeated:
 		return true
 	default:
 		return false
@@ -983,6 +1037,19 @@ type ColumnQuestion struct {
 	Title    string     `json:"title"`
 }
 
+// ContractCopy defines model for ContractCopy.
+type ContractCopy struct {
+	// AddedAfter How the paragraph begins that the new clauses follow.
+	AddedAfter string              `json:"addedAfter"`
+	Made       int                 `json:"made"`
+	Name       string              `json:"name"`
+	NotMade    []EditNotMade       `json:"notMade"`
+	Outcome    ContractCopyOutcome `json:"outcome"`
+}
+
+// ContractCopyOutcome defines model for ContractCopy.Outcome.
+type ContractCopyOutcome string
+
 // ContractReview defines model for ContractReview.
 type ContractReview struct {
 	CreatedAt  time.Time          `json:"createdAt"`
@@ -1197,6 +1264,15 @@ type EditDecision struct {
 // EditDecisionAction defines model for EditDecision.Action.
 type EditDecisionAction string
 
+// EditNotMade defines model for EditNotMade.
+type EditNotMade struct {
+	Reason EditNotMadeReason `json:"reason"`
+	Topic  string            `json:"topic"`
+}
+
+// EditNotMadeReason defines model for EditNotMade.Reason.
+type EditNotMadeReason string
+
 // Finding About a date, or about a time limit when the kind is time_limit.
 type Finding struct {
 	// Date The date and the sentence are exactly as the document has them.
@@ -1308,6 +1384,13 @@ type LaterMark struct {
 type LimitStart struct {
 	// Day YYYY-MM-DD
 	Day string `json:"day"`
+}
+
+// NewContractCopy defines model for NewContractCopy.
+type NewContractCopy struct {
+	// Comments Put the reason beside each change. Whoever gets the file can read it.
+	Comments *bool              `json:"comments,omitempty"`
+	Id       openapi_types.UUID `json:"id"`
 }
 
 // NewContractReview defines model for NewContractReview.
@@ -1908,6 +1991,12 @@ type ExportContractReviewParams struct {
 	As As `form:"as" json:"as"`
 }
 
+// ExportDraftParams defines parameters for ExportDraft.
+type ExportDraftParams struct {
+	// Sources Number the sourced points and list their sources at the end.
+	Sources *bool `form:"sources,omitempty" json:"sources,omitempty"`
+}
+
 // ReviewIssueJSONBody defines body for ReviewIssue for application/json ContentType.
 type ReviewIssueJSONBody struct {
 	Review IssueReview `json:"review"`
@@ -1955,6 +2044,9 @@ type DecideContractEditJSONRequestBody = EditDecision
 
 // ContinueContractReviewJSONRequestBody defines body for ContinueContractReview for application/json ContentType.
 type ContinueContractReviewJSONRequestBody = NewContractRun
+
+// CopyContractJSONRequestBody defines body for CopyContract for application/json ContentType.
+type CopyContractJSONRequestBody = NewContractCopy
 
 // ReviewDateJSONRequestBody defines body for ReviewDate for application/json ContentType.
 type ReviewDateJSONRequestBody = Decision
@@ -2049,6 +2141,9 @@ type ServerInterface interface {
 	// (POST /v1/contracts/{reviewId}/again)
 	ContinueContractReview(w http.ResponseWriter, r *http.Request, reviewId ReviewId)
 
+	// (POST /v1/contracts/{reviewId}/copy)
+	CopyContract(w http.ResponseWriter, r *http.Request, reviewId ReviewId)
+
 	// (GET /v1/contracts/{reviewId}/export)
 	ExportContractReview(w http.ResponseWriter, r *http.Request, reviewId ReviewId, params ExportContractReviewParams)
 
@@ -2078,6 +2173,9 @@ type ServerInterface interface {
 
 	// (GET /v1/drafts/{draftId})
 	GetDraft(w http.ResponseWriter, r *http.Request, draftId DraftId)
+
+	// (GET /v1/drafts/{draftId}/export)
+	ExportDraft(w http.ResponseWriter, r *http.Request, draftId DraftId, params ExportDraftParams)
 
 	// (PUT /v1/drafts/{draftId}/outline)
 	SetDraftOutline(w http.ResponseWriter, r *http.Request, draftId DraftId)
@@ -2248,6 +2346,11 @@ func (_ Unimplemented) ContinueContractReview(w http.ResponseWriter, r *http.Req
 	w.WriteHeader(http.StatusNotImplemented)
 }
 
+// (POST /v1/contracts/{reviewId}/copy)
+func (_ Unimplemented) CopyContract(w http.ResponseWriter, r *http.Request, reviewId ReviewId) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
 // (GET /v1/contracts/{reviewId}/export)
 func (_ Unimplemented) ExportContractReview(w http.ResponseWriter, r *http.Request, reviewId ReviewId, params ExportContractReviewParams) {
 	w.WriteHeader(http.StatusNotImplemented)
@@ -2295,6 +2398,11 @@ func (_ Unimplemented) UseSectionVersion(w http.ResponseWriter, r *http.Request,
 
 // (GET /v1/drafts/{draftId})
 func (_ Unimplemented) GetDraft(w http.ResponseWriter, r *http.Request, draftId DraftId) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// (GET /v1/drafts/{draftId}/export)
+func (_ Unimplemented) ExportDraft(w http.ResponseWriter, r *http.Request, draftId DraftId, params ExportDraftParams) {
 	w.WriteHeader(http.StatusNotImplemented)
 }
 
@@ -2688,6 +2796,32 @@ func (siw *ServerInterfaceWrapper) ContinueContractReview(w http.ResponseWriter,
 	handler.ServeHTTP(w, r)
 }
 
+// CopyContract operation middleware
+func (siw *ServerInterfaceWrapper) CopyContract(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "reviewId" -------------
+	var reviewId ReviewId
+
+	err = runtime.BindStyledParameterWithOptions("simple", "reviewId", chi.URLParam(r, "reviewId"), &reviewId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "reviewId", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.CopyContract(w, r, reviewId)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
 // ExportContractReview operation middleware
 func (siw *ServerInterfaceWrapper) ExportContractReview(w http.ResponseWriter, r *http.Request) {
 
@@ -2955,6 +3089,48 @@ func (siw *ServerInterfaceWrapper) GetDraft(w http.ResponseWriter, r *http.Reque
 
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		siw.Handler.GetDraft(w, r, draftId)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// ExportDraft operation middleware
+func (siw *ServerInterfaceWrapper) ExportDraft(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "draftId" -------------
+	var draftId DraftId
+
+	err = runtime.BindStyledParameterWithOptions("simple", "draftId", chi.URLParam(r, "draftId"), &draftId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "draftId", Err: err})
+		return
+	}
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params ExportDraftParams
+
+	// ------------- Optional query parameter "sources" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "sources", r.URL.Query(), &params.Sources, runtime.BindQueryParameterOptions{Type: "boolean", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "sources"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "sources", Err: err})
+		}
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ExportDraft(w, r, draftId, params)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -4390,6 +4566,9 @@ func HandlerWithOptions(si ServerInterface, options ChiServerOptions) http.Handl
 		r.Post(options.BaseURL+"/v1/drafts/{draftId}/stop", wrapper.StopDraft)
 	})
 	r.Group(func(r chi.Router) {
+		r.Get(options.BaseURL+"/v1/drafts/{draftId}/export", wrapper.ExportDraft)
+	})
+	r.Group(func(r chi.Router) {
 		r.Put(options.BaseURL+"/v1/drafts/{draftId}/ready", wrapper.SetDraftReady)
 	})
 	r.Group(func(r chi.Router) {
@@ -4427,6 +4606,9 @@ func HandlerWithOptions(si ServerInterface, options ChiServerOptions) http.Handl
 	})
 	r.Group(func(r chi.Router) {
 		r.Get(options.BaseURL+"/v1/contracts/{reviewId}/export", wrapper.ExportContractReview)
+	})
+	r.Group(func(r chi.Router) {
+		r.Post(options.BaseURL+"/v1/contracts/{reviewId}/copy", wrapper.CopyContract)
 	})
 	r.Group(func(r chi.Router) {
 		r.Put(options.BaseURL+"/v1/contract-rules/{ruleId}", wrapper.SettleContractRule)
@@ -4578,6 +4760,29 @@ type ContinueContractReview202Response struct {
 func (response ContinueContractReview202Response) VisitContinueContractReviewResponse(w http.ResponseWriter) error {
 	w.WriteHeader(202)
 	return nil
+}
+
+type CopyContractRequestObject struct {
+	ReviewId ReviewId `json:"reviewId"`
+	Body     *CopyContractJSONRequestBody
+}
+
+type CopyContractResponseObject interface {
+	VisitCopyContractResponse(w http.ResponseWriter) error
+}
+
+type CopyContract200JSONResponse ContractCopy
+
+func (response CopyContract200JSONResponse) VisitCopyContractResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
 }
 
 type ExportContractReviewRequestObject struct {
@@ -4787,6 +4992,49 @@ func (response GetDraft200JSONResponse) VisitGetDraftResponse(w http.ResponseWri
 	w.Header().Set("Content-Type", "application/json")
 	w.WriteHeader(200)
 	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ExportDraftRequestObject struct {
+	DraftId DraftId `json:"draftId"`
+	Params  ExportDraftParams
+}
+
+type ExportDraftResponseObject interface {
+	VisitExportDraftResponse(w http.ResponseWriter) error
+}
+
+type ExportDraft200ResponseHeaders struct {
+	ContentDisposition *string
+}
+
+type ExportDraft200ApplicationoctetStreamResponse struct {
+	Body          io.Reader
+	Headers       ExportDraft200ResponseHeaders
+	ContentLength int64
+}
+
+func (response ExportDraft200ApplicationoctetStreamResponse) VisitExportDraftResponse(w http.ResponseWriter) error {
+
+	w.Header().Set("Content-Type", "application/octet-stream")
+	if response.ContentLength != 0 {
+		w.Header().Set("Content-Length", fmt.Sprint(response.ContentLength))
+	}
+	if response.Headers.ContentDisposition != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "Content-Disposition", *response.Headers.ContentDisposition, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header Content-Disposition: %w", err)
+			}
+			w.Header().Set("Content-Disposition", v)
+		}
+	}
+	w.WriteHeader(200)
+
+	if closer, ok := response.Body.(io.ReadCloser); ok {
+		defer closer.Close()
+	}
+	_, err := io.Copy(w, response.Body)
 	return err
 }
 
@@ -5732,6 +5980,9 @@ type StrictServerInterface interface {
 	// (POST /v1/contracts/{reviewId}/again)
 	ContinueContractReview(ctx context.Context, request ContinueContractReviewRequestObject) (ContinueContractReviewResponseObject, error)
 
+	// (POST /v1/contracts/{reviewId}/copy)
+	CopyContract(ctx context.Context, request CopyContractRequestObject) (CopyContractResponseObject, error)
+
 	// (GET /v1/contracts/{reviewId}/export)
 	ExportContractReview(ctx context.Context, request ExportContractReviewRequestObject) (ExportContractReviewResponseObject, error)
 
@@ -5761,6 +6012,9 @@ type StrictServerInterface interface {
 
 	// (GET /v1/drafts/{draftId})
 	GetDraft(ctx context.Context, request GetDraftRequestObject) (GetDraftResponseObject, error)
+
+	// (GET /v1/drafts/{draftId}/export)
+	ExportDraft(ctx context.Context, request ExportDraftRequestObject) (ExportDraftResponseObject, error)
 
 	// (PUT /v1/drafts/{draftId}/outline)
 	SetDraftOutline(ctx context.Context, request SetDraftOutlineRequestObject) (SetDraftOutlineResponseObject, error)
@@ -6124,6 +6378,39 @@ func (sh *strictHandler) ContinueContractReview(w http.ResponseWriter, r *http.R
 	}
 }
 
+// CopyContract operation middleware
+func (sh *strictHandler) CopyContract(w http.ResponseWriter, r *http.Request, reviewId ReviewId) {
+	var request CopyContractRequestObject
+
+	request.ReviewId = reviewId
+
+	var body CopyContractJSONRequestBody
+	if err := runtime.BindJSONBody(r, &body); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.CopyContract(ctx, request.(CopyContractRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "CopyContract")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(CopyContractResponseObject); ok {
+		if err := validResponse.VisitCopyContractResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
 // ExportContractReview operation middleware
 func (sh *strictHandler) ExportContractReview(w http.ResponseWriter, r *http.Request, reviewId ReviewId, params ExportContractReviewParams) {
 	var request ExportContractReviewRequestObject
@@ -6413,6 +6700,33 @@ func (sh *strictHandler) GetDraft(w http.ResponseWriter, r *http.Request, draftI
 		sh.options.ResponseErrorHandlerFunc(w, r, err)
 	} else if validResponse, ok := response.(GetDraftResponseObject); ok {
 		if err := validResponse.VisitGetDraftResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// ExportDraft operation middleware
+func (sh *strictHandler) ExportDraft(w http.ResponseWriter, r *http.Request, draftId DraftId, params ExportDraftParams) {
+	var request ExportDraftRequestObject
+
+	request.DraftId = draftId
+	request.Params = params
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.ExportDraft(ctx, request.(ExportDraftRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "ExportDraft")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(ExportDraftResponseObject); ok {
+		if err := validResponse.VisitExportDraftResponse(w); err != nil {
 			sh.options.ResponseErrorHandlerFunc(w, r, err)
 		}
 	} else if response != nil {
