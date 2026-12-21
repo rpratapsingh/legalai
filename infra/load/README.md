@@ -29,3 +29,25 @@ at the same time    a second      half  19 of 20   slowest   failed
 
 **What this does not say:** what production can carry, how fast answers are, or how
 uploads behave. It reads only, as one person, and no model is called.
+
+# Big matter test
+`make test-big` puts an invented matter of 10,000 pages through the whole product, and
+kills a service in the middle of each stage. A scripted model finds facts hidden on known
+pages, so a cell or finding that is lost, doubled or misplaced shows up.
+
+## 21 December 2026
+The same MacBook, on mains power. 100 files of 100 typed pages.
+
+| Step | Time |
+|---|---|
+| Reading and indexing 10,000 pages | 23 minutes, 435 pages a minute |
+| A table of 300 cells, each a full reading | 54 seconds |
+| Looking for problems in all files | 39 seconds |
+| Opening the full table | 18 ms |
+
+- Every file was read after two crashes. No cell was lost, doubled or wrong.
+- Every answer opened at its own words on the right page.
+- Every planted problem was found once, and nothing else was.
+
+**What this does not say:** how good a real model's answers are, or how long they take,
+since the scripted one answers at once. Scanned pages take much longer to read.

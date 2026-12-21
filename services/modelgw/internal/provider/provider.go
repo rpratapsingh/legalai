@@ -85,8 +85,11 @@ type Provider interface {
 // it asks for each reading tool it knows once, in a fixed order, and then stops.
 type Fake struct{}
 
-func (Fake) Generate(_ context.Context, _ routes.Route, p Prompt, emit Emit) (Usage, error) {
+func (Fake) Generate(_ context.Context, r routes.Route, p Prompt, emit Emit) (Usage, error) {
 	last := p.Messages[len(p.Messages)-1].Text()
+	if p.Schema != nil && r.Model == finderModel {
+		return Usage{Input: 1, Output: 1}, emit(Event{Text: found(p)})
+	}
 	if p.Schema != nil {
 		return Usage{Input: 1, Output: 1}, emit(Event{Text: played(p)})
 	}
