@@ -133,3 +133,8 @@ test("the panel says who did it, in whose words, and how much was read", () => {
   expect(screen.getByText("No negative treatment found in our library.")).toBeTruthy();
   expect(document.body.textContent).not.toMatch(/good law/i);
 });
+
+test("a reason for doubt stands with its paragraph, and only there", () => {
+  show(question({ status: "answered", paragraphs: [{ ...para(1, "The rent is Rs. 30,000."), warning: "The file gives another figure for this as well." }, para(2, "The lease is from 2022.")] }));
+  expect(screen.getAllByText(/another figure/)).toHaveLength(1);
+});

@@ -4,7 +4,7 @@ import (
 	"strings"
 	"unicode"
 
-	"legalai.local/legalai/services/agents/internal/doubt"
+	"legalai.local/legalai/libs/go/doubt"
 )
 
 // look says why a lawyer should check a filled gap first, or nothing.

@@ -69,13 +69,19 @@ export function AskBox({ label, onAsk, busy, error, project, plain }: { label: s
 }
 
 /** Checked paragraphs, each with the sources it rests on. */
-export function Paragraphs({ all, onSource }: { all: { number: number; text: string; sources: Source[] }[]; onSource: (s: Source) => void }) {
+export function Paragraphs({ all, onSource }: { all: { number: number; text: string; sources: Source[]; warning?: string }[]; onSource: (s: Source) => void }) {
   return all.map((p) => (
     <div key={p.number} className="mb-4">
       <p className="m-0">{p.text}</p>
+      <Warning text={p.warning} />
       <ul className="mt-2 flex list-none flex-wrap gap-2 p-0">{p.sources.map((s) => <li key={s.passageId}><SourceButton s={s} onOpen={onSource} /></li>)}</ul>
     </div>
   ));
+}
+
+/** Why a lawyer should look at something first. */
+export function Warning({ text }: { text?: string }) {
+  return text ? <p className="m-0 mt-1 flex items-start gap-1.5 text-[13px] font-medium text-warn"><TriangleAlert size={14} className="mt-0.5 shrink-0" aria-hidden />{text}</p> : null;
 }
 
 export function SourceButton({ s, onOpen }: { s: Source; onOpen: (s: Source) => void }) {

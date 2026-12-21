@@ -22,6 +22,7 @@ import (
 	mpb "legalai.local/legalai/contracts/gen/go/modelgwv1"
 	spb "legalai.local/legalai/contracts/gen/go/searchv1"
 	"legalai.local/legalai/libs/go/authz"
+	"legalai.local/legalai/libs/go/doubt"
 	"legalai.local/legalai/libs/go/quote"
 	"legalai.local/legalai/libs/go/temporalx"
 	"legalai.local/legalai/libs/go/verifier"
@@ -242,6 +243,8 @@ func (a *Activities) ReadFile(ctx context.Context, run, document string) error {
 
 func label(s string) string { return strings.Trim(strings.ToUpper(strings.TrimSpace(s)), "[]()") }
 
+const orderFound = "This file gives orders to an AI here. Nothing it says there was used. Read the words yourself."
+
 // read takes what the model reports and keeps only what holds up.
 func (a *Activities) read(ctx context.Context, document, name string, names []string, passages []*spb.Passage) (issues []found, statements []Place, err error) {
 	given, at := map[string]string{}, map[string]*spb.Passage{}
@@ -270,7 +273,7 @@ func (a *Activities) read(ctx context.Context, document, name string, names []st
 		return Place{Passage: p.Id, Document: document, File: name, Page: int(p.Page), Quote: strings.TrimSpace(q)}, true
 	}
 	for _, s := range reply.Statements {
-		if p, ok := place(s.Source, s.Quote); ok && !slices.ContainsFunc(statements, func(o Place) bool { return o.Quote == p.Quote }) {
+		if p, ok := place(s.Source, s.Quote); ok && !doubt.Tainted(given[label(s.Source)], s.Quote) && !slices.ContainsFunc(statements, func(o Place) bool { return o.Quote == p.Quote }) {
 			statements = append(statements, p)
 		}
 	}
@@ -278,6 +281,12 @@ func (a *Activities) read(ctx context.Context, document, name string, names []st
 		p, ok := place(r.Source, r.Quote)
 		title := strings.TrimSpace(verifier.WithoutLabels(r.Title, given))
 		if !ok || title == "" || len([]rune(title)) > 300 || r.Kind != Risk && r.Kind != Missing || r.Kind == Missing && Here(title+" "+r.Quote, name, names) {
+			continue
+		}
+		if doubt.Tainted(given[label(r.Source)], r.Quote) {
+			if !slices.ContainsFunc(issues, func(f found) bool { return f.title == orderFound }) { // once is enough
+				issues = append(issues, found{Risk, "high", orderFound, []Place{p}})
+			}
 			continue
 		}
 		ask := "What in this document could hurt someone or needs action?"
@@ -446,12 +455,20 @@ func (a *Activities) disagree(ctx context.Context, these []Place) (out []found, 
 		if !ok1 || !ok2 || first == second || title == "" || len([]rune(title)) > 300 || strings.EqualFold(strings.Join(strings.Fields(x.Quote), " "), strings.Join(strings.Fields(y.Quote), " ")) {
 			continue
 		}
+		none, reason := doubt.Pair(title, x.Quote, y.Quote)
+		if none {
+			continue
+		}
 		why, err := verifier.Check(ctx, verifier.Paragraph{Text: "These two statements cannot both be true. " + title, Sources: []string{first, second}}, given, writer.Support(a.Models, "Do these two statements contradict each other?", sources))
 		if err != nil {
 			return nil, err
 		}
 		if why == verifier.OK {
-			out = append(out, found{Contradiction, "high", title, []Place{x, y}})
+			serious := "high"
+			if reason != "" { // still shown, but not as if it were certain
+				serious, title = "low", title+" "+reason
+			}
+			out = append(out, found{Contradiction, serious, title, []Place{x, y}})
 		}
 	}
 	return out, nil

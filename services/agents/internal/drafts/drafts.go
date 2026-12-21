@@ -23,13 +23,13 @@ import (
 	mpb "legalai.local/legalai/contracts/gen/go/modelgwv1"
 	spb "legalai.local/legalai/contracts/gen/go/searchv1"
 	"legalai.local/legalai/libs/go/authz"
+	"legalai.local/legalai/libs/go/doubt"
 	"legalai.local/legalai/libs/go/guard"
 	"legalai.local/legalai/libs/go/quote"
 	"legalai.local/legalai/libs/go/temporalx"
 	"legalai.local/legalai/libs/go/verifier"
 	"legalai.local/legalai/libs/go/writer"
 	"legalai.local/legalai/recipes"
-	"legalai.local/legalai/services/agents/internal/doubt"
 	"legalai.local/legalai/services/agents/internal/job"
 )
 
@@ -356,7 +356,7 @@ func (a *Activities) free(ctx context.Context, run string, project uuid.UUID, s 
 		blocks = append(blocks, block{kind: "check", text: text, note: "No source was found for this."})
 		return nil
 	}}
-	r, err := w.Write(ctx, "Write the section \""+s.heading+"\" of the document \""+s.title+"\". It should hold: "+want, found, func(text string, used []writer.Source) error {
+	r, err := w.Write(ctx, "Write the section \""+s.heading+"\" of the document \""+s.title+"\". It should hold: "+want, found, func(text string, used []writer.Source, warning string) error {
 		b := block{kind: "sourced", text: text}
 		for _, u := range used {
 			b.sources = append(b.sources, cite(u, ""))
@@ -366,7 +366,10 @@ func (a *Activities) free(ctx context.Context, run string, project uuid.UUID, s 
 			texts = append(texts, u.Text)
 		}
 		if doubt.OnlyOrdered(text, texts...) {
-			b.kind, b.note = "check", doubt.Order
+			warning = doubt.Obeyed
+		}
+		if warning != "" {
+			b.kind, b.note = "check", warning
 		}
 		blocks = append(blocks, b)
 		return nil

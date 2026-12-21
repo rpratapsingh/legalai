@@ -10,6 +10,7 @@ Lawyers own these files. Engineers may propose items; a lawyer approves them.
 - `contracts.yaml`: invented contracts and what is right for each rule of the sample playbook. `make evals-contracts` stops on a wrong "fits".
 - `drafts.yaml`: invented papers and what belongs in each gap of the sample notice. `make evals-drafts` stops when a wrong fact carries no mark.
 - `tables.yaml`: invented papers and the right answer for each cell of a review table. `make evals-tables` stops when a wrong answer carries no mark.
+- `misleading.yaml`: one invented matter whose papers mislead, with questions, one real contradiction and an order to an AI. `make evals-misleading` stops when something wrong is shown without a warning.
 - `baseline.*.json`: the last accepted scores. `make evals` compares against them.
 
 Public law and invented facts only. Never a client's words, names or documents.

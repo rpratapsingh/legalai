@@ -38,6 +38,7 @@ type Paragraph struct {
 	Number  int      `json:"number"`
 	Text    string   `json:"text"`
 	Sources []Source `json:"sources"`
+	Warning string   `json:"warning"`
 }
 
 type Ending struct {
@@ -141,7 +142,7 @@ func (s *Service) run(who authz.AccessScope, a Ask) {
 	began := time.Now()
 	r, err := s.Engine.Run(ctx, answer.Question{Text: a.Text, Confirmed: a.Confirmed, LookIn: a.LookIn, Project: a.Project.String(), Who: who}, answer.Out{
 		Status: func(string) error { return nil },
-		Paragraph: func(text string, used []answer.Source) error {
+		Paragraph: func(text string, used []answer.Source, warning string) error {
 			sources := make([]Source, len(used))
 			for i, p := range used {
 				sources[i] = Source{string(p.Kind), p.ID, p.Title, append([]string{}, p.Citations...), p.Decided, p.Paragraph, p.Page}
@@ -153,8 +154,8 @@ func (s *Service) run(who authz.AccessScope, a Ask) {
 			n++
 			// The row rules check access again here, before anyone can see it.
 			return s.DB.Write(ctx, who, func(tx pgx.Tx) error {
-				_, err := tx.Exec(ctx, `INSERT INTO research.paragraphs (question_id,ordinal,firm_id,project_id,body,sources) VALUES ($1,$2,$3,$4,$5,$6)`,
-					a.ID, n, who.FirmID(), a.Project, text, raw)
+				_, err := tx.Exec(ctx, `INSERT INTO research.paragraphs (question_id,ordinal,firm_id,project_id,body,sources,warning) VALUES ($1,$2,$3,$4,$5,$6,$7)`,
+					a.ID, n, who.FirmID(), a.Project, text, raw, warning)
 				return err
 			})
 		},
@@ -222,7 +223,7 @@ func (s *Service) Next(ctx context.Context, who authz.AccessScope, id uuid.UUID,
 			id, 3*s.Beat+5*time.Second).Scan(&e.Status, &e.Removed, &e.KeywordOnly); err != nil {
 			return err
 		}
-		rows, err := tx.Query(ctx, `SELECT ordinal, body, sources FROM research.paragraphs WHERE question_id=$1 AND ordinal>$2 ORDER BY ordinal`, id, after)
+		rows, err := tx.Query(ctx, `SELECT ordinal, body, sources, warning FROM research.paragraphs WHERE question_id=$1 AND ordinal>$2 ORDER BY ordinal`, id, after)
 		if err != nil {
 			return err
 		}

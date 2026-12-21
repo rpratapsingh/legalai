@@ -168,8 +168,8 @@ func (a *Activities) ReadPart(ctx context.Context, work, version string) error {
 		}
 		next := int(l.Passages[len(l.Passages)-1].Ordinal) + 1
 		var points []point
-		w, err := writer.Writer{Models: a.Models, Job: bulkJob}.Write(ctx, r.question(), found, func(text string, used []writer.Source) error {
-			points = append(points, point{text, list(used)})
+		w, err := writer.Writer{Models: a.Models, Job: bulkJob}.Write(ctx, r.question(), found, func(text string, used []writer.Source, warning string) error {
+			points = append(points, point{text, list(used), warning})
 			return nil
 		})
 		if err != nil {
@@ -184,7 +184,7 @@ func (a *Activities) ReadPart(ctx context.Context, work, version string) error {
 				if err != nil {
 					return err
 				}
-				if _, err := tx.Exec(ctx, `INSERT INTO agents.part_points (version_id,number,firm_id,project_id,body,sources) VALUES ($1,$2,$3,$4,$5,$6) ON CONFLICT DO NOTHING`, version, from*100+i+1, who.FirmID(), project, p.text, raw); err != nil {
+				if _, err := tx.Exec(ctx, `INSERT INTO agents.part_points (version_id,number,firm_id,project_id,body,sources,warning) VALUES ($1,$2,$3,$4,$5,$6,$7) ON CONFLICT DO NOTHING`, version, from*100+i+1, who.FirmID(), project, p.text, raw, p.warning); err != nil {
 					return err
 				}
 			}
@@ -206,6 +206,7 @@ func (a *Activities) ReadPart(ctx context.Context, work, version string) error {
 type point struct {
 	text    string
 	sources []map[string]any
+	warning string
 }
 
 func (a *Activities) reading(ctx context.Context, who authz.AccessScope, version string) (r reading, err error) {
@@ -347,7 +348,7 @@ func (a *Activities) fill(ctx context.Context, t task, all []writer.Source) erro
 
 // eachPart walks parts in order with the points of the version in use.
 func eachPart(ctx context.Context, tx pgx.Tx, where string, arg any, do func(title, state string, points []point) error) error {
-	rows, err := tx.Query(ctx, `SELECT p.title, coalesce(v.status, f.status), coalesce((SELECT jsonb_agg(jsonb_build_object('text',x.body,'sources',x.sources) ORDER BY x.number) FROM
+	rows, err := tx.Query(ctx, `SELECT p.title, coalesce(v.status, f.status), coalesce((SELECT jsonb_agg(jsonb_build_object('text',x.body,'sources',x.sources,'warning',x.warning) ORDER BY x.number) FROM
 		(SELECT * FROM agents.part_points o WHERE o.version_id=p.current ORDER BY o.number LIMIT `+fmt.Sprint(mostPoints)+`) x),'[]')
 		FROM agents.task_parts p JOIN agents.part_versions f ON f.id=p.id LEFT JOIN agents.part_versions v ON v.id=p.current WHERE `+where+` ORDER BY p.created_at, p.position`, arg)
 	if err != nil {
@@ -365,12 +366,13 @@ func eachPart(ctx context.Context, tx pgx.Tx, where string, arg any, do func(tit
 		var saved []struct {
 			Text    string
 			Sources []map[string]any
+			Warning string
 		}
 		if err := json.Unmarshal(raw, &saved); err != nil {
 			return x, err
 		}
 		for _, p := range saved {
-			x.points = append(x.points, point{p.Text, p.Sources})
+			x.points = append(x.points, point{p.Text, p.Sources, p.Warning})
 		}
 		return x, nil
 	})

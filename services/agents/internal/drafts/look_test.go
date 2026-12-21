@@ -3,7 +3,7 @@ package drafts
 import (
 	"testing"
 
-	"legalai.local/legalai/services/agents/internal/doubt"
+	"legalai.local/legalai/libs/go/doubt"
 )
 
 const another = "The files give another figure for this as well. Check which one is right."

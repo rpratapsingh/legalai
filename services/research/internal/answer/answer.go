@@ -73,7 +73,7 @@ type Result struct {
 // Out receives progress in order. Paragraph is called only for checked text.
 type Out struct {
 	Status    func(string) error
-	Paragraph func(text string, sources []Source) error
+	Paragraph func(text string, sources []Source, warning string) error
 }
 
 // Run answers one question. Confirmed means the person said it is for their

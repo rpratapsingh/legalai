@@ -85,7 +85,7 @@ components:
       description: judgmentsChecked is 0 when the check could not be made.
       required: [judgmentsChecked, checkedUntil, events, followedBy, distinguishedBy]
       properties: { judgmentsChecked: { type: integer }, checkedUntil: { type: string }, events: { type: array, items: { $ref: "#/components/schemas/LaterEvent" } }, followedBy: { type: integer }, distinguishedBy: { type: integer } }
-    Paragraph: { type: object, required: [number, text, sources], properties: { number: { type: integer }, text: { type: string }, sources: { type: array, items: { $ref: "#/components/schemas/Source" } } } }
+    Paragraph: { type: object, required: [number, text, sources], properties: { number: { type: integer }, text: { type: string }, warning: { type: string, description: Why a lawyer should look at it first. Left out when there is no reason. }, sources: { type: array, items: { $ref: "#/components/schemas/Source" } } } }
     Ending: { type: object, required: [status, removed, keywordOnly], properties: { status: { $ref: "#/components/schemas/Status" }, removed: { type: integer, description: Paragraphs left out because their source did not hold up. }, keywordOnly: { type: boolean } } }
     Question:
       type: object

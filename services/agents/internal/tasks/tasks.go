@@ -758,10 +758,14 @@ func (a *Activities) Write(ctx context.Context, id string) (string, error) {
 	}
 	n := 0
 	began := time.Now()
-	r, err := writer.Writer{Models: a.Models}.Write(ctx, question, found, func(text string, used []writer.Source) error {
+	r, err := writer.Writer{Models: a.Models}.Write(ctx, question, found, func(text string, used []writer.Source, warning string) error {
 		n++
+		data := map[string]any{"text": text, "sources": list(used)}
+		if warning != "" {
+			data["warning"] = warning
+		}
 		return a.save(ctx, t.who, "saving a paragraph", func(tx pgx.Tx) error {
-			return t.show(ctx, tx, fmt.Sprintf("paragraph:%d", n), "paragraph", map[string]any{"text": text, "sources": list(used)})
+			return t.show(ctx, tx, fmt.Sprintf("paragraph:%d", n), "paragraph", data)
 		})
 	})
 	// Counts only: never the question or the answer.

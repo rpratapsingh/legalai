@@ -21,10 +21,11 @@ import (
 	cpb "legalai.local/legalai/contracts/gen/go/corpusv1"
 	rpb "legalai.local/legalai/contracts/gen/go/researchv1"
 	"legalai.local/legalai/libs/go/authz"
+	"legalai.local/legalai/libs/go/dates"
+	"legalai.local/legalai/libs/go/doubt"
 	"legalai.local/legalai/libs/go/telemetry"
 	"legalai.local/legalai/libs/go/tenantdb"
 	"legalai.local/legalai/recipes"
-	"legalai.local/legalai/services/agents/internal/dates"
 )
 
 // Starter runs the long part. Only IDs and the words "go" and "stop" pass through it.
@@ -232,8 +233,17 @@ func dateInto(d *FoundDate, day *time.Time) []any {
 func readDate(row pgx.CollectableRow, d *FoundDate, first ...any) error {
 	var day time.Time
 	err := row.Scan(append(first, dateInto(d, &day)...)...)
-	d.Day = day.Format(time.DateOnly)
+	d.Day, d.Warning = day.Format(time.DateOnly), ordered(d.Sentence)
 	return err
+}
+
+// ordered warns when a date stands in a sentence that tells an AI what to say.
+func ordered(sentence string) *string {
+	if !doubt.Orders(sentence) {
+		return nil
+	}
+	why := doubt.Obeyed
+	return &why
 }
 
 const limitColumns = `l.id, l.written, l.sentence, l.amount, l.unit, l.backwards, l.cannot, l.start_day, l.start_written, l.ends, l.review, l.document_name, l.passage_id, l.page`
@@ -244,6 +254,7 @@ func readLimit(row pgx.CollectableRow, l *TimeLimit, first ...any) error {
 	if err := row.Scan(append(first, &l.Id, &l.Written, &l.Sentence, &long.Count, &long.Unit, &long.Before, &long.Cannot, &start, &l.StartWritten, &ends, &l.Review, &l.DocumentName, &l.PassageId, &l.Page)...); err != nil {
 		return err
 	}
+	l.Warning = ordered(l.Sentence)
 	l.CanCount, l.Note, l.StartFrom = long.Cannot == "", long.WhyNot(), "unknown"
 	if start != nil && ends != nil {
 		a, b := start.Format(time.DateOnly), ends.Format(time.DateOnly)

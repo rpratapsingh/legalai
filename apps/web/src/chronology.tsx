@@ -3,7 +3,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
 import { ExportButtons } from "./export";
 import { day } from "./format";
-import { SourcePanel } from "./thread";
+import { SourcePanel, Warning } from "./thread";
 import { ArrowUpDown, Button, Eyebrow, Flag, Label, Problem, Search, Waiting } from "./ui";
 
 const active = (r?: Run) => r !== undefined && ["planning", "waiting", "working"].includes(r.status);
@@ -109,13 +109,13 @@ export function Dates({ project }: { project: Project }) {
   const row = (d: FoundDate) => (
     <li key={d.id} className={`grid grid-cols-[150px_1fr_auto] items-start gap-4 border-t border-line py-3 ${d.review === "dismissed" ? "opacity-60" : ""}`}>
       <span className="font-medium">{when(d)}{kindWords[d.kind] && <span className="mt-1 block"><Label look={d.kind === "deadline" ? "warn" : "plain"}>{kindWords[d.kind]}</Label></span>}</span>
-      <span><span className="block">{d.sentence}</span><SourceLink date={d} onOpen={setSource} /></span>
+      <span><span className="block">{d.sentence}</span><Warning text={d.warning} /><SourceLink date={d} onOpen={setSource} /></span>
       <Decide review={d.review} can={canEdit} onChange={(to) => review.mutate({ id: d.id, to })} />
     </li>);
   const limitRow = (l: TimeLimit) => (
     <li key={l.id} className={`grid grid-cols-[150px_1fr_auto] items-start gap-4 border-t border-dashed border-line py-3 ${l.review === "dismissed" ? "opacity-60" : ""}`}>
       <span className="font-medium italic">{ending(l)}<span className="mt-1 block not-italic"><Label look={l.ends ? "open" : "warn"}>{l.ends ? "Worked out, not in the file" : "Time limit"}</Label></span></span>
-      <span><span className="block">{l.sentence}</span><Counting limit={l} can={canEdit} /><SourceLink date={l} onOpen={setSource} /></span>
+      <span><span className="block">{l.sentence}</span><Warning text={l.warning} /><Counting limit={l} can={canEdit} /><SourceLink date={l} onOpen={setSource} /></span>
       <Decide review={l.review} can={canEdit} confirm={canConfirm(l)} onChange={(to) => reviewLimit.mutate({ limit: l, to })} />
     </li>);
   // Worked-out dates stand among the others by day. A date without a year comes last.

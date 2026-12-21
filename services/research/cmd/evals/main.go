@@ -270,7 +270,7 @@ func answerScores(ctx context.Context, law cpb.CorpusServiceClient, models mpb.M
 		g.Go(func() error {
 			var shown []answer.Source
 			n := 0
-			r, err := e.Run(gctx, answer.Question{Text: it.ask, Confirmed: true}, answer.Out{Status: func(string) error { return nil }, Paragraph: func(_ string, used []answer.Source) error {
+			r, err := e.Run(gctx, answer.Question{Text: it.ask, Confirmed: true}, answer.Out{Status: func(string) error { return nil }, Paragraph: func(_ string, used []answer.Source, _ string) error {
 				shown = append(shown, used...)
 				n++
 				return nil
