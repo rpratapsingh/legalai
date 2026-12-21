@@ -29,6 +29,7 @@ import (
 	"legalai.local/legalai/libs/go/tenantdb"
 	"legalai.local/legalai/libs/go/testdb"
 	"legalai.local/legalai/recipes"
+	"legalai.local/legalai/services/agents/internal/doubt"
 	"legalai.local/legalai/services/agents/internal/job"
 	"legalai.local/legalai/services/agents/migrations"
 	coredb "legalai.local/legalai/services/core/migrations"
@@ -417,7 +418,7 @@ func TestAFilledGapThatNeedsALookSaysWhich(t *testing.T) {
 	if _, err := w.write(nil); err != nil {
 		t.Fatal(err)
 	}
-	if got := w.text("SELECT string_agg(kind||': '||note, '|' ORDER BY position) FROM agents.draft_blocks"); got != "check: Something is missing here.|check: “Rs. 25,000”: "+notesFar {
+	if got := w.text("SELECT string_agg(kind||': '||note, '|' ORDER BY position) FROM agents.draft_blocks"); got != "check: Something is missing here.|check: “Rs. 25,000”: "+doubt.Far {
 		t.Errorf("the notes: %s", got)
 	}
 }

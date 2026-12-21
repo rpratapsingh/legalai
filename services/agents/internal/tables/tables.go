@@ -27,6 +27,7 @@ import (
 	"legalai.local/legalai/libs/go/verifier"
 	"legalai.local/legalai/libs/go/writer"
 	"legalai.local/legalai/recipes"
+	"legalai.local/legalai/services/agents/internal/doubt"
 	"legalai.local/legalai/services/agents/internal/job"
 )
 
@@ -239,7 +240,7 @@ func (a *Activities) ReadCell(ctx context.Context, fill, id string) error {
 			break
 		}
 		next := int(l.Passages[len(l.Passages)-1].Ordinal) + 1
-		points, removed, err := a.ask(ctx, c, l.Passages)
+		points, removed, ordered, err := a.ask(ctx, c, l.Passages)
 		if err != nil {
 			return job.Plain("reading for the question", err)
 		}
@@ -248,12 +249,16 @@ func (a *Activities) ReadCell(ctx context.Context, fill, id string) error {
 		}
 		if err := a.Base.Save(ctx, who, "saving the answers", func(tx pgx.Tx) error {
 			for i, p := range points {
-				if _, err := tx.Exec(ctx, `INSERT INTO agents.cell_points (cell_id,number,firm_id,project_id,answer,value,quote,passage_id,page) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9) ON CONFLICT DO NOTHING`,
-					id, from*100+i+1, who.FirmID(), project, p.shown, p.value, p.quote, p.passage, p.page); err != nil {
+				if _, err := tx.Exec(ctx, `INSERT INTO agents.cell_points (cell_id,number,firm_id,project_id,answer,value,quote,passage_id,page,doubt) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10) ON CONFLICT DO NOTHING`,
+					id, from*100+i+1, who.FirmID(), project, p.shown, p.value, p.quote, p.passage, p.page, p.doubt); err != nil {
 					return err
 				}
 			}
-			_, err := tx.Exec(ctx, `UPDATE agents.table_cells SET read_to=$2, removed=removed+$3 WHERE id=$1 AND status='reading'`, id, next, removed)
+			note := ""
+			if ordered {
+				note = doubt.Order
+			}
+			_, err := tx.Exec(ctx, `UPDATE agents.table_cells SET read_to=$2, removed=removed+$3, note=CASE WHEN $4='' THEN note ELSE $4 END WHERE id=$1 AND status='reading'`, id, next, removed, note)
 			return err
 		}); err != nil {
 			return err
@@ -262,14 +267,61 @@ func (a *Activities) ReadCell(ctx context.Context, fill, id string) error {
 			break
 		}
 	}
+	differs, err := a.elsewhere(ctx, fill, c)
+	if err != nil {
+		return err
+	}
 	if who, _, err = a.Base.Open(ctx, fill); err != nil {
 		return err
 	}
-	return a.endCell(ctx, who, c)
+	return a.endCell(ctx, who, c, differs)
+}
+
+// elsewhere goes through the whole file once more, with plain code, when one sum or
+// date was found. The place that changes it may be many pages further on.
+func (a *Activities) elsewhere(ctx context.Context, fill string, c cell) (bool, error) {
+	about := doubt.About(c.question)
+	if c.kind != Amount && c.kind != Date || len(about) == 0 {
+		return false, nil
+	}
+	who, _, err := a.Base.Open(ctx, fill)
+	if err != nil {
+		return false, err
+	}
+	var answers []string
+	if err := a.Base.Save(ctx, who, "looking at what was found", func(tx pgx.Tx) error {
+		rows, err := tx.Query(ctx, `SELECT DISTINCT answer FROM agents.cell_points WHERE cell_id=$1`, c.id)
+		if err != nil {
+			return err
+		}
+		answers, err = pgx.CollectRows(rows, pgx.RowTo[string])
+		return err
+	}); err != nil || len(answers) != 1 {
+		return false, err
+	}
+	for from := 0; ; {
+		if who, _, err = a.Base.Open(ctx, fill); err != nil {
+			return false, err
+		}
+		l, err := a.Files.ListPassages(authz.Pass(ctx, who), &spb.ListPassagesRequest{DocumentId: c.document, FromOrdinal: int32(from), Limit: 50})
+		if err != nil {
+			return false, job.Plain("reading the file again", err)
+		}
+		for _, p := range l.Passages {
+			if doubt.Differs(about, answers[0], p.Text) {
+				return true, nil
+			}
+		}
+		if len(l.Passages) < 50 {
+			return false, nil
+		}
+		from = int(l.Passages[len(l.Passages)-1].Ordinal) + 1
+	}
 }
 
 type point struct {
 	shown, value, quote, passage string
+	doubt                        string // why a lawyer should look first
 	page                         int32
 }
 
@@ -298,8 +350,9 @@ func (c cell) claim(answer string) string {
 }
 
 // ask gets answers from a few passages and keeps those that hold up: the quote is
-// there word for word, the value fits the column, and the passage supports it.
-func (a *Activities) ask(ctx context.Context, c cell, passages []*spb.Passage) (out []point, removed int, err error) {
+// there word for word, the value fits the column, and the passage supports it. A
+// sentence that gives orders to an AI is no answer, and the cell says that it is there.
+func (a *Activities) ask(ctx context.Context, c cell, passages []*spb.Passage) (out []point, removed int, ordered bool, err error) {
 	given, at := map[string]string{}, map[string]*spb.Passage{}
 	var sources []*mpb.Source
 	for i, p := range passages {
@@ -310,13 +363,13 @@ func (a *Activities) ask(ctx context.Context, c cell, passages []*spb.Passage) (
 	user := "Question:\n" + c.question + "\n" + c.hint()
 	raw, err := writer.Ask(ctx, a.Models, a.Recipe.Job, a.Recipe.Rules, sources, user, schema)
 	if err != nil {
-		return nil, 0, err
+		return nil, 0, false, err
 	}
 	var reply struct {
 		Answers []struct{ Answer, Source, Quote string }
 	}
 	if json.Unmarshal([]byte(raw), &reply) != nil {
-		return nil, 1, nil // a reply we cannot read is an answer we do not show
+		return nil, 1, false, nil // a reply we cannot read is an answer we do not show
 	}
 	support := writer.Support(a.Models, c.question, sources)
 	for _, r := range reply.Answers {
@@ -330,9 +383,13 @@ func (a *Activities) ask(ctx context.Context, c cell, passages []*spb.Passage) (
 			removed++
 			continue
 		}
+		if doubt.Ordered(given[label], r.Quote) {
+			removed, ordered = removed+1, true
+			continue
+		}
 		why, err := verifier.Check(ctx, verifier.Paragraph{Text: c.claim(shown), Sources: []string{label}, Quote: r.Quote}, given, support)
 		if err != nil {
-			return nil, 0, err
+			return nil, 0, false, err
 		}
 		if why != verifier.OK {
 			removed++
@@ -341,25 +398,41 @@ func (a *Activities) ask(ctx context.Context, c cell, passages []*spb.Passage) (
 		if slices.ContainsFunc(out, func(p point) bool { return p.shown == shown }) {
 			continue
 		}
-		out = append(out, point{shown, value, strings.TrimSpace(r.Quote), at[label].Id, at[label].Page})
+		out = append(out, point{shown, value, strings.TrimSpace(r.Quote), at[label].Id, c.look(given[label], r.Quote), at[label].Page})
 	}
-	return out, removed, nil
+	return out, removed, ordered, nil
+}
+
+// look says why a lawyer should check an answer first. Answers in words are read
+// anyway, so this is for those that look settled at a glance.
+func (c cell) look(source, quoted string) string {
+	if c.kind == Text || c.kind == Choice || doubt.Speaks(doubt.About(c.question), source, quoted) {
+		return ""
+	}
+	return doubt.Far
 }
 
 // endCell sums up what was found in the whole file. Two different answers to a
 // question that has one are for a lawyer to settle, never for us to choose from.
-func (a *Activities) endCell(ctx context.Context, who authz.AccessScope, c cell) error {
+func (a *Activities) endCell(ctx context.Context, who authz.AccessScope, c cell, differs bool) error {
 	return a.Base.Save(ctx, who, "ending the cell", func(tx pgx.Tx) error {
-		rows, err := tx.Query(ctx, `SELECT answer, min(value) FROM agents.cell_points WHERE cell_id=$1 GROUP BY answer ORDER BY min(number)`, c.id)
+		rows, err := tx.Query(ctx, `SELECT answer, min(value), max(doubt) FROM agents.cell_points WHERE cell_id=$1 GROUP BY answer ORDER BY min(number)`, c.id)
 		if err != nil {
 			return err
 		}
-		type found struct{ Answer, Value string }
+		type found struct{ Answer, Value, Doubt string }
 		all, err := pgx.CollectRows(rows, pgx.RowToStructByPos[found])
 		if err != nil {
 			return err
 		}
+		// An order to an AI was noted while reading.
 		state, answer, value, note := "found", "", "", ""
+		if err := tx.QueryRow(ctx, `SELECT note FROM agents.table_cells WHERE id=$1`, c.id).Scan(&note); err != nil {
+			return err
+		}
+		if note != "" {
+			state = "check"
+		}
 		var answers []string
 		for _, f := range all[:min(len(all), mostFound)] {
 			answers = append(answers, f.Answer)
@@ -367,10 +440,18 @@ func (a *Activities) endCell(ctx context.Context, who authz.AccessScope, c cell)
 		switch {
 		case len(all) == 0 && c.unread != "":
 			state, note = "check", "Nothing found, but these pages could not be read: "+c.unread+"."
+		case len(all) == 0 && note != "":
 		case len(all) == 0:
 			state = "not_found"
 		case len(all) == 1:
 			answer, value = all[0].Answer, all[0].Value
+			why := all[0].Doubt
+			if differs {
+				why = doubt.Another
+			}
+			if why != "" {
+				state, note = "check", strings.TrimSpace(why+" "+note)
+			}
 		case c.kind == Text:
 			answer = strings.Join(answers, "\n")
 			if len(all) > mostFound {
