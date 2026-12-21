@@ -126,7 +126,7 @@ function Copy({ project, review: c, accepted }: { project: Project; review: Cont
     <section aria-label="Copy with tracked changes" className="mt-4 rounded border border-line px-4 py-3 text-[13px]">
       <div className="flex flex-wrap items-center gap-x-4 gap-y-2"><Button disabled={make.isPending} onClick={() => make.mutate(id)}>{got ? "Make another copy" : "Make a copy with tracked changes"}</Button>
         <label className="flex items-center gap-1.5"><input type="checkbox" className="accent-act" checked={comments} onChange={(e) => setComments(e.target.checked)} />Add the reasons as comments</label></div>
-      <p className="m-0 mt-2 text-soft">{comments ? "Whoever gets the file can read the reasons, the other side too. Take the comments out before you send it." : `It holds ${accepted === 1 ? "the edit" : `the ${accepted} edits`} you accepted. The contract itself stays as it is.`}</p>
+      <p className="m-0 mt-2 text-soft">{comments ? "Whoever gets the file can read the reasons, the other side too. Take the comments out before you send it." : `Made from ${accepted === 1 ? "the edit" : `the ${accepted} edits`} you accepted. The contract itself stays as it is.`}</p>
       {make.isPending && <Waiting>Making the copy…</Waiting>}
       {make.error && <Problem error={make.error} />}
       {got && <div role="status" className="mt-3 border-t border-line pt-3">
@@ -134,7 +134,7 @@ function Copy({ project, review: c, accepted }: { project: Project; review: Cont
           <p className="m-0 font-medium wrap-anywhere">{got.name}</p>
           <div className="mt-1.5">{file?.status === "ready" ? <SaveFile projectId={project.id} id={file.id} name={file.name} label="Download" quiet={false} /> : file?.status === "failed" ? <p className="m-0 text-warn">The copy could not be used. {file.problem}</p> : files.error ? <Problem error={files.error} retry={() => void files.refetch()} /> : <Waiting>The copy is being scanned…</Waiting>}</div>
           {got.addedAfter && <p className="m-0 mt-2">New clauses were put after “{got.addedAfter}”. Check that they belong there, and their numbers.</p>}</>}
-        {got.notMade.length > 0 && <><p className="m-0 mt-2 font-medium text-warn">{got.notMade.length === 1 ? "One edit is not in a copy. Make it by hand:" : `${got.notMade.length} edits are not in a copy. Make them by hand:`}</p><ul className="m-0 pl-5">{got.notMade.map((x, i) => <li key={i}>{x.topic}: {whyNot[x.reason]}.</li>)}</ul></>}
+        {got.notMade.length > 0 && <><p className="m-0 mt-2 font-medium text-warn">{got.notMade.length === 1 ? "One edit could not be made. Do it by hand:" : `${got.notMade.length} edits could not be made. Do them by hand:`}</p><ul className="m-0 pl-5">{got.notMade.map((x, i) => <li key={i}>{x.topic}: {whyNot[x.reason]}.</li>)}</ul></>}
       </div>}
     </section>
   );
