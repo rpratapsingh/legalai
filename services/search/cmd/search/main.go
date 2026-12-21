@@ -24,13 +24,15 @@ import (
 	"legalai.local/legalai/libs/go/health"
 	"legalai.local/legalai/libs/go/osearch"
 	"legalai.local/legalai/libs/go/rpc"
+	"legalai.local/legalai/libs/go/telemetry"
 	"legalai.local/legalai/libs/go/tenantdb"
+	"legalai.local/legalai/libs/go/usage"
 	"legalai.local/legalai/services/search/internal/store"
 	"legalai.local/legalai/services/search/migrations"
 )
 
 func main() {
-	slog.SetDefault(slog.New(slog.NewJSONHandler(os.Stdout, nil)).With("service", "search"))
+	defer telemetry.Start(context.Background(), "search")()
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	defer stop()
 	run := serve
@@ -67,7 +69,7 @@ func serve(ctx context.Context) error {
 		return err
 	}
 	defer db.Close()
-	models, err := rpc.Dial(os.Getenv("MODELGW_ADDR"))
+	models, err := rpc.Dial(os.Getenv("MODELGW_ADDR"), usage.Dial()...)
 	if err != nil {
 		return err
 	}
@@ -80,8 +82,9 @@ func serve(ctx context.Context) error {
 	if err != nil {
 		return err
 	}
-	g := rpc.NewServer(grpc.UnaryInterceptor(authz.RequireGRPC(key)), grpc.MaxRecvMsgSize(16<<20))
+	g := rpc.NewServer(grpc.UnaryInterceptor(authz.RequireGRPCExcept(key, pb.SearchEraseService_ServiceDesc.ServiceName)), grpc.MaxRecvMsgSize(16<<20))
 	pb.RegisterSearchServiceServer(g, s)
+	pb.RegisterSearchEraseServiceServer(g, &store.Eraser{DB: db, Search: s.Search, Index: s.Index})
 	go func() { <-ctx.Done(); g.GracefulStop() }()
 	health.Ready(ctx)
 	slog.Info("ready")

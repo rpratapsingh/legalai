@@ -143,6 +143,9 @@ func (s *server) SearchDocuments(ctx context.Context, r SearchDocumentsRequestOb
 	if err != nil {
 		return nil, err
 	}
+	if err := s.change(ctx, `SELECT core.log_use($1,'files.searched',NULL)`, r.ProjectId); err != nil {
+		return nil, err
+	}
 	found, err := s.search.SearchProject(authz.Pass(ctx, who(ctx)), &spb.SearchProjectRequest{ProjectId: r.ProjectId.String(), Query: q, Limit: 20})
 	if err != nil {
 		return nil, err

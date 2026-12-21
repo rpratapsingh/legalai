@@ -3,6 +3,7 @@ package authz
 import (
 	"context"
 	"crypto/ed25519"
+	"strings"
 
 	"google.golang.org/grpc"
 	"google.golang.org/grpc/codes"
@@ -16,6 +17,18 @@ const metadataKey = "x-legalai-scope"
 // signed token, so the other service checks it for itself. It lasts a minute.
 func Pass(ctx context.Context, s AccessScope) context.Context {
 	return metadata.AppendToOutgoingContext(ctx, metadataKey, s.token)
+}
+
+// RequireGRPCExcept is RequireGRPC, apart from one service whose calls only name a
+// piece of work that the database itself allows or refuses.
+func RequireGRPCExcept(key ed25519.PublicKey, service string) grpc.UnaryServerInterceptor {
+	need := RequireGRPC(key)
+	return func(ctx context.Context, in any, info *grpc.UnaryServerInfo, next grpc.UnaryHandler) (any, error) {
+		if strings.HasPrefix(info.FullMethod, "/"+service+"/") {
+			return next(ctx, in)
+		}
+		return need(ctx, in, info, next)
+	}
 }
 
 // RequireGRPC refuses calls that carry no valid identity.

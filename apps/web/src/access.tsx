@@ -1,6 +1,7 @@
 import { type Access, core, type Group, type PersonInfo, type Project, read, type Role } from "@legalai/api-client";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
+import { DeleteMatter } from "./deletions";
 import { Button, Eyebrow, Label, Problem, Waiting } from "./ui";
 
 export const usePeople = () => useQuery<PersonInfo[]>({ queryKey: ["people"], queryFn: async () => (await read(core.GET("/v1/people"))).people });
@@ -32,9 +33,9 @@ export function MatterPeople({ project }: { project: Project }) {
   });
   const on = access.data;
   const free = (colleagues.data ?? []).filter((p) => !on?.people.some((x) => x.id === p.id)), freeGroups = (groups.data ?? []).filter((g) => !on?.groups.some((x) => x.id === g.id));
-  const line = (kind: Change["kind"], x: { id: string; role: Role }, name: string, about: string) => (
+  const line = (kind: Change["kind"], x: { id: string; role: Role }, name: string, about: string, out = "") => (
     <li key={x.id} className="flex flex-wrap items-center justify-between gap-3 border-t border-line py-2.5">
-      <span className="min-w-0"><span className="block truncate font-medium">{name}</span><span className="block truncate text-[13px] text-soft">{about}</span></span>
+      <span className="min-w-0"><span className="block truncate font-medium">{name}</span><span className="block truncate text-[13px] text-soft">{about}</span>{out && <span className="block text-[13px] text-warn">{out}</span>}</span>
       {owner ? <span className="flex items-center gap-2"><RoleSelect label={`Role of ${name}`} value={x.role} disabled={change.isPending} onChange={(to) => change.mutate({ kind, id: x.id, role: to })} /><Button quiet disabled={change.isPending} aria-label={`Remove ${name}`} onClick={() => change.mutate({ kind, id: x.id, role: null })}>Remove</Button></span> : <Label>{roles[x.role].name}</Label>}
     </li>);
   return <>
@@ -50,7 +51,8 @@ export function MatterPeople({ project }: { project: Project }) {
       <p className="m-0 w-full text-[13px] text-soft">{roles[role].can}.</p></form>}
     {change.error && <Problem error={change.error} />}
     {change.error && <p className="m-0 mb-3 text-[13px] text-soft">A matter always keeps at least one owner.</p>}
-    {on && on.groups.length > 0 && <section className="mb-5"><Eyebrow className="mb-1">Groups</Eyebrow><ul className="m-0 list-none p-0">{on.groups.map((g) => line("group", g, g.name, people(g.members)))}</ul></section>}
-    {on && <section><Eyebrow className="mb-1">People</Eyebrow><ul className="m-0 list-none p-0">{on.people.map((p) => line("person", p, called(p), p.name ? p.email : ""))}</ul></section>}
+    {on && on.groups.length > 0 && <section className="mb-5"><Eyebrow className="mb-1">Groups</Eyebrow><ul className="m-0 list-none p-0">{on.groups.map((g) => line("group", g, g.name, people(g.members), g.keptOut ? `${people(g.keptOut)} in this group cannot open this matter. Ask a firm admin.` : ""))}</ul></section>}
+    {on && <section><Eyebrow className="mb-1">People</Eyebrow><ul className="m-0 list-none p-0">{on.people.map((p) => line("person", p, called(p), p.name ? p.email : "", p.keptOut ? "Cannot open this matter. Ask a firm admin." : ""))}</ul></section>}
+    {owner && <DeleteMatter project={project} />}
   </>;
 }

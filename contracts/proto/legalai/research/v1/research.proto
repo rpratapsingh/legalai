@@ -15,3 +15,11 @@ message OpenThreadResponse {}
 message ReadThreadRequest { string thread_id = 1; int32 limit = 2; }
 message ReadThreadResponse { repeated Exchange exchanges = 1; }
 message Exchange { string question = 1; string answer = 2; }
+
+// No identity comes with this call. It only names a deletion, and does nothing
+// unless core says it is approved, due and not held.
+service ThreadEraseService {
+  rpc EraseThreads(EraseThreadsRequest) returns (EraseThreadsResponse);
+}
+message EraseThreadsRequest { string deletion_id = 1; bool count_only = 2; }
+message EraseThreadsResponse { int64 found = 1; }

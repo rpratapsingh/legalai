@@ -19,6 +19,15 @@ from temporalio.worker import Worker
 from docproc import one
 
 QUEUE = "docproc"
+# Numbers only. "again" is tried again, "ended" is a file nobody can read.
+COUNTS = {"ok": 0, "again": 0, "ended": 0, "pages": 0}
+
+
+def metrics() -> bytes:
+    lines = ["# TYPE legalai_documents_read_total counter"]
+    lines += [f'legalai_documents_read_total{{outcome="{o}"}} {COUNTS[o]}' for o in ("ok", "again", "ended")]
+    lines += ["# TYPE legalai_document_pages_total counter", f"legalai_document_pages_total {COUNTS['pages']}"]
+    return ("\n".join(lines) + "\n").encode()
 
 
 @dataclass
@@ -41,6 +50,19 @@ class Reader:
 
     @activity.defn(name="ExtractText")
     async def extract(self, prefix: str) -> Extracted:
+        outcome = "again"
+        try:
+            done = await self.read(prefix)
+            outcome = "ok"
+            COUNTS["pages"] += done.pages
+            return done
+        except ApplicationError as e:
+            outcome = "ended" if e.non_retryable else "again"
+            raise
+        finally:
+            COUNTS[outcome] += 1
+
+    async def read(self, prefix: str) -> Extracted:
         with tempfile.TemporaryDirectory(prefix="docproc-") as folder:
             source, target = Path(folder, "in"), Path(folder, "out.json")
             await asyncio.to_thread(self.s3.download_file, self.bucket, prefix + "original", str(source))
@@ -82,7 +104,8 @@ async def health(stop: asyncio.Event) -> None:
         line = await reader.readline()
         bad = stop.is_set() and b"/readyz" in line
         writer.write(b"HTTP/1.1 503 Stopping\r\n" if bad else b"HTTP/1.1 200 OK\r\n")
-        writer.write(b"Content-Length: 0\r\nConnection: close\r\n\r\n")
+        body = metrics() if b" /metrics " in line else b""
+        writer.write(b"Content-Type: text/plain; version=0.0.4\r\nContent-Length: %d\r\nConnection: close\r\n\r\n%s" % (len(body), body))
         await writer.drain()
         writer.close()
 

@@ -12,6 +12,7 @@ import (
 	"github.com/aws/aws-sdk-go-v2/aws"
 	"github.com/aws/aws-sdk-go-v2/credentials"
 	"github.com/aws/aws-sdk-go-v2/service/s3"
+	"github.com/aws/aws-sdk-go-v2/service/s3/types"
 	"github.com/google/uuid"
 )
 
@@ -92,4 +93,45 @@ func (s *Store) Put(ctx context.Context, bucket, key string, body io.ReadSeeker)
 func (s *Store) Delete(ctx context.Context, bucket, key string) error {
 	_, err := s.api.DeleteObject(ctx, &s3.DeleteObjectInput{Bucket: &bucket, Key: &key})
 	return err
+}
+
+// Erase removes everything under a prefix in both buckets, with every older
+// version, and says how many it found. With countOnly nothing is removed. The
+// prefix must name a firm and a matter, so a mistake cannot empty a bucket.
+func (s *Store) Erase(ctx context.Context, firm, project uuid.UUID, document *uuid.UUID, countOnly bool) (found int64, err error) {
+	if firm == uuid.Nil || project == uuid.Nil || document != nil && *document == uuid.Nil {
+		return 0, errors.New("files: say which firm and matter")
+	}
+	prefix := fmt.Sprintf("%s/%s/", firm, project)
+	if document != nil {
+		prefix += document.String() + "/"
+	}
+	for _, bucket := range []string{s.Quarantine, s.Documents} {
+		pages := s3.NewListObjectVersionsPaginator(s.api, &s3.ListObjectVersionsInput{Bucket: &bucket, Prefix: &prefix})
+		for pages.HasMorePages() {
+			page, err := pages.NextPage(ctx)
+			if err != nil {
+				return found, err
+			}
+			var all []types.ObjectIdentifier
+			for _, v := range page.Versions {
+				all = append(all, types.ObjectIdentifier{Key: v.Key, VersionId: v.VersionId})
+			}
+			for _, v := range page.DeleteMarkers {
+				all = append(all, types.ObjectIdentifier{Key: v.Key, VersionId: v.VersionId})
+			}
+			found += int64(len(all))
+			if countOnly || len(all) == 0 {
+				continue
+			}
+			out, err := s.api.DeleteObjects(ctx, &s3.DeleteObjectsInput{Bucket: &bucket, Delete: &types.Delete{Objects: all, Quiet: aws.Bool(true)}})
+			if err != nil {
+				return found, err
+			}
+			if len(out.Errors) > 0 {
+				return found, fmt.Errorf("files: %d could not be erased", len(out.Errors))
+			}
+		}
+	}
+	return found, nil
 }

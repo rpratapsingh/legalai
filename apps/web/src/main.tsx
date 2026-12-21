@@ -4,13 +4,14 @@ import { createRootRoute, createRoute, createRouter, Outlet, RouterProvider } fr
 import { StrictMode } from "react";
 import { createRoot } from "react-dom/client";
 import { useMe } from "./data";
-import { DatesTab, DocumentsTab, FindingsTab, MatterLayout, MemoryTab, PeopleTab, TablePage, TablesTab, ThreadPage, ThreadsTab, WorkTab } from "./matter";
+import { DatesTab, DocumentsTab, FindingsTab, MatterLayout, ActivityTab, MemoryTab, PeopleTab, TablePage, TablesTab, ThreadPage, ThreadsTab, WorkTab } from "./matter";
 import { Review } from "./review";
 import { Page, Shell } from "./shell";
 import "./styles.css";
 import { ControlCenter } from "./control";
+import { SignInPage } from "./signin";
 import { applyTheme, savedTheme } from "./theme";
-import { Mark, Problem, Waiting } from "./ui";
+import { Problem, Waiting } from "./ui";
 import { FilePage, placeFrom } from "./viewer";
 import { ClientPage, NewThread, Workspaces } from "./workspaces";
 
@@ -24,7 +25,7 @@ function App() {
   const me = useMe();
   if (me.isPending) return <main className="p-10"><Waiting>Opening legalAI…</Waiting></main>;
   if (me.error instanceof ApiError && me.error.status === 401) {
-    return <main className="mx-auto mt-32 max-w-sm p-6"><Mark size={32} /><h1 className="mt-4 mb-0 text-2xl font-semibold tracking-tight">legalAI</h1><p className="mt-1 mb-6 text-soft">Legal research and case work, with every source checked.</p><a href="/api/core/v1/auth/login" className="inline-block rounded bg-act px-4 py-2 text-[13px] font-medium text-on-act no-underline">Sign in with your firm account</a></main>;
+    return <SignInPage />;
   }
   if (!me.data) return <main className="p-10"><Problem error={me.error} retry={() => void me.refetch()} /></main>;
   if (me.data.isReviewer) return <Review me={me.data} />; // our own lawyers see no firm's work
@@ -43,12 +44,13 @@ const dates = createRoute({ getParentRoute: () => matter, path: "/dates", compon
 const findings = createRoute({ getParentRoute: () => matter, path: "/findings", component: FindingsTab });
 const tables = createRoute({ getParentRoute: () => matter, path: "/tables", component: TablesTab });
 const table = createRoute({ getParentRoute: () => matter, path: "/tables/$tableId", component: TablePage });
+const activity = createRoute({ getParentRoute: () => matter, path: "/activity", component: ActivityTab });
 const people = createRoute({ getParentRoute: () => matter, path: "/people", component: PeopleTab });
 const memory = createRoute({ getParentRoute: () => matter, path: "/memory", component: MemoryTab });
 const work = createRoute({ getParentRoute: () => matter, path: "/work", component: WorkTab });
 const thread = createRoute({ getParentRoute: () => matter, path: "/threads/$threadId", component: ThreadPage });
 const file = createRoute({ getParentRoute: () => root, path: "/projects/$projectId/file", component: FilePage, validateSearch: placeFrom });
-const router = createRouter({ routeTree: root.addChildren([home, start, control, client, file, matter.addChildren([threads, work, tables, table, documents, dates, findings, memory, people, thread])]) });
+const router = createRouter({ routeTree: root.addChildren([home, start, control, client, file, matter.addChildren([threads, work, tables, table, documents, dates, findings, memory, people, activity, thread])]) });
 declare module "@tanstack/react-router" { interface Register { router: typeof router } }
 
 applyTheme(savedTheme());

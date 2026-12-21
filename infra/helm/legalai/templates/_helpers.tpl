@@ -2,6 +2,9 @@
 {{- define "legalai.env" -}}
 {{- $root := .root -}}{{- $s := .service -}}
 - { name: HEALTH_ADDR, value: ":{{ $root.Values.healthPort }}" }
+{{- with $root.Values.monitoring.collector.host }}
+- { name: OTEL_EXPORTER_OTLP_ENDPOINT, value: "http://{{ . }}:{{ $root.Values.monitoring.collector.port }}" }
+{{- end }}
 - { name: MODEL_PROFILE, value: {{ $root.Values.modelProfile | quote }} }
 {{- range $name, $port := $s.listen }}
 - { name: {{ $name }}, value: ":{{ index $s.ports $port }}" }

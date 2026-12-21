@@ -265,6 +265,102 @@ func (x *Exchange) GetAnswer() string {
 	return ""
 }
 
+type EraseThreadsRequest struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	DeletionId    string                 `protobuf:"bytes,1,opt,name=deletion_id,json=deletionId,proto3" json:"deletion_id,omitempty"`
+	CountOnly     bool                   `protobuf:"varint,2,opt,name=count_only,json=countOnly,proto3" json:"count_only,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *EraseThreadsRequest) Reset() {
+	*x = EraseThreadsRequest{}
+	mi := &file_legalai_research_v1_research_proto_msgTypes[5]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *EraseThreadsRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*EraseThreadsRequest) ProtoMessage() {}
+
+func (x *EraseThreadsRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_legalai_research_v1_research_proto_msgTypes[5]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use EraseThreadsRequest.ProtoReflect.Descriptor instead.
+func (*EraseThreadsRequest) Descriptor() ([]byte, []int) {
+	return file_legalai_research_v1_research_proto_rawDescGZIP(), []int{5}
+}
+
+func (x *EraseThreadsRequest) GetDeletionId() string {
+	if x != nil {
+		return x.DeletionId
+	}
+	return ""
+}
+
+func (x *EraseThreadsRequest) GetCountOnly() bool {
+	if x != nil {
+		return x.CountOnly
+	}
+	return false
+}
+
+type EraseThreadsResponse struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Found         int64                  `protobuf:"varint,1,opt,name=found,proto3" json:"found,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *EraseThreadsResponse) Reset() {
+	*x = EraseThreadsResponse{}
+	mi := &file_legalai_research_v1_research_proto_msgTypes[6]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *EraseThreadsResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*EraseThreadsResponse) ProtoMessage() {}
+
+func (x *EraseThreadsResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_legalai_research_v1_research_proto_msgTypes[6]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use EraseThreadsResponse.ProtoReflect.Descriptor instead.
+func (*EraseThreadsResponse) Descriptor() ([]byte, []int) {
+	return file_legalai_research_v1_research_proto_rawDescGZIP(), []int{6}
+}
+
+func (x *EraseThreadsResponse) GetFound() int64 {
+	if x != nil {
+		return x.Found
+	}
+	return 0
+}
+
 var File_legalai_research_v1_research_proto protoreflect.FileDescriptor
 
 const file_legalai_research_v1_research_proto_rawDesc = "" +
@@ -283,12 +379,21 @@ const file_legalai_research_v1_research_proto_rawDesc = "" +
 	"\texchanges\x18\x01 \x03(\v2\x1d.legalai.research.v1.ExchangeR\texchanges\">\n" +
 	"\bExchange\x12\x1a\n" +
 	"\bquestion\x18\x01 \x01(\tR\bquestion\x12\x16\n" +
-	"\x06answer\x18\x02 \x01(\tR\x06answer2\xcd\x01\n" +
+	"\x06answer\x18\x02 \x01(\tR\x06answer\"U\n" +
+	"\x13EraseThreadsRequest\x12\x1f\n" +
+	"\vdeletion_id\x18\x01 \x01(\tR\n" +
+	"deletionId\x12\x1d\n" +
+	"\n" +
+	"count_only\x18\x02 \x01(\bR\tcountOnly\",\n" +
+	"\x14EraseThreadsResponse\x12\x14\n" +
+	"\x05found\x18\x01 \x01(\x03R\x05found2\xcd\x01\n" +
 	"\rThreadService\x12]\n" +
 	"\n" +
 	"OpenThread\x12&.legalai.research.v1.OpenThreadRequest\x1a'.legalai.research.v1.OpenThreadResponse\x12]\n" +
 	"\n" +
-	"ReadThread\x12&.legalai.research.v1.ReadThreadRequest\x1a'.legalai.research.v1.ReadThreadResponseB>Z<legalai.local/legalai/contracts/gen/go/researchv1;researchv1b\x06proto3"
+	"ReadThread\x12&.legalai.research.v1.ReadThreadRequest\x1a'.legalai.research.v1.ReadThreadResponse2y\n" +
+	"\x12ThreadEraseService\x12c\n" +
+	"\fEraseThreads\x12(.legalai.research.v1.EraseThreadsRequest\x1a).legalai.research.v1.EraseThreadsResponseB>Z<legalai.local/legalai/contracts/gen/go/researchv1;researchv1b\x06proto3"
 
 var (
 	file_legalai_research_v1_research_proto_rawDescOnce sync.Once
@@ -302,22 +407,26 @@ func file_legalai_research_v1_research_proto_rawDescGZIP() []byte {
 	return file_legalai_research_v1_research_proto_rawDescData
 }
 
-var file_legalai_research_v1_research_proto_msgTypes = make([]protoimpl.MessageInfo, 5)
+var file_legalai_research_v1_research_proto_msgTypes = make([]protoimpl.MessageInfo, 7)
 var file_legalai_research_v1_research_proto_goTypes = []any{
-	(*OpenThreadRequest)(nil),  // 0: legalai.research.v1.OpenThreadRequest
-	(*OpenThreadResponse)(nil), // 1: legalai.research.v1.OpenThreadResponse
-	(*ReadThreadRequest)(nil),  // 2: legalai.research.v1.ReadThreadRequest
-	(*ReadThreadResponse)(nil), // 3: legalai.research.v1.ReadThreadResponse
-	(*Exchange)(nil),           // 4: legalai.research.v1.Exchange
+	(*OpenThreadRequest)(nil),    // 0: legalai.research.v1.OpenThreadRequest
+	(*OpenThreadResponse)(nil),   // 1: legalai.research.v1.OpenThreadResponse
+	(*ReadThreadRequest)(nil),    // 2: legalai.research.v1.ReadThreadRequest
+	(*ReadThreadResponse)(nil),   // 3: legalai.research.v1.ReadThreadResponse
+	(*Exchange)(nil),             // 4: legalai.research.v1.Exchange
+	(*EraseThreadsRequest)(nil),  // 5: legalai.research.v1.EraseThreadsRequest
+	(*EraseThreadsResponse)(nil), // 6: legalai.research.v1.EraseThreadsResponse
 }
 var file_legalai_research_v1_research_proto_depIdxs = []int32{
 	4, // 0: legalai.research.v1.ReadThreadResponse.exchanges:type_name -> legalai.research.v1.Exchange
 	0, // 1: legalai.research.v1.ThreadService.OpenThread:input_type -> legalai.research.v1.OpenThreadRequest
 	2, // 2: legalai.research.v1.ThreadService.ReadThread:input_type -> legalai.research.v1.ReadThreadRequest
-	1, // 3: legalai.research.v1.ThreadService.OpenThread:output_type -> legalai.research.v1.OpenThreadResponse
-	3, // 4: legalai.research.v1.ThreadService.ReadThread:output_type -> legalai.research.v1.ReadThreadResponse
-	3, // [3:5] is the sub-list for method output_type
-	1, // [1:3] is the sub-list for method input_type
+	5, // 3: legalai.research.v1.ThreadEraseService.EraseThreads:input_type -> legalai.research.v1.EraseThreadsRequest
+	1, // 4: legalai.research.v1.ThreadService.OpenThread:output_type -> legalai.research.v1.OpenThreadResponse
+	3, // 5: legalai.research.v1.ThreadService.ReadThread:output_type -> legalai.research.v1.ReadThreadResponse
+	6, // 6: legalai.research.v1.ThreadEraseService.EraseThreads:output_type -> legalai.research.v1.EraseThreadsResponse
+	4, // [4:7] is the sub-list for method output_type
+	1, // [1:4] is the sub-list for method input_type
 	1, // [1:1] is the sub-list for extension type_name
 	1, // [1:1] is the sub-list for extension extendee
 	0, // [0:1] is the sub-list for field type_name
@@ -334,9 +443,9 @@ func file_legalai_research_v1_research_proto_init() {
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_legalai_research_v1_research_proto_rawDesc), len(file_legalai_research_v1_research_proto_rawDesc)),
 			NumEnums:      0,
-			NumMessages:   5,
+			NumMessages:   7,
 			NumExtensions: 0,
-			NumServices:   1,
+			NumServices:   2,
 		},
 		GoTypes:           file_legalai_research_v1_research_proto_goTypes,
 		DependencyIndexes: file_legalai_research_v1_research_proto_depIdxs,

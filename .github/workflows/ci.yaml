@@ -33,6 +33,10 @@ jobs:
           tf cells/example init -backend=false -input=false && tf cells/example validate
           tf modules/cell init -backend=false -input=false && tf modules/cell test
       - run: helm lint infra/helm/legalai --set secretName=legalai && helm template legalai infra/helm/legalai --set secretName=legalai >/dev/null
+      # Alerts fire when they should, and stay quiet otherwise.
+      - run: |
+          docker run --rm --entrypoint promtool -v "$PWD/infra/monitoring:/m:ro" -w /m prom/prometheus:v3.17.0 check rules alerts.yaml
+          docker run --rm --entrypoint promtool -v "$PWD/infra/monitoring:/m:ro" -w /m prom/prometheus:v3.17.0 test rules alerts.test.yaml
 
   # Builds every image, installs the chart on a real cluster and uses the product.
   cluster:

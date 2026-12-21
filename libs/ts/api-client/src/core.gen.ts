@@ -255,6 +255,401 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/walls": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** @description For admins. Leaves out walls that concern the admin who asks. */
+        get: operations["listWalls"];
+        put?: never;
+        /** @description For admins. Keeps a person or group away from a matter or a whole client, whatever else they were given. 400 for a wall against yourself, 409 when there already is such a wall. */
+        post: operations["addWall"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/walls/{wallId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                wallId: string;
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /** @description For admins. The wall is kept in the records. */
+        delete: operations["liftWall"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/wall-targets": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** @description For admins. Clients and matters by name, and nothing else about them. */
+        get: operations["findWallTargets"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/log": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** @description For admins. Who did what and when, newest first. Never a question, an answer, a file name or a quote. */
+        get: operations["readLog"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/log/export": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** @description For admins. The same as an Excel file. Saving it is itself written to the log first. */
+        get: operations["exportLog"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/projects/{projectId}/log": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                projectId: components["parameters"]["ProjectId"];
+            };
+            cookie?: never;
+        };
+        /** @description For the matter's owner. */
+        get: operations["readMatterLog"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/projects/{projectId}/log/export": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                projectId: components["parameters"]["ProjectId"];
+            };
+            cookie?: never;
+        };
+        get: operations["exportMatterLog"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/projects/{projectId}/deletion": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                projectId: components["parameters"]["ProjectId"];
+            };
+            cookie?: never;
+        };
+        /** @description For the matter's owner. */
+        get: operations["getDeletion"];
+        /** @description The owner asks for the whole matter to be deleted. A firm admin decides. 409 while a legal hold applies. */
+        put: operations["askDeletion"];
+        post?: never;
+        delete: operations["withdrawDeletion"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/projects/{projectId}/trash": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                projectId: components["parameters"]["ProjectId"];
+            };
+            cookie?: never;
+        };
+        get: operations["listTrashedFiles"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/projects/{projectId}/trash/{documentId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                projectId: components["parameters"]["ProjectId"];
+                documentId: components["parameters"]["DocumentId"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        /** @description The file is gone from every list, search and source at once, and erased when its time in the trash is over. 409 while a legal hold applies. */
+        put: operations["trashFile"];
+        post?: never;
+        delete: operations["restoreFile"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/trash": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** @description Matters this person owns that are in the trash. They can only be restored. */
+        get: operations["listTrashedMatters"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/trash/{projectId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                projectId: components["parameters"]["ProjectId"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        delete: operations["restoreMatter"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/deletions": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** @description For admins: requests, matters in the trash, and the records of what was erased. */
+        get: operations["listDeletions"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/deletions/{deletionId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                deletionId: string;
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** @description For admins. 400 about one's own request, 409 while a legal hold applies. */
+        post: operations["decideDeletion"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/trash-days": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** @description For admins. Counts for what goes to the trash from now on. */
+        put: operations["setTrashDays"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/holds": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** @description For admins. */
+        get: operations["listHolds"];
+        put?: never;
+        /** @description For admins. Nothing of this matter, or of any matter of this client, is deleted or erased while it lasts. */
+        post: operations["placeHold"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/holds/{holdId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                holdId: string;
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /** @description Two admins lift a hold. The first call asks, the second, by another admin, lifts it. 400 for the same admin twice. */
+        delete: operations["liftHold"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/usage": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** @description For admins. How much the models were used in one month, by kind of work, person and matter. */
+        get: operations["getUsage"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/usage-limit": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** @description For admins. Once it is used up, new work is refused with 402 until the month ends. Running work finishes. */
+        put: operations["setUsageLimit"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/sign-in": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** @description For admins. Which login the firm uses, which our staff set, and the keys for user sync. */
+        get: operations["getSignIn"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/sync-keys": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** @description For admins. The key is in this answer and never shown again. */
+        post: operations["addSyncKey"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/sync-keys/{keyId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                keyId: string;
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /** @description For admins. It stops working at once. */
+        delete: operations["revokeSyncKey"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/projects/{projectId}/documents": {
         parameters: {
             query?: never;
@@ -580,6 +975,8 @@ export interface components {
             projects: components["schemas"]["Project"][];
         };
         PersonInfo: {
+            /** @description The firm's directory keeps this person. */
+            synced: boolean;
             /** Format: uuid */
             id: string;
             name: string;
@@ -603,6 +1000,8 @@ export interface components {
             active: boolean;
         };
         Group: {
+            /** @description Only the firm's directory changes this group. */
+            synced: boolean;
             /** Format: uuid */
             id: string;
             name: string;
@@ -612,6 +1011,8 @@ export interface components {
             groups: components["schemas"]["Group"][];
         };
         AccessPerson: {
+            /** @description They were added and still cannot open the matter. Only an owner is told. */
+            keptOut: boolean;
             /** Format: uuid */
             id: string;
             name: string;
@@ -619,6 +1020,8 @@ export interface components {
             role: components["schemas"]["Role"];
         };
         AccessGroup: {
+            /** @description How many of them still cannot open the matter. Only an owner is told. */
+            keptOut: number;
             /** Format: uuid */
             id: string;
             name: string;
@@ -638,9 +1041,222 @@ export interface components {
         OrphanList: {
             matters: components["schemas"]["Orphan"][];
         };
+        NewWall: {
+            /** Format: uuid */
+            id: string;
+            /** Format: uuid */
+            userId?: string;
+            /** Format: uuid */
+            groupId?: string;
+            /** Format: uuid */
+            clientId?: string;
+            /** Format: uuid */
+            projectId?: string;
+            reason: string;
+        };
+        Wall: {
+            /** Format: uuid */
+            id: string;
+            /** Format: uuid */
+            userId?: string;
+            /** Format: uuid */
+            groupId?: string;
+            who: string;
+            /** Format: uuid */
+            clientId?: string;
+            /** Format: uuid */
+            projectId?: string;
+            target: string;
+            clientName: string;
+            reason: string;
+            /** Format: date-time */
+            createdAt: string;
+            createdBy: string;
+        };
+        WallList: {
+            walls: components["schemas"]["Wall"][];
+        };
+        WallTarget: {
+            /** Format: uuid */
+            clientId?: string;
+            /** Format: uuid */
+            projectId?: string;
+            name: string;
+            clientName: string;
+        };
+        WallTargetList: {
+            targets: components["schemas"]["WallTarget"][];
+        };
+        /** @enum {string} */
+        LogKind: "signin" | "use" | "files" | "access" | "deletions" | "exports";
+        LogEntry: {
+            /** Format: int64 */
+            id: number;
+            /** Format: date-time */
+            at: string;
+            who: string;
+            what: string;
+            matter: string;
+            client: string;
+            /** @description A matter that is closed to the person who asks. */
+            restricted: boolean;
+        };
+        Log: {
+            entries: components["schemas"]["LogEntry"][];
+            more: boolean;
+        };
+        Deletion: {
+            /** @description A legal hold applies. */
+            held: boolean;
+            trashDays: number;
+            askedBy?: string;
+            /** Format: date-time */
+            askedAt?: string;
+        };
+        TrashedFile: {
+            /** Format: uuid */
+            id: string;
+            name: string;
+            trashedBy: string;
+            /** Format: date-time */
+            trashedAt: string;
+            /** Format: date-time */
+            eraseAfter: string;
+        };
+        FileTrash: {
+            files: components["schemas"]["TrashedFile"][];
+        };
+        TrashedMatter: {
+            /** Format: uuid */
+            id: string;
+            name: string;
+            clientName: string;
+            /** Format: date-time */
+            eraseAfter: string;
+        };
+        MatterTrash: {
+            matters: components["schemas"]["TrashedMatter"][];
+        };
+        DeletionRecord: {
+            /** Format: uuid */
+            id: string;
+            /** @enum {string} */
+            state: "asked" | "trash" | "erasing" | "erased";
+            /** @description One file, not the whole matter. */
+            isFile: boolean;
+            matter: string;
+            client: string;
+            askedBy: string;
+            /** Format: date-time */
+            askedAt: string;
+            /** @description This admin asked, so another one decides. */
+            mine: boolean;
+            decidedBy?: string;
+            /** Format: date-time */
+            decidedAt?: string;
+            /** Format: date-time */
+            eraseAfter?: string;
+            /** Format: date-time */
+            erasedAt?: string;
+            held: boolean;
+            counts: {
+                [key: string]: number;
+            };
+        };
+        DeletionList: {
+            trashDays: number;
+            deletions: components["schemas"]["DeletionRecord"][];
+        };
+        NewHold: {
+            /** Format: uuid */
+            id: string;
+            /** Format: uuid */
+            clientId?: string;
+            /** Format: uuid */
+            projectId?: string;
+            reason: string;
+        };
+        Hold: {
+            /** Format: uuid */
+            id: string;
+            /** Format: uuid */
+            clientId?: string;
+            /** Format: uuid */
+            projectId?: string;
+            name: string;
+            clientName: string;
+            reason: string;
+            placedBy: string;
+            /** Format: date-time */
+            placedAt: string;
+            liftAskedBy?: string;
+            /** @description This admin asked to lift it, so another one confirms. */
+            mine: boolean;
+        };
+        HoldList: {
+            holds: components["schemas"]["Hold"][];
+        };
+        UsageLine: {
+            name: string;
+            client: string;
+            restricted: boolean;
+            /** Format: int64 */
+            calls: number;
+            /** Format: int64 */
+            tokens: number;
+        };
+        Usage: {
+            month: string;
+            /**
+             * Format: int64
+             * @description Read and written by the models in that month.
+             */
+            tokens: number;
+            /**
+             * Format: int64
+             * @description What counts towards the limit now.
+             */
+            thisMonth: number;
+            /** Format: int64 */
+            limit?: number;
+            jobs: components["schemas"]["UsageLine"][];
+            people: components["schemas"]["UsageLine"][];
+            matters: components["schemas"]["UsageLine"][];
+        };
+        FirmLogin: {
+            domain: string;
+            provider: string;
+        };
+        SyncKey: {
+            /** Format: uuid */
+            id: string;
+            createdBy: string;
+            /** Format: date-time */
+            createdAt: string;
+            /** Format: date-time */
+            lastUsed?: string;
+        };
+        NewSyncKey: {
+            /** Format: uuid */
+            id: string;
+            key: string;
+        };
+        SignIn: {
+            logins: components["schemas"]["FirmLogin"][];
+            keys: components["schemas"]["SyncKey"][];
+        };
     };
     responses: never;
     parameters: {
+        Person: string;
+        Matter: string;
+        LogKind: components["schemas"]["LogKind"];
+        /** @description The first day, in India. */
+        From: string;
+        /** @description The last day, in India. */
+        To: string;
+        /** @description Entries older than this one. */
+        Before: number;
         ProjectId: string;
         DocumentId: string;
     };
@@ -1111,6 +1727,619 @@ export interface operations {
         };
         responses: {
             /** @description saved */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    listWalls: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description ok */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WallList"];
+                };
+            };
+        };
+    };
+    addWall: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["NewWall"];
+            };
+        };
+        responses: {
+            /** @description added */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    liftWall: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                wallId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description lifted */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    findWallTargets: {
+        parameters: {
+            query: {
+                name: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description ok */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WallTargetList"];
+                };
+            };
+        };
+    };
+    readLog: {
+        parameters: {
+            query?: {
+                person?: components["parameters"]["Person"];
+                kind?: components["parameters"]["LogKind"];
+                /** @description The first day, in India. */
+                from?: components["parameters"]["From"];
+                /** @description The last day, in India. */
+                to?: components["parameters"]["To"];
+                /** @description Entries older than this one. */
+                before?: components["parameters"]["Before"];
+                matter?: components["parameters"]["Matter"];
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description ok */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Log"];
+                };
+            };
+        };
+    };
+    exportLog: {
+        parameters: {
+            query?: {
+                person?: components["parameters"]["Person"];
+                kind?: components["parameters"]["LogKind"];
+                /** @description The first day, in India. */
+                from?: components["parameters"]["From"];
+                /** @description The last day, in India. */
+                to?: components["parameters"]["To"];
+                matter?: components["parameters"]["Matter"];
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description the file */
+            200: {
+                headers: {
+                    "Content-Disposition"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/octet-stream": string;
+                };
+            };
+        };
+    };
+    readMatterLog: {
+        parameters: {
+            query?: {
+                person?: components["parameters"]["Person"];
+                kind?: components["parameters"]["LogKind"];
+                /** @description The first day, in India. */
+                from?: components["parameters"]["From"];
+                /** @description The last day, in India. */
+                to?: components["parameters"]["To"];
+                /** @description Entries older than this one. */
+                before?: components["parameters"]["Before"];
+            };
+            header?: never;
+            path: {
+                projectId: components["parameters"]["ProjectId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description ok */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Log"];
+                };
+            };
+        };
+    };
+    exportMatterLog: {
+        parameters: {
+            query?: {
+                person?: components["parameters"]["Person"];
+                kind?: components["parameters"]["LogKind"];
+                /** @description The first day, in India. */
+                from?: components["parameters"]["From"];
+                /** @description The last day, in India. */
+                to?: components["parameters"]["To"];
+            };
+            header?: never;
+            path: {
+                projectId: components["parameters"]["ProjectId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description the file */
+            200: {
+                headers: {
+                    "Content-Disposition"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/octet-stream": string;
+                };
+            };
+        };
+    };
+    getDeletion: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                projectId: components["parameters"]["ProjectId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description ok */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Deletion"];
+                };
+            };
+        };
+    };
+    askDeletion: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                projectId: components["parameters"]["ProjectId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description asked */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    withdrawDeletion: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                projectId: components["parameters"]["ProjectId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description withdrawn */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    listTrashedFiles: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                projectId: components["parameters"]["ProjectId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description ok */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FileTrash"];
+                };
+            };
+        };
+    };
+    trashFile: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                projectId: components["parameters"]["ProjectId"];
+                documentId: components["parameters"]["DocumentId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description in the trash */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    restoreFile: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                projectId: components["parameters"]["ProjectId"];
+                documentId: components["parameters"]["DocumentId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description back */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    listTrashedMatters: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description ok */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MatterTrash"];
+                };
+            };
+        };
+    };
+    restoreMatter: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                projectId: components["parameters"]["ProjectId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description back */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    listDeletions: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description ok */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DeletionList"];
+                };
+            };
+        };
+    };
+    decideDeletion: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                deletionId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    approve: boolean;
+                };
+            };
+        };
+        responses: {
+            /** @description decided */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    setTrashDays: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    days: number;
+                };
+            };
+        };
+        responses: {
+            /** @description saved */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    listHolds: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description ok */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HoldList"];
+                };
+            };
+        };
+    };
+    placeHold: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["NewHold"];
+            };
+        };
+        responses: {
+            /** @description placed */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    liftHold: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                holdId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description asked or lifted */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    getUsage: {
+        parameters: {
+            query?: {
+                /** @description YYYY-MM, this month when left out. */
+                month?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description ok */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Usage"];
+                };
+            };
+        };
+    };
+    setUsageLimit: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    /**
+                     * Format: int64
+                     * @description Leave out for no limit.
+                     */
+                    tokens?: number;
+                };
+            };
+        };
+        responses: {
+            /** @description saved */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    getSignIn: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description ok */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SignIn"];
+                };
+            };
+        };
+    };
+    addSyncKey: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description made */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["NewSyncKey"];
+                };
+            };
+        };
+    };
+    revokeSyncKey: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                keyId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description ended */
             204: {
                 headers: {
                     [name: string]: unknown;

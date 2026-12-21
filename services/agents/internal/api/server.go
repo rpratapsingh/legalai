@@ -21,6 +21,7 @@ import (
 	cpb "legalai.local/legalai/contracts/gen/go/corpusv1"
 	rpb "legalai.local/legalai/contracts/gen/go/researchv1"
 	"legalai.local/legalai/libs/go/authz"
+	"legalai.local/legalai/libs/go/telemetry"
 	"legalai.local/legalai/libs/go/tenantdb"
 	"legalai.local/legalai/recipes"
 	"legalai.local/legalai/services/agents/internal/dates"
@@ -62,6 +63,7 @@ type Needs struct {
 
 func New(n Needs) http.Handler {
 	router := chi.NewRouter()
+	router.Use(telemetry.HTTP)
 	router.Use(http.NewCrossOriginProtection().Handler, authz.Require(n.Key))
 	bad := func(w http.ResponseWriter, _ *http.Request, _ error) { problem(w, 400, "the request is not valid") }
 	s := &server{n}
@@ -82,6 +84,8 @@ func fail(w http.ResponseWriter, r *http.Request, err error) {
 	switch {
 	case errors.Is(err, pgx.ErrNoRows), pg != nil && pg.Code == "42501", status.Code(err) == codes.NotFound:
 		problem(w, http.StatusNotFound, "not found")
+	case status.Code(err) == codes.ResourceExhausted:
+		problem(w, http.StatusPaymentRequired, "your firm has used its limit for this month")
 	case errors.Is(err, errInvalid), pg != nil && pg.Code == "23505":
 		problem(w, http.StatusBadRequest, "the request is not valid")
 	default:
@@ -97,7 +101,7 @@ func (s *server) StartRun(ctx context.Context, r StartRunRequestObject) (StartRu
 	}
 	who := authz.From(ctx)
 	// Each step is safe to repeat, so a person who tries again completes the start.
-	if _, err := s.Core.StartWork(authz.Pass(ctx, who), &corepb.StartWorkRequest{WorkId: r.Body.Id.String(), ProjectId: r.ProjectId.String()}); err != nil {
+	if _, err := s.Core.StartWork(authz.Pass(ctx, who), &corepb.StartWorkRequest{WorkId: r.Body.Id.String(), ProjectId: r.ProjectId.String(), Kind: "dates"}); err != nil {
 		return nil, err
 	}
 	if err := s.DB.Write(ctx, who, func(tx pgx.Tx) error {

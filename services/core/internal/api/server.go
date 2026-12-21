@@ -82,6 +82,8 @@ func fail(w http.ResponseWriter, r *http.Request, err error) {
 		problem(w, http.StatusNotFound, "not found")
 	case errors.Is(err, errInvalid), pg != nil && (pg.Code == "23514" || pg.Code == "23503"):
 		problem(w, http.StatusBadRequest, "the request is not valid")
+	case pg != nil && pg.Code == "55006":
+		problem(w, http.StatusConflict, "a legal hold applies")
 	case pg != nil && pg.Code == "23505":
 		problem(w, http.StatusConflict, "that is already taken")
 	default:
@@ -177,7 +179,10 @@ func (s *server) GetProject(ctx context.Context, r GetProjectRequestObject) (Get
 		if err != nil {
 			return err
 		}
-		out, err = pgx.CollectExactlyOneRow(rows, scanProject)
+		if out, err = pgx.CollectExactlyOneRow(rows, scanProject); err != nil {
+			return err
+		}
+		_, err = tx.Exec(ctx, `SELECT core.log_use($1,'matter.opened',NULL)`, r.ProjectId)
 		return err
 	})
 	return GetProject200JSONResponse(out), err

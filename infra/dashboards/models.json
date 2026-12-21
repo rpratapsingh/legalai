@@ -1,0 +1,200 @@
+{
+ "uid": "legalai-models",
+ "title": "legalAI: models and answers",
+ "tags": [
+  "legalai"
+ ],
+ "timezone": "Asia/Kolkata",
+ "refresh": "1m",
+ "time": {
+  "from": "now-6h",
+  "to": "now"
+ },
+ "schemaVersion": 41,
+ "templating": {
+  "list": [
+   {
+    "name": "source",
+    "type": "datasource",
+    "query": "prometheus",
+    "label": "Source"
+   }
+  ]
+ },
+ "panels": [
+  {
+   "id": 1,
+   "title": "Calls by kind of work",
+   "type": "timeseries",
+   "datasource": {
+    "type": "prometheus",
+    "uid": "${source}"
+   },
+   "gridPos": {
+    "h": 8,
+    "w": 12,
+    "x": 0,
+    "y": 0
+   },
+   "fieldConfig": {
+    "defaults": {
+     "unit": "cps",
+     "min": 0
+    },
+    "overrides": []
+   },
+   "targets": [
+    {
+     "refId": "A",
+     "expr": "sum by (job) (rate(legalai_model_call_seconds_count[5m]))",
+     "legendFormat": "{{job}}"
+    }
+   ]
+  },
+  {
+   "id": 2,
+   "title": "Calls that did not work",
+   "type": "timeseries",
+   "datasource": {
+    "type": "prometheus",
+    "uid": "${source}"
+   },
+   "gridPos": {
+    "h": 8,
+    "w": 12,
+    "x": 12,
+    "y": 0
+   },
+   "fieldConfig": {
+    "defaults": {
+     "unit": "cps",
+     "min": 0
+    },
+    "overrides": []
+   },
+   "targets": [
+    {
+     "refId": "A",
+     "expr": "sum by (model, outcome) (rate(legalai_model_call_seconds_count{outcome!=\"ok\"}[5m]))",
+     "legendFormat": "{{model}} {{outcome}}"
+    }
+   ]
+  },
+  {
+   "id": 3,
+   "title": "Time for a call, slowest 5%",
+   "type": "timeseries",
+   "datasource": {
+    "type": "prometheus",
+    "uid": "${source}"
+   },
+   "gridPos": {
+    "h": 8,
+    "w": 12,
+    "x": 0,
+    "y": 8
+   },
+   "fieldConfig": {
+    "defaults": {
+     "unit": "s",
+     "min": 0
+    },
+    "overrides": []
+   },
+   "targets": [
+    {
+     "refId": "A",
+     "expr": "histogram_quantile(0.95, sum by (job, le) (rate(legalai_model_call_seconds_bucket[5m])))",
+     "legendFormat": "{{job}}"
+    }
+   ]
+  },
+  {
+   "id": 4,
+   "title": "Tokens a minute",
+   "type": "timeseries",
+   "datasource": {
+    "type": "prometheus",
+    "uid": "${source}"
+   },
+   "gridPos": {
+    "h": 8,
+    "w": 12,
+    "x": 12,
+    "y": 8
+   },
+   "fieldConfig": {
+    "defaults": {
+     "unit": "short",
+     "min": 0
+    },
+    "overrides": []
+   },
+   "targets": [
+    {
+     "refId": "A",
+     "expr": "sum by (kind) (rate(legalai_model_tokens_total[5m])) * 60",
+     "legendFormat": "{{kind}}"
+    }
+   ]
+  },
+  {
+   "id": 5,
+   "title": "Answers by how they ended",
+   "type": "timeseries",
+   "datasource": {
+    "type": "prometheus",
+    "uid": "${source}"
+   },
+   "gridPos": {
+    "h": 8,
+    "w": 12,
+    "x": 0,
+    "y": 16
+   },
+   "fieldConfig": {
+    "defaults": {
+     "unit": "cps",
+     "min": 0
+    },
+    "overrides": []
+   },
+   "targets": [
+    {
+     "refId": "A",
+     "expr": "sum by (status) (rate(legalai_answers_total[15m]))",
+     "legendFormat": "{{status}}"
+    }
+   ]
+  },
+  {
+   "id": 6,
+   "title": "Paragraphs removed because a source did not hold",
+   "type": "timeseries",
+   "datasource": {
+    "type": "prometheus",
+    "uid": "${source}"
+   },
+   "gridPos": {
+    "h": 8,
+    "w": 12,
+    "x": 12,
+    "y": 16
+   },
+   "fieldConfig": {
+    "defaults": {
+     "unit": "percentunit",
+     "min": 0
+    },
+    "overrides": []
+   },
+   "targets": [
+    {
+     "refId": "A",
+     "expr": "sum(increase(legalai_answer_paragraphs_total{what=\"removed\"}[1h])) / sum(increase(legalai_answer_paragraphs_total[1h]))",
+     "legendFormat": "removed"
+    }
+   ]
+  }
+ ]
+}

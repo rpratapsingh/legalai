@@ -10,7 +10,7 @@ spec:
   {{- end }}
   listeners: [{ name: http, protocol: HTTP, port: 80{{ with .Values.gateway.host }}, hostname: {{ . | quote }}{{ end }} }]
 ---
-# Sign-in is the only route that needs no session.
+# Sign-in needs no session. A firm's directory brings a key of its own instead.
 apiVersion: gateway.networking.k8s.io/v1
 kind: HTTPRoute
 metadata: { name: sign-in }
@@ -21,6 +21,11 @@ spec:
       filters:
         - { type: RequestHeaderModifier, requestHeaderModifier: { remove: [x-legalai-scope] } }
         - { type: URLRewrite, urlRewrite: { path: { type: ReplacePrefixMatch, replacePrefixMatch: /v1/auth/ } } }
+      backendRefs: [{ name: core-http, port: 8081 }]
+    - matches: [{ path: { type: PathPrefix, value: /api/core/v1/scim/v2/ } }]
+      filters:
+        - { type: RequestHeaderModifier, requestHeaderModifier: { remove: [x-legalai-scope] } }
+        - { type: URLRewrite, urlRewrite: { path: { type: ReplacePrefixMatch, replacePrefixMatch: /v1/scim/v2/ } } }
       backendRefs: [{ name: core-http, port: 8081 }]
 ---
 apiVersion: gateway.networking.k8s.io/v1

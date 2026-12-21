@@ -27,6 +27,7 @@ import (
 	"legalai.local/legalai/libs/go/health"
 	"legalai.local/legalai/libs/go/osearch"
 	"legalai.local/legalai/libs/go/rpc"
+	"legalai.local/legalai/libs/go/telemetry"
 	"legalai.local/legalai/services/corpus/internal/acts"
 	"legalai.local/legalai/services/corpus/internal/codes"
 	"legalai.local/legalai/services/corpus/internal/library"
@@ -35,6 +36,7 @@ import (
 )
 
 func main() {
+	defer telemetry.Start(context.Background(), "corpus")()
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	defer stop()
 	if err := run(ctx, os.Args[1:]); err != nil {

@@ -167,3 +167,111 @@ var ThreadService_ServiceDesc = grpc.ServiceDesc{
 	Streams:  []grpc.StreamDesc{},
 	Metadata: "legalai/research/v1/research.proto",
 }
+
+const (
+	ThreadEraseService_EraseThreads_FullMethodName = "/legalai.research.v1.ThreadEraseService/EraseThreads"
+)
+
+// ThreadEraseServiceClient is the client API for ThreadEraseService service.
+//
+// For semantics around ctx use and closing/ending streaming RPCs, please refer to https://pkg.go.dev/google.golang.org/grpc/?tab=doc#ClientConn.NewStream.
+//
+// No identity comes with this call. It only names a deletion, and does nothing
+// unless core says it is approved, due and not held.
+type ThreadEraseServiceClient interface {
+	EraseThreads(ctx context.Context, in *EraseThreadsRequest, opts ...grpc.CallOption) (*EraseThreadsResponse, error)
+}
+
+type threadEraseServiceClient struct {
+	cc grpc.ClientConnInterface
+}
+
+func NewThreadEraseServiceClient(cc grpc.ClientConnInterface) ThreadEraseServiceClient {
+	return &threadEraseServiceClient{cc}
+}
+
+func (c *threadEraseServiceClient) EraseThreads(ctx context.Context, in *EraseThreadsRequest, opts ...grpc.CallOption) (*EraseThreadsResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(EraseThreadsResponse)
+	err := c.cc.Invoke(ctx, ThreadEraseService_EraseThreads_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+// ThreadEraseServiceServer is the server API for ThreadEraseService service.
+// All implementations must embed UnimplementedThreadEraseServiceServer
+// for forward compatibility.
+//
+// No identity comes with this call. It only names a deletion, and does nothing
+// unless core says it is approved, due and not held.
+type ThreadEraseServiceServer interface {
+	EraseThreads(context.Context, *EraseThreadsRequest) (*EraseThreadsResponse, error)
+	mustEmbedUnimplementedThreadEraseServiceServer()
+}
+
+// UnimplementedThreadEraseServiceServer must be embedded to have
+// forward compatible implementations.
+//
+// NOTE: this should be embedded by value instead of pointer to avoid a nil
+// pointer dereference when methods are called.
+type UnimplementedThreadEraseServiceServer struct{}
+
+func (UnimplementedThreadEraseServiceServer) EraseThreads(context.Context, *EraseThreadsRequest) (*EraseThreadsResponse, error) {
+	return nil, status.Error(codes.Unimplemented, "method EraseThreads not implemented")
+}
+func (UnimplementedThreadEraseServiceServer) mustEmbedUnimplementedThreadEraseServiceServer() {}
+func (UnimplementedThreadEraseServiceServer) testEmbeddedByValue()                            {}
+
+// UnsafeThreadEraseServiceServer may be embedded to opt out of forward compatibility for this service.
+// Use of this interface is not recommended, as added methods to ThreadEraseServiceServer will
+// result in compilation errors.
+type UnsafeThreadEraseServiceServer interface {
+	mustEmbedUnimplementedThreadEraseServiceServer()
+}
+
+func RegisterThreadEraseServiceServer(s grpc.ServiceRegistrar, srv ThreadEraseServiceServer) {
+	// If the following call panics, it indicates UnimplementedThreadEraseServiceServer was
+	// embedded by pointer and is nil.  This will cause panics if an
+	// unimplemented method is ever invoked, so we test this at initialization
+	// time to prevent it from happening at runtime later due to I/O.
+	if t, ok := srv.(interface{ testEmbeddedByValue() }); ok {
+		t.testEmbeddedByValue()
+	}
+	s.RegisterService(&ThreadEraseService_ServiceDesc, srv)
+}
+
+func _ThreadEraseService_EraseThreads_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(EraseThreadsRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(ThreadEraseServiceServer).EraseThreads(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: ThreadEraseService_EraseThreads_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(ThreadEraseServiceServer).EraseThreads(ctx, req.(*EraseThreadsRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+// ThreadEraseService_ServiceDesc is the grpc.ServiceDesc for ThreadEraseService service.
+// It's only intended for direct use with grpc.RegisterService,
+// and not to be introspected or modified (even as a copy)
+var ThreadEraseService_ServiceDesc = grpc.ServiceDesc{
+	ServiceName: "legalai.research.v1.ThreadEraseService",
+	HandlerType: (*ThreadEraseServiceServer)(nil),
+	Methods: []grpc.MethodDesc{
+		{
+			MethodName: "EraseThreads",
+			Handler:    _ThreadEraseService_EraseThreads_Handler,
+		},
+	},
+	Streams:  []grpc.StreamDesc{},
+	Metadata: "legalai/research/v1/research.proto",
+}

@@ -7,9 +7,9 @@ import { MatterPeople } from "./access";
 import { ControlCenter } from "./control";
 
 afterEach(() => { cleanup(); vi.unstubAllGlobals(); });
-const boss: PersonInfo = { id: "b", name: "Boss", email: "boss@f.test", isAdmin: true, active: true };
-const omar: PersonInfo = { id: "o", name: "", email: "omar@f.test", isAdmin: false, active: true };
-const tax: Group = { id: "g", name: "Tax", members: ["o"] };
+const boss: PersonInfo = { id: "b", name: "Boss", email: "boss@f.test", isAdmin: true, active: true, synced: false };
+const omar: PersonInfo = { id: "o", name: "", email: "omar@f.test", isAdmin: false, active: true, synced: false };
+const tax: Group = { id: "g", name: "Tax", members: ["o"], synced: false };
 function serve(answers: Record<string, unknown>, status = 204) {
   const sent: string[] = [];
   vi.stubGlobal("fetch", vi.fn(async (r: Request) => {
@@ -20,7 +20,7 @@ function serve(answers: Record<string, unknown>, status = 204) {
   return sent;
 }
 const show = (what: React.ReactNode) => render(<QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>{what}</QueryClientProvider>);
-const firm = (isAdmin = true) => ({ "/me": { id: "b", email: "boss@f.test", isAdmin, isReviewer: false, firm: "Sample Firm" }, "/people": { people: [boss, omar] }, "/groups": { groups: [tax] }, "/matters-without-owner": { matters: [{ id: "m", name: "Mill dispute", clientName: "Example" }] } });
+const firm = (isAdmin = true) => ({ "/me": { id: "b", email: "boss@f.test", isAdmin, isReviewer: false, firm: "Sample Firm" }, "/people": { people: [boss, omar] }, "/groups": { groups: [tax] }, "/deletions": { trashDays: 30, deletions: [] }, "/usage": { month: "2026-12", tokens: 0, thisMonth: 0, jobs: [], people: [], matters: [] }, "/projects/p/deletion": { held: false, trashDays: 30 }, "/matters-without-owner": { matters: [{ id: "m", name: "Mill dispute", clientName: "Example" }] } });
 
 test("only an admin gets the control center", async () => {
   serve(firm(false));
@@ -60,7 +60,7 @@ test("a matter without an owner gets one, and never the admin", async () => {
 });
 
 const matter = (role: Project["role"]): Project => ({ id: "p", clientId: "c", clientName: "C", name: "P", kind: "contract", status: "active", role, opposingParty: "", court: "", caseNumber: "" });
-const access: Access = { people: [{ id: "b", name: "Boss", email: "boss@f.test", role: "owner" }], groups: [] };
+const access: Access = { people: [{ id: "b", name: "Boss", email: "boss@f.test", role: "owner", keptOut: false }], groups: [] };
 
 test("an owner puts a group on a matter", async () => {
   const sent = serve({ ...firm(), "/projects/p/access": access });
@@ -80,4 +80,55 @@ test("others on the matter see who is there and change nothing", async () => {
   expect(screen.getByText("Owner")).toBeTruthy();
   expect(screen.queryByRole("button")).toBeNull();
   expect(screen.queryByRole("combobox")).toBeNull();
+});
+
+test("a wall is put between a person and a matter found by name", async () => {
+  const sent = serve({ ...firm(), "/walls": { walls: [] }, "/wall-targets": { targets: [{ clientId: "c", name: "Mills", clientName: "Mills" }, { projectId: "m", name: "Mill dispute", clientName: "Mills" }] } });
+  show(<ControlCenter />);
+  await userEvent.click(await screen.findByRole("button", { name: "Ethical walls" }));
+  const add = await screen.findByRole("button", { name: "Add wall" }) as HTMLButtonElement;
+  const who = screen.getByLabelText(/Keep away/);
+  await waitFor(() => expect(within(who).getByText("omar@f.test")).toBeTruthy());
+  expect(within(who).queryByText(/Boss/)).toBeNull(); // never against yourself
+  await userEvent.selectOptions(who, "person:o");
+  await userEvent.type(screen.getByLabelText(/From which client or matter/), "mil");
+  await userEvent.click(await screen.findByRole("button", { name: /Mill dispute/ }));
+  expect(add.disabled).toBe(true); // a reason is needed
+  await userEvent.type(screen.getByLabelText(/Reason/), "acted for the other side");
+  await userEvent.click(add);
+  await waitFor(() => expect(sent).toHaveLength(1));
+  expect(sent[0]).toMatch(/^POST \/walls \{"id":"[0-9a-f-]+","userId":"o","projectId":"m","reason":"acted for the other side"\}$/);
+});
+
+test("lifting a wall asks first", async () => {
+  const sent = serve({ ...firm(), "/walls": { walls: [{ id: "w", groupId: "g", who: "Tax", clientId: "c", target: "Mills", clientName: "Mills", reason: "conflict", createdAt: "2026-12-20T10:00:00Z", createdBy: "Boss" }] } });
+  show(<ControlCenter />);
+  await userEvent.click(await screen.findByRole("button", { name: "Ethical walls" }));
+  await userEvent.click(await screen.findByRole("button", { name: "Lift the wall between Tax and Mills" }));
+  expect(sent).toEqual([]);
+  await userEvent.click(screen.getByRole("button", { name: "Lift wall" }));
+  await waitFor(() => expect(sent).toEqual(["DELETE /walls/w"]));
+});
+
+test("an owner is told who still cannot open the matter", async () => {
+  serve({ ...firm(), "/projects/p/access": { people: [{ ...access.people[0], keptOut: false }, { id: "o", name: "Omar", email: "omar@f.test", role: "viewer", keptOut: true }], groups: [] } });
+  show(<MatterPeople project={matter("owner")} />);
+  expect((await screen.findAllByText(/Cannot open this matter/))).toHaveLength(1);
+});
+
+test("the activity log is filtered, grouped by day, and never names a restricted matter", async () => {
+  const asked: string[] = [];
+  serve({ ...firm(), "/log": { more: true, entries: [{ id: 9, at: "2026-12-20T10:00:00Z", who: "Asha", what: "Opened the matter", matter: "Mill dispute", client: "Mills", restricted: false }, { id: 8, at: "2026-12-19T20:00:00Z", who: "Omar", what: "Asked a question", matter: "A restricted matter", client: "", restricted: true }, { id: 7, at: "2026-12-19T10:00:00Z", who: "Boss", what: "Signed in", matter: "", client: "", restricted: false }] } });
+  const real = globalThis.fetch;
+  vi.stubGlobal("fetch", (r: Request) => { if (r.url.includes("/log")) asked.push(new URL(r.url).search); return real(r); });
+  show(<ControlCenter />);
+  await userEvent.click(await screen.findByRole("button", { name: "Activity" }));
+  expect(await screen.findByText("Mill dispute, Mills")).toBeTruthy();
+  expect(screen.getByText("Restricted matter")).toBeTruthy();
+  // 8 pm in London is already the next day in India.
+  expect(screen.getAllByRole("heading", { level: 3 })).toHaveLength(2);
+  await userEvent.selectOptions(screen.getByLabelText("What"), "files");
+  await waitFor(() => expect(asked).toContain("?kind=files"));
+  await userEvent.click(screen.getByRole("button", { name: "Show older" }));
+  await waitFor(() => expect(asked).toContain("?kind=files&before=7"));
 });

@@ -19,13 +19,13 @@ func (s *server) change(ctx context.Context, query string, args ...any) error {
 func (s *server) ListPeople(ctx context.Context, _ ListPeopleRequestObject) (ListPeopleResponseObject, error) {
 	var out []PersonInfo
 	err := s.db.Write(ctx, who(ctx), func(tx pgx.Tx) error {
-		rows, err := tx.Query(ctx, `SELECT u.id, u.name, u.email, u.is_admin, u.active FROM core.users u WHERE NOT u.is_reviewer
+		rows, err := tx.Query(ctx, `SELECT u.id, u.name, u.email, u.is_admin, u.active, u.synced FROM core.users u WHERE NOT u.is_reviewer
 			AND (u.active OR EXISTS (SELECT 1 FROM core.users m WHERE m.id=core.me() AND m.is_admin)) ORDER BY u.active DESC, lower(coalesce(nullif(u.name,''), u.email)), u.id`)
 		if err != nil {
 			return err
 		}
 		out, err = pgx.CollectRows(rows, func(row pgx.CollectableRow) (p PersonInfo, err error) {
-			return p, row.Scan(&p.Id, &p.Name, &p.Email, &p.IsAdmin, &p.Active)
+			return p, row.Scan(&p.Id, &p.Name, &p.Email, &p.IsAdmin, &p.Active, &p.Synced)
 		})
 		return err
 	})
@@ -56,11 +56,13 @@ func (s *server) ChangePerson(ctx context.Context, r ChangePersonRequestObject) 
 func (s *server) ListGroups(ctx context.Context, _ ListGroupsRequestObject) (ListGroupsResponseObject, error) {
 	var out []Group
 	err := s.db.Write(ctx, who(ctx), func(tx pgx.Tx) error {
-		rows, err := tx.Query(ctx, `SELECT g.id, g.name, ARRAY(SELECT m.user_id FROM core.group_members m WHERE m.group_id=g.id ORDER BY m.user_id) FROM core.groups g ORDER BY lower(g.name)`)
+		rows, err := tx.Query(ctx, `SELECT g.id, g.name, ARRAY(SELECT m.user_id FROM core.group_members m WHERE m.group_id=g.id ORDER BY m.user_id), g.synced FROM core.groups g ORDER BY lower(g.name)`)
 		if err != nil {
 			return err
 		}
-		out, err = pgx.CollectRows(rows, func(row pgx.CollectableRow) (g Group, err error) { return g, row.Scan(&g.Id, &g.Name, &g.Members) })
+		out, err = pgx.CollectRows(rows, func(row pgx.CollectableRow) (g Group, err error) {
+			return g, row.Scan(&g.Id, &g.Name, &g.Members, &g.Synced)
+		})
 		return err
 	})
 	return ListGroups200JSONResponse{Groups: out}, err
@@ -93,22 +95,22 @@ func (s *server) GetAccess(ctx context.Context, r GetAccessRequestObject) (GetAc
 		if err := tx.QueryRow(ctx, `SELECT 1 FROM core.projects WHERE id=$1`, r.ProjectId).Scan(&one); err != nil {
 			return err
 		}
-		rows, err := tx.Query(ctx, `SELECT u.id, u.name, u.email, m.role FROM core.project_members m JOIN core.users u ON u.firm_id=m.firm_id AND u.id=m.user_id
+		rows, err := tx.Query(ctx, `SELECT u.id, u.name, u.email, m.role, u.id IN (SELECT core.kept_out($1)) FROM core.project_members m JOIN core.users u ON u.firm_id=m.firm_id AND u.id=m.user_id
 			WHERE m.project_id=$1 AND u.active ORDER BY array_position(ARRAY['owner','editor','viewer'], m.role), lower(coalesce(nullif(u.name,''), u.email))`, r.ProjectId)
 		if err != nil {
 			return err
 		}
 		if out.People, err = pgx.CollectRows(rows, func(row pgx.CollectableRow) (p AccessPerson, err error) {
-			return p, row.Scan(&p.Id, &p.Name, &p.Email, &p.Role)
+			return p, row.Scan(&p.Id, &p.Name, &p.Email, &p.Role, &p.KeptOut)
 		}); err != nil {
 			return err
 		}
-		if rows, err = tx.Query(ctx, `SELECT g.id, g.name, p.role, (SELECT count(*) FROM core.group_members m WHERE m.group_id=g.id) FROM core.project_groups p JOIN core.groups g ON g.firm_id=p.firm_id AND g.id=p.group_id
+		if rows, err = tx.Query(ctx, `SELECT g.id, g.name, p.role, (SELECT count(*) FROM core.group_members m WHERE m.group_id=g.id), (SELECT count(*) FROM core.group_members m WHERE m.group_id=g.id AND m.user_id IN (SELECT core.kept_out($1))) FROM core.project_groups p JOIN core.groups g ON g.firm_id=p.firm_id AND g.id=p.group_id
 			WHERE p.project_id=$1 ORDER BY lower(g.name)`, r.ProjectId); err != nil {
 			return err
 		}
 		out.Groups, err = pgx.CollectRows(rows, func(row pgx.CollectableRow) (g AccessGroup, err error) {
-			return g, row.Scan(&g.Id, &g.Name, &g.Role, &g.Members)
+			return g, row.Scan(&g.Id, &g.Name, &g.Role, &g.Members, &g.KeptOut)
 		})
 		return err
 	})

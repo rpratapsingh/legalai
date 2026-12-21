@@ -18,9 +18,9 @@ import (
 	"legalai.local/legalai/services/core/migrations"
 )
 
-// office is a firm with one matter. Asha owns it, Vera only reads it, Omar is
+// testFirm is a firm with one matter. Asha owns it, Vera only reads it, Omar is
 // outside it, and Boss is the admin. Eve is the admin of another firm.
-type office struct {
+type testFirm struct {
 	t                                        *testing.T
 	admin                                    *pgx.Conn
 	firm, other, asha, vera, omar, boss, eve uuid.UUID
@@ -28,7 +28,7 @@ type office struct {
 	call                                     func(user uuid.UUID, method, path, body string) (int, string)
 }
 
-func newOffice(t *testing.T) *office {
+func newOffice(t *testing.T) *testFirm {
 	ctx := context.Background()
 	adminURL, appURL := testdb.New(t, "app_core", migrations.FS)
 	db, err := tenantdb.Open(ctx, appURL, "")
@@ -41,7 +41,7 @@ func newOffice(t *testing.T) *office {
 		t.Fatal(err)
 	}
 	t.Cleanup(func() { conn.Close(ctx) })
-	o := &office{t: t, admin: conn, firm: uuid.New(), other: uuid.New(), asha: uuid.New(), vera: uuid.New(), omar: uuid.New(), boss: uuid.New(), eve: uuid.New(), project: uuid.New(), client: uuid.New()}
+	o := &testFirm{t: t, admin: conn, firm: uuid.New(), other: uuid.New(), asha: uuid.New(), vera: uuid.New(), omar: uuid.New(), boss: uuid.New(), eve: uuid.New(), project: uuid.New(), client: uuid.New()}
 	o.sql("INSERT INTO core.firms VALUES ($1,'F'),($2,'G')", o.firm, o.other)
 	o.sql(`INSERT INTO core.users (id,firm_id,email,name,is_admin) VALUES ($1,$6,'asha@f.test','Asha',false),($2,$6,'vera@f.test','Vera',false),($3,$6,'omar@f.test','Omar',false),($4,$6,'boss@f.test','Boss',true),($5,$7,'eve@g.test','Eve',true)`,
 		o.asha, o.vera, o.omar, o.boss, o.eve, o.firm, o.other)
@@ -67,14 +67,14 @@ func newOffice(t *testing.T) *office {
 	return o
 }
 
-func (o *office) sql(q string, a ...any) {
+func (o *testFirm) sql(q string, a ...any) {
 	o.t.Helper()
 	if _, err := o.admin.Exec(context.Background(), q, a...); err != nil {
 		o.t.Fatal(err)
 	}
 }
 
-func (o *office) ok(want int, user uuid.UUID, method, path, body string) string {
+func (o *testFirm) ok(want int, user uuid.UUID, method, path, body string) string {
 	o.t.Helper()
 	got, text := o.call(user, method, path, body)
 	if got != want {
@@ -83,7 +83,7 @@ func (o *office) ok(want int, user uuid.UUID, method, path, body string) string 
 	return text
 }
 
-func (o *office) role(user uuid.UUID) (role string) {
+func (o *testFirm) role(user uuid.UUID) (role string) {
 	o.t.Helper()
 	if err := o.admin.QueryRow(context.Background(), "SELECT coalesce((SELECT role FROM core.project_access WHERE user_id=$1 AND project_id=$2),'none')", user, o.project).Scan(&role); err != nil {
 		o.t.Fatal(err)
@@ -159,14 +159,17 @@ func TestGroupsOpenMatters(t *testing.T) {
 		t.Errorf("who is on the matter: %s", got)
 	}
 	// Someone who joins the group later gets in, and a wall beats the group.
-	o.ok(204, o.boss, "PUT", in+o.boss.String(), "")
-	if o.role(o.boss) != "editor" {
+	late := uuid.New()
+	o.sql("INSERT INTO core.users (id,firm_id,email) VALUES ($1,$2,'late@f.test')", late, o.firm)
+	o.ok(204, o.boss, "PUT", in+late.String(), "")
+	if o.role(late) != "editor" {
 		t.Error("a new member of the group was left out")
 	}
+	o.ok(400, o.boss, "PUT", in+o.boss.String(), "") // another admin changes an admin's own groups
 	o.sql("INSERT INTO core.ethical_walls (firm_id,user_id,client_id,reason,created_by) VALUES ($1,$2,$3,'x',$4)", o.firm, o.omar, o.client, o.boss)
 	o.ok(404, o.omar, "GET", matter, "")
-	o.ok(204, o.boss, "DELETE", in+o.boss.String(), "")
-	if o.role(o.boss) != "none" {
+	o.ok(204, o.boss, "DELETE", in+late.String(), "")
+	if o.role(late) != "none" {
 		t.Error("leaving the group left the access")
 	}
 	o.ok(204, o.asha, "DELETE", matter+"/groups/"+group, "")

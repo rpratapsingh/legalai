@@ -196,7 +196,7 @@ func (s *server) fill(ctx context.Context, project, table, fill uuid.UUID, title
 	if title != "" && len(files) == 0 {
 		return errInvalid
 	}
-	if _, err := s.Core.StartWork(authz.Pass(ctx, who), &corepb.StartWorkRequest{WorkId: fill.String(), ProjectId: project.String()}); err != nil {
+	if _, err := s.Core.StartWork(authz.Pass(ctx, who), &corepb.StartWorkRequest{WorkId: fill.String(), ProjectId: project.String(), Kind: "table"}); err != nil {
 		return err
 	}
 	made := 0

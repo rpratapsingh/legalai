@@ -1,0 +1,171 @@
+{
+ "uid": "legalai-jobs",
+ "title": "legalAI: files and long jobs",
+ "tags": [
+  "legalai"
+ ],
+ "timezone": "Asia/Kolkata",
+ "refresh": "1m",
+ "time": {
+  "from": "now-6h",
+  "to": "now"
+ },
+ "schemaVersion": 41,
+ "templating": {
+  "list": [
+   {
+    "name": "source",
+    "type": "datasource",
+    "query": "prometheus",
+    "label": "Source"
+   }
+  ]
+ },
+ "panels": [
+  {
+   "id": 1,
+   "title": "Steps that finished",
+   "type": "timeseries",
+   "datasource": {
+    "type": "prometheus",
+    "uid": "${source}"
+   },
+   "gridPos": {
+    "h": 8,
+    "w": 12,
+    "x": 0,
+    "y": 0
+   },
+   "fieldConfig": {
+    "defaults": {
+     "unit": "cps",
+     "min": 0
+    },
+    "overrides": []
+   },
+   "targets": [
+    {
+     "refId": "A",
+     "expr": "sum by (step) (rate(legalai_step_seconds_count{outcome=\"ok\"}[5m]))",
+     "legendFormat": "{{step}}"
+    }
+   ]
+  },
+  {
+   "id": 2,
+   "title": "Steps that are tried again",
+   "type": "timeseries",
+   "datasource": {
+    "type": "prometheus",
+    "uid": "${source}"
+   },
+   "gridPos": {
+    "h": 8,
+    "w": 12,
+    "x": 12,
+    "y": 0
+   },
+   "fieldConfig": {
+    "defaults": {
+     "unit": "cps",
+     "min": 0
+    },
+    "overrides": []
+   },
+   "targets": [
+    {
+     "refId": "A",
+     "expr": "sum by (step) (rate(legalai_step_seconds_count{outcome=\"again\"}[5m]))",
+     "legendFormat": "{{step}}"
+    }
+   ]
+  },
+  {
+   "id": 3,
+   "title": "Time for a step, slowest 5%",
+   "type": "timeseries",
+   "datasource": {
+    "type": "prometheus",
+    "uid": "${source}"
+   },
+   "gridPos": {
+    "h": 8,
+    "w": 12,
+    "x": 0,
+    "y": 8
+   },
+   "fieldConfig": {
+    "defaults": {
+     "unit": "s",
+     "min": 0
+    },
+    "overrides": []
+   },
+   "targets": [
+    {
+     "refId": "A",
+     "expr": "histogram_quantile(0.95, sum by (step, le) (rate(legalai_step_seconds_bucket[5m])))",
+     "legendFormat": "{{step}}"
+    }
+   ]
+  },
+  {
+   "id": 4,
+   "title": "Files read",
+   "type": "timeseries",
+   "datasource": {
+    "type": "prometheus",
+    "uid": "${source}"
+   },
+   "gridPos": {
+    "h": 8,
+    "w": 12,
+    "x": 12,
+    "y": 8
+   },
+   "fieldConfig": {
+    "defaults": {
+     "unit": "short",
+     "min": 0
+    },
+    "overrides": []
+   },
+   "targets": [
+    {
+     "refId": "A",
+     "expr": "sum by (outcome) (increase(legalai_documents_read_total[1h]))",
+     "legendFormat": "{{outcome}}"
+    }
+   ]
+  },
+  {
+   "id": 5,
+   "title": "Pages read in an hour",
+   "type": "timeseries",
+   "datasource": {
+    "type": "prometheus",
+    "uid": "${source}"
+   },
+   "gridPos": {
+    "h": 8,
+    "w": 12,
+    "x": 0,
+    "y": 16
+   },
+   "fieldConfig": {
+    "defaults": {
+     "unit": "short",
+     "min": 0
+    },
+    "overrides": []
+   },
+   "targets": [
+    {
+     "refId": "A",
+     "expr": "sum(increase(legalai_document_pages_total[1h]))",
+     "legendFormat": "pages"
+    }
+   ]
+  }
+ ]
+}
