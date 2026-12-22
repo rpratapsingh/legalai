@@ -33,7 +33,7 @@ check("the outline is made once", [asha.call("POST", base, body)[0] for _ in ran
 _, d = asha.call("GET", path)
 check(
     "it has the template's sections and nothing is written",
-    len(d["sections"]) == 4 and not any(s["blocks"] for s in d["sections"]),
+    len(d["sections"]) == 4 and not any(s["paragraphs"] for s in d["sections"]),
     d,
 )
 own = new()
@@ -65,17 +65,17 @@ check(
     [s["status"] for s in d["sections"]] == ["written"] * 5,
     [(s["status"], s["note"]) for s in d["sections"]],
 )
-blocks = [b for s in d["sections"] for b in s["blocks"]]
-for b in blocks:
+paragraphs = [b for s in d["sections"] for b in s["paragraphs"]]
+for b in paragraphs:
     print(f"        {b['kind']}: {b['text'][:110]!r}")
 check(
     "each section was written once",
-    all(s["version"] <= 1 for s in d["sections"]) and sum(len(s["blocks"]) for s in d["sections"][:4]) == 5,
-    [(s["version"], len(s["blocks"])) for s in d["sections"]],
+    all(s["version"] <= 1 for s in d["sections"]) and sum(len(s["paragraphs"]) for s in d["sections"][:4]) == 5,
+    [(s["version"], len(s["paragraphs"])) for s in d["sections"]],
 )
 squash = lambda s: " ".join(s.lower().split())
 bad = []
-for b in blocks:
+for b in paragraphs:
     if (
         b["kind"] == "sourced"
         and not b["sources"]
@@ -110,20 +110,22 @@ def as_word(query=""):
 
 check("as Word it says that it is not ready", "Draft, not ready." in as_word() and "[Check this]" in as_word())
 check("a colleague cannot take it out", bilal.call("GET", path + "/export")[0] == 404)
-gaps = [b for b in blocks if "[[" in b["text"]]
+gaps = [b for b in paragraphs if "[[" in b["text"]]
 if gaps:
     check(
         "a gap cannot be waved through",
-        asha.call("PUT", f"/api/agents/v1/draft-blocks/{gaps[0]['id']}", {"action": "confirmed"})[0] == 400,
+        asha.call("PUT", f"/api/agents/v1/draft-paragraphs/{gaps[0]['id']}", {"action": "confirmed"})[0] == 400,
     )
 for s in d["sections"]:
-    if not s["blocks"]:
-        asha.call("POST", f"/api/agents/v1/draft-sections/{s['id']}/blocks", {"id": new(), "text": "Written by hand."})
-    for b in s["blocks"]:
+    if not s["paragraphs"]:
+        asha.call(
+            "POST", f"/api/agents/v1/draft-sections/{s['id']}/paragraphs", {"id": new(), "text": "Written by hand."}
+        )
+    for b in s["paragraphs"]:
         if b["kind"] == "check" and not b["confirmed"]:
             asha.call(
                 "PUT",
-                f"/api/agents/v1/draft-blocks/{b['id']}",
+                f"/api/agents/v1/draft-paragraphs/{b['id']}",
                 {"action": "edited", "text": "Settled by a lawyer."} if "[[" in b["text"] else {"action": "confirmed"},
             )
 check(
@@ -161,17 +163,17 @@ check(
     and look()["sections"][0]["version"] == 1,
 )
 fixed = next(s for s in d["sections"] if s["heading"] == "Parties")
-block = new()
+paragraph = new()
 asha.call(
     "POST",
-    f"/api/agents/v1/draft-sections/{fixed['id']}/blocks",
-    {"id": block, "text": "The letter is about payment of rent."},
+    f"/api/agents/v1/draft-sections/{fixed['id']}/paragraphs",
+    {"id": paragraph, "text": "The letter is about payment of rent."},
 )
 check(
     "a source can be looked for",
-    asha.call("POST", f"/api/agents/v1/draft-blocks/{block}/source", {"id": new()})[0] == 202,
+    asha.call("POST", f"/api/agents/v1/draft-paragraphs/{paragraph}/source", {"id": new()})[0] == 202,
 )
-mine = next(b for s in quiet()["sections"] for b in s["blocks"] if b["id"] == block)
+mine = next(b for s in quiet()["sections"] for b in s["paragraphs"] if b["id"] == paragraph)
 check(
     "the words stay as they were",
     mine["text"] == "The letter is about payment of rent." and (mine["kind"] == "sourced") == bool(mine["sources"]),

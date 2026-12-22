@@ -23,14 +23,14 @@ import {
   ThreadsTab,
   WorkTab,
 } from "./matter";
-import { Review } from "./review";
+import { LawReview } from "./lawreview";
 import { Page, Shell } from "./shell";
 import "./styles.css";
 import { ControlCenter } from "./control";
 import { Library, LibraryItemPage } from "./library";
 import { SignInPage } from "./signin";
 import { applyTheme, savedTheme } from "./theme";
-import { Problem, Waiting } from "./ui";
+import { ErrorNote, Waiting } from "./ui";
 import { FilePage, placeFrom } from "./viewer";
 import { ClientPage, NewThread, Workspaces } from "./workspaces";
 
@@ -59,10 +59,10 @@ function App() {
   if (!me.data)
     return (
       <main className="p-10">
-        <Problem error={me.error} retry={() => void me.refetch()} />
+        <ErrorNote error={me.error} retry={() => void me.refetch()} />
       </main>
     );
-  if (me.data.isReviewer) return <Review me={me.data} />; // our own lawyers see no firm's work
+  if (me.data.isReviewer) return <LawReview me={me.data} />; // our own lawyers see no firm's work
   return (
     <Shell me={me.data}>
       <Outlet />
@@ -74,7 +74,7 @@ const root = createRootRoute({
   component: App,
   notFoundComponent: () => (
     <Page>
-      <Problem error={new ApiError(404)} />
+      <ErrorNote error={new ApiError(404)} />
     </Page>
   ),
 });
@@ -99,8 +99,12 @@ const tables = createRoute({ getParentRoute: () => matter, path: "/tables", comp
 const table = createRoute({ getParentRoute: () => matter, path: "/tables/$tableId", component: TablePage });
 const drafts = createRoute({ getParentRoute: () => matter, path: "/drafts", component: DraftsTab });
 const draft = createRoute({ getParentRoute: () => matter, path: "/drafts/$draftId", component: DraftPage });
-const contracts = createRoute({ getParentRoute: () => matter, path: "/contracts", component: ContractsTab });
-const contract = createRoute({ getParentRoute: () => matter, path: "/contracts/$reviewId", component: ContractPage });
+const contracts = createRoute({ getParentRoute: () => matter, path: "/contract-reviews", component: ContractsTab });
+const contract = createRoute({
+  getParentRoute: () => matter,
+  path: "/contract-reviews/$reviewId",
+  component: ContractPage,
+});
 const activity = createRoute({ getParentRoute: () => matter, path: "/activity", component: ActivityTab });
 const record = createRoute({
   getParentRoute: () => matter,

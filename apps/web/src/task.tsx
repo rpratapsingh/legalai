@@ -7,7 +7,7 @@ import { SectionNotesView } from "./sections";
 import { ProposedDraftCard, ProposedReviewCard } from "./proposed";
 import { ProposedTableCard } from "./tables";
 import { Outcome, Paragraphs, SourceButton, Turn } from "./thread";
-import { Button, Check, ChevronRight, Circle, CircleDot, LoaderCircle, Problem, TriangleAlert } from "./ui";
+import { Button, Check, ChevronRight, Circle, CircleDot, LoaderCircle, ErrorNote, TriangleAlert } from "./ui";
 import { isOpen, useTask, view } from "./useTask";
 
 /** Says something to a task at work, or answers what it asked. A retry reuses
@@ -67,7 +67,7 @@ function Step({ step, onSource }: { step: TaskStep; onSource: (s: Source) => voi
       </summary>
       <div className="mb-2 ml-[22px] border-l border-line pl-3">
         {detail.isPending && <p className="m-0 text-soft">Opening…</p>}
-        {detail.error && <Problem error={detail.error} retry={() => void detail.refetch()} />}
+        {detail.error && <ErrorNote error={detail.error} retry={() => void detail.refetch()} />}
         {detail.data && (
           <>
             <p className="m-0 whitespace-pre-wrap text-soft wrap-anywhere">{detail.data.text}</p>
@@ -193,7 +193,7 @@ export function TaskBlock({
           )}
         </div>
       )}
-      {(stop.error ?? tell.error) && <Problem error={stop.error ?? tell.error} />}
+      {(stop.error ?? tell.error) && <ErrorNote error={stop.error ?? tell.error} />}
       {open
         ? items
         : v.items.length > 0 && (

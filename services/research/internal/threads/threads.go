@@ -15,8 +15,8 @@ import (
 	"github.com/jackc/pgx/v5"
 
 	"legalai.local/legalai/libs/go/authz"
+	"legalai.local/legalai/libs/go/firmdb"
 	"legalai.local/legalai/libs/go/telemetry"
-	"legalai.local/legalai/libs/go/tenantdb"
 	"legalai.local/legalai/libs/go/usage"
 	"legalai.local/legalai/services/research/internal/answer"
 )
@@ -55,7 +55,7 @@ const (
 )
 
 type Service struct {
-	DB     *tenantdb.DB
+	DB     *firmdb.DB
 	Engine Runner
 	// Grace is how long an answer goes on with nobody watching. Beat is how
 	// often the writer reports in; three missed beats mean it has died.
@@ -66,7 +66,7 @@ type Service struct {
 	stopAll context.CancelFunc
 }
 
-func New(db *tenantdb.DB, e Runner) *Service {
+func New(db *firmdb.DB, e Runner) *Service {
 	s := &Service{DB: db, Engine: e, Grace: time.Minute, Beat: 2 * time.Second, Limit: 5 * time.Minute}
 	s.quit, s.stopAll = context.WithCancel(context.Background())
 	return s

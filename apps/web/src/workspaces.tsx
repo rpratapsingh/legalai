@@ -7,7 +7,7 @@ import { canEdit, recent, useClients, useMatters, useWaiting } from "./data";
 import { kinds } from "./format";
 import { Page } from "./shell";
 import { AskBox, useAsk } from "./thread";
-import { Button, Dot, Eyebrow, Field, Label, Problem, Waiting } from "./ui";
+import { Button, Dot, Eyebrow, Field, Label, ErrorNote, Waiting } from "./ui";
 
 const line =
   "flex items-center justify-between gap-4 border-t border-line px-2 py-2.5 text-ink no-underline hover:bg-side";
@@ -42,7 +42,7 @@ export function Workspaces() {
       {adding && <NewClient onDone={() => setAdding(false)} />}
       <WaitingForYou matters={matters.data ?? []} />
       {error && (
-        <Problem
+        <ErrorNote
           error={error}
           retry={() => {
             void clients.refetch();
@@ -83,13 +83,13 @@ export function Workspaces() {
 
 function WaitingForYou({ matters }: { matters: Matter[] }) {
   const plans = useWaiting();
-  if (plans.error) return <Problem error={plans.error} retry={() => void plans.refetch()} />;
+  if (plans.error) return <ErrorNote error={plans.error} retry={() => void plans.refetch()} />;
   return (
     <section className="mb-8">
       <Eyebrow className="mb-2">Waiting for you</Eyebrow>
-      {plans.data?.runs.length || plans.data?.tasks.length ? (
+      {plans.data?.chronologyRuns.length || plans.data?.tasks.length ? (
         <ul className="m-0 list-none border-b border-line p-0">
-          {plans.data.runs.map((r) => (
+          {plans.data.chronologyRuns.map((r) => (
             <li key={r.id}>
               <Link to="/matters/$matterId/dates" params={{ matterId: r.matterId }} className={line}>
                 <span className="flex items-center gap-2.5">
@@ -151,7 +151,7 @@ function NewClient({ onDone }: { onDone: () => void }) {
         maxLength={200}
         autoFocus
       />
-      {add.error && <Problem error={add.error} />}
+      {add.error && <ErrorNote error={add.error} />}
       <div className="mt-3 flex justify-end gap-2">
         <Button quiet onClick={onDone}>
           Cancel
@@ -174,7 +174,7 @@ export function ClientPage() {
   if (error)
     return (
       <Page>
-        <Problem error={error} />
+        <ErrorNote error={error} />
       </Page>
     );
   if (clients.isPending || matters.isPending)
@@ -186,7 +186,7 @@ export function ClientPage() {
   if (!client)
     return (
       <Page>
-        <Problem error={new ApiError(404)} />
+        <ErrorNote error={new ApiError(404)} />
       </Page>
     );
   const mine = (matters.data ?? []).filter((p) => p.clientId === clientId);
@@ -290,7 +290,7 @@ function NewMatter({ client, onCancel }: { client: Client; onCancel: () => void 
       <p className="col-span-2 m-0 text-[13px] text-soft">Only you can see the matter until people are added to it.</p>
       {create.error && (
         <div className="col-span-2">
-          <Problem error={create.error} />
+          <ErrorNote error={create.error} />
         </div>
       )}
       <div className="col-span-2 flex justify-end gap-2">
@@ -322,7 +322,7 @@ export function NewThread() {
       <div className="mx-auto mt-[12vh] max-w-[680px]">
         <h1 className="mb-5 text-2xl font-semibold tracking-tight">New thread</h1>
         {matters.isPending && <Waiting>Loading your matters…</Waiting>}
-        {matters.error && <Problem error={matters.error} retry={() => void matters.refetch()} />}
+        {matters.error && <ErrorNote error={matters.error} retry={() => void matters.refetch()} />}
         {matters.data && !chosen && (
           <p className="text-soft">
             You have no matter to ask in yet.{" "}

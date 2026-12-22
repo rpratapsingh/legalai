@@ -15,7 +15,7 @@ import (
 	"github.com/jackc/pgx/v5"
 
 	"legalai.local/legalai/libs/go/authz"
-	"legalai.local/legalai/libs/go/tenantdb"
+	"legalai.local/legalai/libs/go/firmdb"
 	"legalai.local/legalai/libs/go/testdb"
 	coredb "legalai.local/legalai/services/core/migrations"
 	"legalai.local/legalai/services/research/internal/answer"
@@ -61,7 +61,7 @@ type world struct {
 func setup(t *testing.T) *world {
 	ctx := context.Background()
 	adminURL, app := testdb.NewWith(t, "app_research", testdb.Set{Schema: "core", Files: coredb.FS}, testdb.Set{Schema: "research", Files: migrations.FS})
-	db, err := tenantdb.Open(ctx, app, "")
+	db, err := firmdb.Open(ctx, app, "")
 	if err != nil {
 		t.Fatal(err)
 	}

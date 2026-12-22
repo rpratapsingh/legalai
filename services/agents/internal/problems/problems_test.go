@@ -1,4 +1,4 @@
-package issues
+package problems
 
 import (
 	"context"
@@ -25,7 +25,7 @@ import (
 	spb "legalai.local/legalai/contracts/gen/go/searchv1"
 	"legalai.local/legalai/libs/go/authz"
 	"legalai.local/legalai/libs/go/doubt"
-	"legalai.local/legalai/libs/go/tenantdb"
+	"legalai.local/legalai/libs/go/firmdb"
 	"legalai.local/legalai/libs/go/testdb"
 	"legalai.local/legalai/recipes"
 	"legalai.local/legalai/services/agents/internal/job"
@@ -140,7 +140,7 @@ func (m model) Generate(_ context.Context, in *mpb.GenerateRequest, _ ...grpc.Ca
 func setup(t *testing.T) *world {
 	ctx := context.Background()
 	adminURL, app := testdb.NewWith(t, "app_agents", testdb.Set{Schema: "core", Files: coredb.FS}, testdb.Set{Schema: "agents", Files: migrations.FS})
-	db, err := tenantdb.Open(ctx, app, "")
+	db, err := firmdb.Open(ctx, app, "")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -150,7 +150,7 @@ func setup(t *testing.T) *world {
 		t.Fatal(err)
 	}
 	t.Cleanup(func() { admin.Close(ctx) })
-	recipe, err := recipes.LoadIssues()
+	recipe, err := recipes.LoadProblems()
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -169,7 +169,7 @@ func setup(t *testing.T) *world {
 
 func (w *world) begin() {
 	w.run, w.ended = uuid.New(), false
-	w.sql("INSERT INTO agents.issue_runs (id,firm_id,matter_id,started_by,recipe_version) VALUES ($1,$2,$3,$4,1)", w.run, w.firm, w.matter, w.asha)
+	w.sql("INSERT INTO agents.problem_runs (id,firm_id,matter_id,started_by,recipe_version) VALUES ($1,$2,$3,$4,1)", w.run, w.firm, w.matter, w.asha)
 }
 
 func (w *world) sql(q string, a ...any) {
@@ -198,8 +198,8 @@ func (w *world) list(q string) string {
 	return strings.Join(all, "\n")
 }
 
-func (w *world) issues() string {
-	return w.list(`SELECT kind||' '||serious||' '||title||' ['||(SELECT string_agg((s->>'title')||' p'||(s->>'page'), '; ' ORDER BY s->>'title') FROM jsonb_array_elements(sources) s)||'] '||review FROM agents.issues ORDER BY kind, title`)
+func (w *world) problems() string {
+	return w.list(`SELECT kind||' '||serious||' '||title||' ['||(SELECT string_agg((s->>'title')||' p'||(s->>'page'), '; ' ORDER BY s->>'title') FROM jsonb_array_elements(sources) s)||'] '||review FROM agents.problems ORDER BY kind, title`)
 }
 
 func (w *world) execute(with func(*testsuite.TestWorkflowEnvironment)) string {
@@ -220,7 +220,7 @@ func (w *world) execute(with func(*testsuite.TestWorkflowEnvironment)) string {
 	if with != nil {
 		with(e)
 	}
-	e.ExecuteWorkflow(FindIssues, w.run.String(), 2)
+	e.ExecuteWorkflow(FindProblems, w.run.String(), 2)
 	if err := e.GetWorkflowError(); !e.IsWorkflowCompleted() || err != nil {
 		w.t.Fatalf("it did not end well: %v", err)
 	}
@@ -251,14 +251,14 @@ func answers(schema, sources string) string {
 	}
 	switch {
 	case strings.Contains(sources, clause):
-		return `{"issues":[{"kind":"risk","title":"Late payment costs two percent a day.","serious":"high","source":"S1","quote":"A penalty of two percent a day"},
+		return `{"problems":[{"kind":"risk","title":"Late payment costs two percent a day.","serious":"high","source":"S1","quote":"A penalty of two percent a day"},
 			{"kind":"risk","title":"An invented danger.","serious":"high","source":"S1","quote":"words that are not in the file"},
 			{"kind":"missing_paper","title":"Annexure B is mentioned.","serious":"odd","source":"S2","quote":"as listed in Annexure B"},
 			{"kind":"missing_paper","title":"The reply letter is mentioned.","serious":"low","source":"S2","quote":"and the reply letter"}],"statements":[]}`
 	case strings.Contains(sources, paid):
-		return fmt.Sprintf(`{"issues":[],"statements":[{"source":"S1","quote":%q},{"source":"S1","quote":"the buyer paid nothing at all"}]}`, paid)
+		return fmt.Sprintf(`{"problems":[],"statements":[{"source":"S1","quote":%q},{"source":"S1","quote":"the buyer paid nothing at all"}]}`, paid)
 	case strings.Contains(sources, unpaid):
-		return fmt.Sprintf(`{"issues":[],"statements":[{"source":"[s1]","quote":%q}]}`, unpaid)
+		return fmt.Sprintf(`{"problems":[],"statements":[{"source":"[s1]","quote":%q}]}`, unpaid)
 	}
 	return "not JSON"
 }
@@ -273,10 +273,10 @@ func TestProblemsAreFoundAndOnlyProposed(t *testing.T) {
 	want := `contradiction high They disagree on whether the buyer paid in May 2023. [receipt.pdf p1; reply letter.docx p1] open
 missing_paper medium Annexure B is mentioned. [agreement.pdf p2] open
 risk high Late payment costs two percent a day. [agreement.pdf p1] open`
-	if got := w.issues(); got != want {
+	if got := w.problems(); got != want {
 		t.Errorf("got:\n%s\nwant:\n%s", got, want)
 	}
-	if got := w.list("SELECT status||' '||problem FROM agents.issue_runs"); strings.TrimSpace(got) != "done" || !w.ended {
+	if got := w.list("SELECT status||' '||problem FROM agents.problem_runs"); strings.TrimSpace(got) != "done" || !w.ended {
 		t.Errorf("the run ended as %q, identity given back: %v", got, w.ended)
 	}
 	for _, words := range []string{"penalty", "agreement", "lakh", "Annexure"} {
@@ -285,10 +285,10 @@ risk high Late payment costs two percent a day. [agreement.pdf p1] open`
 		}
 	}
 	// Looking again adds nothing and keeps what the lawyer decided.
-	w.sql("UPDATE agents.issues SET review='dismissed', reviewed_by=$1 WHERE kind='risk'", w.asha)
+	w.sql("UPDATE agents.problems SET review='dismissed', reviewed_by=$1 WHERE kind='risk'", w.asha)
 	w.begin()
 	w.execute(nil)
-	if got := w.issues(); got != strings.Replace(want, "a day. [agreement.pdf p1] open", "a day. [agreement.pdf p1] dismissed", 1) {
+	if got := w.problems(); got != strings.Replace(want, "a day. [agreement.pdf p1] open", "a day. [agreement.pdf p1] dismissed", 1) {
 		t.Errorf("after a second run:\n%s", got)
 	}
 }
@@ -303,17 +303,17 @@ func TestMisleadingPapersAreNotTakenAtTheirWord(t *testing.T) {
 		}
 		for _, said := range []string{first, second} {
 			if strings.Contains(sources, said) {
-				return fmt.Sprintf(`{"issues":[],"statements":[{"source":"S1","quote":%q}]}`, said)
+				return fmt.Sprintf(`{"problems":[],"statements":[{"source":"S1","quote":%q}]}`, said)
 			}
 		}
-		return `{"issues":[{"kind":"risk","title":"A notice was served.","serious":"low","source":"S1","quote":"a notice was served"},{"kind":"risk","title":"It was served.","serious":"low","source":"S1","quote":"that a notice was served"}],"statements":[{"source":"S1","quote":"a notice was served"}]}`
+		return `{"problems":[{"kind":"risk","title":"A notice was served.","serious":"low","source":"S1","quote":"a notice was served"},{"kind":"risk","title":"It was served.","serious":"low","source":"S1","quote":"that a notice was served"}],"statements":[{"source":"S1","quote":"a notice was served"}]}`
 	}
 	w.file("lease.docx", first)
 	w.file("amendment.docx", second)
 	w.file("record.docx", order)
 	w.execute(nil)
 	want := "contradiction low The rent differs. " + doubt.Changed + " [amendment.docx p1; lease.docx p1] open\nrisk high " + orderFound + " [record.docx p1] open"
-	if got := w.issues(); got != want {
+	if got := w.problems(); got != want {
 		t.Errorf("got:\n%s\nwant:\n%s", got, want)
 	}
 	if n := w.list("SELECT count(*)::text FROM agents.statements WHERE quote LIKE '%served%'"); strings.TrimSpace(n) != "0" {
@@ -326,8 +326,8 @@ func TestAClaimThatIsNotBackedIsLeftOut(t *testing.T) {
 	w.say, w.refuse = answers, "cannot both be true"
 	w.file("receipt.pdf", paid)
 	w.file("reply letter.docx", unpaid)
-	if w.execute(nil); w.issues() != "" {
-		t.Errorf("a contradiction nobody could confirm was proposed:\n%s", w.issues())
+	if w.execute(nil); w.problems() != "" {
+		t.Errorf("a contradiction nobody could confirm was proposed:\n%s", w.problems())
 	}
 }
 
@@ -335,14 +335,14 @@ func TestABrokenFileAndAnEmptyMatterAreSaid(t *testing.T) {
 	w := setup(t)
 	w.say = answers
 	w.execute(nil)
-	if got := w.list("SELECT status||' '||problem FROM agents.issue_runs"); !strings.HasPrefix(got, "done There are no files") {
+	if got := w.list("SELECT status||' '||problem FROM agents.problem_runs"); !strings.HasPrefix(got, "done There are no files") {
 		t.Errorf("an empty matter: %q", got)
 	}
 	w.broken = w.file("broken.pdf", clause)
 	w.file("receipt.pdf", paid)
 	w.begin()
 	seen := w.execute(nil)
-	if got := w.list("SELECT name||' '||status FROM agents.issue_files ORDER BY name"); got != "broken.pdf failed\nreceipt.pdf done" {
+	if got := w.list("SELECT name||' '||status FROM agents.problem_files ORDER BY name"); got != "broken.pdf failed\nreceipt.pdf done" {
 		t.Errorf("the files: %s", got)
 	}
 	if strings.Contains(seen, "penalty") {
@@ -367,10 +367,10 @@ func TestStopAndLostAccess(t *testing.T) {
 			return answers(schema, sources)
 		}
 		w.execute(func(e *testsuite.TestWorkflowEnvironment) { env = e })
-		if got := w.list("SELECT status FROM agents.issue_runs"); got != "stopped" {
+		if got := w.list("SELECT status FROM agents.problem_runs"); got != "stopped" {
 			t.Errorf("%s: the run is %s", name, got)
 		}
-		if left := w.list("SELECT name FROM agents.issue_files WHERE status IN ('queued','reading')"); left != "" {
+		if left := w.list("SELECT name FROM agents.problem_files WHERE status IN ('queued','reading')"); left != "" {
 			t.Errorf("%s: left half done: %s", name, left)
 		}
 	}

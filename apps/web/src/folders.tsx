@@ -1,7 +1,7 @@
 import { ApiError, core, type MatterFile, type Folder, type Kind, type Matter, read } from "@legalai/api-client";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { type FormEvent, useState } from "react";
-import { Button, Field, Problem } from "./ui";
+import { Button, Field, ErrorNote } from "./ui";
 
 /** What is open in the list on the left: everything, files in no folder, or one folder. */
 export type Shelf = "all" | "none" | (string & {});
@@ -56,7 +56,7 @@ function NameForm({
           This matter already has a folder with that name.
         </p>
       ) : error ? (
-        <Problem error={error} />
+        <ErrorNote error={error} />
       ) : null}
       <div className="mt-2 flex gap-2">
         <Button type="submit" disabled={busy || !name.trim()}>
@@ -181,7 +181,7 @@ export function Folders({
               </button>
             )}
           </div>
-          {add.error && <Problem error={add.error} />}
+          {add.error && <ErrorNote error={add.error} />}
         </div>
       )}
     </nav>
@@ -259,7 +259,7 @@ export function FolderHead({
           Someone has just put a file in this folder, so it was not deleted.
         </p>
       ) : remove.error ? (
-        <Problem error={remove.error} />
+        <ErrorNote error={remove.error} />
       ) : null}
     </>
   );
@@ -320,7 +320,7 @@ export function MoveBar({
           Cancel
         </Button>
       </div>
-      {move.error && <Problem error={move.error} />}
+      {move.error && <ErrorNote error={move.error} />}
     </div>
   );
 }

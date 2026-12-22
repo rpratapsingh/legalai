@@ -4,9 +4,9 @@ import "testing"
 
 func TestEveryDecisionHasItsOwnWords(t *testing.T) {
 	for on, hows := range map[string][]string{
-		"date": {"confirmed", "dismissed", "reopened"}, "limit": {"confirmed", "dismissed", "reopened", "start_given"}, "finding": {"confirmed", "dismissed", "reopened"},
+		"date": {"confirmed", "dismissed", "reopened"}, "time_limit": {"confirmed", "dismissed", "reopened", "start_given"}, "date_check": {"confirmed", "dismissed", "reopened"},
 		"problem": {"accepted", "dismissed", "reopened"}, "cell": {"confirmed", "corrected", "reopened"}, "edit": {"accepted", "changed", "rejected", "reopened"},
-		"rule": {"settled", "unsettled"}, "draft": {"ready", "not_ready", "outline"}, "section": {"version"}, "block": {"confirmed", "edited", "removed", "reopened", "added"},
+		"rule": {"settled", "unsettled"}, "draft": {"ready", "not_ready", "outline"}, "section": {"version"}, "paragraph": {"confirmed", "edited", "removed", "reopened", "added"},
 		"note": {"saved", "edited", "deleted"},
 	} {
 		for _, how := range hows {

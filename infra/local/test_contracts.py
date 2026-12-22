@@ -29,13 +29,13 @@ _, client = asha.call("POST", "/api/core/v1/clients", {"name": "Contract Test Cl
 _, matter = asha.call(
     "POST", "/api/core/v1/matters", {"clientId": client["id"], "name": "Loom supply", "kind": "contract"}
 )
-docs, base = f"/api/core/v1/matters/{matter['id']}/files", f"/api/agents/v1/matters/{matter['id']}/contracts"
+docs, base = f"/api/core/v1/matters/{matter['id']}/files", f"/api/agents/v1/matters/{matter['id']}/contract-reviews"
 add(asha, docs, "supply agreement.docx", word(CONTRACT))
 wait("the file", lambda: all(d["status"] == "ready" for d in asha.call("GET", docs)[1]["files"]) or None)
 file = asha.call("GET", docs)[1]["files"][0]["id"]
 
 review = new()
-body, path = {"id": review, "fileId": file, "playbookId": PLAYBOOK}, f"/api/agents/v1/contracts/{review}"
+body, path = {"id": review, "fileId": file, "playbookId": PLAYBOOK}, f"/api/agents/v1/contract-reviews/{review}"
 check("a colleague cannot review here", bilal.call("POST", base, body)[0] == 404)
 check("a template is not a playbook", asha.call("POST", base, body | {"playbookId": TEMPLATE})[0] == 400)
 check("a review starts once", [asha.call("POST", base, body)[0] for _ in range(2)] == [202, 202])

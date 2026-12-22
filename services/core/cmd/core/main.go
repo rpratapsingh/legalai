@@ -33,11 +33,11 @@ import (
 	ingestpb "legalai.local/legalai/contracts/gen/go/ingestv1"
 	searchpb "legalai.local/legalai/contracts/gen/go/searchv1"
 	"legalai.local/legalai/libs/go/files"
+	"legalai.local/legalai/libs/go/firmdb"
 	"legalai.local/legalai/libs/go/health"
 	"legalai.local/legalai/libs/go/rpc"
 	"legalai.local/legalai/libs/go/telemetry"
 	"legalai.local/legalai/libs/go/temporalx"
-	"legalai.local/legalai/libs/go/tenantdb"
 	"legalai.local/legalai/services/core/internal/api"
 	"legalai.local/legalai/services/core/internal/filejobs"
 	"legalai.local/legalai/services/core/internal/jobs"
@@ -79,7 +79,7 @@ func serve(ctx context.Context) error {
 	if err != nil {
 		return err
 	}
-	db, err := tenantdb.Open(ctx, env("DB_WRITE_URL"), os.Getenv("DB_READ_URL"))
+	db, err := firmdb.Open(ctx, env("DB_WRITE_URL"), os.Getenv("DB_READ_URL"))
 	if err != nil {
 		return err
 	}

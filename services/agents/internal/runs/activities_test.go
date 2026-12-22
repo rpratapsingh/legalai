@@ -21,7 +21,7 @@ import (
 	mpb "legalai.local/legalai/contracts/gen/go/modelgwv1"
 	spb "legalai.local/legalai/contracts/gen/go/searchv1"
 	"legalai.local/legalai/libs/go/authz"
-	"legalai.local/legalai/libs/go/tenantdb"
+	"legalai.local/legalai/libs/go/firmdb"
 	"legalai.local/legalai/libs/go/testdb"
 	"legalai.local/legalai/recipes"
 	"legalai.local/legalai/services/agents/migrations"
@@ -103,7 +103,7 @@ func (s *stream) Recv() (*mpb.GenerateResponse, error) {
 func setup(t *testing.T) *world {
 	ctx := context.Background()
 	adminURL, app := testdb.NewWith(t, "app_agents", testdb.Set{Schema: "core", Files: coredb.FS}, testdb.Set{Schema: "agents", Files: migrations.FS})
-	db, err := tenantdb.Open(ctx, app, "")
+	db, err := firmdb.Open(ctx, app, "")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -135,7 +135,7 @@ func setup(t *testing.T) *world {
 
 func (w *world) newRun(ask bool) {
 	w.run, w.ended = uuid.New(), false
-	w.sql("INSERT INTO agents.runs (id,firm_id,matter_id,started_by,recipe,recipe_version,ask_first) VALUES ($1,$2,$3,$4,'chronology',1,$5)", w.run, w.firm, w.matter, w.asha, ask)
+	w.sql("INSERT INTO agents.chronology_runs (id,firm_id,matter_id,started_by,recipe,recipe_version,ask_first) VALUES ($1,$2,$3,$4,'chronology',1,$5)", w.run, w.firm, w.matter, w.asha, ask)
 }
 func (w *world) document(pages ...string) string {
 	id := uuid.NewString()
@@ -182,7 +182,7 @@ func TestChronologyFromStartToFinish(t *testing.T) {
 	w.document("The notice was served on 14 March 2024 at Jaipur. Pay by 30 April 2024 or we file suit.", "See the notification dated 1 July 2017. The loom stopped on 2 February.")
 	plan, err := do[Plan](w, w.a.Plan, w.run.String())
 	w.must(err)
-	if len(plan.Parts) != 1 || plan.Ask || w.text("SELECT status||files||'/'||pages FROM agents.runs") != "working1/2" {
+	if len(plan.Parts) != 1 || plan.Ask || w.text("SELECT status||files||'/'||pages FROM agents.chronology_runs") != "working1/2" {
 		t.Fatalf("plan %+v", plan)
 	}
 	run, part := w.run.String(), plan.Parts[0]
@@ -203,10 +203,10 @@ func TestChronologyFromStartToFinish(t *testing.T) {
 	w.must(err)
 	_, err = do[any](w, w.a.Finish, run, "finished")
 	w.must(err)
-	if got := w.text(`SELECT string_agg(f.kind||':'||d.written, ', ' ORDER BY f.kind) FROM agents.findings f JOIN agents.dates d ON d.id=f.date_id`); got != "possible_deadline:30 April 2024, year_missing:2 February" {
+	if got := w.text(`SELECT string_agg(f.kind||':'||d.written, ', ' ORDER BY f.kind) FROM agents.date_checks f JOIN agents.dates d ON d.id=f.date_id`); got != "possible_deadline:30 April 2024, year_missing:2 February" {
 		t.Errorf("findings %s", got)
 	}
-	if got := w.text(`SELECT r.status||' '||p.status||' '||p.dates||' '||r.model_calls FROM agents.runs r JOIN agents.parts p ON p.run_id=r.id`); got != "finished partial 4 1" || !w.ended {
+	if got := w.text(`SELECT r.status||' '||p.status||' '||p.dates||' '||r.model_calls FROM agents.chronology_runs r JOIN agents.parts p ON p.run_id=r.id`); got != "finished partial 4 1" || !w.ended {
 		t.Errorf("ended as %q, identity ended %v", got, w.ended)
 	}
 	// Building it again keeps what a lawyer decided and asks about less.
@@ -243,14 +243,14 @@ func TestTheStartOfThePromptNeverChanges(t *testing.T) {
 
 func TestLimits(t *testing.T) {
 	w := setup(t)
-	if _, err := do[Plan](w, w.a.Plan, w.run.String()); err == nil || w.text("SELECT status||': '||problem FROM agents.runs") != "failed: There are no files ready to read yet." {
+	if _, err := do[Plan](w, w.a.Plan, w.run.String()); err == nil || w.text("SELECT status||': '||problem FROM agents.chronology_runs") != "failed: There are no files ready to read yet." {
 		t.Error("an empty matter was planned")
 	}
 	w.newRun(false)
 	w.document(strings.Split(strings.Repeat("On 1 May 2020 it rained.|", 201), "|")[:201]...)
 	plan, err := do[Plan](w, w.a.Plan, w.run.String())
 	w.must(err)
-	if !plan.Ask || w.text("SELECT status FROM agents.runs WHERE id=$1", w.run) != "waiting" {
+	if !plan.Ask || w.text("SELECT status FROM agents.chronology_runs WHERE id=$1", w.run) != "waiting" {
 		t.Error("a large job did not wait for a lawyer")
 	}
 	_, err = do[any](w, w.a.FindDates, w.run.String(), plan.Parts[0])
@@ -258,7 +258,7 @@ func TestLimits(t *testing.T) {
 	if n := w.text("SELECT count(*)::text FROM agents.dates"); n != "201" {
 		t.Errorf("found %s dates on 201 pages", n)
 	}
-	w.sql("UPDATE agents.runs SET model_calls=3999 WHERE id=$1", w.run)
+	w.sql("UPDATE agents.chronology_runs SET model_calls=3999 WHERE id=$1", w.run)
 	note, err := do[string](w, w.a.SortDates, w.run.String(), plan.Parts[0])
 	if err != nil || note != "limit" || len(w.prompts) != 1 {
 		t.Errorf("note %q, %v after %d calls", note, err, len(w.prompts))
@@ -277,7 +277,7 @@ func TestLosingAccessStopsTheWork(t *testing.T) {
 	}
 	_, err = do[any](w, w.a.Abandon, w.run.String())
 	w.must(err)
-	if got := w.text("SELECT r.status||' '||p.status FROM agents.runs r JOIN agents.parts p ON p.run_id=r.id"); got != "stopped stopped" {
+	if got := w.text("SELECT r.status||' '||p.status FROM agents.chronology_runs r JOIN agents.parts p ON p.run_id=r.id"); got != "stopped stopped" {
 		t.Errorf("left as %s", got)
 	}
 }
@@ -302,7 +302,7 @@ func TestErrorsCarryNoDocumentText(t *testing.T) {
 func TestTimeLimits(t *testing.T) {
 	w := setup(t)
 	w.document("Pay within fifteen days of receipt of this notice. Appeal within 30 days from 31 January 2024.", "दिनांक १४ मार्च २०२४ से दो माह के भीतर जवाब दें। Reply within ten working days.")
-	const limits = `SELECT COALESCE(string_agg(written||'='||COALESCE(start_day||'>'||ends,cannot)||'/'||review, ', ' ORDER BY position),'') FROM agents.limits`
+	const limits = `SELECT COALESCE(string_agg(written||'='||COALESCE(start_day||'>'||ends,cannot)||'/'||review, ', ' ORDER BY position),'') FROM agents.time_limits`
 	build := func() {
 		t.Helper()
 		plan, err := do[Plan](w, w.a.Plan, w.run.String())
@@ -322,11 +322,11 @@ func TestTimeLimits(t *testing.T) {
 	if got := w.text(all); got != "31 January 2024=unsorted/open, १४ मार्च २०२४=unsorted/open" {
 		t.Errorf("dates %s", got)
 	}
-	if got := w.text(`SELECT string_agg(f.kind||':'||l.unit, ', ' ORDER BY l.position) FROM agents.findings f JOIN agents.limits l ON l.id=f.limit_id`); got != "time_limit:day, time_limit:day, time_limit:month, time_limit:day" {
+	if got := w.text(`SELECT string_agg(f.kind||':'||l.unit, ', ' ORDER BY l.position) FROM agents.date_checks f JOIN agents.time_limits l ON l.id=f.time_limit_id`); got != "time_limit:day, time_limit:day, time_limit:month, time_limit:day" {
 		t.Errorf("findings %s", got)
 	}
 	// Building it again keeps what a lawyer typed and decided.
-	w.sql("UPDATE agents.limits SET start_day='2024-02-01', start_by=$1, ends='2024-02-16', review='confirmed' WHERE written LIKE 'within fifteen%'", w.asha)
+	w.sql("UPDATE agents.time_limits SET start_day='2024-02-01', start_by=$1, ends='2024-02-16', review='confirmed' WHERE written LIKE 'within fifteen%'", w.asha)
 	w.newRun(false)
 	build()
 	if got := w.text(limits); !strings.Contains(got, "receipt of this notice=2024-02-01>2024-02-16/confirmed") || strings.Count(got, ",") != 3 {

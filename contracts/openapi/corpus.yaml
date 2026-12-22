@@ -1,11 +1,11 @@
 openapi: 3.0.3
 info: { title: legalAI law review, version: 0.1.0, description: "For our own lawyers, who check what our rules found in public law. Anyone else is told 404." }
 paths:
-  /v1/review:
+  /v1/law-review:
     parameters:
       - { name: state, in: query, schema: { $ref: "#/components/schemas/State" } }
     get: { operationId: listReview, description: "The next 50, the most cited judgments first. State is open when left out.", responses: { "200": { description: ok, content: { application/json: { schema: { $ref: "#/components/schemas/Queue" } } } } } }
-  /v1/review/{itemId}:
+  /v1/law-review/{itemId}:
     parameters: [{ name: itemId, in: path, required: true, schema: { type: string, format: uuid } }]
     get: { operationId: getReview, responses: { "200": { description: ok, content: { application/json: { schema: { $ref: "#/components/schemas/ItemDetail" } } } } } }
     post:
@@ -13,11 +13,11 @@ paths:
       description: "Confirm or reject, or open again to undo. What lawyers see changes at once, in old threads too."
       requestBody: { required: true, content: { application/json: { schema: { $ref: "#/components/schemas/NewDecision" } } } }
       responses: { "204": { description: saved } }
-  /v1/review-codes:
+  /v1/law-review-codes:
     parameters:
       - { name: state, in: query, schema: { $ref: "#/components/schemas/State" } }
     get: { operationId: listCodeReview, description: "The next 50 rows on the old and new criminal codes: first the rules on older cases, then rows that say something changed.", responses: { "200": { description: ok, content: { application/json: { schema: { $ref: "#/components/schemas/CodeQueue" } } } } } }
-  /v1/review-codes/{itemId}:
+  /v1/law-review-codes/{itemId}:
     parameters: [{ name: itemId, in: path, required: true, schema: { type: string, format: uuid } }]
     get: { operationId: codeHistory, description: What was decided about this row so far., responses: { "200": { description: ok, content: { application/json: { schema: { $ref: "#/components/schemas/CodeHistory" } } } } } }
     post:

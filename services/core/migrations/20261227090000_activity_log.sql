@@ -26,8 +26,8 @@ CREATE FUNCTION core.log_use(p_matter uuid, p_action text, p_item uuid) RETURNS 
 LANGUAGE plpgsql SECURITY DEFINER SET search_path = pg_catalog, core AS $$
 DECLARE d jsonb := CASE WHEN p_item IS NULL THEN '{}' ELSE jsonb_build_object('item', p_item) END;
 BEGIN
-  IF p_action = 'log.opened' AND p_matter IS NULL THEN PERFORM core.must_be_admin();
-  ELSIF p_action NOT IN ('matter.opened', 'question.asked', 'source.opened', 'files.searched', 'log.opened')
+  IF p_action = 'activity.opened' AND p_matter IS NULL THEN PERFORM core.must_be_admin();
+  ELSIF p_action NOT IN ('matter.opened', 'question.asked', 'source.opened', 'files.searched', 'activity.opened')
     OR NOT EXISTS (SELECT 1 FROM core.matter_access WHERE firm_id = core.my_firm() AND person_id = core.me() AND matter_id = p_matter) THEN
     RAISE EXCEPTION 'not found' USING ERRCODE = 'P0002';
   END IF;

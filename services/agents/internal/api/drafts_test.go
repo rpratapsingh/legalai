@@ -20,7 +20,7 @@ import (
 
 	corepb "legalai.local/legalai/contracts/gen/go/corev1"
 	"legalai.local/legalai/libs/go/authz"
-	"legalai.local/legalai/libs/go/tenantdb"
+	"legalai.local/legalai/libs/go/firmdb"
 	"legalai.local/legalai/libs/go/testdb"
 	"legalai.local/legalai/recipes"
 	"legalai.local/legalai/services/agents/migrations"
@@ -43,7 +43,7 @@ func (b books) ReadApproved(_ context.Context, in *corepb.ReadApprovedRequest, _
 func TestWhoCanDraft(t *testing.T) {
 	ctx := context.Background()
 	adminURL, app := testdb.NewWith(t, "app_agents", testdb.Set{Schema: "core", Files: coredb.FS}, testdb.Set{Schema: "agents", Files: migrations.FS})
-	db, err := tenantdb.Open(ctx, app, "")
+	db, err := firmdb.Open(ctx, app, "")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -159,9 +159,9 @@ func TestWhoCanDraft(t *testing.T) {
 	if n := number("SELECT count(*) FROM agents.draft_sections WHERE status='queued' AND run_id=$1", run); n != 2 || number("SELECT count(*) FROM agents.draft_runs") != 1 {
 		t.Errorf("%d sections wait", n)
 	}
-	call(owner, 400, "POST", one+"/write", fmt.Sprintf(`{"id":%q}`, uuid.New()))                                    // nothing is left to write
-	call(owner, 400, "PUT", one+"/outline", outline(part(mine, "Facts", "")))                                       // the other one is being written
-	call(owner, 400, "POST", "/draft-sections/"+mine.String()+"/blocks", fmt.Sprintf(`{"id":%q,"text":"x"}`, mine)) // so is this
+	call(owner, 400, "POST", one+"/write", fmt.Sprintf(`{"id":%q}`, uuid.New()))                                        // nothing is left to write
+	call(owner, 400, "PUT", one+"/outline", outline(part(mine, "Facts", "")))                                           // the other one is being written
+	call(owner, 400, "POST", "/draft-sections/"+mine.String()+"/paragraphs", fmt.Sprintf(`{"id":%q,"text":"x"}`, mine)) // so is this
 	call(owner, 400, "PUT", one+"/ready", `{"ready":true}`)
 	call(owner, 202, "POST", one+"/stop", "")
 
@@ -169,16 +169,16 @@ func TestWhoCanDraft(t *testing.T) {
 	gap, loose := uuid.New(), uuid.New()
 	sql("UPDATE agents.draft_sections SET status='written', version=1 WHERE run_id=$1", run)
 	sql("UPDATE agents.draft_runs SET status='done'")
-	sql("INSERT INTO agents.draft_blocks (id,firm_id,matter_id,section_id,version,position,kind,text) VALUES ($1,$3,$4,$5,1,1,'check','The rent is [[rent]].'),($2,$3,$4,$6,1,1,'check','We ask for it.')", gap, loose, firm, matter, lease, mine)
+	sql("INSERT INTO agents.draft_paragraphs (id,firm_id,matter_id,section_id,version,position,kind,text) VALUES ($1,$3,$4,$5,1,1,'check','The rent is [[rent]].'),($2,$3,$4,$6,1,1,'check','We ask for it.')", gap, loose, firm, matter, lease, mine)
 	if d = look(); d.Open != 2 || d.Working {
 		t.Errorf("open: %d", d.Open)
 	}
-	block := func(id uuid.UUID) string { return "/draft-blocks/" + id.String() }
+	paragraph := func(id uuid.UUID) string { return "/draft-paragraphs/" + id.String() }
 	change := func(action, words string) string { return fmt.Sprintf(`{"action":%q,"text":%q}`, action, words) }
 	writes := map[string][2]string{
 		"outline": {"PUT " + one + "/outline", outline(part(mine, "Facts", ""))}, "write": {"POST " + one + "/write", fmt.Sprintf(`{"id":%q}`, uuid.New())}, "stop": {"POST " + one + "/stop", ""}, "ready": {"PUT " + one + "/ready", `{"ready":true}`},
-		"version": {"PUT /draft-sections/" + lease.String() + "/versions", `{"version":1}`}, "add": {"POST /draft-sections/" + lease.String() + "/blocks", fmt.Sprintf(`{"id":%q,"text":"x"}`, uuid.New())},
-		"edit": {"PUT " + block(loose), change("edited", "Mine now")}, "source": {"POST " + block(loose) + "/source", fmt.Sprintf(`{"id":%q}`, uuid.New())},
+		"version": {"PUT /draft-sections/" + lease.String() + "/versions", `{"version":1}`}, "add": {"POST /draft-sections/" + lease.String() + "/paragraphs", fmt.Sprintf(`{"id":%q,"text":"x"}`, uuid.New())},
+		"edit": {"PUT " + paragraph(loose), change("edited", "Mine now")}, "source": {"POST " + paragraph(loose) + "/source", fmt.Sprintf(`{"id":%q}`, uuid.New())},
 	}
 	before := len(jobs.lines)
 	for name, w := range writes {
@@ -189,7 +189,7 @@ func TestWhoCanDraft(t *testing.T) {
 			}
 		}
 	}
-	for _, path := range []string{base, one, one + "/export", "/draft-sections/" + lease.String() + "/versions", block(loose)} {
+	for _, path := range []string{base, one, one + "/export", "/draft-sections/" + lease.String() + "/versions", paragraph(loose)} {
 		call(viewer, 200, "GET", path, "")
 		call(stranger, 404, "GET", path, "")
 		call(abroad, 404, "GET", path, "")
@@ -198,26 +198,26 @@ func TestWhoCanDraft(t *testing.T) {
 		t.Errorf("work began for someone who may not: %v", jobs.lines)
 	}
 
-	call(owner, 400, "PUT", block(gap), `{"action":"confirmed"}`)                   // a gap cannot be waved through
-	call(owner, 400, "PUT", block(gap), change("edited", "bad \x01 letter"))        // a Word file cannot hold it
-	call(owner, 400, "POST", block(gap)+"/source", fmt.Sprintf(`{"id":%q}`, gap))   // nor can a gap have a source
-	call(owner, 204, "PUT", block(gap), change("edited", "The rent is [[a sum]].")) // still a gap
+	call(owner, 400, "PUT", paragraph(gap), `{"action":"confirmed"}`)                   // a gap cannot be waved through
+	call(owner, 400, "PUT", paragraph(gap), change("edited", "bad \x01 letter"))        // a Word file cannot hold it
+	call(owner, 400, "POST", paragraph(gap)+"/source", fmt.Sprintf(`{"id":%q}`, gap))   // nor can a gap have a source
+	call(owner, 204, "PUT", paragraph(gap), change("edited", "The rent is [[a sum]].")) // still a gap
 	call(owner, 400, "PUT", one+"/ready", `{"ready":true}`)
-	call(owner, 204, "PUT", block(gap), change("edited", "The rent is Rs. 25,000."))
+	call(owner, 204, "PUT", paragraph(gap), change("edited", "The rent is Rs. 25,000."))
 	call(owner, 400, "PUT", one+"/ready", `{"ready":true}`) // the other is open
-	call(owner, 204, "PUT", block(loose), `{"action":"confirmed"}`)
+	call(owner, 204, "PUT", paragraph(loose), `{"action":"confirmed"}`)
 	call(owner, 204, "PUT", one+"/ready", `{"ready":true}`)
-	if d = look(); !d.Ready || d.Open != 0 || d.Sections[1].Blocks[0].Kind != "lawyer" || !d.Sections[0].Blocks[0].Confirmed {
+	if d = look(); !d.Ready || d.Open != 0 || d.Sections[1].Paragraphs[0].Kind != "lawyer" || !d.Sections[0].Paragraphs[0].Confirmed {
 		t.Errorf("a settled draft: %+v", d)
 	}
-	call(owner, 204, "PUT", block(loose), `{"action":"reopened"}`)
+	call(owner, 204, "PUT", paragraph(loose), `{"action":"reopened"}`)
 	if d = look(); d.Ready || d.Open != 1 {
 		t.Errorf("a mark taken back leaves it ready: %+v", d)
 	}
 	search := fmt.Sprintf(`{"id":%q}`, uuid.New())
-	call(owner, 202, "POST", block(loose)+"/source", search)
-	call(owner, 202, "POST", block(loose)+"/source", search)
-	call(owner, 400, "POST", block(loose)+"/source", fmt.Sprintf(`{"id":%q}`, uuid.New())) // one search at a time
+	call(owner, 202, "POST", paragraph(loose)+"/source", search)
+	call(owner, 202, "POST", paragraph(loose)+"/source", search)
+	call(owner, 400, "POST", paragraph(loose)+"/source", fmt.Sprintf(`{"id":%q}`, uuid.New())) // one search at a time
 	if d = look(); d.Searching == nil || *d.Searching != loose {
 		t.Errorf("it does not say what is being looked for")
 	}
@@ -225,41 +225,41 @@ func TestWhoCanDraft(t *testing.T) {
 
 	// A paragraph goes where it was put, and sending it twice adds it once.
 	first, between := uuid.New(), uuid.New()
-	blocks := "/draft-sections/" + mine.String() + "/blocks"
+	paragraphs := "/draft-sections/" + mine.String() + "/paragraphs"
 	add := fmt.Sprintf(`{"id":%q,"text":"Last."}`, uuid.New())
-	call(owner, 204, "POST", blocks, strings.Replace(add, "}", fmt.Sprintf(`,"after":%q}`, loose), 1))
-	call(owner, 204, "POST", blocks, fmt.Sprintf(`{"id":%q,"text":"Second.","after":%q}`, between, loose))
+	call(owner, 204, "POST", paragraphs, strings.Replace(add, "}", fmt.Sprintf(`,"after":%q}`, loose), 1))
+	call(owner, 204, "POST", paragraphs, fmt.Sprintf(`{"id":%q,"text":"Second.","after":%q}`, between, loose))
 	for range 2 {
-		call(owner, 204, "POST", blocks, fmt.Sprintf(`{"id":%q,"text":"First."}`, first))
+		call(owner, 204, "POST", paragraphs, fmt.Sprintf(`{"id":%q,"text":"First."}`, first))
 	}
-	call(owner, 404, "POST", blocks, fmt.Sprintf(`{"id":%q,"text":"x","after":%q}`, uuid.New(), gap)) // a block of another section
+	call(owner, 404, "POST", paragraphs, fmt.Sprintf(`{"id":%q,"text":"x","after":%q}`, uuid.New(), gap)) // a paragraph of another section
 	var order []string
-	for _, b := range look().Sections[0].Blocks {
+	for _, b := range look().Sections[0].Paragraphs {
 		order = append(order, b.Text)
 	}
 	if strings.Join(order, " ") != "First. We ask for it. Second. Last." {
 		t.Errorf("the order is %v", order)
 	}
-	call(owner, 204, "PUT", block(between), `{"action":"removed"}`)
-	call(owner, 404, "PUT", block(between), `{"action":"confirmed"}`)
+	call(owner, 204, "PUT", paragraph(between), `{"action":"removed"}`)
+	call(owner, 404, "PUT", paragraph(between), `{"action":"confirmed"}`)
 
 	// Earlier words and versions stay.
-	if got := call(owner, 200, "GET", block(gap), ""); !strings.Contains(got, `"before":"The rent is [[rent]]."`) || !strings.Contains(got, `"mine":true`) {
+	if got := call(owner, 200, "GET", paragraph(gap), ""); !strings.Contains(got, `"before":"The rent is [[rent]]."`) || !strings.Contains(got, `"mine":true`) {
 		t.Errorf("the history: %s", got)
 	}
-	sql("INSERT INTO agents.draft_blocks (id,firm_id,matter_id,section_id,version,position,kind,text) VALUES ($1,$2,$3,$4,2,1,'template','Second try.')", uuid.New(), firm, matter, lease)
+	sql("INSERT INTO agents.draft_paragraphs (id,firm_id,matter_id,section_id,version,position,kind,text) VALUES ($1,$2,$3,$4,2,1,'template','Second try.')", uuid.New(), firm, matter, lease)
 	sql("UPDATE agents.draft_sections SET version=2 WHERE id=$1", lease)
-	call(owner, 404, "PUT", block(gap), `{"action":"removed"}`) // it is not in use now
+	call(owner, 404, "PUT", paragraph(gap), `{"action":"removed"}`) // it is not in use now
 	versions := "/draft-sections/" + lease.String() + "/versions"
 	call(owner, 404, "PUT", versions, `{"version":9}`)
 	call(owner, 204, "PUT", versions, `{"version":1}`)
-	if got := call(owner, 200, "GET", versions, ""); strings.Count(got, `"version":`) != 2 || look().Sections[1].Blocks[0].Text != "The rent is Rs. 25,000." {
+	if got := call(owner, 200, "GET", versions, ""); strings.Count(got, `"version":`) != 2 || look().Sections[1].Paragraphs[0].Text != "The rent is Rs. 25,000." {
 		t.Errorf("the versions: %s", got)
 	}
 	// A section written by hand from the start.
 	own := uuid.New()
 	call(owner, 204, "PUT", one+"/outline", outline(part(lease, "The lease", ""), part(own, "End", "")))
-	call(owner, 204, "POST", "/draft-sections/"+own.String()+"/blocks", fmt.Sprintf(`{"id":%q,"text":"Yours truly."}`, uuid.New()))
+	call(owner, 204, "POST", "/draft-sections/"+own.String()+"/paragraphs", fmt.Sprintf(`{"id":%q,"text":"Yours truly."}`, uuid.New()))
 	call(owner, 204, "PUT", one+"/ready", `{"ready":true}`)
 	if got := call(viewer, 200, "GET", base, ""); !strings.Contains(got, `"ready":true`) || !strings.Contains(got, `"template":"Notice"`) {
 		t.Errorf("the list: %s", got)

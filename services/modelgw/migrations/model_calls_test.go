@@ -76,7 +76,7 @@ func (w *world) record(matter uuid.UUID, passage string, reply string) uuid.UUID
 	return id
 }
 
-// as reads with one person's identity, as tenantdb does.
+// as reads with one person's identity, as firmdb does.
 func (w *world) as(firm, person uuid.UUID, q string, a ...any) (n int) {
 	w.t.Helper()
 	ctx := context.Background()
@@ -96,11 +96,11 @@ func TestOnlyOwnersAndEditorsReadARecord(t *testing.T) {
 	w := setup(t)
 	w.record(w.matter, "p1", "It stopped.")
 	for who, want := range map[uuid.UUID]int{w.owner: 1, w.editor: 1, w.viewer: 0, w.boss: 0} {
-		if got := w.as(w.firm, who, "SELECT count(*) FROM modelgw.calls") + w.as(w.firm, who, "SELECT count(*) FROM modelgw.call_sources")/2; got != 2*want {
+		if got := w.as(w.firm, who, "SELECT count(*) FROM modelgw.model_calls") + w.as(w.firm, who, "SELECT count(*) FROM modelgw.model_call_sources")/2; got != 2*want {
 			t.Errorf("%v sees %d", who, got)
 		}
 	}
-	if n := w.as(w.other, w.stranger, "SELECT count(*) FROM modelgw.calls"); n != 0 {
+	if n := w.as(w.other, w.stranger, "SELECT count(*) FROM modelgw.model_calls"); n != 0 {
 		t.Error("another firm sees a record")
 	}
 }
@@ -109,7 +109,7 @@ func TestARecordCannotBeChanged(t *testing.T) {
 	w := setup(t)
 	id := w.record(w.matter, "p1", "It stopped.")
 	ctx := context.Background()
-	for _, q := range []string{"UPDATE modelgw.calls SET reply='Something else'", "DELETE FROM modelgw.calls", "INSERT INTO modelgw.call_sources (call_id,ordinal,firm_id,matter_id,label,text) SELECT id,9,firm_id,matter_id,'S9','x' FROM modelgw.calls"} {
+	for _, q := range []string{"UPDATE modelgw.model_calls SET reply='Something else'", "DELETE FROM modelgw.model_calls", "INSERT INTO modelgw.model_call_sources (call_id,ordinal,firm_id,matter_id,label,text) SELECT id,9,firm_id,matter_id,'S9','x' FROM modelgw.model_calls"} {
 		if _, err := w.app.Exec(ctx, q); err == nil || !strings.Contains(err.Error(), "permission denied") {
 			t.Errorf("%s: %v", q, err)
 		}
@@ -117,7 +117,7 @@ func TestARecordCannotBeChanged(t *testing.T) {
 	if _, err := w.app.Exec(ctx, `SELECT modelgw.finish_call($1,'','Something else','[]',1,1,0,1,1,'ok')`, id); err != nil {
 		t.Fatal(err)
 	}
-	if w.number("SELECT count(*) FROM modelgw.calls WHERE reply='It stopped.' AND outcome='ok'") != 1 {
+	if w.number("SELECT count(*) FROM modelgw.model_calls WHERE reply='It stopped.' AND outcome='ok'") != 1 {
 		t.Error("a finished call was written again")
 	}
 }
@@ -144,17 +144,17 @@ func TestErasingAFileTakesItsWordsOutOfEveryCall(t *testing.T) {
 	if a, b, c := erase(true), erase(false), erase(true); a != 1 || b != 1 || c != 0 {
 		t.Errorf("counted %d, erased %d, left %d", a, b, c)
 	}
-	if w.number("SELECT count(*) FROM modelgw.call_sources s JOIN modelgw.calls c ON c.id=s.call_id WHERE c.matter_id=$1 AND (s.text LIKE '%zanzibar%' OR c.reply LIKE '%zanzibar%')", w.matter)+
-		w.number("SELECT count(*) FROM modelgw.calls WHERE id=$1 AND turns::text LIKE '%stopped%'", read) != 0 {
+	if w.number("SELECT count(*) FROM modelgw.model_call_sources s JOIN modelgw.model_calls c ON c.id=s.call_id WHERE c.matter_id=$1 AND (s.text LIKE '%zanzibar%' OR c.reply LIKE '%zanzibar%')", w.matter)+
+		w.number("SELECT count(*) FROM modelgw.model_calls WHERE id=$1 AND turns::text LIKE '%stopped%'", read) != 0 {
 		t.Error("the file's words are still in a record")
 	}
-	if w.number("SELECT count(*) FROM modelgw.calls WHERE id=$1 AND erased AND instructions <> '' AND job='research_answer'", read) != 1 {
+	if w.number("SELECT count(*) FROM modelgw.model_calls WHERE id=$1 AND erased AND instructions <> '' AND job='research_answer'", read) != 1 {
 		t.Error("the call itself should stay, marked as erased")
 	}
-	if w.number("SELECT count(*) FROM modelgw.call_sources WHERE call_id=$1 AND label='S2' AND text <> ''", read) != 1 {
+	if w.number("SELECT count(*) FROM modelgw.model_call_sources WHERE call_id=$1 AND label='S2' AND text <> ''", read) != 1 {
 		t.Error("the judgment beside it should stay")
 	}
-	if w.number("SELECT count(*) FROM modelgw.calls WHERE id IN ($1,$2) AND NOT erased AND reply <> ''", other, there) != 2 {
+	if w.number("SELECT count(*) FROM modelgw.model_calls WHERE id IN ($1,$2) AND NOT erased AND reply <> ''", other, there) != 2 {
 		t.Error("a call that did not read the file, or another matter, was touched")
 	}
 }
@@ -168,7 +168,7 @@ func TestErasingAMatterTakesEveryCall(t *testing.T) {
 	if n := w.number("SELECT modelgw.erase($1,'{}',false)", id); n != 2 {
 		t.Errorf("erased %d", n)
 	}
-	if w.number("SELECT count(*) FROM modelgw.calls")+w.number("SELECT count(*) FROM modelgw.call_sources") != 1+2 {
+	if w.number("SELECT count(*) FROM modelgw.model_calls")+w.number("SELECT count(*) FROM modelgw.model_call_sources") != 1+2 {
 		t.Error("the matter's calls or another matter's were wrong")
 	}
 	if w.number("SELECT modelgw.erase($1,'{}',false)", w.deletionOf(w.elsewhere, nil, "trash")) != 0 {

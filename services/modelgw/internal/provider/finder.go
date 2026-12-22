@@ -56,21 +56,21 @@ func found(p Prompt) string {
 			}
 		}
 		reply["answers"] = answers
-	case strings.Contains(schema, `"issues"`):
-		issues, statements := []map[string]string{}, []map[string]string{}
+	case strings.Contains(schema, `"problems"`):
+		problems, statements := []map[string]string{}, []map[string]string{}
 		for _, s := range all {
 			low := strings.ToLower(s.sentence)
 			if kind := map[bool]string{true: "risk"}[strings.Contains(low, "penalty")]; kind != "" {
-				issues = append(issues, map[string]string{"kind": kind, "title": s.sentence, "serious": "high", "source": s.source, "quote": s.sentence})
+				problems = append(problems, map[string]string{"kind": kind, "title": s.sentence, "serious": "high", "source": s.source, "quote": s.sentence})
 			}
 			if strings.Contains(low, "annexure") {
-				issues = append(issues, map[string]string{"kind": "missing_paper", "title": s.sentence, "serious": "medium", "source": s.source, "quote": s.sentence})
+				problems = append(problems, map[string]string{"kind": "missing_paper", "title": s.sentence, "serious": "medium", "source": s.source, "quote": s.sentence})
 			}
 			if strings.Contains(low, "delivered on") {
 				statements = append(statements, map[string]string{"source": s.source, "quote": s.sentence})
 			}
 		}
-		reply["issues"], reply["statements"] = issues[:min(len(issues), 5)], statements[:min(len(statements), 8)]
+		reply["problems"], reply["statements"] = problems[:min(len(problems), 5)], statements[:min(len(statements), 8)]
 	case strings.Contains(schema, `"pairs"`):
 		pairs := []map[string]string{}
 		for i, a := range all {

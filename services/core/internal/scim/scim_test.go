@@ -14,7 +14,7 @@ import (
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
 
-	"legalai.local/legalai/libs/go/tenantdb"
+	"legalai.local/legalai/libs/go/firmdb"
 	"legalai.local/legalai/libs/go/testdb"
 	"legalai.local/legalai/services/core/migrations"
 )
@@ -29,7 +29,7 @@ type directory struct {
 func setup(t *testing.T) *directory {
 	ctx := context.Background()
 	adminURL, appURL := testdb.New(t, "app_core", migrations.FS)
-	db, err := tenantdb.Open(ctx, appURL, "")
+	db, err := firmdb.Open(ctx, appURL, "")
 	if err != nil {
 		t.Fatal(err)
 	}

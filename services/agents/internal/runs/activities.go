@@ -20,8 +20,8 @@ import (
 	spb "legalai.local/legalai/contracts/gen/go/searchv1"
 	"legalai.local/legalai/libs/go/authz"
 	"legalai.local/legalai/libs/go/dates"
+	"legalai.local/legalai/libs/go/firmdb"
 	"legalai.local/legalai/libs/go/temporalx"
-	"legalai.local/legalai/libs/go/tenantdb"
 	"legalai.local/legalai/recipes"
 	"legalai.local/legalai/services/agents/internal/job"
 )
@@ -36,7 +36,7 @@ var notes = map[string]string{
 }
 
 type Activities struct {
-	DB      *tenantdb.DB
+	DB      *firmdb.DB
 	Work    corepb.WorkServiceClient
 	Matters corepb.MatterServiceClient
 	Files   spb.SearchServiceClient
@@ -70,7 +70,7 @@ func (a *Activities) Plan(ctx context.Context, run string) (Plan, error) {
 	var name string
 	var ask bool
 	if err := a.save(ctx, who, "reading the task", func(tx pgx.Tx) error {
-		return tx.QueryRow(ctx, `SELECT recipe, ask_first FROM agents.runs WHERE id=$1`, run).Scan(&name, &ask)
+		return tx.QueryRow(ctx, `SELECT recipe, ask_first FROM agents.chronology_runs WHERE id=$1`, run).Scan(&name, &ask)
 	}); err != nil {
 		return Plan{}, err
 	}
@@ -86,7 +86,7 @@ func (a *Activities) Plan(ctx context.Context, run string) (Plan, error) {
 	}
 	if problem != "" {
 		if err := a.save(ctx, who, "saving the plan", func(tx pgx.Tx) error {
-			_, err := tx.Exec(ctx, `UPDATE agents.runs SET status='failed', problem=$2, finished_at=now() WHERE id=$1`, run, problem)
+			_, err := tx.Exec(ctx, `UPDATE agents.chronology_runs SET status='failed', problem=$2, finished_at=now() WHERE id=$1`, run, problem)
 			return err
 		}); err != nil {
 			return Plan{}, err
@@ -115,7 +115,7 @@ func (a *Activities) Plan(ctx context.Context, run string) (Plan, error) {
 				return err
 			}
 		}
-		_, err := tx.Exec(ctx, `UPDATE agents.runs SET status=$2, files=$3, pages=$4 WHERE id=$1 AND status='planning'`, run, next, len(found.Files), pages)
+		_, err := tx.Exec(ctx, `UPDATE agents.chronology_runs SET status=$2, files=$3, pages=$4 WHERE id=$1 AND status='planning'`, run, next, len(found.Files), pages)
 		return err
 	})
 	return plan, err
@@ -127,7 +127,7 @@ func (a *Activities) Working(ctx context.Context, run string) error {
 		return err
 	}
 	return a.save(ctx, who, "starting the task", func(tx pgx.Tx) error {
-		_, err := tx.Exec(ctx, `UPDATE agents.runs SET status='working' WHERE id=$1 AND status='waiting'`, run)
+		_, err := tx.Exec(ctx, `UPDATE agents.chronology_runs SET status='working' WHERE id=$1 AND status='waiting'`, run)
 		return err
 	})
 }
@@ -143,7 +143,7 @@ func (a *Activities) openPart(ctx context.Context, run, id string) (p part, err 
 		return p, err
 	}
 	return p, a.save(ctx, p.who, "opening the part", func(tx pgx.Tx) error {
-		return tx.QueryRow(ctx, `SELECT p.file_id, r.recipe FROM agents.parts p JOIN agents.runs r ON r.id=p.run_id WHERE p.id=$1 AND r.id=$2`, id, run).Scan(&p.document, &p.recipe)
+		return tx.QueryRow(ctx, `SELECT p.file_id, r.recipe FROM agents.parts p JOIN agents.chronology_runs r ON r.id=p.run_id WHERE p.id=$1 AND r.id=$2`, id, run).Scan(&p.document, &p.recipe)
 	})
 }
 
@@ -200,7 +200,7 @@ func (a *Activities) FindDates(ctx context.Context, run, id string) error {
 						ends = &end
 					}
 				}
-				batch.Queue(`INSERT INTO agents.limits (id,firm_id,matter_id,file_id,file_name,passage_id,page,position,written,sentence,amount,unit,backwards,cannot,start_day,start_written,ends)
+				batch.Queue(`INSERT INTO agents.time_limits (id,firm_id,matter_id,file_id,file_name,passage_id,page,position,written,sentence,amount,unit,backwards,cannot,start_day,start_written,ends)
 					VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17) ON CONFLICT (id) DO NOTHING`,
 					uuid.NewSHA1(namespace, fmt.Appendf(nil, "%s|limit|%d|%s", t.Id, i, l.Written)), p.who.FirmID(), p.matter, p.document, t.FileName, t.Id, t.Page, int(t.Ordinal)*1000+i,
 					l.Written, l.Sentence, l.Count, l.Unit, l.Before, l.Cannot, l.Start, l.StartWritten, ends)
@@ -264,7 +264,7 @@ func (a *Activities) SortDates(ctx context.Context, run, id string) (string, err
 				return err
 			}
 			// The count is taken before the call, so retries are counted too.
-			done, err := tx.Exec(ctx, `UPDATE agents.runs SET model_calls=model_calls+1 WHERE id=$1 AND model_calls<$2`, run, recipe.Limits.ModelCalls)
+			done, err := tx.Exec(ctx, `UPDATE agents.chronology_runs SET model_calls=model_calls+1 WHERE id=$1 AND model_calls<$2`, run, recipe.Limits.ModelCalls)
 			allowed = done.RowsAffected() == 1
 			return err
 		}); err != nil {
@@ -378,7 +378,7 @@ func (a *Activities) Finish(ctx context.Context, run, state string) error {
 		for _, f := range flags {
 			for kind, yes := range map[string]bool{"possible_deadline": f.Deadline, "year_missing": f.NoYear} {
 				if yes {
-					b.Queue(`INSERT INTO agents.findings (id,firm_id,matter_id,date_id,kind) VALUES ($1,$2,$3,$4,$5) ON CONFLICT (id) DO NOTHING`, uuid.NewSHA1(namespace, []byte(f.ID.String()+kind)), who.FirmID(), matter, f.ID, kind)
+					b.Queue(`INSERT INTO agents.date_checks (id,firm_id,matter_id,date_id,kind) VALUES ($1,$2,$3,$4,$5) ON CONFLICT (id) DO NOTHING`, uuid.NewSHA1(namespace, []byte(f.ID.String()+kind)), who.FirmID(), matter, f.ID, kind)
 				}
 			}
 		}
@@ -386,7 +386,7 @@ func (a *Activities) Finish(ctx context.Context, run, state string) error {
 			return err
 		}
 		// Every time limit may be a deadline, so each one is shown without asking the model.
-		if rows, err = tx.Query(ctx, `SELECT l.id FROM agents.limits l JOIN agents.parts p ON p.file_id=l.file_id WHERE p.run_id=$1 AND l.review<>'dismissed'`, run); err != nil {
+		if rows, err = tx.Query(ctx, `SELECT l.id FROM agents.time_limits l JOIN agents.parts p ON p.file_id=l.file_id WHERE p.run_id=$1 AND l.review<>'dismissed'`, run); err != nil {
 			return err
 		}
 		limits, err := pgx.CollectRows(rows, pgx.RowTo[uuid.UUID])
@@ -395,12 +395,12 @@ func (a *Activities) Finish(ctx context.Context, run, state string) error {
 		}
 		b = &pgx.Batch{}
 		for _, id := range limits {
-			b.Queue(`INSERT INTO agents.findings (id,firm_id,matter_id,limit_id,kind) VALUES ($1,$2,$3,$4,'time_limit') ON CONFLICT (id) DO NOTHING`, uuid.NewSHA1(namespace, []byte(id.String()+"time_limit")), who.FirmID(), matter, id)
+			b.Queue(`INSERT INTO agents.date_checks (id,firm_id,matter_id,time_limit_id,kind) VALUES ($1,$2,$3,$4,'time_limit') ON CONFLICT (id) DO NOTHING`, uuid.NewSHA1(namespace, []byte(id.String()+"time_limit")), who.FirmID(), matter, id)
 		}
 		if err := tx.SendBatch(ctx, b).Close(); err != nil {
 			return err
 		}
-		_, err = tx.Exec(ctx, `UPDATE agents.runs SET finished_at=now(), status=CASE WHEN $2='finished' AND NOT EXISTS (SELECT 1 FROM agents.parts WHERE run_id=$1 AND status<>'failed') THEN 'failed' ELSE $2 END,
+		_, err = tx.Exec(ctx, `UPDATE agents.chronology_runs SET finished_at=now(), status=CASE WHEN $2='finished' AND NOT EXISTS (SELECT 1 FROM agents.parts WHERE run_id=$1 AND status<>'failed') THEN 'failed' ELSE $2 END,
 			problem=CASE WHEN $2='failed' THEN 'Something went wrong. Start the task again.' WHEN $2='finished' AND NOT EXISTS (SELECT 1 FROM agents.parts WHERE run_id=$1 AND status<>'failed') THEN 'None of the files could be read.' ELSE problem END
 			WHERE id=$1 AND status IN ('planning','waiting','working')`, run, state)
 		return err

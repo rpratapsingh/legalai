@@ -16,7 +16,7 @@ _, matter = asha.call(
     "POST", "/api/core/v1/matters", {"clientId": client["id"], "name": "Mill dispute", "kind": "litigation"}
 )
 docs, base = f"/api/core/v1/matters/{matter['id']}/files", f"/api/agents/v1/matters/{matter['id']}"
-run_path = lambda run: f"/api/agents/v1/runs/{run}"
+run_path = lambda run: f"/api/agents/v1/chronology-runs/{run}"
 
 
 def state(name):
@@ -32,7 +32,7 @@ def status(run):
 
 def start(**more):
     run = str(uuid.uuid4())
-    code, _ = asha.call("POST", base + "/runs", {"id": run, "recipe": "chronology", **more})
+    code, _ = asha.call("POST", base + "/chronology-runs", {"id": run, "recipe": "chronology", **more})
     assert code == 202, code
     return run
 
@@ -72,8 +72,8 @@ check(
 )
 check(
     "the plan waits for the right person",
-    any(r["id"] == run for r in asha.call("GET", "/api/agents/v1/waiting")[1]["runs"])
-    and bilal.call("GET", "/api/agents/v1/waiting")[1]["runs"] == [],
+    any(r["id"] == run for r in asha.call("GET", "/api/agents/v1/waiting")[1]["chronologyRuns"])
+    and bilal.call("GET", "/api/agents/v1/waiting")[1]["chronologyRuns"] == [],
 )
 check("nothing is read before a yes", asha.call("GET", base + "/dates")[1]["dates"] == [])
 check("a colleague cannot approve it", bilal.call("POST", run_path(run) + "/approve")[0] == 404)
@@ -136,7 +136,7 @@ kinds = {}
 for d in dates:
     kinds[d["kind"]] = kinds.get(d["kind"], 0) + 1
 print(f"        the small model sorted them as {kinds}")
-findings = asha.call("GET", base + "/findings")[1]["findings"]
+findings = asha.call("GET", base + "/date-checks")[1]["dateChecks"]
 check(
     "the date without a year is raised",
     any(f["kind"] == "year_missing" and f["date"]["written"] == "2 February" for f in findings)

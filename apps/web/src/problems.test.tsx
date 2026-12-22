@@ -1,9 +1,9 @@
-import type { Issue, IssueList, Matter } from "@legalai/api-client";
+import type { Problem, ProblemList, Matter } from "@legalai/api-client";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { cleanup, render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, expect, test, vi } from "vitest";
-import { choose, Issues } from "./issues";
+import { choose, Problems } from "./problems";
 
 afterEach(() => {
   cleanup();
@@ -22,7 +22,7 @@ const matter = (role: Matter["role"] = "owner"): Matter => ({
   caseNumber: "",
 });
 const place = (title: string, quote: string) => ({ passageId: title, title, page: 1, quote });
-const issue = (over: Partial<Issue> = {}): Issue => ({
+const problem = (over: Partial<Problem> = {}): Problem => ({
   id: "i",
   kind: "contradiction",
   serious: "high",
@@ -32,7 +32,7 @@ const issue = (over: Partial<Issue> = {}): Issue => ({
   sources: [place("receipt.pdf", "paid on 3 May"), place("reply.docx", "no payment came")],
   ...over,
 });
-const run = (over: Partial<NonNullable<IssueList["run"]>> = {}): IssueList["run"] => ({
+const run = (over: Partial<NonNullable<ProblemList["run"]>> = {}): ProblemList["run"] => ({
   id: "r",
   status: "done",
   problem: "",
@@ -43,7 +43,7 @@ const run = (over: Partial<NonNullable<IssueList["run"]>> = {}): IssueList["run"
   notRead: [],
   ...over,
 });
-function show(list: IssueList, role?: Matter["role"]) {
+function show(list: ProblemList, role?: Matter["role"]) {
   const sent: string[] = [];
   vi.stubGlobal(
     "fetch",
@@ -57,43 +57,43 @@ function show(list: IssueList, role?: Matter["role"]) {
   );
   render(
     <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
-      <Issues matter={matter(role)} />
+      <Problems matter={matter(role)} />
     </QueryClientProvider>,
   );
   return sent;
 }
 
 test("a contradiction shows both statements, each with its file", async () => {
-  const sent = show({ issues: [issue()], run: run() });
+  const sent = show({ problems: [problem()], run: run() });
   expect(await screen.findByText("They disagree on the payment.")).toBeTruthy();
   expect(screen.getByRole("button", { name: "receipt.pdf, page 1" })).toBeTruthy();
   expect(screen.getByRole("button", { name: "reply.docx, page 1" })).toBeTruthy();
   await userEvent.click(screen.getByRole("button", { name: "Accept" }));
-  await waitFor(() => expect(sent).toEqual(['PUT /issues/i/review {"review":"accepted"}']));
+  await waitFor(() => expect(sent).toEqual(['PUT /problems/i/review {"review":"accepted"}']));
 });
 
 test("finding nothing is never called a clean result", async () => {
-  show({ issues: [], run: run({ notRead: ["scan.pdf"], leftOut: 12 }) });
+  show({ problems: [], run: run({ notRead: ["scan.pdf"], leftOut: 12 }) });
   expect(await screen.findByText("Nothing was found. That does not show that there are no problems.")).toBeTruthy();
   expect(screen.getByText("Could not be read: scan.pdf.")).toBeTruthy();
   expect(screen.getByText(/12 statements were not compared/)).toBeTruthy();
 });
 
 test("the progress is said, and only an editor can start or stop it", async () => {
-  const sent = show({ issues: [], run: run({ status: "working", filesDone: 1 }) });
+  const sent = show({ problems: [], run: run({ status: "working", filesDone: 1 }) });
   expect(await screen.findByText("Reading files: 1 of 2 done")).toBeTruthy();
   await userEvent.click(screen.getByRole("button", { name: "Stop" }));
-  await waitFor(() => expect(sent).toEqual(["POST /issue-runs/r/stop"]));
+  await waitFor(() => expect(sent).toEqual(["POST /problem-runs/r/stop"]));
   cleanup();
-  show({ issues: [issue({ review: "accepted" })], run: run() }, "viewer");
+  show({ problems: [problem({ review: "accepted" })], run: run() }, "viewer");
   await screen.findByText("Accepted");
   expect(screen.queryByRole("button", { name: /Look|Undo|Dismiss/ })).toBeNull();
 });
 
 test("a search looks in the quotes too", () => {
   const all = [
-    issue(),
-    issue({ id: "j", title: "A late fee.", review: "dismissed", sources: [place("lease.pdf", "two percent a day")] }),
+    problem(),
+    problem({ id: "j", title: "A late fee.", review: "dismissed", sources: [place("lease.pdf", "two percent a day")] }),
   ];
   expect(choose(all, "two percent", false).map((i) => i.id)).toEqual(["j"]);
   expect(choose(all, "", true).map((i) => i.id)).toEqual(["i"]);

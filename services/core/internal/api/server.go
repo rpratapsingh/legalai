@@ -22,7 +22,7 @@ import (
 	spb "legalai.local/legalai/contracts/gen/go/searchv1"
 	"legalai.local/legalai/libs/go/authz"
 	"legalai.local/legalai/libs/go/files"
-	"legalai.local/legalai/libs/go/tenantdb"
+	"legalai.local/legalai/libs/go/firmdb"
 )
 
 // Files gives out short-lived links, and Jobs starts reading what was uploaded.
@@ -41,7 +41,7 @@ type Invites interface {
 }
 
 type server struct {
-	db     *tenantdb.DB
+	db     *firmdb.DB
 	files  Files
 	jobs   Jobs
 	search spb.SearchServiceClient
@@ -54,7 +54,7 @@ var errInvalid = errors.New("invalid input")
 
 // New returns the API. Every route needs a scope signed by core itself, so
 // reaching this port without passing the gateway gives nothing.
-func New(db *tenantdb.DB, f Files, j Jobs, search spb.SearchServiceClient, unlock ipb.UnlockServiceClient, word ipb.WordServiceClient, invite Invites, key ed25519.PublicKey) http.Handler {
+func New(db *firmdb.DB, f Files, j Jobs, search spb.SearchServiceClient, unlock ipb.UnlockServiceClient, word ipb.WordServiceClient, invite Invites, key ed25519.PublicKey) http.Handler {
 	r := chi.NewRouter()
 	r.Use(authz.Require(key, "/v1/me")) // the app asks who is signed in before it knows what to show
 	strict := NewStrictHandlerWithOptions(&server{db, f, j, search, unlock, word, invite}, []StrictMiddlewareFunc{longer}, StrictHTTPServerOptions{

@@ -13,7 +13,7 @@ import {
 } from "@legalai/api-client";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useRef, useState } from "react";
-import { Button, Eyebrow, Field, Label, Problem, Waiting } from "./ui";
+import { Button, Eyebrow, Field, Label, ErrorNote, Waiting } from "./ui";
 import { about, TargetPicker } from "./walls";
 
 const day = (iso?: string) =>
@@ -29,7 +29,7 @@ function Refused({ error }: { error: unknown }) {
       A legal hold applies, so nothing here can be deleted. Ask a firm admin.
     </p>
   ) : (
-    <Problem error={error} />
+    <ErrorNote error={error} />
   );
 }
 
@@ -136,7 +136,7 @@ export function FilesInTrash({ matterId, canEdit }: { matterId: string; canEdit:
           </li>
         ))}
       </ul>
-      {back.error && <Problem error={back.error} />}
+      {back.error && <ErrorNote error={back.error} />}
     </details>
   );
 }
@@ -161,7 +161,7 @@ export function DeleteMatter({ matter }: { matter: Matter }) {
     },
   });
   const d = now.data;
-  if (!d) return now.error ? <Problem error={now.error} /> : null;
+  if (!d) return now.error ? <ErrorNote error={now.error} /> : null;
   return (
     <section className="mt-10 border-t border-line pt-4">
       <h2 className="m-0 text-base font-semibold">Delete this matter</h2>
@@ -241,7 +241,7 @@ export function MattersInTrash() {
           </li>
         ))}
       </ul>
-      {back.error && <Problem error={back.error} />}
+      {back.error && <ErrorNote error={back.error} />}
     </section>
   );
 }
@@ -254,7 +254,7 @@ export function Deletions() {
   const all = useDeletions();
   const settle = () => cache.invalidateQueries({ queryKey: ["deletions"] });
   if (all.isPending) return <Waiting>Loading…</Waiting>;
-  if (all.error) return <Problem error={all.error} retry={() => void all.refetch()} />;
+  if (all.error) return <ErrorNote error={all.error} retry={() => void all.refetch()} />;
   const { deletions, trashDays } = all.data;
   const asked = deletions.filter((d) => d.state === "asked"),
     trash = deletions.filter((d) => d.state === "trash" || d.state === "erasing"),
@@ -351,7 +351,7 @@ function TrashDays({ days, onDone }: { days: number; onDone: () => Promise<unkno
         Save
       </Button>
       <span className="pb-2 text-[13px] text-soft">Counts for what is deleted from now on.</span>
-      {save.error && <Problem error={save.error} />}
+      {save.error && <ErrorNote error={save.error} />}
     </form>
   );
 }
@@ -472,11 +472,11 @@ export function Holds() {
               It is too late for a hold: part of this is being erased now.
             </p>
           ) : (
-            <Problem error={place.error} />
+            <ErrorNote error={place.error} />
           ))}
       </form>
       {holds.isPending && <Waiting>Loading holds…</Waiting>}
-      {holds.error && <Problem error={holds.error} retry={() => void holds.refetch()} />}
+      {holds.error && <ErrorNote error={holds.error} retry={() => void holds.refetch()} />}
       {holds.data?.length === 0 && <p className="text-soft">No legal holds.</p>}
       <ul className="m-0 list-none p-0">
         {holds.data?.map((h) => (
@@ -514,7 +514,7 @@ function HoldLine({ hold: h, onDone }: { hold: LegalHold; onDone: () => Promise<
           {h.liftAskedBy ? "Confirm lifting" : "Ask to lift"}
         </Button>
       )}
-      {lift.error && <Problem error={lift.error} />}
+      {lift.error && <ErrorNote error={lift.error} />}
     </li>
   );
 }

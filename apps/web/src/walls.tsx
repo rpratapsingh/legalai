@@ -2,7 +2,7 @@ import { ApiError, core, read, type EthicalWall, type EthicalWallTarget } from "
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useDeferredValue, useRef, useState } from "react";
 import { people, useGroups, usePeople } from "./access";
-import { Button, Field, Label, Problem, Waiting } from "./ui";
+import { Button, Field, Label, ErrorNote, Waiting } from "./ui";
 
 export const about = (t: { matterId?: string; clientName: string }) =>
   t.matterId ? `A matter of ${t.clientName}` : "A client and all its matters, also future ones";
@@ -24,7 +24,7 @@ export function Walls({ myId }: { myId: string }) {
       </p>
       <NewWall myId={myId} onDone={settle} />
       {walls.isPending && <Waiting>Loading walls…</Waiting>}
-      {walls.error && <Problem error={walls.error} retry={() => void walls.refetch()} />}
+      {walls.error && <ErrorNote error={walls.error} retry={() => void walls.refetch()} />}
       {walls.data?.length === 0 && <p className="text-soft">No walls yet.</p>}
       <ul className="m-0 list-none p-0">
         {walls.data?.map((w) => (
@@ -124,7 +124,7 @@ function NewWall({ myId, onDone }: { myId: string; onDone: () => Promise<unknown
           </p>
         ) : (
           <div className="md:col-span-2">
-            <Problem error={add.error} />
+            <ErrorNote error={add.error} />
           </div>
         ))}
     </form>
@@ -199,7 +199,7 @@ export function TargetPicker({
           ))}
         </ul>
       )}
-      {found.error && <Problem error={found.error} />}
+      {found.error && <ErrorNote error={found.error} />}
     </div>
   );
 }
@@ -245,7 +245,7 @@ function WallLine({ wall: w, onDone }: { wall: EthicalWall; onDone: () => Promis
           </Button>
         </div>
       )}
-      {lift.error && <Problem error={lift.error} />}
+      {lift.error && <ErrorNote error={lift.error} />}
     </li>
   );
 }

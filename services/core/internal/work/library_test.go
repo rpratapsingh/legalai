@@ -15,7 +15,7 @@ import (
 
 	pb "legalai.local/legalai/contracts/gen/go/corev1"
 	"legalai.local/legalai/libs/go/authz"
-	"legalai.local/legalai/libs/go/tenantdb"
+	"legalai.local/legalai/libs/go/firmdb"
 	"legalai.local/legalai/libs/go/testdb"
 	"legalai.local/legalai/services/core/migrations"
 )
@@ -25,7 +25,7 @@ import (
 func TestOnlyApprovedWordingLeavesTheLibrary(t *testing.T) {
 	ctx := context.Background()
 	adminURL, app := testdb.NewWith(t, "app_core", testdb.Set{Schema: "core", Files: migrations.FS})
-	db, err := tenantdb.Open(ctx, app, "")
+	db, err := firmdb.Open(ctx, app, "")
 	if err != nil {
 		t.Fatal(err)
 	}

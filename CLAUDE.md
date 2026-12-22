@@ -7,7 +7,7 @@ Legal AI for Indian law firms. Order of things: firm → client → matter → t
 
 ## Rules that must not be broken
 1. No citation reaches a user unless it resolves to a stored passage. Models return passage IDs, never citations.
-2. Every database call goes through `libs/go/tenantdb`. Never open a connection elsewhere. The one exception is `corpus`, which holds public law only and never any firm's data.
+2. Every database call goes through `libs/go/firmdb`. Never open a connection elsewhere. The one exception is `corpus`, which holds public law only and never any firm's data.
 3. Permission checks, and reads that follow a write, use the writer.
 4. A hidden matter returns "not found", never "forbidden".
 5. Never hold a database transaction open during a model call.

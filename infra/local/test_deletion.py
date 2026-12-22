@@ -57,12 +57,13 @@ def use(matter):
     asha.call(
         "POST", f"{AGENTS}/matters/{matter}/notes", {"id": str(uuid.uuid4()), "text": f"The {ODD} loom matters most."}
     )
-    asha.call("POST", f"{AGENTS}/matters/{matter}/runs", {"id": run, "recipe": "chronology"})
+    asha.call("POST", f"{AGENTS}/matters/{matter}/chronology-runs", {"id": run, "recipe": "chronology"})
     wait("the table", lambda: not asha.call("GET", f"{AGENTS}/tables/{table}")[1]["working"] or None)
     wait(
         "the dates",
         lambda: (
-            asha.call("GET", f"{AGENTS}/runs/{run}")[1]["run"]["status"] in ("finished", "failed", "stopped") or None
+            asha.call("GET", f"{AGENTS}/chronology-runs/{run}")[1]["run"]["status"] in ("finished", "failed", "stopped")
+            or None
         ),
     )
     wait(

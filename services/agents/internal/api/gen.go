@@ -92,6 +92,36 @@ func (e CellStatus) Valid() bool {
 	}
 }
 
+// Defines values for ChronologyRunStatus.
+const (
+	ChronologyRunStatusFailed   ChronologyRunStatus = "failed"
+	ChronologyRunStatusFinished ChronologyRunStatus = "finished"
+	ChronologyRunStatusPlanning ChronologyRunStatus = "planning"
+	ChronologyRunStatusStopped  ChronologyRunStatus = "stopped"
+	ChronologyRunStatusWaiting  ChronologyRunStatus = "waiting"
+	ChronologyRunStatusWorking  ChronologyRunStatus = "working"
+)
+
+// Valid indicates whether the value is a known member of the ChronologyRunStatus enum.
+func (e ChronologyRunStatus) Valid() bool {
+	switch e {
+	case ChronologyRunStatusFailed:
+		return true
+	case ChronologyRunStatusFinished:
+		return true
+	case ChronologyRunStatusPlanning:
+		return true
+	case ChronologyRunStatusStopped:
+		return true
+	case ChronologyRunStatusWaiting:
+		return true
+	case ChronologyRunStatusWorking:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for ColumnKind.
 const (
 	Amount ColumnKind = "amount"
@@ -170,48 +200,21 @@ func (e ContractForWordOutcome) Valid() bool {
 	}
 }
 
-// Defines values for DraftBlockChangeAction.
+// Defines values for DateCheckKind.
 const (
-	DraftBlockChangeActionConfirmed DraftBlockChangeAction = "confirmed"
-	DraftBlockChangeActionEdited    DraftBlockChangeAction = "edited"
-	DraftBlockChangeActionRemoved   DraftBlockChangeAction = "removed"
-	DraftBlockChangeActionReopened  DraftBlockChangeAction = "reopened"
+	DateCheckKindPossibleDeadline DateCheckKind = "possible_deadline"
+	DateCheckKindTimeLimit        DateCheckKind = "time_limit"
+	DateCheckKindYearMissing      DateCheckKind = "year_missing"
 )
 
-// Valid indicates whether the value is a known member of the DraftBlockChangeAction enum.
-func (e DraftBlockChangeAction) Valid() bool {
+// Valid indicates whether the value is a known member of the DateCheckKind enum.
+func (e DateCheckKind) Valid() bool {
 	switch e {
-	case DraftBlockChangeActionConfirmed:
+	case DateCheckKindPossibleDeadline:
 		return true
-	case DraftBlockChangeActionEdited:
+	case DateCheckKindTimeLimit:
 		return true
-	case DraftBlockChangeActionRemoved:
-		return true
-	case DraftBlockChangeActionReopened:
-		return true
-	default:
-		return false
-	}
-}
-
-// Defines values for DraftBlockKind.
-const (
-	DraftBlockKindCheck    DraftBlockKind = "check"
-	DraftBlockKindLawyer   DraftBlockKind = "lawyer"
-	DraftBlockKindSourced  DraftBlockKind = "sourced"
-	DraftBlockKindTemplate DraftBlockKind = "template"
-)
-
-// Valid indicates whether the value is a known member of the DraftBlockKind enum.
-func (e DraftBlockKind) Valid() bool {
-	switch e {
-	case DraftBlockKindCheck:
-		return true
-	case DraftBlockKindLawyer:
-		return true
-	case DraftBlockKindSourced:
-		return true
-	case DraftBlockKindTemplate:
+	case DateCheckKindYearMissing:
 		return true
 	default:
 		return false
@@ -239,6 +242,54 @@ func (e DraftEditAction) Valid() bool {
 	case DraftEditActionRemoved:
 		return true
 	case DraftEditActionReopened:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for DraftParagraphChangeAction.
+const (
+	DraftParagraphChangeActionConfirmed DraftParagraphChangeAction = "confirmed"
+	DraftParagraphChangeActionEdited    DraftParagraphChangeAction = "edited"
+	DraftParagraphChangeActionRemoved   DraftParagraphChangeAction = "removed"
+	DraftParagraphChangeActionReopened  DraftParagraphChangeAction = "reopened"
+)
+
+// Valid indicates whether the value is a known member of the DraftParagraphChangeAction enum.
+func (e DraftParagraphChangeAction) Valid() bool {
+	switch e {
+	case DraftParagraphChangeActionConfirmed:
+		return true
+	case DraftParagraphChangeActionEdited:
+		return true
+	case DraftParagraphChangeActionRemoved:
+		return true
+	case DraftParagraphChangeActionReopened:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for DraftParagraphKind.
+const (
+	DraftParagraphKindCheck    DraftParagraphKind = "check"
+	DraftParagraphKindLawyer   DraftParagraphKind = "lawyer"
+	DraftParagraphKindSourced  DraftParagraphKind = "sourced"
+	DraftParagraphKindTemplate DraftParagraphKind = "template"
+)
+
+// Valid indicates whether the value is a known member of the DraftParagraphKind enum.
+func (e DraftParagraphKind) Valid() bool {
+	switch e {
+	case DraftParagraphKindCheck:
+		return true
+	case DraftParagraphKindLawyer:
+		return true
+	case DraftParagraphKindSourced:
+		return true
+	case DraftParagraphKindTemplate:
 		return true
 	default:
 		return false
@@ -392,27 +443,6 @@ func (e EditNotMadeReason) Valid() bool {
 	}
 }
 
-// Defines values for FindingKind.
-const (
-	FindingKindPossibleDeadline FindingKind = "possible_deadline"
-	FindingKindTimeLimit        FindingKind = "time_limit"
-	FindingKindYearMissing      FindingKind = "year_missing"
-)
-
-// Valid indicates whether the value is a known member of the FindingKind enum.
-func (e FindingKind) Valid() bool {
-	switch e {
-	case FindingKindPossibleDeadline:
-		return true
-	case FindingKindTimeLimit:
-		return true
-	case FindingKindYearMissing:
-		return true
-	default:
-		return false
-	}
-}
-
 // Defines values for FoundDateKind.
 const (
 	Deadline  FoundDateKind = "deadline"
@@ -431,111 +461,6 @@ func (e FoundDateKind) Valid() bool {
 	case Reference:
 		return true
 	case Unsorted:
-		return true
-	default:
-		return false
-	}
-}
-
-// Defines values for IssueFoundBy.
-const (
-	IssueFoundByAgent IssueFoundBy = "agent"
-	IssueFoundByRun   IssueFoundBy = "run"
-)
-
-// Valid indicates whether the value is a known member of the IssueFoundBy enum.
-func (e IssueFoundBy) Valid() bool {
-	switch e {
-	case IssueFoundByAgent:
-		return true
-	case IssueFoundByRun:
-		return true
-	default:
-		return false
-	}
-}
-
-// Defines values for IssueKind.
-const (
-	Contradiction IssueKind = "contradiction"
-	MissingPaper  IssueKind = "missing_paper"
-	Risk          IssueKind = "risk"
-)
-
-// Valid indicates whether the value is a known member of the IssueKind enum.
-func (e IssueKind) Valid() bool {
-	switch e {
-	case Contradiction:
-		return true
-	case MissingPaper:
-		return true
-	case Risk:
-		return true
-	default:
-		return false
-	}
-}
-
-// Defines values for IssueSerious.
-const (
-	High   IssueSerious = "high"
-	Low    IssueSerious = "low"
-	Medium IssueSerious = "medium"
-)
-
-// Valid indicates whether the value is a known member of the IssueSerious enum.
-func (e IssueSerious) Valid() bool {
-	switch e {
-	case High:
-		return true
-	case Low:
-		return true
-	case Medium:
-		return true
-	default:
-		return false
-	}
-}
-
-// Defines values for IssueReview.
-const (
-	IssueReviewAccepted  IssueReview = "accepted"
-	IssueReviewDismissed IssueReview = "dismissed"
-	IssueReviewOpen      IssueReview = "open"
-)
-
-// Valid indicates whether the value is a known member of the IssueReview enum.
-func (e IssueReview) Valid() bool {
-	switch e {
-	case IssueReviewAccepted:
-		return true
-	case IssueReviewDismissed:
-		return true
-	case IssueReviewOpen:
-		return true
-	default:
-		return false
-	}
-}
-
-// Defines values for IssueRunStatus.
-const (
-	IssueRunStatusDone    IssueRunStatus = "done"
-	IssueRunStatusFailed  IssueRunStatus = "failed"
-	IssueRunStatusStopped IssueRunStatus = "stopped"
-	IssueRunStatusWorking IssueRunStatus = "working"
-)
-
-// Valid indicates whether the value is a known member of the IssueRunStatus enum.
-func (e IssueRunStatus) Valid() bool {
-	switch e {
-	case IssueRunStatusDone:
-		return true
-	case IssueRunStatusFailed:
-		return true
-	case IssueRunStatusStopped:
-		return true
-	case IssueRunStatusWorking:
 		return true
 	default:
 		return false
@@ -575,6 +500,21 @@ func (e LaterKind) Valid() bool {
 	}
 }
 
+// Defines values for NewChronologyRunRecipe.
+const (
+	Chronology NewChronologyRunRecipe = "chronology"
+)
+
+// Valid indicates whether the value is a known member of the NewChronologyRunRecipe enum.
+func (e NewChronologyRunRecipe) Valid() bool {
+	switch e {
+	case Chronology:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for NewPartVersionKind.
 const (
 	NewPartVersionKindImprove  NewPartVersionKind = "improve"
@@ -587,21 +527,6 @@ func (e NewPartVersionKind) Valid() bool {
 	case NewPartVersionKindImprove:
 		return true
 	case NewPartVersionKindQuestion:
-		return true
-	default:
-		return false
-	}
-}
-
-// Defines values for NewRunRecipe.
-const (
-	Chronology NewRunRecipe = "chronology"
-)
-
-// Valid indicates whether the value is a known member of the NewRunRecipe enum.
-func (e NewRunRecipe) Valid() bool {
-	switch e {
-	case Chronology:
 		return true
 	default:
 		return false
@@ -695,6 +620,111 @@ func (e PlanStepState) Valid() bool {
 	case PlanStepStateDone:
 		return true
 	case PlanStepStateTodo:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for ProblemFoundBy.
+const (
+	Agent ProblemFoundBy = "agent"
+	Run   ProblemFoundBy = "run"
+)
+
+// Valid indicates whether the value is a known member of the ProblemFoundBy enum.
+func (e ProblemFoundBy) Valid() bool {
+	switch e {
+	case Agent:
+		return true
+	case Run:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for ProblemKind.
+const (
+	Contradiction ProblemKind = "contradiction"
+	MissingPaper  ProblemKind = "missing_paper"
+	Risk          ProblemKind = "risk"
+)
+
+// Valid indicates whether the value is a known member of the ProblemKind enum.
+func (e ProblemKind) Valid() bool {
+	switch e {
+	case Contradiction:
+		return true
+	case MissingPaper:
+		return true
+	case Risk:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for ProblemSerious.
+const (
+	High   ProblemSerious = "high"
+	Low    ProblemSerious = "low"
+	Medium ProblemSerious = "medium"
+)
+
+// Valid indicates whether the value is a known member of the ProblemSerious enum.
+func (e ProblemSerious) Valid() bool {
+	switch e {
+	case High:
+		return true
+	case Low:
+		return true
+	case Medium:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for ProblemReview.
+const (
+	ProblemReviewAccepted  ProblemReview = "accepted"
+	ProblemReviewDismissed ProblemReview = "dismissed"
+	ProblemReviewOpen      ProblemReview = "open"
+)
+
+// Valid indicates whether the value is a known member of the ProblemReview enum.
+func (e ProblemReview) Valid() bool {
+	switch e {
+	case ProblemReviewAccepted:
+		return true
+	case ProblemReviewDismissed:
+		return true
+	case ProblemReviewOpen:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for ProblemRunStatus.
+const (
+	ProblemRunStatusDone    ProblemRunStatus = "done"
+	ProblemRunStatusFailed  ProblemRunStatus = "failed"
+	ProblemRunStatusStopped ProblemRunStatus = "stopped"
+	ProblemRunStatusWorking ProblemRunStatus = "working"
+)
+
+// Valid indicates whether the value is a known member of the ProblemRunStatus enum.
+func (e ProblemRunStatus) Valid() bool {
+	switch e {
+	case ProblemRunStatusDone:
+		return true
+	case ProblemRunStatusFailed:
+		return true
+	case ProblemRunStatusStopped:
+		return true
+	case ProblemRunStatusWorking:
 		return true
 	default:
 		return false
@@ -836,36 +866,6 @@ func (e RuleStatus) Valid() bool {
 	case RuleStatusStopped:
 		return true
 	case RuleStatusUnclear:
-		return true
-	default:
-		return false
-	}
-}
-
-// Defines values for RunStatus.
-const (
-	RunStatusFailed   RunStatus = "failed"
-	RunStatusFinished RunStatus = "finished"
-	RunStatusPlanning RunStatus = "planning"
-	RunStatusStopped  RunStatus = "stopped"
-	RunStatusWaiting  RunStatus = "waiting"
-	RunStatusWorking  RunStatus = "working"
-)
-
-// Valid indicates whether the value is a known member of the RunStatus enum.
-func (e RunStatus) Valid() bool {
-	switch e {
-	case RunStatusFailed:
-		return true
-	case RunStatusFinished:
-		return true
-	case RunStatusPlanning:
-		return true
-	case RunStatusStopped:
-		return true
-	case RunStatusWaiting:
-		return true
-	case RunStatusWorking:
 		return true
 	default:
 		return false
@@ -1095,6 +1095,34 @@ type CellReviewAction string
 // CellStatus defines model for CellStatus.
 type CellStatus string
 
+// ChronologyRun defines model for ChronologyRun.
+type ChronologyRun struct {
+	CreatedAt  time.Time           `json:"createdAt"`
+	Files      int                 `json:"files"`
+	FilesDone  int                 `json:"filesDone"`
+	Id         openapi_types.UUID  `json:"id"`
+	MatterId   openapi_types.UUID  `json:"matterId"`
+	ModelCalls int                 `json:"modelCalls"`
+	Pages      int                 `json:"pages"`
+	Problem    string              `json:"problem"`
+	Status     ChronologyRunStatus `json:"status"`
+	Title      string              `json:"title"`
+}
+
+// ChronologyRunDetail defines model for ChronologyRunDetail.
+type ChronologyRunDetail struct {
+	Parts []Part        `json:"parts"`
+	Run   ChronologyRun `json:"run"`
+}
+
+// ChronologyRunList defines model for ChronologyRunList.
+type ChronologyRunList struct {
+	ChronologyRuns []ChronologyRun `json:"chronologyRuns"`
+}
+
+// ChronologyRunStatus defines model for ChronologyRunStatus.
+type ChronologyRunStatus string
+
 // ColumnKind defines model for ColumnKind.
 type ColumnKind string
 
@@ -1190,10 +1218,31 @@ type ContractRule struct {
 	WithinFallback bool `json:"withinFallback"`
 }
 
+// DateCheck About a date, or about a time limit when the kind is time_limit.
+type DateCheck struct {
+	// Date The date and the sentence are exactly as the document has them.
+	Date   *FoundDate         `json:"date,omitempty"`
+	Id     openapi_types.UUID `json:"id"`
+	Kind   DateCheckKind      `json:"kind"`
+	Review Review             `json:"review"`
+
+	// TimeLimit A time limit such as "within fifteen days of receipt". The words and the sentence are exactly as the document
+	// has them. The end date is not in the document: our code worked it out, and a lawyer must confirm it.
+	TimeLimit *TimeLimit `json:"timeLimit,omitempty"`
+}
+
+// DateCheckKind defines model for DateCheck.Kind.
+type DateCheckKind string
+
+// DateCheckList defines model for DateCheckList.
+type DateCheckList struct {
+	DateChecks []DateCheck `json:"dateChecks"`
+}
+
 // DateList defines model for DateList.
 type DateList struct {
-	Dates  []FoundDate `json:"dates"`
-	Limits []TimeLimit `json:"limits"`
+	Dates      []FoundDate `json:"dates"`
+	TimeLimits []TimeLimit `json:"timeLimits"`
 }
 
 // Decision defines model for Decision.
@@ -1219,35 +1268,6 @@ type Draft struct {
 	Title     string              `json:"title"`
 	Working   bool                `json:"working"`
 }
-
-// DraftBlock template is the firm's wording, sourced passed the checks, check is open until a lawyer settles it, lawyer was written by a person
-type DraftBlock struct {
-	Confirmed bool               `json:"confirmed"`
-	Id        openapi_types.UUID `json:"id"`
-	Kind      DraftBlockKind     `json:"kind"`
-	Note      string             `json:"note"`
-	Sources   []DraftSource      `json:"sources"`
-	Text      string             `json:"text"`
-}
-
-// DraftBlockChange defines model for DraftBlockChange.
-type DraftBlockChange struct {
-	Action DraftBlockChangeAction `json:"action"`
-
-	// Text Needed for edited.
-	Text *string `json:"text,omitempty"`
-}
-
-// DraftBlockChangeAction defines model for DraftBlockChange.Action.
-type DraftBlockChangeAction string
-
-// DraftBlockHistory defines model for DraftBlockHistory.
-type DraftBlockHistory struct {
-	Edits []DraftEdit `json:"edits"`
-}
-
-// DraftBlockKind defines model for DraftBlockKind.
-type DraftBlockKind string
 
 // DraftEdit defines model for DraftEdit.
 type DraftEdit struct {
@@ -1276,6 +1296,35 @@ type DraftOutline struct {
 	Sections []OutlineSection `json:"sections"`
 }
 
+// DraftParagraph template is the firm's wording, sourced passed the checks, check is open until a lawyer settles it, lawyer was written by a person
+type DraftParagraph struct {
+	Confirmed bool               `json:"confirmed"`
+	Id        openapi_types.UUID `json:"id"`
+	Kind      DraftParagraphKind `json:"kind"`
+	Note      string             `json:"note"`
+	Sources   []DraftSource      `json:"sources"`
+	Text      string             `json:"text"`
+}
+
+// DraftParagraphChange defines model for DraftParagraphChange.
+type DraftParagraphChange struct {
+	Action DraftParagraphChangeAction `json:"action"`
+
+	// Text Needed for edited.
+	Text *string `json:"text,omitempty"`
+}
+
+// DraftParagraphChangeAction defines model for DraftParagraphChange.Action.
+type DraftParagraphChangeAction string
+
+// DraftParagraphHistory defines model for DraftParagraphHistory.
+type DraftParagraphHistory struct {
+	Edits []DraftEdit `json:"edits"`
+}
+
+// DraftParagraphKind defines model for DraftParagraphKind.
+type DraftParagraphKind string
+
 // DraftReady defines model for DraftReady.
 type DraftReady struct {
 	Ready bool `json:"ready"`
@@ -1284,16 +1333,16 @@ type DraftReady struct {
 // DraftSection defines model for DraftSection.
 type DraftSection struct {
 	Ask     string             `json:"ask"`
-	Blocks  []DraftBlock       `json:"blocks"`
 	Heading string             `json:"heading"`
 	Id      openapi_types.UUID `json:"id"`
 
 	// LeftOut What was removed because it did not hold up.
-	LeftOut  int                `json:"leftOut"`
-	Note     string             `json:"note"`
-	Status   DraftSectionStatus `json:"status"`
-	Template string             `json:"template"`
-	Version  int                `json:"version"`
+	LeftOut    int                `json:"leftOut"`
+	Note       string             `json:"note"`
+	Paragraphs []DraftParagraph   `json:"paragraphs"`
+	Status     DraftSectionStatus `json:"status"`
+	Template   string             `json:"template"`
+	Version    int                `json:"version"`
 }
 
 // DraftSectionStatus defines model for DraftSection.Status.
@@ -1375,27 +1424,6 @@ type EditNotMade struct {
 // EditNotMadeReason defines model for EditNotMade.Reason.
 type EditNotMadeReason string
 
-// Finding About a date, or about a time limit when the kind is time_limit.
-type Finding struct {
-	// Date The date and the sentence are exactly as the document has them.
-	Date *FoundDate         `json:"date,omitempty"`
-	Id   openapi_types.UUID `json:"id"`
-	Kind FindingKind        `json:"kind"`
-
-	// Limit A time limit such as "within fifteen days of receipt". The words and the sentence are exactly as the document
-	// has them. The end date is not in the document: our code worked it out, and a lawyer must confirm it.
-	Limit  *TimeLimit `json:"limit,omitempty"`
-	Review Review     `json:"review"`
-}
-
-// FindingKind defines model for Finding.Kind.
-type FindingKind string
-
-// FindingList defines model for FindingList.
-type FindingList struct {
-	Findings []Finding `json:"findings"`
-}
-
 // FoundDate The date and the sentence are exactly as the document has them.
 type FoundDate struct {
 	// Day YYYY-MM-DD. When noYear is true the year here means nothing.
@@ -1417,64 +1445,6 @@ type FoundDate struct {
 // FoundDateKind defines model for FoundDate.Kind.
 type FoundDateKind string
 
-// Issue defines model for Issue.
-type Issue struct {
-	FoundBy IssueFoundBy       `json:"foundBy"`
-	Id      openapi_types.UUID `json:"id"`
-	Kind    IssueKind          `json:"kind"`
-	Review  IssueReview        `json:"review"`
-	Serious IssueSerious       `json:"serious"`
-
-	// Sources A contradiction has two or more.
-	Sources []IssueSource `json:"sources"`
-	Title   string        `json:"title"`
-}
-
-// IssueFoundBy defines model for Issue.FoundBy.
-type IssueFoundBy string
-
-// IssueKind defines model for Issue.Kind.
-type IssueKind string
-
-// IssueSerious defines model for Issue.Serious.
-type IssueSerious string
-
-// IssueList defines model for IssueList.
-type IssueList struct {
-	Issues []Issue   `json:"issues"`
-	Run    *IssueRun `json:"run,omitempty"`
-}
-
-// IssueReview defines model for IssueReview.
-type IssueReview string
-
-// IssueRun defines model for IssueRun.
-type IssueRun struct {
-	CreatedAt time.Time          `json:"createdAt"`
-	Files     int                `json:"files"`
-	FilesDone int                `json:"filesDone"`
-	Id        openapi_types.UUID `json:"id"`
-
-	// LeftOut Statements that were not compared because there were too many.
-	LeftOut int            `json:"leftOut"`
-	NotRead []string       `json:"notRead"`
-	Problem string         `json:"problem"`
-	Status  IssueRunStatus `json:"status"`
-}
-
-// IssueRunStatus defines model for IssueRun.Status.
-type IssueRunStatus string
-
-// IssueSource defines model for IssueSource.
-type IssueSource struct {
-	Page      int    `json:"page"`
-	PassageId string `json:"passageId"`
-	Quote     string `json:"quote"`
-
-	// Title The file.
-	Title string `json:"title"`
-}
-
 // LaterKind defines model for LaterKind.
 type LaterKind string
 
@@ -1485,11 +1455,17 @@ type LaterMark struct {
 	Kind      *LaterKind `json:"kind,omitempty"`
 }
 
-// LimitStart defines model for LimitStart.
-type LimitStart struct {
-	// Day YYYY-MM-DD
-	Day string `json:"day"`
+// NewChronologyRun defines model for NewChronologyRun.
+type NewChronologyRun struct {
+	Id openapi_types.UUID `json:"id"`
+
+	// PlanFirst Show the plan and wait
+	PlanFirst *bool                  `json:"planFirst,omitempty"`
+	Recipe    NewChronologyRunRecipe `json:"recipe"`
 }
+
+// NewChronologyRunRecipe defines model for NewChronologyRun.Recipe.
+type NewChronologyRunRecipe string
 
 // NewContractCopy defines model for NewContractCopy.
 type NewContractCopy struct {
@@ -1519,8 +1495,8 @@ type NewDraft struct {
 	Title      string                `json:"title"`
 }
 
-// NewDraftBlock defines model for NewDraftBlock.
-type NewDraftBlock struct {
+// NewDraftParagraph defines model for NewDraftParagraph.
+type NewDraftParagraph struct {
 	// After At the start when left out.
 	After *openapi_types.UUID `json:"after,omitempty"`
 	Id    openapi_types.UUID  `json:"id"`
@@ -1553,18 +1529,6 @@ type NewReply struct {
 	QuestionId openapi_types.UUID `json:"questionId"`
 	Text       string             `json:"text"`
 }
-
-// NewRun defines model for NewRun.
-type NewRun struct {
-	Id openapi_types.UUID `json:"id"`
-
-	// PlanFirst Show the plan and wait
-	PlanFirst *bool        `json:"planFirst,omitempty"`
-	Recipe    NewRunRecipe `json:"recipe"`
-}
-
-// NewRunRecipe defines model for NewRun.Recipe.
-type NewRunRecipe string
 
 // NewTable defines model for NewTable.
 type NewTable struct {
@@ -1619,13 +1583,13 @@ type OutlineSection struct {
 
 // Part defines model for Part.
 type Part struct {
-	Dates    int                `json:"dates"`
-	FileName string             `json:"fileName"`
-	Id       openapi_types.UUID `json:"id"`
-	Limits   int                `json:"limits"`
-	Note     string             `json:"note"`
-	Pages    int                `json:"pages"`
-	Status   PartStatus         `json:"status"`
+	Dates      int                `json:"dates"`
+	FileName   string             `json:"fileName"`
+	Id         openapi_types.UUID `json:"id"`
+	Note       string             `json:"note"`
+	Pages      int                `json:"pages"`
+	Status     PartStatus         `json:"status"`
+	TimeLimits int                `json:"timeLimits"`
 }
 
 // PartStatus defines model for Part.Status.
@@ -1676,6 +1640,64 @@ type PlanStep struct {
 
 // PlanStepState defines model for PlanStep.State.
 type PlanStepState string
+
+// Problem defines model for Problem.
+type Problem struct {
+	FoundBy ProblemFoundBy     `json:"foundBy"`
+	Id      openapi_types.UUID `json:"id"`
+	Kind    ProblemKind        `json:"kind"`
+	Review  ProblemReview      `json:"review"`
+	Serious ProblemSerious     `json:"serious"`
+
+	// Sources A contradiction has two or more.
+	Sources []ProblemSource `json:"sources"`
+	Title   string          `json:"title"`
+}
+
+// ProblemFoundBy defines model for Problem.FoundBy.
+type ProblemFoundBy string
+
+// ProblemKind defines model for Problem.Kind.
+type ProblemKind string
+
+// ProblemSerious defines model for Problem.Serious.
+type ProblemSerious string
+
+// ProblemList defines model for ProblemList.
+type ProblemList struct {
+	Problems []Problem   `json:"problems"`
+	Run      *ProblemRun `json:"run,omitempty"`
+}
+
+// ProblemReview defines model for ProblemReview.
+type ProblemReview string
+
+// ProblemRun defines model for ProblemRun.
+type ProblemRun struct {
+	CreatedAt time.Time          `json:"createdAt"`
+	Files     int                `json:"files"`
+	FilesDone int                `json:"filesDone"`
+	Id        openapi_types.UUID `json:"id"`
+
+	// LeftOut Statements that were not compared because there were too many.
+	LeftOut int              `json:"leftOut"`
+	NotRead []string         `json:"notRead"`
+	Problem string           `json:"problem"`
+	Status  ProblemRunStatus `json:"status"`
+}
+
+// ProblemRunStatus defines model for ProblemRun.Status.
+type ProblemRunStatus string
+
+// ProblemSource defines model for ProblemSource.
+type ProblemSource struct {
+	Page      int    `json:"page"`
+	PassageId string `json:"passageId"`
+	Quote     string `json:"quote"`
+
+	// Title The file.
+	Title string `json:"title"`
+}
 
 // ProposedDraft A draft the agent suggests. It exists once someone creates it with this id.
 type ProposedDraft struct {
@@ -1766,40 +1788,12 @@ type RuleSettled struct {
 // RuleStatus defines model for RuleStatus.
 type RuleStatus string
 
-// Run defines model for Run.
-type Run struct {
-	CreatedAt  time.Time          `json:"createdAt"`
-	Files      int                `json:"files"`
-	FilesDone  int                `json:"filesDone"`
-	Id         openapi_types.UUID `json:"id"`
-	MatterId   openapi_types.UUID `json:"matterId"`
-	ModelCalls int                `json:"modelCalls"`
-	Pages      int                `json:"pages"`
-	Problem    string             `json:"problem"`
-	Status     RunStatus          `json:"status"`
-	Title      string             `json:"title"`
-}
-
-// RunDetail defines model for RunDetail.
-type RunDetail struct {
-	Parts []Part `json:"parts"`
-	Run   Run    `json:"run"`
-}
-
-// RunList defines model for RunList.
-type RunList struct {
-	Runs []Run `json:"runs"`
-}
-
-// RunStatus defines model for RunStatus.
-type RunStatus string
-
 // SectionVersion defines model for SectionVersion.
 type SectionVersion struct {
-	Blocks  []DraftBlock `json:"blocks"`
-	InUse   bool         `json:"inUse"`
-	MadeAt  time.Time    `json:"madeAt"`
-	Version int          `json:"version"`
+	InUse      bool             `json:"inUse"`
+	MadeAt     time.Time        `json:"madeAt"`
+	Paragraphs []DraftParagraph `json:"paragraphs"`
+	Version    int              `json:"version"`
 }
 
 // SectionVersionChoice defines model for SectionVersionChoice.
@@ -2032,10 +2026,16 @@ type TimeLimit struct {
 // TimeLimitStartFrom defines model for TimeLimit.StartFrom.
 type TimeLimitStartFrom string
 
+// TimeLimitStart defines model for TimeLimitStart.
+type TimeLimitStart struct {
+	// Day YYYY-MM-DD
+	Day string `json:"day"`
+}
+
 // WaitingList defines model for WaitingList.
 type WaitingList struct {
-	Runs  []Run         `json:"runs"`
-	Tasks []WaitingTask `json:"tasks"`
+	ChronologyRuns []ChronologyRun `json:"chronologyRuns"`
+	Tasks          []WaitingTask   `json:"tasks"`
 }
 
 // WaitingTask defines model for WaitingTask.
@@ -2067,9 +2067,6 @@ type WorkList struct {
 // As defines model for As.
 type As string
 
-// BlockId defines model for BlockId.
-type BlockId = openapi_types.UUID
-
 // DraftId defines model for DraftId.
 type DraftId = openapi_types.UUID
 
@@ -2078,6 +2075,9 @@ type ItemId = openapi_types.UUID
 
 // MatterId defines model for MatterId.
 type MatterId = openapi_types.UUID
+
+// ParagraphId defines model for ParagraphId.
+type ParagraphId = openapi_types.UUID
 
 // PartId defines model for PartId.
 type PartId = openapi_types.UUID
@@ -2111,11 +2111,6 @@ type ExportDraftParams struct {
 	Sources *bool `form:"sources,omitempty" json:"sources,omitempty"`
 }
 
-// ReviewIssueJSONBody defines body for ReviewIssue for application/json ContentType.
-type ReviewIssueJSONBody struct {
-	Review IssueReview `json:"review"`
-}
-
 // ExportDatesParams defines parameters for ExportDates.
 type ExportDatesParams struct {
 	As As `form:"as" json:"as"`
@@ -2126,20 +2121,25 @@ type ExportFindingsParams struct {
 	As As `form:"as" json:"as"`
 }
 
-// FindIssuesJSONBody defines body for FindIssues for application/json ContentType.
-type FindIssuesJSONBody struct {
-	Id openapi_types.UUID `json:"id"`
-}
-
 // AddNoteJSONBody defines body for AddNote for application/json ContentType.
 type AddNoteJSONBody struct {
 	Id   openapi_types.UUID `json:"id"`
 	Text string             `json:"text"`
 }
 
+// FindProblemsJSONBody defines body for FindProblems for application/json ContentType.
+type FindProblemsJSONBody struct {
+	Id openapi_types.UUID `json:"id"`
+}
+
 // SaveNoteJSONBody defines body for SaveNote for application/json ContentType.
 type SaveNoteJSONBody struct {
 	Text string `json:"text"`
+}
+
+// ReviewProblemJSONBody defines body for ReviewProblem for application/json ContentType.
+type ReviewProblemJSONBody struct {
+	Review ProblemReview `json:"review"`
 }
 
 // ExportTableParams defines parameters for ExportTable.
@@ -2150,29 +2150,32 @@ type ExportTableParams struct {
 // ReviewCellJSONRequestBody defines body for ReviewCell for application/json ContentType.
 type ReviewCellJSONRequestBody = CellReview
 
-// SettleContractRuleJSONRequestBody defines body for SettleContractRule for application/json ContentType.
-type SettleContractRuleJSONRequestBody = RuleSettled
-
-// DecideContractEditJSONRequestBody defines body for DecideContractEdit for application/json ContentType.
-type DecideContractEditJSONRequestBody = EditDecision
-
 // ContinueContractReviewJSONRequestBody defines body for ContinueContractReview for application/json ContentType.
 type ContinueContractReviewJSONRequestBody = NewContractRun
 
 // CopyContractJSONRequestBody defines body for CopyContract for application/json ContentType.
 type CopyContractJSONRequestBody = NewContractCopy
 
+// SettleContractRuleJSONRequestBody defines body for SettleContractRule for application/json ContentType.
+type SettleContractRuleJSONRequestBody = RuleSettled
+
+// DecideContractEditJSONRequestBody defines body for DecideContractEdit for application/json ContentType.
+type DecideContractEditJSONRequestBody = EditDecision
+
+// ReviewDateCheckJSONRequestBody defines body for ReviewDateCheck for application/json ContentType.
+type ReviewDateCheckJSONRequestBody = Decision
+
 // ReviewDateJSONRequestBody defines body for ReviewDate for application/json ContentType.
 type ReviewDateJSONRequestBody = Decision
 
-// ChangeDraftBlockJSONRequestBody defines body for ChangeDraftBlock for application/json ContentType.
-type ChangeDraftBlockJSONRequestBody = DraftBlockChange
+// ChangeDraftParagraphJSONRequestBody defines body for ChangeDraftParagraph for application/json ContentType.
+type ChangeDraftParagraphJSONRequestBody = DraftParagraphChange
 
 // FindDraftSourceJSONRequestBody defines body for FindDraftSource for application/json ContentType.
 type FindDraftSourceJSONRequestBody = NewDraftSearch
 
-// AddDraftBlockJSONRequestBody defines body for AddDraftBlock for application/json ContentType.
-type AddDraftBlockJSONRequestBody = NewDraftBlock
+// AddDraftParagraphJSONRequestBody defines body for AddDraftParagraph for application/json ContentType.
+type AddDraftParagraphJSONRequestBody = NewDraftParagraph
 
 // UseSectionVersionJSONRequestBody defines body for UseSectionVersion for application/json ContentType.
 type UseSectionVersionJSONRequestBody = SectionVersionChoice
@@ -2186,17 +2189,8 @@ type SetDraftReadyJSONRequestBody = DraftReady
 // WriteDraftJSONRequestBody defines body for WriteDraft for application/json ContentType.
 type WriteDraftJSONRequestBody = DraftWriting
 
-// ReviewFindingJSONRequestBody defines body for ReviewFinding for application/json ContentType.
-type ReviewFindingJSONRequestBody = Decision
-
-// ReviewIssueJSONRequestBody defines body for ReviewIssue for application/json ContentType.
-type ReviewIssueJSONRequestBody ReviewIssueJSONBody
-
-// ReviewLimitJSONRequestBody defines body for ReviewLimit for application/json ContentType.
-type ReviewLimitJSONRequestBody = Decision
-
-// SetLimitStartJSONRequestBody defines body for SetLimitStart for application/json ContentType.
-type SetLimitStartJSONRequestBody = LimitStart
+// StartChronologyRunJSONRequestBody defines body for StartChronologyRun for application/json ContentType.
+type StartChronologyRunJSONRequestBody = NewChronologyRun
 
 // ReviewContractJSONRequestBody defines body for ReviewContract for application/json ContentType.
 type ReviewContractJSONRequestBody = NewContractReview
@@ -2204,14 +2198,11 @@ type ReviewContractJSONRequestBody = NewContractReview
 // CreateDraftJSONRequestBody defines body for CreateDraft for application/json ContentType.
 type CreateDraftJSONRequestBody = NewDraft
 
-// FindIssuesJSONRequestBody defines body for FindIssues for application/json ContentType.
-type FindIssuesJSONRequestBody FindIssuesJSONBody
-
 // AddNoteJSONRequestBody defines body for AddNote for application/json ContentType.
 type AddNoteJSONRequestBody AddNoteJSONBody
 
-// StartRunJSONRequestBody defines body for StartRun for application/json ContentType.
-type StartRunJSONRequestBody = NewRun
+// FindProblemsJSONRequestBody defines body for FindProblems for application/json ContentType.
+type FindProblemsJSONRequestBody FindProblemsJSONBody
 
 // CreateTableJSONRequestBody defines body for CreateTable for application/json ContentType.
 type CreateTableJSONRequestBody = NewTable
@@ -2225,6 +2216,9 @@ type SaveNoteJSONRequestBody SaveNoteJSONBody
 // AskPartJSONRequestBody defines body for AskPart for application/json ContentType.
 type AskPartJSONRequestBody = NewPartVersion
 
+// ReviewProblemJSONRequestBody defines body for ReviewProblem for application/json ContentType.
+type ReviewProblemJSONRequestBody ReviewProblemJSONBody
+
 // GrowTableJSONRequestBody defines body for GrowTable for application/json ContentType.
 type GrowTableJSONRequestBody = TableGrowth
 
@@ -2233,6 +2227,12 @@ type AddMessageJSONRequestBody = NewMessage
 
 // ReplyToTaskJSONRequestBody defines body for ReplyToTask for application/json ContentType.
 type ReplyToTaskJSONRequestBody = NewReply
+
+// ReviewTimeLimitJSONRequestBody defines body for ReviewTimeLimit for application/json ContentType.
+type ReviewTimeLimitJSONRequestBody = Decision
+
+// SetTimeLimitStartJSONRequestBody defines body for SetTimeLimitStart for application/json ContentType.
+type SetTimeLimitStartJSONRequestBody = TimeLimitStart
 
 // ServerInterface represents all server handlers.
 type ServerInterface interface {
@@ -2243,47 +2243,59 @@ type ServerInterface interface {
 	// (PUT /v1/cells/{cellId})
 	ReviewCell(w http.ResponseWriter, r *http.Request, cellId openapi_types.UUID)
 
+	// (GET /v1/chronology-runs/{runId})
+	GetChronologyRun(w http.ResponseWriter, r *http.Request, runId RunId)
+
+	// (POST /v1/chronology-runs/{runId}/approve)
+	ApproveChronologyRun(w http.ResponseWriter, r *http.Request, runId RunId)
+
+	// (POST /v1/chronology-runs/{runId}/stop)
+	StopChronologyRun(w http.ResponseWriter, r *http.Request, runId RunId)
+
+	// (GET /v1/contract-reviews/{reviewId})
+	GetContractReview(w http.ResponseWriter, r *http.Request, reviewId ReviewId)
+
+	// (POST /v1/contract-reviews/{reviewId}/again)
+	ContinueContractReview(w http.ResponseWriter, r *http.Request, reviewId ReviewId)
+
+	// (POST /v1/contract-reviews/{reviewId}/copy)
+	CopyContract(w http.ResponseWriter, r *http.Request, reviewId ReviewId)
+
+	// (GET /v1/contract-reviews/{reviewId}/export)
+	ExportContractReview(w http.ResponseWriter, r *http.Request, reviewId ReviewId, params ExportContractReviewParams)
+
+	// (POST /v1/contract-reviews/{reviewId}/stop)
+	StopContractReview(w http.ResponseWriter, r *http.Request, reviewId ReviewId)
+
+	// (GET /v1/contract-reviews/{reviewId}/word)
+	GetContractForWord(w http.ResponseWriter, r *http.Request, reviewId ReviewId)
+
+	// (POST /v1/contract-reviews/{reviewId}/word)
+	TakeEditsToWord(w http.ResponseWriter, r *http.Request, reviewId ReviewId)
+
 	// (PUT /v1/contract-rules/{ruleId})
 	SettleContractRule(w http.ResponseWriter, r *http.Request, ruleId RuleId)
 
 	// (PUT /v1/contract-rules/{ruleId}/edit)
 	DecideContractEdit(w http.ResponseWriter, r *http.Request, ruleId RuleId)
 
-	// (GET /v1/contracts/{reviewId})
-	GetContractReview(w http.ResponseWriter, r *http.Request, reviewId ReviewId)
-
-	// (POST /v1/contracts/{reviewId}/again)
-	ContinueContractReview(w http.ResponseWriter, r *http.Request, reviewId ReviewId)
-
-	// (POST /v1/contracts/{reviewId}/copy)
-	CopyContract(w http.ResponseWriter, r *http.Request, reviewId ReviewId)
-
-	// (GET /v1/contracts/{reviewId}/export)
-	ExportContractReview(w http.ResponseWriter, r *http.Request, reviewId ReviewId, params ExportContractReviewParams)
-
-	// (POST /v1/contracts/{reviewId}/stop)
-	StopContractReview(w http.ResponseWriter, r *http.Request, reviewId ReviewId)
-
-	// (GET /v1/contracts/{reviewId}/word)
-	GetContractForWord(w http.ResponseWriter, r *http.Request, reviewId ReviewId)
-
-	// (POST /v1/contracts/{reviewId}/word)
-	TakeEditsToWord(w http.ResponseWriter, r *http.Request, reviewId ReviewId)
+	// (PUT /v1/date-checks/{itemId}/review)
+	ReviewDateCheck(w http.ResponseWriter, r *http.Request, itemId ItemId)
 
 	// (PUT /v1/dates/{itemId}/review)
 	ReviewDate(w http.ResponseWriter, r *http.Request, itemId ItemId)
 
-	// (GET /v1/draft-blocks/{blockId})
-	GetDraftBlock(w http.ResponseWriter, r *http.Request, blockId BlockId)
+	// (GET /v1/draft-paragraphs/{paragraphId})
+	GetDraftParagraph(w http.ResponseWriter, r *http.Request, paragraphId ParagraphId)
 
-	// (PUT /v1/draft-blocks/{blockId})
-	ChangeDraftBlock(w http.ResponseWriter, r *http.Request, blockId BlockId)
+	// (PUT /v1/draft-paragraphs/{paragraphId})
+	ChangeDraftParagraph(w http.ResponseWriter, r *http.Request, paragraphId ParagraphId)
 
-	// (POST /v1/draft-blocks/{blockId}/source)
-	FindDraftSource(w http.ResponseWriter, r *http.Request, blockId BlockId)
+	// (POST /v1/draft-paragraphs/{paragraphId}/source)
+	FindDraftSource(w http.ResponseWriter, r *http.Request, paragraphId ParagraphId)
 
-	// (POST /v1/draft-sections/{sectionId}/blocks)
-	AddDraftBlock(w http.ResponseWriter, r *http.Request, sectionId SectionId)
+	// (POST /v1/draft-sections/{sectionId}/paragraphs)
+	AddDraftParagraph(w http.ResponseWriter, r *http.Request, sectionId SectionId)
 
 	// (GET /v1/draft-sections/{sectionId}/versions)
 	ListSectionVersions(w http.ResponseWriter, r *http.Request, sectionId SectionId)
@@ -2309,26 +2321,20 @@ type ServerInterface interface {
 	// (POST /v1/drafts/{draftId}/write)
 	WriteDraft(w http.ResponseWriter, r *http.Request, draftId DraftId)
 
-	// (PUT /v1/findings/{itemId}/review)
-	ReviewFinding(w http.ResponseWriter, r *http.Request, itemId ItemId)
+	// (GET /v1/matters/{matterId}/chronology-runs)
+	ListChronologyRuns(w http.ResponseWriter, r *http.Request, matterId MatterId)
 
-	// (POST /v1/issue-runs/{runId}/stop)
-	StopIssues(w http.ResponseWriter, r *http.Request, runId RunId)
+	// (POST /v1/matters/{matterId}/chronology-runs)
+	StartChronologyRun(w http.ResponseWriter, r *http.Request, matterId MatterId)
 
-	// (PUT /v1/issues/{itemId}/review)
-	ReviewIssue(w http.ResponseWriter, r *http.Request, itemId ItemId)
-
-	// (PUT /v1/limits/{itemId}/review)
-	ReviewLimit(w http.ResponseWriter, r *http.Request, itemId ItemId)
-
-	// (PUT /v1/limits/{itemId}/start)
-	SetLimitStart(w http.ResponseWriter, r *http.Request, itemId ItemId)
-
-	// (GET /v1/matters/{matterId}/contracts)
+	// (GET /v1/matters/{matterId}/contract-reviews)
 	ListContractReviews(w http.ResponseWriter, r *http.Request, matterId MatterId)
 
-	// (POST /v1/matters/{matterId}/contracts)
+	// (POST /v1/matters/{matterId}/contract-reviews)
 	ReviewContract(w http.ResponseWriter, r *http.Request, matterId MatterId)
+
+	// (GET /v1/matters/{matterId}/date-checks)
+	ListDateChecks(w http.ResponseWriter, r *http.Request, matterId MatterId)
 
 	// (GET /v1/matters/{matterId}/dates)
 	ListDates(w http.ResponseWriter, r *http.Request, matterId MatterId)
@@ -2342,17 +2348,8 @@ type ServerInterface interface {
 	// (POST /v1/matters/{matterId}/drafts)
 	CreateDraft(w http.ResponseWriter, r *http.Request, matterId MatterId)
 
-	// (GET /v1/matters/{matterId}/findings)
-	ListFindings(w http.ResponseWriter, r *http.Request, matterId MatterId)
-
 	// (GET /v1/matters/{matterId}/findings/export)
 	ExportFindings(w http.ResponseWriter, r *http.Request, matterId MatterId, params ExportFindingsParams)
-
-	// (GET /v1/matters/{matterId}/issues)
-	ListIssues(w http.ResponseWriter, r *http.Request, matterId MatterId)
-
-	// (POST /v1/matters/{matterId}/issues)
-	FindIssues(w http.ResponseWriter, r *http.Request, matterId MatterId)
 
 	// (GET /v1/matters/{matterId}/notes)
 	ListNotes(w http.ResponseWriter, r *http.Request, matterId MatterId)
@@ -2360,11 +2357,11 @@ type ServerInterface interface {
 	// (POST /v1/matters/{matterId}/notes)
 	AddNote(w http.ResponseWriter, r *http.Request, matterId MatterId)
 
-	// (GET /v1/matters/{matterId}/runs)
-	ListRuns(w http.ResponseWriter, r *http.Request, matterId MatterId)
+	// (GET /v1/matters/{matterId}/problems)
+	ListProblems(w http.ResponseWriter, r *http.Request, matterId MatterId)
 
-	// (POST /v1/matters/{matterId}/runs)
-	StartRun(w http.ResponseWriter, r *http.Request, matterId MatterId)
+	// (POST /v1/matters/{matterId}/problems)
+	FindProblems(w http.ResponseWriter, r *http.Request, matterId MatterId)
 
 	// (GET /v1/matters/{matterId}/tables)
 	ListTables(w http.ResponseWriter, r *http.Request, matterId MatterId)
@@ -2393,14 +2390,11 @@ type ServerInterface interface {
 	// (POST /v1/parts/{partId}/versions)
 	AskPart(w http.ResponseWriter, r *http.Request, partId PartId)
 
-	// (GET /v1/runs/{runId})
-	GetRun(w http.ResponseWriter, r *http.Request, runId RunId)
+	// (POST /v1/problem-runs/{runId}/stop)
+	StopProblems(w http.ResponseWriter, r *http.Request, runId RunId)
 
-	// (POST /v1/runs/{runId}/approve)
-	ApproveRun(w http.ResponseWriter, r *http.Request, runId RunId)
-
-	// (POST /v1/runs/{runId}/stop)
-	StopRun(w http.ResponseWriter, r *http.Request, runId RunId)
+	// (PUT /v1/problems/{itemId}/review)
+	ReviewProblem(w http.ResponseWriter, r *http.Request, itemId ItemId)
 
 	// (GET /v1/steps/{stepId})
 	GetStep(w http.ResponseWriter, r *http.Request, stepId openapi_types.UUID)
@@ -2429,6 +2423,12 @@ type ServerInterface interface {
 	// (POST /v1/tasks/{taskId}/stop)
 	StopTask(w http.ResponseWriter, r *http.Request, taskId TaskId)
 
+	// (PUT /v1/time-limits/{itemId}/review)
+	ReviewTimeLimit(w http.ResponseWriter, r *http.Request, itemId ItemId)
+
+	// (PUT /v1/time-limits/{itemId}/start)
+	SetTimeLimitStart(w http.ResponseWriter, r *http.Request, itemId ItemId)
+
 	// (GET /v1/waiting)
 	ListWaiting(w http.ResponseWriter, r *http.Request)
 }
@@ -2446,6 +2446,56 @@ func (_ Unimplemented) ReviewCell(w http.ResponseWriter, r *http.Request, cellId
 	w.WriteHeader(http.StatusNotImplemented)
 }
 
+// (GET /v1/chronology-runs/{runId})
+func (_ Unimplemented) GetChronologyRun(w http.ResponseWriter, r *http.Request, runId RunId) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// (POST /v1/chronology-runs/{runId}/approve)
+func (_ Unimplemented) ApproveChronologyRun(w http.ResponseWriter, r *http.Request, runId RunId) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// (POST /v1/chronology-runs/{runId}/stop)
+func (_ Unimplemented) StopChronologyRun(w http.ResponseWriter, r *http.Request, runId RunId) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// (GET /v1/contract-reviews/{reviewId})
+func (_ Unimplemented) GetContractReview(w http.ResponseWriter, r *http.Request, reviewId ReviewId) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// (POST /v1/contract-reviews/{reviewId}/again)
+func (_ Unimplemented) ContinueContractReview(w http.ResponseWriter, r *http.Request, reviewId ReviewId) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// (POST /v1/contract-reviews/{reviewId}/copy)
+func (_ Unimplemented) CopyContract(w http.ResponseWriter, r *http.Request, reviewId ReviewId) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// (GET /v1/contract-reviews/{reviewId}/export)
+func (_ Unimplemented) ExportContractReview(w http.ResponseWriter, r *http.Request, reviewId ReviewId, params ExportContractReviewParams) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// (POST /v1/contract-reviews/{reviewId}/stop)
+func (_ Unimplemented) StopContractReview(w http.ResponseWriter, r *http.Request, reviewId ReviewId) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// (GET /v1/contract-reviews/{reviewId}/word)
+func (_ Unimplemented) GetContractForWord(w http.ResponseWriter, r *http.Request, reviewId ReviewId) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// (POST /v1/contract-reviews/{reviewId}/word)
+func (_ Unimplemented) TakeEditsToWord(w http.ResponseWriter, r *http.Request, reviewId ReviewId) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
 // (PUT /v1/contract-rules/{ruleId})
 func (_ Unimplemented) SettleContractRule(w http.ResponseWriter, r *http.Request, ruleId RuleId) {
 	w.WriteHeader(http.StatusNotImplemented)
@@ -2456,38 +2506,8 @@ func (_ Unimplemented) DecideContractEdit(w http.ResponseWriter, r *http.Request
 	w.WriteHeader(http.StatusNotImplemented)
 }
 
-// (GET /v1/contracts/{reviewId})
-func (_ Unimplemented) GetContractReview(w http.ResponseWriter, r *http.Request, reviewId ReviewId) {
-	w.WriteHeader(http.StatusNotImplemented)
-}
-
-// (POST /v1/contracts/{reviewId}/again)
-func (_ Unimplemented) ContinueContractReview(w http.ResponseWriter, r *http.Request, reviewId ReviewId) {
-	w.WriteHeader(http.StatusNotImplemented)
-}
-
-// (POST /v1/contracts/{reviewId}/copy)
-func (_ Unimplemented) CopyContract(w http.ResponseWriter, r *http.Request, reviewId ReviewId) {
-	w.WriteHeader(http.StatusNotImplemented)
-}
-
-// (GET /v1/contracts/{reviewId}/export)
-func (_ Unimplemented) ExportContractReview(w http.ResponseWriter, r *http.Request, reviewId ReviewId, params ExportContractReviewParams) {
-	w.WriteHeader(http.StatusNotImplemented)
-}
-
-// (POST /v1/contracts/{reviewId}/stop)
-func (_ Unimplemented) StopContractReview(w http.ResponseWriter, r *http.Request, reviewId ReviewId) {
-	w.WriteHeader(http.StatusNotImplemented)
-}
-
-// (GET /v1/contracts/{reviewId}/word)
-func (_ Unimplemented) GetContractForWord(w http.ResponseWriter, r *http.Request, reviewId ReviewId) {
-	w.WriteHeader(http.StatusNotImplemented)
-}
-
-// (POST /v1/contracts/{reviewId}/word)
-func (_ Unimplemented) TakeEditsToWord(w http.ResponseWriter, r *http.Request, reviewId ReviewId) {
+// (PUT /v1/date-checks/{itemId}/review)
+func (_ Unimplemented) ReviewDateCheck(w http.ResponseWriter, r *http.Request, itemId ItemId) {
 	w.WriteHeader(http.StatusNotImplemented)
 }
 
@@ -2496,23 +2516,23 @@ func (_ Unimplemented) ReviewDate(w http.ResponseWriter, r *http.Request, itemId
 	w.WriteHeader(http.StatusNotImplemented)
 }
 
-// (GET /v1/draft-blocks/{blockId})
-func (_ Unimplemented) GetDraftBlock(w http.ResponseWriter, r *http.Request, blockId BlockId) {
+// (GET /v1/draft-paragraphs/{paragraphId})
+func (_ Unimplemented) GetDraftParagraph(w http.ResponseWriter, r *http.Request, paragraphId ParagraphId) {
 	w.WriteHeader(http.StatusNotImplemented)
 }
 
-// (PUT /v1/draft-blocks/{blockId})
-func (_ Unimplemented) ChangeDraftBlock(w http.ResponseWriter, r *http.Request, blockId BlockId) {
+// (PUT /v1/draft-paragraphs/{paragraphId})
+func (_ Unimplemented) ChangeDraftParagraph(w http.ResponseWriter, r *http.Request, paragraphId ParagraphId) {
 	w.WriteHeader(http.StatusNotImplemented)
 }
 
-// (POST /v1/draft-blocks/{blockId}/source)
-func (_ Unimplemented) FindDraftSource(w http.ResponseWriter, r *http.Request, blockId BlockId) {
+// (POST /v1/draft-paragraphs/{paragraphId}/source)
+func (_ Unimplemented) FindDraftSource(w http.ResponseWriter, r *http.Request, paragraphId ParagraphId) {
 	w.WriteHeader(http.StatusNotImplemented)
 }
 
-// (POST /v1/draft-sections/{sectionId}/blocks)
-func (_ Unimplemented) AddDraftBlock(w http.ResponseWriter, r *http.Request, sectionId SectionId) {
+// (POST /v1/draft-sections/{sectionId}/paragraphs)
+func (_ Unimplemented) AddDraftParagraph(w http.ResponseWriter, r *http.Request, sectionId SectionId) {
 	w.WriteHeader(http.StatusNotImplemented)
 }
 
@@ -2556,38 +2576,28 @@ func (_ Unimplemented) WriteDraft(w http.ResponseWriter, r *http.Request, draftI
 	w.WriteHeader(http.StatusNotImplemented)
 }
 
-// (PUT /v1/findings/{itemId}/review)
-func (_ Unimplemented) ReviewFinding(w http.ResponseWriter, r *http.Request, itemId ItemId) {
+// (GET /v1/matters/{matterId}/chronology-runs)
+func (_ Unimplemented) ListChronologyRuns(w http.ResponseWriter, r *http.Request, matterId MatterId) {
 	w.WriteHeader(http.StatusNotImplemented)
 }
 
-// (POST /v1/issue-runs/{runId}/stop)
-func (_ Unimplemented) StopIssues(w http.ResponseWriter, r *http.Request, runId RunId) {
+// (POST /v1/matters/{matterId}/chronology-runs)
+func (_ Unimplemented) StartChronologyRun(w http.ResponseWriter, r *http.Request, matterId MatterId) {
 	w.WriteHeader(http.StatusNotImplemented)
 }
 
-// (PUT /v1/issues/{itemId}/review)
-func (_ Unimplemented) ReviewIssue(w http.ResponseWriter, r *http.Request, itemId ItemId) {
-	w.WriteHeader(http.StatusNotImplemented)
-}
-
-// (PUT /v1/limits/{itemId}/review)
-func (_ Unimplemented) ReviewLimit(w http.ResponseWriter, r *http.Request, itemId ItemId) {
-	w.WriteHeader(http.StatusNotImplemented)
-}
-
-// (PUT /v1/limits/{itemId}/start)
-func (_ Unimplemented) SetLimitStart(w http.ResponseWriter, r *http.Request, itemId ItemId) {
-	w.WriteHeader(http.StatusNotImplemented)
-}
-
-// (GET /v1/matters/{matterId}/contracts)
+// (GET /v1/matters/{matterId}/contract-reviews)
 func (_ Unimplemented) ListContractReviews(w http.ResponseWriter, r *http.Request, matterId MatterId) {
 	w.WriteHeader(http.StatusNotImplemented)
 }
 
-// (POST /v1/matters/{matterId}/contracts)
+// (POST /v1/matters/{matterId}/contract-reviews)
 func (_ Unimplemented) ReviewContract(w http.ResponseWriter, r *http.Request, matterId MatterId) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// (GET /v1/matters/{matterId}/date-checks)
+func (_ Unimplemented) ListDateChecks(w http.ResponseWriter, r *http.Request, matterId MatterId) {
 	w.WriteHeader(http.StatusNotImplemented)
 }
 
@@ -2611,23 +2621,8 @@ func (_ Unimplemented) CreateDraft(w http.ResponseWriter, r *http.Request, matte
 	w.WriteHeader(http.StatusNotImplemented)
 }
 
-// (GET /v1/matters/{matterId}/findings)
-func (_ Unimplemented) ListFindings(w http.ResponseWriter, r *http.Request, matterId MatterId) {
-	w.WriteHeader(http.StatusNotImplemented)
-}
-
 // (GET /v1/matters/{matterId}/findings/export)
 func (_ Unimplemented) ExportFindings(w http.ResponseWriter, r *http.Request, matterId MatterId, params ExportFindingsParams) {
-	w.WriteHeader(http.StatusNotImplemented)
-}
-
-// (GET /v1/matters/{matterId}/issues)
-func (_ Unimplemented) ListIssues(w http.ResponseWriter, r *http.Request, matterId MatterId) {
-	w.WriteHeader(http.StatusNotImplemented)
-}
-
-// (POST /v1/matters/{matterId}/issues)
-func (_ Unimplemented) FindIssues(w http.ResponseWriter, r *http.Request, matterId MatterId) {
 	w.WriteHeader(http.StatusNotImplemented)
 }
 
@@ -2641,13 +2636,13 @@ func (_ Unimplemented) AddNote(w http.ResponseWriter, r *http.Request, matterId 
 	w.WriteHeader(http.StatusNotImplemented)
 }
 
-// (GET /v1/matters/{matterId}/runs)
-func (_ Unimplemented) ListRuns(w http.ResponseWriter, r *http.Request, matterId MatterId) {
+// (GET /v1/matters/{matterId}/problems)
+func (_ Unimplemented) ListProblems(w http.ResponseWriter, r *http.Request, matterId MatterId) {
 	w.WriteHeader(http.StatusNotImplemented)
 }
 
-// (POST /v1/matters/{matterId}/runs)
-func (_ Unimplemented) StartRun(w http.ResponseWriter, r *http.Request, matterId MatterId) {
+// (POST /v1/matters/{matterId}/problems)
+func (_ Unimplemented) FindProblems(w http.ResponseWriter, r *http.Request, matterId MatterId) {
 	w.WriteHeader(http.StatusNotImplemented)
 }
 
@@ -2696,18 +2691,13 @@ func (_ Unimplemented) AskPart(w http.ResponseWriter, r *http.Request, partId Pa
 	w.WriteHeader(http.StatusNotImplemented)
 }
 
-// (GET /v1/runs/{runId})
-func (_ Unimplemented) GetRun(w http.ResponseWriter, r *http.Request, runId RunId) {
+// (POST /v1/problem-runs/{runId}/stop)
+func (_ Unimplemented) StopProblems(w http.ResponseWriter, r *http.Request, runId RunId) {
 	w.WriteHeader(http.StatusNotImplemented)
 }
 
-// (POST /v1/runs/{runId}/approve)
-func (_ Unimplemented) ApproveRun(w http.ResponseWriter, r *http.Request, runId RunId) {
-	w.WriteHeader(http.StatusNotImplemented)
-}
-
-// (POST /v1/runs/{runId}/stop)
-func (_ Unimplemented) StopRun(w http.ResponseWriter, r *http.Request, runId RunId) {
+// (PUT /v1/problems/{itemId}/review)
+func (_ Unimplemented) ReviewProblem(w http.ResponseWriter, r *http.Request, itemId ItemId) {
 	w.WriteHeader(http.StatusNotImplemented)
 }
 
@@ -2753,6 +2743,16 @@ func (_ Unimplemented) ReplyToTask(w http.ResponseWriter, r *http.Request, taskI
 
 // (POST /v1/tasks/{taskId}/stop)
 func (_ Unimplemented) StopTask(w http.ResponseWriter, r *http.Request, taskId TaskId) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// (PUT /v1/time-limits/{itemId}/review)
+func (_ Unimplemented) ReviewTimeLimit(w http.ResponseWriter, r *http.Request, itemId ItemId) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// (PUT /v1/time-limits/{itemId}/start)
+func (_ Unimplemented) SetTimeLimitStart(w http.ResponseWriter, r *http.Request, itemId ItemId) {
 	w.WriteHeader(http.StatusNotImplemented)
 }
 
@@ -2822,23 +2822,23 @@ func (siw *ServerInterfaceWrapper) ReviewCell(w http.ResponseWriter, r *http.Req
 	handler.ServeHTTP(w, r)
 }
 
-// SettleContractRule operation middleware
-func (siw *ServerInterfaceWrapper) SettleContractRule(w http.ResponseWriter, r *http.Request) {
+// GetChronologyRun operation middleware
+func (siw *ServerInterfaceWrapper) GetChronologyRun(w http.ResponseWriter, r *http.Request) {
 
 	var err error
 	_ = err
 
-	// ------------- Path parameter "ruleId" -------------
-	var ruleId RuleId
+	// ------------- Path parameter "runId" -------------
+	var runId RunId
 
-	err = runtime.BindStyledParameterWithOptions("simple", "ruleId", chi.URLParam(r, "ruleId"), &ruleId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: r.URL.RawPath == ""})
+	err = runtime.BindStyledParameterWithOptions("simple", "runId", chi.URLParam(r, "runId"), &runId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: r.URL.RawPath == ""})
 	if err != nil {
-		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "ruleId", Err: err})
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "runId", Err: err})
 		return
 	}
 
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		siw.Handler.SettleContractRule(w, r, ruleId)
+		siw.Handler.GetChronologyRun(w, r, runId)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -2848,23 +2848,49 @@ func (siw *ServerInterfaceWrapper) SettleContractRule(w http.ResponseWriter, r *
 	handler.ServeHTTP(w, r)
 }
 
-// DecideContractEdit operation middleware
-func (siw *ServerInterfaceWrapper) DecideContractEdit(w http.ResponseWriter, r *http.Request) {
+// ApproveChronologyRun operation middleware
+func (siw *ServerInterfaceWrapper) ApproveChronologyRun(w http.ResponseWriter, r *http.Request) {
 
 	var err error
 	_ = err
 
-	// ------------- Path parameter "ruleId" -------------
-	var ruleId RuleId
+	// ------------- Path parameter "runId" -------------
+	var runId RunId
 
-	err = runtime.BindStyledParameterWithOptions("simple", "ruleId", chi.URLParam(r, "ruleId"), &ruleId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: r.URL.RawPath == ""})
+	err = runtime.BindStyledParameterWithOptions("simple", "runId", chi.URLParam(r, "runId"), &runId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: r.URL.RawPath == ""})
 	if err != nil {
-		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "ruleId", Err: err})
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "runId", Err: err})
 		return
 	}
 
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		siw.Handler.DecideContractEdit(w, r, ruleId)
+		siw.Handler.ApproveChronologyRun(w, r, runId)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// StopChronologyRun operation middleware
+func (siw *ServerInterfaceWrapper) StopChronologyRun(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "runId" -------------
+	var runId RunId
+
+	err = runtime.BindStyledParameterWithOptions("simple", "runId", chi.URLParam(r, "runId"), &runId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "runId", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.StopChronologyRun(w, r, runId)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -3072,6 +3098,84 @@ func (siw *ServerInterfaceWrapper) TakeEditsToWord(w http.ResponseWriter, r *htt
 	handler.ServeHTTP(w, r)
 }
 
+// SettleContractRule operation middleware
+func (siw *ServerInterfaceWrapper) SettleContractRule(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "ruleId" -------------
+	var ruleId RuleId
+
+	err = runtime.BindStyledParameterWithOptions("simple", "ruleId", chi.URLParam(r, "ruleId"), &ruleId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "ruleId", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.SettleContractRule(w, r, ruleId)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// DecideContractEdit operation middleware
+func (siw *ServerInterfaceWrapper) DecideContractEdit(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "ruleId" -------------
+	var ruleId RuleId
+
+	err = runtime.BindStyledParameterWithOptions("simple", "ruleId", chi.URLParam(r, "ruleId"), &ruleId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "ruleId", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.DecideContractEdit(w, r, ruleId)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// ReviewDateCheck operation middleware
+func (siw *ServerInterfaceWrapper) ReviewDateCheck(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "itemId" -------------
+	var itemId ItemId
+
+	err = runtime.BindStyledParameterWithOptions("simple", "itemId", chi.URLParam(r, "itemId"), &itemId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "itemId", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ReviewDateCheck(w, r, itemId)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
 // ReviewDate operation middleware
 func (siw *ServerInterfaceWrapper) ReviewDate(w http.ResponseWriter, r *http.Request) {
 
@@ -3098,23 +3202,23 @@ func (siw *ServerInterfaceWrapper) ReviewDate(w http.ResponseWriter, r *http.Req
 	handler.ServeHTTP(w, r)
 }
 
-// GetDraftBlock operation middleware
-func (siw *ServerInterfaceWrapper) GetDraftBlock(w http.ResponseWriter, r *http.Request) {
+// GetDraftParagraph operation middleware
+func (siw *ServerInterfaceWrapper) GetDraftParagraph(w http.ResponseWriter, r *http.Request) {
 
 	var err error
 	_ = err
 
-	// ------------- Path parameter "blockId" -------------
-	var blockId BlockId
+	// ------------- Path parameter "paragraphId" -------------
+	var paragraphId ParagraphId
 
-	err = runtime.BindStyledParameterWithOptions("simple", "blockId", chi.URLParam(r, "blockId"), &blockId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: r.URL.RawPath == ""})
+	err = runtime.BindStyledParameterWithOptions("simple", "paragraphId", chi.URLParam(r, "paragraphId"), &paragraphId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: r.URL.RawPath == ""})
 	if err != nil {
-		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "blockId", Err: err})
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "paragraphId", Err: err})
 		return
 	}
 
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		siw.Handler.GetDraftBlock(w, r, blockId)
+		siw.Handler.GetDraftParagraph(w, r, paragraphId)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -3124,23 +3228,23 @@ func (siw *ServerInterfaceWrapper) GetDraftBlock(w http.ResponseWriter, r *http.
 	handler.ServeHTTP(w, r)
 }
 
-// ChangeDraftBlock operation middleware
-func (siw *ServerInterfaceWrapper) ChangeDraftBlock(w http.ResponseWriter, r *http.Request) {
+// ChangeDraftParagraph operation middleware
+func (siw *ServerInterfaceWrapper) ChangeDraftParagraph(w http.ResponseWriter, r *http.Request) {
 
 	var err error
 	_ = err
 
-	// ------------- Path parameter "blockId" -------------
-	var blockId BlockId
+	// ------------- Path parameter "paragraphId" -------------
+	var paragraphId ParagraphId
 
-	err = runtime.BindStyledParameterWithOptions("simple", "blockId", chi.URLParam(r, "blockId"), &blockId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: r.URL.RawPath == ""})
+	err = runtime.BindStyledParameterWithOptions("simple", "paragraphId", chi.URLParam(r, "paragraphId"), &paragraphId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: r.URL.RawPath == ""})
 	if err != nil {
-		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "blockId", Err: err})
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "paragraphId", Err: err})
 		return
 	}
 
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		siw.Handler.ChangeDraftBlock(w, r, blockId)
+		siw.Handler.ChangeDraftParagraph(w, r, paragraphId)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -3156,17 +3260,17 @@ func (siw *ServerInterfaceWrapper) FindDraftSource(w http.ResponseWriter, r *htt
 	var err error
 	_ = err
 
-	// ------------- Path parameter "blockId" -------------
-	var blockId BlockId
+	// ------------- Path parameter "paragraphId" -------------
+	var paragraphId ParagraphId
 
-	err = runtime.BindStyledParameterWithOptions("simple", "blockId", chi.URLParam(r, "blockId"), &blockId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: r.URL.RawPath == ""})
+	err = runtime.BindStyledParameterWithOptions("simple", "paragraphId", chi.URLParam(r, "paragraphId"), &paragraphId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: r.URL.RawPath == ""})
 	if err != nil {
-		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "blockId", Err: err})
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "paragraphId", Err: err})
 		return
 	}
 
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		siw.Handler.FindDraftSource(w, r, blockId)
+		siw.Handler.FindDraftSource(w, r, paragraphId)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -3176,8 +3280,8 @@ func (siw *ServerInterfaceWrapper) FindDraftSource(w http.ResponseWriter, r *htt
 	handler.ServeHTTP(w, r)
 }
 
-// AddDraftBlock operation middleware
-func (siw *ServerInterfaceWrapper) AddDraftBlock(w http.ResponseWriter, r *http.Request) {
+// AddDraftParagraph operation middleware
+func (siw *ServerInterfaceWrapper) AddDraftParagraph(w http.ResponseWriter, r *http.Request) {
 
 	var err error
 	_ = err
@@ -3192,7 +3296,7 @@ func (siw *ServerInterfaceWrapper) AddDraftBlock(w http.ResponseWriter, r *http.
 	}
 
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		siw.Handler.AddDraftBlock(w, r, sectionId)
+		siw.Handler.AddDraftParagraph(w, r, sectionId)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -3426,23 +3530,23 @@ func (siw *ServerInterfaceWrapper) WriteDraft(w http.ResponseWriter, r *http.Req
 	handler.ServeHTTP(w, r)
 }
 
-// ReviewFinding operation middleware
-func (siw *ServerInterfaceWrapper) ReviewFinding(w http.ResponseWriter, r *http.Request) {
+// ListChronologyRuns operation middleware
+func (siw *ServerInterfaceWrapper) ListChronologyRuns(w http.ResponseWriter, r *http.Request) {
 
 	var err error
 	_ = err
 
-	// ------------- Path parameter "itemId" -------------
-	var itemId ItemId
+	// ------------- Path parameter "matterId" -------------
+	var matterId MatterId
 
-	err = runtime.BindStyledParameterWithOptions("simple", "itemId", chi.URLParam(r, "itemId"), &itemId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: r.URL.RawPath == ""})
+	err = runtime.BindStyledParameterWithOptions("simple", "matterId", chi.URLParam(r, "matterId"), &matterId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: r.URL.RawPath == ""})
 	if err != nil {
-		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "itemId", Err: err})
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "matterId", Err: err})
 		return
 	}
 
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		siw.Handler.ReviewFinding(w, r, itemId)
+		siw.Handler.ListChronologyRuns(w, r, matterId)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -3452,101 +3556,23 @@ func (siw *ServerInterfaceWrapper) ReviewFinding(w http.ResponseWriter, r *http.
 	handler.ServeHTTP(w, r)
 }
 
-// StopIssues operation middleware
-func (siw *ServerInterfaceWrapper) StopIssues(w http.ResponseWriter, r *http.Request) {
+// StartChronologyRun operation middleware
+func (siw *ServerInterfaceWrapper) StartChronologyRun(w http.ResponseWriter, r *http.Request) {
 
 	var err error
 	_ = err
 
-	// ------------- Path parameter "runId" -------------
-	var runId RunId
+	// ------------- Path parameter "matterId" -------------
+	var matterId MatterId
 
-	err = runtime.BindStyledParameterWithOptions("simple", "runId", chi.URLParam(r, "runId"), &runId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: r.URL.RawPath == ""})
+	err = runtime.BindStyledParameterWithOptions("simple", "matterId", chi.URLParam(r, "matterId"), &matterId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: r.URL.RawPath == ""})
 	if err != nil {
-		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "runId", Err: err})
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "matterId", Err: err})
 		return
 	}
 
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		siw.Handler.StopIssues(w, r, runId)
-	}))
-
-	for _, middleware := range siw.HandlerMiddlewares {
-		handler = middleware(handler)
-	}
-
-	handler.ServeHTTP(w, r)
-}
-
-// ReviewIssue operation middleware
-func (siw *ServerInterfaceWrapper) ReviewIssue(w http.ResponseWriter, r *http.Request) {
-
-	var err error
-	_ = err
-
-	// ------------- Path parameter "itemId" -------------
-	var itemId ItemId
-
-	err = runtime.BindStyledParameterWithOptions("simple", "itemId", chi.URLParam(r, "itemId"), &itemId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: r.URL.RawPath == ""})
-	if err != nil {
-		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "itemId", Err: err})
-		return
-	}
-
-	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		siw.Handler.ReviewIssue(w, r, itemId)
-	}))
-
-	for _, middleware := range siw.HandlerMiddlewares {
-		handler = middleware(handler)
-	}
-
-	handler.ServeHTTP(w, r)
-}
-
-// ReviewLimit operation middleware
-func (siw *ServerInterfaceWrapper) ReviewLimit(w http.ResponseWriter, r *http.Request) {
-
-	var err error
-	_ = err
-
-	// ------------- Path parameter "itemId" -------------
-	var itemId ItemId
-
-	err = runtime.BindStyledParameterWithOptions("simple", "itemId", chi.URLParam(r, "itemId"), &itemId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: r.URL.RawPath == ""})
-	if err != nil {
-		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "itemId", Err: err})
-		return
-	}
-
-	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		siw.Handler.ReviewLimit(w, r, itemId)
-	}))
-
-	for _, middleware := range siw.HandlerMiddlewares {
-		handler = middleware(handler)
-	}
-
-	handler.ServeHTTP(w, r)
-}
-
-// SetLimitStart operation middleware
-func (siw *ServerInterfaceWrapper) SetLimitStart(w http.ResponseWriter, r *http.Request) {
-
-	var err error
-	_ = err
-
-	// ------------- Path parameter "itemId" -------------
-	var itemId ItemId
-
-	err = runtime.BindStyledParameterWithOptions("simple", "itemId", chi.URLParam(r, "itemId"), &itemId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: r.URL.RawPath == ""})
-	if err != nil {
-		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "itemId", Err: err})
-		return
-	}
-
-	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		siw.Handler.SetLimitStart(w, r, itemId)
+		siw.Handler.StartChronologyRun(w, r, matterId)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -3599,6 +3625,32 @@ func (siw *ServerInterfaceWrapper) ReviewContract(w http.ResponseWriter, r *http
 
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		siw.Handler.ReviewContract(w, r, matterId)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// ListDateChecks operation middleware
+func (siw *ServerInterfaceWrapper) ListDateChecks(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "matterId" -------------
+	var matterId MatterId
+
+	err = runtime.BindStyledParameterWithOptions("simple", "matterId", chi.URLParam(r, "matterId"), &matterId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "matterId", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ListDateChecks(w, r, matterId)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -3728,32 +3780,6 @@ func (siw *ServerInterfaceWrapper) CreateDraft(w http.ResponseWriter, r *http.Re
 	handler.ServeHTTP(w, r)
 }
 
-// ListFindings operation middleware
-func (siw *ServerInterfaceWrapper) ListFindings(w http.ResponseWriter, r *http.Request) {
-
-	var err error
-	_ = err
-
-	// ------------- Path parameter "matterId" -------------
-	var matterId MatterId
-
-	err = runtime.BindStyledParameterWithOptions("simple", "matterId", chi.URLParam(r, "matterId"), &matterId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: r.URL.RawPath == ""})
-	if err != nil {
-		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "matterId", Err: err})
-		return
-	}
-
-	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		siw.Handler.ListFindings(w, r, matterId)
-	}))
-
-	for _, middleware := range siw.HandlerMiddlewares {
-		handler = middleware(handler)
-	}
-
-	handler.ServeHTTP(w, r)
-}
-
 // ExportFindings operation middleware
 func (siw *ServerInterfaceWrapper) ExportFindings(w http.ResponseWriter, r *http.Request) {
 
@@ -3787,58 +3813,6 @@ func (siw *ServerInterfaceWrapper) ExportFindings(w http.ResponseWriter, r *http
 
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		siw.Handler.ExportFindings(w, r, matterId, params)
-	}))
-
-	for _, middleware := range siw.HandlerMiddlewares {
-		handler = middleware(handler)
-	}
-
-	handler.ServeHTTP(w, r)
-}
-
-// ListIssues operation middleware
-func (siw *ServerInterfaceWrapper) ListIssues(w http.ResponseWriter, r *http.Request) {
-
-	var err error
-	_ = err
-
-	// ------------- Path parameter "matterId" -------------
-	var matterId MatterId
-
-	err = runtime.BindStyledParameterWithOptions("simple", "matterId", chi.URLParam(r, "matterId"), &matterId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: r.URL.RawPath == ""})
-	if err != nil {
-		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "matterId", Err: err})
-		return
-	}
-
-	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		siw.Handler.ListIssues(w, r, matterId)
-	}))
-
-	for _, middleware := range siw.HandlerMiddlewares {
-		handler = middleware(handler)
-	}
-
-	handler.ServeHTTP(w, r)
-}
-
-// FindIssues operation middleware
-func (siw *ServerInterfaceWrapper) FindIssues(w http.ResponseWriter, r *http.Request) {
-
-	var err error
-	_ = err
-
-	// ------------- Path parameter "matterId" -------------
-	var matterId MatterId
-
-	err = runtime.BindStyledParameterWithOptions("simple", "matterId", chi.URLParam(r, "matterId"), &matterId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: r.URL.RawPath == ""})
-	if err != nil {
-		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "matterId", Err: err})
-		return
-	}
-
-	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		siw.Handler.FindIssues(w, r, matterId)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -3900,8 +3874,8 @@ func (siw *ServerInterfaceWrapper) AddNote(w http.ResponseWriter, r *http.Reques
 	handler.ServeHTTP(w, r)
 }
 
-// ListRuns operation middleware
-func (siw *ServerInterfaceWrapper) ListRuns(w http.ResponseWriter, r *http.Request) {
+// ListProblems operation middleware
+func (siw *ServerInterfaceWrapper) ListProblems(w http.ResponseWriter, r *http.Request) {
 
 	var err error
 	_ = err
@@ -3916,7 +3890,7 @@ func (siw *ServerInterfaceWrapper) ListRuns(w http.ResponseWriter, r *http.Reque
 	}
 
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		siw.Handler.ListRuns(w, r, matterId)
+		siw.Handler.ListProblems(w, r, matterId)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -3926,8 +3900,8 @@ func (siw *ServerInterfaceWrapper) ListRuns(w http.ResponseWriter, r *http.Reque
 	handler.ServeHTTP(w, r)
 }
 
-// StartRun operation middleware
-func (siw *ServerInterfaceWrapper) StartRun(w http.ResponseWriter, r *http.Request) {
+// FindProblems operation middleware
+func (siw *ServerInterfaceWrapper) FindProblems(w http.ResponseWriter, r *http.Request) {
 
 	var err error
 	_ = err
@@ -3942,7 +3916,7 @@ func (siw *ServerInterfaceWrapper) StartRun(w http.ResponseWriter, r *http.Reque
 	}
 
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		siw.Handler.StartRun(w, r, matterId)
+		siw.Handler.FindProblems(w, r, matterId)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -4195,8 +4169,8 @@ func (siw *ServerInterfaceWrapper) AskPart(w http.ResponseWriter, r *http.Reques
 	handler.ServeHTTP(w, r)
 }
 
-// GetRun operation middleware
-func (siw *ServerInterfaceWrapper) GetRun(w http.ResponseWriter, r *http.Request) {
+// StopProblems operation middleware
+func (siw *ServerInterfaceWrapper) StopProblems(w http.ResponseWriter, r *http.Request) {
 
 	var err error
 	_ = err
@@ -4211,7 +4185,7 @@ func (siw *ServerInterfaceWrapper) GetRun(w http.ResponseWriter, r *http.Request
 	}
 
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		siw.Handler.GetRun(w, r, runId)
+		siw.Handler.StopProblems(w, r, runId)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -4221,49 +4195,23 @@ func (siw *ServerInterfaceWrapper) GetRun(w http.ResponseWriter, r *http.Request
 	handler.ServeHTTP(w, r)
 }
 
-// ApproveRun operation middleware
-func (siw *ServerInterfaceWrapper) ApproveRun(w http.ResponseWriter, r *http.Request) {
+// ReviewProblem operation middleware
+func (siw *ServerInterfaceWrapper) ReviewProblem(w http.ResponseWriter, r *http.Request) {
 
 	var err error
 	_ = err
 
-	// ------------- Path parameter "runId" -------------
-	var runId RunId
+	// ------------- Path parameter "itemId" -------------
+	var itemId ItemId
 
-	err = runtime.BindStyledParameterWithOptions("simple", "runId", chi.URLParam(r, "runId"), &runId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: r.URL.RawPath == ""})
+	err = runtime.BindStyledParameterWithOptions("simple", "itemId", chi.URLParam(r, "itemId"), &itemId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: r.URL.RawPath == ""})
 	if err != nil {
-		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "runId", Err: err})
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "itemId", Err: err})
 		return
 	}
 
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		siw.Handler.ApproveRun(w, r, runId)
-	}))
-
-	for _, middleware := range siw.HandlerMiddlewares {
-		handler = middleware(handler)
-	}
-
-	handler.ServeHTTP(w, r)
-}
-
-// StopRun operation middleware
-func (siw *ServerInterfaceWrapper) StopRun(w http.ResponseWriter, r *http.Request) {
-
-	var err error
-	_ = err
-
-	// ------------- Path parameter "runId" -------------
-	var runId RunId
-
-	err = runtime.BindStyledParameterWithOptions("simple", "runId", chi.URLParam(r, "runId"), &runId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: r.URL.RawPath == ""})
-	if err != nil {
-		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "runId", Err: err})
-		return
-	}
-
-	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		siw.Handler.StopRun(w, r, runId)
+		siw.Handler.ReviewProblem(w, r, itemId)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -4511,6 +4459,58 @@ func (siw *ServerInterfaceWrapper) StopTask(w http.ResponseWriter, r *http.Reque
 	handler.ServeHTTP(w, r)
 }
 
+// ReviewTimeLimit operation middleware
+func (siw *ServerInterfaceWrapper) ReviewTimeLimit(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "itemId" -------------
+	var itemId ItemId
+
+	err = runtime.BindStyledParameterWithOptions("simple", "itemId", chi.URLParam(r, "itemId"), &itemId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "itemId", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ReviewTimeLimit(w, r, itemId)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// SetTimeLimitStart operation middleware
+func (siw *ServerInterfaceWrapper) SetTimeLimitStart(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "itemId" -------------
+	var itemId ItemId
+
+	err = runtime.BindStyledParameterWithOptions("simple", "itemId", chi.URLParam(r, "itemId"), &itemId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "itemId", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.SetTimeLimitStart(w, r, itemId)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
 // ListWaiting operation middleware
 func (siw *ServerInterfaceWrapper) ListWaiting(w http.ResponseWriter, r *http.Request) {
 
@@ -4643,19 +4643,19 @@ func HandlerWithOptions(si ServerInterface, options ChiServerOptions) http.Handl
 		r.Get(options.BaseURL+"/v1/waiting", wrapper.ListWaiting)
 	})
 	r.Group(func(r chi.Router) {
-		r.Get(options.BaseURL+"/v1/matters/{matterId}/runs", wrapper.ListRuns)
+		r.Get(options.BaseURL+"/v1/matters/{matterId}/chronology-runs", wrapper.ListChronologyRuns)
 	})
 	r.Group(func(r chi.Router) {
-		r.Post(options.BaseURL+"/v1/matters/{matterId}/runs", wrapper.StartRun)
+		r.Post(options.BaseURL+"/v1/matters/{matterId}/chronology-runs", wrapper.StartChronologyRun)
 	})
 	r.Group(func(r chi.Router) {
-		r.Get(options.BaseURL+"/v1/runs/{runId}", wrapper.GetRun)
+		r.Get(options.BaseURL+"/v1/chronology-runs/{runId}", wrapper.GetChronologyRun)
 	})
 	r.Group(func(r chi.Router) {
-		r.Post(options.BaseURL+"/v1/runs/{runId}/approve", wrapper.ApproveRun)
+		r.Post(options.BaseURL+"/v1/chronology-runs/{runId}/approve", wrapper.ApproveChronologyRun)
 	})
 	r.Group(func(r chi.Router) {
-		r.Post(options.BaseURL+"/v1/runs/{runId}/stop", wrapper.StopRun)
+		r.Post(options.BaseURL+"/v1/chronology-runs/{runId}/stop", wrapper.StopChronologyRun)
 	})
 	r.Group(func(r chi.Router) {
 		r.Get(options.BaseURL+"/v1/matters/{matterId}/dates", wrapper.ListDates)
@@ -4664,16 +4664,16 @@ func HandlerWithOptions(si ServerInterface, options ChiServerOptions) http.Handl
 		r.Put(options.BaseURL+"/v1/dates/{itemId}/review", wrapper.ReviewDate)
 	})
 	r.Group(func(r chi.Router) {
-		r.Put(options.BaseURL+"/v1/limits/{itemId}/start", wrapper.SetLimitStart)
+		r.Put(options.BaseURL+"/v1/time-limits/{itemId}/start", wrapper.SetTimeLimitStart)
 	})
 	r.Group(func(r chi.Router) {
-		r.Put(options.BaseURL+"/v1/limits/{itemId}/review", wrapper.ReviewLimit)
+		r.Put(options.BaseURL+"/v1/time-limits/{itemId}/review", wrapper.ReviewTimeLimit)
 	})
 	r.Group(func(r chi.Router) {
-		r.Get(options.BaseURL+"/v1/matters/{matterId}/findings", wrapper.ListFindings)
+		r.Get(options.BaseURL+"/v1/matters/{matterId}/date-checks", wrapper.ListDateChecks)
 	})
 	r.Group(func(r chi.Router) {
-		r.Put(options.BaseURL+"/v1/findings/{itemId}/review", wrapper.ReviewFinding)
+		r.Put(options.BaseURL+"/v1/date-checks/{itemId}/review", wrapper.ReviewDateCheck)
 	})
 	r.Group(func(r chi.Router) {
 		r.Post(options.BaseURL+"/v1/matters/{matterId}/tasks", wrapper.StartTask)
@@ -4760,43 +4760,43 @@ func HandlerWithOptions(si ServerInterface, options ChiServerOptions) http.Handl
 		r.Put(options.BaseURL+"/v1/draft-sections/{sectionId}/versions", wrapper.UseSectionVersion)
 	})
 	r.Group(func(r chi.Router) {
-		r.Post(options.BaseURL+"/v1/draft-sections/{sectionId}/blocks", wrapper.AddDraftBlock)
+		r.Post(options.BaseURL+"/v1/draft-sections/{sectionId}/paragraphs", wrapper.AddDraftParagraph)
 	})
 	r.Group(func(r chi.Router) {
-		r.Get(options.BaseURL+"/v1/draft-blocks/{blockId}", wrapper.GetDraftBlock)
+		r.Get(options.BaseURL+"/v1/draft-paragraphs/{paragraphId}", wrapper.GetDraftParagraph)
 	})
 	r.Group(func(r chi.Router) {
-		r.Put(options.BaseURL+"/v1/draft-blocks/{blockId}", wrapper.ChangeDraftBlock)
+		r.Put(options.BaseURL+"/v1/draft-paragraphs/{paragraphId}", wrapper.ChangeDraftParagraph)
 	})
 	r.Group(func(r chi.Router) {
-		r.Post(options.BaseURL+"/v1/draft-blocks/{blockId}/source", wrapper.FindDraftSource)
+		r.Post(options.BaseURL+"/v1/draft-paragraphs/{paragraphId}/source", wrapper.FindDraftSource)
 	})
 	r.Group(func(r chi.Router) {
-		r.Get(options.BaseURL+"/v1/matters/{matterId}/contracts", wrapper.ListContractReviews)
+		r.Get(options.BaseURL+"/v1/matters/{matterId}/contract-reviews", wrapper.ListContractReviews)
 	})
 	r.Group(func(r chi.Router) {
-		r.Post(options.BaseURL+"/v1/matters/{matterId}/contracts", wrapper.ReviewContract)
+		r.Post(options.BaseURL+"/v1/matters/{matterId}/contract-reviews", wrapper.ReviewContract)
 	})
 	r.Group(func(r chi.Router) {
-		r.Get(options.BaseURL+"/v1/contracts/{reviewId}", wrapper.GetContractReview)
+		r.Get(options.BaseURL+"/v1/contract-reviews/{reviewId}", wrapper.GetContractReview)
 	})
 	r.Group(func(r chi.Router) {
-		r.Post(options.BaseURL+"/v1/contracts/{reviewId}/again", wrapper.ContinueContractReview)
+		r.Post(options.BaseURL+"/v1/contract-reviews/{reviewId}/again", wrapper.ContinueContractReview)
 	})
 	r.Group(func(r chi.Router) {
-		r.Post(options.BaseURL+"/v1/contracts/{reviewId}/stop", wrapper.StopContractReview)
+		r.Post(options.BaseURL+"/v1/contract-reviews/{reviewId}/stop", wrapper.StopContractReview)
 	})
 	r.Group(func(r chi.Router) {
-		r.Get(options.BaseURL+"/v1/contracts/{reviewId}/export", wrapper.ExportContractReview)
+		r.Get(options.BaseURL+"/v1/contract-reviews/{reviewId}/export", wrapper.ExportContractReview)
 	})
 	r.Group(func(r chi.Router) {
-		r.Post(options.BaseURL+"/v1/contracts/{reviewId}/copy", wrapper.CopyContract)
+		r.Post(options.BaseURL+"/v1/contract-reviews/{reviewId}/copy", wrapper.CopyContract)
 	})
 	r.Group(func(r chi.Router) {
-		r.Get(options.BaseURL+"/v1/contracts/{reviewId}/word", wrapper.GetContractForWord)
+		r.Get(options.BaseURL+"/v1/contract-reviews/{reviewId}/word", wrapper.GetContractForWord)
 	})
 	r.Group(func(r chi.Router) {
-		r.Post(options.BaseURL+"/v1/contracts/{reviewId}/word", wrapper.TakeEditsToWord)
+		r.Post(options.BaseURL+"/v1/contract-reviews/{reviewId}/word", wrapper.TakeEditsToWord)
 	})
 	r.Group(func(r chi.Router) {
 		r.Put(options.BaseURL+"/v1/contract-rules/{ruleId}", wrapper.SettleContractRule)
@@ -4811,16 +4811,16 @@ func HandlerWithOptions(si ServerInterface, options ChiServerOptions) http.Handl
 		r.Get(options.BaseURL+"/v1/matters/{matterId}/findings/export", wrapper.ExportFindings)
 	})
 	r.Group(func(r chi.Router) {
-		r.Get(options.BaseURL+"/v1/matters/{matterId}/issues", wrapper.ListIssues)
+		r.Get(options.BaseURL+"/v1/matters/{matterId}/problems", wrapper.ListProblems)
 	})
 	r.Group(func(r chi.Router) {
-		r.Post(options.BaseURL+"/v1/matters/{matterId}/issues", wrapper.FindIssues)
+		r.Post(options.BaseURL+"/v1/matters/{matterId}/problems", wrapper.FindProblems)
 	})
 	r.Group(func(r chi.Router) {
-		r.Post(options.BaseURL+"/v1/issue-runs/{runId}/stop", wrapper.StopIssues)
+		r.Post(options.BaseURL+"/v1/problem-runs/{runId}/stop", wrapper.StopProblems)
 	})
 	r.Group(func(r chi.Router) {
-		r.Put(options.BaseURL+"/v1/issues/{itemId}/review", wrapper.ReviewIssue)
+		r.Put(options.BaseURL+"/v1/problems/{itemId}/review", wrapper.ReviewProblem)
 	})
 	r.Group(func(r chi.Router) {
 		r.Get(options.BaseURL+"/v1/matters/{matterId}/notes", wrapper.ListNotes)
@@ -4877,37 +4877,57 @@ func (response ReviewCell204Response) VisitReviewCellResponse(w http.ResponseWri
 	return nil
 }
 
-type SettleContractRuleRequestObject struct {
-	RuleId RuleId `json:"ruleId"`
-	Body   *SettleContractRuleJSONRequestBody
+type GetChronologyRunRequestObject struct {
+	RunId RunId `json:"runId"`
 }
 
-type SettleContractRuleResponseObject interface {
-	VisitSettleContractRuleResponse(w http.ResponseWriter) error
+type GetChronologyRunResponseObject interface {
+	VisitGetChronologyRunResponse(w http.ResponseWriter) error
 }
 
-type SettleContractRule204Response struct {
+type GetChronologyRun200JSONResponse ChronologyRunDetail
+
+func (response GetChronologyRun200JSONResponse) VisitGetChronologyRunResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
 }
 
-func (response SettleContractRule204Response) VisitSettleContractRuleResponse(w http.ResponseWriter) error {
-	w.WriteHeader(204)
+type ApproveChronologyRunRequestObject struct {
+	RunId RunId `json:"runId"`
+}
+
+type ApproveChronologyRunResponseObject interface {
+	VisitApproveChronologyRunResponse(w http.ResponseWriter) error
+}
+
+type ApproveChronologyRun202Response struct {
+}
+
+func (response ApproveChronologyRun202Response) VisitApproveChronologyRunResponse(w http.ResponseWriter) error {
+	w.WriteHeader(202)
 	return nil
 }
 
-type DecideContractEditRequestObject struct {
-	RuleId RuleId `json:"ruleId"`
-	Body   *DecideContractEditJSONRequestBody
+type StopChronologyRunRequestObject struct {
+	RunId RunId `json:"runId"`
 }
 
-type DecideContractEditResponseObject interface {
-	VisitDecideContractEditResponse(w http.ResponseWriter) error
+type StopChronologyRunResponseObject interface {
+	VisitStopChronologyRunResponse(w http.ResponseWriter) error
 }
 
-type DecideContractEdit204Response struct {
+type StopChronologyRun202Response struct {
 }
 
-func (response DecideContractEdit204Response) VisitDecideContractEditResponse(w http.ResponseWriter) error {
-	w.WriteHeader(204)
+func (response StopChronologyRun202Response) VisitStopChronologyRunResponse(w http.ResponseWriter) error {
+	w.WriteHeader(202)
 	return nil
 }
 
@@ -5070,6 +5090,57 @@ func (response TakeEditsToWord204Response) VisitTakeEditsToWordResponse(w http.R
 	return nil
 }
 
+type SettleContractRuleRequestObject struct {
+	RuleId RuleId `json:"ruleId"`
+	Body   *SettleContractRuleJSONRequestBody
+}
+
+type SettleContractRuleResponseObject interface {
+	VisitSettleContractRuleResponse(w http.ResponseWriter) error
+}
+
+type SettleContractRule204Response struct {
+}
+
+func (response SettleContractRule204Response) VisitSettleContractRuleResponse(w http.ResponseWriter) error {
+	w.WriteHeader(204)
+	return nil
+}
+
+type DecideContractEditRequestObject struct {
+	RuleId RuleId `json:"ruleId"`
+	Body   *DecideContractEditJSONRequestBody
+}
+
+type DecideContractEditResponseObject interface {
+	VisitDecideContractEditResponse(w http.ResponseWriter) error
+}
+
+type DecideContractEdit204Response struct {
+}
+
+func (response DecideContractEdit204Response) VisitDecideContractEditResponse(w http.ResponseWriter) error {
+	w.WriteHeader(204)
+	return nil
+}
+
+type ReviewDateCheckRequestObject struct {
+	ItemId ItemId `json:"itemId"`
+	Body   *ReviewDateCheckJSONRequestBody
+}
+
+type ReviewDateCheckResponseObject interface {
+	VisitReviewDateCheckResponse(w http.ResponseWriter) error
+}
+
+type ReviewDateCheck204Response struct {
+}
+
+func (response ReviewDateCheck204Response) VisitReviewDateCheckResponse(w http.ResponseWriter) error {
+	w.WriteHeader(204)
+	return nil
+}
+
 type ReviewDateRequestObject struct {
 	ItemId ItemId `json:"itemId"`
 	Body   *ReviewDateJSONRequestBody
@@ -5087,17 +5158,17 @@ func (response ReviewDate204Response) VisitReviewDateResponse(w http.ResponseWri
 	return nil
 }
 
-type GetDraftBlockRequestObject struct {
-	BlockId BlockId `json:"blockId"`
+type GetDraftParagraphRequestObject struct {
+	ParagraphId ParagraphId `json:"paragraphId"`
 }
 
-type GetDraftBlockResponseObject interface {
-	VisitGetDraftBlockResponse(w http.ResponseWriter) error
+type GetDraftParagraphResponseObject interface {
+	VisitGetDraftParagraphResponse(w http.ResponseWriter) error
 }
 
-type GetDraftBlock200JSONResponse DraftBlockHistory
+type GetDraftParagraph200JSONResponse DraftParagraphHistory
 
-func (response GetDraftBlock200JSONResponse) VisitGetDraftBlockResponse(w http.ResponseWriter) error {
+func (response GetDraftParagraph200JSONResponse) VisitGetDraftParagraphResponse(w http.ResponseWriter) error {
 
 	var buf bytes.Buffer
 	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
@@ -5109,26 +5180,26 @@ func (response GetDraftBlock200JSONResponse) VisitGetDraftBlockResponse(w http.R
 	return err
 }
 
-type ChangeDraftBlockRequestObject struct {
-	BlockId BlockId `json:"blockId"`
-	Body    *ChangeDraftBlockJSONRequestBody
+type ChangeDraftParagraphRequestObject struct {
+	ParagraphId ParagraphId `json:"paragraphId"`
+	Body        *ChangeDraftParagraphJSONRequestBody
 }
 
-type ChangeDraftBlockResponseObject interface {
-	VisitChangeDraftBlockResponse(w http.ResponseWriter) error
+type ChangeDraftParagraphResponseObject interface {
+	VisitChangeDraftParagraphResponse(w http.ResponseWriter) error
 }
 
-type ChangeDraftBlock204Response struct {
+type ChangeDraftParagraph204Response struct {
 }
 
-func (response ChangeDraftBlock204Response) VisitChangeDraftBlockResponse(w http.ResponseWriter) error {
+func (response ChangeDraftParagraph204Response) VisitChangeDraftParagraphResponse(w http.ResponseWriter) error {
 	w.WriteHeader(204)
 	return nil
 }
 
 type FindDraftSourceRequestObject struct {
-	BlockId BlockId `json:"blockId"`
-	Body    *FindDraftSourceJSONRequestBody
+	ParagraphId ParagraphId `json:"paragraphId"`
+	Body        *FindDraftSourceJSONRequestBody
 }
 
 type FindDraftSourceResponseObject interface {
@@ -5143,19 +5214,19 @@ func (response FindDraftSource202Response) VisitFindDraftSourceResponse(w http.R
 	return nil
 }
 
-type AddDraftBlockRequestObject struct {
+type AddDraftParagraphRequestObject struct {
 	SectionId SectionId `json:"sectionId"`
-	Body      *AddDraftBlockJSONRequestBody
+	Body      *AddDraftParagraphJSONRequestBody
 }
 
-type AddDraftBlockResponseObject interface {
-	VisitAddDraftBlockResponse(w http.ResponseWriter) error
+type AddDraftParagraphResponseObject interface {
+	VisitAddDraftParagraphResponse(w http.ResponseWriter) error
 }
 
-type AddDraftBlock204Response struct {
+type AddDraftParagraph204Response struct {
 }
 
-func (response AddDraftBlock204Response) VisitAddDraftBlockResponse(w http.ResponseWriter) error {
+func (response AddDraftParagraph204Response) VisitAddDraftParagraphResponse(w http.ResponseWriter) error {
 	w.WriteHeader(204)
 	return nil
 }
@@ -5331,87 +5402,42 @@ func (response WriteDraft202Response) VisitWriteDraftResponse(w http.ResponseWri
 	return nil
 }
 
-type ReviewFindingRequestObject struct {
-	ItemId ItemId `json:"itemId"`
-	Body   *ReviewFindingJSONRequestBody
+type ListChronologyRunsRequestObject struct {
+	MatterId MatterId `json:"matterId"`
 }
 
-type ReviewFindingResponseObject interface {
-	VisitReviewFindingResponse(w http.ResponseWriter) error
+type ListChronologyRunsResponseObject interface {
+	VisitListChronologyRunsResponse(w http.ResponseWriter) error
 }
 
-type ReviewFinding204Response struct {
+type ListChronologyRuns200JSONResponse ChronologyRunList
+
+func (response ListChronologyRuns200JSONResponse) VisitListChronologyRunsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
 }
 
-func (response ReviewFinding204Response) VisitReviewFindingResponse(w http.ResponseWriter) error {
-	w.WriteHeader(204)
-	return nil
+type StartChronologyRunRequestObject struct {
+	MatterId MatterId `json:"matterId"`
+	Body     *StartChronologyRunJSONRequestBody
 }
 
-type StopIssuesRequestObject struct {
-	RunId RunId `json:"runId"`
+type StartChronologyRunResponseObject interface {
+	VisitStartChronologyRunResponse(w http.ResponseWriter) error
 }
 
-type StopIssuesResponseObject interface {
-	VisitStopIssuesResponse(w http.ResponseWriter) error
+type StartChronologyRun202Response struct {
 }
 
-type StopIssues202Response struct {
-}
-
-func (response StopIssues202Response) VisitStopIssuesResponse(w http.ResponseWriter) error {
+func (response StartChronologyRun202Response) VisitStartChronologyRunResponse(w http.ResponseWriter) error {
 	w.WriteHeader(202)
-	return nil
-}
-
-type ReviewIssueRequestObject struct {
-	ItemId ItemId `json:"itemId"`
-	Body   *ReviewIssueJSONRequestBody
-}
-
-type ReviewIssueResponseObject interface {
-	VisitReviewIssueResponse(w http.ResponseWriter) error
-}
-
-type ReviewIssue204Response struct {
-}
-
-func (response ReviewIssue204Response) VisitReviewIssueResponse(w http.ResponseWriter) error {
-	w.WriteHeader(204)
-	return nil
-}
-
-type ReviewLimitRequestObject struct {
-	ItemId ItemId `json:"itemId"`
-	Body   *ReviewLimitJSONRequestBody
-}
-
-type ReviewLimitResponseObject interface {
-	VisitReviewLimitResponse(w http.ResponseWriter) error
-}
-
-type ReviewLimit204Response struct {
-}
-
-func (response ReviewLimit204Response) VisitReviewLimitResponse(w http.ResponseWriter) error {
-	w.WriteHeader(204)
-	return nil
-}
-
-type SetLimitStartRequestObject struct {
-	ItemId ItemId `json:"itemId"`
-	Body   *SetLimitStartJSONRequestBody
-}
-
-type SetLimitStartResponseObject interface {
-	VisitSetLimitStartResponse(w http.ResponseWriter) error
-}
-
-type SetLimitStart204Response struct {
-}
-
-func (response SetLimitStart204Response) VisitSetLimitStartResponse(w http.ResponseWriter) error {
-	w.WriteHeader(204)
 	return nil
 }
 
@@ -5452,6 +5478,28 @@ type ReviewContract202Response struct {
 func (response ReviewContract202Response) VisitReviewContractResponse(w http.ResponseWriter) error {
 	w.WriteHeader(202)
 	return nil
+}
+
+type ListDateChecksRequestObject struct {
+	MatterId MatterId `json:"matterId"`
+}
+
+type ListDateChecksResponseObject interface {
+	VisitListDateChecksResponse(w http.ResponseWriter) error
+}
+
+type ListDateChecks200JSONResponse DateCheckList
+
+func (response ListDateChecks200JSONResponse) VisitListDateChecksResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
 }
 
 type ListDatesRequestObject struct {
@@ -5558,28 +5606,6 @@ func (response CreateDraft204Response) VisitCreateDraftResponse(w http.ResponseW
 	return nil
 }
 
-type ListFindingsRequestObject struct {
-	MatterId MatterId `json:"matterId"`
-}
-
-type ListFindingsResponseObject interface {
-	VisitListFindingsResponse(w http.ResponseWriter) error
-}
-
-type ListFindings200JSONResponse FindingList
-
-func (response ListFindings200JSONResponse) VisitListFindingsResponse(w http.ResponseWriter) error {
-
-	var buf bytes.Buffer
-	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
-		return err
-	}
-	w.Header().Set("Content-Type", "application/json")
-	w.WriteHeader(200)
-	_, err := buf.WriteTo(w)
-	return err
-}
-
 type ExportFindingsRequestObject struct {
 	MatterId MatterId `json:"matterId"`
 	Params   ExportFindingsParams
@@ -5623,45 +5649,6 @@ func (response ExportFindings200ApplicationoctetStreamResponse) VisitExportFindi
 	return err
 }
 
-type ListIssuesRequestObject struct {
-	MatterId MatterId `json:"matterId"`
-}
-
-type ListIssuesResponseObject interface {
-	VisitListIssuesResponse(w http.ResponseWriter) error
-}
-
-type ListIssues200JSONResponse IssueList
-
-func (response ListIssues200JSONResponse) VisitListIssuesResponse(w http.ResponseWriter) error {
-
-	var buf bytes.Buffer
-	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
-		return err
-	}
-	w.Header().Set("Content-Type", "application/json")
-	w.WriteHeader(200)
-	_, err := buf.WriteTo(w)
-	return err
-}
-
-type FindIssuesRequestObject struct {
-	MatterId MatterId `json:"matterId"`
-	Body     *FindIssuesJSONRequestBody
-}
-
-type FindIssuesResponseObject interface {
-	VisitFindIssuesResponse(w http.ResponseWriter) error
-}
-
-type FindIssues202Response struct {
-}
-
-func (response FindIssues202Response) VisitFindIssuesResponse(w http.ResponseWriter) error {
-	w.WriteHeader(202)
-	return nil
-}
-
 type ListNotesRequestObject struct {
 	MatterId MatterId `json:"matterId"`
 }
@@ -5701,17 +5688,17 @@ func (response AddNote204Response) VisitAddNoteResponse(w http.ResponseWriter) e
 	return nil
 }
 
-type ListRunsRequestObject struct {
+type ListProblemsRequestObject struct {
 	MatterId MatterId `json:"matterId"`
 }
 
-type ListRunsResponseObject interface {
-	VisitListRunsResponse(w http.ResponseWriter) error
+type ListProblemsResponseObject interface {
+	VisitListProblemsResponse(w http.ResponseWriter) error
 }
 
-type ListRuns200JSONResponse RunList
+type ListProblems200JSONResponse ProblemList
 
-func (response ListRuns200JSONResponse) VisitListRunsResponse(w http.ResponseWriter) error {
+func (response ListProblems200JSONResponse) VisitListProblemsResponse(w http.ResponseWriter) error {
 
 	var buf bytes.Buffer
 	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
@@ -5723,19 +5710,19 @@ func (response ListRuns200JSONResponse) VisitListRunsResponse(w http.ResponseWri
 	return err
 }
 
-type StartRunRequestObject struct {
+type FindProblemsRequestObject struct {
 	MatterId MatterId `json:"matterId"`
-	Body     *StartRunJSONRequestBody
+	Body     *FindProblemsJSONRequestBody
 }
 
-type StartRunResponseObject interface {
-	VisitStartRunResponse(w http.ResponseWriter) error
+type FindProblemsResponseObject interface {
+	VisitFindProblemsResponse(w http.ResponseWriter) error
 }
 
-type StartRun202Response struct {
+type FindProblems202Response struct {
 }
 
-func (response StartRun202Response) VisitStartRunResponse(w http.ResponseWriter) error {
+func (response FindProblems202Response) VisitFindProblemsResponse(w http.ResponseWriter) error {
 	w.WriteHeader(202)
 	return nil
 }
@@ -5919,57 +5906,36 @@ func (response AskPart202Response) VisitAskPartResponse(w http.ResponseWriter) e
 	return nil
 }
 
-type GetRunRequestObject struct {
+type StopProblemsRequestObject struct {
 	RunId RunId `json:"runId"`
 }
 
-type GetRunResponseObject interface {
-	VisitGetRunResponse(w http.ResponseWriter) error
+type StopProblemsResponseObject interface {
+	VisitStopProblemsResponse(w http.ResponseWriter) error
 }
 
-type GetRun200JSONResponse RunDetail
-
-func (response GetRun200JSONResponse) VisitGetRunResponse(w http.ResponseWriter) error {
-
-	var buf bytes.Buffer
-	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
-		return err
-	}
-	w.Header().Set("Content-Type", "application/json")
-	w.WriteHeader(200)
-	_, err := buf.WriteTo(w)
-	return err
+type StopProblems202Response struct {
 }
 
-type ApproveRunRequestObject struct {
-	RunId RunId `json:"runId"`
-}
-
-type ApproveRunResponseObject interface {
-	VisitApproveRunResponse(w http.ResponseWriter) error
-}
-
-type ApproveRun202Response struct {
-}
-
-func (response ApproveRun202Response) VisitApproveRunResponse(w http.ResponseWriter) error {
+func (response StopProblems202Response) VisitStopProblemsResponse(w http.ResponseWriter) error {
 	w.WriteHeader(202)
 	return nil
 }
 
-type StopRunRequestObject struct {
-	RunId RunId `json:"runId"`
+type ReviewProblemRequestObject struct {
+	ItemId ItemId `json:"itemId"`
+	Body   *ReviewProblemJSONRequestBody
 }
 
-type StopRunResponseObject interface {
-	VisitStopRunResponse(w http.ResponseWriter) error
+type ReviewProblemResponseObject interface {
+	VisitReviewProblemResponse(w http.ResponseWriter) error
 }
 
-type StopRun202Response struct {
+type ReviewProblem204Response struct {
 }
 
-func (response StopRun202Response) VisitStopRunResponse(w http.ResponseWriter) error {
-	w.WriteHeader(202)
+func (response ReviewProblem204Response) VisitReviewProblemResponse(w http.ResponseWriter) error {
+	w.WriteHeader(204)
 	return nil
 }
 
@@ -6164,6 +6130,40 @@ func (response StopTask202Response) VisitStopTaskResponse(w http.ResponseWriter)
 	return nil
 }
 
+type ReviewTimeLimitRequestObject struct {
+	ItemId ItemId `json:"itemId"`
+	Body   *ReviewTimeLimitJSONRequestBody
+}
+
+type ReviewTimeLimitResponseObject interface {
+	VisitReviewTimeLimitResponse(w http.ResponseWriter) error
+}
+
+type ReviewTimeLimit204Response struct {
+}
+
+func (response ReviewTimeLimit204Response) VisitReviewTimeLimitResponse(w http.ResponseWriter) error {
+	w.WriteHeader(204)
+	return nil
+}
+
+type SetTimeLimitStartRequestObject struct {
+	ItemId ItemId `json:"itemId"`
+	Body   *SetTimeLimitStartJSONRequestBody
+}
+
+type SetTimeLimitStartResponseObject interface {
+	VisitSetTimeLimitStartResponse(w http.ResponseWriter) error
+}
+
+type SetTimeLimitStart204Response struct {
+}
+
+func (response SetTimeLimitStart204Response) VisitSetTimeLimitStartResponse(w http.ResponseWriter) error {
+	w.WriteHeader(204)
+	return nil
+}
+
 type ListWaitingRequestObject struct {
 }
 
@@ -6194,47 +6194,59 @@ type StrictServerInterface interface {
 	// (PUT /v1/cells/{cellId})
 	ReviewCell(ctx context.Context, request ReviewCellRequestObject) (ReviewCellResponseObject, error)
 
+	// (GET /v1/chronology-runs/{runId})
+	GetChronologyRun(ctx context.Context, request GetChronologyRunRequestObject) (GetChronologyRunResponseObject, error)
+
+	// (POST /v1/chronology-runs/{runId}/approve)
+	ApproveChronologyRun(ctx context.Context, request ApproveChronologyRunRequestObject) (ApproveChronologyRunResponseObject, error)
+
+	// (POST /v1/chronology-runs/{runId}/stop)
+	StopChronologyRun(ctx context.Context, request StopChronologyRunRequestObject) (StopChronologyRunResponseObject, error)
+
+	// (GET /v1/contract-reviews/{reviewId})
+	GetContractReview(ctx context.Context, request GetContractReviewRequestObject) (GetContractReviewResponseObject, error)
+
+	// (POST /v1/contract-reviews/{reviewId}/again)
+	ContinueContractReview(ctx context.Context, request ContinueContractReviewRequestObject) (ContinueContractReviewResponseObject, error)
+
+	// (POST /v1/contract-reviews/{reviewId}/copy)
+	CopyContract(ctx context.Context, request CopyContractRequestObject) (CopyContractResponseObject, error)
+
+	// (GET /v1/contract-reviews/{reviewId}/export)
+	ExportContractReview(ctx context.Context, request ExportContractReviewRequestObject) (ExportContractReviewResponseObject, error)
+
+	// (POST /v1/contract-reviews/{reviewId}/stop)
+	StopContractReview(ctx context.Context, request StopContractReviewRequestObject) (StopContractReviewResponseObject, error)
+
+	// (GET /v1/contract-reviews/{reviewId}/word)
+	GetContractForWord(ctx context.Context, request GetContractForWordRequestObject) (GetContractForWordResponseObject, error)
+
+	// (POST /v1/contract-reviews/{reviewId}/word)
+	TakeEditsToWord(ctx context.Context, request TakeEditsToWordRequestObject) (TakeEditsToWordResponseObject, error)
+
 	// (PUT /v1/contract-rules/{ruleId})
 	SettleContractRule(ctx context.Context, request SettleContractRuleRequestObject) (SettleContractRuleResponseObject, error)
 
 	// (PUT /v1/contract-rules/{ruleId}/edit)
 	DecideContractEdit(ctx context.Context, request DecideContractEditRequestObject) (DecideContractEditResponseObject, error)
 
-	// (GET /v1/contracts/{reviewId})
-	GetContractReview(ctx context.Context, request GetContractReviewRequestObject) (GetContractReviewResponseObject, error)
-
-	// (POST /v1/contracts/{reviewId}/again)
-	ContinueContractReview(ctx context.Context, request ContinueContractReviewRequestObject) (ContinueContractReviewResponseObject, error)
-
-	// (POST /v1/contracts/{reviewId}/copy)
-	CopyContract(ctx context.Context, request CopyContractRequestObject) (CopyContractResponseObject, error)
-
-	// (GET /v1/contracts/{reviewId}/export)
-	ExportContractReview(ctx context.Context, request ExportContractReviewRequestObject) (ExportContractReviewResponseObject, error)
-
-	// (POST /v1/contracts/{reviewId}/stop)
-	StopContractReview(ctx context.Context, request StopContractReviewRequestObject) (StopContractReviewResponseObject, error)
-
-	// (GET /v1/contracts/{reviewId}/word)
-	GetContractForWord(ctx context.Context, request GetContractForWordRequestObject) (GetContractForWordResponseObject, error)
-
-	// (POST /v1/contracts/{reviewId}/word)
-	TakeEditsToWord(ctx context.Context, request TakeEditsToWordRequestObject) (TakeEditsToWordResponseObject, error)
+	// (PUT /v1/date-checks/{itemId}/review)
+	ReviewDateCheck(ctx context.Context, request ReviewDateCheckRequestObject) (ReviewDateCheckResponseObject, error)
 
 	// (PUT /v1/dates/{itemId}/review)
 	ReviewDate(ctx context.Context, request ReviewDateRequestObject) (ReviewDateResponseObject, error)
 
-	// (GET /v1/draft-blocks/{blockId})
-	GetDraftBlock(ctx context.Context, request GetDraftBlockRequestObject) (GetDraftBlockResponseObject, error)
+	// (GET /v1/draft-paragraphs/{paragraphId})
+	GetDraftParagraph(ctx context.Context, request GetDraftParagraphRequestObject) (GetDraftParagraphResponseObject, error)
 
-	// (PUT /v1/draft-blocks/{blockId})
-	ChangeDraftBlock(ctx context.Context, request ChangeDraftBlockRequestObject) (ChangeDraftBlockResponseObject, error)
+	// (PUT /v1/draft-paragraphs/{paragraphId})
+	ChangeDraftParagraph(ctx context.Context, request ChangeDraftParagraphRequestObject) (ChangeDraftParagraphResponseObject, error)
 
-	// (POST /v1/draft-blocks/{blockId}/source)
+	// (POST /v1/draft-paragraphs/{paragraphId}/source)
 	FindDraftSource(ctx context.Context, request FindDraftSourceRequestObject) (FindDraftSourceResponseObject, error)
 
-	// (POST /v1/draft-sections/{sectionId}/blocks)
-	AddDraftBlock(ctx context.Context, request AddDraftBlockRequestObject) (AddDraftBlockResponseObject, error)
+	// (POST /v1/draft-sections/{sectionId}/paragraphs)
+	AddDraftParagraph(ctx context.Context, request AddDraftParagraphRequestObject) (AddDraftParagraphResponseObject, error)
 
 	// (GET /v1/draft-sections/{sectionId}/versions)
 	ListSectionVersions(ctx context.Context, request ListSectionVersionsRequestObject) (ListSectionVersionsResponseObject, error)
@@ -6260,26 +6272,20 @@ type StrictServerInterface interface {
 	// (POST /v1/drafts/{draftId}/write)
 	WriteDraft(ctx context.Context, request WriteDraftRequestObject) (WriteDraftResponseObject, error)
 
-	// (PUT /v1/findings/{itemId}/review)
-	ReviewFinding(ctx context.Context, request ReviewFindingRequestObject) (ReviewFindingResponseObject, error)
+	// (GET /v1/matters/{matterId}/chronology-runs)
+	ListChronologyRuns(ctx context.Context, request ListChronologyRunsRequestObject) (ListChronologyRunsResponseObject, error)
 
-	// (POST /v1/issue-runs/{runId}/stop)
-	StopIssues(ctx context.Context, request StopIssuesRequestObject) (StopIssuesResponseObject, error)
+	// (POST /v1/matters/{matterId}/chronology-runs)
+	StartChronologyRun(ctx context.Context, request StartChronologyRunRequestObject) (StartChronologyRunResponseObject, error)
 
-	// (PUT /v1/issues/{itemId}/review)
-	ReviewIssue(ctx context.Context, request ReviewIssueRequestObject) (ReviewIssueResponseObject, error)
-
-	// (PUT /v1/limits/{itemId}/review)
-	ReviewLimit(ctx context.Context, request ReviewLimitRequestObject) (ReviewLimitResponseObject, error)
-
-	// (PUT /v1/limits/{itemId}/start)
-	SetLimitStart(ctx context.Context, request SetLimitStartRequestObject) (SetLimitStartResponseObject, error)
-
-	// (GET /v1/matters/{matterId}/contracts)
+	// (GET /v1/matters/{matterId}/contract-reviews)
 	ListContractReviews(ctx context.Context, request ListContractReviewsRequestObject) (ListContractReviewsResponseObject, error)
 
-	// (POST /v1/matters/{matterId}/contracts)
+	// (POST /v1/matters/{matterId}/contract-reviews)
 	ReviewContract(ctx context.Context, request ReviewContractRequestObject) (ReviewContractResponseObject, error)
+
+	// (GET /v1/matters/{matterId}/date-checks)
+	ListDateChecks(ctx context.Context, request ListDateChecksRequestObject) (ListDateChecksResponseObject, error)
 
 	// (GET /v1/matters/{matterId}/dates)
 	ListDates(ctx context.Context, request ListDatesRequestObject) (ListDatesResponseObject, error)
@@ -6293,17 +6299,8 @@ type StrictServerInterface interface {
 	// (POST /v1/matters/{matterId}/drafts)
 	CreateDraft(ctx context.Context, request CreateDraftRequestObject) (CreateDraftResponseObject, error)
 
-	// (GET /v1/matters/{matterId}/findings)
-	ListFindings(ctx context.Context, request ListFindingsRequestObject) (ListFindingsResponseObject, error)
-
 	// (GET /v1/matters/{matterId}/findings/export)
 	ExportFindings(ctx context.Context, request ExportFindingsRequestObject) (ExportFindingsResponseObject, error)
-
-	// (GET /v1/matters/{matterId}/issues)
-	ListIssues(ctx context.Context, request ListIssuesRequestObject) (ListIssuesResponseObject, error)
-
-	// (POST /v1/matters/{matterId}/issues)
-	FindIssues(ctx context.Context, request FindIssuesRequestObject) (FindIssuesResponseObject, error)
 
 	// (GET /v1/matters/{matterId}/notes)
 	ListNotes(ctx context.Context, request ListNotesRequestObject) (ListNotesResponseObject, error)
@@ -6311,11 +6308,11 @@ type StrictServerInterface interface {
 	// (POST /v1/matters/{matterId}/notes)
 	AddNote(ctx context.Context, request AddNoteRequestObject) (AddNoteResponseObject, error)
 
-	// (GET /v1/matters/{matterId}/runs)
-	ListRuns(ctx context.Context, request ListRunsRequestObject) (ListRunsResponseObject, error)
+	// (GET /v1/matters/{matterId}/problems)
+	ListProblems(ctx context.Context, request ListProblemsRequestObject) (ListProblemsResponseObject, error)
 
-	// (POST /v1/matters/{matterId}/runs)
-	StartRun(ctx context.Context, request StartRunRequestObject) (StartRunResponseObject, error)
+	// (POST /v1/matters/{matterId}/problems)
+	FindProblems(ctx context.Context, request FindProblemsRequestObject) (FindProblemsResponseObject, error)
 
 	// (GET /v1/matters/{matterId}/tables)
 	ListTables(ctx context.Context, request ListTablesRequestObject) (ListTablesResponseObject, error)
@@ -6344,14 +6341,11 @@ type StrictServerInterface interface {
 	// (POST /v1/parts/{partId}/versions)
 	AskPart(ctx context.Context, request AskPartRequestObject) (AskPartResponseObject, error)
 
-	// (GET /v1/runs/{runId})
-	GetRun(ctx context.Context, request GetRunRequestObject) (GetRunResponseObject, error)
+	// (POST /v1/problem-runs/{runId}/stop)
+	StopProblems(ctx context.Context, request StopProblemsRequestObject) (StopProblemsResponseObject, error)
 
-	// (POST /v1/runs/{runId}/approve)
-	ApproveRun(ctx context.Context, request ApproveRunRequestObject) (ApproveRunResponseObject, error)
-
-	// (POST /v1/runs/{runId}/stop)
-	StopRun(ctx context.Context, request StopRunRequestObject) (StopRunResponseObject, error)
+	// (PUT /v1/problems/{itemId}/review)
+	ReviewProblem(ctx context.Context, request ReviewProblemRequestObject) (ReviewProblemResponseObject, error)
 
 	// (GET /v1/steps/{stepId})
 	GetStep(ctx context.Context, request GetStepRequestObject) (GetStepResponseObject, error)
@@ -6379,6 +6373,12 @@ type StrictServerInterface interface {
 
 	// (POST /v1/tasks/{taskId}/stop)
 	StopTask(ctx context.Context, request StopTaskRequestObject) (StopTaskResponseObject, error)
+
+	// (PUT /v1/time-limits/{itemId}/review)
+	ReviewTimeLimit(ctx context.Context, request ReviewTimeLimitRequestObject) (ReviewTimeLimitResponseObject, error)
+
+	// (PUT /v1/time-limits/{itemId}/start)
+	SetTimeLimitStart(ctx context.Context, request SetTimeLimitStartRequestObject) (SetTimeLimitStartResponseObject, error)
 
 	// (GET /v1/waiting)
 	ListWaiting(ctx context.Context, request ListWaitingRequestObject) (ListWaitingResponseObject, error)
@@ -6485,32 +6485,25 @@ func (sh *strictHandler) ReviewCell(w http.ResponseWriter, r *http.Request, cell
 	}
 }
 
-// SettleContractRule operation middleware
-func (sh *strictHandler) SettleContractRule(w http.ResponseWriter, r *http.Request, ruleId RuleId) {
-	var request SettleContractRuleRequestObject
+// GetChronologyRun operation middleware
+func (sh *strictHandler) GetChronologyRun(w http.ResponseWriter, r *http.Request, runId RunId) {
+	var request GetChronologyRunRequestObject
 
-	request.RuleId = ruleId
-
-	var body SettleContractRuleJSONRequestBody
-	if err := runtime.BindJSONBody(r, &body); err != nil {
-		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
-		return
-	}
-	request.Body = &body
+	request.RunId = runId
 
 	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
-		return sh.ssi.SettleContractRule(ctx, request.(SettleContractRuleRequestObject))
+		return sh.ssi.GetChronologyRun(ctx, request.(GetChronologyRunRequestObject))
 	}
 	for _, middleware := range sh.middlewares {
-		handler = middleware(handler, "SettleContractRule")
+		handler = middleware(handler, "GetChronologyRun")
 	}
 
 	response, err := handler(r.Context(), w, r, request)
 
 	if err != nil {
 		sh.options.ResponseErrorHandlerFunc(w, r, err)
-	} else if validResponse, ok := response.(SettleContractRuleResponseObject); ok {
-		if err := validResponse.VisitSettleContractRuleResponse(w); err != nil {
+	} else if validResponse, ok := response.(GetChronologyRunResponseObject); ok {
+		if err := validResponse.VisitGetChronologyRunResponse(w); err != nil {
 			sh.options.ResponseErrorHandlerFunc(w, r, err)
 		}
 	} else if response != nil {
@@ -6518,32 +6511,51 @@ func (sh *strictHandler) SettleContractRule(w http.ResponseWriter, r *http.Reque
 	}
 }
 
-// DecideContractEdit operation middleware
-func (sh *strictHandler) DecideContractEdit(w http.ResponseWriter, r *http.Request, ruleId RuleId) {
-	var request DecideContractEditRequestObject
+// ApproveChronologyRun operation middleware
+func (sh *strictHandler) ApproveChronologyRun(w http.ResponseWriter, r *http.Request, runId RunId) {
+	var request ApproveChronologyRunRequestObject
 
-	request.RuleId = ruleId
-
-	var body DecideContractEditJSONRequestBody
-	if err := runtime.BindJSONBody(r, &body); err != nil {
-		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
-		return
-	}
-	request.Body = &body
+	request.RunId = runId
 
 	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
-		return sh.ssi.DecideContractEdit(ctx, request.(DecideContractEditRequestObject))
+		return sh.ssi.ApproveChronologyRun(ctx, request.(ApproveChronologyRunRequestObject))
 	}
 	for _, middleware := range sh.middlewares {
-		handler = middleware(handler, "DecideContractEdit")
+		handler = middleware(handler, "ApproveChronologyRun")
 	}
 
 	response, err := handler(r.Context(), w, r, request)
 
 	if err != nil {
 		sh.options.ResponseErrorHandlerFunc(w, r, err)
-	} else if validResponse, ok := response.(DecideContractEditResponseObject); ok {
-		if err := validResponse.VisitDecideContractEditResponse(w); err != nil {
+	} else if validResponse, ok := response.(ApproveChronologyRunResponseObject); ok {
+		if err := validResponse.VisitApproveChronologyRunResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// StopChronologyRun operation middleware
+func (sh *strictHandler) StopChronologyRun(w http.ResponseWriter, r *http.Request, runId RunId) {
+	var request StopChronologyRunRequestObject
+
+	request.RunId = runId
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.StopChronologyRun(ctx, request.(StopChronologyRunRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "StopChronologyRun")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(StopChronologyRunResponseObject); ok {
+		if err := validResponse.VisitStopChronologyRunResponse(w); err != nil {
 			sh.options.ResponseErrorHandlerFunc(w, r, err)
 		}
 	} else if response != nil {
@@ -6748,6 +6760,105 @@ func (sh *strictHandler) TakeEditsToWord(w http.ResponseWriter, r *http.Request,
 	}
 }
 
+// SettleContractRule operation middleware
+func (sh *strictHandler) SettleContractRule(w http.ResponseWriter, r *http.Request, ruleId RuleId) {
+	var request SettleContractRuleRequestObject
+
+	request.RuleId = ruleId
+
+	var body SettleContractRuleJSONRequestBody
+	if err := runtime.BindJSONBody(r, &body); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.SettleContractRule(ctx, request.(SettleContractRuleRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "SettleContractRule")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(SettleContractRuleResponseObject); ok {
+		if err := validResponse.VisitSettleContractRuleResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// DecideContractEdit operation middleware
+func (sh *strictHandler) DecideContractEdit(w http.ResponseWriter, r *http.Request, ruleId RuleId) {
+	var request DecideContractEditRequestObject
+
+	request.RuleId = ruleId
+
+	var body DecideContractEditJSONRequestBody
+	if err := runtime.BindJSONBody(r, &body); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.DecideContractEdit(ctx, request.(DecideContractEditRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "DecideContractEdit")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(DecideContractEditResponseObject); ok {
+		if err := validResponse.VisitDecideContractEditResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// ReviewDateCheck operation middleware
+func (sh *strictHandler) ReviewDateCheck(w http.ResponseWriter, r *http.Request, itemId ItemId) {
+	var request ReviewDateCheckRequestObject
+
+	request.ItemId = itemId
+
+	var body ReviewDateCheckJSONRequestBody
+	if err := runtime.BindJSONBody(r, &body); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.ReviewDateCheck(ctx, request.(ReviewDateCheckRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "ReviewDateCheck")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(ReviewDateCheckResponseObject); ok {
+		if err := validResponse.VisitReviewDateCheckResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
 // ReviewDate operation middleware
 func (sh *strictHandler) ReviewDate(w http.ResponseWriter, r *http.Request, itemId ItemId) {
 	var request ReviewDateRequestObject
@@ -6781,25 +6892,25 @@ func (sh *strictHandler) ReviewDate(w http.ResponseWriter, r *http.Request, item
 	}
 }
 
-// GetDraftBlock operation middleware
-func (sh *strictHandler) GetDraftBlock(w http.ResponseWriter, r *http.Request, blockId BlockId) {
-	var request GetDraftBlockRequestObject
+// GetDraftParagraph operation middleware
+func (sh *strictHandler) GetDraftParagraph(w http.ResponseWriter, r *http.Request, paragraphId ParagraphId) {
+	var request GetDraftParagraphRequestObject
 
-	request.BlockId = blockId
+	request.ParagraphId = paragraphId
 
 	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
-		return sh.ssi.GetDraftBlock(ctx, request.(GetDraftBlockRequestObject))
+		return sh.ssi.GetDraftParagraph(ctx, request.(GetDraftParagraphRequestObject))
 	}
 	for _, middleware := range sh.middlewares {
-		handler = middleware(handler, "GetDraftBlock")
+		handler = middleware(handler, "GetDraftParagraph")
 	}
 
 	response, err := handler(r.Context(), w, r, request)
 
 	if err != nil {
 		sh.options.ResponseErrorHandlerFunc(w, r, err)
-	} else if validResponse, ok := response.(GetDraftBlockResponseObject); ok {
-		if err := validResponse.VisitGetDraftBlockResponse(w); err != nil {
+	} else if validResponse, ok := response.(GetDraftParagraphResponseObject); ok {
+		if err := validResponse.VisitGetDraftParagraphResponse(w); err != nil {
 			sh.options.ResponseErrorHandlerFunc(w, r, err)
 		}
 	} else if response != nil {
@@ -6807,13 +6918,13 @@ func (sh *strictHandler) GetDraftBlock(w http.ResponseWriter, r *http.Request, b
 	}
 }
 
-// ChangeDraftBlock operation middleware
-func (sh *strictHandler) ChangeDraftBlock(w http.ResponseWriter, r *http.Request, blockId BlockId) {
-	var request ChangeDraftBlockRequestObject
+// ChangeDraftParagraph operation middleware
+func (sh *strictHandler) ChangeDraftParagraph(w http.ResponseWriter, r *http.Request, paragraphId ParagraphId) {
+	var request ChangeDraftParagraphRequestObject
 
-	request.BlockId = blockId
+	request.ParagraphId = paragraphId
 
-	var body ChangeDraftBlockJSONRequestBody
+	var body ChangeDraftParagraphJSONRequestBody
 	if err := runtime.BindJSONBody(r, &body); err != nil {
 		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
 		return
@@ -6821,18 +6932,18 @@ func (sh *strictHandler) ChangeDraftBlock(w http.ResponseWriter, r *http.Request
 	request.Body = &body
 
 	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
-		return sh.ssi.ChangeDraftBlock(ctx, request.(ChangeDraftBlockRequestObject))
+		return sh.ssi.ChangeDraftParagraph(ctx, request.(ChangeDraftParagraphRequestObject))
 	}
 	for _, middleware := range sh.middlewares {
-		handler = middleware(handler, "ChangeDraftBlock")
+		handler = middleware(handler, "ChangeDraftParagraph")
 	}
 
 	response, err := handler(r.Context(), w, r, request)
 
 	if err != nil {
 		sh.options.ResponseErrorHandlerFunc(w, r, err)
-	} else if validResponse, ok := response.(ChangeDraftBlockResponseObject); ok {
-		if err := validResponse.VisitChangeDraftBlockResponse(w); err != nil {
+	} else if validResponse, ok := response.(ChangeDraftParagraphResponseObject); ok {
+		if err := validResponse.VisitChangeDraftParagraphResponse(w); err != nil {
 			sh.options.ResponseErrorHandlerFunc(w, r, err)
 		}
 	} else if response != nil {
@@ -6841,10 +6952,10 @@ func (sh *strictHandler) ChangeDraftBlock(w http.ResponseWriter, r *http.Request
 }
 
 // FindDraftSource operation middleware
-func (sh *strictHandler) FindDraftSource(w http.ResponseWriter, r *http.Request, blockId BlockId) {
+func (sh *strictHandler) FindDraftSource(w http.ResponseWriter, r *http.Request, paragraphId ParagraphId) {
 	var request FindDraftSourceRequestObject
 
-	request.BlockId = blockId
+	request.ParagraphId = paragraphId
 
 	var body FindDraftSourceJSONRequestBody
 	if err := runtime.BindJSONBody(r, &body); err != nil {
@@ -6873,13 +6984,13 @@ func (sh *strictHandler) FindDraftSource(w http.ResponseWriter, r *http.Request,
 	}
 }
 
-// AddDraftBlock operation middleware
-func (sh *strictHandler) AddDraftBlock(w http.ResponseWriter, r *http.Request, sectionId SectionId) {
-	var request AddDraftBlockRequestObject
+// AddDraftParagraph operation middleware
+func (sh *strictHandler) AddDraftParagraph(w http.ResponseWriter, r *http.Request, sectionId SectionId) {
+	var request AddDraftParagraphRequestObject
 
 	request.SectionId = sectionId
 
-	var body AddDraftBlockJSONRequestBody
+	var body AddDraftParagraphJSONRequestBody
 	if err := runtime.BindJSONBody(r, &body); err != nil {
 		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
 		return
@@ -6887,18 +6998,18 @@ func (sh *strictHandler) AddDraftBlock(w http.ResponseWriter, r *http.Request, s
 	request.Body = &body
 
 	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
-		return sh.ssi.AddDraftBlock(ctx, request.(AddDraftBlockRequestObject))
+		return sh.ssi.AddDraftParagraph(ctx, request.(AddDraftParagraphRequestObject))
 	}
 	for _, middleware := range sh.middlewares {
-		handler = middleware(handler, "AddDraftBlock")
+		handler = middleware(handler, "AddDraftParagraph")
 	}
 
 	response, err := handler(r.Context(), w, r, request)
 
 	if err != nil {
 		sh.options.ResponseErrorHandlerFunc(w, r, err)
-	} else if validResponse, ok := response.(AddDraftBlockResponseObject); ok {
-		if err := validResponse.VisitAddDraftBlockResponse(w); err != nil {
+	} else if validResponse, ok := response.(AddDraftParagraphResponseObject); ok {
+		if err := validResponse.VisitAddDraftParagraphResponse(w); err != nil {
 			sh.options.ResponseErrorHandlerFunc(w, r, err)
 		}
 	} else if response != nil {
@@ -7143,32 +7254,25 @@ func (sh *strictHandler) WriteDraft(w http.ResponseWriter, r *http.Request, draf
 	}
 }
 
-// ReviewFinding operation middleware
-func (sh *strictHandler) ReviewFinding(w http.ResponseWriter, r *http.Request, itemId ItemId) {
-	var request ReviewFindingRequestObject
+// ListChronologyRuns operation middleware
+func (sh *strictHandler) ListChronologyRuns(w http.ResponseWriter, r *http.Request, matterId MatterId) {
+	var request ListChronologyRunsRequestObject
 
-	request.ItemId = itemId
-
-	var body ReviewFindingJSONRequestBody
-	if err := runtime.BindJSONBody(r, &body); err != nil {
-		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
-		return
-	}
-	request.Body = &body
+	request.MatterId = matterId
 
 	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
-		return sh.ssi.ReviewFinding(ctx, request.(ReviewFindingRequestObject))
+		return sh.ssi.ListChronologyRuns(ctx, request.(ListChronologyRunsRequestObject))
 	}
 	for _, middleware := range sh.middlewares {
-		handler = middleware(handler, "ReviewFinding")
+		handler = middleware(handler, "ListChronologyRuns")
 	}
 
 	response, err := handler(r.Context(), w, r, request)
 
 	if err != nil {
 		sh.options.ResponseErrorHandlerFunc(w, r, err)
-	} else if validResponse, ok := response.(ReviewFindingResponseObject); ok {
-		if err := validResponse.VisitReviewFindingResponse(w); err != nil {
+	} else if validResponse, ok := response.(ListChronologyRunsResponseObject); ok {
+		if err := validResponse.VisitListChronologyRunsResponse(w); err != nil {
 			sh.options.ResponseErrorHandlerFunc(w, r, err)
 		}
 	} else if response != nil {
@@ -7176,39 +7280,13 @@ func (sh *strictHandler) ReviewFinding(w http.ResponseWriter, r *http.Request, i
 	}
 }
 
-// StopIssues operation middleware
-func (sh *strictHandler) StopIssues(w http.ResponseWriter, r *http.Request, runId RunId) {
-	var request StopIssuesRequestObject
+// StartChronologyRun operation middleware
+func (sh *strictHandler) StartChronologyRun(w http.ResponseWriter, r *http.Request, matterId MatterId) {
+	var request StartChronologyRunRequestObject
 
-	request.RunId = runId
+	request.MatterId = matterId
 
-	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
-		return sh.ssi.StopIssues(ctx, request.(StopIssuesRequestObject))
-	}
-	for _, middleware := range sh.middlewares {
-		handler = middleware(handler, "StopIssues")
-	}
-
-	response, err := handler(r.Context(), w, r, request)
-
-	if err != nil {
-		sh.options.ResponseErrorHandlerFunc(w, r, err)
-	} else if validResponse, ok := response.(StopIssuesResponseObject); ok {
-		if err := validResponse.VisitStopIssuesResponse(w); err != nil {
-			sh.options.ResponseErrorHandlerFunc(w, r, err)
-		}
-	} else if response != nil {
-		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
-	}
-}
-
-// ReviewIssue operation middleware
-func (sh *strictHandler) ReviewIssue(w http.ResponseWriter, r *http.Request, itemId ItemId) {
-	var request ReviewIssueRequestObject
-
-	request.ItemId = itemId
-
-	var body ReviewIssueJSONRequestBody
+	var body StartChronologyRunJSONRequestBody
 	if err := runtime.BindJSONBody(r, &body); err != nil {
 		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
 		return
@@ -7216,84 +7294,18 @@ func (sh *strictHandler) ReviewIssue(w http.ResponseWriter, r *http.Request, ite
 	request.Body = &body
 
 	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
-		return sh.ssi.ReviewIssue(ctx, request.(ReviewIssueRequestObject))
+		return sh.ssi.StartChronologyRun(ctx, request.(StartChronologyRunRequestObject))
 	}
 	for _, middleware := range sh.middlewares {
-		handler = middleware(handler, "ReviewIssue")
+		handler = middleware(handler, "StartChronologyRun")
 	}
 
 	response, err := handler(r.Context(), w, r, request)
 
 	if err != nil {
 		sh.options.ResponseErrorHandlerFunc(w, r, err)
-	} else if validResponse, ok := response.(ReviewIssueResponseObject); ok {
-		if err := validResponse.VisitReviewIssueResponse(w); err != nil {
-			sh.options.ResponseErrorHandlerFunc(w, r, err)
-		}
-	} else if response != nil {
-		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
-	}
-}
-
-// ReviewLimit operation middleware
-func (sh *strictHandler) ReviewLimit(w http.ResponseWriter, r *http.Request, itemId ItemId) {
-	var request ReviewLimitRequestObject
-
-	request.ItemId = itemId
-
-	var body ReviewLimitJSONRequestBody
-	if err := runtime.BindJSONBody(r, &body); err != nil {
-		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
-		return
-	}
-	request.Body = &body
-
-	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
-		return sh.ssi.ReviewLimit(ctx, request.(ReviewLimitRequestObject))
-	}
-	for _, middleware := range sh.middlewares {
-		handler = middleware(handler, "ReviewLimit")
-	}
-
-	response, err := handler(r.Context(), w, r, request)
-
-	if err != nil {
-		sh.options.ResponseErrorHandlerFunc(w, r, err)
-	} else if validResponse, ok := response.(ReviewLimitResponseObject); ok {
-		if err := validResponse.VisitReviewLimitResponse(w); err != nil {
-			sh.options.ResponseErrorHandlerFunc(w, r, err)
-		}
-	} else if response != nil {
-		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
-	}
-}
-
-// SetLimitStart operation middleware
-func (sh *strictHandler) SetLimitStart(w http.ResponseWriter, r *http.Request, itemId ItemId) {
-	var request SetLimitStartRequestObject
-
-	request.ItemId = itemId
-
-	var body SetLimitStartJSONRequestBody
-	if err := runtime.BindJSONBody(r, &body); err != nil {
-		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
-		return
-	}
-	request.Body = &body
-
-	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
-		return sh.ssi.SetLimitStart(ctx, request.(SetLimitStartRequestObject))
-	}
-	for _, middleware := range sh.middlewares {
-		handler = middleware(handler, "SetLimitStart")
-	}
-
-	response, err := handler(r.Context(), w, r, request)
-
-	if err != nil {
-		sh.options.ResponseErrorHandlerFunc(w, r, err)
-	} else if validResponse, ok := response.(SetLimitStartResponseObject); ok {
-		if err := validResponse.VisitSetLimitStartResponse(w); err != nil {
+	} else if validResponse, ok := response.(StartChronologyRunResponseObject); ok {
+		if err := validResponse.VisitStartChronologyRunResponse(w); err != nil {
 			sh.options.ResponseErrorHandlerFunc(w, r, err)
 		}
 	} else if response != nil {
@@ -7353,6 +7365,32 @@ func (sh *strictHandler) ReviewContract(w http.ResponseWriter, r *http.Request, 
 		sh.options.ResponseErrorHandlerFunc(w, r, err)
 	} else if validResponse, ok := response.(ReviewContractResponseObject); ok {
 		if err := validResponse.VisitReviewContractResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// ListDateChecks operation middleware
+func (sh *strictHandler) ListDateChecks(w http.ResponseWriter, r *http.Request, matterId MatterId) {
+	var request ListDateChecksRequestObject
+
+	request.MatterId = matterId
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.ListDateChecks(ctx, request.(ListDateChecksRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "ListDateChecks")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(ListDateChecksResponseObject); ok {
+		if err := validResponse.VisitListDateChecksResponse(w); err != nil {
 			sh.options.ResponseErrorHandlerFunc(w, r, err)
 		}
 	} else if response != nil {
@@ -7472,32 +7510,6 @@ func (sh *strictHandler) CreateDraft(w http.ResponseWriter, r *http.Request, mat
 	}
 }
 
-// ListFindings operation middleware
-func (sh *strictHandler) ListFindings(w http.ResponseWriter, r *http.Request, matterId MatterId) {
-	var request ListFindingsRequestObject
-
-	request.MatterId = matterId
-
-	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
-		return sh.ssi.ListFindings(ctx, request.(ListFindingsRequestObject))
-	}
-	for _, middleware := range sh.middlewares {
-		handler = middleware(handler, "ListFindings")
-	}
-
-	response, err := handler(r.Context(), w, r, request)
-
-	if err != nil {
-		sh.options.ResponseErrorHandlerFunc(w, r, err)
-	} else if validResponse, ok := response.(ListFindingsResponseObject); ok {
-		if err := validResponse.VisitListFindingsResponse(w); err != nil {
-			sh.options.ResponseErrorHandlerFunc(w, r, err)
-		}
-	} else if response != nil {
-		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
-	}
-}
-
 // ExportFindings operation middleware
 func (sh *strictHandler) ExportFindings(w http.ResponseWriter, r *http.Request, matterId MatterId, params ExportFindingsParams) {
 	var request ExportFindingsRequestObject
@@ -7518,65 +7530,6 @@ func (sh *strictHandler) ExportFindings(w http.ResponseWriter, r *http.Request, 
 		sh.options.ResponseErrorHandlerFunc(w, r, err)
 	} else if validResponse, ok := response.(ExportFindingsResponseObject); ok {
 		if err := validResponse.VisitExportFindingsResponse(w); err != nil {
-			sh.options.ResponseErrorHandlerFunc(w, r, err)
-		}
-	} else if response != nil {
-		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
-	}
-}
-
-// ListIssues operation middleware
-func (sh *strictHandler) ListIssues(w http.ResponseWriter, r *http.Request, matterId MatterId) {
-	var request ListIssuesRequestObject
-
-	request.MatterId = matterId
-
-	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
-		return sh.ssi.ListIssues(ctx, request.(ListIssuesRequestObject))
-	}
-	for _, middleware := range sh.middlewares {
-		handler = middleware(handler, "ListIssues")
-	}
-
-	response, err := handler(r.Context(), w, r, request)
-
-	if err != nil {
-		sh.options.ResponseErrorHandlerFunc(w, r, err)
-	} else if validResponse, ok := response.(ListIssuesResponseObject); ok {
-		if err := validResponse.VisitListIssuesResponse(w); err != nil {
-			sh.options.ResponseErrorHandlerFunc(w, r, err)
-		}
-	} else if response != nil {
-		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
-	}
-}
-
-// FindIssues operation middleware
-func (sh *strictHandler) FindIssues(w http.ResponseWriter, r *http.Request, matterId MatterId) {
-	var request FindIssuesRequestObject
-
-	request.MatterId = matterId
-
-	var body FindIssuesJSONRequestBody
-	if err := runtime.BindJSONBody(r, &body); err != nil {
-		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
-		return
-	}
-	request.Body = &body
-
-	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
-		return sh.ssi.FindIssues(ctx, request.(FindIssuesRequestObject))
-	}
-	for _, middleware := range sh.middlewares {
-		handler = middleware(handler, "FindIssues")
-	}
-
-	response, err := handler(r.Context(), w, r, request)
-
-	if err != nil {
-		sh.options.ResponseErrorHandlerFunc(w, r, err)
-	} else if validResponse, ok := response.(FindIssuesResponseObject); ok {
-		if err := validResponse.VisitFindIssuesResponse(w); err != nil {
 			sh.options.ResponseErrorHandlerFunc(w, r, err)
 		}
 	} else if response != nil {
@@ -7643,25 +7596,25 @@ func (sh *strictHandler) AddNote(w http.ResponseWriter, r *http.Request, matterI
 	}
 }
 
-// ListRuns operation middleware
-func (sh *strictHandler) ListRuns(w http.ResponseWriter, r *http.Request, matterId MatterId) {
-	var request ListRunsRequestObject
+// ListProblems operation middleware
+func (sh *strictHandler) ListProblems(w http.ResponseWriter, r *http.Request, matterId MatterId) {
+	var request ListProblemsRequestObject
 
 	request.MatterId = matterId
 
 	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
-		return sh.ssi.ListRuns(ctx, request.(ListRunsRequestObject))
+		return sh.ssi.ListProblems(ctx, request.(ListProblemsRequestObject))
 	}
 	for _, middleware := range sh.middlewares {
-		handler = middleware(handler, "ListRuns")
+		handler = middleware(handler, "ListProblems")
 	}
 
 	response, err := handler(r.Context(), w, r, request)
 
 	if err != nil {
 		sh.options.ResponseErrorHandlerFunc(w, r, err)
-	} else if validResponse, ok := response.(ListRunsResponseObject); ok {
-		if err := validResponse.VisitListRunsResponse(w); err != nil {
+	} else if validResponse, ok := response.(ListProblemsResponseObject); ok {
+		if err := validResponse.VisitListProblemsResponse(w); err != nil {
 			sh.options.ResponseErrorHandlerFunc(w, r, err)
 		}
 	} else if response != nil {
@@ -7669,13 +7622,13 @@ func (sh *strictHandler) ListRuns(w http.ResponseWriter, r *http.Request, matter
 	}
 }
 
-// StartRun operation middleware
-func (sh *strictHandler) StartRun(w http.ResponseWriter, r *http.Request, matterId MatterId) {
-	var request StartRunRequestObject
+// FindProblems operation middleware
+func (sh *strictHandler) FindProblems(w http.ResponseWriter, r *http.Request, matterId MatterId) {
+	var request FindProblemsRequestObject
 
 	request.MatterId = matterId
 
-	var body StartRunJSONRequestBody
+	var body FindProblemsJSONRequestBody
 	if err := runtime.BindJSONBody(r, &body); err != nil {
 		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
 		return
@@ -7683,18 +7636,18 @@ func (sh *strictHandler) StartRun(w http.ResponseWriter, r *http.Request, matter
 	request.Body = &body
 
 	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
-		return sh.ssi.StartRun(ctx, request.(StartRunRequestObject))
+		return sh.ssi.FindProblems(ctx, request.(FindProblemsRequestObject))
 	}
 	for _, middleware := range sh.middlewares {
-		handler = middleware(handler, "StartRun")
+		handler = middleware(handler, "FindProblems")
 	}
 
 	response, err := handler(r.Context(), w, r, request)
 
 	if err != nil {
 		sh.options.ResponseErrorHandlerFunc(w, r, err)
-	} else if validResponse, ok := response.(StartRunResponseObject); ok {
-		if err := validResponse.VisitStartRunResponse(w); err != nil {
+	} else if validResponse, ok := response.(FindProblemsResponseObject); ok {
+		if err := validResponse.VisitFindProblemsResponse(w); err != nil {
 			sh.options.ResponseErrorHandlerFunc(w, r, err)
 		}
 	} else if response != nil {
@@ -7965,25 +7918,25 @@ func (sh *strictHandler) AskPart(w http.ResponseWriter, r *http.Request, partId 
 	}
 }
 
-// GetRun operation middleware
-func (sh *strictHandler) GetRun(w http.ResponseWriter, r *http.Request, runId RunId) {
-	var request GetRunRequestObject
+// StopProblems operation middleware
+func (sh *strictHandler) StopProblems(w http.ResponseWriter, r *http.Request, runId RunId) {
+	var request StopProblemsRequestObject
 
 	request.RunId = runId
 
 	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
-		return sh.ssi.GetRun(ctx, request.(GetRunRequestObject))
+		return sh.ssi.StopProblems(ctx, request.(StopProblemsRequestObject))
 	}
 	for _, middleware := range sh.middlewares {
-		handler = middleware(handler, "GetRun")
+		handler = middleware(handler, "StopProblems")
 	}
 
 	response, err := handler(r.Context(), w, r, request)
 
 	if err != nil {
 		sh.options.ResponseErrorHandlerFunc(w, r, err)
-	} else if validResponse, ok := response.(GetRunResponseObject); ok {
-		if err := validResponse.VisitGetRunResponse(w); err != nil {
+	} else if validResponse, ok := response.(StopProblemsResponseObject); ok {
+		if err := validResponse.VisitStopProblemsResponse(w); err != nil {
 			sh.options.ResponseErrorHandlerFunc(w, r, err)
 		}
 	} else if response != nil {
@@ -7991,51 +7944,32 @@ func (sh *strictHandler) GetRun(w http.ResponseWriter, r *http.Request, runId Ru
 	}
 }
 
-// ApproveRun operation middleware
-func (sh *strictHandler) ApproveRun(w http.ResponseWriter, r *http.Request, runId RunId) {
-	var request ApproveRunRequestObject
+// ReviewProblem operation middleware
+func (sh *strictHandler) ReviewProblem(w http.ResponseWriter, r *http.Request, itemId ItemId) {
+	var request ReviewProblemRequestObject
 
-	request.RunId = runId
+	request.ItemId = itemId
+
+	var body ReviewProblemJSONRequestBody
+	if err := runtime.BindJSONBody(r, &body); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+		return
+	}
+	request.Body = &body
 
 	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
-		return sh.ssi.ApproveRun(ctx, request.(ApproveRunRequestObject))
+		return sh.ssi.ReviewProblem(ctx, request.(ReviewProblemRequestObject))
 	}
 	for _, middleware := range sh.middlewares {
-		handler = middleware(handler, "ApproveRun")
+		handler = middleware(handler, "ReviewProblem")
 	}
 
 	response, err := handler(r.Context(), w, r, request)
 
 	if err != nil {
 		sh.options.ResponseErrorHandlerFunc(w, r, err)
-	} else if validResponse, ok := response.(ApproveRunResponseObject); ok {
-		if err := validResponse.VisitApproveRunResponse(w); err != nil {
-			sh.options.ResponseErrorHandlerFunc(w, r, err)
-		}
-	} else if response != nil {
-		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
-	}
-}
-
-// StopRun operation middleware
-func (sh *strictHandler) StopRun(w http.ResponseWriter, r *http.Request, runId RunId) {
-	var request StopRunRequestObject
-
-	request.RunId = runId
-
-	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
-		return sh.ssi.StopRun(ctx, request.(StopRunRequestObject))
-	}
-	for _, middleware := range sh.middlewares {
-		handler = middleware(handler, "StopRun")
-	}
-
-	response, err := handler(r.Context(), w, r, request)
-
-	if err != nil {
-		sh.options.ResponseErrorHandlerFunc(w, r, err)
-	} else if validResponse, ok := response.(StopRunResponseObject); ok {
-		if err := validResponse.VisitStopRunResponse(w); err != nil {
+	} else if validResponse, ok := response.(ReviewProblemResponseObject); ok {
+		if err := validResponse.VisitReviewProblemResponse(w); err != nil {
 			sh.options.ResponseErrorHandlerFunc(w, r, err)
 		}
 	} else if response != nil {
@@ -8290,6 +8224,72 @@ func (sh *strictHandler) StopTask(w http.ResponseWriter, r *http.Request, taskId
 		sh.options.ResponseErrorHandlerFunc(w, r, err)
 	} else if validResponse, ok := response.(StopTaskResponseObject); ok {
 		if err := validResponse.VisitStopTaskResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// ReviewTimeLimit operation middleware
+func (sh *strictHandler) ReviewTimeLimit(w http.ResponseWriter, r *http.Request, itemId ItemId) {
+	var request ReviewTimeLimitRequestObject
+
+	request.ItemId = itemId
+
+	var body ReviewTimeLimitJSONRequestBody
+	if err := runtime.BindJSONBody(r, &body); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.ReviewTimeLimit(ctx, request.(ReviewTimeLimitRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "ReviewTimeLimit")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(ReviewTimeLimitResponseObject); ok {
+		if err := validResponse.VisitReviewTimeLimitResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// SetTimeLimitStart operation middleware
+func (sh *strictHandler) SetTimeLimitStart(w http.ResponseWriter, r *http.Request, itemId ItemId) {
+	var request SetTimeLimitStartRequestObject
+
+	request.ItemId = itemId
+
+	var body SetTimeLimitStartJSONRequestBody
+	if err := runtime.BindJSONBody(r, &body); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.SetTimeLimitStart(ctx, request.(SetTimeLimitStartRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "SetTimeLimitStart")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(SetTimeLimitStartResponseObject); ok {
+		if err := validResponse.VisitSetTimeLimitStartResponse(w); err != nil {
 			sh.options.ResponseErrorHandlerFunc(w, r, err)
 		}
 	} else if response != nil {

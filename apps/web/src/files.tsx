@@ -6,7 +6,7 @@ import { FolderHead, Folders, inside, MoveBar, type Shelf, useFolders } from "./
 import { FilesInTrash, TrashFile } from "./deletions";
 import { SaveFile } from "./export";
 import { Unlock } from "./unlock";
-import { Button, Label, Paperclip, Problem, Search, Waiting } from "./ui";
+import { Button, Label, Paperclip, ErrorNote, Search, Waiting } from "./ui";
 
 const LIMIT = 200 * 1024 * 1024;
 
@@ -268,7 +268,7 @@ export function MatterFiles({ matter }: { matter: Matter }) {
           />
         )}
         <div className="min-w-0 flex-1">
-          {folders.error && <Problem error={folders.error} retry={() => void folders.refetch()} />}
+          {folders.error && <ErrorNote error={folders.error} retry={() => void folders.refetch()} />}
           {!name && folder && (
             <FolderHead
               key={folder.id}
@@ -295,7 +295,7 @@ export function MatterFiles({ matter }: { matter: Matter }) {
             ))}
           </ul>
           {list.isPending && <Waiting>Loading files…</Waiting>}
-          {list.error && <Problem error={list.error} retry={() => void list.refetch()} />}
+          {list.error && <ErrorNote error={list.error} retry={() => void list.refetch()} />}
           {list.data && shown.length === 0 && sending.length === 0 && (
             <p className="m-0 text-soft">
               {name
@@ -381,7 +381,7 @@ function Found({
     <section aria-label="Inside files" className="mb-6 rounded border border-line px-4 py-3">
       <h3 className="m-0 text-sm font-semibold">Inside files</h3>
       {look.isPending && <Waiting>Searching inside files…</Waiting>}
-      {look.error ? <Problem error={look.error} /> : null}
+      {look.error ? <ErrorNote error={look.error} /> : null}
       {look.data && (
         <div role="status" className="text-[13px] text-soft">
           {hits.length === 0

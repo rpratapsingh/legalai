@@ -3,7 +3,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useRef, useState } from "react";
 import { canEdit } from "./data";
 import { day } from "./format";
-import { Button, Eyebrow, Problem, Waiting } from "./ui";
+import { Button, Eyebrow, ErrorNote, Waiting } from "./ui";
 
 /** Short notes the agent keeps in mind for this matter, and for no other. */
 export function Memory({ matter }: { matter: Matter }) {
@@ -43,7 +43,7 @@ export function Memory({ matter }: { matter: Matter }) {
         used as a source. Quick answers do not use them, and no other matter sees them.
       </p>
       {notes.isPending && <Waiting>Loading notes…</Waiting>}
-      {notes.error && <Problem error={notes.error} retry={() => void notes.refetch()} />}
+      {notes.error && <ErrorNote error={notes.error} retry={() => void notes.refetch()} />}
       {proposed.length > 0 && (
         <section className="mb-6">
           <Eyebrow>Proposed by the agent</Eyebrow>
@@ -84,7 +84,7 @@ export function Memory({ matter }: { matter: Matter }) {
             </Button>
           </form>
         ))}
-      {add.error && <Problem error={add.error} />}
+      {add.error && <ErrorNote error={add.error} />}
       {notes.isSuccess && saved.length === 0 && <p className="text-soft">Nothing is remembered yet.</p>}
       <ul className="m-0 list-none p-0">
         {saved.map((n) => (
@@ -162,7 +162,7 @@ function Line({ note: n, edit, onDone }: { note: Note; edit: boolean; onDone: ()
           )}
         </div>
       )}
-      {(save.error ?? remove.error) && <Problem error={save.error ?? remove.error} />}
+      {(save.error ?? remove.error) && <ErrorNote error={save.error ?? remove.error} />}
     </li>
   );
 }

@@ -1,4 +1,4 @@
-import type { Draft, DraftBlock, DraftSection, Matter } from "@legalai/api-client";
+import type { Draft, DraftParagraph, DraftSection, Matter } from "@legalai/api-client";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { cleanup, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
@@ -27,7 +27,7 @@ const matter = (role: Matter["role"] = "owner"): Matter => ({
   court: "",
   caseNumber: "",
 });
-const block = (id: string, over: Partial<DraftBlock> = {}): DraftBlock => ({
+const paragraph = (id: string, over: Partial<DraftParagraph> = {}): DraftParagraph => ({
   id,
   kind: "template",
   text: `Words ${id}.`,
@@ -45,7 +45,7 @@ const section = (id: string, over: Partial<DraftSection> = {}): DraftSection => 
   version: 1,
   note: "",
   leftOut: 0,
-  blocks: [],
+  paragraphs: [],
   ...over,
 });
 const source = {
@@ -70,14 +70,14 @@ const draft = (over: Partial<Draft> = {}): Draft => ({
   files: [],
   sections: [
     section("a", {
-      blocks: [
-        block("1", { kind: "sourced", text: "The rent is Rs. 25,000.", sources: [source] }),
-        block("2", { kind: "check", text: "Owed: [[sum]].", note: "Something is missing here." }),
+      paragraphs: [
+        paragraph("1", { kind: "sourced", text: "The rent is Rs. 25,000.", sources: [source] }),
+        paragraph("2", { kind: "check", text: "Owed: [[sum]].", note: "Something is missing here." }),
       ],
     }),
     section("b", {
       leftOut: 1,
-      blocks: [block("3", { kind: "check", text: "We ask for it.", note: "No source was found for this." })],
+      paragraphs: [paragraph("3", { kind: "check", text: "We ask for it.", note: "No source was found for this." })],
     }),
   ],
   ...over,
@@ -145,7 +145,7 @@ test("a new draft starts from an approved template only", async () => {
   expect(sent[0]!.body.fileIds).toBeUndefined(); // none chosen means all
 });
 
-test("each block says where it comes from, and what is open blocks ready", async () => {
+test("each paragraph says where it comes from, and what is open blocks ready", async () => {
   serve({ "/drafts/d": draft() });
   show(<DraftView matter={matter()} draftId="d" />);
   expect(await screen.findByText("2 places need you before this is ready.")).toBeTruthy();
@@ -168,12 +168,15 @@ test("a gap is filled in, never confirmed", async () => {
   await userEvent.type(box, "Owed: Rs. 50,000.");
   await userEvent.click(button("Save"));
   await waitFor(() =>
-    expect(sent).toContainEqual({ to: "PUT /draft-blocks/2", body: { action: "edited", text: "Owed: Rs. 50,000." } }),
+    expect(sent).toContainEqual({
+      to: "PUT /draft-paragraphs/2",
+      body: { action: "edited", text: "Owed: Rs. 50,000." },
+    }),
   );
   await userEvent.click(within(loose!).getByRole("button", { name: "It is right" }));
-  await waitFor(() => expect(sent).toContainEqual({ to: "PUT /draft-blocks/3", body: { action: "confirmed" } }));
+  await waitFor(() => expect(sent).toContainEqual({ to: "PUT /draft-paragraphs/3", body: { action: "confirmed" } }));
   await userEvent.click(within(loose!).getByRole("button", { name: "Find a source" }));
-  await waitFor(() => expect(sent.some((s) => s.to === "POST /draft-blocks/3/source")).toBe(true));
+  await waitFor(() => expect(sent.some((s) => s.to === "POST /draft-paragraphs/3/source")).toBe(true));
 });
 
 test("the outline can be changed before anything is written", async () => {

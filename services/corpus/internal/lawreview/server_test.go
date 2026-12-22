@@ -1,4 +1,4 @@
-package review
+package lawreview
 
 import (
 	"context"
@@ -64,7 +64,7 @@ func TestOnlyAReviewerReviews(t *testing.T) {
 	t.Cleanup(srv.Close)
 	call := func(token string, want int, method, path, body string) string {
 		t.Helper()
-		r, _ := http.NewRequest(method, srv.URL+"/v1/review"+path, strings.NewReader(body))
+		r, _ := http.NewRequest(method, srv.URL+"/v1/law-review"+path, strings.NewReader(body))
 		r.Header.Set("Content-Type", "application/json")
 		r.Header.Set(authz.Header, token)
 		res, err := http.DefaultClient.Do(r)

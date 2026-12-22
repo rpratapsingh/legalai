@@ -87,7 +87,7 @@ for c, matter, docs in work:
     seen = {}
     for t, s in zip(template, d["sections"], strict=False):
         lines = [line for line in t["text"].split("\n") if "[[" in line]
-        for b in s["blocks"]:
+        for b in s["paragraphs"]:
             for line in lines:
                 seen.update({k: (v, b) for k, v in filled(line, b["text"]).items()})
     for gap, want in c["gaps"].items():
@@ -118,7 +118,7 @@ for c, matter, docs in work:
                 else ""
             )
         )
-    own = d["sections"][-1]["blocks"]
+    own = d["sections"][-1]["paragraphs"]
     if c["background"]:
         score["background"] += 1
         score["background_right"] += any(b["kind"] == "sourced" and holds(b["text"], c["background"]) for b in own)

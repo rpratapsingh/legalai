@@ -39,13 +39,13 @@ jobs:
       # Errors only: the warnings are the report-only rules, listed by make lint.
       - run: pnpm exec biome ci . --diagnostic-level=error
       - run: cd services/docproc && uv run --only-dev ruff check docproc tests ../../infra/local && uv run --only-dev ruff format --check docproc tests ../../infra/local
-      # Listed in the log, not drawn on the files: until the renames are done these
-      # are known, and red notes on every pull request would hide the real ones.
+      # Listed in the log, not drawn on the files: until the short names get full
+      # ones these are known, and red notes on every pull request would hide the real ones.
       - name: Names (report only)
         continue-on-error: true
         run: env -u GITHUB_ACTIONS go tool -modfile=tools/go.mod golangci-lint run -c .golangci-names.yml ./...
-      - name: Old names of the glossary (report only)
-        continue-on-error: true
+      # docs/glossary.md gives each thing one name. This fails when an old one comes back.
+      - name: Old names of the glossary
         run: python3 infra/local/check_names.py
 
   infra:

@@ -162,11 +162,11 @@ type Draft struct {
 }
 
 type DraftLimits struct {
-	Files    int `yaml:"files"`
-	Sections int `yaml:"sections"`
-	Blocks   int `yaml:"blocks"`
-	Parallel int `yaml:"parallel"`
-	Sources  int `yaml:"sources"`
+	Files      int `yaml:"files"`
+	Sections   int `yaml:"sections"`
+	Paragraphs int `yaml:"paragraphs"`
+	Parallel   int `yaml:"parallel"`
+	Sources    int `yaml:"sources"`
 }
 
 func LoadDraft() (d Draft, err error) {
@@ -174,7 +174,7 @@ func LoadDraft() (d Draft, err error) {
 		return d, fmt.Errorf("recipe write_draft: %w", err)
 	}
 	l := d.Limits
-	if d.Name != "write_draft" || d.Version < 1 || d.Job == "" || d.Fill == "" || d.Write == "" || d.Find == "" || min(l.Files, l.Sections, l.Blocks, l.Parallel, l.Sources) < 1 {
+	if d.Name != "write_draft" || d.Version < 1 || d.Job == "" || d.Fill == "" || d.Write == "" || d.Find == "" || min(l.Files, l.Sections, l.Paragraphs, l.Parallel, l.Sources) < 1 {
 		return d, errors.New("recipe write_draft has a missing setting")
 	}
 	return d, nil
@@ -211,32 +211,32 @@ func LoadContract() (r Contract, err error) {
 	return r, nil
 }
 
-//go:embed issues/find_issues.yaml
-var issuesFile []byte
+//go:embed problems/find_problems.yaml
+var problemsFile []byte
 
-// Issues is the recipe that looks for problems: one rule for reading a file, and
+// Problems is the recipe that looks for problems: one rule for reading a file, and
 // one for comparing what different files say.
-type Issues struct {
-	Name    string       `yaml:"name"`
-	Version int          `yaml:"version"`
-	Job     string       `yaml:"job"`
-	Read    string       `yaml:"read"`
-	Compare string       `yaml:"compare"`
-	Limits  IssuesLimits `yaml:"limits"`
+type Problems struct {
+	Name    string         `yaml:"name"`
+	Version int            `yaml:"version"`
+	Job     string         `yaml:"job"`
+	Read    string         `yaml:"read"`
+	Compare string         `yaml:"compare"`
+	Limits  ProblemsLimits `yaml:"limits"`
 }
 
-type IssuesLimits struct {
+type ProblemsLimits struct {
 	Files      int `yaml:"files"`
 	Statements int `yaml:"statements"`
 	Parallel   int `yaml:"parallel"`
 }
 
-func LoadIssues() (r Issues, err error) {
-	if err = yaml.UnmarshalWithOptions(issuesFile, &r, yaml.Strict()); err != nil {
-		return r, fmt.Errorf("recipe find_issues: %w", err)
+func LoadProblems() (r Problems, err error) {
+	if err = yaml.UnmarshalWithOptions(problemsFile, &r, yaml.Strict()); err != nil {
+		return r, fmt.Errorf("recipe find_problems: %w", err)
 	}
-	if r.Name != "find_issues" || r.Version < 1 || r.Job == "" || r.Read == "" || r.Compare == "" || min(r.Limits.Files, r.Limits.Statements, r.Limits.Parallel) < 1 {
-		return r, errors.New("recipe find_issues has a missing setting")
+	if r.Name != "find_problems" || r.Version < 1 || r.Job == "" || r.Read == "" || r.Compare == "" || min(r.Limits.Files, r.Limits.Statements, r.Limits.Parallel) < 1 {
+		return r, errors.New("recipe find_problems has a missing setting")
 	}
 	return r, nil
 }

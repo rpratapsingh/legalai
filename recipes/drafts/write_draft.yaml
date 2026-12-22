@@ -5,7 +5,7 @@ job: drafting
 limits:
   files: 200
   sections: 60
-  blocks: 200      # paragraphs in one section
+  paragraphs: 200  # in one section
   parallel: 2
   sources: 12      # passages for one section
 fill: |

@@ -2,7 +2,7 @@ import { type ActSection, read, research, type Source } from "@legalai/api-clien
 import { useQuery } from "@tanstack/react-query";
 import { useEffect, useRef } from "react";
 import { day } from "./format";
-import { Eyebrow, Label, type Look, Panel, Problem, Waiting } from "./ui";
+import { Eyebrow, Label, type Look, Panel, ErrorNote, Waiting } from "./ui";
 
 type Version = ActSection["versions"][number];
 const states: Record<Version["state"], { text: string; look: Look }> = {
@@ -55,7 +55,7 @@ export function ActPanel({ source, onClose }: { source: Source; onClose: () => v
       }
     >
       {view.isPending && <Waiting>Opening the source…</Waiting>}
-      {view.error && <Problem error={view.error} retry={() => void view.refetch()} />}
+      {view.error && <ErrorNote error={view.error} retry={() => void view.refetch()} />}
       {a && (
         <>
           <section className="my-3 border-l-2 border-act bg-side px-3 py-2">

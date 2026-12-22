@@ -154,7 +154,8 @@ function Choose({
     queryKey: ["reviews", matter],
     enabled: !!matter,
     queryFn: async () =>
-      (await read(agents.GET("/v1/matters/{matterId}/contracts", { params: { path: { matterId: matter } } }))).reviews,
+      (await read(agents.GET("/v1/matters/{matterId}/contract-reviews", { params: { path: { matterId: matter } } })))
+        .reviews,
   });
   const list = [...(reviews.data ?? [])].sort((a, b) => Number(named(b)) - Number(named(a)));
   return (
@@ -217,7 +218,7 @@ function Edits({ reviewId, onEnded }: { reviewId: string; onEnded: () => void })
     params = { path: { reviewId } };
   const review = useQuery<ContractForWord>({
     queryKey: ["review", reviewId],
-    queryFn: () => read(agents.GET("/v1/contracts/{reviewId}/word", { params })),
+    queryFn: () => read(agents.GET("/v1/contract-reviews/{reviewId}/word", { params })),
   });
   const edits = review.data?.edits ?? [];
   const placed = useQuery({
@@ -235,7 +236,7 @@ function Edits({ reviewId, onEnded }: { reviewId: string; onEnded: () => void })
   const go = useMutation({
     // The activity log comes first. If it cannot be written, nothing is changed.
     mutationFn: async (ids: string[]) => {
-      await read(agents.POST("/v1/contracts/{reviewId}/word", { params }));
+      await read(agents.POST("/v1/contract-reviews/{reviewId}/word", { params }));
       return put(edits, ids);
     },
     onSuccess: (done) =>

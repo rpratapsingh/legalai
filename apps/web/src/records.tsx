@@ -11,7 +11,7 @@ import { Link } from "@tanstack/react-router";
 import { useState, type ReactNode } from "react";
 import { called, usePeople } from "./access";
 import { jobName } from "./usage";
-import { Button, Eyebrow, Label, type Look, Problem, Waiting } from "./ui";
+import { Button, Eyebrow, Label, type Look, ErrorNote, Waiting } from "./ui";
 
 /** Who may read the record of model calls: the matter's owners and editors. */
 export const mayReadRecord = (p: Matter) => p.role === "owner" || p.role === "editor";
@@ -24,7 +24,7 @@ const works: Record<string, string> = {
   table: "Table",
   draft: "Draft",
   contract: "Contract review",
-  issues: "Looking for problems",
+  problems: "Looking for problems",
   run: "Dates",
 };
 export const workName = (work: string) => {
@@ -118,7 +118,7 @@ export function ModelRecord({ matter, work }: { matter: Matter; work?: string })
         )}
       </div>
       {list.isPending && <Waiting>Loading the record…</Waiting>}
-      {list.error && <Problem error={list.error} retry={() => void list.refetch()} />}
+      {list.error && <ErrorNote error={list.error} retry={() => void list.refetch()} />}
       {!list.isPending && !list.error && calls.length === 0 && (
         <p className="text-soft">No model call has been made for this yet.</p>
       )}
@@ -234,7 +234,7 @@ function CallView({
         )}
       </div>
       {call.isPending && <Waiting>Opening the call…</Waiting>}
-      {call.error && <Problem error={call.error} retry={() => void call.refetch()} />}
+      {call.error && <ErrorNote error={call.error} retry={() => void call.refetch()} />}
       {call.data &&
         (({ summary: s, ...c }) => (
           <>

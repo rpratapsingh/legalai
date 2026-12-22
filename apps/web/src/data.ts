@@ -28,7 +28,7 @@ export const useThreads = (matterId: string) =>
 export const useWaiting = () =>
   useQuery<WaitingList>({ queryKey: ["waiting"], queryFn: () => read(agents.GET("/v1/waiting")) });
 export const waitsIn = (w: WaitingList | undefined, matterId: string) => ({
-  dates: w?.runs?.some((r) => r.matterId === matterId) ?? false,
+  dates: w?.chronologyRuns?.some((r) => r.matterId === matterId) ?? false,
   threads: w?.tasks?.some((t) => t.matterId === matterId) ?? false,
 });
 export const useWork = (matterId: string) =>

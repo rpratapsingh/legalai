@@ -146,20 +146,20 @@ with ThreadPoolExecutor(6) as many:
 check("every answer opens at its own words on the right page", not lost, lost[:3])
 
 began = time.time()
-asha.call("POST", base + "/issues", {"id": str(uuid.uuid4())})
+asha.call("POST", base + "/problems", {"id": str(uuid.uuid4())})
 wait(
     "a third of the search",
-    lambda: (b := get(base + "/issues")) and b["run"]["files"] and b["run"]["filesDone"] >= FILES // 3 or None,
+    lambda: (b := get(base + "/problems")) and b["run"]["files"] and b["run"]["filesDone"] >= FILES // 3 or None,
     3600,
 )
 crash("agents")
 b = wait(
     "the search for problems",
-    lambda: (b := get(base + "/issues")) and b["run"]["status"] != "working" and b or None,
+    lambda: (b := get(base + "/problems")) and b["run"]["status"] != "working" and b or None,
     7200,
 )
 print(f"        searched for problems in {took(began)}", flush=True)
-kinds = [i["kind"] for i in b["issues"]]
+kinds = [i["kind"] for i in b["problems"]]
 pairs = sum((f + 1) // 2 % 5 == 1 for f in range(2, FILES + 1, 2))
 expected = {"risk": FILES // 10, "missing_paper": FILES // 20, "contradiction": pairs}
 check(
@@ -172,7 +172,7 @@ check(
 )
 check(
     "each contradiction joins two files",
-    all(len({s["title"] for s in i["sources"]}) == 2 for i in b["issues"] if i["kind"] == "contradiction"),
+    all(len({s["title"] for s in i["sources"]}) == 2 for i in b["problems"] if i["kind"] == "contradiction"),
 )
 began = time.time()
 get(path)

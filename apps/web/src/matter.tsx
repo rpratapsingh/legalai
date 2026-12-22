@@ -2,7 +2,7 @@ import type { Matter, WorkItem } from "@legalai/api-client";
 import { useQuery } from "@tanstack/react-query";
 import { useState } from "react";
 import { Link, Outlet, useNavigate, useParams, useSearch } from "@tanstack/react-router";
-import { Dates, Findings } from "./chronology";
+import { Dates, DateChecks } from "./chronology";
 import { canEdit, useThreads, useWaiting, useWork, waitsIn } from "./data";
 import { MatterFiles } from "./files";
 import { Contracts, ContractView } from "./contracts";
@@ -11,13 +11,13 @@ import { day, kinds } from "./format";
 import { MatterPeople } from "./access";
 import { ActivityLog } from "./log";
 import { mayReadRecord, ModelRecord } from "./records";
-import { Issues } from "./issues";
+import { Problems } from "./problems";
 import { Memory } from "./memory";
 import { Page } from "./shell";
 import { Tables, TableView } from "./tables";
 import { took } from "./task";
 import { AskBox, matterQuery, ThreadView, useAsk } from "./thread";
-import { Dot, Label, type Look, Problem, SquarePen, Waiting } from "./ui";
+import { Dot, Label, type Look, ErrorNote, SquarePen, Waiting } from "./ui";
 
 const useMatterId = () => useParams({ strict: false }).matterId ?? "";
 const about = (p: Matter) =>
@@ -38,7 +38,7 @@ export function MatterLayout() {
   if (matter.error)
     return (
       <Page>
-        <Problem error={matter.error} />
+        <ErrorNote error={matter.error} />
       </Page>
     );
   if (threadId) return <Outlet />;
@@ -49,7 +49,7 @@ export function MatterLayout() {
     ["/matters/$matterId/work", "Work"],
     ["/matters/$matterId/tables", "Tables"],
     ["/matters/$matterId/drafts", "Drafts"],
-    ["/matters/$matterId/contracts", "Contracts"],
+    ["/matters/$matterId/contract-reviews", "Contract reviews"],
     ["/matters/$matterId/findings", "Findings"],
     ["/matters/$matterId/files", "Files"],
     ["/matters/$matterId/dates", "Dates"],
@@ -192,10 +192,10 @@ export function FindingsTab() {
       <div className="px-5 pt-7 md:px-9">
         <div className="mx-auto max-w-[960px]">{switcher}</div>
       </div>
-      <Findings key={matter.data.id} matter={matter.data} />
+      <DateChecks key={matter.data.id} matter={matter.data} />
     </div>
   ) : (
-    <Issues key={matter.data.id} matter={matter.data} switcher={switcher} />
+    <Problems key={matter.data.id} matter={matter.data} switcher={switcher} />
   );
 }
 
@@ -218,7 +218,7 @@ export function WorkTab() {
     <Page>
       <h2 className="sr-only">Work</h2>
       {work.isPending && <Waiting>Loading work…</Waiting>}
-      {work.error && <Problem error={work.error} retry={() => void work.refetch()} />}
+      {work.error && <ErrorNote error={work.error} retry={() => void work.refetch()} />}
       {work.data?.length === 0 && (
         <p className="text-soft">
           Nothing yet. Choose “Work through it” when you ask, and the agent's work will be listed here.
@@ -275,7 +275,7 @@ export function ThreadsTab() {
         </div>
       )}
       {threads.isPending && <Waiting>Loading threads…</Waiting>}
-      {threads.error && <Problem error={threads.error} retry={() => void threads.refetch()} />}
+      {threads.error && <ErrorNote error={threads.error} retry={() => void threads.refetch()} />}
       {threads.data?.length === 0 && <p className="text-soft">Your questions and their answers will be kept here.</p>}
       {!!threads.data?.length && (
         <ul className="m-0 list-none border-b border-line p-0">

@@ -18,7 +18,7 @@ import (
 	cpb "legalai.local/legalai/contracts/gen/go/corpusv1"
 	rpb "legalai.local/legalai/contracts/gen/go/researchv1"
 	"legalai.local/legalai/libs/go/authz"
-	"legalai.local/legalai/libs/go/tenantdb"
+	"legalai.local/legalai/libs/go/firmdb"
 	"legalai.local/legalai/libs/go/testdb"
 	"legalai.local/legalai/recipes"
 	"legalai.local/legalai/services/agents/migrations"
@@ -73,12 +73,12 @@ func (l *log) StopContract(context.Context, uuid.UUID) error {
 	l.lines = append(l.lines, "stop contract")
 	return nil
 }
-func (l *log) FindIssues(context.Context, uuid.UUID, int) error {
-	l.lines = append(l.lines, "issues")
+func (l *log) FindProblems(context.Context, uuid.UUID, int) error {
+	l.lines = append(l.lines, "problems")
 	return nil
 }
-func (l *log) StopIssues(context.Context, uuid.UUID) error {
-	l.lines = append(l.lines, "stop issues")
+func (l *log) StopProblems(context.Context, uuid.UUID) error {
+	l.lines = append(l.lines, "stop problems")
 	return nil
 }
 func (l *log) StopTable(context.Context, uuid.UUID) error {
@@ -99,7 +99,7 @@ func (l *log) Decide(_ context.Context, _ uuid.UUID, c string) error {
 func TestWhoCanDoWhat(t *testing.T) {
 	ctx := context.Background()
 	adminURL, app := testdb.NewWith(t, "app_agents", testdb.Set{Schema: "core", Files: coredb.FS}, testdb.Set{Schema: "agents", Files: migrations.FS})
-	db, err := tenantdb.Open(ctx, app, "")
+	db, err := firmdb.Open(ctx, app, "")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -152,19 +152,19 @@ func TestWhoCanDoWhat(t *testing.T) {
 		return string(b)
 	}
 	base, start := "/matters/"+matter.String(), `{"id":"`+run.String()+`","recipe":"chronology","planFirst":true}`
-	call(stranger, 404, "POST", base+"/runs", start)
-	call(viewer, 404, "POST", base+"/runs", start)
+	call(stranger, 404, "POST", base+"/chronology-runs", start)
+	call(viewer, 404, "POST", base+"/chronology-runs", start)
 	if len(jobs.lines) != 0 {
 		t.Fatal("work began for someone who may not edit")
 	}
-	call(owner, 400, "POST", base+"/runs", `{"id":"`+run.String()+`","recipe":"delete everything"}`)
-	call(owner, 202, "POST", base+"/runs", start)
-	call(owner, 202, "POST", base+"/runs", start)
-	sql("UPDATE agents.runs SET status='waiting'")
+	call(owner, 400, "POST", base+"/chronology-runs", `{"id":"`+run.String()+`","recipe":"delete everything"}`)
+	call(owner, 202, "POST", base+"/chronology-runs", start)
+	call(owner, 202, "POST", base+"/chronology-runs", start)
+	sql("UPDATE agents.chronology_runs SET status='waiting'")
 	sql("INSERT INTO agents.dates (id,firm_id,matter_id,file_id,file_name,passage_id,page,position,day,no_year,written,sentence) VALUES ($1,$2,$3,$4,'a.pdf',$4,1,0,'2024-03-14',false,'14 March 2024','Served on 14 March 2024.')", date, firm, matter, uuid.New())
-	sql("INSERT INTO agents.findings (id,firm_id,matter_id,date_id,kind) VALUES ($1,$2,$3,$4,'possible_deadline')", finding, firm, matter, date)
+	sql("INSERT INTO agents.date_checks (id,firm_id,matter_id,date_id,kind) VALUES ($1,$2,$3,$4,'possible_deadline')", finding, firm, matter, date)
 
-	paths := map[string]string{base + "/runs": `"title":"Chronology"`, "/runs/" + run.String(): `"parts":`, base + "/dates": `"day":"2024-03-14"`, base + "/findings": `"possible_deadline"`}
+	paths := map[string]string{base + "/chronology-runs": `"title":"Chronology"`, "/chronology-runs/" + run.String(): `"parts":`, base + "/dates": `"day":"2024-03-14"`, base + "/date-checks": `"possible_deadline"`}
 	for p, has := range paths {
 		for _, who := range []uuid.UUID{owner, viewer} {
 			if got := call(who, 200, "GET", p, ""); !strings.Contains(got, has) {
@@ -178,23 +178,23 @@ func TestWhoCanDoWhat(t *testing.T) {
 		t.Error("the plan waits for the wrong people")
 	}
 	for _, who := range []uuid.UUID{viewer, stranger} {
-		call(who, 404, "POST", "/runs/"+run.String()+"/approve", "")
-		call(who, 404, "POST", "/runs/"+run.String()+"/stop", "")
+		call(who, 404, "POST", "/chronology-runs/"+run.String()+"/approve", "")
+		call(who, 404, "POST", "/chronology-runs/"+run.String()+"/stop", "")
 		call(who, 404, "PUT", "/dates/"+date.String()+"/review", `{"review":"confirmed"}`)
-		call(who, 404, "PUT", "/findings/"+finding.String()+"/review", `{"review":"confirmed"}`)
+		call(who, 404, "PUT", "/date-checks/"+finding.String()+"/review", `{"review":"confirmed"}`)
 	}
 	call(owner, 400, "PUT", "/dates/"+date.String()+"/review", `{"review":"maybe"}`)
 	call(owner, 204, "PUT", "/dates/"+date.String()+"/review", `{"review":"confirmed"}`)
-	call(owner, 204, "PUT", "/findings/"+finding.String()+"/review", `{"review":"dismissed"}`)
+	call(owner, 204, "PUT", "/date-checks/"+finding.String()+"/review", `{"review":"dismissed"}`)
 
 	// Time limits: the lawyer types the start, our code works out the end.
 	open, hours, about := uuid.New(), uuid.New(), uuid.New()
 	for id, row := range map[uuid.UUID][2]string{open: {"month", ""}, hours: {"hour", "hours"}} {
-		sql(`INSERT INTO agents.limits (id,firm_id,matter_id,file_id,file_name,passage_id,page,position,written,sentence,amount,unit,backwards,cannot)
+		sql(`INSERT INTO agents.time_limits (id,firm_id,matter_id,file_id,file_name,passage_id,page,position,written,sentence,amount,unit,backwards,cannot)
 			VALUES ($1,$2,$3,$4,'a.pdf',$4,1,0,'within one month of receipt','Pay within one month of receipt.',1,$5,false,$6)`, id, firm, matter, uuid.New(), row[0], row[1])
 	}
-	sql("INSERT INTO agents.findings (id,firm_id,matter_id,limit_id,kind) VALUES ($1,$2,$3,$4,'time_limit')", about, firm, matter, open)
-	item, inFindings := "/limits/"+open.String(), "/findings/"+about.String()+"/review"
+	sql("INSERT INTO agents.date_checks (id,firm_id,matter_id,time_limit_id,kind) VALUES ($1,$2,$3,$4,'time_limit')", about, firm, matter, open)
+	item, inFindings := "/time-limits/"+open.String(), "/date-checks/"+about.String()+"/review"
 	for _, who := range []uuid.UUID{viewer, stranger} {
 		call(who, 404, "PUT", item+"/start", `{"day":"2024-01-31"}`)
 		call(who, 404, "PUT", item+"/review", `{"review":"dismissed"}`)
@@ -207,10 +207,10 @@ func TestWhoCanDoWhat(t *testing.T) {
 	call(owner, 400, "PUT", inFindings, `{"review":"confirmed"}`)
 	call(owner, 400, "PUT", item+"/start", `{"day":"31 January"}`)
 	call(owner, 400, "PUT", item+"/start", `{"day":"2024-02-30"}`)
-	call(owner, 400, "PUT", "/limits/"+hours.String()+"/start", `{"day":"2024-01-31"}`)
-	call(owner, 404, "PUT", "/limits/"+uuid.NewString()+"/start", `{"day":"2024-01-31"}`)
+	call(owner, 400, "PUT", "/time-limits/"+hours.String()+"/start", `{"day":"2024-01-31"}`)
+	call(owner, 404, "PUT", "/time-limits/"+uuid.NewString()+"/start", `{"day":"2024-01-31"}`)
 	call(owner, 204, "PUT", item+"/start", `{"day":"2024-01-31"}`)
-	for _, p := range []string{base + "/dates", base + "/findings"} {
+	for _, p := range []string{base + "/dates", base + "/date-checks"} {
 		if got := call(owner, 200, "GET", p, ""); !strings.Contains(got, `"ends":"2024-02-29"`) || !strings.Contains(got, `"startFrom":"lawyer"`) || !strings.Contains(got, "Holidays and court rules are not considered") {
 			t.Errorf("%s after a start: %s", p, got)
 		}
@@ -219,24 +219,24 @@ func TestWhoCanDoWhat(t *testing.T) {
 	call(owner, 400, "PUT", item+"/review", `{"review":"confirmed","ends":"2024-03-01"}`)
 	call(owner, 204, "PUT", item+"/review", `{"review":"confirmed","ends":"2024-02-29"}`)
 	call(owner, 204, "PUT", inFindings, `{"review":"confirmed","ends":"2024-02-29"}`)
-	call(owner, 204, "PUT", "/limits/"+hours.String()+"/review", `{"review":"confirmed"}`)
+	call(owner, 204, "PUT", "/time-limits/"+hours.String()+"/review", `{"review":"confirmed"}`)
 	// Another start gives another date, which nobody has confirmed.
 	call(owner, 204, "PUT", item+"/start", `{"day":"2024-03-10"}`)
 	var reviews string
-	if err := admin.QueryRow(ctx, "SELECT l.review||' '||f.review||' '||l.ends FROM agents.limits l JOIN agents.findings f ON f.limit_id=l.id").Scan(&reviews); err != nil || reviews != "open open 2024-04-10" {
+	if err := admin.QueryRow(ctx, "SELECT l.review||' '||f.review||' '||l.ends FROM agents.time_limits l JOIN agents.date_checks f ON f.time_limit_id=l.id").Scan(&reviews); err != nil || reviews != "open open 2024-04-10" {
 		t.Errorf("after a new start: %q, %v", reviews, err)
 	}
 
-	call(owner, 202, "POST", "/runs/"+run.String()+"/approve", "")
-	call(owner, 202, "POST", "/runs/"+run.String()+"/stop", "")
+	call(owner, 202, "POST", "/chronology-runs/"+run.String()+"/approve", "")
+	call(owner, 202, "POST", "/chronology-runs/"+run.String()+"/stop", "")
 	if got := strings.Join(jobs.lines, " "); got != "start start go stop" {
 		t.Errorf("the job was told %q", got)
 	}
-	sql("UPDATE agents.runs SET status='finished'")
-	call(owner, 404, "POST", "/runs/"+run.String()+"/approve", "")
+	sql("UPDATE agents.chronology_runs SET status='finished'")
+	call(owner, 404, "POST", "/chronology-runs/"+run.String()+"/approve", "")
 	// A start that never reached Temporal.
-	sql("UPDATE agents.runs SET status='planning', created_at=now()-interval '1 hour'")
-	if got := call(owner, 200, "GET", base+"/runs", ""); !strings.Contains(got, "did not start") {
+	sql("UPDATE agents.chronology_runs SET status='planning', created_at=now()-interval '1 hour'")
+	if got := call(owner, 200, "GET", base+"/chronology-runs", ""); !strings.Contains(got, "did not start") {
 		t.Errorf("a lost start still looks busy: %s", got)
 	}
 }

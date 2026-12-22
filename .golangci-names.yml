@@ -19,7 +19,7 @@ linters:
       # A one- or two-letter name is fine for a few lines; past that it needs a real name.
       max-distance: 15
       min-name-length: 3
-      ignore-decls: [t *testing.T, w http.ResponseWriter, r *http.Request, tx pgx.Tx, i int, n int, ok bool, id uuid.UUID, db *tenantdb.DB, wg sync.WaitGroup]
+      ignore-decls: [t *testing.T, w http.ResponseWriter, r *http.Request, tx pgx.Tx, i int, n int, ok bool, id uuid.UUID, db *firmdb.DB, wg sync.WaitGroup]
       ignore-names: [err, ctx, id, ok, tx, db, i, j, n, s, w, r, b, at]
       check-receiver: false
       check-return: false

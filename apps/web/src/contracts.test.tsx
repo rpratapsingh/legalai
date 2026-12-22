@@ -116,7 +116,7 @@ test("a review needs a file and an approved playbook", async () => {
     ...over,
   });
   const sent = serve({
-    "/matters/p/contracts": { reviews: [] },
+    "/matters/p/contract-reviews": { reviews: [] },
     "/library": { items: [line("good"), line("old", { retired: true }), line("text", { kind: "template" })] },
     "/matters/p/files": {
       files: [
@@ -134,11 +134,11 @@ test("a review needs a file and an approved playbook", async () => {
   await userEvent.click(await screen.findByLabelText(/B good/));
   await userEvent.click(start);
   await waitFor(() => expect(went).toHaveBeenCalled());
-  expect(sent[0]).toMatchObject({ to: "POST /matters/p/contracts", body: { fileId: "f", playbookId: "good" } });
+  expect(sent[0]).toMatchObject({ to: "POST /matters/p/contract-reviews", body: { fileId: "f", playbookId: "good" } });
 });
 
 test("each rule shows its result, its place and one edit to decide", async () => {
-  const sent = serve({ "/contracts/r": review() });
+  const sent = serve({ "/contract-reviews/r": review() });
   show(<ContractView matter={matter()} reviewId="r" />);
   const cap = within(await screen.findByRole("region", { name: "Topic cap" }));
   expect(cap.getByText("Differs")).toBeTruthy();
@@ -170,7 +170,7 @@ test("each rule shows its result, its place and one edit to decide", async () =>
 
 test("unread pages and rules that were not checked are said", async () => {
   const sent = serve({
-    "/contracts/r": review({
+    "/contract-reviews/r": review({
       unread: "2, 3",
       rules: [rule("x", { status: "failed", needsYou: true, note: "This rule could not be checked. Try again." })],
     }),
@@ -178,11 +178,11 @@ test("unread pages and rules that were not checked are said", async () => {
   show(<ContractView matter={matter()} reviewId="r" />);
   expect(await screen.findByText(/These pages could not be read: 2, 3/)).toBeTruthy();
   await userEvent.click(screen.getByRole("button", { name: "Check 1 again" }));
-  await waitFor(() => expect(sent[0]!.to).toBe("POST /contracts/r/again"));
+  await waitFor(() => expect(sent[0]!.to).toBe("POST /contract-reviews/r/again"));
 });
 
 test("a viewer decides nothing", async () => {
-  serve({ "/contracts/r": review() });
+  serve({ "/contract-reviews/r": review() });
   show(<ContractView matter={matter("viewer")} reviewId="r" />);
   expect(await screen.findByText("Differs")).toBeTruthy();
   for (const name of ["Accept", "Change", "Reject", "I have dealt with this"])
@@ -248,12 +248,12 @@ test("no copy is offered to a viewer or for a PDF", async () => {
       fileName,
       rules: [rule("cap", { edit: { old: "a", new: "b", fromPlaybook: false, decision: "accepted" } })],
     });
-  serve({ "/contracts/r": c("supply.docx") });
+  serve({ "/contract-reviews/r": c("supply.docx") });
   show(<ContractView matter={matter("viewer")} reviewId="r" />);
   await screen.findByText("supply.docx");
   expect(screen.queryByRole("button", { name: /tracked changes/ })).toBeNull();
   cleanup();
-  serve({ "/contracts/r": c("supply.pdf") });
+  serve({ "/contract-reviews/r": c("supply.pdf") });
   show(<ContractView matter={matter()} reviewId="r" />);
   expect(await screen.findByText(/this is a PDF/)).toBeTruthy();
   expect(screen.queryByRole("button", { name: /tracked changes/ })).toBeNull();

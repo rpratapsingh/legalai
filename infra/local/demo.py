@@ -210,14 +210,16 @@ t = post(
 )
 out["threads"]["agent"] = t["threadId"]
 out["run"], out["table"], out["draft"], out["review"] = new(), new(), new(), new()
-post(base + "/runs", {"id": out["run"], "recipe": "chronology"})
+post(base + "/chronology-runs", {"id": out["run"], "recipe": "chronology"})
 wait(
     "the chronology",
     lambda: (
-        nina.call("GET", f"{AGENTS}/runs/{out['run']}")[1]["run"]["status"] in ("finished", "failed", "stopped") or None
+        nina.call("GET", f"{AGENTS}/chronology-runs/{out['run']}")[1]["run"]["status"]
+        in ("finished", "failed", "stopped")
+        or None
     ),
 )
-post(base + "/issues", {"id": new()})
+post(base + "/problems", {"id": new()})
 post(
     base + "/tables",
     {
@@ -232,7 +234,7 @@ post(
     },
 )
 post(
-    base + "/contracts",
+    base + "/contract-reviews",
     {"id": out["review"], "fileId": ids["supply agreement.docx"], "playbookId": items["playbook"]},
 )
 post(
@@ -243,10 +245,10 @@ post(f"{AGENTS}/drafts/{out['draft']}/write", {"id": new()})
 quiet = lambda path: wait(path, lambda: (x := nina.call("GET", path)[1]) and not x["working"] and x or None, 600)
 (
     quiet(f"{AGENTS}/tables/{out['table']}"),
-    quiet(f"{AGENTS}/contracts/{out['review']}"),
+    quiet(f"{AGENTS}/contract-reviews/{out['review']}"),
     quiet(f"{AGENTS}/drafts/{out['draft']}"),
 )
-wait("the findings", lambda: nina.call("GET", base + "/issues")[1]["run"]["status"] != "working" or None, 600)
+wait("the problems", lambda: nina.call("GET", base + "/problems")[1]["run"]["status"] != "working" or None, 600)
 wait(
     "the agent",
     lambda: all(w["status"] not in ("queued", "working") for w in nina.call("GET", base + "/work")[1]["work"]) or None,

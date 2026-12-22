@@ -23,7 +23,7 @@ import { AttachFiles } from "./files";
 import { PartPanel, partsDone } from "./parts";
 import { TaskBlock, useTell } from "./task";
 import { view } from "./useTask";
-import { Button, Label, Mark, Panel, Problem, Send, TriangleAlert, Waiting } from "./ui";
+import { Button, Label, Mark, Panel, ErrorNote, Send, TriangleAlert, Waiting } from "./ui";
 import { RecordLink } from "./records";
 import { useAnswer } from "./useAnswer";
 
@@ -110,7 +110,7 @@ export function AskBox({
   };
   return (
     <form onSubmit={send}>
-      {error ? <Problem error={error} /> : null}
+      {error ? <ErrorNote error={error} /> : null}
       <div className="rounded border border-line bg-page p-3 focus-within:border-soft">
         <textarea
           aria-label={label}
@@ -428,7 +428,7 @@ function PassagePanel({ matterId, source, onClose }: { matterId: string; source:
       }
     >
       {view.isPending && <Waiting>Opening the source…</Waiting>}
-      {view.error && <Problem error={view.error} retry={() => void view.refetch()} />}
+      {view.error && <ErrorNote error={view.error} retry={() => void view.refetch()} />}
       {view.data &&
         view.data.passages.map((p) => {
           const isCited = p.id === source.passageId;
@@ -519,9 +519,9 @@ export function ThreadView({ matter, threadId }: { matter: Matter; threadId: str
         <div className="flex-1 overflow-y-auto px-5 py-6 md:px-8">
           <div className="mx-auto max-w-[760px]">
             {thread.isPending && <Waiting>Opening the thread…</Waiting>}
-            {thread.error && <Problem error={thread.error} retry={() => void thread.refetch()} />}
-            {stop.error && <Problem error={stop.error} />}
-            {tasks.error && <Problem error={tasks.error} retry={() => void tasks.refetch()} />}
+            {thread.error && <ErrorNote error={thread.error} retry={() => void thread.refetch()} />}
+            {stop.error && <ErrorNote error={stop.error} />}
+            {tasks.error && <ErrorNote error={tasks.error} retry={() => void tasks.refetch()} />}
             {turns.map(({ q, task }) =>
               q ? (
                 <div key={q.id}>

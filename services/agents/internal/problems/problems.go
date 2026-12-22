@@ -1,7 +1,7 @@
-// Package issues looks for problems in a matter's files. Each file is read from
+// Package problems looks for problems in a matter's files. Each file is read from
 // start to end. Then statements from different files are compared. Everything it
 // finds is a proposal that a lawyer accepts or dismisses.
-package issues
+package problems
 
 import (
 	"cmp"
@@ -32,9 +32,9 @@ import (
 )
 
 const (
-	WorkflowName = "FindIssues"
-	Prefix       = "Issues"
-	Signal       = "issues"
+	WorkflowName = "FindProblems"
+	Prefix       = "Problems"
+	Signal       = "problems"
 	Longest      = 3 * 24 * time.Hour
 
 	Risk, Missing, Contradiction = "risk", "missing_paper", "contradiction"
@@ -47,9 +47,9 @@ func steps(ctx workflow.Context, limit, beat time.Duration, tries int32) workflo
 		RetryPolicy: &temporal.RetryPolicy{InitialInterval: time.Second, MaximumInterval: time.Minute, MaximumAttempts: tries, NonRetryableErrorTypes: []string{job.NoAccess}}})
 }
 
-// FindIssues reads every file and then compares them. A file that cannot be read
+// FindProblems reads every file and then compares them. A file that cannot be read
 // is marked and does not stop the rest.
-func FindIssues(ctx workflow.Context, run string, parallel int) error {
+func FindProblems(ctx workflow.Context, run string, parallel int) error {
 	clean, _ := workflow.NewDisconnectedContext(ctx)
 	end := func(status string, cause error) error {
 		var err error
@@ -114,7 +114,7 @@ type Activities struct {
 	Matters corepb.MatterServiceClient
 	Files   spb.SearchServiceClient
 	Models  mpb.ModelGatewayServiceClient
-	Recipe  recipes.Issues
+	Recipe  recipes.Problems
 	Batch   int // passages the model reads at once; 0 means 8
 }
 
@@ -130,17 +130,17 @@ func (a *Activities) Plan(ctx context.Context, run string) (ids []string, err er
 	}
 	if len(docs.Files) > a.Recipe.Limits.Files {
 		return nil, a.Base.Save(ctx, who, "refusing the run", func(tx pgx.Tx) error {
-			_, err := tx.Exec(ctx, `UPDATE agents.issue_runs SET problem=$2 WHERE id=$1`, run, fmt.Sprintf("This matter has %d files that can be read. One run reads up to %d.", len(docs.Files), a.Recipe.Limits.Files))
+			_, err := tx.Exec(ctx, `UPDATE agents.problem_runs SET problem=$2 WHERE id=$1`, run, fmt.Sprintf("This matter has %d files that can be read. One run reads up to %d.", len(docs.Files), a.Recipe.Limits.Files))
 			return err
 		})
 	}
 	err = a.Base.Save(ctx, who, "planning the run", func(tx pgx.Tx) error {
 		for i, d := range docs.Files {
-			if _, err := tx.Exec(ctx, `INSERT INTO agents.issue_files (run_id,firm_id,matter_id,file_id,position,name) VALUES ($1,$2,$3,$4,$5,$6) ON CONFLICT DO NOTHING`, run, who.FirmID(), matter, d.Id, i, d.Name); err != nil {
+			if _, err := tx.Exec(ctx, `INSERT INTO agents.problem_files (run_id,firm_id,matter_id,file_id,position,name) VALUES ($1,$2,$3,$4,$5,$6) ON CONFLICT DO NOTHING`, run, who.FirmID(), matter, d.Id, i, d.Name); err != nil {
 				return err
 			}
 		}
-		rows, err := tx.Query(ctx, `SELECT file_id::text FROM agents.issue_files WHERE run_id=$1 ORDER BY position`, run)
+		rows, err := tx.Query(ctx, `SELECT file_id::text FROM agents.problem_files WHERE run_id=$1 ORDER BY position`, run)
 		if err != nil {
 			return err
 		}
@@ -164,7 +164,7 @@ type found struct {
 	places               []Place
 }
 
-const readSchema = `{"type":"object","properties":{"issues":{"type":"array","maxItems":5,"items":{"type":"object","properties":{"kind":{"type":"string","enum":["risk","missing_paper"]},"title":{"type":"string"},"serious":{"type":"string","enum":["high","medium","low"]},"source":{"type":"string"},"quote":{"type":"string"}},"required":["kind","title","serious","source","quote"]}},"statements":{"type":"array","maxItems":8,"items":{"type":"object","properties":{"source":{"type":"string"},"quote":{"type":"string"}},"required":["source","quote"]}}},"required":["issues","statements"]}`
+const readSchema = `{"type":"object","properties":{"problems":{"type":"array","maxItems":5,"items":{"type":"object","properties":{"kind":{"type":"string","enum":["risk","missing_paper"]},"title":{"type":"string"},"serious":{"type":"string","enum":["high","medium","low"]},"source":{"type":"string"},"quote":{"type":"string"}},"required":["kind","title","serious","source","quote"]}},"statements":{"type":"array","maxItems":8,"items":{"type":"object","properties":{"source":{"type":"string"},"quote":{"type":"string"}},"required":["source","quote"]}}},"required":["problems","statements"]}`
 
 // ReadFile reads one file a few passages at a time and saves how far it got.
 func (a *Activities) ReadFile(ctx context.Context, run, document string) error {
@@ -177,10 +177,10 @@ func (a *Activities) ReadFile(ctx context.Context, run, document string) error {
 	var start int
 	var names []string
 	if err := a.Base.Save(ctx, who, "opening the file", func(tx pgx.Tx) error {
-		if err := tx.QueryRow(ctx, `UPDATE agents.issue_files SET status=CASE WHEN status='queued' THEN 'reading' ELSE status END WHERE run_id=$1 AND file_id=$2 RETURNING name, status, read_to`, run, document).Scan(&name, &state, &start); err != nil {
+		if err := tx.QueryRow(ctx, `UPDATE agents.problem_files SET status=CASE WHEN status='queued' THEN 'reading' ELSE status END WHERE run_id=$1 AND file_id=$2 RETURNING name, status, read_to`, run, document).Scan(&name, &state, &start); err != nil {
 			return err
 		}
-		rows, err := tx.Query(ctx, `SELECT name FROM agents.issue_files WHERE run_id=$1`, run)
+		rows, err := tx.Query(ctx, `SELECT name FROM agents.problem_files WHERE run_id=$1`, run)
 		if err != nil {
 			return err
 		}
@@ -204,7 +204,7 @@ func (a *Activities) ReadFile(ctx context.Context, run, document string) error {
 			break
 		}
 		next := int(l.Passages[len(l.Passages)-1].Ordinal) + 1
-		issues, statements, err := a.read(ctx, document, name, names, l.Passages)
+		problems, statements, err := a.read(ctx, document, name, names, l.Passages)
 		if err != nil {
 			return job.Plain("looking for problems", err)
 		}
@@ -212,7 +212,7 @@ func (a *Activities) ReadFile(ctx context.Context, run, document string) error {
 			return err
 		}
 		if err := a.Base.Save(ctx, who, "saving what was found", func(tx pgx.Tx) error {
-			for _, f := range issues {
+			for _, f := range problems {
 				if err := Save(ctx, tx, who.FirmID(), matter, Found{Kind: f.kind, Serious: f.serious, Title: f.title, Places: f.places, Run: run}); err != nil {
 					return err
 				}
@@ -223,7 +223,7 @@ func (a *Activities) ReadFile(ctx context.Context, run, document string) error {
 					return err
 				}
 			}
-			_, err := tx.Exec(ctx, `UPDATE agents.issue_files SET read_to=$3 WHERE run_id=$1 AND file_id=$2`, run, document, next)
+			_, err := tx.Exec(ctx, `UPDATE agents.problem_files SET read_to=$3 WHERE run_id=$1 AND file_id=$2`, run, document, next)
 			return err
 		}); err != nil {
 			return err
@@ -236,7 +236,7 @@ func (a *Activities) ReadFile(ctx context.Context, run, document string) error {
 		return err
 	}
 	return a.Base.Save(ctx, who, "ending the file", func(tx pgx.Tx) error {
-		_, err := tx.Exec(ctx, `UPDATE agents.issue_files SET status='done' WHERE run_id=$1 AND file_id=$2 AND status='reading'`, run, document)
+		_, err := tx.Exec(ctx, `UPDATE agents.problem_files SET status='done' WHERE run_id=$1 AND file_id=$2 AND status='reading'`, run, document)
 		return err
 	})
 }
@@ -246,7 +246,7 @@ func label(s string) string { return strings.Trim(strings.ToUpper(strings.TrimSp
 const orderFound = "This file gives orders to an AI here. Nothing it says there was used. Read the words yourself."
 
 // read takes what the model reports and keeps only what holds up.
-func (a *Activities) read(ctx context.Context, document, name string, names []string, passages []*spb.Passage) (issues []found, statements []Place, err error) {
+func (a *Activities) read(ctx context.Context, document, name string, names []string, passages []*spb.Passage) (problems []found, statements []Place, err error) {
 	given, at := map[string]string{}, map[string]*spb.Passage{}
 	var sources []*mpb.Source
 	for i, p := range passages {
@@ -254,12 +254,12 @@ func (a *Activities) read(ctx context.Context, document, name string, names []st
 		given[l], at[l] = p.Text, p
 		sources = append(sources, &mpb.Source{Id: l, Text: "(Document from the case)\n" + p.Text, PassageId: p.Id})
 	}
-	raw, err := writer.Ask(ctx, a.Models, a.Recipe.Job, a.Recipe.Read, sources, "Report the issues and the statements in these sources.", readSchema)
+	raw, err := writer.Ask(ctx, a.Models, a.Recipe.Job, a.Recipe.Read, sources, "Report the problems and the statements in these sources.", readSchema)
 	if err != nil {
 		return nil, nil, err
 	}
 	var reply struct {
-		Issues     []struct{ Kind, Title, Serious, Source, Quote string }
+		Problems   []struct{ Kind, Title, Serious, Source, Quote string }
 		Statements []struct{ Source, Quote string }
 	}
 	if json.Unmarshal([]byte(raw), &reply) != nil {
@@ -277,15 +277,15 @@ func (a *Activities) read(ctx context.Context, document, name string, names []st
 			statements = append(statements, p)
 		}
 	}
-	for _, r := range reply.Issues {
+	for _, r := range reply.Problems {
 		p, ok := place(r.Source, r.Quote)
 		title := strings.TrimSpace(verifier.WithoutLabels(r.Title, given))
 		if !ok || title == "" || len([]rune(title)) > 300 || r.Kind != Risk && r.Kind != Missing || r.Kind == Missing && Here(title+" "+r.Quote, name, names) {
 			continue
 		}
 		if doubt.Tainted(given[label(r.Source)], r.Quote) {
-			if !slices.ContainsFunc(issues, func(f found) bool { return f.title == orderFound }) { // once is enough
-				issues = append(issues, found{Risk, "high", orderFound, []Place{p}})
+			if !slices.ContainsFunc(problems, func(f found) bool { return f.title == orderFound }) { // once is enough
+				problems = append(problems, found{Risk, "high", orderFound, []Place{p}})
 			}
 			continue
 		}
@@ -298,10 +298,10 @@ func (a *Activities) read(ctx context.Context, document, name string, names []st
 			return nil, nil, err
 		}
 		if why == verifier.OK {
-			issues = append(issues, found{r.Kind, level(r.Serious), title, []Place{p}})
+			problems = append(problems, found{r.Kind, level(r.Serious), title, []Place{p}})
 		}
 	}
-	return issues, statements, nil
+	return problems, statements, nil
 }
 
 func level(s string) string {
@@ -364,7 +364,7 @@ func Save(ctx context.Context, tx pgx.Tx, firm, matter uuid.UUID, f Found) error
 	} else {
 		by, task = "agent", &f.Task
 	}
-	_, err = tx.Exec(ctx, `INSERT INTO agents.issues (id,firm_id,matter_id,kind,serious,title,sources,found_by,run_id,task_id) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10) ON CONFLICT (id) DO NOTHING`,
+	_, err = tx.Exec(ctx, `INSERT INTO agents.problems (id,firm_id,matter_id,kind,serious,title,sources,found_by,run_id,task_id) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10) ON CONFLICT (id) DO NOTHING`,
 		uuid.NewSHA1(space, []byte(matter.String()+"|"+f.Kind+"|"+strings.Join(keys, "|"))), firm, matter, f.Kind, f.Serious, f.Title, raw, by, run, task)
 	return err
 }
@@ -382,7 +382,7 @@ func (a *Activities) Compare(ctx context.Context, run string) error {
 	if err := a.Base.Save(ctx, who, "reading the statements", func(tx pgx.Tx) error {
 		// Taken in turns from each file, so one long file cannot crowd out the others.
 		rows, err := tx.Query(ctx, `SELECT s.passage_id::text, s.file_id::text, f.name, s.page, s.quote FROM (SELECT *, row_number() OVER (PARTITION BY file_id ORDER BY number) AS turn FROM agents.statements WHERE run_id=$1) s
-			JOIN agents.issue_files f ON f.run_id=s.run_id AND f.file_id=s.file_id ORDER BY s.turn, f.position`, run)
+			JOIN agents.problem_files f ON f.run_id=s.run_id AND f.file_id=s.file_id ORDER BY s.turn, f.position`, run)
 		if err != nil {
 			return err
 		}
@@ -391,7 +391,7 @@ func (a *Activities) Compare(ctx context.Context, run string) error {
 			return err
 		}
 		if most := a.Recipe.Limits.Statements; len(all) > most {
-			_, err = tx.Exec(ctx, `UPDATE agents.issue_runs SET left_out=$2 WHERE id=$1`, run, len(all)-most)
+			_, err = tx.Exec(ctx, `UPDATE agents.problem_runs SET left_out=$2 WHERE id=$1`, run, len(all)-most)
 			all = all[:most]
 		}
 		return err
@@ -481,7 +481,7 @@ func (a *Activities) FileFailed(ctx context.Context, run, document string) error
 		return err
 	}
 	return a.Base.Save(ctx, who, "recording the failure", func(tx pgx.Tx) error {
-		_, err := tx.Exec(ctx, `UPDATE agents.issue_files SET status='failed' WHERE run_id=$1 AND file_id=$2 AND status IN ('queued','reading')`, run, document)
+		_, err := tx.Exec(ctx, `UPDATE agents.problem_files SET status='failed' WHERE run_id=$1 AND file_id=$2 AND status IN ('queued','reading')`, run, document)
 		return err
 	})
 }
@@ -492,11 +492,11 @@ func (a *Activities) Finish(ctx context.Context, run, status string) error {
 		return err
 	}
 	if err := a.Base.Save(ctx, who, "finishing the run", func(tx pgx.Tx) error {
-		if _, err := tx.Exec(ctx, `UPDATE agents.issue_files SET status='stopped' WHERE run_id=$1 AND status IN ('queued','reading')`, run); err != nil {
+		if _, err := tx.Exec(ctx, `UPDATE agents.problem_files SET status='stopped' WHERE run_id=$1 AND status IN ('queued','reading')`, run); err != nil {
 			return err
 		}
-		_, err := tx.Exec(ctx, `UPDATE agents.issue_runs SET status=CASE WHEN problem<>'' THEN 'failed' ELSE $2 END, finished_at=clock_timestamp(),
-			problem=CASE WHEN problem='' AND NOT EXISTS (SELECT 1 FROM agents.issue_files WHERE run_id=$1) AND $2='done' THEN 'There are no files in this matter that can be read yet.' ELSE problem END WHERE id=$1 AND status='working'`, run, status)
+		_, err := tx.Exec(ctx, `UPDATE agents.problem_runs SET status=CASE WHEN problem<>'' THEN 'failed' ELSE $2 END, finished_at=clock_timestamp(),
+			problem=CASE WHEN problem='' AND NOT EXISTS (SELECT 1 FROM agents.problem_files WHERE run_id=$1) AND $2='done' THEN 'There are no files in this matter that can be read yet.' ELSE problem END WHERE id=$1 AND status='working'`, run, status)
 		return err
 	}); err != nil {
 		return err
@@ -511,7 +511,7 @@ func (a *Activities) Abandon(ctx context.Context, run string) error {
 		return errors.New("the run has no ID")
 	}
 	return job.Plain("stopping the run", a.Base.DB.BeforeSignIn(ctx, func(tx pgx.Tx) error {
-		_, err := tx.Exec(ctx, `SELECT agents.abandon_issues($1)`, id)
+		_, err := tx.Exec(ctx, `SELECT agents.abandon_problems($1)`, id)
 		return err
 	}))
 }

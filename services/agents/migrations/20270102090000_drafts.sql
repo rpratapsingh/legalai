@@ -1,6 +1,6 @@
 -- +goose Up
 -- A draft is made from one fixed version of an approved template. Its wording is
--- kept in blocks, and our code says where each one comes from:
+-- kept in paragraphs, and our code says where each one comes from:
 --   template  the firm's approved words, unchanged
 --   sourced   holds facts that passed the checks against a file or a judgment
 --   check     something is open or has no source; a lawyer must settle it
@@ -17,7 +17,7 @@ CREATE TABLE agents.draft_files (
   PRIMARY KEY (draft_id, file_id), FOREIGN KEY (draft_id, matter_id) REFERENCES agents.drafts (id, matter_id));
 CREATE TABLE agents.draft_runs (
   id uuid PRIMARY KEY, firm_id uuid NOT NULL, matter_id uuid NOT NULL, draft_id uuid NOT NULL, started_by uuid NOT NULL,
-  block_id uuid, -- set when it looks for a source for this one block
+  paragraph_id uuid, -- set when it looks for a source for this one paragraph
   status text NOT NULL DEFAULT 'working' CHECK (status IN ('working','done','stopped','failed')), created_at timestamptz NOT NULL DEFAULT now(), finished_at timestamptz,
   FOREIGN KEY (draft_id, matter_id) REFERENCES agents.drafts (id, matter_id));
 CREATE INDEX ON agents.draft_runs (draft_id) WHERE status = 'working';
@@ -29,7 +29,7 @@ CREATE TABLE agents.draft_sections (
   note text NOT NULL DEFAULT '', left_out int NOT NULL DEFAULT 0, UNIQUE (id, matter_id),
   FOREIGN KEY (draft_id, matter_id) REFERENCES agents.drafts (id, matter_id), CHECK (status NOT IN ('queued','writing') OR run_id IS NOT NULL));
 CREATE INDEX ON agents.draft_sections (draft_id, position);
-CREATE TABLE agents.draft_blocks (
+CREATE TABLE agents.draft_paragraphs (
   id uuid PRIMARY KEY, firm_id uuid NOT NULL, matter_id uuid NOT NULL, section_id uuid NOT NULL, version int NOT NULL CHECK (version > 0), position double precision NOT NULL,
   kind text NOT NULL CHECK (kind IN ('template','sourced','check','lawyer')), text text NOT NULL CHECK (text <> ''), sources jsonb NOT NULL DEFAULT '[]', note text NOT NULL DEFAULT '',
   confirmed_by uuid, confirmed_at timestamptz, removed boolean NOT NULL DEFAULT false, made_at timestamptz NOT NULL DEFAULT clock_timestamp(),
@@ -37,19 +37,19 @@ CREATE TABLE agents.draft_blocks (
   CHECK (jsonb_typeof(sources) = 'array'), CHECK (kind <> 'sourced' OR jsonb_array_length(sources) > 0),
   CHECK (kind = 'check' OR text NOT LIKE '%[[%'), -- an open gap is always something to check
   CHECK ((confirmed_by IS NULL) = (confirmed_at IS NULL)), CHECK (confirmed_by IS NULL OR kind = 'check' AND text NOT LIKE '%[[%'));
-CREATE INDEX ON agents.draft_blocks (section_id, version, position);
+CREATE INDEX ON agents.draft_paragraphs (section_id, version, position);
 -- What people did, with the words as they were before.
 CREATE TABLE agents.draft_edits (
-  id bigint GENERATED ALWAYS AS IDENTITY PRIMARY KEY, firm_id uuid NOT NULL, matter_id uuid NOT NULL, draft_id uuid NOT NULL, section_id uuid, block_id uuid REFERENCES agents.draft_blocks,
+  id bigint GENERATED ALWAYS AS IDENTITY PRIMARY KEY, firm_id uuid NOT NULL, matter_id uuid NOT NULL, draft_id uuid NOT NULL, section_id uuid, paragraph_id uuid REFERENCES agents.draft_paragraphs,
   action text NOT NULL CHECK (action IN ('edited','confirmed','reopened','removed','added','outline','version','ready','not_ready')), before text NOT NULL DEFAULT '',
   made_by uuid NOT NULL, made_at timestamptz NOT NULL DEFAULT clock_timestamp(), FOREIGN KEY (draft_id, matter_id) REFERENCES agents.drafts (id, matter_id));
 CREATE INDEX ON agents.draft_edits (draft_id, id);
-CREATE INDEX ON agents.draft_edits (block_id);
+CREATE INDEX ON agents.draft_edits (paragraph_id);
 -- +goose StatementBegin
 DO $$
 DECLARE t text;
 BEGIN
-  FOREACH t IN ARRAY ARRAY['drafts','draft_files','draft_runs','draft_sections','draft_blocks','draft_edits'] LOOP
+  FOREACH t IN ARRAY ARRAY['drafts','draft_files','draft_runs','draft_sections','draft_paragraphs','draft_edits'] LOOP
     EXECUTE format('ALTER TABLE agents.%I ENABLE ROW LEVEL SECURITY', t);
     EXECUTE format('CREATE POLICY visible ON agents.%I FOR SELECT USING (firm_id = (SELECT core.my_firm()) AND EXISTS
       (SELECT 1 FROM core.matter_access a WHERE a.firm_id = %I.firm_id AND a.person_id = (SELECT core.me()) AND a.matter_id = %I.matter_id))', t, t, t);
@@ -63,7 +63,7 @@ END $$;
 GRANT UPDATE (title, ready_by, ready_at) ON agents.drafts TO app_agents;
 GRANT UPDATE (status, finished_at) ON agents.draft_runs TO app_agents;
 GRANT UPDATE (position, heading, ask, removed, version, status, run_id, note, left_out) ON agents.draft_sections TO app_agents;
-GRANT UPDATE (kind, text, sources, note, confirmed_by, confirmed_at, removed) ON agents.draft_blocks TO app_agents;
+GRANT UPDATE (kind, text, sources, note, confirmed_by, confirmed_at, removed) ON agents.draft_paragraphs TO app_agents;
 -- How many things stand between this draft and "ready".
 -- +goose StatementBegin
 CREATE FUNCTION agents.draft_open(p_draft uuid) RETURNS int
@@ -71,8 +71,8 @@ LANGUAGE sql STABLE SET search_path = pg_catalog, agents AS $$
   SELECT (SELECT count(*) FROM agents.draft_runs WHERE draft_id = p_draft AND status = 'working')::int
     + (CASE WHEN EXISTS (SELECT 1 FROM agents.draft_sections WHERE draft_id = p_draft AND NOT removed) THEN 0 ELSE 1 END)
     + (SELECT count(*) FROM agents.draft_sections s WHERE s.draft_id = p_draft AND NOT s.removed AND (s.status IN ('queued','writing') OR s.heading LIKE '%[[%'
-        OR NOT EXISTS (SELECT 1 FROM agents.draft_blocks b WHERE b.section_id = s.id AND b.version = s.version AND NOT b.removed)))::int
-    + (SELECT count(*) FROM agents.draft_sections s JOIN agents.draft_blocks b ON b.section_id = s.id AND b.version = s.version
+        OR NOT EXISTS (SELECT 1 FROM agents.draft_paragraphs b WHERE b.section_id = s.id AND b.version = s.version AND NOT b.removed)))::int
+    + (SELECT count(*) FROM agents.draft_sections s JOIN agents.draft_paragraphs b ON b.section_id = s.id AND b.version = s.version
         WHERE s.draft_id = p_draft AND NOT s.removed AND NOT b.removed AND b.kind = 'check' AND b.confirmed_by IS NULL)::int $$;
 -- +goose StatementEnd
 -- The database itself refuses "ready" while something is open, and takes it back
@@ -93,7 +93,7 @@ END $$;
 -- +goose StatementEnd
 CREATE TRIGGER ready_means_ready BEFORE UPDATE ON agents.drafts FOR EACH ROW EXECUTE FUNCTION agents.keep_ready_honest();
 CREATE TRIGGER a_change_reopens BEFORE INSERT OR UPDATE ON agents.draft_sections FOR EACH ROW EXECUTE FUNCTION agents.keep_ready_honest();
-CREATE TRIGGER a_change_reopens BEFORE INSERT OR UPDATE ON agents.draft_blocks FOR EACH ROW EXECUTE FUNCTION agents.keep_ready_honest();
+CREATE TRIGGER a_change_reopens BEFORE INSERT OR UPDATE ON agents.draft_paragraphs FOR EACH ROW EXECUTE FUNCTION agents.keep_ready_honest();
 -- Ends a run when the person who started it can no longer act.
 -- +goose StatementBegin
 CREATE FUNCTION agents.abandon_draft(p_run uuid) RETURNS void
@@ -113,8 +113,8 @@ BEGIN
   IF NOT FOUND THEN RETURN 0; END IF;
   IF e.file IS NULL THEN
     -- Children before parents. A test fails when a table of a matter is missing here.
-    FOREACH t IN ARRAY ARRAY['draft_edits','draft_blocks','draft_runs','draft_sections','draft_files','drafts','cell_edits','cell_points','table_cells','table_rows','table_columns','table_fills','tables','findings','dates','limits','statements','issue_files','issue_runs','issues',
-      'parts','runs','part_points','part_versions','task_parts','steps','task_passages','turns','events','tasks','notes'] LOOP
+    FOREACH t IN ARRAY ARRAY['draft_edits','draft_paragraphs','draft_runs','draft_sections','draft_files','drafts','cell_edits','cell_points','table_cells','table_rows','table_columns','table_fills','tables','date_checks','dates','time_limits','statements','problem_files','problem_runs','problems',
+      'parts','chronology_runs','part_points','part_versions','task_parts','steps','task_passages','turns','events','tasks','notes'] LOOP
       IF p_count_only THEN EXECUTE format('SELECT count(*) FROM agents.%I WHERE firm_id = $1 AND matter_id = $2', t) INTO one USING e.firm, e.matter;
       ELSE EXECUTE format('DELETE FROM agents.%I WHERE firm_id = $1 AND matter_id = $2', t) USING e.firm, e.matter; GET DIAGNOSTICS one = ROW_COUNT; END IF;
       n := n + one;
@@ -126,26 +126,26 @@ BEGIN
     UNION SELECT task_id FROM agents.task_parts WHERE firm_id = e.firm AND matter_id = e.matter AND file_id = e.file) x;
   SELECT coalesce(array_length(read_it, 1), 0)
     + (SELECT count(*) FROM agents.dates WHERE firm_id = e.firm AND matter_id = e.matter AND file_id = e.file)
-    + (SELECT count(*) FROM agents.limits WHERE firm_id = e.firm AND matter_id = e.matter AND file_id = e.file)
+    + (SELECT count(*) FROM agents.time_limits WHERE firm_id = e.firm AND matter_id = e.matter AND file_id = e.file)
     + (SELECT count(*) FROM agents.parts WHERE firm_id = e.firm AND matter_id = e.matter AND file_id = e.file)
-    + (SELECT count(*) FROM agents.issue_files WHERE firm_id = e.firm AND matter_id = e.matter AND file_id = e.file)
+    + (SELECT count(*) FROM agents.problem_files WHERE firm_id = e.firm AND matter_id = e.matter AND file_id = e.file)
     + (SELECT count(*) FROM agents.table_rows WHERE firm_id = e.firm AND matter_id = e.matter AND file_id = e.file)
-    + (SELECT count(*) FROM agents.issues WHERE firm_id = e.firm AND matter_id = e.matter AND sources <> agents.scrub(sources, e.file::text, p_passages))
+    + (SELECT count(*) FROM agents.problems WHERE firm_id = e.firm AND matter_id = e.matter AND sources <> agents.scrub(sources, e.file::text, p_passages))
     + (SELECT count(*) FROM agents.draft_files WHERE firm_id = e.firm AND matter_id = e.matter AND file_id = e.file)
-    + (SELECT count(*) FROM agents.draft_blocks WHERE firm_id = e.firm AND matter_id = e.matter AND sources <> agents.scrub(sources, e.file::text, p_passages)) INTO n;
+    + (SELECT count(*) FROM agents.draft_paragraphs WHERE firm_id = e.firm AND matter_id = e.matter AND sources <> agents.scrub(sources, e.file::text, p_passages)) INTO n;
   IF p_count_only THEN RETURN n; END IF;
 
   -- What rested on the file stays in the draft, but must be checked again.
-  UPDATE agents.draft_blocks SET sources = agents.scrub(sources, e.file::text, p_passages), kind = CASE kind WHEN 'sourced' THEN 'check' ELSE kind END, confirmed_by = NULL, confirmed_at = NULL, note = 'A file this rests on was erased.'
+  UPDATE agents.draft_paragraphs SET sources = agents.scrub(sources, e.file::text, p_passages), kind = CASE kind WHEN 'sourced' THEN 'check' ELSE kind END, confirmed_by = NULL, confirmed_at = NULL, note = 'A file this rests on was erased.'
     WHERE firm_id = e.firm AND matter_id = e.matter AND sources <> agents.scrub(sources, e.file::text, p_passages);
   DELETE FROM agents.draft_files WHERE firm_id = e.firm AND matter_id = e.matter AND file_id = e.file;
-  DELETE FROM agents.findings WHERE firm_id = e.firm AND matter_id = e.matter AND (date_id IN (SELECT id FROM agents.dates WHERE file_id = e.file) OR limit_id IN (SELECT id FROM agents.limits WHERE file_id = e.file));
+  DELETE FROM agents.date_checks WHERE firm_id = e.firm AND matter_id = e.matter AND (date_id IN (SELECT id FROM agents.dates WHERE file_id = e.file) OR time_limit_id IN (SELECT id FROM agents.time_limits WHERE file_id = e.file));
   DELETE FROM agents.dates WHERE firm_id = e.firm AND matter_id = e.matter AND file_id = e.file;
-  DELETE FROM agents.limits WHERE firm_id = e.firm AND matter_id = e.matter AND file_id = e.file;
+  DELETE FROM agents.time_limits WHERE firm_id = e.firm AND matter_id = e.matter AND file_id = e.file;
   DELETE FROM agents.parts WHERE firm_id = e.firm AND matter_id = e.matter AND file_id = e.file;
   DELETE FROM agents.statements WHERE firm_id = e.firm AND matter_id = e.matter AND file_id = e.file;
-  DELETE FROM agents.issue_files WHERE firm_id = e.firm AND matter_id = e.matter AND file_id = e.file;
-  UPDATE agents.issues SET sources = agents.scrub(sources, e.file::text, p_passages) WHERE firm_id = e.firm AND matter_id = e.matter AND sources <> agents.scrub(sources, e.file::text, p_passages);
+  DELETE FROM agents.problem_files WHERE firm_id = e.firm AND matter_id = e.matter AND file_id = e.file;
+  UPDATE agents.problems SET sources = agents.scrub(sources, e.file::text, p_passages) WHERE firm_id = e.firm AND matter_id = e.matter AND sources <> agents.scrub(sources, e.file::text, p_passages);
   DELETE FROM agents.cell_edits WHERE firm_id = e.firm AND matter_id = e.matter AND cell_id IN (SELECT id FROM agents.table_cells WHERE file_id = e.file);
   DELETE FROM agents.cell_points WHERE firm_id = e.firm AND matter_id = e.matter AND cell_id IN (SELECT id FROM agents.table_cells WHERE file_id = e.file);
   DELETE FROM agents.table_cells WHERE firm_id = e.firm AND matter_id = e.matter AND file_id = e.file;
@@ -173,8 +173,8 @@ BEGIN
   IF NOT FOUND THEN RETURN 0; END IF;
   IF e.file IS NULL THEN
     -- Children before parents. A test fails when a table of a matter is missing here.
-    FOREACH t IN ARRAY ARRAY['cell_edits','cell_points','table_cells','table_rows','table_columns','table_fills','tables','findings','dates','limits','statements','issue_files','issue_runs','issues',
-      'parts','runs','part_points','part_versions','task_parts','steps','task_passages','turns','events','tasks','notes'] LOOP
+    FOREACH t IN ARRAY ARRAY['cell_edits','cell_points','table_cells','table_rows','table_columns','table_fills','tables','date_checks','dates','time_limits','statements','problem_files','problem_runs','problems',
+      'parts','chronology_runs','part_points','part_versions','task_parts','steps','task_passages','turns','events','tasks','notes'] LOOP
       IF p_count_only THEN EXECUTE format('SELECT count(*) FROM agents.%I WHERE firm_id = $1 AND matter_id = $2', t) INTO one USING e.firm, e.matter;
       ELSE EXECUTE format('DELETE FROM agents.%I WHERE firm_id = $1 AND matter_id = $2', t) USING e.firm, e.matter; GET DIAGNOSTICS one = ROW_COUNT; END IF;
       n := n + one;
@@ -186,20 +186,20 @@ BEGIN
     UNION SELECT task_id FROM agents.task_parts WHERE firm_id = e.firm AND matter_id = e.matter AND file_id = e.file) x;
   SELECT coalesce(array_length(read_it, 1), 0)
     + (SELECT count(*) FROM agents.dates WHERE firm_id = e.firm AND matter_id = e.matter AND file_id = e.file)
-    + (SELECT count(*) FROM agents.limits WHERE firm_id = e.firm AND matter_id = e.matter AND file_id = e.file)
+    + (SELECT count(*) FROM agents.time_limits WHERE firm_id = e.firm AND matter_id = e.matter AND file_id = e.file)
     + (SELECT count(*) FROM agents.parts WHERE firm_id = e.firm AND matter_id = e.matter AND file_id = e.file)
-    + (SELECT count(*) FROM agents.issue_files WHERE firm_id = e.firm AND matter_id = e.matter AND file_id = e.file)
+    + (SELECT count(*) FROM agents.problem_files WHERE firm_id = e.firm AND matter_id = e.matter AND file_id = e.file)
     + (SELECT count(*) FROM agents.table_rows WHERE firm_id = e.firm AND matter_id = e.matter AND file_id = e.file)
-    + (SELECT count(*) FROM agents.issues WHERE firm_id = e.firm AND matter_id = e.matter AND sources <> agents.scrub(sources, e.file::text, p_passages)) INTO n;
+    + (SELECT count(*) FROM agents.problems WHERE firm_id = e.firm AND matter_id = e.matter AND sources <> agents.scrub(sources, e.file::text, p_passages)) INTO n;
   IF p_count_only THEN RETURN n; END IF;
 
-  DELETE FROM agents.findings WHERE firm_id = e.firm AND matter_id = e.matter AND (date_id IN (SELECT id FROM agents.dates WHERE file_id = e.file) OR limit_id IN (SELECT id FROM agents.limits WHERE file_id = e.file));
+  DELETE FROM agents.date_checks WHERE firm_id = e.firm AND matter_id = e.matter AND (date_id IN (SELECT id FROM agents.dates WHERE file_id = e.file) OR time_limit_id IN (SELECT id FROM agents.time_limits WHERE file_id = e.file));
   DELETE FROM agents.dates WHERE firm_id = e.firm AND matter_id = e.matter AND file_id = e.file;
-  DELETE FROM agents.limits WHERE firm_id = e.firm AND matter_id = e.matter AND file_id = e.file;
+  DELETE FROM agents.time_limits WHERE firm_id = e.firm AND matter_id = e.matter AND file_id = e.file;
   DELETE FROM agents.parts WHERE firm_id = e.firm AND matter_id = e.matter AND file_id = e.file;
   DELETE FROM agents.statements WHERE firm_id = e.firm AND matter_id = e.matter AND file_id = e.file;
-  DELETE FROM agents.issue_files WHERE firm_id = e.firm AND matter_id = e.matter AND file_id = e.file;
-  UPDATE agents.issues SET sources = agents.scrub(sources, e.file::text, p_passages) WHERE firm_id = e.firm AND matter_id = e.matter AND sources <> agents.scrub(sources, e.file::text, p_passages);
+  DELETE FROM agents.problem_files WHERE firm_id = e.firm AND matter_id = e.matter AND file_id = e.file;
+  UPDATE agents.problems SET sources = agents.scrub(sources, e.file::text, p_passages) WHERE firm_id = e.firm AND matter_id = e.matter AND sources <> agents.scrub(sources, e.file::text, p_passages);
   DELETE FROM agents.cell_edits WHERE firm_id = e.firm AND matter_id = e.matter AND cell_id IN (SELECT id FROM agents.table_cells WHERE file_id = e.file);
   DELETE FROM agents.cell_points WHERE firm_id = e.firm AND matter_id = e.matter AND cell_id IN (SELECT id FROM agents.table_cells WHERE file_id = e.file);
   DELETE FROM agents.table_cells WHERE firm_id = e.firm AND matter_id = e.matter AND file_id = e.file;
@@ -218,5 +218,5 @@ BEGIN
 END $$;
 -- +goose StatementEnd
 DROP FUNCTION agents.abandon_draft(uuid);
-DROP TABLE agents.draft_edits, agents.draft_blocks, agents.draft_sections, agents.draft_runs, agents.draft_files, agents.drafts;
+DROP TABLE agents.draft_edits, agents.draft_paragraphs, agents.draft_sections, agents.draft_runs, agents.draft_files, agents.drafts;
 DROP FUNCTION agents.keep_ready_honest(), agents.draft_open(uuid);

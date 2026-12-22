@@ -7,13 +7,13 @@ import (
 
 	"github.com/jackc/pgx/v5"
 
+	"legalai.local/legalai/libs/go/firmdb"
 	"legalai.local/legalai/libs/go/telemetry"
-	"legalai.local/legalai/libs/go/tenantdb"
 )
 
 // WatchErasing keeps the number of overdue deletions up to date for the alert.
 // When it cannot look, the time of the last look grows old, which is an alert too.
-func WatchErasing(ctx context.Context, db *tenantdb.DB) {
+func WatchErasing(ctx context.Context, db *firmdb.DB) {
 	tick := time.NewTicker(time.Minute)
 	defer tick.Stop()
 	for {

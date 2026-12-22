@@ -26,10 +26,10 @@ import (
 	rpb "legalai.local/legalai/contracts/gen/go/researchv1"
 	spb "legalai.local/legalai/contracts/gen/go/searchv1"
 	"legalai.local/legalai/libs/go/authz"
+	"legalai.local/legalai/libs/go/firmdb"
 	"legalai.local/legalai/libs/go/health"
 	"legalai.local/legalai/libs/go/rpc"
 	"legalai.local/legalai/libs/go/telemetry"
-	"legalai.local/legalai/libs/go/tenantdb"
 	"legalai.local/legalai/libs/go/usage"
 	"legalai.local/legalai/services/research/internal/answer"
 	"legalai.local/legalai/services/research/internal/api"
@@ -70,7 +70,7 @@ func serve(ctx context.Context) error {
 	if err != nil || len(key) != ed25519.PublicKeySize {
 		return errors.New("SCOPE_PUBLIC_KEY is missing; get it from `core public-key`")
 	}
-	db, err := tenantdb.Open(ctx, os.Getenv("RESEARCH_DB_WRITE_URL"), os.Getenv("RESEARCH_DB_READ_URL"))
+	db, err := firmdb.Open(ctx, os.Getenv("RESEARCH_DB_WRITE_URL"), os.Getenv("RESEARCH_DB_READ_URL"))
 	if err != nil {
 		return err
 	}

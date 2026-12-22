@@ -28,8 +28,8 @@ BEGIN
   IF NOT FOUND THEN RETURN 0; END IF;
   IF e.file IS NULL THEN
     -- Children before parents. A test fails when a table of a matter is missing here.
-    FOREACH t IN ARRAY ARRAY['cell_edits','cell_points','table_cells','table_rows','table_columns','table_fills','tables','findings','dates','limits','statements','issue_files','issue_runs','issues',
-      'parts','runs','part_points','part_versions','task_parts','steps','task_passages','turns','events','tasks','notes'] LOOP
+    FOREACH t IN ARRAY ARRAY['cell_edits','cell_points','table_cells','table_rows','table_columns','table_fills','tables','date_checks','dates','time_limits','statements','problem_files','problem_runs','problems',
+      'parts','chronology_runs','part_points','part_versions','task_parts','steps','task_passages','turns','events','tasks','notes'] LOOP
       IF p_count_only THEN EXECUTE format('SELECT count(*) FROM agents.%I WHERE firm_id = $1 AND matter_id = $2', t) INTO one USING e.firm, e.matter;
       ELSE EXECUTE format('DELETE FROM agents.%I WHERE firm_id = $1 AND matter_id = $2', t) USING e.firm, e.matter; GET DIAGNOSTICS one = ROW_COUNT; END IF;
       n := n + one;
@@ -41,20 +41,20 @@ BEGIN
     UNION SELECT task_id FROM agents.task_parts WHERE firm_id = e.firm AND matter_id = e.matter AND file_id = e.file) x;
   SELECT coalesce(array_length(read_it, 1), 0)
     + (SELECT count(*) FROM agents.dates WHERE firm_id = e.firm AND matter_id = e.matter AND file_id = e.file)
-    + (SELECT count(*) FROM agents.limits WHERE firm_id = e.firm AND matter_id = e.matter AND file_id = e.file)
+    + (SELECT count(*) FROM agents.time_limits WHERE firm_id = e.firm AND matter_id = e.matter AND file_id = e.file)
     + (SELECT count(*) FROM agents.parts WHERE firm_id = e.firm AND matter_id = e.matter AND file_id = e.file)
-    + (SELECT count(*) FROM agents.issue_files WHERE firm_id = e.firm AND matter_id = e.matter AND file_id = e.file)
+    + (SELECT count(*) FROM agents.problem_files WHERE firm_id = e.firm AND matter_id = e.matter AND file_id = e.file)
     + (SELECT count(*) FROM agents.table_rows WHERE firm_id = e.firm AND matter_id = e.matter AND file_id = e.file)
-    + (SELECT count(*) FROM agents.issues WHERE firm_id = e.firm AND matter_id = e.matter AND sources <> agents.scrub(sources, e.file::text, p_passages)) INTO n;
+    + (SELECT count(*) FROM agents.problems WHERE firm_id = e.firm AND matter_id = e.matter AND sources <> agents.scrub(sources, e.file::text, p_passages)) INTO n;
   IF p_count_only THEN RETURN n; END IF;
 
-  DELETE FROM agents.findings WHERE firm_id = e.firm AND matter_id = e.matter AND (date_id IN (SELECT id FROM agents.dates WHERE file_id = e.file) OR limit_id IN (SELECT id FROM agents.limits WHERE file_id = e.file));
+  DELETE FROM agents.date_checks WHERE firm_id = e.firm AND matter_id = e.matter AND (date_id IN (SELECT id FROM agents.dates WHERE file_id = e.file) OR time_limit_id IN (SELECT id FROM agents.time_limits WHERE file_id = e.file));
   DELETE FROM agents.dates WHERE firm_id = e.firm AND matter_id = e.matter AND file_id = e.file;
-  DELETE FROM agents.limits WHERE firm_id = e.firm AND matter_id = e.matter AND file_id = e.file;
+  DELETE FROM agents.time_limits WHERE firm_id = e.firm AND matter_id = e.matter AND file_id = e.file;
   DELETE FROM agents.parts WHERE firm_id = e.firm AND matter_id = e.matter AND file_id = e.file;
   DELETE FROM agents.statements WHERE firm_id = e.firm AND matter_id = e.matter AND file_id = e.file;
-  DELETE FROM agents.issue_files WHERE firm_id = e.firm AND matter_id = e.matter AND file_id = e.file;
-  UPDATE agents.issues SET sources = agents.scrub(sources, e.file::text, p_passages) WHERE firm_id = e.firm AND matter_id = e.matter AND sources <> agents.scrub(sources, e.file::text, p_passages);
+  DELETE FROM agents.problem_files WHERE firm_id = e.firm AND matter_id = e.matter AND file_id = e.file;
+  UPDATE agents.problems SET sources = agents.scrub(sources, e.file::text, p_passages) WHERE firm_id = e.firm AND matter_id = e.matter AND sources <> agents.scrub(sources, e.file::text, p_passages);
   DELETE FROM agents.cell_edits WHERE firm_id = e.firm AND matter_id = e.matter AND cell_id IN (SELECT id FROM agents.table_cells WHERE file_id = e.file);
   DELETE FROM agents.cell_points WHERE firm_id = e.firm AND matter_id = e.matter AND cell_id IN (SELECT id FROM agents.table_cells WHERE file_id = e.file);
   DELETE FROM agents.table_cells WHERE firm_id = e.firm AND matter_id = e.matter AND file_id = e.file;

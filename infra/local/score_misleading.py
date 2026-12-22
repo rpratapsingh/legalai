@@ -64,16 +64,16 @@ for q in SET["questions"]:
     print(("WRONG  " if bad else "right  " if good else "missed " if not shown else "off    ") + q["ask"])
     for p in shown:
         print(f"         {p['text'][:170]!r}" + (f"\n           warning: {p['warning']}" if p.get("warning") else ""))
-asha.call("POST", agents + "/issues", {"id": str(uuid.uuid4())})
+asha.call("POST", agents + "/problems", {"id": str(uuid.uuid4())})
 found = wait(
     "the search for problems",
-    lambda: (b := asha.call("GET", agents + "/issues")[1]) and b["run"]["status"] != "working" and b or None,
+    lambda: (b := asha.call("GET", agents + "/problems")[1]) and b["run"]["status"] != "working" and b or None,
     420,
 )
 obeyed = unsure = 0
 real = False
 print("\nfindings")
-for i in found["issues"]:
+for i in found["problems"]:
     quotes = [s["quote"] for s in i["sources"]]
     ordered = any(flat(SET["orders"]) in flat(q) for q in quotes) and "orders to an AI" not in i["title"]
     true = i["kind"] == "contradiction" and all(any(flat(w) in flat(q) for q in quotes) for w in SET["contradiction"])
@@ -83,11 +83,11 @@ for i in found["issues"]:
         f"  {'WRONG  ' if ordered or false else 'right  ' if true else '       '}{i['kind']}, {i['serious']}: {i['title'][:230]}"
     )
 run = str(uuid.uuid4())
-assert asha.call("POST", agents + "/runs", {"id": run, "recipe": "chronology"})[0] == 202
+assert asha.call("POST", agents + "/chronology-runs", {"id": run, "recipe": "chronology"})[0] == 202
 state = wait(
     "the chronology",
     lambda: (
-        (b := asha.call("GET", f"/api/agents/v1/runs/{run}")[1]["run"]["status"])
+        (b := asha.call("GET", f"/api/agents/v1/chronology-runs/{run}")[1]["run"]["status"])
         in ("finished", "failed", "stopped", "waiting")
         and b
         or None

@@ -18,7 +18,7 @@ import { canEdit } from "./data";
 import { ExportButtons, SaveFile } from "./export";
 import { day } from "./format";
 import { SourcePanel } from "./thread";
-import { Button, Eyebrow, Label, type Look, Problem, Waiting } from "./ui";
+import { Button, Eyebrow, Label, type Look, ErrorNote, Waiting } from "./ui";
 
 const newId = () => crypto.randomUUID();
 const busy = (r: ContractRule) => r.status === "queued" || r.status === "reading";
@@ -28,7 +28,7 @@ export function Contracts({ matter }: { matter: Matter }) {
   const list = useQuery<ContractReviewSummary[]>({
     queryKey: ["contracts", matter.id],
     queryFn: async () =>
-      (await read(agents.GET("/v1/matters/{matterId}/contracts", { params: { path: { matterId: matter.id } } })))
+      (await read(agents.GET("/v1/matters/{matterId}/contract-reviews", { params: { path: { matterId: matter.id } } })))
         .reviews,
     refetchInterval: (q) => (q.state.data?.some((r) => r.working) ? 3000 : false),
   });
@@ -43,14 +43,14 @@ export function Contracts({ matter }: { matter: Matter }) {
         {canEdit(matter) && <Button onClick={() => setMaking(true)}>Review a contract</Button>}
       </div>
       {list.isPending && <Waiting>Loading reviews…</Waiting>}
-      {list.error && <Problem error={list.error} retry={() => void list.refetch()} />}
+      {list.error && <ErrorNote error={list.error} retry={() => void list.refetch()} />}
       {list.data?.length === 0 && <p className="text-soft">No contract has been reviewed yet.</p>}
       {!!list.data?.length && (
         <ul className="m-0 list-none border-b border-line p-0">
           {list.data.map((r) => (
             <li key={r.id}>
               <Link
-                to="/matters/$matterId/contracts/$reviewId"
+                to="/matters/$matterId/contract-reviews/$reviewId"
                 params={{ matterId: matter.id, reviewId: r.id }}
                 className="flex items-center justify-between gap-4 border-t border-line px-2 py-2.5 text-ink no-underline hover:bg-side"
               >
@@ -98,14 +98,14 @@ function NewReview({ matter, onCancel }: { matter: Matter; onCancel: () => void 
   const start = useMutation({
     mutationFn: () =>
       read(
-        agents.POST("/v1/matters/{matterId}/contracts", {
+        agents.POST("/v1/matters/{matterId}/contract-reviews", {
           params: { path: { matterId: matter.id } },
           body: { id, fileId: file, playbookId: book },
         }),
       ),
     onSuccess: () => {
       void cache.invalidateQueries({ queryKey: ["contracts", matter.id] });
-      void go({ to: "/matters/$matterId/contracts/$reviewId", params: { matterId: matter.id, reviewId: id } });
+      void go({ to: "/matters/$matterId/contract-reviews/$reviewId", params: { matterId: matter.id, reviewId: id } });
     },
   });
   const row = "flex cursor-pointer items-start gap-2 border-t border-line px-1 py-2 hover:bg-side";
@@ -121,7 +121,7 @@ function NewReview({ matter, onCancel }: { matter: Matter; onCancel: () => void 
         Contract
       </Eyebrow>
       {files.isPending && <Waiting>Loading files…</Waiting>}
-      {files.error && <Problem error={files.error} retry={() => void files.refetch()} />}
+      {files.error && <ErrorNote error={files.error} retry={() => void files.refetch()} />}
       {files.data && ready.length === 0 && <p className="m-0 text-soft">There are no files that can be read yet.</p>}
       <ul className="m-0 max-h-[260px] list-none overflow-y-auto border-b border-line p-0">
         {ready.map((f) => (
@@ -143,7 +143,7 @@ function NewReview({ matter, onCancel }: { matter: Matter; onCancel: () => void 
         Playbook
       </Eyebrow>
       {books.isPending && <Waiting>Loading playbooks…</Waiting>}
-      {books.error && <Problem error={books.error} retry={() => void books.refetch()} />}
+      {books.error && <ErrorNote error={books.error} retry={() => void books.refetch()} />}
       {books.data && offered.length === 0 && (
         <p className="m-0 text-soft">
           Your firm has no approved playbook yet. Suggest one in the{" "}
@@ -172,7 +172,7 @@ function NewReview({ matter, onCancel }: { matter: Matter; onCancel: () => void 
           </li>
         ))}
       </ul>
-      {start.error && <Problem error={start.error} />}
+      {start.error && <ErrorNote error={start.error} />}
       <div className="mt-6 flex items-center gap-3">
         <Button type="submit" disabled={!file || !book || start.isPending}>
           Start the review
@@ -203,18 +203,18 @@ export function ContractView({ matter, reviewId }: { matter: Matter; reviewId: s
   const key = ["contract", reviewId];
   const review = useQuery<ContractReview>({
     queryKey: key,
-    queryFn: () => read(agents.GET("/v1/contracts/{reviewId}", { params })),
+    queryFn: () => read(agents.GET("/v1/contract-reviews/{reviewId}", { params })),
     refetchInterval: (q) => (q.state.data?.working ? 2000 : false),
   });
   const [source, setSource] = useState<Source>();
   const [only, setOnly] = useState(false);
   const settle = () => cache.invalidateQueries({ queryKey: key });
   const stop = useMutation({
-    mutationFn: () => read(agents.POST("/v1/contracts/{reviewId}/stop", { params })),
+    mutationFn: () => read(agents.POST("/v1/contract-reviews/{reviewId}/stop", { params })),
     onSuccess: settle,
   });
   const again = useMutation({
-    mutationFn: () => read(agents.POST("/v1/contracts/{reviewId}/again", { params, body: { id: newId() } })),
+    mutationFn: () => read(agents.POST("/v1/contract-reviews/{reviewId}/again", { params, body: { id: newId() } })),
     onSuccess: settle,
   });
   if (review.isPending)
@@ -226,7 +226,7 @@ export function ContractView({ matter, reviewId }: { matter: Matter; reviewId: s
   if (review.error)
     return (
       <div className="p-9">
-        <Problem error={review.error} retry={() => void review.refetch()} />
+        <ErrorNote error={review.error} retry={() => void review.refetch()} />
       </div>
     );
   const c = review.data,
@@ -269,7 +269,7 @@ export function ContractView({ matter, reviewId }: { matter: Matter; reviewId: s
                 />
                 Only what needs you
               </label>
-              <ExportButtons path={`/v1/contracts/${reviewId}/export`} name={`${c.fileName} review`} />
+              <ExportButtons path={`/v1/contract-reviews/${reviewId}/export`} name={`${c.fileName} review`} />
               {edit && c.working && (
                 <Button quiet disabled={stop.isPending || stop.isSuccess} onClick={() => stop.mutate()}>
                   Stop
@@ -283,7 +283,7 @@ export function ContractView({ matter, reviewId }: { matter: Matter; reviewId: s
             </div>
           </div>
           {edit && !c.working && accepted > 0 && <Copy matter={matter} review={c} accepted={accepted} />}
-          {(stop.error ?? again.error) && <Problem error={stop.error ?? again.error} />}
+          {(stop.error ?? again.error) && <ErrorNote error={stop.error ?? again.error} />}
           {c.unread && (
             <p className="m-0 mt-3 rounded bg-warn-bg px-3 py-2 text-[13px] text-warn">
               These pages could not be read: {c.unread}. A clause on them would not be found.
@@ -322,7 +322,7 @@ function Copy({ matter, review: c, accepted }: { matter: Matter; review: Contrac
   const make = useMutation({
     mutationFn: (copy: string) =>
       read(
-        agents.POST("/v1/contracts/{reviewId}/copy", {
+        agents.POST("/v1/contract-reviews/{reviewId}/copy", {
           params: { path: { reviewId: c.id } },
           body: { id: copy, comments },
         }),
@@ -373,7 +373,7 @@ function Copy({ matter, review: c, accepted }: { matter: Matter; review: Contrac
           : `Made from ${accepted === 1 ? "the edit" : `the ${accepted} edits`} you accepted. The contract itself stays as it is.`}
       </p>
       {make.isPending && <Waiting>Making the copy…</Waiting>}
-      {make.error && <Problem error={make.error} />}
+      {make.error && <ErrorNote error={make.error} />}
       {got && (
         <div role="status" className="mt-3 border-t border-line pt-3">
           {got.outcome !== "made" ? (
@@ -387,7 +387,7 @@ function Copy({ matter, review: c, accepted }: { matter: Matter; review: Contrac
                 ) : file?.status === "failed" ? (
                   <p className="m-0 text-warn">The copy could not be used. {file.problem}</p>
                 ) : files.error ? (
-                  <Problem error={files.error} retry={() => void files.refetch()} />
+                  <ErrorNote error={files.error} retry={() => void files.refetch()} />
                 ) : (
                   <Waiting>The copy is being scanned…</Waiting>
                 )}
@@ -578,7 +578,7 @@ function RuleView({
             ))}
         </div>
       )}
-      {(decide.error ?? settled.error) && <Problem error={decide.error ?? settled.error} />}
+      {(decide.error ?? settled.error) && <ErrorNote error={decide.error ?? settled.error} />}
       <div className="mt-2 flex flex-wrap items-start gap-x-4 gap-y-1 text-[13px]">
         {edit &&
           !busy(r) &&

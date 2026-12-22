@@ -18,12 +18,12 @@ import (
 
 	pb "legalai.local/legalai/contracts/gen/go/corev1"
 	"legalai.local/legalai/libs/go/authz"
-	"legalai.local/legalai/libs/go/tenantdb"
+	"legalai.local/legalai/libs/go/firmdb"
 )
 
 type Server struct {
 	pb.UnimplementedFileJobServiceServer
-	DB  *tenantdb.DB
+	DB  *firmdb.DB
 	Key ed25519.PrivateKey
 }
 

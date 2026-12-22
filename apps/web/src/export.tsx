@@ -1,6 +1,6 @@
 import { ApiError, referenceOf, core, read } from "@legalai/api-client";
 import { useMutation } from "@tanstack/react-query";
-import { Button, Download, Problem } from "./ui";
+import { Button, Download, ErrorNote } from "./ui";
 
 const kinds = { excel: { label: "Excel", end: "xlsx" }, word: { label: "Word", end: "docx" } } as const;
 
@@ -55,7 +55,7 @@ export function SaveFile({
         <Download size={13} aria-hidden />
         {label}
       </Button>
-      {save.error && <Problem error={save.error} />}
+      {save.error && <ErrorNote error={save.error} />}
     </span>
   );
 }
@@ -97,7 +97,7 @@ export function ExportButtons({
             {kinds[k].label}
           </Button>
         ))}
-      {save.error && <Problem error={save.error} />}
+      {save.error && <ErrorNote error={save.error} />}
     </span>
   );
 }

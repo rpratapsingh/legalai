@@ -131,7 +131,7 @@ def sql(q):
 if "KUBERNETES_SERVICE_HOST" not in os.environ:
     held = lambda: int(
         sql(
-            f"SELECT count(*) FROM modelgw.calls c WHERE c.matter_id = '{m}' AND (c::text ILIKE '%{ODD}%' OR EXISTS (SELECT 1 FROM modelgw.call_sources s WHERE s.call_id = c.id AND s.text ILIKE '%{ODD}%'))"
+            f"SELECT count(*) FROM modelgw.model_calls c WHERE c.matter_id = '{m}' AND (c::text ILIKE '%{ODD}%' OR EXISTS (SELECT 1 FROM modelgw.model_call_sources s WHERE s.call_id = c.id AND s.text ILIKE '%{ODD}%'))"
         )
     )
     before = held()

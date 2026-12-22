@@ -3,7 +3,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useEffect, useRef, useState } from "react";
 import { day } from "./format";
 import { Paragraphs } from "./thread";
-import { Button, ChevronRight, Eyebrow, Label, type Look, Panel, Problem, Waiting } from "./ui";
+import { Button, ChevronRight, Eyebrow, Label, type Look, Panel, ErrorNote, Waiting } from "./ui";
 
 const states: Record<TaskPart["status"], { text: string; look: Look }> = {
   queued: { text: "Open", look: "open" },
@@ -141,7 +141,7 @@ function Part({ open, canEdit, onOpen, onSource, onClose, onChanged }: Props) {
       }
     >
       {part.isPending && <Waiting>Opening the part…</Waiting>}
-      {part.error && <Problem error={part.error} retry={() => void part.refetch()} />}
+      {part.error && <ErrorNote error={part.error} retry={() => void part.refetch()} />}
       {d && using && (
         <div className="text-[13px]">
           <Eyebrow as="h3" className="mt-4 mb-1">
@@ -206,7 +206,7 @@ function Part({ open, canEdit, onOpen, onSource, onClose, onChanged }: Props) {
                 onChange={(e) => setText(e.target.value)}
                 className="block w-full resize-none rounded border border-line bg-page px-3 py-2 text-sm text-ink outline-none placeholder:text-soft focus:border-soft"
               />
-              {ask.error && <Problem error={ask.error} />}
+              {ask.error && <ErrorNote error={ask.error} />}
               <div className="mt-2 flex gap-2">
                 <Button type="submit" disabled={!text.trim() || waits || ask.isPending}>
                   Ask
