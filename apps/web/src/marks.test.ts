@@ -16,6 +16,11 @@ test("spaces, line ends, hyphens and letter forms do not hide the words", () => 
   expect(cut("Any page", " — ")).toBeUndefined();
 });
 
+test("words that stand on the page twice are not marked, because the wrong one would mislead", () => {
+  expect(cut("Rent is due. Later: rent is due.", "rent is due")).toBeUndefined();
+  expect(cut("Rent is due on the fifth.", "rent is due")).toBe("Rent is due");
+});
+
 test("one misread word does not lose a long passage, but a different one is never marked", () => {
   const said =
     "Either side may end this agreement on sixty days written notice, and the deposit is then returned within thirty days of the keys being handed over.";

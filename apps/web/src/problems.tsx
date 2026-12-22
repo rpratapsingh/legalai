@@ -1,7 +1,7 @@
 import { agents, type Problem, type ProblemList, type Matter, read, type Source } from "@legalai/api-client";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { type ReactNode, useState } from "react";
-import { canEdit } from "./data";
+import { canEdit, gone } from "./data";
 import { ExportButtons } from "./export";
 import { SourcePanel } from "./thread";
 import { Button, Eyebrow, Flag, Label, type Look, ErrorNote, Search, Waiting } from "./ui";
@@ -42,7 +42,7 @@ export function Problems({ matter, switcher }: { matter: Matter; switcher?: Reac
   const list = useQuery<ProblemList>({
     queryKey: key,
     queryFn: () => read(agents.GET("/v1/matters/{matterId}/problems", { params })),
-    refetchInterval: (q) => (q.state.data?.run?.status === "working" ? 2000 : false),
+    refetchInterval: (q) => (!gone(q.state.error) && q.state.data?.run?.status === "working" ? 2000 : false),
   });
   const settle = () => cache.invalidateQueries({ queryKey: key });
   const look = useMutation({

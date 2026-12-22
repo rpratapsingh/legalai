@@ -103,8 +103,15 @@ export const put = (edits: EditForWord[], ids: string[]): Promise<Map<string, Ou
       if (doc.changeTrackingMode !== "TrackAll") throw new Error("tracked changes cannot be switched on");
       // New clauses follow the same paragraph, so the last goes in first.
       const chosen = edits.filter((e) => ids.includes(e.ruleId));
-      for (const e of [...chosen.filter((x) => x.old), ...chosen.filter((x) => !x.old).reverse()])
-        done.set(e.ruleId, await one(context, edits, e));
+      for (const e of [...chosen.filter((x) => x.old), ...chosen.filter((x) => !x.old).reverse()]) {
+        try {
+          done.set(e.ruleId, await one(context, edits, e));
+        } catch {
+          // What is already in stays reported. This one and the rest wait for a person.
+          done.set(e.ruleId, "look");
+          break;
+        }
+      }
     } finally {
       doc.changeTrackingMode = mode;
       await context.sync();

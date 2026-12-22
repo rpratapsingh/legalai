@@ -1,5 +1,6 @@
 import type { Ending, Paragraph, Question } from "@legalai/api-client";
 import { useEffect, useRef, useState } from "react";
+import { follow, numbered } from "./stream";
 
 export type Live = {
   paragraphs: Paragraph[];
@@ -17,8 +18,8 @@ const fromSaved = (q: Question): Live => ({
   lost: false,
 });
 
-/** Follows an answer as it is written. The browser reconnects by itself and
- *  continues from the last paragraph it received. */
+/** Follows an answer as it is written. A dropped connection is opened again
+ *  (see follow); only a refusal ends it as lost. */
 export function useAnswer(question: Question, onEnd: () => void): Live {
   const [live, setLive] = useState(() => fromSaved(question));
   const ended = useRef(onEnd);
@@ -32,29 +33,30 @@ export function useAnswer(question: Question, onEnd: () => void): Live {
       setLive(fromSaved(question));
       return;
     }
-    const stream = new EventSource(`/api/research/v1/questions/${question.id}/events`);
-    stream.addEventListener("paragraph", (e) => {
-      const p = JSON.parse((e as MessageEvent<string>).data) as Paragraph;
-      setLive((l) =>
-        l.paragraphs.some((x) => x.number === p.number)
-          ? l
-          : { ...l, lost: false, paragraphs: [...l.paragraphs, p].sort((a, b) => a.number - b.number) },
-      );
-    });
-    stream.addEventListener("end", (e) => {
-      stream.close();
-      const end = JSON.parse((e as MessageEvent<string>).data) as Ending;
-      setLive((l) => ({ ...l, ...end, lost: false }));
-      ended.current();
-    });
-    stream.onerror = () => {
-      // Closed means refused: signed out, or no longer on this matter.
-      if (stream.readyState === EventSource.CLOSED) {
+    const stop = follow(
+      () => `/api/research/v1/questions/${question.id}/events`,
+      {
+        paragraph: (data) => {
+          const p = numbered<Paragraph>(data);
+          setLive((l) =>
+            l.paragraphs.some((x) => x.number === p.number)
+              ? l
+              : { ...l, lost: false, paragraphs: [...l.paragraphs, p].sort((a, b) => a.number - b.number) },
+          );
+        },
+        end: (data) => {
+          stop();
+          setLive((l) => ({ ...l, ...(data as Ending), lost: false }));
+          ended.current();
+        },
+      },
+      () => {
+        // Refused: signed out, or no longer on this matter.
         setLive((l) => ({ ...l, lost: true }));
         ended.current();
-      }
-    };
-    return () => stream.close();
+      },
+    );
+    return stop;
     // A saved question changes only when it has finished.
   }, [question.id, running]);
   return live;

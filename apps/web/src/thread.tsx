@@ -367,7 +367,11 @@ export function SourcePanel(p: { matterId: string; source: Source; onClose: () =
 function PassagePanel({ matterId, source, onClose }: { matterId: string; source: Source; onClose: () => void }) {
   const isFile = source.kind === "file";
   const view = useQuery<PassageView>({
-    queryKey: ["passage", source.kind, source.passageId],
+    // A file can be erased or its matter closed to this person, so its passages are
+    // asked for each time and kept per matter. Public law does not change.
+    queryKey: isFile
+      ? ["passage", source.kind, matterId, source.passageId]
+      : ["passage", source.kind, source.passageId],
     queryFn: () =>
       isFile
         ? read(
@@ -376,7 +380,8 @@ function PassagePanel({ matterId, source, onClose }: { matterId: string; source:
             }),
           )
         : read(research.GET("/v1/passages/{passageId}", { params: { path: { passageId: source.passageId } } })),
-    staleTime: Infinity,
+    staleTime: isFile ? 0 : Infinity,
+    gcTime: isFile ? 0 : undefined,
   });
   const heading = useRef<HTMLHeadingElement>(null);
   const cited = useRef<HTMLElement>(null);

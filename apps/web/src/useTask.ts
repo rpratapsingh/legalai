@@ -9,6 +9,7 @@ import type {
   TaskPart,
   TaskStep,
 } from "@legalai/api-client";
+import { follow, numbered } from "./stream";
 import { useEffect, useRef, useState } from "react";
 
 type Item = { number: number } & (
@@ -88,8 +89,8 @@ const saved = (t: Task): Live => ({
 });
 export const isOpen = (s: Task["status"]) => s === "working" || s === "waiting";
 
-/** Follows a task as it works. The browser reconnects by itself and continues
- *  from the last event it received. */
+/** Follows a task as it works. A dropped connection is opened again from the
+ *  last event received (see follow); only a refusal ends it as lost. */
 export function useTask(task: Task, onEnd: () => void): Live {
   const [live, setLive] = useState(() => saved(task));
   const ended = useRef(onEnd);
@@ -105,39 +106,42 @@ export function useTask(task: Task, onEnd: () => void): Live {
     }
     const from = task.events.at(-1)?.number ?? 0,
       began = Date.now() - task.seconds * 1000;
-    const stream = new EventSource(`/api/agents/v1/tasks/${task.id}/events?after=${from}`);
-    stream.addEventListener("change", (e) => {
-      const x = JSON.parse((e as MessageEvent<string>).data) as TaskEvent;
-      setLive((l) =>
-        l.events.some((y) => y.number === x.number)
-          ? l
-          : {
-              ...l,
-              lost: false,
-              status: x.kind === "question" ? "waiting" : x.kind === "reply" ? "working" : l.status,
-              events: [...l.events, x],
-            },
-      );
-    });
-    stream.addEventListener("end", (e) => {
-      stream.close();
-      const end = JSON.parse((e as MessageEvent<string>).data) as TaskEnding;
-      setLive((l) => ({ ...l, ...end, lost: false }));
-      ended.current();
-    });
-    stream.onerror = () => {
-      // Closed means refused: signed out, or no longer on this matter.
-      if (stream.readyState === EventSource.CLOSED) {
+    let last = from;
+    const stop = follow(
+      () => `/api/agents/v1/tasks/${task.id}/events?after=${last}`,
+      {
+        change: (data) => {
+          const x = numbered<TaskEvent>(data);
+          last = Math.max(last, x.number);
+          setLive((l) =>
+            l.events.some((y) => y.number === x.number)
+              ? l
+              : {
+                  ...l,
+                  lost: false,
+                  status: x.kind === "question" ? "waiting" : x.kind === "reply" ? "working" : l.status,
+                  events: [...l.events, x],
+                },
+          );
+        },
+        end: (data) => {
+          stop();
+          setLive((l) => ({ ...l, ...(data as TaskEnding), lost: false }));
+          ended.current();
+        },
+      },
+      () => {
+        // Refused: signed out, or no longer on this matter.
         setLive((l) => ({ ...l, lost: true }));
         ended.current();
-      }
-    };
+      },
+    );
     const tick = setInterval(
       () => setLive((l) => (isOpen(l.status) ? { ...l, seconds: Math.round((Date.now() - began) / 1000) } : l)),
       1000,
     );
     return () => {
-      stream.close();
+      stop();
       clearInterval(tick);
     };
     // A saved task changes only when it has ended.

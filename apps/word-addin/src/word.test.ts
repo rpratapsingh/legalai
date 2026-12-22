@@ -169,3 +169,47 @@ test("a place can be shown", async () => {
   await show(all, "end");
   expect(w.selected).toBe(2);
 });
+
+test("a new clause is in only where it belongs, not wherever its words appear", async () => {
+  // The same sentence already stands at the end, but not after clause 3.
+  open([...LINES.slice(0, 4), "Signed by both sides.", "One arbitrator."]);
+  expect((await states([law]))["law"]).toBe("open");
+  expect([...(await put([law], ["law"])).values()]).toEqual(["in"]);
+  expect((await states([law]))["law"]).toBe("in");
+});
+
+test("a new clause with no words is a problem, never in", async () => {
+  open();
+  expect((await states([edit("blank", "", "  \n ", LINES[3]!)]))["blank"]).toBe("problem");
+});
+
+test("when Word fails part way, what went in is still reported", async () => {
+  const w = open();
+  const word = (globalThis as unknown as { Word: { run: (f: (c: never) => Promise<unknown>) => Promise<unknown> } })
+      .Word,
+    run = word.run;
+  word.run = (f) =>
+    run(((c: { document: { body: { paragraphs: { items: { search: unknown }[] } } } }) => {
+      const list = c.document.body.paragraphs;
+      const items = Object.getOwnPropertyDescriptor(list, "items")!;
+      Object.defineProperty(list, "items", {
+        get: () =>
+          (items.get!.call(list) as { search: unknown }[]).map((p, i) =>
+            i === 2
+              ? Object.assign(p, {
+                  search: () => {
+                    throw new Error("SearchStringInvalidOrTooLong");
+                  },
+                })
+              : p,
+          ),
+      });
+      return f(c as never);
+    }) as never);
+  const done = await put(all, ["cap", "end", "days"]);
+  expect(done.get("cap")).toBe("in");
+  expect(done.get("end")).toBe("look");
+  expect(done.has("days")).toBe(false); // not tried after the failure
+  expect(w.marks()[1]).toContain("[+9,00,000+]");
+  expect(w.mode).toBe("Off");
+});
