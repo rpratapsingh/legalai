@@ -169,15 +169,15 @@ var word = regexp.MustCompile(`[A-Za-z][A-Za-z]+`)
 var caseAfter = regexp.MustCompile(`(?i)^(?:['’]?s)?\W{0,3}(?:\w+\W+){0,3}?(?:case|supra|judge?ment|decision)(?:\b|\d)`)
 
 // shortForms finds short forms in a sentence.
-func shortForms(s string, known []nick) (out []Mention) {
+func shortForms(sentence string, known []nick) (out []Mention) {
 	type at struct {
 		w          string
 		start, end int
 	}
 	var ws []at
-	for _, x := range word.FindAllStringIndex(s, -1) {
-		if unicode.IsUpper(rune(s[x[0]])) {
-			ws = append(ws, at{strings.ToLower(s[x[0]:x[1]]), x[0], x[1]})
+	for _, x := range word.FindAllStringIndex(sentence, -1) {
+		if unicode.IsUpper(rune(sentence[x[0]])) {
+			ws = append(ws, at{strings.ToLower(sentence[x[0]:x[1]]), x[0], x[1]})
 		}
 	}
 	for _, n := range known {
@@ -203,14 +203,14 @@ func shortForms(s string, known []nick) (out []Mention) {
 				if !ok {
 					continue
 				}
-			} else if !caseAfter.MatchString(s[end:]) {
+			} else if !caseAfter.MatchString(sentence[end:]) {
 				continue
 			}
 			// "Ram Sarup" is not the case whose party is "Pritam Sarup".
 			if i > 0 && ws[i-1].end+1 == a.start && !n.side[ws[i-1].w] && !notInName[ws[i-1].w] && !filler[ws[i-1].w] {
 				continue
 			}
-			if otherCourt.MatchString(tail(s, a.start, 130)) || otherCourt.MatchString(initials.ReplaceAllString(tail(s, a.start, 130), "")) {
+			if otherCourt.MatchString(tail(sentence, a.start, 130)) || otherCourt.MatchString(initials.ReplaceAllString(tail(sentence, a.start, 130), "")) {
 				continue
 			}
 			out = append(out, Mention{Case: n.c, Start: a.start, End: end})
@@ -384,8 +384,8 @@ func tail(s string, at, n int) string {
 	return strings.ToValidUTF8(s[max(0, at-n):at], "")
 }
 
-func judge(self *Case, s string, ms, before []Mention, quotes bool) (out []Finding) {
-	if argued.MatchString(s) || lowerDid.MatchString(s) {
+func judge(self *Case, sentence string, mentions, before []Mention, quotes bool) (out []Finding) {
+	if argued.MatchString(sentence) || lowerDid.MatchString(sentence) {
 		return nil
 	}
 	add := func(kind Kind, by *Case, cases ...*Case) {
@@ -397,18 +397,18 @@ func judge(self *Case, s string, ms, before []Mention, quotes bool) (out []Findi
 	}
 	// object is what the words at `at` speak about, when it stands before them.
 	object := func(at int) []*Case {
-		if i := lastBefore(ms, at); i >= 0 {
-			between := aside.ReplaceAllString(s[ms[i].End:at], " ")
-			lead := s[:ms[i].Start]
+		if i := lastBefore(mentions, at); i >= 0 {
+			between := aside.ReplaceAllString(sentence[mentions[i].End:at], " ")
+			lead := sentence[:mentions[i].Start]
 			// "In X the earlier view was overruled" speaks about the view, not X,
 			// and "contrary to X" makes X the measure, not the thing judged.
 			if didIt.MatchString(lead) || opening.MatchString(lead) && another.MatchString(supra.ReplaceAllString(between, "")) && !relative.MatchString(between) && !itsView.MatchString(lead) || reports.MatchString(between) || measure.MatchString(lead) && !relative.MatchString(between) {
 				return nil
 			}
-			return together(s, ms, i)
+			return together(sentence, mentions, i)
 		}
-		if len(before) > 0 && pointsBack.MatchString(s[:at]) && !otherThan.MatchString(s[:at]) {
-			if plural.MatchString(s[:at]) {
+		if len(before) > 0 && pointsBack.MatchString(sentence[:at]) && !otherThan.MatchString(sentence[:at]) {
+			if plural.MatchString(sentence[:at]) {
 				var all []*Case
 				for _, m := range before {
 					all = append(all, m.Case)
@@ -420,88 +420,88 @@ func judge(self *Case, s string, ms, before []Mention, quotes bool) (out []Findi
 		return nil
 	}
 	voice := func(at int) *Case {
-		if quotes || past.MatchString(tail(aside.ReplaceAllString(s[:at], " "), -1, 60)) && !strings.Contains(strings.ToLower(tail(s, at, 20)), "hereby") {
+		if quotes || past.MatchString(tail(aside.ReplaceAllString(sentence[:at], " "), -1, 60)) && !strings.Contains(strings.ToLower(tail(sentence, at, 20)), "hereby") {
 			return nil
 		}
 		return self
 	}
 
-	if !unsure.MatchString(s) {
-		for _, x := range overrule.FindAllStringIndex(s, -1) {
-			lead := tail(s, x[0], 60)
+	if !unsure.MatchString(sentence) {
+		for _, match := range overrule.FindAllStringIndex(sentence, -1) {
+			lead := tail(sentence, match[0], 60)
 			if notDone.MatchString(lead) || doctrine.MatchString(lead) {
 				continue
 			}
 			kind := Overruled
-			if partly.MatchString(s) {
+			if partly.MatchString(sentence) {
 				kind = PartlyOverruled
 			}
-			if byStatute.MatchString(tail(s, x[0], 30)) || byStatute.MatchString(s[x[1]:min(len(s), x[1]+30)]) {
+			if byStatute.MatchString(tail(sentence, match[0], 30)) || byStatute.MatchString(sentence[match[1]:min(len(sentence), match[1]+30)]) {
 				kind = Superseded
 			}
-			isPassive := strings.HasSuffix(strings.ToLower(s[x[0]:x[1]]), "ruled") && !active.MatchString(lead) && (passive.MatchString(lead) || byNext.MatchString(s[x[1]:]))
-			next := firstAfter(ms, x[1])
+			isPassive := strings.HasSuffix(strings.ToLower(sentence[match[0]:match[1]]), "ruled") && !active.MatchString(lead) && (passive.MatchString(lead) || byNext.MatchString(sentence[match[1]:]))
+			next := firstAfter(mentions, match[1])
 			if isPassive {
 				from := 0
-				if i := lastBefore(ms, x[0]); i >= 0 {
-					from = ms[i].End
+				if i := lastBefore(mentions, match[0]); i >= 0 {
+					from = mentions[i].End
 				}
-				if notCase.MatchString(s[from:x[0]]) {
+				if notCase.MatchString(sentence[from:match[0]]) {
 					continue
 				}
-				by := voice(x[0])
-				if next >= 0 && ms[next].Start-x[1] < 220 && agent.MatchString(s[x[1]:ms[next].Start]) {
-					by = ms[next].Case
+				by := voice(match[0])
+				if next >= 0 && mentions[next].Start-match[1] < 220 && agent.MatchString(sentence[match[1]:mentions[next].Start]) {
+					by = mentions[next].Case
 				}
 				if kind == Superseded {
 					by = nil
 				}
-				add(kind, by, object(x[0])...)
+				add(kind, by, object(match[0])...)
 				continue
 			}
-			if legislature.MatchString(tail(s, x[0], 120)) {
+			if legislature.MatchString(tail(sentence, match[0], 120)) {
 				continue // what a legislature may or may not do
 			}
-			if next < 0 || ms[next].Start-x[1] > 160 || notCase.MatchString(s[x[1]:ms[next].Start]) || compared.MatchString(s[x[1]:ms[next].Start]) {
+			if next < 0 || mentions[next].Start-match[1] > 160 || notCase.MatchString(sentence[match[1]:mentions[next].Start]) || compared.MatchString(sentence[match[1]:mentions[next].Start]) {
 				continue
 			}
-			if backward.MatchString(s[x[1]:]) {
+			if backward.MatchString(sentence[match[1]:]) {
 				continue // "overruled that decision in X": X did it, and the rest is unclear
 			}
 			var by *Case
-			if i := lastBefore(ms, x[0]); i >= 0 {
-				by = ms[i].Case
-			} else if ourVoice.MatchString(s[:x[0]]) && !quotes {
+			if i := lastBefore(mentions, match[0]); i >= 0 {
+				by = mentions[i].Case
+			} else if ourVoice.MatchString(sentence[:match[0]]) && !quotes {
 				by = self
 			}
-			add(kind, by, together(s, ms, next)...)
+			add(kind, by, together(sentence, mentions, next)...)
 		}
-		for _, x := range wrongLaw.FindAllStringIndex(s, -1) {
+		for _, x := range wrongLaw.FindAllStringIndex(sentence, -1) {
 			if len(out) == 0 {
 				add(Disapproved, voice(x[0]+min(12, x[1]-x[0])), object(x[0])...)
 			}
 		}
-		for _, x := range incuriam.FindAllStringIndex(s, -1) {
-			if !noIncuria.MatchString(tail(s, x[0], 70)) {
+		for _, x := range incuriam.FindAllStringIndex(sentence, -1) {
+			if !noIncuria.MatchString(tail(sentence, x[0], 70)) {
 				add(PerIncuriam, voice(x[0]), object(x[0])...)
 			}
 		}
-		for _, x := range doubt.FindAllStringIndex(s, -1) {
-			if noDoubt.MatchString(tail(s, x[0], 30)) || !correctOf.MatchString(s) {
+		for _, x := range doubt.FindAllStringIndex(sentence, -1) {
+			if noDoubt.MatchString(tail(sentence, x[0], 30)) || !correctOf.MatchString(sentence) {
 				continue
 			}
-			if i := firstAfter(ms, x[1]); i >= 0 && ms[i].Start-x[1] < 120 && !byNext.MatchString(s[x[1]:]) {
-				if !vague.MatchString(s[x[1]:ms[i].Start]) {
-					add(Doubted, nil, together(s, ms, i)...)
+			if i := firstAfter(mentions, x[1]); i >= 0 && mentions[i].Start-x[1] < 120 && !byNext.MatchString(sentence[x[1]:]) {
+				if !vague.MatchString(sentence[x[1]:mentions[i].Start]) {
+					add(Doubted, nil, together(sentence, mentions, i)...)
 				}
-			} else if !correct.MatchString(s[x[1]:]) { // "doubted the correctness of" something unnamed
+			} else if !correct.MatchString(sentence[x[1]:]) { // "doubted the correctness of" something unnamed
 				add(Doubted, nil, object(x[0])...)
 			}
 		}
-		if x := toLarger.FindStringIndex(s); x != nil && correct.MatchString(s) && len(ms) > 0 && !notDone.MatchString(tail(s, x[0], 40)) {
-			c := correct.FindStringIndex(s)
-			if i := firstAfter(ms, c[1]); i >= 0 {
-				add(Referred, nil, together(s, ms, i)...)
+		if x := toLarger.FindStringIndex(sentence); x != nil && correct.MatchString(sentence) && len(mentions) > 0 && !notDone.MatchString(tail(sentence, x[0], 40)) {
+			c := correct.FindStringIndex(sentence)
+			if i := firstAfter(mentions, c[1]); i >= 0 {
+				add(Referred, nil, together(sentence, mentions, i)...)
 			} else {
 				add(Referred, nil, object(c[0])...)
 			}
@@ -510,26 +510,26 @@ func judge(self *Case, s string, ms, before []Mention, quotes bool) (out []Findi
 	if len(out) > 0 {
 		return out
 	}
-	for _, x := range differ.FindAllStringIndex(s, -1) {
-		if notDiffer.MatchString(s[x[1]:]) || notDone.MatchString(tail(s, x[0], 30)) || strings.HasSuffix(strings.ToLower(tail(s, x[0], 4)), "as ") {
+	for _, x := range differ.FindAllStringIndex(sentence, -1) {
+		if notDiffer.MatchString(sentence[x[1]:]) || notDone.MatchString(tail(sentence, x[0], 30)) || strings.HasSuffix(strings.ToLower(tail(sentence, x[0], 4)), "as ") {
 			continue
 		}
-		if i := firstAfter(ms, x[1]); i >= 0 && ms[i].Start-x[1] < 60 && !passive.MatchString(tail(s, x[0], 25)) {
-			add(Distinguished, nil, together(s, ms, i)...)
+		if i := firstAfter(mentions, x[1]); i >= 0 && mentions[i].Start-x[1] < 60 && !passive.MatchString(tail(sentence, x[0], 25)) {
+			add(Distinguished, nil, together(sentence, mentions, i)...)
 		} else {
 			add(Distinguished, nil, object(x[0])...)
 		}
 	}
-	for _, x := range follow.FindAllStringIndex(s, -1) {
-		if len(out) > 0 || notFollow.MatchString(tail(s, x[0], 25)) {
+	for _, x := range follow.FindAllStringIndex(sentence, -1) {
+		if len(out) > 0 || notFollow.MatchString(tail(sentence, x[0], 25)) {
 			continue
 		}
 		// "X was followed by this Court in Y": X was followed, and Y did it.
-		i := firstAfter(ms, x[1])
-		if i >= 0 && ms[i].Start-x[1] < 60 && !agent.MatchString(doing.ReplaceAllString(s[x[1]:ms[i].Start], "")) {
-			add(Followed, nil, together(s, ms, i)...)
-		} else if i := lastBefore(ms, x[0]); i >= 0 && x[0]-ms[i].End < 80 && passive.MatchString(tail(s, x[0], 30)) {
-			add(Followed, nil, together(s, ms, i)...)
+		i := firstAfter(mentions, x[1])
+		if i >= 0 && mentions[i].Start-x[1] < 60 && !agent.MatchString(doing.ReplaceAllString(sentence[x[1]:mentions[i].Start], "")) {
+			add(Followed, nil, together(sentence, mentions, i)...)
+		} else if i := lastBefore(mentions, x[0]); i >= 0 && x[0]-mentions[i].End < 80 && passive.MatchString(tail(sentence, x[0], 30)) {
+			add(Followed, nil, together(sentence, mentions, i)...)
 		}
 	}
 	return out

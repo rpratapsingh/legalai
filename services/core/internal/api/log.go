@@ -42,10 +42,10 @@ type logFilter struct {
 }
 
 // readLog asks the database, which decides what this person may see.
-func (s *server) readLog(ctx context.Context, f logFilter, limit int, first string) (out []ActivityEntry, err error) {
+func (s *server) readLog(ctx context.Context, filter logFilter, limit int, first string) (out []ActivityEntry, err error) {
 	var kinds []string
-	if f.kind != nil {
-		if kinds = logKinds[*f.kind]; kinds == nil {
+	if filter.kind != nil {
+		if kinds = logKinds[*filter.kind]; kinds == nil {
 			return nil, errInvalid
 		}
 	}
@@ -58,7 +58,7 @@ func (s *server) readLog(ctx context.Context, f logFilter, limit int, first stri
 	}
 	err = s.db.Write(ctx, who(ctx), func(tx pgx.Tx) error {
 		rows, err := tx.Query(ctx, `SELECT id, at, who, action, coalesce(matter,''), coalesce(client,''), restricted, coalesce(about,''), detail FROM core.read_log($1,$2,$3,$4,$5,$6,$7,$8)`,
-			f.owner, f.matter, f.person, kinds, day(f.from, 0), day(f.to, 1), f.before, limit)
+			filter.owner, filter.matter, filter.person, kinds, day(filter.from, 0), day(filter.to, 1), filter.before, limit)
 		if err != nil {
 			return err
 		}
@@ -81,9 +81,9 @@ func (s *server) readLog(ctx context.Context, f logFilter, limit int, first stri
 		}
 		// Reading the log is an entry of its own, and no file is given without one.
 		if first == "log.exported" {
-			_, err = tx.Exec(ctx, `INSERT INTO core.activity (firm_id,person_id,matter_id,action,detail) VALUES ($1,$2,$3,$4,jsonb_build_object('entries',$5::int))`, who(ctx).FirmID(), who(ctx).PersonID(), ownMatter(f), first, len(out))
+			_, err = tx.Exec(ctx, `INSERT INTO core.activity (firm_id,person_id,matter_id,action,detail) VALUES ($1,$2,$3,$4,jsonb_build_object('entries',$5::int))`, who(ctx).FirmID(), who(ctx).PersonID(), ownMatter(filter), first, len(out))
 		} else {
-			_, err = tx.Exec(ctx, `SELECT core.log_use($1,$2,NULL)`, ownMatter(f), first)
+			_, err = tx.Exec(ctx, `SELECT core.log_use($1,$2,NULL)`, ownMatter(filter), first)
 		}
 		return err
 	})
@@ -169,15 +169,15 @@ func (s *server) logFile(ctx context.Context, f logFilter) (io.Reader, int64, st
 }
 
 // said puts an entry into words. Whatever it does not know, it names plainly.
-func said(action, about string, d logDetail) string {
-	is := func(b *bool) bool { return b != nil && *b }
-	or := func(s, other string) string {
+func said(action, about string, detail logDetail) string {
+	isSet := func(b *bool) bool { return b != nil && *b }
+	orElse := func(s, other string) string {
 		if s == "" {
 			return other
 		}
 		return s
 	}
-	someone, group := or(about, "someone"), or(about, "a group that was deleted")
+	someone, group := orElse(about, "someone"), orElse(about, "a group that was deleted")
 	switch action {
 	case "session.addin":
 		return "Opened the Word add-in"
@@ -192,7 +192,7 @@ func said(action, about string, d logDetail) string {
 	case "sync.key_revoked":
 		return "Ended a key for user sync"
 	case "sync.person":
-		if !is(d.Active) {
+		if !isSet(detail.Active) {
 			return "User sync deactivated " + someone
 		}
 		return "User sync saved " + someone
@@ -201,7 +201,7 @@ func said(action, about string, d logDetail) string {
 	case "sync.group_deleted":
 		return "User sync deleted a group"
 	case "sync.members":
-		return fmt.Sprintf("User sync changed a group, %d added and %d removed: %s", d.Added, d.Removed, group)
+		return fmt.Sprintf("User sync changed a group, %d added and %d removed: %s", detail.Added, detail.Removed, group)
 	case "session.ended":
 		return "Signed out"
 	case "client.created":
@@ -211,24 +211,24 @@ func said(action, about string, d logDetail) string {
 	case "matter.opened":
 		return "Opened the matter"
 	case "member.changed":
-		if d.Role == "" {
-			return "Changed who is on the matter: " + or(about, "a person")
+		if detail.Role == "" {
+			return "Changed who is on the matter: " + orElse(about, "a person")
 		}
-		return "Put " + someone + " on the matter as " + d.Role
+		return "Put " + someone + " on the matter as " + detail.Role
 	case "group.role":
-		if d.Role == "" {
+		if detail.Role == "" {
 			return "Took a group off the matter: " + group
 		}
-		return "Put a group on the matter as " + d.Role + ": " + group
+		return "Put a group on the matter as " + detail.Role + ": " + group
 	case "owner.given":
 		return "Named " + someone + " as the new owner"
 	case "person.added":
 		return "Added a person: " + someone
 	case "person.changed":
-		if !is(d.Active) {
+		if !isSet(detail.Active) {
 			return "Deactivated " + someone
 		}
-		if is(d.Admin) {
+		if isSet(detail.Admin) {
 			return "Saved " + someone + " as an active admin"
 		}
 		return "Saved " + someone + " as active, not an admin"
@@ -237,7 +237,7 @@ func said(action, about string, d logDetail) string {
 	case "group.deleted":
 		return "Deleted a group"
 	case "group.member":
-		if is(d.In) {
+		if isSet(detail.In) {
 			return "Put " + someone + " in a group"
 		}
 		return "Took " + someone + " out of a group"
@@ -246,7 +246,7 @@ func said(action, about string, d logDetail) string {
 	case "wall.lifted":
 		return "Lifted an ethical wall for " + someone
 	case "decision.made":
-		return decision(d.On, d.How)
+		return decision(detail.On, detail.How)
 	case "question.asked":
 		return "Asked a question"
 	case "source.opened":
@@ -256,7 +256,7 @@ func said(action, about string, d logDetail) string {
 	case "files.searched":
 		return "Searched the files"
 	case "work.started":
-		return map[string]string{"task": "Started a longer task", "part": "Asked a part of a task again", "table": "Started filling a table", "dates": "Started looking for dates", "problems": "Started looking for problems", "draft": "Started writing a draft", "contract": "Started reviewing a contract"}[d.Kind] + map[bool]string{true: "Started work", false: ""}[d.Kind == ""]
+		return map[string]string{"task": "Started a longer task", "part": "Asked a part of a task again", "table": "Started filling a table", "dates": "Started looking for dates", "problems": "Started looking for problems", "draft": "Started writing a draft", "contract": "Started reviewing a contract"}[detail.Kind] + map[bool]string{true: "Started work", false: ""}[detail.Kind == ""]
 	case "file.added":
 		return "Uploaded a file"
 	case "file.opened":
@@ -268,10 +268,10 @@ func said(action, about string, d logDetail) string {
 	case "file.unlocked":
 		return "Unlocked a file with its password"
 	case "file.moved":
-		if len(d.Files) == 1 {
+		if len(detail.Files) == 1 {
 			return "Moved a file"
 		}
-		return fmt.Sprintf("Moved %d files", len(d.Files))
+		return fmt.Sprintf("Moved %d files", len(detail.Files))
 	case "file.trashed":
 		return "Put a file in the trash"
 	case "file.restored":
@@ -291,30 +291,30 @@ func said(action, about string, d logDetail) string {
 	case "deletion.erased":
 		return "The matter was erased, as approved"
 	case "usage.limit":
-		if d.Tokens == 0 {
+		if detail.Tokens == 0 {
 			return "Removed the monthly limit on model use"
 		}
-		return fmt.Sprintf("Set the monthly limit to %d tokens", d.Tokens)
+		return fmt.Sprintf("Set the monthly limit to %d tokens", detail.Tokens)
 	case "person.invited":
 		return "Sent " + someone + " an invitation to choose a password"
 	case "person.password_code":
-		if is(d.In) {
+		if isSet(detail.In) {
 			return "Turned on the code from an app for signing in with a password"
 		}
 		return "Turned off the code from an app for signing in with a password"
 	case "person.approver":
-		if is(d.In) {
+		if isSet(detail.In) {
 			return "Made " + someone + " a library approver"
 		}
 		return someone + " is no longer a library approver"
 	case "library.suggested":
-		return "Suggested " + libraryKind(d.Kind) + " for the library"
+		return "Suggested " + libraryKind(detail.Kind) + " for the library"
 	case "library.withdrawn":
 		return "Withdrew a suggestion for the library"
 	case "library.approved":
-		return "Approved " + libraryKind(d.Kind) + " for the library"
+		return "Approved " + libraryKind(detail.Kind) + " for the library"
 	case "library.refused":
-		return "Refused " + libraryKind(d.Kind) + " for the library"
+		return "Refused " + libraryKind(detail.Kind) + " for the library"
 	case "library.retired":
 		return "Retired a library item"
 	case "library.returned":
@@ -322,7 +322,7 @@ func said(action, about string, d logDetail) string {
 	case "library.owner":
 		return "Made " + someone + " the owner of a library item"
 	case "deletion.days":
-		return fmt.Sprintf("Set the time in the trash to %d days", d.Days)
+		return fmt.Sprintf("Set the time in the trash to %d days", detail.Days)
 	case "hold.placed":
 		return "Placed a legal hold"
 	case "hold.lift_asked":
@@ -336,14 +336,14 @@ func said(action, about string, d logDetail) string {
 	case "folder.deleted":
 		return "Deleted a folder"
 	case "file.exported":
-		if d.Format == "addin" {
+		if detail.Format == "addin" {
 			return "Put edits of a contract review into Word"
 		}
-		return "Saved " + or(map[string]string{"table": "a table", "chronology": "the chronology", "findings": "the findings", "draft": "a draft", "contract": "a contract review"}[d.What], "a file") + " as " + or(map[string]string{"excel": "Excel", "word": "Word"}[d.Format], "a file")
+		return "Saved " + orElse(map[string]string{"table": "a table", "chronology": "the chronology", "findings": "the findings", "draft": "a draft", "contract": "a contract review"}[detail.What], "a file") + " as " + orElse(map[string]string{"excel": "Excel", "word": "Word"}[detail.Format], "a file")
 	case "activity.opened":
 		return "Opened the activity log"
 	case "log.exported":
-		return fmt.Sprintf("Saved the activity log as Excel, %d entries", d.Entries)
+		return fmt.Sprintf("Saved the activity log as Excel, %d entries", detail.Entries)
 	}
 	return action
 }

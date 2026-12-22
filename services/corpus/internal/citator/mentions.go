@@ -19,7 +19,7 @@ type Mention struct {
 }
 
 var (
-	vs       = regexp.MustCompile(`\s(?:[Vv]|[Vv][Ss]|[Vv]ersus)\b\.?\s*`)
+	versus   = regexp.MustCompile(`\s(?:[Vv]|[Vv][Ss]|[Vv]ersus)\b\.?\s*`)
 	joiners  = words(`and of the & in for by on etc`)
 	endsName = regexp.MustCompile(`[;:“”"\]]|\b(?:reported|wherein|where|while|which|this|it|has|had|was|is|that|held|the court|decided|supra|AIR|SCC|SCR|INSC|SCALE)\b|\(\d{4}\)|\[\d{4}\]|\(supra|\(19|\(20|\.\s+[A-Z][a-z]+\s+[a-z]`)
 )
@@ -74,7 +74,7 @@ func (r *Register) Find(text string, decided time.Time) []Mention {
 	cites := citation.Find(text)
 	var out []Mention
 	used := map[int]bool{}
-	for _, v := range vs.FindAllStringIndex(text, -1) {
+	for _, v := range versus.FindAllStringIndex(text, -1) {
 		if strings.TrimSpace(text[v[0]:v[1]])[0] == 'V' && initial.MatchString(tail(text, v[0], 4)) {
 			continue // "E. V. Chinnaiah": an initial, not "versus"
 		}
@@ -102,7 +102,7 @@ func (r *Register) Find(text string, decided time.Time) []Mention {
 		// reports the next one on the page often belongs to another footnote.
 		nameEnd := v[1] + len(trimAfterName(rest[:end]))
 		for i, c := range cites {
-			if c.Start >= v[1] && c.Start-nameEnd < 45 && c.Start-v[1] < 170 && !used[i] && !vs.MatchString(text[v[1]:c.Start]) {
+			if c.Start >= v[1] && c.Start-nameEnd < 45 && c.Start-v[1] < 170 && !used[i] && !versus.MatchString(text[v[1]:c.Start]) {
 				used[i] = true
 				m.Key, m.Year = c.Key, year(c.Key)
 				end = min(end, c.Start-v[1])

@@ -97,53 +97,53 @@ func evidence(b *strings.Builder, sources []*pb.Source) error {
 
 // Build puts the prompt in its fixed order: tools, rules, recipe, sources, then
 // turns. Model is the one about to read it; state from any other is left out.
-func Build(in *pb.GenerateRequest, model string) (provider.Prompt, error) {
-	var p provider.Prompt
-	if strings.TrimSpace(in.Rules) == "" || len(in.Turns) == 0 || in.Turns[len(in.Turns)-1].Role != pb.Turn_ROLE_USER {
-		return p, errors.New("rules and a final user turn are required")
+func Build(request *pb.GenerateRequest, model string) (provider.Prompt, error) {
+	var prompt provider.Prompt
+	if strings.TrimSpace(request.Rules) == "" || len(request.Turns) == 0 || request.Turns[len(request.Turns)-1].Role != pb.Turn_ROLE_USER {
+		return prompt, errors.New("rules and a final user turn are required")
 	}
 	var b strings.Builder
-	b.WriteString(in.Rules)
+	b.WriteString(request.Rules)
 	b.WriteString(evidenceRule)
-	if in.Recipe != "" {
-		b.WriteString("\n\n" + in.Recipe)
+	if request.Recipe != "" {
+		b.WriteString("\n\n" + request.Recipe)
 	}
-	if err := evidence(&b, in.Sources); err != nil {
-		return p, err
+	if err := evidence(&b, request.Sources); err != nil {
+		return prompt, err
 	}
-	p.System = b.String()
-	size := len(p.System)
+	prompt.System = b.String()
+	size := len(prompt.System)
 	names := map[string]bool{}
-	for _, t := range in.Tools {
+	for _, t := range request.Tools {
 		if !toolName.MatchString(t.Name) || names[t.Name] || t.Description == "" || !object(t.InputSchema) {
-			return p, errors.New("a tool needs its own name, a description and a JSON schema")
+			return prompt, errors.New("a tool needs its own name, a description and a JSON schema")
 		}
 		names[t.Name] = true
 		size += len(t.Description) + len(t.InputSchema)
-		p.Tools = append(p.Tools, provider.Tool{Name: t.Name, Description: t.Description, Schema: json.RawMessage(t.InputSchema)})
+		prompt.Tools = append(prompt.Tools, provider.Tool{Name: t.Name, Description: t.Description, Schema: json.RawMessage(t.InputSchema)})
 	}
-	if len(p.Tools) > 0 && in.JsonSchema != "" {
-		return p, errors.New("ask for tools or for JSON, not both")
+	if len(prompt.Tools) > 0 && request.JsonSchema != "" {
+		return prompt, errors.New("ask for tools or for JSON, not both")
 	}
 	waiting := map[string]string{} // calls without a result yet, by id
-	for _, t := range in.Turns {
+	for _, t := range request.Turns {
 		m, n, err := message(t, model, waiting)
 		if err != nil {
-			return p, err
+			return prompt, err
 		}
 		size += n
-		p.Messages = append(p.Messages, m)
+		prompt.Messages = append(prompt.Messages, m)
 	}
 	if size > maxPrompt {
-		return p, errors.New("the prompt is too long")
+		return prompt, errors.New("the prompt is too long")
 	}
-	if in.JsonSchema != "" {
-		if !json.Valid([]byte(in.JsonSchema)) {
-			return p, errors.New("json_schema is not JSON")
+	if request.JsonSchema != "" {
+		if !json.Valid([]byte(request.JsonSchema)) {
+			return prompt, errors.New("json_schema is not JSON")
 		}
-		p.Schema = json.RawMessage(in.JsonSchema)
+		prompt.Schema = json.RawMessage(request.JsonSchema)
 	}
-	return p, nil
+	return prompt, nil
 }
 
 func object(s string) bool {
@@ -216,18 +216,18 @@ func message(t *pb.Turn, model string, waiting map[string]string) (m provider.Me
 	return m, size, nil
 }
 
-func (s *Server) Generate(in *pb.GenerateRequest, out pb.ModelGatewayService_GenerateServer) error {
-	r, p, err := s.route(in.Job)
+func (s *Server) Generate(request *pb.GenerateRequest, out pb.ModelGatewayService_GenerateServer) error {
+	route, p, err := s.route(request.Job)
 	if err != nil {
 		return err
 	}
-	if r.Dimensions > 0 {
+	if route.Dimensions > 0 {
 		return status.Error(codes.InvalidArgument, "this job does not write text")
 	}
-	if len(in.Tools) > 0 && !slices.Contains(r.Needs, "tools") {
+	if len(request.Tools) > 0 && !slices.Contains(route.Needs, "tools") {
 		return status.Error(codes.InvalidArgument, "this job is not set up to use tools")
 	}
-	prompt, err := Build(in, r.Model)
+	prompt, err := Build(request, route.Model)
 	if err != nil {
 		return status.Error(codes.InvalidArgument, err.Error())
 	}
@@ -237,9 +237,9 @@ func (s *Server) Generate(in *pb.GenerateRequest, out pb.ModelGatewayService_Gen
 	}
 	defer leave()
 	// No record, no call: a matter's model call is never made unless it can be shown later.
-	rec, err := s.Records.Start(out.Context(), "generate", in.Job, r.Provider, r.Model, r, in, prompt)
+	rec, err := s.Records.Start(out.Context(), "generate", request.Job, route.Provider, route.Model, route, request, prompt)
 	if err != nil {
-		slog.ErrorContext(out.Context(), "a model call was refused, because it could not be recorded", "job", in.Job)
+		slog.ErrorContext(out.Context(), "a model call was refused, because it could not be recorded", "job", request.Job)
 		return status.Error(codes.Unavailable, "try again")
 	}
 	began, sent := time.Now(), false
@@ -250,17 +250,20 @@ func (s *Server) Generate(in *pb.GenerateRequest, out pb.ModelGatewayService_Gen
 			rec.Asked(e.Call.ID, e.Call.Name, string(e.Call.Input))
 			return out.Send(&pb.GenerateResponse{Event: &pb.GenerateResponse_Call{Call: &pb.ToolCall{Id: e.Call.ID, Name: e.Call.Name, Input: string(e.Call.Input)}}})
 		case e.State != nil:
-			return out.Send(&pb.GenerateResponse{Event: &pb.GenerateResponse_State{State: &pb.ModelState{Model: r.Model, Data: e.State}}})
+			return out.Send(&pb.GenerateResponse{Event: &pb.GenerateResponse_State{State: &pb.ModelState{Model: route.Model, Data: e.State}}})
 		}
 		rec.Text(e.Text)
 		return out.Send(&pb.GenerateResponse{Event: &pb.GenerateResponse_Delta{Delta: e.Text}})
 	}
-	use, err := s.retry(out.Context(), r, func(ctx context.Context) (provider.Usage, error) { rec.Try(); return p.Generate(ctx, r, prompt, emit) }, func() bool { return !sent })
-	if err != nil && !sent && r.Fallback != "" && errors.Is(err, provider.ErrBusy) {
-		if fr, fp, ferr := s.route(r.Fallback); ferr == nil {
-			slog.WarnContext(out.Context(), "using the fallback model", "job", in.Job)
-			r = fr
-			if prompt, err = Build(in, fr.Model); err != nil {
+	use, err := s.retry(out.Context(), route, func(ctx context.Context) (provider.Usage, error) {
+		rec.Try()
+		return p.Generate(ctx, route, prompt, emit)
+	}, func() bool { return !sent })
+	if err != nil && !sent && route.Fallback != "" && errors.Is(err, provider.ErrBusy) {
+		if fr, fp, ferr := s.route(route.Fallback); ferr == nil {
+			slog.WarnContext(out.Context(), "using the fallback model", "job", request.Job)
+			route = fr
+			if prompt, err = Build(request, fr.Model); err != nil {
 				return status.Error(codes.InvalidArgument, err.Error())
 			}
 			use, err = s.retry(out.Context(), fr, func(ctx context.Context) (provider.Usage, error) {
@@ -269,13 +272,13 @@ func (s *Server) Generate(in *pb.GenerateRequest, out pb.ModelGatewayService_Gen
 			}, func() bool { return !sent })
 		}
 	}
-	measure(in.Job, r.Model, use, err, began)
-	s.count(out.Context(), in.Job, r.Model, use) // a call that failed halfway was paid for too
-	if ferr := rec.Finish(r.Model, use.Input, use.Output, use.Cached, ending(err, use)); ferr != nil {
-		slog.ErrorContext(out.Context(), "the end of a model call could not be recorded", "job", in.Job)
+	measure(request.Job, route.Model, use, err, began)
+	s.count(out.Context(), request.Job, route.Model, use) // a call that failed halfway was paid for too
+	if ferr := rec.Finish(route.Model, use.Input, use.Output, use.Cached, ending(err, use)); ferr != nil {
+		slog.ErrorContext(out.Context(), "the end of a model call could not be recorded", "job", request.Job)
 	}
 	// Never log the prompt or the answer.
-	line := []any{"job", in.Job, "model", r.Model, "input", use.Input, "output", use.Output, "cached", use.Cached, "ms", time.Since(began).Milliseconds(), "ok", err == nil}
+	line := []any{"job", request.Job, "model", route.Model, "input", use.Input, "output", use.Output, "cached", use.Cached, "ms", time.Since(began).Milliseconds(), "ok", err == nil}
 	if who, ok := usage.From(out.Context()); ok { // IDs only, so a call can be found by its matter
 		line = append(line, "firm", who.Firm.String(), "matter", who.Matter.String(), "person", who.Person.String())
 	}
@@ -283,7 +286,7 @@ func (s *Server) Generate(in *pb.GenerateRequest, out pb.ModelGatewayService_Gen
 	if err != nil {
 		return grpcError(err)
 	}
-	return out.Send(&pb.GenerateResponse{Event: &pb.GenerateResponse_Done{Done: &pb.Usage{Model: r.Model, InputTokens: use.Input, OutputTokens: use.Output, CachedTokens: use.Cached, CutShort: use.CutShort, Declined: use.Declined, ContextTokens: int64(r.ContextTokens)}}})
+	return out.Send(&pb.GenerateResponse{Event: &pb.GenerateResponse_Done{Done: &pb.Usage{Model: route.Model, InputTokens: use.Input, OutputTokens: use.Output, CachedTokens: use.Cached, CutShort: use.CutShort, Declined: use.Declined, ContextTokens: int64(route.ContextTokens)}}})
 }
 
 // ending is how a call ended, for its record.
@@ -323,25 +326,25 @@ func (s *Server) count(ctx context.Context, job, model string, u provider.Usage)
 	}
 }
 
-func (s *Server) Embed(ctx context.Context, in *pb.EmbedRequest) (*pb.EmbedResponse, error) {
-	r, p, err := s.route(in.Job)
+func (s *Server) Embed(ctx context.Context, request *pb.EmbedRequest) (*pb.EmbedResponse, error) {
+	route, p, err := s.route(request.Job)
 	if err != nil {
 		return nil, err
 	}
-	if r.Dimensions <= 0 || len(in.Texts) == 0 || len(in.Texts) > maxTexts {
+	if route.Dimensions <= 0 || len(request.Texts) == 0 || len(request.Texts) > maxTexts {
 		return nil, status.Error(codes.InvalidArgument, "send 1 to 128 texts to an embedding job")
 	}
-	texts := make([]string, len(in.Texts))
-	for i, t := range in.Texts {
+	texts := make([]string, len(request.Texts))
+	for i, t := range request.Texts {
 		// A blank text still gets a vector, and it looks valid. Refuse it here.
 		if strings.TrimSpace(t) == "" {
 			return nil, status.Error(codes.InvalidArgument, "a text is blank")
 		}
-		if texts[i] = t; in.Query {
-			texts[i] = r.QueryPrefix + t
+		if texts[i] = t; request.Query {
+			texts[i] = route.QueryPrefix + t
 		}
 	}
-	leave, err := s.enter(ctx, in.Bulk)
+	leave, err := s.enter(ctx, request.Bulk)
 	if err != nil {
 		return nil, status.FromContextError(err).Err()
 	}
@@ -349,36 +352,36 @@ func (s *Server) Embed(ctx context.Context, in *pb.EmbedRequest) (*pb.EmbedRespo
 	var vectors [][]float32
 	// The record of an embedding call keeps no text: only that it happened, for what,
 	// and how much. Its texts are passages of files or the lawyer's own question.
-	rec, err := s.Records.Start(ctx, "embed", in.Job, r.Provider, r.Model, r, nil, nil)
+	rec, err := s.Records.Start(ctx, "embed", request.Job, route.Provider, route.Model, route, nil, nil)
 	if err != nil {
-		slog.ErrorContext(ctx, "a model call was refused, because it could not be recorded", "job", in.Job)
+		slog.ErrorContext(ctx, "a model call was refused, because it could not be recorded", "job", request.Job)
 		return nil, status.Error(codes.Unavailable, "try again")
 	}
 	began := time.Now()
-	use, err := s.retry(ctx, r, func(ctx context.Context) (u provider.Usage, err error) {
+	use, err := s.retry(ctx, route, func(ctx context.Context) (u provider.Usage, err error) {
 		rec.Try()
-		vectors, u.Input, err = p.Embed(ctx, r, texts)
+		vectors, u.Input, err = p.Embed(ctx, route, texts)
 		return u, err
 	}, func() bool { return true })
-	measure(in.Job, r.Model, use, err, began)
-	if ferr := rec.Finish(r.Model, use.Input, 0, 0, ending(err, use)); ferr != nil {
-		slog.ErrorContext(ctx, "the end of a model call could not be recorded", "job", in.Job)
+	measure(request.Job, route.Model, use, err, began)
+	if ferr := rec.Finish(route.Model, use.Input, 0, 0, ending(err, use)); ferr != nil {
+		slog.ErrorContext(ctx, "the end of a model call could not be recorded", "job", request.Job)
 	}
 	// A line for a firm's work only: loading public law makes thousands of these.
 	if who, ok := usage.From(ctx); ok {
-		slog.InfoContext(ctx, "model call", "job", in.Job, "model", r.Model, "texts", len(texts), "input", use.Input, "ms", time.Since(began).Milliseconds(), "ok", err == nil,
+		slog.InfoContext(ctx, "model call", "job", request.Job, "model", route.Model, "texts", len(texts), "input", use.Input, "ms", time.Since(began).Milliseconds(), "ok", err == nil,
 			"firm", who.Firm.String(), "matter", who.Matter.String(), "person", who.Person.String())
 	}
 	if err != nil {
 		return nil, grpcError(err)
 	}
-	s.count(ctx, in.Job, r.Model, use)
-	if len(vectors) != len(in.Texts) {
+	s.count(ctx, request.Job, route.Model, use)
+	if len(vectors) != len(request.Texts) {
 		return nil, status.Error(codes.Internal, "the model returned the wrong number of vectors")
 	}
-	out := &pb.EmbedResponse{Model: r.Model}
+	out := &pb.EmbedResponse{Model: route.Model}
 	for _, v := range vectors {
-		if len(v) != r.Dimensions {
+		if len(v) != route.Dimensions {
 			return nil, status.Error(codes.Internal, "the model returned vectors of the wrong size")
 		}
 		out.Vectors = append(out.Vectors, &pb.Vector{Values: v})

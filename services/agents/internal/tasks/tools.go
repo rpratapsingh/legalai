@@ -511,7 +511,7 @@ func Standing(v *cpb.SectionVersion) string {
 // mapSection answers in our own words, from a table made by us. It is a pointer
 // for more searching and not evidence, so it has no label to cite.
 func (a *Activities) mapSection(ctx context.Context, c call) (outcome, error) {
-	r, err := a.Law.GetCounterparts(ctx, &cpb.GetCounterpartsRequest{Code: c.input.Code, Text: c.input.Sections})
+	counterparts, err := a.Law.GetCounterparts(ctx, &cpb.GetCounterpartsRequest{Code: c.input.Code, Text: c.input.Sections})
 	switch status.Code(err) {
 	case codes.OK:
 	case codes.InvalidArgument:
@@ -521,14 +521,14 @@ func (a *Activities) mapSection(ctx context.Context, c call) (outcome, error) {
 	default:
 		return outcome{}, err
 	}
-	old := strings.EqualFold(strings.TrimSpace(c.input.Code), r.OldCode.GetCode())
-	mine, other := r.NewCode.GetCode(), r.OldCode.GetCode()
+	old := strings.EqualFold(strings.TrimSpace(c.input.Code), counterparts.OldCode.GetCode())
+	mine, other := counterparts.NewCode.GetCode(), counterparts.OldCode.GetCode()
 	if old {
 		mine, other = other, mine
 	}
 	var b strings.Builder
 	found, draft := 0, false
-	for _, x := range r.Sections {
+	for _, x := range counterparts.Sections {
 		if !x.Known {
 			fmt.Fprintf(&b, "\nSection %s is not in our copy of the %s.", x.Section, mine)
 			continue
@@ -553,9 +553,9 @@ func (a *Activities) mapSection(ctx context.Context, c call) (outcome, error) {
 			fmt.Fprintf(&b, "\nPart of what we had on section %s was rejected by a lawyer, so this may not be everything.", x.Section)
 		}
 	}
-	if found > 0 && r.Rule != "" {
-		b.WriteString("\n" + r.Rule)
-		draft = draft || !r.RuleConfirmed
+	if found > 0 && counterparts.Rule != "" {
+		b.WriteString("\n" + counterparts.Rule)
+		draft = draft || !counterparts.RuleConfirmed
 	}
 	out := outcome{text: strings.TrimSpace(b.String()), summary: count(found, "counterpart")}
 	if draft {

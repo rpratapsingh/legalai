@@ -147,57 +147,57 @@ func (t task) proposes() bool { return slices.Contains(t.recipe.Tools, "propose_
 // 2n, and what it said, 2n+1. If both are there this step was already done.
 func (a *Activities) Think(ctx context.Context, id string, n int) (Turn, error) {
 	defer temporalx.KeepAlive(ctx)()
-	t, err := a.load(ctx, id)
+	agentTask, err := a.load(ctx, id)
 	if err != nil {
 		return Turn{}, err
 	}
-	history, err := a.history(ctx, t)
+	history, err := a.history(ctx, agentTask)
 	if err != nil {
 		return Turn{}, err
 	}
-	if len(history) > 2*n+1-t.segment {
-		return a.after(ctx, t, n)
+	if len(history) > 2*n+1-agentTask.segment {
+		return a.after(ctx, agentTask, n)
 	}
-	l := t.recipe.Limits
-	if t.full && t.segments >= l.Segments || t.turns >= l.Turns || t.calls >= l.Calls || time.Since(t.created) > time.Duration(l.Minutes)*time.Minute {
+	l := agentTask.recipe.Limits
+	if agentTask.full && agentTask.segments >= l.Segments || agentTask.turns >= l.Turns || agentTask.calls >= l.Calls || time.Since(agentTask.created) > time.Duration(l.Minutes)*time.Minute {
 		return Turn{Done: true}, nil
 	}
-	if len(history) == 2*n-t.segment {
-		told, err := a.told(ctx, &t, n)
+	if len(history) == 2*n-agentTask.segment {
+		told, err := a.told(ctx, &agentTask, n)
 		if err != nil {
 			return Turn{}, err
 		}
-		if t.segment == 2*n {
+		if agentTask.segment == 2*n {
 			history = nil // a fresh conversation
 		}
 		history = append(history, told)
 	}
 	var kept []*mpb.Source
-	if err := a.save(ctx, t.who, "reading the passages", func(tx pgx.Tx) (err error) {
-		kept, err = sources(ctx, tx, t.id, t.kept)
+	if err := a.save(ctx, agentTask.who, "reading the passages", func(tx pgx.Tx) (err error) {
+		kept, err = sources(ctx, tx, agentTask.id, agentTask.kept)
 		return err
 	}); err != nil {
 		return Turn{}, err
 	}
-	offer, err := offered(t.recipe.Tools)
+	offer, err := offered(agentTask.recipe.Tools)
 	if err != nil {
 		return Turn{}, errors.New("the recipe names a tool that does not exist")
 	}
 	// Counted before the call, so a call that is tried again counts too.
-	if err := a.save(ctx, t.who, "counting the turn", func(tx pgx.Tx) error {
+	if err := a.save(ctx, agentTask.who, "counting the turn", func(tx pgx.Tx) error {
 		_, err := tx.Exec(ctx, `UPDATE agents.tasks SET turns=turns+1 WHERE id=$1`, id)
 		return err
 	}); err != nil {
 		return Turn{}, err
 	}
-	said, use, err := a.generate(ctx, &mpb.GenerateRequest{Job: t.recipe.Job, Rules: t.recipe.Rules, Tools: offer, Sources: kept, Turns: history})
+	said, use, err := a.generate(ctx, &mpb.GenerateRequest{Job: agentTask.recipe.Job, Rules: agentTask.recipe.Rules, Tools: offer, Sources: kept, Turns: history})
 	if err != nil {
 		return Turn{}, job.Plain("the model call", err)
 	}
-	if err := a.saveTurn(ctx, t, n, said, use); err != nil {
+	if err := a.saveTurn(ctx, agentTask, n, said, use); err != nil {
 		return Turn{}, err
 	}
-	return a.after(ctx, t, n)
+	return a.after(ctx, agentTask, n)
 }
 
 func (a *Activities) generate(ctx context.Context, in *mpb.GenerateRequest) (*mpb.Turn, *mpb.Usage, error) {
@@ -274,27 +274,27 @@ func addTurn(ctx context.Context, tx pgx.Tx, t task, number int, turn *mpb.Turn)
 // told writes what the model is told next: the request, or the results of its
 // tools and anything the lawyer added meanwhile. When its memory is full, it is
 // told everything that matters again and starts afresh.
-func (a *Activities) told(ctx context.Context, t *task, n int) (*mpb.Turn, error) {
+func (a *Activities) told(ctx context.Context, agentTask *task, n int) (*mpb.Turn, error) {
 	turn := &mpb.Turn{Role: mpb.Turn_ROLE_USER}
 	say := func(s string) {
 		turn.Blocks = append(turn.Blocks, &mpb.Block{Kind: &mpb.Block_Text{Text: s}})
 	}
 	if n == 0 {
-		earlier, err := a.earlier(ctx, *t)
+		earlier, err := a.earlier(ctx, *agentTask)
 		if err != nil {
 			return nil, err
 		}
-		say(earlier + "The lawyer asks:\n" + t.body)
+		say(earlier + "The lawyer asks:\n" + agentTask.body)
 	}
-	err := a.save(ctx, t.who, "saving the turn", func(tx pgx.Tx) error {
-		if t.full {
-			again, err := a.fresh(ctx, tx, t, n)
+	err := a.save(ctx, agentTask.who, "saving the turn", func(tx pgx.Tx) error {
+		if agentTask.full {
+			again, err := a.fresh(ctx, tx, agentTask, n)
 			if err != nil {
 				return err
 			}
 			say(again)
 		} else if n > 0 {
-			rows, err := tx.Query(ctx, `SELECT call_id, status, result, labels FROM agents.steps WHERE task_id=$1 AND turn=$2 ORDER BY position`, t.id, n-1)
+			rows, err := tx.Query(ctx, `SELECT call_id, status, result, labels FROM agents.steps WHERE task_id=$1 AND turn=$2 ORDER BY position`, agentTask.id, n-1)
 			if err != nil {
 				return err
 			}
@@ -313,35 +313,35 @@ func (a *Activities) told(ctx context.Context, t *task, n int) (*mpb.Turn, error
 				if r.Text == "" {
 					r.Text = "No result."
 				}
-				if r.Sources, err = sources(ctx, tx, t.id, s.labels); err != nil {
+				if r.Sources, err = sources(ctx, tx, agentTask.id, s.labels); err != nil {
 					return err
 				}
 				turn.Blocks = append(turn.Blocks, &mpb.Block{Kind: &mpb.Block_Result{Result: r}})
 			}
 		}
-		rows, err := tx.Query(ctx, `SELECT number, data->>'text' FROM agents.events WHERE task_id=$1 AND kind='message' AND number>$2 ORDER BY number`, t.id, t.heard)
+		rows, err := tx.Query(ctx, `SELECT number, data->>'text' FROM agents.events WHERE task_id=$1 AND kind='message' AND number>$2 ORDER BY number`, agentTask.id, agentTask.heard)
 		if err != nil {
 			return err
 		}
-		heard, text := t.heard, ""
+		heard, text := agentTask.heard, ""
 		if _, err := pgx.ForEachRow(rows, []any{&heard, &text}, func() error { say("The lawyer adds:\n" + text); return nil }); err != nil {
 			return err
 		}
-		l := t.recipe.Limits
-		if t.turns*5 >= l.Turns*4 || t.calls*5 >= l.Calls*4 {
+		l := agentTask.recipe.Limits
+		if agentTask.turns*5 >= l.Turns*4 || agentTask.calls*5 >= l.Calls*4 {
 			say("Few steps are left. Finish with what you have.")
 		}
 		if len(turn.Blocks) == 0 {
-			if t.proposes() {
+			if agentTask.proposes() {
 				say(proposeNow)
 			} else {
 				say(reminder)
 			}
 		}
-		if _, err := tx.Exec(ctx, `UPDATE agents.tasks SET heard=$2 WHERE id=$1`, t.id, heard); err != nil {
+		if _, err := tx.Exec(ctx, `UPDATE agents.tasks SET heard=$2 WHERE id=$1`, agentTask.id, heard); err != nil {
 			return err
 		}
-		return addTurn(ctx, tx, *t, 2*n, turn)
+		return addTurn(ctx, tx, *agentTask, 2*n, turn)
 	})
 	return turn, err
 }
@@ -502,17 +502,17 @@ type Used struct {
 // UseTool runs one tool and saves what it found.
 func (a *Activities) UseTool(ctx context.Context, id, step string) (Used, error) {
 	defer temporalx.KeepAlive(ctx)()
-	t, err := a.load(ctx, id)
+	agentTask, err := a.load(ctx, id)
 	if err != nil {
 		return Used{}, err
 	}
 	var name, raw, state string
 	allowed := true
-	if err := a.save(ctx, t.who, "starting the step", func(tx pgx.Tx) error {
+	if err := a.save(ctx, agentTask.who, "starting the step", func(tx pgx.Tx) error {
 		if err := tx.QueryRow(ctx, `SELECT tool, input::text, status FROM agents.steps WHERE id=$1 AND task_id=$2`, step, id).Scan(&name, &raw, &state); err != nil || state == "done" || state == "failed" || state == "waiting" {
 			return err
 		}
-		done, err := tx.Exec(ctx, `UPDATE agents.tasks SET calls=calls+1 WHERE id=$1 AND calls<$2`, id, t.recipe.Limits.Calls)
+		done, err := tx.Exec(ctx, `UPDATE agents.tasks SET calls=calls+1 WHERE id=$1 AND calls<$2`, id, agentTask.recipe.Limits.Calls)
 		if err != nil {
 			return err
 		}
@@ -522,48 +522,48 @@ func (a *Activities) UseTool(ctx context.Context, id, step string) (Used, error)
 	}); err != nil || state == "done" || state == "failed" || state == "waiting" {
 		return Used{Waits: state == "waiting"}, err
 	}
-	c := call{task: id, matter: t.matter, who: t.who}
+	toolCall := call{task: id, matter: agentTask.matter, who: agentTask.who}
 	tl, known := tools[name]
-	c.input, err = parse(raw)
+	toolCall.input, err = parse(raw)
 	switch {
-	case !known || !slices.Contains(t.recipe.Tools, name):
+	case !known || !slices.Contains(agentTask.recipe.Tools, name):
 		err = wrong("There is no tool with that name.")
 	case !allowed:
 		err = wrong("The limit for this task was reached. Finish with what you have.")
 	}
 	if err == nil && name == "ask_lawyer" {
-		waits, err := a.ask(ctx, t, step, c.input)
+		waits, err := a.ask(ctx, agentTask, step, toolCall.input)
 		return Used{Waits: waits}, err
 	}
 	if err == nil && name == "update_plan" {
-		return Used{}, a.plan(ctx, t, step, c.input)
+		return Used{}, a.plan(ctx, agentTask, step, toolCall.input)
 	}
 	if err == nil && name == "propose_table" {
-		return Used{}, a.proposeTable(ctx, t, step, c.input)
+		return Used{}, a.proposeTable(ctx, agentTask, step, toolCall.input)
 	}
 	if err == nil && name == "propose_draft" {
-		return Used{}, a.proposeDraft(ctx, t, step, c.input)
+		return Used{}, a.proposeDraft(ctx, agentTask, step, toolCall.input)
 	}
 	if err == nil && name == "propose_contract_review" {
-		return Used{}, a.proposeReview(ctx, t, step, c.input)
+		return Used{}, a.proposeReview(ctx, agentTask, step, toolCall.input)
 	}
 	shown := map[string]any{"id": step, "tool": name}
 	if known && tl.title != nil && err == nil {
-		shown["now"], shown["done"] = tl.title(c.input)
+		shown["now"], shown["done"] = tl.title(toolCall.input)
 		started := map[string]any{"step": merge(shown, "status", "running")}
-		if err := a.save(ctx, t.who, "showing the step", func(tx pgx.Tx) error { return t.show(ctx, tx, "step:"+step, "step", started) }); err != nil {
+		if err := a.save(ctx, agentTask.who, "showing the step", func(tx pgx.Tx) error { return agentTask.show(ctx, tx, "step:"+step, "step", started) }); err != nil {
 			return Used{}, err
 		}
 	}
 	var out outcome
 	if err == nil && name == "review_files" {
 		var parts []string
-		if parts, out, err = a.split(ctx, t, step, c.input); len(parts) > 0 {
+		if parts, out, err = a.split(ctx, agentTask, step, toolCall.input); len(parts) > 0 {
 			return Used{Parts: parts}, err // its result comes from Gather
 		}
 	}
 	if err == nil && tl.run != nil {
-		out, err = tl.run(a, ctx, c)
+		out, err = tl.run(a, ctx, toolCall)
 	}
 	var m mistake
 	state = "done"
@@ -582,7 +582,7 @@ func (a *Activities) UseTool(ctx context.Context, id, step string) (Used, error)
 		slog.WarnContext(ctx, "a tool kept failing", "tool", name)
 		state, out = "failed", outcome{text: "This tool is not working at the moment. Go on without it.", summary: "Not available at the moment"}
 	}
-	return Used{}, a.finishStep(ctx, t, step, state, out, shown)
+	return Used{}, a.finishStep(ctx, agentTask, step, state, out, shown)
 }
 
 func code(err error) codes.Code { return status.Code(err) }
@@ -706,7 +706,7 @@ func (a *Activities) ask(ctx context.Context, t task, step string, in input) (bo
 // checks as a quick answer. It returns how the task ends.
 func (a *Activities) Write(ctx context.Context, id string) (string, error) {
 	defer temporalx.KeepAlive(ctx)()
-	t, err := a.load(ctx, id)
+	agentTask, err := a.load(ctx, id)
 	if err != nil {
 		return "", err
 	}
@@ -714,9 +714,9 @@ func (a *Activities) Write(ctx context.Context, id string) (string, error) {
 	if limit <= 0 {
 		limit = defaultSources
 	}
-	question, written, proposed := t.body, 0, false
+	question, written, proposed := agentTask.body, 0, false
 	var found []writer.Source
-	if err := a.save(ctx, t.who, "reading what was found", func(tx pgx.Tx) error {
+	if err := a.save(ctx, agentTask.who, "reading what was found", func(tx pgx.Tx) error {
 		if err := tx.QueryRow(ctx, `SELECT count(*) FILTER (WHERE kind='paragraph'), count(*) FILTER (WHERE kind IN ('table','draft','contract'))>0 FROM agents.events WHERE task_id=$1`, id).Scan(&written, &proposed); err != nil {
 			return err
 		}
@@ -728,11 +728,11 @@ func (a *Activities) Write(ctx context.Context, id string) (string, error) {
 		if err != nil {
 			return err
 		}
-		notes, err := kept(ctx, tx, t.matter)
+		notes, err := kept(ctx, tx, agentTask.matter)
 		if err != nil {
 			return err
 		}
-		question = strings.Join(append([]string{t.body}, more...), "\n")
+		question = strings.Join(append([]string{agentTask.body}, more...), "\n")
 		if notes != "" {
 			question += "\n\n" + notes
 		}
@@ -765,8 +765,8 @@ func (a *Activities) Write(ctx context.Context, id string) (string, error) {
 		if warning != "" {
 			data["warning"] = warning
 		}
-		return a.save(ctx, t.who, "saving a paragraph", func(tx pgx.Tx) error {
-			return t.show(ctx, tx, fmt.Sprintf("paragraph:%d", n), "paragraph", data)
+		return a.save(ctx, agentTask.who, "saving a paragraph", func(tx pgx.Tx) error {
+			return agentTask.show(ctx, tx, fmt.Sprintf("paragraph:%d", n), "paragraph", data)
 		})
 	})
 	// Counts only: never the question or the answer.
@@ -774,7 +774,7 @@ func (a *Activities) Write(ctx context.Context, id string) (string, error) {
 	if err != nil {
 		return "", job.Plain("writing the answer", err)
 	}
-	if err := a.save(ctx, t.who, "saving the count", func(tx pgx.Tx) error {
+	if err := a.save(ctx, agentTask.who, "saving the count", func(tx pgx.Tx) error {
 		_, err := tx.Exec(ctx, `UPDATE agents.tasks SET removed=$2 WHERE id=$1`, id, r.Removed)
 		return err
 	}); err != nil {

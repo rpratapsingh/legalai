@@ -1,5 +1,5 @@
-# make lint-names: how things are named. It only reports for now, while the
-# renames of the glossary (docs/glossary.md) are under way; then it joins make lint.
+# How things are named. make lint runs this too, and CI fails on any finding.
+# docs/glossary.md says which word to use; this says how long a name must be.
 version: "2"
 run:
   timeout: 10m
@@ -16,14 +16,19 @@ linters:
         - name: error-naming
         - name: error-strings
     varnamelen:
-      # A one- or two-letter name is fine for a few lines; past that it needs a real name.
-      max-distance: 15
+      # A one- or two-letter name is fine for a short stretch; one still in use
+      # 40 lines later needs a real word.
+      max-distance: 40
       min-name-length: 3
       ignore-decls: [t *testing.T, w http.ResponseWriter, r *http.Request, tx pgx.Tx, i int, n int, ok bool, id uuid.UUID, db *firmdb.DB, wg sync.WaitGroup]
-      ignore-names: [err, ctx, id, ok, tx, db, i, j, n, s, w, r, b, at]
+      # OK and Go are exported constants, read as verifier.OK and runs.Go.
+      ignore-names: [err, ctx, id, ok, tx, db, i, j, n, at, OK, Go]
       check-receiver: false
       check-return: false
   exclusions:
     rules:
       - path: _test\.go
         linters: [varnamelen]
+issues:
+  max-issues-per-linter: 0
+  max-same-issues: 0

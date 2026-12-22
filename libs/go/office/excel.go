@@ -12,15 +12,15 @@ import (
 // Excel counts days from 1900, so an older one stays text.
 var firstDay = time.Date(1900, 3, 1, 0, 0, 0, 0, time.UTC)
 
-func Excel(r Report) ([]byte, error) {
-	f := excelize.NewFile()
-	defer f.Close()
-	if err := f.SetDocProps(&excelize.DocProperties{Title: clean(r.Title), Creator: "legalAI"}); err != nil {
+func Excel(report Report) ([]byte, error) {
+	book := excelize.NewFile()
+	defer book.Close()
+	if err := book.SetDocProps(&excelize.DocProperties{Title: clean(report.Title), Creator: "legalAI"}); err != nil {
 		return nil, err
 	}
 	style := func(s excelize.Style) int {
 		s.Font.Family, s.Font.Size = "Calibri", 11
-		n, err := f.NewStyle(&s)
+		n, err := book.NewStyle(&s)
 		if err != nil {
 			panic(err) // the styles are ours and never change
 		}
@@ -35,13 +35,13 @@ func Excel(r Report) ([]byte, error) {
 	days := style(excelize.Style{Font: &excelize.Font{}, Alignment: top, CustomNumFmt: &dayFormat})
 	sums := map[string]int{}
 	names := map[string]bool{}
-	for i, g := range r.Grids {
-		name := sheetName(g.Name, names)
+	for i, grid := range report.Grids {
+		name := sheetName(grid.Name, names)
 		if i == 0 {
-			if err := f.SetSheetName("Sheet1", name); err != nil {
+			if err := book.SetSheetName("Sheet1", name); err != nil {
 				return nil, err
 			}
-		} else if _, err := f.NewSheet(name); err != nil {
+		} else if _, err := book.NewSheet(name); err != nil {
 			return nil, err
 		}
 		row := 1
@@ -52,35 +52,35 @@ func Excel(r Report) ([]byte, error) {
 			}
 			switch {
 			case !c.Day.IsZero() && !c.Day.Before(firstDay):
-				err, style = f.SetCellValue(name, at, c.Day), days
+				err, style = book.SetCellValue(name, at, c.Day), days
 			case c.Currency != "":
 				if sums[c.Currency] == 0 {
 					format := `"` + symbol(c.Currency) + `"#,##0.00`
 					if c.Currency == "INR" {
 						format = `[>=10000000]"₹"##\,##\,##\,##0.00;[>=100000]"₹"##\,##\,##0.00;"₹"##,##0.00`
 					}
-					n, err := f.NewStyle(&excelize.Style{Font: &excelize.Font{Family: "Calibri", Size: 11}, Alignment: &excelize.Alignment{Vertical: "top"}, CustomNumFmt: &format})
+					n, err := book.NewStyle(&excelize.Style{Font: &excelize.Font{Family: "Calibri", Size: 11}, Alignment: &excelize.Alignment{Vertical: "top"}, CustomNumFmt: &format})
 					if err != nil {
 						return err
 					}
 					sums[c.Currency] = n
 				}
-				err, style = f.SetCellFloat(name, at, c.Sum, -1, 64), sums[c.Currency]
+				err, style = book.SetCellFloat(name, at, c.Sum, -1, 64), sums[c.Currency]
 			default:
 				// Stored as a string, so "=1+1" from a document stays those four characters.
-				err = f.SetCellStr(name, at, shorten(c.Words()))
+				err = book.SetCellStr(name, at, shorten(c.Words()))
 			}
 			if err != nil {
 				return err
 			}
-			return f.SetCellStyle(name, at, at, style)
+			return book.SetCellStyle(name, at, at, style)
 		}
 		if i == 0 {
-			if err := put(1, Text(r.Title), title); err != nil {
+			if err := put(1, Text(report.Title), title); err != nil {
 				return nil, err
 			}
 			row++
-			for _, n := range r.Notes {
+			for _, n := range report.Notes {
 				if err := put(1, Text(n), note); err != nil {
 					return nil, err
 				}
@@ -89,7 +89,7 @@ func Excel(r Report) ([]byte, error) {
 			row++
 		}
 		first := row
-		for c, h := range g.Head {
+		for c, h := range grid.Head {
 			if err := put(c+1, Text(h), head); err != nil {
 				return nil, err
 			}
@@ -98,14 +98,14 @@ func Excel(r Report) ([]byte, error) {
 				return nil, err
 			}
 			width := 28.0
-			if len(g.Widths) == len(g.Head) {
-				width = float64(g.Widths[c])
+			if len(grid.Widths) == len(grid.Head) {
+				width = float64(grid.Widths[c])
 			}
-			if err := f.SetColWidth(name, column, column, width); err != nil {
+			if err := book.SetColWidth(name, column, column, width); err != nil {
 				return nil, err
 			}
 		}
-		for _, cells := range g.Rows {
+		for _, cells := range grid.Rows {
 			row++
 			for c, x := range cells {
 				if err := put(c+1, x, body); err != nil {
@@ -113,18 +113,18 @@ func Excel(r Report) ([]byte, error) {
 				}
 			}
 		}
-		last, err := excelize.CoordinatesToCellName(max(len(g.Head), 1), row)
+		last, err := excelize.CoordinatesToCellName(max(len(grid.Head), 1), row)
 		if err != nil {
 			return nil, err
 		}
-		if err := f.AutoFilter(name, fmt.Sprintf("A%d:%s", first, last), nil); err != nil {
+		if err := book.AutoFilter(name, fmt.Sprintf("A%d:%s", first, last), nil); err != nil {
 			return nil, err
 		}
-		if err := f.SetPanes(name, &excelize.Panes{Freeze: true, XSplit: 1, YSplit: first, TopLeftCell: fmt.Sprintf("B%d", first+1), ActivePane: "bottomRight"}); err != nil {
+		if err := book.SetPanes(name, &excelize.Panes{Freeze: true, XSplit: 1, YSplit: first, TopLeftCell: fmt.Sprintf("B%d", first+1), ActivePane: "bottomRight"}); err != nil {
 			return nil, err
 		}
 	}
-	b, err := f.WriteToBuffer()
+	b, err := book.WriteToBuffer()
 	if err != nil {
 		return nil, err
 	}

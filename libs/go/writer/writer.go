@@ -122,19 +122,19 @@ func (w Writer) once(ctx context.Context, question string, passages []Source, sh
 	}
 	support := Support(w.Models, question, sources)
 
-	g, gctx := errgroup.WithContext(ctx)
-	pr, pw := io.Pipe()
+	group, gctx := errgroup.WithContext(ctx)
+	reader, pw := io.Pipe()
 	written := make(chan verifier.Paragraph, maxParagraphs)
-	badReply := false   // written by step 2, read after every step has ended
-	g.Go(func() error { // 1. the model writes
+	badReply := false       // written by step 2, read after every step has ended
+	group.Go(func() error { // 1. the model writes
 		err := stream(gctx, w.Models, &mpb.GenerateRequest{Job: cmp.Or(w.Job, "research_answer"), Rules: cmp.Or(w.Rules, rules), Sources: sources, JsonSchema: schema,
 			Turns: []*mpb.Turn{{Role: mpb.Turn_ROLE_USER, Text: "Question:\n" + question + more}}}, pw)
 		pw.CloseWithError(err)
 		return err
 	})
-	g.Go(func() error { // 2. paragraphs are picked up as soon as each is complete
+	group.Go(func() error { // 2. paragraphs are picked up as soon as each is complete
 		defer close(written)
-		err := paragraphs(pr, func(p verifier.Paragraph) error {
+		err := paragraphs(reader, func(p verifier.Paragraph) error {
 			select {
 			case written <- p:
 				return nil
@@ -143,7 +143,7 @@ func (w Writer) once(ctx context.Context, question string, passages []Source, sh
 			}
 		})
 		// A reply cut short still gave complete paragraphs. Keep those.
-		_, _ = io.Copy(io.Discard, pr)
+		_, _ = io.Copy(io.Discard, reader)
 		if gctx.Err() != nil {
 			return gctx.Err()
 		}
@@ -153,7 +153,7 @@ func (w Writer) once(ctx context.Context, question string, passages []Source, sh
 		}
 		return err
 	})
-	g.Go(func() error { // 3. each is checked, then shown
+	group.Go(func() error { // 3. each is checked, then shown
 		for p := range written {
 			slices.Sort(p.Sources)
 			p.Sources = slices.Compact(p.Sources)
@@ -194,8 +194,8 @@ func (w Writer) once(ctx context.Context, question string, passages []Source, sh
 		}
 		return nil
 	})
-	err := g.Wait()
-	_ = pr.Close() // everything was read; closing the reader loses nothing
+	err := group.Wait()
+	_ = reader.Close() // everything was read; closing the reader loses nothing
 	res.BadReply = badReply
 	return res, err
 }

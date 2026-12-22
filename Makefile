@@ -4,7 +4,7 @@ SHELL := /bin/bash
 export PATH := /opt/homebrew/bin:$(PATH)
 COMPOSE := docker-compose -f infra/local/compose.yaml
 
-.PHONY: help lint lint-names format reset-firms check-names setup up down check-stack test dev restart test-flow test-signin load-sample evals evals-agent evals-contracts evals-drafts evals-tables evals-misleading pictures load index-law test-big word-manifest
+.PHONY: help lint format reset-firms check-names setup up down check-stack test dev restart test-flow test-signin load-sample evals evals-agent evals-contracts evals-drafts evals-tables evals-misleading pictures load index-law test-big word-manifest
 help:        ## Show commands
 	@grep -hE '^[a-z-]+:.*##' $(MAKEFILE_LIST) | sed 's/:.*##/\t/' | column -t -s $$'\t'
 setup:       ## Create .env and start the container engine
@@ -14,12 +14,11 @@ up: setup    ## Start the local stack and wait until it is healthy
 	$(COMPOSE) up -d --wait
 down:        ## Stop the local stack (data is kept)
 	$(COMPOSE) down
-lint:        ## Check Go, TypeScript and Python. CI runs the same and fails on any error
+lint:        ## Check Go, TypeScript and Python, names included. CI runs the same and fails on any error
 	go tool -modfile=tools/go.mod golangci-lint run ./...
+	go tool -modfile=tools/go.mod golangci-lint run -c .golangci-names.yml ./...
 	pnpm exec biome ci .
 	cd services/docproc && .venv/bin/ruff check docproc tests ../../infra/local && .venv/bin/ruff format --check docproc tests ../../infra/local
-lint-names:  ## Report names that break the rules (docs/glossary.md comes next). Only reports, for now
-	-go tool -modfile=tools/go.mod golangci-lint run -c .golangci-names.yml ./...
 format:      ## Format Go, TypeScript and Python in place
 	gofmt -w services libs recipes infra
 	pnpm exec biome check --write .

@@ -192,10 +192,13 @@ func TestInvitations(t *testing.T) {
 	var asked []string
 	fail := map[string]string{}
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		var in struct{ UserPoolId, Username, MessageAction string }
+		var in struct {
+			UserPoolID              string `json:"UserPoolId"` // as Amazon spells it
+			Username, MessageAction string
+		}
 		_ = json.NewDecoder(r.Body).Decode(&in)
 		_, what, _ := strings.Cut(r.Header.Get("X-Amz-Target"), ".")
-		line := strings.TrimSpace(what + " " + in.UserPoolId + " " + in.MessageAction)
+		line := strings.TrimSpace(what + " " + in.UserPoolID + " " + in.MessageAction)
 		asked = append(asked, line)
 		w.Header().Set("Content-Type", "application/x-amz-json-1.1")
 		if e := fail[line]; e != "" {

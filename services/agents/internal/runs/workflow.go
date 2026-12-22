@@ -41,7 +41,7 @@ func steps(ctx workflow.Context, limit, beat time.Duration, tries int32) workflo
 		RetryPolicy: &temporal.RetryPolicy{InitialInterval: time.Second, MaximumInterval: time.Minute, MaximumAttempts: tries, NonRetryableErrorTypes: []string{noAccess, refused}}})
 }
 
-var is = job.Is
+var hasKind = job.Is
 
 // RunRecipe plans, asks when the job is large, then reads each document in its
 // own part. Stopping keeps what was already found.
@@ -50,18 +50,18 @@ func RunRecipe(ctx workflow.Context, run string) error {
 	end := func(status string, cause error) error {
 		// The run may be cancelled already. Its ending is recorded all the same.
 		clean, _ := workflow.NewDisconnectedContext(ctx)
-		if is(cause, noAccess) {
+		if hasKind(cause, noAccess) {
 			return workflow.ExecuteActivity(steps(clean, temporalx.DeadAfter, 0, 20), a.Abandon, run).Get(clean, nil)
 		}
 		err := workflow.ExecuteActivity(steps(clean, 5*time.Minute, temporalx.DeadAfter, 20), a.Finish, run, status).Get(clean, nil)
-		if is(err, noAccess) {
+		if hasKind(err, noAccess) {
 			return workflow.ExecuteActivity(steps(clean, temporalx.DeadAfter, 0, 20), a.Abandon, run).Get(clean, nil)
 		}
 		return err
 	}
 	var plan Plan
 	if err := workflow.ExecuteActivity(steps(ctx, 5*time.Minute, temporalx.DeadAfter, 8), a.Plan, run).Get(ctx, &plan); err != nil {
-		if is(err, refused) {
+		if hasKind(err, refused) {
 			return nil // the reason is already saved for the lawyer
 		}
 		return end("failed", err)
@@ -114,7 +114,7 @@ func RunRecipe(ctx workflow.Context, run string) error {
 			defer all.Done()
 			defer slots.Release(1)
 			child := workflow.WithChildOptions(c, workflow.ChildWorkflowOptions{WorkflowID: "part-" + part, ParentClosePolicy: enums.PARENT_CLOSE_POLICY_REQUEST_CANCEL, WaitForCancellation: true})
-			if err := workflow.ExecuteChildWorkflow(child, PartName, run, part).Get(c, nil); is(err, noAccess) {
+			if err := workflow.ExecuteChildWorkflow(child, PartName, run, part).Get(c, nil); hasKind(err, noAccess) {
 				lost = err
 				cancel()
 			}
@@ -147,7 +147,7 @@ func RunPart(ctx workflow.Context, run, part string) error {
 			note = "not_sorted"
 		}
 	}
-	if is(err, noAccess) || temporal.IsCanceledError(err) {
+	if hasKind(err, noAccess) || temporal.IsCanceledError(err) {
 		return err
 	}
 	return workflow.ExecuteActivity(steps(ctx, temporalx.DeadAfter, 0, 20), a.ClosePart, run, part, status, note).Get(ctx, nil)

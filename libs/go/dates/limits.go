@@ -280,53 +280,53 @@ func (r *reader) readEnglish(m []int, how string) {
 	if r.taken(m[0], m[1]) {
 		return
 	}
-	s := spot{at: m[0], end: m[1]}
-	s.Count, s.Unit = count(r.group(m, 1)), unitsInShort[strings.ToLower(r.group(m, 5))[0]]
-	s.fortnight()
+	place := spot{at: m[0], end: m[1]}
+	place.Count, place.Unit = count(r.group(m, 1)), unitsInShort[strings.ToLower(r.group(m, 5))[0]]
+	place.fortnight()
 	phrase, rest := strings.ToLower(r.text[m[0]:m[1]]), r.text[m[1]:]
 	if o := own.FindStringIndex(rest); o != nil {
-		s.end += o[1]
-		rest = r.text[s.end:]
+		place.end += o[1]
+		rest = r.text[place.end:]
 	}
 	if noLimit.MatchString(rest) {
 		return
 	}
 	again, second := r.group(m, 3), r.group(m, 4)
 	switch {
-	case s.Count == 0, r.group(m, 2) != "", second != "", again != "" && count(again) != s.Count, how != "opened" && partBefore.MatchString(r.text[max(0, m[2]-20):m[2]]):
-		s.Cannot = "length"
-	case s.Unit == "hour":
-		s.Cannot = "hours"
+	case place.Count == 0, r.group(m, 2) != "", second != "", again != "" && count(again) != place.Count, how != "opened" && partBefore.MatchString(r.text[max(0, m[2]-20):m[2]]):
+		place.Cannot = "length"
+	case place.Unit == "hour":
+		place.Cannot = "hours"
 	case strings.Contains(phrase, "working"), strings.Contains(phrase, "business"), strings.Contains(phrase, "court"):
-		s.Cannot = "working_days"
+		place.Cannot = "working_days"
 	case strings.Contains(phrase, "clear"):
-		s.Cannot = "clear_days"
+		place.Cannot = "clear_days"
 	}
 	if a := another.FindStringIndex(rest); a != nil { // "one year and six months"
-		s.Cannot = "length"
-		s.end += a[1]
-		rest = r.text[s.end:]
+		place.Cannot = "length"
+		place.end += a[1]
+		rest = r.text[place.end:]
 	}
 
 	if b := backwards.FindStringIndex(rest); b != nil && how != "bare" {
-		s.Before = true
-		if s.Cannot == "" && strings.HasPrefix(phrase, "within") {
-			s.Cannot = "window"
+		place.Before = true
+		if place.Cannot == "" && strings.HasPrefix(phrase, "within") {
+			place.Cannot = "window"
 		}
-		r.follow(&s, s.end+b[1])
+		r.follow(&place, place.end+b[1])
 		return
 	}
 	if how == "least" {
 		return
 	}
 	if t := thereafter.FindStringIndex(rest); t != nil {
-		s.end += t[1]
-		r.out = append(r.out, s)
+		place.end += t[1]
+		r.out = append(r.out, place)
 		return
 	}
 	l := link.FindStringSubmatchIndex(rest)
 	if l != nil {
-		word, from := strings.ToLower(rest[l[2]:l[3]]), s.end+l[1]
+		word, from := strings.ToLower(rest[l[2]:l[3]]), place.end+l[1]
 		ok := how == "opened"
 		if how == "bare" {
 			date := r.dateAt(from)
@@ -338,15 +338,15 @@ func (r *reader) readEnglish(m []int, how string) {
 			}
 		}
 		if ok {
-			if s.Cannot == "" && firstDay.MatchString(rest[:l[1]]) {
-				s.Cannot = "first_day"
+			if place.Cannot == "" && firstDay.MatchString(rest[:l[1]]) {
+				place.Cannot = "first_day"
 			}
-			r.follow(&s, from)
+			r.follow(&place, from)
 			return
 		}
 	}
 	if how == "opened" {
-		r.out = append(r.out, s)
+		r.out = append(r.out, place)
 	}
 }
 

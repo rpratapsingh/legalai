@@ -18,10 +18,10 @@ func (s *server) CopyContract(ctx context.Context, r CopyContractRequestObject) 
 	if r.Body.Id == uuid.Nil {
 		return nil, errInvalid
 	}
-	in := &corepb.CopyWithChangesRequest{NewFileId: r.Body.Id.String()}
+	request := &corepb.CopyWithChangesRequest{NewFileId: r.Body.Id.String()}
 	var topics []string
 	if err := s.DB.Write(ctx, who, func(tx pgx.Tx) error {
-		if err := tx.QueryRow(ctx, `SELECT matter_id::text, file_id::text FROM agents.contract_reviews WHERE id=$1 AND core.can_edit(matter_id)`, r.ReviewId).Scan(&in.MatterId, &in.FileId); err != nil {
+		if err := tx.QueryRow(ctx, `SELECT matter_id::text, file_id::text FROM agents.contract_reviews WHERE id=$1 AND core.can_edit(matter_id)`, r.ReviewId).Scan(&request.MatterId, &request.FileId); err != nil {
 			return err
 		}
 		rows, err := tx.Query(ctx, `SELECT r.topic, r.reason, e.old_text, coalesce(e.own_text, e.new_text) FROM agents.contract_edits e JOIN agents.contract_rules r ON r.id=e.rule_id
@@ -29,7 +29,7 @@ func (s *server) CopyContract(ctx context.Context, r CopyContractRequestObject) 
 		if err != nil {
 			return err
 		}
-		in.Changes, err = pgx.CollectRows(rows, func(row pgx.CollectableRow) (*corepb.WordChange, error) {
+		request.Changes, err = pgx.CollectRows(rows, func(row pgx.CollectableRow) (*corepb.WordChange, error) {
 			var topic, why string
 			c := &corepb.WordChange{}
 			err := row.Scan(&topic, &why, &c.Old, &c.New)
@@ -44,12 +44,12 @@ func (s *server) CopyContract(ctx context.Context, r CopyContractRequestObject) 
 		return nil, err
 	}
 	out := ContractCopy{Outcome: "nothing", NotMade: []EditNotMade{}}
-	if len(in.Changes) == 0 {
+	if len(request.Changes) == 0 {
 		return CopyContract200JSONResponse(out), nil
 	}
 	c, cancel := context.WithTimeout(authz.Pass(ctx, who), copyTime)
 	defer cancel()
-	got, err := s.Core.CopyWithChanges(c, in)
+	got, err := s.Core.CopyWithChanges(c, request)
 	if err != nil {
 		return nil, err
 	}
@@ -60,7 +60,7 @@ func (s *server) CopyContract(ctx context.Context, r CopyContractRequestObject) 
 		}
 	}
 	if out.Outcome == "made" {
-		out.Made = len(in.Changes) - len(out.NotMade)
+		out.Made = len(request.Changes) - len(out.NotMade)
 	}
 	return CopyContract200JSONResponse(out), nil
 }

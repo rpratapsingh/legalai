@@ -208,95 +208,95 @@ func isMark(name string) bool {
 	return name == "proofErr" || strings.HasSuffix(name, "Start") || strings.HasSuffix(name, "End")
 }
 
-func (p *parser) opens(e *event) error {
-	if e.depth == 1 {
-		if err := p.root(e); err != nil {
+func (p *parser) opens(node *event) error {
+	if node.depth == 1 {
+		if err := p.root(node); err != nil {
 			return err
 		}
 	} else {
-		for _, a := range e.attrs {
+		for _, a := range node.attrs {
 			// One prefix with two meanings would make our own marks mean something else.
 			if a.Name.Space == "xmlns" && a.Name.Local+":" == p.prefix && a.Value != p.space {
 				return ErrUnsafe
 			}
 		}
 	}
-	up := &p.stack[len(p.stack)-1]
-	f := *up
-	f.name, f.atom, f.owns, f.boxed, f.chosen, f.last = "", false, false, NoReason, false, nil
-	if e.main() {
-		f.name = e.local
+	parent := &p.stack[len(p.stack)-1]
+	top := *parent
+	top.name, top.atom, top.owns, top.boxed, top.chosen, top.last = "", false, false, NoReason, false, nil
+	if node.main() {
+		top.name = node.local
 	}
-	if up.skip || up.atom && up.name != "" && up.run != nil && up.run.atoms[len(up.run.atoms)-1].kind != solid {
-		f.skip = true
-		p.stack = append(p.stack, f)
+	if parent.skip || parent.atom && parent.name != "" && parent.run != nil && parent.run.atoms[len(parent.run.atoms)-1].kind != solid {
+		top.skip = true
+		p.stack = append(p.stack, top)
 		return nil
 	}
-	for _, a := range e.attrs {
+	for _, a := range node.attrs {
 		if a.Name.Local == "space" && strings.HasSuffix(a.Name.Space, "/XML/1998/namespace") {
-			f.keep = a.Value == "preserve"
+			top.keep = a.Value == "preserve"
 		}
 	}
-	if !e.main() {
-		p.foreign(e, up, &f)
-		p.stack = append(p.stack, f)
+	if !node.main() {
+		p.foreign(node, parent, &top)
+		p.stack = append(p.stack, top)
 		return nil
 	}
-	if id, err := strconv.Atoi(e.attr("id")); err == nil && id > p.lastID && id < 1<<30 {
+	if id, err := strconv.Atoi(node.attr("id")); err == nil && id > p.lastID && id < 1<<30 {
 		p.lastID = id
 	}
-	if isChange(e.local) {
-		p.change(e, up, &f)
+	if isChange(node.local) {
+		p.change(node, parent, &top)
 	}
-	if e.local != "p" && !isMark(e.local) {
-		up.last = nil
+	if node.local != "p" && !isMark(node.local) {
+		parent.last = nil
 	}
-	if up.name == "r" && up.run != nil {
-		if err := p.inRun(e, &f); err != nil {
+	if parent.name == "r" && parent.run != nil {
+		if err := p.inRun(node, &top); err != nil {
 			return err
 		}
-		p.stack = append(p.stack, f)
+		p.stack = append(p.stack, top)
 		return nil
 	}
-	switch e.local {
+	switch node.local {
 	case "p":
-		p.paragraph(e, up, &f)
+		p.paragraph(node, parent, &top)
 	case "r":
-		if f.para == nil || !inline[up.name] {
-			f.skip = true
+		if top.para == nil || !inline[parent.name] {
+			top.skip = true
 			break
 		}
-		f.run, f.owns = &run{span: span{e.from, 0}, open: e.to, fixed: f.fixed}, true
+		top.run, top.owns = &run{span: span{node.from, 0}, open: node.to, fixed: top.fixed}, true
 	case "tbl":
-		f.table = true
+		top.table = true
 	case "hyperlink":
-		f.fixed = InLink
+		top.fixed = InLink
 	case "fldSimple":
-		f.fixed = InField
+		top.fixed = InField
 	case "ruby", "txbxContent":
-		f.fixed = NotText
+		top.fixed = NotText
 	case "sdtContent":
-		if f.fixed == NoReason {
-			f.fixed = up.boxed
+		if top.fixed == NoReason {
+			top.fixed = parent.boxed
 		}
 	case "pPr":
-		if up.name == "p" {
-			f.para.props = tag{span: span{e.from, 0}, open: e.to}
+		if parent.name == "p" {
+			top.para.props = tag{span: span{node.from, 0}, open: node.to}
 		}
 	case "vanish":
-		if p.under("r", "rPr") && e.on() {
-			f.run.fixed, f.para.Hidden = InHidden, true
+		if p.under("r", "rPr") && node.on() {
+			top.run.fixed, top.para.Hidden = InHidden, true
 		}
 	case "instrText", "delInstrText":
-		f.skip = true
+		top.skip = true
 	}
-	if up.name == "sdtPr" && boxes[e.local] && !(e.local == "lock" && (e.attr("val") == "unlocked" || e.attr("val") == "sdtLocked")) {
+	if parent.name == "sdtPr" && boxes[node.local] && !(node.local == "lock" && (node.attr("val") == "unlocked" || node.attr("val") == "sdtLocked")) {
 		p.stack[len(p.stack)-2].boxed = InBox // "sdtLocked" keeps the box in place, and its text is free
 	}
-	if f.para != nil {
-		p.setting(e, f.para)
+	if top.para != nil {
+		p.setting(node, top.para)
 	}
-	p.stack = append(p.stack, f)
+	p.stack = append(p.stack, top)
 	return nil
 }
 
@@ -468,51 +468,51 @@ func (p *parser) add(f *frame, a atom) {
 	f.atom = true
 }
 
-func (p *parser) shuts(e *event) error {
-	f := p.stack[len(p.stack)-1]
+func (p *parser) shuts(node *event) error {
+	top := p.stack[len(p.stack)-1]
 	p.stack = p.stack[:len(p.stack)-1]
-	if f.skip && !f.atom {
+	if top.skip && !top.atom {
 		return nil
 	}
 	up := &p.stack[len(p.stack)-1]
 	switch {
-	case f.atom:
-		a := &f.run.atoms[len(f.run.atoms)-1]
-		a.to = e.to
-		if f.name == "t" || f.name == "delText" {
-			if a.text = p.text.String(); !f.keep {
+	case top.atom:
+		a := &top.run.atoms[len(top.run.atoms)-1]
+		a.to = node.to
+		if top.name == "t" || top.name == "delText" {
+			if a.text = p.text.String(); !top.keep {
 				a.text = strings.Trim(a.text, " \t\r\n")
 			}
 		}
-		if !f.fresh {
-			f.para.was.WriteString(a.text)
+		if !top.fresh {
+			top.para.was.WriteString(a.text)
 		}
-		if f.gone {
+		if top.gone {
 			a.text = ""
 		}
-		if f.para.now.WriteString(a.text); f.para.now.Len() > maxParagraph || f.para.was.Len() > maxParagraph {
+		if top.para.now.WriteString(a.text); top.para.now.Len() > maxParagraph || top.para.was.Len() > maxParagraph {
 			return ErrTooBig
 		}
-	case f.owns && f.run != nil:
-		f.run.to = e.to
-		if p.want != nil && p.want(f.para.Number) {
-			f.para.runs = append(f.para.runs, f.run)
+	case top.owns && top.run != nil:
+		top.run.to = node.to
+		if p.want != nil && p.want(top.para.Number) {
+			top.para.runs = append(top.para.runs, top.run)
 		}
-	case f.owns:
-		x := f.para
-		x.to, x.Text = e.to, x.now.String()
+	case top.owns:
+		x := top.para
+		x.to, x.Text = node.to, x.now.String()
 		if x.before = x.Text; x.Changed {
 			x.before = x.was.String()
 		}
 		x.now, x.was = strings.Builder{}, strings.Builder{}
-	case f.name == "pPr" && up.name == "p":
-		f.para.props.to, f.para.props.shut = e.to, e.from
-	case f.name == "rPr" && p.under("p", "pPr"):
-		f.para.mark.to, f.para.mark.shut = e.to, e.from
-	case f.name == "sectPr" && p.under("p", "pPr"):
-		f.para.section.to = e.to
-	case f.name == "rPr" && up.name == "r" && f.run != nil:
-		f.run.look.to = e.to
+	case top.name == "pPr" && up.name == "p":
+		top.para.props.to, top.para.props.shut = node.to, node.from
+	case top.name == "rPr" && p.under("p", "pPr"):
+		top.para.mark.to, top.para.mark.shut = node.to, node.from
+	case top.name == "sectPr" && p.under("p", "pPr"):
+		top.para.section.to = node.to
+	case top.name == "rPr" && up.name == "r" && top.run != nil:
+		top.run.look.to = node.to
 	}
 	return nil
 }

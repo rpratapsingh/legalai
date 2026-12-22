@@ -165,11 +165,11 @@ func (h *Handler) patchGroup(w http.ResponseWriter, r *http.Request) {
 	}
 	if err == nil {
 		err = h.do(r, func(tx pgx.Tx, key []byte) error {
-			g, err := h.oneGroup(r, tx, key, which)
+			target, err := h.oneGroup(r, tx, key, which)
 			if err != nil {
 				return err
 			}
-			before := g
+			before := target
 			move := func(how string, raw json.RawMessage) error {
 				var all []member
 				if len(raw) > 0 && json.Unmarshal(raw, &all) != nil {
@@ -212,22 +212,22 @@ func (h *Handler) patchGroup(w http.ResponseWriter, r *http.Request) {
 					case field == "members":
 						err = move(op, v)
 					case field == "displayname" && op != "remove":
-						g.name, err = text(v)
+						target.name, err = text(v)
 					case field == "externalid" && op != "remove":
-						g.external, err = text(v)
+						target.external, err = text(v)
 					}
 					if err != nil {
 						return err
 					}
 				}
 			}
-			if g.name == before.name && g.external == before.external {
+			if target.name == before.name && target.external == before.external {
 				return nil
 			}
-			if err := g.check(); err != nil {
+			if err := target.check(); err != nil {
 				return err
 			}
-			_, err = tx.Exec(r.Context(), `SELECT core.sync_save_group($1,$2,$3,$4)`, key, which, g.external, g.name)
+			_, err = tx.Exec(r.Context(), `SELECT core.sync_save_group($1,$2,$3,$4)`, key, which, target.external, target.name)
 			return err
 		})
 	}

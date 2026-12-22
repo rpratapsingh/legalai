@@ -247,7 +247,7 @@ func guardScores(ctx context.Context, models mpb.ModelGatewayServiceClient, gs g
 	fmt.Printf("wrongly refused %d, asked to confirm %d, unrelated let through %d\n", refused, asked, let)
 }
 
-func answerScores(ctx context.Context, law cpb.CorpusServiceClient, models mpb.ModelGatewayServiceClient, rs researchSet, s *Scores) {
+func answerScores(ctx context.Context, law cpb.CorpusServiceClient, models mpb.ModelGatewayServiceClient, questions researchSet, scores *Scores) {
 	sources, _ := strconv.Atoi(os.Getenv("ANSWER_SOURCES"))
 	e := answer.Engine{Law: law, Models: models, Sources: sources}
 	type item struct {
@@ -255,19 +255,19 @@ func answerScores(ctx context.Context, law cpb.CorpusServiceClient, models mpb.M
 		find []string
 	}
 	var items []item
-	for _, q := range rs.Questions {
+	for _, q := range questions.Questions {
 		items = append(items, item{q.Ask, q.Find})
 	}
-	for _, q := range rs.Unanswerable {
+	for _, q := range questions.Unanswerable {
 		items = append(items, item{ask: q})
 	}
 	var mu sync.Mutex
 	var answered, right, anyway, paragraphs, badReplies int
 	reasons := map[verifier.Reason]int{}
-	g, gctx := errgroup.WithContext(ctx)
-	g.SetLimit(2) // the local model runs two at a time; this measures quality, not speed
+	group, gctx := errgroup.WithContext(ctx)
+	group.SetLimit(2) // the local model runs two at a time; this measures quality, not speed
 	for _, it := range items {
-		g.Go(func() error {
+		group.Go(func() error {
 			var shown []answer.Source
 			n := 0
 			r, err := e.Run(gctx, answer.Question{Text: it.ask, Confirmed: true}, answer.Out{Status: func(string) error { return nil }, Paragraph: func(_ string, used []answer.Source, _ string) error {
@@ -289,7 +289,7 @@ func answerScores(ctx context.Context, law cpb.CorpusServiceClient, models mpb.M
 			}
 			mu.Lock()
 			defer mu.Unlock()
-			s.FabricatedSources += len(ids) - len(opened.Passages)
+			scores.FabricatedSources += len(ids) - len(opened.Passages)
 			paragraphs += n
 			for why, c := range r.Reasons {
 				reasons[why] += c
@@ -311,10 +311,10 @@ func answerScores(ctx context.Context, law cpb.CorpusServiceClient, models mpb.M
 			return nil
 		})
 	}
-	fmt.Printf("\nAnswers, %d questions and %d that cannot be answered\n", len(rs.Questions), len(rs.Unanswerable))
-	check(g.Wait())
-	n := float64(len(rs.Questions))
-	s.Answered, s.CitesRightCase, s.AnsweredAnyway = float64(answered)/n, float64(right)/n, float64(anyway)/float64(max(1, len(rs.Unanswerable)))
-	fmt.Printf("answered %.0f%%, citing the expected case %.0f%%, sources that do not exist %d\n", s.Answered*100, s.CitesRightCase*100, s.FabricatedSources)
+	fmt.Printf("\nAnswers, %d questions and %d that cannot be answered\n", len(questions.Questions), len(questions.Unanswerable))
+	check(group.Wait())
+	n := float64(len(questions.Questions))
+	scores.Answered, scores.CitesRightCase, scores.AnsweredAnyway = float64(answered)/n, float64(right)/n, float64(anyway)/float64(max(1, len(questions.Unanswerable)))
+	fmt.Printf("answered %.0f%%, citing the expected case %.0f%%, sources that do not exist %d\n", scores.Answered*100, scores.CitesRightCase*100, scores.FabricatedSources)
 	fmt.Printf("%d paragraphs shown, removed %v, replies in the wrong shape %d\n", paragraphs, reasons, badReplies)
 }

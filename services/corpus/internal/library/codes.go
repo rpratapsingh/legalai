@@ -44,10 +44,10 @@ func (l *Library) LoadCodes(ctx context.Context, pairs []codes.Pair) (out Loaded
 	return out, err
 }
 
-func loadPair(ctx context.Context, tx pgx.Tx, p *codes.Pair, out *LoadedCodes) error {
+func loadPair(ctx context.Context, tx pgx.Tx, pair *codes.Pair, out *LoadedCodes) error {
 	batch := &pgx.Batch{}
 	provisions, mappings := []uuid.UUID{}, []uuid.UUID{}
-	for _, c := range []*codes.Code{&p.Old, &p.New} {
+	for _, c := range []*codes.Code{&pair.Old, &pair.New} {
 		out.Codes++
 		batch.Queue(`INSERT INTO corpus.codes (code,title,act,source_url,source_sha256,edition) VALUES ($1,$2,$3,$4,$5,$6)
 			ON CONFLICT (code) DO UPDATE SET title=EXCLUDED.title, act=EXCLUDED.act, source_url=EXCLUDED.source_url, source_sha256=EXCLUDED.source_sha256, edition=EXCLUDED.edition`,
@@ -56,7 +56,7 @@ func loadPair(ctx context.Context, tx pgx.Tx, p *codes.Pair, out *LoadedCodes) e
 	batch.Queue(`INSERT INTO corpus.code_changes AS c (id,old_code,new_code,changeover,rule,rule_source) VALUES ($1,$2,$3,$4,$5,$6)
 		ON CONFLICT (id) DO UPDATE SET changeover=EXCLUDED.changeover, rule=EXCLUDED.rule, rule_source=EXCLUDED.rule_source, review='open', reviewed_by='', reviewed_at=NULL
 		WHERE (c.changeover,c.rule,c.rule_source) IS DISTINCT FROM (EXCLUDED.changeover,EXCLUDED.rule,EXCLUDED.rule_source)`,
-		id("code change|", p.Old.Code, "|", p.New.Code), p.Old.Code, p.New.Code, p.Changeover, p.Rule, p.RuleSource)
+		id("code change|", pair.Old.Code, "|", pair.New.Code), pair.Old.Code, pair.New.Code, pair.Changeover, pair.Rule, pair.RuleSource)
 
 	pages := map[string]int{}
 	added := map[uuid.UUID]bool{}
@@ -70,26 +70,26 @@ func loadPair(ctx context.Context, tx pgx.Tx, p *codes.Pair, out *LoadedCodes) e
 		}
 		return k
 	}
-	for _, c := range []*codes.Code{&p.Old, &p.New} {
+	for _, c := range []*codes.Code{&pair.Old, &pair.New} {
 		for _, s := range c.Sections {
 			out.Sections++
 			pages[c.Code+s.Number] = s.Page
 			provision(c, codes.Place{Number: s.Number})
 		}
 	}
-	for _, r := range p.Rows {
+	for _, r := range pair.Rows {
 		out.Rows++
 		var before, after *uuid.UUID
 		var oldName, newName string
 		if r.Old != nil {
-			k := provision(&p.Old, *r.Old)
+			k := provision(&pair.Old, *r.Old)
 			before, oldName = &k, r.Old.String()
 		}
 		if r.New != nil {
-			k := provision(&p.New, *r.New)
+			k := provision(&pair.New, *r.New)
 			after, newName = &k, r.New.String()
 		}
-		m := id("mapping|", p.Old.Code, "|", oldName, "|", p.New.Code, "|", newName)
+		m := id("mapping|", pair.Old.Code, "|", oldName, "|", pair.New.Code, "|", newName)
 		mappings = append(mappings, m)
 		batch.Queue(`INSERT INTO corpus.provision_mappings AS m (id,old_id,new_id,kind,topic,note) VALUES ($1,$2,$3,$4,$5,$6)
 			ON CONFLICT (id) DO UPDATE SET kind=EXCLUDED.kind, topic=EXCLUDED.topic, note=EXCLUDED.note, review='open', reviewed_by='', reviewed_at=NULL
@@ -98,7 +98,7 @@ func loadPair(ctx context.Context, tx pgx.Tx, p *codes.Pair, out *LoadedCodes) e
 
 	// A confirmed row must not vanish because someone edited the file.
 	rows, err := tx.Query(ctx, `SELECT `+sides+` FROM corpus.provision_mappings m `+joins+`
-		WHERE m.review='confirmed' AND (o.code=$1 OR n.code=$2) AND m.id <> ALL($3) ORDER BY 1`, p.Old.Code, p.New.Code, mappings)
+		WHERE m.review='confirmed' AND (o.code=$1 OR n.code=$2) AND m.id <> ALL($3) ORDER BY 1`, pair.Old.Code, pair.New.Code, mappings)
 	if err != nil {
 		return err
 	}
@@ -109,8 +109,8 @@ func loadPair(ctx context.Context, tx pgx.Tx, p *codes.Pair, out *LoadedCodes) e
 	if len(lost) > 0 {
 		return fmt.Errorf("library: a lawyer confirmed these rows, but the file no longer has them: %s. Reject them first", strings.Join(lost, "; "))
 	}
-	batch.Queue(`DELETE FROM corpus.provision_mappings m USING corpus.provisions x WHERE x.id IN (m.old_id, m.new_id) AND x.code IN ($1,$2) AND m.id <> ALL($3)`, p.Old.Code, p.New.Code, mappings)
-	batch.Queue(`DELETE FROM corpus.provisions WHERE code IN ($1,$2) AND id <> ALL($3)`, p.Old.Code, p.New.Code, provisions)
+	batch.Queue(`DELETE FROM corpus.provision_mappings m USING corpus.provisions x WHERE x.id IN (m.old_id, m.new_id) AND x.code IN ($1,$2) AND m.id <> ALL($3)`, pair.Old.Code, pair.New.Code, mappings)
+	batch.Queue(`DELETE FROM corpus.provisions WHERE code IN ($1,$2) AND id <> ALL($3)`, pair.Old.Code, pair.New.Code, provisions)
 	return tx.SendBatch(ctx, batch).Close()
 }
 
@@ -174,25 +174,25 @@ func namedSections(text string) []string {
 // Counterparts finds what the sections named in text became, or what they
 // replaced. Rejected rows are left out.
 func (l *Library) Counterparts(ctx context.Context, code, text string) (CodeChange, []SectionCounterparts, error) {
-	var c CodeChange
+	var change CodeChange
 	var review string
 	code = strings.ToUpper(strings.TrimSpace(code))
 	err := l.DB.QueryRow(ctx, `SELECT o.code,o.title,o.act,o.source_url,o.edition, n.code,n.title,n.act,n.source_url,n.edition, c.changeover,c.rule,c.rule_source,c.review
 		FROM corpus.code_changes c JOIN corpus.codes o ON o.code=c.old_code JOIN corpus.codes n ON n.code=c.new_code WHERE $1 IN (c.old_code,c.new_code)`, code).
-		Scan(&c.Old.Code, &c.Old.Title, &c.Old.Act, &c.Old.Source, &c.Old.Edition, &c.New.Code, &c.New.Title, &c.New.Act, &c.New.Source, &c.New.Edition, &c.Changeover, &c.Rule, &c.RuleSource, &review)
+		Scan(&change.Old.Code, &change.Old.Title, &change.Old.Act, &change.Old.Source, &change.Old.Edition, &change.New.Code, &change.New.Title, &change.New.Act, &change.New.Source, &change.New.Edition, &change.Changeover, &change.Rule, &change.RuleSource, &review)
 	if errors.Is(err, pgx.ErrNoRows) {
-		return c, nil, ErrNoCode
+		return change, nil, ErrNoCode
 	}
 	if err != nil {
-		return c, nil, err
+		return change, nil, err
 	}
-	c.RuleConfirmed = review == "confirmed"
+	change.RuleConfirmed = review == "confirmed"
 	if review == "rejected" {
-		c.Rule, c.RuleSource = "", ""
+		change.Rule, change.RuleSource = "", ""
 	}
 	asked := namedSections(text)
 	if len(asked) == 0 {
-		return c, nil, ErrNoSection
+		return change, nil, ErrNoSection
 	}
 	out := make([]SectionCounterparts, len(asked))
 	for i, s := range asked {
@@ -200,18 +200,18 @@ func (l *Library) Counterparts(ctx context.Context, code, text string) (CodeChan
 	}
 	rows, err := l.DB.Query(ctx, `SELECT DISTINCT number FROM corpus.provisions WHERE code=$1 AND number = ANY($2)`, code, asked)
 	if err != nil {
-		return c, nil, err
+		return change, nil, err
 	}
 	var number string
 	if _, err := pgx.ForEachRow(rows, []any{&number}, func() error { out[slices.Index(asked, number)].Known = true; return nil }); err != nil {
-		return c, nil, err
+		return change, nil, err
 	}
 	rows, err = l.DB.Query(ctx, `SELECT x.number, m.review, m.id, m.kind, coalesce(o.number||o.sub,''), coalesce(n.number||n.sub,''), m.topic, m.note, coalesce(o.page,0), coalesce(n.page,0)
 		FROM corpus.provisions x JOIN corpus.provision_mappings m ON x.id IN (m.old_id, m.new_id) `+joins+`
 		WHERE x.code=$1 AND x.number = ANY($2)
 		ORDER BY (substring(o.number FROM '^[0-9]+'))::int NULLS LAST, o.number, o.sub, (substring(n.number FROM '^[0-9]+'))::int, n.number, n.sub`, code, asked)
 	if err != nil {
-		return c, nil, err
+		return change, nil, err
 	}
 	var f Counterpart
 	_, err = pgx.ForEachRow(rows, []any{&number, &review, &f.ID, &f.Kind, &f.Old, &f.New, &f.Topic, &f.Note, &f.OldPage, &f.NewPage}, func() error {
@@ -224,7 +224,7 @@ func (l *Library) Counterparts(ctx context.Context, code, text string) (CodeChan
 		s.Found = append(s.Found, f)
 		return nil
 	})
-	return c, out, err
+	return change, out, err
 }
 
 // CodeReview is one line of the review queue: a row, or a rule on older cases,
@@ -314,7 +314,7 @@ type CodeScore struct{ Known, Right int }
 
 // ScoreCodes compares the mapping with well-known pairs. A pair is right when
 // every place and the kind agree.
-func (l *Library) ScoreCodes(ctx context.Context, k KnownCodes, w io.Writer) (s CodeScore, err error) {
+func (l *Library) ScoreCodes(ctx context.Context, known KnownCodes, w io.Writer) (s CodeScore, err error) {
 	look := func(ref string, want []string, kind string) error {
 		code, section, _ := strings.Cut(ref, " ")
 		at, err := codes.ParsePlace(section)
@@ -349,7 +349,7 @@ func (l *Library) ScoreCodes(ctx context.Context, k KnownCodes, w io.Writer) (s 
 		}
 		return nil
 	}
-	for _, p := range k.Pairs {
+	for _, p := range known.Pairs {
 		want := make([]string, len(p.New))
 		for i, n := range p.New {
 			_, want[i], _ = strings.Cut(n, " ")
@@ -358,7 +358,7 @@ func (l *Library) ScoreCodes(ctx context.Context, k KnownCodes, w io.Writer) (s 
 			return s, err
 		}
 	}
-	for _, n := range k.New {
+	for _, n := range known.New {
 		if err := look(n, nil, "new"); err != nil {
 			return s, err
 		}

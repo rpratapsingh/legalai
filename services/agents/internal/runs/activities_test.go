@@ -272,7 +272,7 @@ func TestLosingAccessStopsTheWork(t *testing.T) {
 	w.must(err)
 	w.locked = true
 	_, err = do[any](w, w.a.FindDates, w.run.String(), plan.Parts[0])
-	if !is(err, noAccess) || w.text(all) != "" {
+	if !hasKind(err, noAccess) || w.text(all) != "" {
 		t.Errorf("got %v", err)
 	}
 	_, err = do[any](w, w.a.Abandon, w.run.String())

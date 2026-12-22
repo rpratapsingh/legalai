@@ -221,18 +221,18 @@ func (a *Activities) ReadCell(ctx context.Context, fill, id string) error {
 	if err != nil {
 		return err
 	}
-	c, err := a.begin(ctx, who, fill, id)
-	if err != nil || !c.open {
+	tableCell, err := a.begin(ctx, who, fill, id)
+	if err != nil || !tableCell.open {
 		return err
 	}
 	batch := cmp.Or(a.Batch, 8)
-	for from := c.from; ; {
-		if from > c.from { // the identity lasts one minute
+	for from := tableCell.from; ; {
+		if from > tableCell.from { // the identity lasts one minute
 			if who, _, err = a.Base.Open(ctx, fill); err != nil {
 				return err
 			}
 		}
-		l, err := a.Files.ListPassages(authz.Pass(ctx, who), &spb.ListPassagesRequest{FileId: c.document, FromOrdinal: int32(from), Limit: int32(batch)})
+		l, err := a.Files.ListPassages(authz.Pass(ctx, who), &spb.ListPassagesRequest{FileId: tableCell.document, FromOrdinal: int32(from), Limit: int32(batch)})
 		if err != nil {
 			return job.Plain("reading the file", err)
 		}
@@ -240,7 +240,7 @@ func (a *Activities) ReadCell(ctx context.Context, fill, id string) error {
 			break
 		}
 		next := int(l.Passages[len(l.Passages)-1].Ordinal) + 1
-		points, removed, ordered, err := a.ask(ctx, c, l.Passages)
+		points, removed, ordered, err := a.ask(ctx, tableCell, l.Passages)
 		if err != nil {
 			return job.Plain("reading for the question", err)
 		}
@@ -267,14 +267,14 @@ func (a *Activities) ReadCell(ctx context.Context, fill, id string) error {
 			break
 		}
 	}
-	differs, err := a.elsewhere(ctx, fill, c)
+	differs, err := a.elsewhere(ctx, fill, tableCell)
 	if err != nil {
 		return err
 	}
 	if who, _, err = a.Base.Open(ctx, fill); err != nil {
 		return err
 	}
-	return a.endCell(ctx, who, c, differs)
+	return a.endCell(ctx, who, tableCell, differs)
 }
 
 // elsewhere goes through the whole file once more, with plain code, when one sum or
@@ -352,7 +352,7 @@ func (c cell) claim(answer string) string {
 // ask gets answers from a few passages and keeps those that hold up: the quote is
 // there word for word, the value fits the column, and the passage supports it. A
 // sentence that gives orders to an AI is no answer, and the cell says that it is there.
-func (a *Activities) ask(ctx context.Context, c cell, passages []*spb.Passage) (out []point, removed int, ordered bool, err error) {
+func (a *Activities) ask(ctx context.Context, tableCell cell, passages []*spb.Passage) (out []point, removed int, ordered bool, err error) {
 	given, at := map[string]string{}, map[string]*spb.Passage{}
 	var sources []*mpb.Source
 	for i, p := range passages {
@@ -360,7 +360,7 @@ func (a *Activities) ask(ctx context.Context, c cell, passages []*spb.Passage) (
 		given[label], at[label] = p.Text, p
 		sources = append(sources, &mpb.Source{Id: label, Text: "(Document from the case)\n" + p.Text, PassageId: p.Id})
 	}
-	prompt := "Question:\n" + c.question + "\n" + c.hint()
+	prompt := "Question:\n" + tableCell.question + "\n" + tableCell.hint()
 	raw, err := writer.Ask(ctx, a.Models, a.Recipe.Job, a.Recipe.Rules, sources, prompt, schema)
 	if err != nil {
 		return nil, 0, false, err
@@ -371,14 +371,14 @@ func (a *Activities) ask(ctx context.Context, c cell, passages []*spb.Passage) (
 	if json.Unmarshal([]byte(raw), &reply) != nil {
 		return nil, 1, false, nil // a reply we cannot read is an answer we do not show
 	}
-	support := writer.Support(a.Models, c.question, sources)
+	support := writer.Support(a.Models, tableCell.question, sources)
 	for _, r := range reply.Answers {
 		label := strings.Trim(strings.ToUpper(strings.TrimSpace(r.Source)), "[]()")
 		if strings.TrimSpace(r.Answer) == "" || strings.TrimSpace(r.Quote) == "" {
 			removed++
 			continue
 		}
-		shown, value, ok := settle(c.kind, c.choices, verifier.WithoutLabels(r.Answer, given), r.Quote)
+		shown, value, ok := settle(tableCell.kind, tableCell.choices, verifier.WithoutLabels(r.Answer, given), r.Quote)
 		if !ok {
 			removed++
 			continue
@@ -387,7 +387,7 @@ func (a *Activities) ask(ctx context.Context, c cell, passages []*spb.Passage) (
 			removed, ordered = removed+1, true
 			continue
 		}
-		why, err := verifier.Check(ctx, verifier.Paragraph{Text: c.claim(shown), Sources: []string{label}, Quote: r.Quote}, given, support)
+		why, err := verifier.Check(ctx, verifier.Paragraph{Text: tableCell.claim(shown), Sources: []string{label}, Quote: r.Quote}, given, support)
 		if err != nil {
 			return nil, 0, false, err
 		}
@@ -398,7 +398,7 @@ func (a *Activities) ask(ctx context.Context, c cell, passages []*spb.Passage) (
 		if slices.ContainsFunc(out, func(p point) bool { return p.shown == shown }) {
 			continue
 		}
-		out = append(out, point{shown, value, strings.TrimSpace(r.Quote), at[label].Id, c.look(given[label], r.Quote), at[label].Page})
+		out = append(out, point{shown, value, strings.TrimSpace(r.Quote), at[label].Id, tableCell.look(given[label], r.Quote), at[label].Page})
 	}
 	return out, removed, ordered, nil
 }
@@ -414,9 +414,9 @@ func (c cell) look(source, quoted string) string {
 
 // endCell sums up what was found in the whole file. Two different answers to a
 // question that has one are for a lawyer to settle, never for us to choose from.
-func (a *Activities) endCell(ctx context.Context, who authz.AccessScope, c cell, differs bool) error {
+func (a *Activities) endCell(ctx context.Context, who authz.AccessScope, tableCell cell, differs bool) error {
 	return a.Base.Save(ctx, who, "ending the cell", func(tx pgx.Tx) error {
-		rows, err := tx.Query(ctx, `SELECT answer, min(value), max(doubt) FROM agents.cell_points WHERE cell_id=$1 GROUP BY answer ORDER BY min(number)`, c.id)
+		rows, err := tx.Query(ctx, `SELECT answer, min(value), max(doubt) FROM agents.cell_points WHERE cell_id=$1 GROUP BY answer ORDER BY min(number)`, tableCell.id)
 		if err != nil {
 			return err
 		}
@@ -427,7 +427,7 @@ func (a *Activities) endCell(ctx context.Context, who authz.AccessScope, c cell,
 		}
 		// An order to an AI was noted while reading.
 		state, answer, value, note := "found", "", "", ""
-		if err := tx.QueryRow(ctx, `SELECT note FROM agents.table_cells WHERE id=$1`, c.id).Scan(&note); err != nil {
+		if err := tx.QueryRow(ctx, `SELECT note FROM agents.table_cells WHERE id=$1`, tableCell.id).Scan(&note); err != nil {
 			return err
 		}
 		if note != "" {
@@ -438,8 +438,8 @@ func (a *Activities) endCell(ctx context.Context, who authz.AccessScope, c cell,
 			answers = append(answers, f.Answer)
 		}
 		switch {
-		case len(all) == 0 && c.unread != "":
-			state, note = "check", "Nothing found, but these pages could not be read: "+c.unread+"."
+		case len(all) == 0 && tableCell.unread != "":
+			state, note = "check", "Nothing found, but these pages could not be read: "+tableCell.unread+"."
 		case len(all) == 0 && note != "":
 		case len(all) == 0:
 			state = "not_found"
@@ -452,7 +452,7 @@ func (a *Activities) endCell(ctx context.Context, who authz.AccessScope, c cell,
 			if why != "" {
 				state, note = "check", strings.TrimSpace(why+" "+note)
 			}
-		case c.kind == Text:
+		case tableCell.kind == Text:
 			answer = strings.Join(answers, "\n")
 			if len(all) > mostFound {
 				state, note = "check", "The file says more on this than is shown."
@@ -460,7 +460,7 @@ func (a *Activities) endCell(ctx context.Context, who authz.AccessScope, c cell,
 		default:
 			state, answer, note = "check", strings.Join(answers, "\n"), "The file gives more than one answer."
 		}
-		_, err = tx.Exec(ctx, `UPDATE agents.table_cells SET status=$2, answer=$3, value=$4, note=$5 WHERE id=$1 AND status IN ('queued','reading')`, c.id, state, answer, value, note)
+		_, err = tx.Exec(ctx, `UPDATE agents.table_cells SET status=$2, answer=$3, value=$4, note=$5 WHERE id=$1 AND status IN ('queued','reading')`, tableCell.id, state, answer, value, note)
 		return err
 	})
 }

@@ -191,13 +191,13 @@ func note(ctx context.Context, tx pgx.Tx, matter, draft uuid.UUID, section, para
 	return decided(ctx, tx, matter, on, item, action, &draft)
 }
 
-func (s *server) SetDraftOutline(ctx context.Context, r SetDraftOutlineRequestObject) (SetDraftOutlineResponseObject, error) {
-	return SetDraftOutline204Response{}, s.edit(ctx, r.DraftId, func(tx pgx.Tx, matter uuid.UUID) error {
-		in := r.Body.Sections
+func (s *server) SetDraftOutline(ctx context.Context, request SetDraftOutlineRequestObject) (SetDraftOutlineResponseObject, error) {
+	return SetDraftOutline204Response{}, s.edit(ctx, request.DraftId, func(tx pgx.Tx, matter uuid.UUID) error {
+		in := request.Body.Sections
 		if len(in) == 0 || len(in) > s.Draft.Limits.Sections {
 			return errInvalid
 		}
-		rows, err := tx.Query(ctx, `SELECT id, status IN ('queued','writing') FROM agents.draft_sections WHERE draft_id=$1`, r.DraftId)
+		rows, err := tx.Query(ctx, `SELECT id, status IN ('queued','writing') FROM agents.draft_sections WHERE draft_id=$1`, request.DraftId)
 		if err != nil {
 			return err
 		}
@@ -227,7 +227,7 @@ func (s *server) SetDraftOutline(ctx context.Context, r SetDraftOutlineRequestOb
 				delete(left, x.Id)
 				_, err = tx.Exec(ctx, `UPDATE agents.draft_sections SET position=$2, heading=$3, ask=$4, removed=false WHERE id=$1 AND (position,heading,ask,removed) IS DISTINCT FROM ($2,$3,$4,false)`, x.Id, i+1, heading, ask)
 			} else {
-				_, err = tx.Exec(ctx, `INSERT INTO agents.draft_sections (id,firm_id,matter_id,draft_id,position,heading,ask) VALUES ($1,$2,$3,$4,$5,$6,$7)`, x.Id, authz.From(ctx).FirmID(), matter, r.DraftId, i+1, heading, ask)
+				_, err = tx.Exec(ctx, `INSERT INTO agents.draft_sections (id,firm_id,matter_id,draft_id,position,heading,ask) VALUES ($1,$2,$3,$4,$5,$6,$7)`, x.Id, authz.From(ctx).FirmID(), matter, request.DraftId, i+1, heading, ask)
 			}
 			if err != nil {
 				return err
@@ -241,7 +241,7 @@ func (s *server) SetDraftOutline(ctx context.Context, r SetDraftOutlineRequestOb
 				return err
 			}
 		}
-		return note(ctx, tx, matter, r.DraftId, nil, nil, "outline", "")
+		return note(ctx, tx, matter, request.DraftId, nil, nil, "outline", "")
 	})
 }
 
@@ -445,16 +445,16 @@ func (s *server) paragraph(ctx context.Context, id uuid.UUID, do func(tx pgx.Tx,
 	})
 }
 
-func (s *server) ChangeDraftParagraph(ctx context.Context, r ChangeDraftParagraphRequestObject) (ChangeDraftParagraphResponseObject, error) {
-	return ChangeDraftParagraph204Response{}, s.paragraph(ctx, r.ParagraphId, func(tx pgx.Tx, draft, matter, section uuid.UUID, kind, words string, confirmed bool) error {
+func (s *server) ChangeDraftParagraph(ctx context.Context, request ChangeDraftParagraphRequestObject) (ChangeDraftParagraphResponseObject, error) {
+	return ChangeDraftParagraph204Response{}, s.paragraph(ctx, request.ParagraphId, func(tx pgx.Tx, draft, matter, section uuid.UUID, kind, words string, confirmed bool) error {
 		var err error
 		before := ""
-		switch r.Body.Action {
+		switch request.Body.Action {
 		case "edited":
-			if r.Body.Text == nil {
+			if request.Body.Text == nil {
 				return errInvalid
 			}
-			now, e := prose(*r.Body.Text, mostWords)
+			now, e := prose(*request.Body.Text, mostWords)
 			if e != nil {
 				return e
 			}
@@ -464,7 +464,7 @@ func (s *server) ChangeDraftParagraph(ctx context.Context, r ChangeDraftParagrap
 			// The old sources may not say what the new words say, so they go.
 			k, why := kindOf(now)
 			before = words
-			_, err = tx.Exec(ctx, `UPDATE agents.draft_paragraphs SET text=$2, kind=$3, note=$4, sources='[]', confirmed_by=NULL, confirmed_at=NULL WHERE id=$1`, r.ParagraphId, now, k, why)
+			_, err = tx.Exec(ctx, `UPDATE agents.draft_paragraphs SET text=$2, kind=$3, note=$4, sources='[]', confirmed_by=NULL, confirmed_at=NULL WHERE id=$1`, request.ParagraphId, now, k, why)
 		case "confirmed":
 			if kind != "check" || strings.Contains(words, "[[") {
 				return errInvalid // a gap must be filled, not confirmed
@@ -472,22 +472,22 @@ func (s *server) ChangeDraftParagraph(ctx context.Context, r ChangeDraftParagrap
 			if confirmed {
 				return nil
 			}
-			_, err = tx.Exec(ctx, `UPDATE agents.draft_paragraphs SET confirmed_by=$2, confirmed_at=now() WHERE id=$1`, r.ParagraphId, authz.From(ctx).PersonID())
+			_, err = tx.Exec(ctx, `UPDATE agents.draft_paragraphs SET confirmed_by=$2, confirmed_at=now() WHERE id=$1`, request.ParagraphId, authz.From(ctx).PersonID())
 		case "reopened":
 			if !confirmed {
 				return nil
 			}
-			_, err = tx.Exec(ctx, `UPDATE agents.draft_paragraphs SET confirmed_by=NULL, confirmed_at=NULL WHERE id=$1`, r.ParagraphId)
+			_, err = tx.Exec(ctx, `UPDATE agents.draft_paragraphs SET confirmed_by=NULL, confirmed_at=NULL WHERE id=$1`, request.ParagraphId)
 		case "removed":
 			before = words
-			_, err = tx.Exec(ctx, `UPDATE agents.draft_paragraphs SET removed=true WHERE id=$1`, r.ParagraphId)
+			_, err = tx.Exec(ctx, `UPDATE agents.draft_paragraphs SET removed=true WHERE id=$1`, request.ParagraphId)
 		default:
 			return errInvalid
 		}
 		if err != nil {
 			return err
 		}
-		return note(ctx, tx, matter, draft, &section, &r.ParagraphId, string(r.Body.Action), before)
+		return note(ctx, tx, matter, draft, &section, &request.ParagraphId, string(request.Body.Action), before)
 	})
 }
 

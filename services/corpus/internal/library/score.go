@@ -33,7 +33,7 @@ type KnownTreatment struct {
 type TreatmentScore struct{ Known, Missing, Marked, RightCourt, FalseAlarms int }
 
 // ScoreTreatment compares what was found with what is known.
-func (l *Library) ScoreTreatment(ctx context.Context, k KnownTreatment, w io.Writer) (s TreatmentScore, err error) {
+func (l *Library) ScoreTreatment(ctx context.Context, known KnownTreatment, out io.Writer) (s TreatmentScore, err error) {
 	cases, err := l.cases(ctx)
 	if err != nil {
 		return s, err
@@ -51,12 +51,12 @@ func (l *Library) ScoreTreatment(ctx context.Context, k KnownTreatment, w io.Wri
 		return oneOfEach(found), err
 	}
 	bad := []string{"overruled", "partly_overruled", "disapproved", "per_incuriam"}
-	for _, x := range k.Overruled {
+	for _, x := range known.Overruled {
 		s.Known++
 		c, by := find(x.Case, x.Year, x.Date), find(x.By, x.ByYear, x.ByDate)
 		if c == nil || by == nil {
 			s.Missing++
-			fmt.Fprintf(w, "not in the library  %s (%d: %v, %d: %v)\n", x.Case, x.Year, c != nil, x.ByYear, by != nil)
+			fmt.Fprintf(out, "not in the library  %s (%d: %v, %d: %v)\n", x.Case, x.Year, c != nil, x.ByYear, by != nil)
 			continue
 		}
 		found, err := later(c)
@@ -79,12 +79,12 @@ func (l *Library) ScoreTreatment(ctx context.Context, k KnownTreatment, w io.Wri
 			s.RightCourt++
 			state = "found              "
 		}
-		fmt.Fprintf(w, "%s %s\n", state, x.Case)
+		fmt.Fprintf(out, "%s %s\n", state, x.Case)
 	}
-	for _, x := range k.StillReliedOn {
+	for _, x := range known.StillReliedOn {
 		c := find(x.Case, x.Year, "")
 		if c == nil {
-			fmt.Fprintf(w, "not in the library  %s\n", x.Case)
+			fmt.Fprintf(out, "not in the library  %s\n", x.Case)
 			continue
 		}
 		found, err := later(c)
@@ -94,7 +94,7 @@ func (l *Library) ScoreTreatment(ctx context.Context, k KnownTreatment, w io.Wri
 		for _, f := range found {
 			if f.Kind == "overruled" {
 				s.FalseAlarms++
-				fmt.Fprintf(w, "FALSE ALARM         %s: %s\n", x.Case, f.Sentence)
+				fmt.Fprintf(out, "FALSE ALARM         %s: %s\n", x.Case, f.Sentence)
 			}
 		}
 	}

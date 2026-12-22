@@ -158,26 +158,26 @@ func (a *Activities) mark(ctx context.Context, p part, id, state string) error {
 // invented or skipped, and a repeat finds the same dates with the same IDs.
 func (a *Activities) FindDates(ctx context.Context, run, id string) error {
 	defer temporalx.KeepAlive(ctx)()
-	p, err := a.openPart(ctx, run, id)
+	piece, err := a.openPart(ctx, run, id)
 	if err != nil {
 		return err
 	}
-	if err := a.mark(ctx, p, id, "reading"); err != nil {
+	if err := a.mark(ctx, piece, id, "reading"); err != nil {
 		return err
 	}
 	const page = 100
 	for from := int32(0); ; {
 		if from > 0 { // a new identity each time: it lasts one minute
-			if p.who, _, err = a.open(ctx, run); err != nil {
+			if piece.who, _, err = a.open(ctx, run); err != nil {
 				return err
 			}
 		}
-		r, err := a.Files.ListPassages(authz.Pass(ctx, p.who), &spb.ListPassagesRequest{FileId: p.document.String(), FromOrdinal: from, Limit: page})
+		listed, err := a.Files.ListPassages(authz.Pass(ctx, piece.who), &spb.ListPassagesRequest{FileId: piece.document.String(), FromOrdinal: from, Limit: page})
 		if err != nil {
 			return plain("reading the document", err)
 		}
 		batch := &pgx.Batch{}
-		for _, t := range r.Passages {
+		for _, t := range listed.Passages {
 			english, hindi := 0, 0
 			for _, d := range dates.Find(t.Text) {
 				// Hindi dates have numbers of their own, so a date found before we
@@ -191,7 +191,7 @@ func (a *Activities) FindDates(ctx context.Context, run, id string) error {
 				}
 				batch.Queue(`INSERT INTO agents.dates (id,firm_id,matter_id,file_id,file_name,passage_id,page,position,day,no_year,written,sentence)
 					VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12) ON CONFLICT (id) DO NOTHING`,
-					uuid.NewSHA1(namespace, []byte(id)), p.who.FirmID(), p.matter, p.document, t.FileName, t.Id, t.Page, position, d.Day, d.NoYear, d.Written, d.Sentence)
+					uuid.NewSHA1(namespace, []byte(id)), piece.who.FirmID(), piece.matter, piece.document, t.FileName, t.Id, t.Page, position, d.Day, d.NoYear, d.Written, d.Sentence)
 			}
 			for i, l := range dates.FindLimits(t.Text) {
 				var ends *time.Time
@@ -202,22 +202,22 @@ func (a *Activities) FindDates(ctx context.Context, run, id string) error {
 				}
 				batch.Queue(`INSERT INTO agents.time_limits (id,firm_id,matter_id,file_id,file_name,passage_id,page,position,written,sentence,amount,unit,backwards,cannot,start_day,start_written,ends)
 					VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17) ON CONFLICT (id) DO NOTHING`,
-					uuid.NewSHA1(namespace, fmt.Appendf(nil, "%s|limit|%d|%s", t.Id, i, l.Written)), p.who.FirmID(), p.matter, p.document, t.FileName, t.Id, t.Page, int(t.Ordinal)*1000+i,
+					uuid.NewSHA1(namespace, fmt.Appendf(nil, "%s|limit|%d|%s", t.Id, i, l.Written)), piece.who.FirmID(), piece.matter, piece.document, t.FileName, t.Id, t.Page, int(t.Ordinal)*1000+i,
 					l.Written, l.Sentence, l.Count, l.Unit, l.Before, l.Cannot, l.Start, l.StartWritten, ends)
 			}
 		}
 		if batch.Len() > 0 {
-			if err := a.save(ctx, p.who, "saving dates", func(tx pgx.Tx) error { return tx.SendBatch(ctx, batch).Close() }); err != nil {
+			if err := a.save(ctx, piece.who, "saving dates", func(tx pgx.Tx) error { return tx.SendBatch(ctx, batch).Close() }); err != nil {
 				return err
 			}
 		}
-		if len(r.Passages) < page {
+		if len(listed.Passages) < page {
 			break
 		}
-		from = r.Passages[len(r.Passages)-1].Ordinal + 1
+		from = listed.Passages[len(listed.Passages)-1].Ordinal + 1
 	}
-	return a.save(ctx, p.who, "counting dates", func(tx pgx.Tx) error {
-		_, err := tx.Exec(ctx, `UPDATE agents.parts SET dates=(SELECT count(*) FROM agents.dates WHERE file_id=$2) WHERE id=$1`, id, p.document)
+	return a.save(ctx, piece.who, "counting dates", func(tx pgx.Tx) error {
+		_, err := tx.Exec(ctx, `UPDATE agents.parts SET dates=(SELECT count(*) FROM agents.dates WHERE file_id=$2) WHERE id=$1`, id, piece.document)
 		return err
 	})
 }
@@ -230,14 +230,14 @@ const schema = `{"type":"object","properties":{"dates":{"type":"array","items":{
 // three words, so it cannot change a date or add one. It returns a note code.
 func (a *Activities) SortDates(ctx context.Context, run, id string) (string, error) {
 	defer temporalx.KeepAlive(ctx)()
-	p, err := a.openPart(ctx, run, id)
+	piece, err := a.openPart(ctx, run, id)
 	if err != nil {
 		return "", err
 	}
-	if err := a.mark(ctx, p, id, "sorting"); err != nil {
+	if err := a.mark(ctx, piece, id, "sorting"); err != nil {
 		return "", err
 	}
-	recipe, ok := a.Recipes[p.recipe]
+	recipe, ok := a.Recipes[piece.recipe]
 	if !ok {
 		return "not_sorted", nil
 	}
@@ -249,14 +249,14 @@ func (a *Activities) SortDates(ctx context.Context, run, id string) (string, err
 	note := ""
 	for after, first := -1, true; ; first = false {
 		if !first {
-			if p.who, _, err = a.open(ctx, run); err != nil {
+			if piece.who, _, err = a.open(ctx, run); err != nil {
 				return "", err
 			}
 		}
 		var rows []row
 		allowed := true
-		if err := a.save(ctx, p.who, "reading dates", func(tx pgx.Tx) error {
-			q, err := tx.Query(ctx, `SELECT id, position, written, sentence, coalesce(passage_id::text, '') FROM agents.dates WHERE file_id=$1 AND kind='unsorted' AND position>$2 ORDER BY position LIMIT $3`, p.document, after, recipe.Limits.Batch)
+		if err := a.save(ctx, piece.who, "reading dates", func(tx pgx.Tx) error {
+			q, err := tx.Query(ctx, `SELECT id, position, written, sentence, coalesce(passage_id::text, '') FROM agents.dates WHERE file_id=$1 AND kind='unsorted' AND position>$2 ORDER BY position LIMIT $3`, piece.document, after, recipe.Limits.Batch)
 			if err != nil {
 				return err
 			}
@@ -285,7 +285,7 @@ func (a *Activities) SortDates(ctx context.Context, run, id string) (string, err
 		if err != nil {
 			return "", err
 		}
-		if err := a.save(ctx, p.who, "saving kinds", func(tx pgx.Tx) error {
+		if err := a.save(ctx, piece.who, "saving kinds", func(tx pgx.Tx) error {
 			b := &pgx.Batch{}
 			for i, r := range rows {
 				k := kinds[fmt.Sprintf("D%d", i+1)]
