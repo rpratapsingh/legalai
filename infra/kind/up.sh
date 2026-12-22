@@ -37,9 +37,9 @@ if [ "$(docker info -f '{{.MemTotal}}')" -lt 10000000000 ]; then
   echo "44d88612fea8a8f36de82e1278abb02f:68:Eicar-Test" > data/kind/eicar.hdb
   config scanner --from-file=data/kind/clamd.conf --from-file=data/kind/eicar.hdb
 fi
-kubectl apply -f infra/kind/deps.yaml >/dev/null
+# Everything but the person pod, which needs one of our images.
+kubectl apply -f infra/kind/deps.yaml -l 'image!=ours' >/dev/null
 kubectl -n deps wait --for=condition=Available deployment --all --timeout=300s >/dev/null
-kubectl -n deps wait --for=condition=Ready pod/person --timeout=120s >/dev/null
 
 # The signing seed is made here and lives only in this cluster.
 if ! kubectl -n legalai get secret legalai >/dev/null 2>&1; then
@@ -61,6 +61,8 @@ fi
 loads=()
 for s in $SERVICES; do kind load docker-image "legalai/$s:dev" --name legalai >/dev/null & loads+=($!); done
 for p in "${loads[@]}"; do wait "$p"; done
+kubectl apply -f infra/kind/deps.yaml >/dev/null
+kubectl -n deps wait --for=condition=Ready pod/person --timeout=120s >/dev/null
 # Only OpenSearch is shared with the local stack, under its own index names.
 docker network connect legalai_default legalai-control-plane 2>/dev/null || true
 search=$(docker inspect -f '{{(index .NetworkSettings.Networks "legalai_default").IPAddress}}' "$(docker ps -qf name=opensearch)")

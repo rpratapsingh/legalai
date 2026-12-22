@@ -162,7 +162,8 @@ subjects: [{ kind: ServiceAccount, name: person, namespace: deps }]
 ---
 apiVersion: v1
 kind: Pod
-metadata: { name: person, namespace: deps }
+# Runs on our own docproc image, so up.sh starts it only once that is loaded.
+metadata: { name: person, namespace: deps, labels: { image: ours } }
 spec:
   serviceAccountName: person
   terminationGracePeriodSeconds: 1
