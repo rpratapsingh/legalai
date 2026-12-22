@@ -1,4 +1,5 @@
 """A locked file must be named as one, because the app then asks for its password."""
+
 import subprocess
 import sys
 from pathlib import Path
@@ -14,7 +15,11 @@ def read(data: bytes, folder: Path) -> int:
     source = folder / "in"
     source.write_bytes(data)
     # In a process of its own, as the worker runs it.
-    return subprocess.run([sys.executable, "-m", "docproc.one", str(source), str(folder / "out.json")], cwd=ROOT / "services/docproc", capture_output=True).returncode
+    return subprocess.run(
+        [sys.executable, "-m", "docproc.one", str(source), str(folder / "out.json")],
+        cwd=ROOT / "services/docproc",
+        capture_output=True,
+    ).returncode
 
 
 def test_a_locked_file_is_not_called_damaged(tmp_path):

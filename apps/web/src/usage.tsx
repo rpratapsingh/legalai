@@ -3,54 +3,196 @@ import { keepPreviousData, useMutation, useQuery, useQueryClient } from "@tansta
 import { useState } from "react";
 import { Button, Eyebrow, Field, Problem, Waiting } from "./ui";
 
-const jobs: Record<string, string> = { scope_check: "Checking that a request is legal work", research_answer: "Answers", legal_reasoning: "Legal reasoning", claim_support: "Checking sources", agent_lead: "Longer tasks", bulk_review: "Reading files one by one", date_sorting: "Sorting dates", embedding: "Making text searchable", drafting: "Drafting" };
+const jobs: Record<string, string> = {
+  scope_check: "Checking that a request is legal work",
+  research_answer: "Answers",
+  legal_reasoning: "Legal reasoning",
+  claim_support: "Checking sources",
+  agent_lead: "Longer tasks",
+  bulk_review: "Reading files one by one",
+  date_sorting: "Sorting dates",
+  embedding: "Making text searchable",
+  drafting: "Drafting",
+};
 /** Plain words for a kind of work. One we have no words for still reads well. */
 export const jobName = (job: string) => jobs[job] ?? job.replaceAll("_", " ").replace(/^./, (c) => c.toUpperCase());
 const whole = (n: number) => n.toLocaleString("en-IN");
-const useUsage = (month?: string) => useQuery<Usage>({ queryKey: ["usage", month], placeholderData: keepPreviousData, queryFn: () => read(core.GET("/v1/usage", { params: { query: month ? { month } : {} } })) });
-const share = (u: Usage) => u.limit ? u.thisMonth / u.limit : 0;
+const useUsage = (month?: string) =>
+  useQuery<Usage>({
+    queryKey: ["usage", month],
+    placeholderData: keepPreviousData,
+    queryFn: () => read(core.GET("/v1/usage", { params: { query: month ? { month } : {} } })),
+  });
+const share = (u: Usage) => (u.limit ? u.thisMonth / u.limit : 0);
 
 /** Shown from 80% of the limit on, wherever an admin is in the control center. */
 export function UsageWarning({ onOpen }: { onOpen: () => void }) {
   const u = useUsage().data;
   if (!u?.limit || share(u) < 0.8) return null;
-  return <div role="status" className="mb-5 flex flex-wrap items-center justify-between gap-3 rounded border border-line bg-side px-4 py-3 text-[13px]"><span>{share(u) >= 1 ? "Your firm has used its limit for this month. New questions and tasks are refused. Work that is running finishes." : `Your firm has used ${Math.floor(share(u) * 100)}% of its limit for this month. At 100% new work is refused.`}</span><Button quiet onClick={onOpen}>See usage</Button></div>;
+  return (
+    <div
+      role="status"
+      className="mb-5 flex flex-wrap items-center justify-between gap-3 rounded border border-line bg-side px-4 py-3 text-[13px]"
+    >
+      <span>
+        {share(u) >= 1
+          ? "Your firm has used its limit for this month. New questions and tasks are refused. Work that is running finishes."
+          : `Your firm has used ${Math.floor(share(u) * 100)}% of its limit for this month. At 100% new work is refused.`}
+      </span>
+      <Button quiet onClick={onOpen}>
+        See usage
+      </Button>
+    </div>
+  );
 }
 
 function months(now = new Date()) {
-  return Array.from({ length: 12 }, (_, i) => { const d = new Date(Date.UTC(now.getFullYear(), now.getMonth() - i, 1)); return { id: d.toISOString().slice(0, 7), name: d.toLocaleDateString("en-IN", { month: "long", year: "numeric", timeZone: "UTC" }) }; });
+  return Array.from({ length: 12 }, (_, i) => {
+    const d = new Date(Date.UTC(now.getFullYear(), now.getMonth() - i, 1));
+    return {
+      id: d.toISOString().slice(0, 7),
+      name: d.toLocaleDateString("en-IN", { month: "long", year: "numeric", timeZone: "UTC" }),
+    };
+  });
 }
 
 export function ModelUsage() {
   const [month, setMonth] = useState<string>();
   const u = useUsage(month);
-  return <>
-    <div className="mb-4 flex flex-wrap items-end justify-between gap-3"><p className="m-0 max-w-[620px] text-soft">How much the AI models read and wrote for your firm, counted in tokens. A token is about three quarters of an English word.</p>
-      <label className="text-[13px] text-soft">Month<select value={month ?? ""} onChange={(e) => setMonth(e.target.value || undefined)} className="mt-1 block rounded border border-line bg-page px-2 py-1.5 text-ink">{months().map((m, i) => <option key={m.id} value={i ? m.id : ""}>{m.name}</option>)}</select></label></div>
-    {u.isPending && <Waiting>Adding it up…</Waiting>}
-    {u.error && <Problem error={u.error} retry={() => void u.refetch()} />}
-    {u.data && <div aria-busy={u.isPlaceholderData}>
-      <p className="m-0 text-2xl font-semibold tabular-nums">{whole(u.data.tokens)} <span className="text-sm font-normal text-soft">tokens</span></p>
-      <Limit key={u.data.limit ?? 0} u={u.data} />
-      {u.data.tokens === 0 ? <p className="text-soft">Nothing was used in this month.</p> : <div className="grid gap-x-10 gap-y-6 md:grid-cols-2"><Lines title="By kind of work" lines={u.data.jobs.map((l) => ({ ...l, name: jobName(l.name) }))} all={u.data.tokens} /><Lines title="By person" lines={u.data.people} all={u.data.tokens} /><div className="md:col-span-2"><Lines title="By matter" lines={u.data.matters} all={u.data.tokens} /></div></div>}
-    </div>}
-  </>;
+  return (
+    <>
+      <div className="mb-4 flex flex-wrap items-end justify-between gap-3">
+        <p className="m-0 max-w-[620px] text-soft">
+          How much the AI models read and wrote for your firm, counted in tokens. A token is about three quarters of an
+          English word.
+        </p>
+        <label className="text-[13px] text-soft">
+          Month
+          <select
+            value={month ?? ""}
+            onChange={(e) => setMonth(e.target.value || undefined)}
+            className="mt-1 block rounded border border-line bg-page px-2 py-1.5 text-ink"
+          >
+            {months().map((m, i) => (
+              <option key={m.id} value={i ? m.id : ""}>
+                {m.name}
+              </option>
+            ))}
+          </select>
+        </label>
+      </div>
+      {u.isPending && <Waiting>Adding it up…</Waiting>}
+      {u.error && <Problem error={u.error} retry={() => void u.refetch()} />}
+      {u.data && (
+        <div aria-busy={u.isPlaceholderData}>
+          <p className="m-0 text-2xl font-semibold tabular-nums">
+            {whole(u.data.tokens)} <span className="text-sm font-normal text-soft">tokens</span>
+          </p>
+          <Limit key={u.data.limit ?? 0} u={u.data} />
+          {u.data.tokens === 0 ? (
+            <p className="text-soft">Nothing was used in this month.</p>
+          ) : (
+            <div className="grid gap-x-10 gap-y-6 md:grid-cols-2">
+              <Lines
+                title="By kind of work"
+                lines={u.data.jobs.map((l) => ({ ...l, name: jobName(l.name) }))}
+                all={u.data.tokens}
+              />
+              <Lines title="By person" lines={u.data.people} all={u.data.tokens} />
+              <div className="md:col-span-2">
+                <Lines title="By matter" lines={u.data.matters} all={u.data.tokens} />
+              </div>
+            </div>
+          )}
+        </div>
+      )}
+    </>
+  );
 }
 
 function Lines({ title, lines, all }: { title: string; lines: UsageLine[]; all: number }) {
-  return <section><Eyebrow className="mb-1">{title}</Eyebrow><table className="w-full border-collapse text-[13px]"><thead className="sr-only"><tr><th>Name</th><th>Tokens</th><th>Share</th></tr></thead><tbody>{lines.map((l, i) => <tr key={`${l.name}${l.client}${i}`} className="border-t border-line"><td className="py-2 pr-3"><span className="block">{l.name}</span>{l.client && <span className="block text-xs text-soft">{l.client}</span>}</td><td className="py-2 pr-3 text-right tabular-nums">{whole(l.tokens)}</td><td className="w-14 py-2 text-right text-soft tabular-nums">{l.tokens * 100 < all ? "<1" : Math.round((l.tokens / all) * 100)}%</td></tr>)}</tbody></table></section>;
+  return (
+    <section>
+      <Eyebrow className="mb-1">{title}</Eyebrow>
+      <table className="w-full border-collapse text-[13px]">
+        <thead className="sr-only">
+          <tr>
+            <th>Name</th>
+            <th>Tokens</th>
+            <th>Share</th>
+          </tr>
+        </thead>
+        <tbody>
+          {lines.map((l, i) => (
+            <tr key={`${l.name}${l.client}${i}`} className="border-t border-line">
+              <td className="py-2 pr-3">
+                <span className="block">{l.name}</span>
+                {l.client && <span className="block text-xs text-soft">{l.client}</span>}
+              </td>
+              <td className="py-2 pr-3 text-right tabular-nums">{whole(l.tokens)}</td>
+              <td className="w-14 py-2 text-right text-soft tabular-nums">
+                {l.tokens * 100 < all ? "<1" : Math.round((l.tokens / all) * 100)}%
+              </td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+    </section>
+  );
 }
 
 function Limit({ u }: { u: Usage }) {
   const cache = useQueryClient();
   const [text, setText] = useState(u.limit ? String(u.limit) : "");
-  const n = Number(text.replace(/[,\s]/g, "")), fine = text.trim() === "" || (Number.isSafeInteger(n) && n > 0);
-  const save = useMutation({ mutationFn: () => read(core.PUT("/v1/usage-limit", { body: text.trim() ? { tokens: n } : {} })), onSuccess: () => cache.invalidateQueries({ queryKey: ["usage"] }) });
+  const n = Number(text.replace(/[,\s]/g, "")),
+    fine = text.trim() === "" || (Number.isSafeInteger(n) && n > 0);
+  const save = useMutation({
+    mutationFn: () => read(core.PUT("/v1/usage-limit", { body: text.trim() ? { tokens: n } : {} })),
+    onSuccess: () => cache.invalidateQueries({ queryKey: ["usage"] }),
+  });
   return (
-    <form className="mt-3 mb-7" onSubmit={(e) => { e.preventDefault(); if (fine) save.mutate(); }}>
-      {u.limit && <div className="mb-3 text-[13px]"><div role="progressbar" aria-label="Used this month" aria-valuenow={Math.min(100, Math.floor(share(u) * 100))} aria-valuemin={0} aria-valuemax={100} className="h-1.5 max-w-[420px] overflow-hidden rounded bg-side"><div className="h-full bg-act" style={{ width: `${Math.min(100, share(u) * 100)}%` }} /></div><span className="mt-1 block text-soft">{whole(u.thisMonth)} of {whole(u.limit)} used this month, {Math.floor(share(u) * 100)}%</span></div>}
-      <div className="flex flex-wrap items-end gap-2"><div className="w-64"><Field label="Monthly limit in tokens, empty for none" inputMode="numeric" value={text} onChange={(e) => setText(e.target.value)} /></div><Button quiet type="submit" disabled={!fine || save.isPending || (text.trim() ? n : undefined) === u.limit}>Save</Button></div>
-      {!fine && <p role="alert" className="m-0 mt-1 text-[13px] text-warn">Write a whole number, or leave it empty.</p>}
+    <form
+      className="mt-3 mb-7"
+      onSubmit={(e) => {
+        e.preventDefault();
+        if (fine) save.mutate();
+      }}
+    >
+      {u.limit && (
+        <div className="mb-3 text-[13px]">
+          <div
+            role="progressbar"
+            aria-label="Used this month"
+            aria-valuenow={Math.min(100, Math.floor(share(u) * 100))}
+            aria-valuemin={0}
+            aria-valuemax={100}
+            className="h-1.5 max-w-[420px] overflow-hidden rounded bg-side"
+          >
+            <div className="h-full bg-act" style={{ width: `${Math.min(100, share(u) * 100)}%` }} />
+          </div>
+          <span className="mt-1 block text-soft">
+            {whole(u.thisMonth)} of {whole(u.limit)} used this month, {Math.floor(share(u) * 100)}%
+          </span>
+        </div>
+      )}
+      <div className="flex flex-wrap items-end gap-2">
+        <div className="w-64">
+          <Field
+            label="Monthly limit in tokens, empty for none"
+            inputMode="numeric"
+            value={text}
+            onChange={(e) => setText(e.target.value)}
+          />
+        </div>
+        <Button quiet type="submit" disabled={!fine || save.isPending || (text.trim() ? n : undefined) === u.limit}>
+          Save
+        </Button>
+      </div>
+      {!fine && (
+        <p role="alert" className="m-0 mt-1 text-[13px] text-warn">
+          Write a whole number, or leave it empty.
+        </p>
+      )}
       {save.error && <Problem error={save.error} />}
     </form>
   );

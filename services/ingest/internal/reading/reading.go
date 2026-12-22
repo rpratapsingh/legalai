@@ -305,7 +305,7 @@ func (a *Activities) Place(ctx context.Context, document string) (string, error)
 // Store splits the extracted text and hands it to search in small batches.
 func (a *Activities) Store(ctx context.Context, document string) error {
 	defer temporalx.KeepAlive(ctx)()
-	job, prefix, err := a.open(ctx, document)
+	_, prefix, err := a.open(ctx, document)
 	if err != nil {
 		return err
 	}
@@ -338,7 +338,8 @@ func (a *Activities) Store(ctx context.Context, document string) error {
 	const batch = 64
 	for from := 0; from < len(all); from += batch {
 		// A new identity each time: it lasts a minute, and access may have ended.
-		if job, _, err = a.open(ctx, document); err != nil {
+		job, _, err := a.open(ctx, document)
+		if err != nil {
 			return err
 		}
 		who, err := authz.Verify(a.Public, job.Scope)

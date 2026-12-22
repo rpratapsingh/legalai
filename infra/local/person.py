@@ -1,4 +1,5 @@
 """A person using the app through the real gateway, for the local flow tests."""
+
 import html
 import http.cookiejar
 import json
@@ -32,7 +33,9 @@ class Person:
         form = urllib.parse.urlencode({"email": email}).encode() if email else None
         page = self.web.open(BASE + "/api/core/v1/auth/login", form, timeout=15)
         action = html.unescape(re.search(r'<form[^>]*action="([^"]+)"', page.read().decode()).group(1))
-        form = urllib.parse.urlencode({"login": name if "@" in name else f"{name}@example.test", "password": password}).encode()
+        form = urllib.parse.urlencode(
+            {"login": name if "@" in name else f"{name}@example.test", "password": password}
+        ).encode()
         try:
             self.web.open(urllib.parse.urljoin(page.url, action), form, timeout=15)
         except urllib.error.HTTPError as e:

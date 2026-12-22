@@ -21,6 +21,30 @@ jobs:
         run: go generate ./... && git diff --exit-code
       - run: go test -race -count=1 ./...
 
+  # Format and plain mistakes fail here. Naming is only reported until the renames are done.
+  lint:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-go@v7
+        with: { go-version-file: go.mod }
+      - uses: pnpm/action-setup@v6.1.1
+      - uses: actions/setup-node@v7.2.0
+        with: { node-version: 24, cache: pnpm }
+      - uses: astral-sh/setup-uv@v10.4.2
+      - run: pnpm install --frozen-lockfile
+      - run: cd services/docproc && uv sync --locked --only-dev
+      - run: go tool -modfile=tools/go.mod golangci-lint run ./...
+      # Errors only: the warnings are the report-only rules, listed by make lint.
+      - run: pnpm exec biome ci . --diagnostic-level=error
+      - run: cd services/docproc && uv run --only-dev ruff check docproc tests ../../infra/local && uv run --only-dev ruff format --check docproc tests ../../infra/local
+      # Listed in the log, not drawn on the files: until the renames are done these
+      # are known, and red notes on every pull request would hide the real ones.
+      - name: Names (report only)
+        continue-on-error: true
+        run: env -u GITHUB_ACTIONS go tool -modfile=tools/go.mod golangci-lint run -c .golangci-names.yml ./...
+
   infra:
     runs-on: ubuntu-latest
     timeout-minutes: 10

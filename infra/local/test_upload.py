@@ -1,4 +1,5 @@
 """Uploads invented files through the real gateway and storage, and waits for each."""
+
 import io
 import os
 import sys
@@ -22,7 +23,9 @@ def check(name, ok, detail=""):
 
 asha, bilal = Person().sign_in("asha"), Person().sign_in("bilal")
 _, client = asha.call("POST", "/api/core/v1/clients", {"name": "Upload Test Client"})
-_, project = asha.call("POST", "/api/core/v1/projects", {"clientId": client["id"], "name": "Loom contract", "kind": "contract"})
+_, project = asha.call(
+    "POST", "/api/core/v1/projects", {"clientId": client["id"], "name": "Loom contract", "kind": "contract"}
+)
 docs = f"/api/core/v1/projects/{project['id']}/documents"
 # EICAR is a harmless text that every scanner reports, made for tests like this.
 # It is put together here, so that no scanner reports this repository.
@@ -51,43 +54,72 @@ while True:
     if state["locked.pdf"]["status"] == "needs_password":  # the other files are still being read
         code, said = asha.call("POST", f"{docs}/{locked}/unlock", {"password": "not it"})
         check("a wrong password is refused", code == 422 and '"triesLeft":4' in said, (code, said))
-        check("a colleague cannot try a password", bilal.call("POST", f"{docs}/{locked}/unlock", {"password": PASSWORD})[0] == 404)
+        check(
+            "a colleague cannot try a password",
+            bilal.call("POST", f"{docs}/{locked}/unlock", {"password": PASSWORD})[0] == 404,
+        )
         code, said = asha.call("POST", f"{docs}/{locked}/unlock", {"password": PASSWORD})
         check("the right password opens the file", code == 202, (code, said))
-check(f"the unlocked file: {state['locked.pdf']['status']}", state["locked.pdf"]["status"] == "ready", state["locked.pdf"])
+check(
+    f"the unlocked file: {state['locked.pdf']['status']}", state["locked.pdf"]["status"] == "ready", state["locked.pdf"]
+)
 for name, (_, want) in FILES.items():
     d = state[name]
     check(f"{name}: {d['status']}" + (f", {d['problem']}" if d["problem"] else ""), d["status"] == want, d)
 for name, document in stopped.items():
     d = state[name]
-    check(f"{name} is stopped: {d['problem']}", d["status"] == "failed" and "contains malware" in (d["problem"] or ""), d)
+    check(
+        f"{name} is stopped: {d['problem']}", d["status"] == "failed" and "contains malware" in (d["problem"] or ""), d
+    )
     check(f"{name} cannot be opened", asha.call("POST", f"{docs}/{document}/link")[0] == 404)
 print(f"        all settled in {time.time() - began:.0f}s; project {project['id']}")
 base = f"/api/research/v1/projects/{project['id']}"
 # Real local models must get these right. The fake ones in CI cannot answer.
 must_answer = os.environ.get("MUST_ANSWER") == "1"
-for text, words in (("How many days notice are needed to end the agreement?", ("sixty", "60")), ("Why did the bank return the cheque?", ("insufficient",))):
-    code, started = asha.call("POST", base + "/questions", {"id": str(uuid.uuid4()), "text": text, "lookIn": "files", "confirmed": True})
+for text, words in (
+    ("How many days notice are needed to end the agreement?", ("sixty", "60")),
+    ("Why did the bank return the cheque?", ("insufficient",)),
+):
+    code, started = asha.call(
+        "POST", base + "/questions", {"id": str(uuid.uuid4()), "text": text, "lookIn": "files", "confirmed": True}
+    )
     events = list(asha.stream(f"/api/research/v1/questions/{started['questionId']}/events"))
     shown, end = [d for e, d in events if e == "paragraph"], events[-1][1]
     check(f"a question about the files finishes: {end['status']}", end["status"] in ("answered", "nothing_found"), end)
     sources = [s for p in shown for s in p["sources"]]
     if must_answer:
         check("the answer is right", any(w in p["text"].lower() for p in shown for w in words), (end, shown))
-    check("only this project's files are cited", all(s["kind"] == "file" and s["title"] in FILES for s in sources), sources)
+    check(
+        "only this project's files are cited",
+        all(s["kind"] == "file" and s["title"] in FILES for s in sources),
+        sources,
+    )
     for p in shown:
-        print(f"        {text}\n          {p['text'][:170]}\n          {p['sources'][0]['title']}, page {p['sources'][0]['page']}")
+        print(
+            f"        {text}\n          {p['text'][:170]}\n          {p['sources'][0]['title']}, page {p['sources'][0]['page']}"
+        )
     for s in sources[:1]:
         where = f"{base}/file-passages/{s['passageId']}"
         code, opened = asha.call("GET", where)
-        check("the cited file opens", code == 200 and any(x["id"] == s["passageId"] for x in opened["passages"]), (code, opened))
+        check(
+            "the cited file opens",
+            code == 200 and any(x["id"] == s["passageId"] for x in opened["passages"]),
+            (code, opened),
+        )
         check("a colleague cannot open it", bilal.call("GET", where)[0] == 404)
 _, link = asha.call("POST", f"{docs}/{locked}/link")
 with urllib.request.urlopen(link["url"], timeout=30) as r:
-    check("the viewer's link gives the unlocked file", r.read(5) == b"%PDF-" and r.headers["Content-Disposition"] == "attachment", dict(r.headers))
+    check(
+        "the viewer's link gives the unlocked file",
+        r.read(5) == b"%PDF-" and r.headers["Content-Disposition"] == "attachment",
+        dict(r.headers),
+    )
 check("a colleague gets no link", bilal.call("POST", f"{docs}/{locked}/link")[0] == 404)
 _, folder = asha.call("POST", f"/api/core/v1/projects/{project['id']}/folders", {"name": "Leases"})
-check("a file moves into a folder", asha.call("POST", docs + "/move", {"documentIds": [locked], "folderId": folder["id"]})[0] == 204)
+check(
+    "a file moves into a folder",
+    asha.call("POST", docs + "/move", {"documentIds": [locked], "folderId": folder["id"]})[0] == 204,
+)
 _, found = asha.call("POST", docs + "/search", {"query": "deposit of three months rent"})
 check("words inside the unlocked file are found", any(h["documentId"] == locked for h in found["hits"]), found)
 code, up = asha.call("POST", docs, {"name": "a.pdf", "bytes": 10})

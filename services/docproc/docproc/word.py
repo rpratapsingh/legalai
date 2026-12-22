@@ -1,4 +1,5 @@
 """Reads Word files. Word has no fixed pages, so the text is one page."""
+
 import hashlib
 import io
 import unicodedata
@@ -15,4 +16,9 @@ def extract(data: bytes) -> dict:
     text = unicodedata.normalize("NFC", result.document.export_to_text()).strip()
     warnings = [] if text else ["the file has no text"]
     page = {"number": 1, "method": "text_layer" if text else "unreadable", "text": text}
-    return {"format_version": FORMAT_VERSION, "source_sha256": hashlib.sha256(data).hexdigest(), "pages": [page], "warnings": warnings}
+    return {
+        "format_version": FORMAT_VERSION,
+        "source_sha256": hashlib.sha256(data).hexdigest(),
+        "pages": [page],
+        "warnings": warnings,
+    }

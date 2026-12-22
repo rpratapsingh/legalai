@@ -1,0 +1,29 @@
+# make lint-names: how things are named. It only reports for now, while the
+# renames of the glossary (docs/glossary.md) are under way; then it joins make lint.
+version: "2"
+run:
+  timeout: 10m
+linters:
+  default: none
+  enable: [revive, varnamelen, staticcheck]
+  settings:
+    staticcheck:
+      checks: ["ST1003"] # initialisms such as ID and URL, and no underscores
+    revive:
+      rules:
+        - name: var-naming
+        - name: receiver-naming
+        - name: error-naming
+        - name: error-strings
+    varnamelen:
+      # A one- or two-letter name is fine for a few lines; past that it needs a real name.
+      max-distance: 15
+      min-name-length: 3
+      ignore-decls: [t *testing.T, w http.ResponseWriter, r *http.Request, tx pgx.Tx, i int, n int, ok bool, id uuid.UUID, db *tenantdb.DB, wg sync.WaitGroup]
+      ignore-names: [err, ctx, id, ok, tx, db, i, j, n, s, w, r, b, at]
+      check-receiver: false
+      check-return: false
+  exclusions:
+    rules:
+      - path: _test\.go
+        linters: [varnamelen]

@@ -3,6 +3,7 @@
 `dev.py restart research web` rebuilds and restarts only those.
 `dev.py crash docproc` kills one without warning and starts it again, to test recovery.
 """
+
 import json
 import os
 import pathlib
@@ -26,13 +27,29 @@ env = dict(os.environ)
 for line in pathlib.Path(".env").read_text().splitlines():
     if "=" in line and not line.startswith("#"):
         name, value = line.split("=", 1)
-        if name not in os.environ or name not in ("MODEL_PROFILE", "REQUESTS_PER_MINUTE"):  # these two can be set for one run
+        if name not in os.environ or name not in (
+            "MODEL_PROFILE",
+            "REQUESTS_PER_MINUTE",
+        ):  # these two can be set for one run
             env[name] = value.split(" #")[0].strip()
 
 # Stand-ins for Microsoft's and Google's logins, so their buttons work here.
 logins = json.loads(env.get("SIGNIN_PROVIDERS") or "[]")
 if not {"microsoft", "google"} & {p["name"] for p in logins}:
-    logins += [{"name": "microsoft", "issuer": "http://127.0.0.1:5558/organizations/v2.0", "clientId": "legalai", "clientSecret": "local-only"}, {"name": "google", "issuer": "http://127.0.0.1:5558/google", "clientId": "legalai", "clientSecret": "local-only"}]
+    logins += [
+        {
+            "name": "microsoft",
+            "issuer": "http://127.0.0.1:5558/organizations/v2.0",
+            "clientId": "legalai",
+            "clientSecret": "local-only",
+        },
+        {
+            "name": "google",
+            "issuer": "http://127.0.0.1:5558/google",
+            "clientId": "legalai",
+            "clientSecret": "local-only",
+        },
+    ]
     env["SIGNIN_PROVIDERS"] = json.dumps(logins)
 
 SERVICES = {
@@ -43,7 +60,10 @@ SERVICES = {
     "research": (["bin/research"], env["RESEARCH_ADDR"]),
     "search": (["bin/search"], env["SEARCH_ADDR"]),
     "ingest": (["bin/ingest"], env["INGEST_ADDR"]),
-    "docproc": (["services/docproc/.venv/bin/python", "-m", "docproc.worker"], None),  # waits for work and listens on nothing
+    "docproc": (
+        ["services/docproc/.venv/bin/python", "-m", "docproc.worker"],
+        None,
+    ),  # waits for work and listens on nothing
     "agents": (["bin/agents"], env["AGENTS_ADDR"]),
     "web": (["pnpm", "--dir", "apps/web", "dev"], "127.0.0.1:5173"),
     "word-addin": (["pnpm", "--dir", "apps/word-addin", "dev"], "127.0.0.1:5174"),  # with a stand-in for Word
@@ -66,12 +86,29 @@ MIGRATES = ("core", "corpus", "research", "search", "agents", "modelgw")
 
 
 def build(names):
-    subprocess.run(["go", "build", "-o", "bin/", *("./infra/local/logins" if n == "logins" else f"./services/{n}/cmd/{n}" for n in names)], check=True)
+    subprocess.run(
+        [
+            "go",
+            "build",
+            "-o",
+            "bin/",
+            *("./infra/local/logins" if n == "logins" else f"./services/{n}/cmd/{n}" for n in names),
+        ],
+        check=True,
+    )
 
 
 build(GO)
-for step in (["bin/core", "migrate"], ["bin/core", "seed-local"], ["bin/corpus", "migrate"], ["bin/research", "migrate"], ["bin/search", "migrate"], ["bin/agents", "migrate"], ["bin/modelgw", "migrate"],
-             ["services/docproc/.venv/bin/python", "infra/local/buckets.py"]):
+for step in (
+    ["bin/core", "migrate"],
+    ["bin/core", "seed-local"],
+    ["bin/corpus", "migrate"],
+    ["bin/research", "migrate"],
+    ["bin/search", "migrate"],
+    ["bin/agents", "migrate"],
+    ["bin/modelgw", "migrate"],
+    ["services/docproc/.venv/bin/python", "infra/local/buckets.py"],
+):
     subprocess.run(step, env=env, check=True)
 key = subprocess.run(["bin/core", "public-key"], env=env, check=True, capture_output=True, text=True)
 env["SCOPE_PUBLIC_KEY"] = key.stdout.strip()
@@ -87,7 +124,14 @@ def start(name):
     command = [str(root / command[0]) if "/" in command[0] else command[0], *command[1:]]
     own = env | {"HEALTH_ADDR": f"127.0.0.1:{9101 + list(SERVICES).index(name)}"}  # /metrics and /livez
     # A group of its own: pnpm starts vite as a child, and stopping pnpm alone left vite running.
-    running[name] = subprocess.Popen(command, env=own, cwd=FOLDER.get(name, "."), stdout=open(logs / f"{name}.log", "a"), stderr=subprocess.STDOUT, start_new_session=True)
+    running[name] = subprocess.Popen(
+        command,
+        env=own,
+        cwd=FOLDER.get(name, "."),
+        stdout=open(logs / f"{name}.log", "a"),
+        stderr=subprocess.STDOUT,
+        start_new_session=True,
+    )
 
 
 def stop(name, how=signal.SIGTERM):

@@ -1,6 +1,12 @@
 import type { Project } from "@legalai/api-client";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { createMemoryHistory, createRootRoute, createRoute, createRouter, RouterProvider } from "@tanstack/react-router";
+import {
+  createMemoryHistory,
+  createRootRoute,
+  createRoute,
+  createRouter,
+  RouterProvider,
+} from "@tanstack/react-router";
 import { cleanup, render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
@@ -11,31 +17,87 @@ type Told = { page: number; cited?: string };
 const pdf = vi.hoisted(() => ({ drawn: [] as Told[], closed: 0, hasText: true, marked: true }));
 vi.mock("./pdf", () => ({
   openPdf: async () => ({
-    pages: 9, close: () => { pdf.closed++; },
-    sheet: async (page: number, _width: number, cited?: string) => { pdf.drawn.push({ page, cited }); const element = document.createElement("div"); element.textContent = `picture of page ${page}`; return { element, hasText: pdf.hasText, marked: pdf.marked }; },
+    pages: 9,
+    close: () => {
+      pdf.closed++;
+    },
+    sheet: async (page: number, _width: number, cited?: string) => {
+      pdf.drawn.push({ page, cited });
+      const element = document.createElement("div");
+      element.textContent = `picture of page ${page}`;
+      return { element, hasText: pdf.hasText, marked: pdf.marked };
+    },
   }),
 }));
-beforeEach(() => { Object.assign(pdf, { drawn: [], closed: 0, hasText: true, marked: true }); vi.stubGlobal("scrollTo", vi.fn()); });
-afterEach(() => { cleanup(); vi.unstubAllGlobals(); });
+beforeEach(() => {
+  Object.assign(pdf, { drawn: [], closed: 0, hasText: true, marked: true });
+  vi.stubGlobal("scrollTo", vi.fn());
+});
+afterEach(() => {
+  cleanup();
+  vi.unstubAllGlobals();
+});
 
-const project: Project = { id: "p", clientId: "c", clientName: "C", name: "Matter", kind: "contract", status: "active", role: "viewer", opposingParty: "", court: "", caseNumber: "" };
+const project: Project = {
+  id: "p",
+  clientId: "c",
+  clientName: "C",
+  name: "Matter",
+  kind: "contract",
+  status: "active",
+  role: "viewer",
+  opposingParty: "",
+  court: "",
+  caseNumber: "",
+};
 const cited = { passageId: "x", documentId: "d", name: "lease.pdf", page: 4, text: "on sixty days notice" };
-const json = (body: unknown, status = 200) => new Response(JSON.stringify(body), { status, headers: { "Content-Type": "application/json" } });
+const json = (body: unknown, status = 200) =>
+  new Response(JSON.stringify(body), { status, headers: { "Content-Type": "application/json" } });
 
-function open(at: string, { kind = "pdf", file = "%PDF", link = 200 }: { kind?: string; file?: string; link?: number } = {}) {
+function open(
+  at: string,
+  { kind = "pdf", file = "%PDF", link = 200 }: { kind?: string; file?: string; link?: number } = {},
+) {
   const fetched: { url: string; init?: RequestInit }[] = [];
-  vi.stubGlobal("fetch", vi.fn(async (r: Request | string, init?: RequestInit) => {
-    const url = typeof r === "string" ? r : new URL(r.url).pathname;
-    fetched.push({ url, init });
-    if (url.startsWith("http://storage")) return new Response(file);
-    if (url.endsWith("/link")) return json(link === 200 ? { url: "http://storage/for-a-minute", kind, name: "lease.pdf" } : { error: "not found" }, link);
-    return json(url.includes("/passages/") ? cited : project);
-  }));
-  const root = createRootRoute(), page = createRoute({ getParentRoute: () => root, path: "/projects/$projectId/file", component: FilePage, validateSearch: placeFrom });
-  const panel = createRoute({ getParentRoute: () => root, path: "/panel", component: () => <SourcePanel projectId="p" onClose={vi.fn()} source={{ kind: "file", passageId: "x", title: "lease.pdf", citations: [], decided: "", paragraph: 0, page: 4 }} /> });
+  vi.stubGlobal(
+    "fetch",
+    vi.fn(async (r: Request | string, init?: RequestInit) => {
+      const url = typeof r === "string" ? r : new URL(r.url).pathname;
+      fetched.push({ url, init });
+      if (url.startsWith("http://storage")) return new Response(file);
+      if (url.endsWith("/link"))
+        return json(
+          link === 200 ? { url: "http://storage/for-a-minute", kind, name: "lease.pdf" } : { error: "not found" },
+          link,
+        );
+      return json(url.includes("/passages/") ? cited : project);
+    }),
+  );
+  const root = createRootRoute(),
+    page = createRoute({
+      getParentRoute: () => root,
+      path: "/projects/$projectId/file",
+      component: FilePage,
+      validateSearch: placeFrom,
+    });
+  const panel = createRoute({
+    getParentRoute: () => root,
+    path: "/panel",
+    component: () => (
+      <SourcePanel
+        projectId="p"
+        onClose={vi.fn()}
+        source={{ kind: "file", passageId: "x", title: "lease.pdf", citations: [], decided: "", paragraph: 0, page: 4 }}
+      />
+    ),
+  });
   const history = createMemoryHistory({ initialEntries: [at] });
   const router = createRouter({ routeTree: root.addChildren([page, panel]), history });
-  render(<QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}><RouterProvider router={router as never} /></QueryClientProvider>);
+  render(
+    <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
+      <RouterProvider router={router as never} />
+    </QueryClientProvider>,
+  );
   return { fetched, history };
 }
 
@@ -70,7 +132,9 @@ test("a scan shows the page and the words beside it", async () => {
   Object.assign(pdf, { hasText: false, marked: false });
   open("/projects/p/file?passage=x");
   expect(await screen.findByText("picture of page 4")).toBeTruthy();
-  await waitFor(() => expect(screen.getByRole("status").textContent).toMatch(/This page is a scan.*on sixty days notice/));
+  await waitFor(() =>
+    expect(screen.getByRole("status").textContent).toMatch(/This page is a scan.*on sixty days notice/),
+  );
 });
 
 test("a Word file is only ever text, with the cited words marked", async () => {
@@ -96,5 +160,7 @@ test("leaving closes the file", async () => {
 
 test("the source panel links to the cited page", async () => {
   open("/panel");
-  expect((await screen.findByRole("link", { name: "Open the file at page 4" })).getAttribute("href")).toBe("/projects/p/file?passage=x");
+  expect((await screen.findByRole("link", { name: "Open the file at page 4" })).getAttribute("href")).toBe(
+    "/projects/p/file?passage=x",
+  );
 });

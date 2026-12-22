@@ -1,4 +1,5 @@
 """Shared by the flow tests: say what passed, wait, and kill a service."""
+
 import os
 import pathlib
 import ssl
@@ -34,9 +35,10 @@ def crash(name):
     trust = ssl.create_default_context(cafile=str(account / "ca.crt"))
     for app in {"agents": ("agents", "agents-worker")}.get(name, (name,)):
         url = f"https://kubernetes.default.svc/api/v1/namespaces/legalai/pods?labelSelector=app%3D{app}&gracePeriodSeconds=0"
-        request = urllib.request.Request(url, method="DELETE", headers={"Authorization": "Bearer " + (account / "token").read_text()})
+        request = urllib.request.Request(
+            url, method="DELETE", headers={"Authorization": "Bearer " + (account / "token").read_text()}
+        )
         urllib.request.urlopen(request, timeout=15, context=trust).close()
-
 
 
 def back(person, path):

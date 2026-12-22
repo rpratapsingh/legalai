@@ -63,7 +63,7 @@ func (Trace) Extract(ctx context.Context, r workflow.HeaderReader) (context.Cont
 	return w3c.Extract(ctx, propagation.MapCarrier{"traceparent": parent}), nil
 }
 
-// A workflow keeps the traceparent as it came, because it must not start spans.
+// InjectFromWorkflow passes the traceparent on as it came: a workflow must not start spans.
 func (Trace) InjectFromWorkflow(ctx workflow.Context, w workflow.HeaderWriter) error {
 	parent, _ := ctx.Value(traceKey{}).(string)
 	return write(w, parent)

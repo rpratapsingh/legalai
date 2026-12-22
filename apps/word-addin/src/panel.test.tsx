@@ -8,24 +8,88 @@ import { Panel } from "./panel";
 import { install, Standin } from "./standin";
 import { signOut } from "./signin";
 
-const KEY = "k".repeat(43), LINES = ["Supply agreement", "1. Liability is limited to Rs. 5,000.", "2. Notice is ten days."];
-const edit = (ruleId: string, over = {}) => ({ ruleId, topic: ruleId, reason: "", decision: "accepted", fromPlaybook: false, old: "Rs. 5,000", new: "Rs. 9,000", paragraph: LINES[1], ...over });
-let w: Standin, asked: { to: string; key: string | null; cookies: string }[], answers: Record<string, unknown>, refuse: Record<string, number>, hear: Record<string, (e: unknown) => void>, closed: number;
-beforeEach(() => {
-  w = new Standin(LINES); asked = []; refuse = {}; hear = {}; closed = 0; install(w);
-  answers = { "/projects": { projects: [{ id: "p", clientName: "C", name: "Looms" }] }, "/projects/p/contracts": { reviews: [{ id: "r1", document: "other.docx", playbook: "Buyer" }, { id: "r", document: "supply agreement.docx", playbook: "Buyer" }] },
-    "/contracts/r/word": { document: "supply agreement.docx", playbook: "Buyer", outcome: "found", canEdit: true, edits: [edit("Liability"), edit("Notice", { decision: "open", old: "ten days", new: "thirty days", paragraph: LINES[2] })] } };
-  vi.stubGlobal("fetch", vi.fn(async (r: Request | string, i?: RequestInit) => {
-    const q = typeof r === "string" ? new Request(new URL(r, "http://localhost"), i) : r, path = new URL(q.url).pathname.replace(/^\/api\/\w+\/v1/, "");
-    asked.push({ to: `${q.method} ${path}`, key: q.headers.get("Authorization"), cookies: q.credentials });
-    const no = refuse[`${q.method} ${path}`];
-    if (no) return new Response("{}", { status: no });
-    return q.method === "GET" ? new Response(JSON.stringify(answers[path]), { headers: { "Content-Type": "application/json" } }) : new Response(null, { status: 204 });
-  }));
-  Office.context.ui.displayDialogAsync = ((_: string, __: unknown, back: (r: unknown) => void) => back({ status: "succeeded", value: { addEventHandler: (n: string, f: (e: unknown) => void) => { hear[n] = f; }, close: () => { closed++; } } })) as never;
+const KEY = "k".repeat(43),
+  LINES = ["Supply agreement", "1. Liability is limited to Rs. 5,000.", "2. Notice is ten days."];
+const edit = (ruleId: string, over = {}) => ({
+  ruleId,
+  topic: ruleId,
+  reason: "",
+  decision: "accepted",
+  fromPlaybook: false,
+  old: "Rs. 5,000",
+  new: "Rs. 9,000",
+  paragraph: LINES[1],
+  ...over,
 });
-afterEach(async () => { cleanup(); await signOut(); vi.unstubAllGlobals(); });
-const open = () => render(<QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}><Panel /></QueryClientProvider>);
+let w: Standin,
+  asked: { to: string; key: string | null; cookies: string }[],
+  answers: Record<string, unknown>,
+  refuse: Record<string, number>,
+  hear: Record<string, (e: unknown) => void>,
+  closed: number;
+beforeEach(() => {
+  w = new Standin(LINES);
+  asked = [];
+  refuse = {};
+  hear = {};
+  closed = 0;
+  install(w);
+  answers = {
+    "/projects": { projects: [{ id: "p", clientName: "C", name: "Looms" }] },
+    "/projects/p/contracts": {
+      reviews: [
+        { id: "r1", document: "other.docx", playbook: "Buyer" },
+        { id: "r", document: "supply agreement.docx", playbook: "Buyer" },
+      ],
+    },
+    "/contracts/r/word": {
+      document: "supply agreement.docx",
+      playbook: "Buyer",
+      outcome: "found",
+      canEdit: true,
+      edits: [
+        edit("Liability"),
+        edit("Notice", { decision: "open", old: "ten days", new: "thirty days", paragraph: LINES[2] }),
+      ],
+    },
+  };
+  vi.stubGlobal(
+    "fetch",
+    vi.fn(async (r: Request | string, i?: RequestInit) => {
+      const q = typeof r === "string" ? new Request(new URL(r, "http://localhost"), i) : r,
+        path = new URL(q.url).pathname.replace(/^\/api\/\w+\/v1/, "");
+      asked.push({ to: `${q.method} ${path}`, key: q.headers.get("Authorization"), cookies: q.credentials });
+      const no = refuse[`${q.method} ${path}`];
+      if (no) return new Response("{}", { status: no });
+      return q.method === "GET"
+        ? new Response(JSON.stringify(answers[path]), { headers: { "Content-Type": "application/json" } })
+        : new Response(null, { status: 204 });
+    }),
+  );
+  Office.context.ui.displayDialogAsync = ((_: string, __: unknown, back: (r: unknown) => void) =>
+    back({
+      status: "succeeded",
+      value: {
+        addEventHandler: (n: string, f: (e: unknown) => void) => {
+          hear[n] = f;
+        },
+        close: () => {
+          closed++;
+        },
+      },
+    })) as never;
+});
+afterEach(async () => {
+  cleanup();
+  await signOut();
+  vi.unstubAllGlobals();
+});
+const open = () =>
+  render(
+    <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
+      <Panel />
+    </QueryClientProvider>,
+  );
 async function signed() {
   open();
   await userEvent.click(screen.getByRole("button", { name: "Sign in" }));
@@ -56,7 +120,12 @@ test("only our own sign-in window can hand over a key, and it is sent without co
 
 test("accepted edits go in as tracked changes, after the activity log", async () => {
   await chosen();
-  expect(screen.getAllByRole("option").map((o) => o.textContent).slice(-2)).toEqual(["supply agreement.docx, Buyer (this file's name)", "other.docx, Buyer"]);
+  expect(
+    screen
+      .getAllByRole("option")
+      .map((o) => o.textContent)
+      .slice(-2),
+  ).toEqual(["supply agreement.docx, Buyer (this file's name)", "other.docx, Buyer"]);
   expect(within(screen.getByRole("listitem", { name: "Notice" })).getByText("To decide")).toBeTruthy();
   await userEvent.click(screen.getByRole("button", { name: "Put in the accepted edit" }));
   expect(await screen.findByText("In the document")).toBeTruthy();
@@ -118,16 +187,21 @@ test("the sign-in window asks for the address only when nobody is signed in", as
   cleanup();
   const told: string[] = [];
   Office.context.ui.messageParent = ((m: string) => told.push(m)) as never;
-  vi.stubGlobal("fetch", vi.fn(async () => new Response(JSON.stringify({ key: KEY }))));
+  vi.stubGlobal(
+    "fetch",
+    vi.fn(async () => new Response(JSON.stringify({ key: KEY }))),
+  );
   render(<Dialog />);
   expect(await screen.findByText(/Go back to Word/)).toBeTruthy();
   expect(told).toEqual([JSON.stringify({ key: KEY })]);
 });
 
 test("the manifest is whole and names one address", () => {
-  const raw = readFileSync("manifest.xml", "utf8"), xml = new DOMParser().parseFromString(raw, "application/xml");
+  const raw = readFileSync("manifest.xml", "utf8"),
+    xml = new DOMParser().parseFromString(raw, "application/xml");
   expect(xml.querySelector("parsererror")).toBeNull();
   expect(new Set(raw.match(/https:\/\/[^/"]+/g))).toEqual(new Set(["https://ADDIN-HOST"]));
-  const used = [...raw.matchAll(/resid="(\w+)"/g)].map((m) => m[1]), made = [...raw.matchAll(/bt:(?:Image|Url|String) id="(\w+)"/g)].map((m) => m[1]);
+  const used = [...raw.matchAll(/resid="(\w+)"/g)].map((m) => m[1]),
+    made = [...raw.matchAll(/bt:(?:Image|Url|String) id="(\w+)"/g)].map((m) => m[1]);
   expect(used.filter((u) => !made.includes(u))).toEqual([]);
 });

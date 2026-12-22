@@ -195,7 +195,7 @@ func (w Writer) once(ctx context.Context, question string, passages []Source, sh
 		return nil
 	})
 	err := g.Wait()
-	pr.Close()
+	_ = pr.Close() // everything was read; closing the reader loses nothing
 	res.BadReply = badReply
 	return res, err
 }

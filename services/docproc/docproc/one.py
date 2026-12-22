@@ -3,6 +3,7 @@
 Usage: python -m docproc.one <input> <output>
 Exit codes: 0 read, 3 needs a password, 4 damaged.
 """
+
 import json
 import resource
 import sys

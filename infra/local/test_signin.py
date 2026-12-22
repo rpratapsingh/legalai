@@ -1,4 +1,5 @@
 """Signs in through the real gateway and login page, then tries to get around it."""
+
 import sys
 
 from person import Person
@@ -52,7 +53,11 @@ for path_ in ("/api/core/v1/clients", "/api/core/v1/projects", path, "/api/agent
     check(f"a reviewer finds nothing at {path_.replace(project['id'], '{id}')}", code == 404, (code, body))
 code, queue = reviewer.call("GET", "/api/corpus/v1/review")
 check("a reviewer can open the review queue", code == 200 and queue["open"] >= len(queue["items"]), (code, queue))
-for who, person, want in (("a firm's lawyer", asha, 404), ("a firm's admin", Person().sign_in("admin"), 404), ("a stranger", stranger, 401)):
+for who, person, want in (
+    ("a firm's lawyer", asha, 404),
+    ("a firm's admin", Person().sign_in("admin"), 404),
+    ("a stranger", stranger, 401),
+):
     check(f"the review queue is closed to {who}", person.call("GET", "/api/corpus/v1/review")[0] == want)
 
 evil = {"Origin": "https://evil.example", "Sec-Fetch-Site": "cross-site"}

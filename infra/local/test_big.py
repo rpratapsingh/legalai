@@ -7,6 +7,7 @@ wrong place shows up. It says nothing about the quality of a real model.
     MODEL_PROFILE=big make dev      in one window
     make test-big                   in another (FILES=4 PAGES=10 for a quick try)
 """
+
 import datetime
 import os
 import random
@@ -54,11 +55,19 @@ for f in range(1, FILES + 1):
     came = datetime.date(2015, 1, 1) + datetime.timedelta(days=pair + (3 if f % 2 == 0 and pair % 5 == 1 else 0))
     put(5, f"Loom number {pair} was delivered on {day(came)} to the yard.")
     name = f"yard {f:03}.pdf"
-    want[name] = {"Rent": (f"INR {rent}", spots[0] + 1), "Made on": (made.isoformat(), spots[1] + 1), "Arbitration": ("Yes", spots[2] + 1) if f % 2 == 0 else None}
+    want[name] = {
+        "Rent": (f"INR {rent}", spots[0] + 1),
+        "Made on": (made.isoformat(), spots[1] + 1),
+        "Arbitration": ("Yes", spots[2] + 1) if f % 2 == 0 else None,
+    }
     files[name] = pages
 asha = Person().sign_in("asha")
 _, client = asha.call("POST", "/api/core/v1/clients", {"name": "Big Test Client"})
-_, project = asha.call("POST", "/api/core/v1/projects", {"clientId": client["id"], "name": f"Yards, {FILES * PAGES:,} pages", "kind": "due_diligence"})
+_, project = asha.call(
+    "POST",
+    "/api/core/v1/projects",
+    {"clientId": client["id"], "name": f"Yards, {FILES * PAGES:,} pages", "kind": "due_diligence"},
+)
 docs, base = f"/api/core/v1/projects/{project['id']}/documents", f"/api/agents/v1/projects/{project['id']}"
 took = lambda began: f"{time.time() - began:,.0f}s"
 print(f"        {FILES} files of {PAGES} pages; matter {project['id']}", flush=True)
@@ -82,12 +91,19 @@ crash("docproc")
 wait("every file", lambda: (s := state()) and all(x in ("ready", "failed") for x in s) or None, 14400)
 read = time.time() - began
 got = get(docs)["documents"]
-check("every file is read after two crashes", len(got) == FILES and all(d["status"] == "ready" and d["pages"] == PAGES and not d["warnings"] for d in got), [(d["name"], d["status"], d["pages"], d["problem"]) for d in got if d["status"] != "ready"][:5])
+check(
+    "every file is read after two crashes",
+    len(got) == FILES and all(d["status"] == "ready" and d["pages"] == PAGES and not d["warnings"] for d in got),
+    [(d["name"], d["status"], d["pages"], d["problem"]) for d in got if d["status"] != "ready"][:5],
+)
 print(f"        read and indexed in {read:,.0f}s, {FILES * PAGES / read * 60:,.0f} pages a minute", flush=True)
 
 table, path = str(uuid.uuid4()), None
-columns = [{"title": "Rent", "question": "What is the monthly rent?", "kind": "amount"}, {"title": "Made on", "question": "When was the lease made and signed?", "kind": "date"},
-           {"title": "Arbitration", "question": "Do disputes go to arbitration?", "kind": "yes_no"}]
+columns = [
+    {"title": "Rent", "question": "What is the monthly rent?", "kind": "amount"},
+    {"title": "Made on", "question": "When was the lease made and signed?", "kind": "date"},
+    {"title": "Arbitration", "question": "Do disputes go to arbitration?", "kind": "yes_no"},
+]
 began = time.time()
 code, _ = asha.call("POST", base + "/tables", {"id": table, "title": "Yards", "columns": columns})
 check("the table starts", code == 202, code)
@@ -103,7 +119,11 @@ for c in t["cells"]:
     right = want[names[c["documentId"]]][titles[c["columnId"]]]
     if (c["status"], c["answer"]) != (("found", right[0]) if right else ("not_found", "")):
         bad.append((names[c["documentId"]], titles[c["columnId"]], c["status"], c["answer"], right))
-check("no cell is lost, doubled or wrong", len(t["cells"]) == FILES * 3 == len({(c["documentId"], c["columnId"]) for c in t["cells"]}) and not bad, (len(t["cells"]), bad[:5]))
+check(
+    "no cell is lost, doubled or wrong",
+    len(t["cells"]) == FILES * 3 == len({(c["documentId"], c["columnId"]) for c in t["cells"]}) and not bad,
+    (len(t["cells"]), bad[:5]),
+)
 
 
 def misplaced(c):
@@ -113,7 +133,11 @@ def misplaced(c):
         return names[c["documentId"]], titles[c["columnId"]], right, d["points"]
     p = d["points"][0]
     code, view = asha.call("GET", f"/api/research/v1/projects/{project['id']}/file-passages/{p['passageId']}")
-    here = code == 200 and view["title"] == names[c["documentId"]] and any(x["id"] == p["passageId"] and p["quote"] in " ".join(x["text"].split()) for x in view["passages"])
+    here = (
+        code == 200
+        and view["title"] == names[c["documentId"]]
+        and any(x["id"] == p["passageId"] and p["quote"] in " ".join(x["text"].split()) for x in view["passages"])
+    )
     return None if here else (names[c["documentId"]], p, code)
 
 
@@ -123,15 +147,33 @@ check("every answer opens at its own words on the right page", not lost, lost[:3
 
 began = time.time()
 asha.call("POST", base + "/issues", {"id": str(uuid.uuid4())})
-wait("a third of the search", lambda: (b := get(base + "/issues")) and b["run"]["files"] and b["run"]["filesDone"] >= FILES // 3 or None, 3600)
+wait(
+    "a third of the search",
+    lambda: (b := get(base + "/issues")) and b["run"]["files"] and b["run"]["filesDone"] >= FILES // 3 or None,
+    3600,
+)
 crash("agents")
-b = wait("the search for problems", lambda: (b := get(base + "/issues")) and b["run"]["status"] != "working" and b or None, 7200)
+b = wait(
+    "the search for problems",
+    lambda: (b := get(base + "/issues")) and b["run"]["status"] != "working" and b or None,
+    7200,
+)
 print(f"        searched for problems in {took(began)}", flush=True)
 kinds = [i["kind"] for i in b["issues"]]
 pairs = sum((f + 1) // 2 % 5 == 1 for f in range(2, FILES + 1, 2))
 expected = {"risk": FILES // 10, "missing_paper": FILES // 20, "contradiction": pairs}
-check("every planted problem is found once, and no other", b["run"]["status"] == "done" and not b["run"]["notRead"] and not b["run"]["leftOut"] and {k: kinds.count(k) for k in expected} == expected, (b["run"], {k: kinds.count(k) for k in expected}, expected))
-check("each contradiction joins two files", all(len({s["title"] for s in i["sources"]}) == 2 for i in b["issues"] if i["kind"] == "contradiction"))
+check(
+    "every planted problem is found once, and no other",
+    b["run"]["status"] == "done"
+    and not b["run"]["notRead"]
+    and not b["run"]["leftOut"]
+    and {k: kinds.count(k) for k in expected} == expected,
+    (b["run"], {k: kinds.count(k) for k in expected}, expected),
+)
+check(
+    "each contradiction joins two files",
+    all(len({s["title"] for s in i["sources"]}) == 2 for i in b["issues"] if i["kind"] == "contradiction"),
+)
 began = time.time()
 get(path)
 opening = time.time() - began

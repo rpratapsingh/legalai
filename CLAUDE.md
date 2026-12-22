@@ -24,4 +24,5 @@ Legal AI for Indian law firms. Order of things: firm → client → project → 
 - Go by default. Python only in `services/docproc` and for model work. TypeScript in `apps` and `libs/ts`.
 - A service never imports another service or reads its tables. Change `contracts/` first.
 - Migrations are timestamped, add first, and remove in a later release.
+- Run `make format` and `make lint` before a commit. CI fails on what `make lint` finds. `make lint-names` reports names that break the rules; it fails CI once the renames in the glossary are done.
 - A change to what the product does also changes `docs/legalai-guide.html`, in the same pull request. Say what is built, what is planned and what is not proven. When a screen changes, renew its picture in `docs/screens` (`make pictures`).

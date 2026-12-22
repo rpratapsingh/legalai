@@ -1,4 +1,5 @@
 """Reads scanned pages. The engine is chosen by configuration, not by callers."""
+
 import os
 from dataclasses import dataclass, replace
 from functools import lru_cache
@@ -26,15 +27,21 @@ class Rapid:
         params: dict = {"Global.log_level": "error"}
         if hindi:
             # The newest engine has no Hindi model, so this part uses the one before it.
-            params |= {"Rec.lang_type": LangRec.DEVANAGARI, "Rec.ocr_version": OCRVersion.PPOCRV5, "Rec.model_type": ModelType.MOBILE}
+            params |= {
+                "Rec.lang_type": LangRec.DEVANAGARI,
+                "Rec.ocr_version": OCRVersion.PPOCRV5,
+                "Rec.model_type": ModelType.MOBILE,
+            }
         self._engine = RapidOCR(params=params)
 
     def read(self, image: np.ndarray) -> Reading:
         out = self._engine(image)
         if out.txts is None or len(out.txts) == 0:
             return Reading("", 0.0)
-        rows = [(box[:, 1].mean(), box[:, 0].min(), box[:, 1].max() - box[:, 1].min(), text, score)
-                for box, text, score in zip(out.boxes, out.txts, out.scores)]
+        rows = [
+            (box[:, 1].mean(), box[:, 0].min(), box[:, 1].max() - box[:, 1].min(), text, score)
+            for box, text, score in zip(out.boxes, out.txts, out.scores, strict=False)
+        ]
         rows.sort(key=lambda r: r[0])
         # Pieces at about the same height belong to one line, read left to right.
         lines: list[list] = []

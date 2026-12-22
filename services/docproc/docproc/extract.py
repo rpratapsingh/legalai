@@ -3,6 +3,7 @@
 A page whose text is missing or garbled is read by OCR. If that fails too, it is
 marked `unreadable`. It is never passed on as if it were good.
 """
+
 import hashlib
 import json
 import sys
@@ -48,7 +49,14 @@ def extract(data: bytes, use_ocr: bool = True) -> dict:
                 continue
             reading = scan(page) if use_ocr else ocr.Reading("", 0.0)
             if usable(reading.text):
-                pages.append({"number": number, "method": "ocr", "text": reading.text, "confidence": round(reading.confidence, 3)})
+                pages.append(
+                    {
+                        "number": number,
+                        "method": "ocr",
+                        "text": reading.text,
+                        "confidence": round(reading.confidence, 3),
+                    }
+                )
                 # The Hindi engine claims far more confidence than it earns: on public
                 # judgments it matched 38% of words while reporting about 0.9.
                 if reading.hindi or reading.confidence < DOUBTFUL:
@@ -87,8 +95,10 @@ def main(source: str, target: str) -> int:
     with ProcessPoolExecutor(6) as pool:
         results = list(pool.map(_one, jobs, chunksize=8))
     failed = [(name, error) for name, _, _, error in results if error]
-    print(f"{len(results)} files, {sum(r[1] for r in results)} pages, "
-          f"{sum(r[2] for r in results)} need OCR, {len(failed)} failed {failed[:5]}")
+    print(
+        f"{len(results)} files, {sum(r[1] for r in results)} pages, "
+        f"{sum(r[2] for r in results)} need OCR, {len(failed)} failed {failed[:5]}"
+    )
     return 1 if failed else 0
 
 

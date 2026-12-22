@@ -136,7 +136,7 @@ func readRows(path string) ([]Row, error) {
 	if err != nil {
 		return nil, err
 	}
-	defer f.Close()
+	defer func() { _ = f.Close() }() // only read
 	r := csv.NewReader(f)
 	r.FieldsPerRecord = 5
 	lines, err := r.ReadAll()
