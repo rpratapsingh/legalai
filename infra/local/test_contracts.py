@@ -85,9 +85,7 @@ for x in r["rules"]:
         )
     elif x["needsYou"]:
         check(f"{x['topic']} is dealt with", asha.call("PUT", rule, {"settled": True})[0] == 204)
-decided = [
-    e["what"] for e in asha.call("GET", f"/api/core/v1/matters/{matter['id']}/log?kind=decisions")[1]["entries"]
-]
+decided = [e["what"] for e in asha.call("GET", f"/api/core/v1/matters/{matter['id']}/log?kind=decisions")[1]["entries"]]
 check(
     "each decision is in the activity log, without the new words",
     any("with other words" in d or "dealt with" in d for d in decided) and "Settled by a lawyer" not in str(decided),

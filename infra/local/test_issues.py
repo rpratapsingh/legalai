@@ -80,10 +80,9 @@ if found["issues"]:
     )
     check(
         "the dismissal is in the activity log",
-        [
-            e["what"]
-            for e in asha.call("GET", f"/api/core/v1/matters/{matter['id']}/log?kind=decisions")[1]["entries"]
-        ][:1]
+        [e["what"] for e in asha.call("GET", f"/api/core/v1/matters/{matter['id']}/log?kind=decisions")[1]["entries"]][
+            :1
+        ]
         == ["Dismissed a problem the AI found"],
     )
     start()

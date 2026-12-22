@@ -82,9 +82,7 @@ letter = held[f"{ODD} letter.pdf"]
 
 
 def found(matter):
-    hits = asha.call("POST", f"{CORE}/matters/{matter}/documents/search", {"query": f"{ODD} loom delivered"})[1][
-        "hits"
-    ]
+    hits = asha.call("POST", f"{CORE}/matters/{matter}/documents/search", {"query": f"{ODD} loom delivered"})[1]["hits"]
     return {h["documentId"] for h in hits}
 
 

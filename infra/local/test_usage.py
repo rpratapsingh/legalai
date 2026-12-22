@@ -81,9 +81,7 @@ try:
     check("a new table is refused", table(1)[0] == 402)
     check(
         "a new look for dates is refused",
-        asha.call("POST", f"{AGENTS}/matters/{matter['id']}/runs", {"id": str(uuid.uuid4()), "recipe": "chronology"})[
-            0
-        ]
+        asha.call("POST", f"{AGENTS}/matters/{matter['id']}/runs", {"id": str(uuid.uuid4()), "recipe": "chronology"})[0]
         == 402,
     )
     check(

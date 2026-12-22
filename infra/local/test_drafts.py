@@ -130,9 +130,7 @@ check(
     "once all is settled it can be ready",
     asha.call("PUT", path + "/ready", {"ready": True})[0] == 204 and look()["ready"],
 )
-decided = [
-    e["what"] for e in asha.call("GET", f"/api/core/v1/matters/{matter['id']}/log?kind=decisions")[1]["entries"]
-]
+decided = [e["what"] for e in asha.call("GET", f"/api/core/v1/matters/{matter['id']}/log?kind=decisions")[1]["entries"]]
 check(
     "the activity log tells how the draft was settled and made ready",
     decided[:1] == ["Marked a draft as ready"] and "Settled by a lawyer" not in str(decided),

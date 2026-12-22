@@ -106,9 +106,7 @@ check(
     after["edited"] == "Not dated" and after["answer"] == t["cells"][0]["answer"] and after["confirmed"],
     after,
 )
-decided = [
-    e["what"] for e in asha.call("GET", f"/api/core/v1/matters/{matter['id']}/log?kind=decisions")[1]["entries"]
-]
+decided = [e["what"] for e in asha.call("GET", f"/api/core/v1/matters/{matter['id']}/log?kind=decisions")[1]["entries"]]
 check(
     "the correction is in the activity log, without its words",
     decided[:1] == ["Corrected a cell of a table"] and "Not dated" not in str(decided),
