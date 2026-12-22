@@ -1,0 +1,21 @@
+package api
+
+import "testing"
+
+func TestEveryDecisionHasItsOwnWords(t *testing.T) {
+	for on, hows := range map[string][]string{
+		"date": {"confirmed", "dismissed", "reopened"}, "limit": {"confirmed", "dismissed", "reopened", "start_given"}, "finding": {"confirmed", "dismissed", "reopened"},
+		"problem": {"accepted", "dismissed", "reopened"}, "cell": {"confirmed", "corrected", "reopened"}, "edit": {"accepted", "changed", "rejected", "reopened"},
+		"rule": {"settled", "unsettled"}, "draft": {"ready", "not_ready", "outline"}, "section": {"version"}, "block": {"confirmed", "edited", "removed", "reopened", "added"},
+		"note": {"saved", "edited", "deleted"},
+	} {
+		for _, how := range hows {
+			if got := decision(on, how); got == "Decided about the AI's work" || got == "" {
+				t.Errorf("%s/%s has no words of its own", on, how)
+			}
+		}
+	}
+	if decision("cell", "Paid Rs. 4,50,000") != "Decided about the AI's work" {
+		t.Error("something unknown should get the plain words")
+	}
+}

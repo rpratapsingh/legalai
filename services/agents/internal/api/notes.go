@@ -79,17 +79,27 @@ func (s *server) SaveNote(ctx context.Context, r SaveNoteRequestObject) (SaveNot
 		if err := room(ctx, tx, project, r.NoteId); err != nil {
 			return err
 		}
-		_, err = tx.Exec(ctx, `UPDATE agents.notes SET text=$2, state='saved', saved_by=$3, changed_at=now() WHERE id=$1`, r.NoteId, words, who.UserID())
-		return err
+		var proposed bool
+		if err := tx.QueryRow(ctx, `SELECT state <> 'saved' FROM agents.notes WHERE id=$1`, r.NoteId).Scan(&proposed); err != nil {
+			return err
+		}
+		if _, err = tx.Exec(ctx, `UPDATE agents.notes SET text=$2, state='saved', saved_by=$3, changed_at=now() WHERE id=$1`, r.NoteId, words, who.UserID()); err != nil {
+			return err
+		}
+		how := "edited"
+		if proposed {
+			how = "saved"
+		}
+		return decided(ctx, tx, project, "note", r.NoteId, how, nil)
 	})
 }
 
 func (s *server) DeleteNote(ctx context.Context, r DeleteNoteRequestObject) (DeleteNoteResponseObject, error) {
 	return DeleteNote204Response{}, s.DB.Write(ctx, authz.From(ctx), func(tx pgx.Tx) error {
-		done, err := tx.Exec(ctx, `DELETE FROM agents.notes WHERE id=$1`, r.NoteId)
-		if err == nil && done.RowsAffected() == 0 {
-			return pgx.ErrNoRows
+		var project uuid.UUID
+		if err := tx.QueryRow(ctx, `DELETE FROM agents.notes WHERE id=$1 RETURNING project_id`, r.NoteId).Scan(&project); err != nil {
+			return err
 		}
-		return err
+		return decided(ctx, tx, project, "note", r.NoteId, "deleted", nil)
 	})
 }

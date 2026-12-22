@@ -359,7 +359,13 @@ func (s *server) ReviewCell(ctx context.Context, r ReviewCellRequestObject) (Rev
 		if _, err := tx.Exec(ctx, q, args...); err != nil {
 			return err
 		}
-		_, err := tx.Exec(ctx, `INSERT INTO agents.cell_edits (cell_id,firm_id,project_id,action,text,made_by) VALUES ($1,$2,$3,$4,$5,$6)`, r.CellId, who.FirmID(), project, r.Body.Action, words, who.UserID())
-		return err
+		if _, err := tx.Exec(ctx, `INSERT INTO agents.cell_edits (cell_id,firm_id,project_id,action,text,made_by) VALUES ($1,$2,$3,$4,$5,$6)`, r.CellId, who.FirmID(), project, r.Body.Action, words, who.UserID()); err != nil {
+			return err
+		}
+		var table uuid.UUID
+		if err := tx.QueryRow(ctx, `SELECT table_id FROM agents.table_cells WHERE id=$1`, r.CellId).Scan(&table); err != nil {
+			return err
+		}
+		return decided(ctx, tx, project, "cell", r.CellId, string(r.Body.Action), &table)
 	})
 }

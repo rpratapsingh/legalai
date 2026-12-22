@@ -185,6 +185,7 @@ func (e LibraryVersionState) Valid() bool {
 // Defines values for LogKind.
 const (
 	LogAccess    LogKind = "access"
+	LogDecisions LogKind = "decisions"
 	LogDeletions LogKind = "deletions"
 	LogExports   LogKind = "exports"
 	LogFiles     LogKind = "files"
@@ -197,6 +198,8 @@ const (
 func (e LogKind) Valid() bool {
 	switch e {
 	case LogAccess:
+		return true
+	case LogDecisions:
 		return true
 	case LogDeletions:
 		return true

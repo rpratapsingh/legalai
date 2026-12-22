@@ -178,8 +178,17 @@ func (s *server) edit(ctx context.Context, draft uuid.UUID, do func(tx pgx.Tx, p
 
 func note(ctx context.Context, tx pgx.Tx, project, draft uuid.UUID, section, block *uuid.UUID, action, before string) error {
 	who := authz.From(ctx)
-	_, err := tx.Exec(ctx, `INSERT INTO agents.draft_edits (firm_id,project_id,draft_id,section_id,block_id,action,before,made_by) VALUES ($1,$2,$3,$4,$5,$6,$7,$8)`, who.FirmID(), project, draft, section, block, action, before, who.UserID())
-	return err
+	if _, err := tx.Exec(ctx, `INSERT INTO agents.draft_edits (firm_id,project_id,draft_id,section_id,block_id,action,before,made_by) VALUES ($1,$2,$3,$4,$5,$6,$7,$8)`, who.FirmID(), project, draft, section, block, action, before, who.UserID()); err != nil {
+		return err
+	}
+	on, item := "draft", draft
+	switch {
+	case block != nil:
+		on, item = "block", *block
+	case section != nil:
+		on, item = "section", *section
+	}
+	return decided(ctx, tx, project, on, item, action, &draft)
 }
 
 func (s *server) SetDraftOutline(ctx context.Context, r SetDraftOutlineRequestObject) (SetDraftOutlineResponseObject, error) {
