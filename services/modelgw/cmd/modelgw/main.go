@@ -23,13 +23,13 @@ import (
 
 	corepb "legalai.local/legalai/contracts/gen/go/corev1"
 	pb "legalai.local/legalai/contracts/gen/go/modelgwv1"
+	"legalai.local/legalai/libs/go/firmdb"
 	"legalai.local/legalai/libs/go/health"
 	"legalai.local/legalai/libs/go/rpc"
 	"legalai.local/legalai/libs/go/telemetry"
-	"legalai.local/legalai/libs/go/tenantdb"
 	"legalai.local/legalai/services/modelgw/internal/meter"
+	"legalai.local/legalai/services/modelgw/internal/modelcalls"
 	"legalai.local/legalai/services/modelgw/internal/provider"
-	"legalai.local/legalai/services/modelgw/internal/records"
 	"legalai.local/legalai/services/modelgw/internal/routes"
 	"legalai.local/legalai/services/modelgw/internal/server"
 	"legalai.local/legalai/services/modelgw/migrations"
@@ -95,7 +95,7 @@ func run() error {
 		return err
 	}
 	defer write.Close()
-	read, err := tenantdb.Open(ctx, os.Getenv("MODELGW_DB_WRITE_URL"), os.Getenv("MODELGW_DB_READ_URL"))
+	read, err := firmdb.Open(ctx, os.Getenv("MODELGW_DB_WRITE_URL"), os.Getenv("MODELGW_DB_READ_URL"))
 	if err != nil {
 		return err
 	}
@@ -104,13 +104,13 @@ func run() error {
 	if err != nil || len(key) != ed25519.PublicKeySize {
 		return errors.New("SCOPE_PUBLIC_KEY is not a public key")
 	}
-	store := &records.Store{Write: write, Read: read}
+	store := &modelcalls.Store{Write: write, Read: read}
 	s := server.New(t, providers)
 	s.Meter = meter.New(corepb.NewUsageServiceClient(core))
 	defer s.Meter.Close()
 	s.Records = store
 	pb.RegisterModelGatewayServiceServer(g, s)
-	kept := &records.Server{Store: store, Key: ed25519.PublicKey(key)}
+	kept := &modelcalls.Server{Store: store, Key: ed25519.PublicKey(key)}
 	pb.RegisterRecordServiceServer(g, kept)
 	pb.RegisterRecordEraseServiceServer(g, kept)
 	go func() { <-ctx.Done(); g.GracefulStop() }()

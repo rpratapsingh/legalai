@@ -21,7 +21,7 @@ import (
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgconn"
 
-	"legalai.local/legalai/libs/go/tenantdb"
+	"legalai.local/legalai/libs/go/firmdb"
 	"legalai.local/legalai/services/core/internal/pace"
 )
 
@@ -35,13 +35,13 @@ const (
 )
 
 type Handler struct {
-	db   *tenantdb.DB
+	db   *firmdb.DB
 	pace *pace.Limit
 }
 
 type keyHash struct{}
 
-func New(db *tenantdb.DB, perMinute int) http.Handler {
+func New(db *firmdb.DB, perMinute int) http.Handler {
 	h := &Handler{db, pace.New(perMinute)}
 	r := chi.NewRouter()
 	r.Use(h.key)

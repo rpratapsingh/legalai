@@ -2,7 +2,7 @@
 // made for a matter. A call is not made unless its record could be started.
 // Reading goes through the row rules with the reader's own identity: only the
 // matter's owners and editors, never a firm admin who is not on it.
-package records
+package modelcalls
 
 import (
 	"context"
@@ -25,8 +25,8 @@ import (
 
 	pb "legalai.local/legalai/contracts/gen/go/modelgwv1"
 	"legalai.local/legalai/libs/go/authz"
+	"legalai.local/legalai/libs/go/firmdb"
 	"legalai.local/legalai/libs/go/telemetry"
-	"legalai.local/legalai/libs/go/tenantdb"
 	"legalai.local/legalai/libs/go/usage"
 )
 
@@ -34,7 +34,7 @@ import (
 // that start and finish a record, and reads with the reader's identity.
 type Store struct {
 	Write *pgxpool.Pool
-	Read  *tenantdb.DB
+	Read  *firmdb.DB
 }
 
 // Call is one record being written.
@@ -230,7 +230,7 @@ func (s *Server) ListCalls(ctx context.Context, in *pb.ListCallsRequest) (*pb.Li
 	}
 	out := &pb.ListCallsResponse{}
 	err = s.Store.Read.Read(ctx, who, func(tx pgx.Tx) error {
-		rows, err := tx.Query(ctx, `SELECT `+columns+` FROM modelgw.calls WHERE firm_id = $1 AND matter_id = $2 AND ($3 = '' OR work = $3 OR work LIKE $3 || '/%') AND id < $4 ORDER BY id DESC LIMIT $5`,
+		rows, err := tx.Query(ctx, `SELECT `+columns+` FROM modelgw.model_calls WHERE firm_id = $1 AND matter_id = $2 AND ($3 = '' OR work = $3 OR work LIKE $3 || '/%') AND id < $4 ORDER BY id DESC LIMIT $5`,
 			who.FirmID(), matter, in.Work, before, limit)
 		if err != nil {
 			return err
@@ -264,7 +264,7 @@ func (s *Server) GetCall(ctx context.Context, in *pb.GetCallRequest) (*pb.GetCal
 	out := &pb.GetCallResponse{Summary: &pb.CallSummary{}}
 	err = s.Store.Read.Read(ctx, who, func(tx pgx.Tx) error {
 		var tools, turns, calls, settings []byte
-		row := tx.QueryRow(ctx, `SELECT `+columns+`, instructions, tools, json_schema, turns, reply, reply_calls, prompt_sha256, settings FROM modelgw.calls WHERE id = $1 AND matter_id = $2`, id, matter)
+		row := tx.QueryRow(ctx, `SELECT `+columns+`, instructions, tools, json_schema, turns, reply, reply_calls, prompt_sha256, settings FROM modelgw.model_calls WHERE id = $1 AND matter_id = $2`, id, matter)
 		var c pb.CallSummary
 		var cid, person uuid.UUID
 		if err := row.Scan(&cid, &c.At, &person, &c.Work, &c.Reference, &c.Job, &c.Provider, &c.Model, &c.InputTokens, &c.OutputTokens, &c.CachedTokens, &c.Ms, &c.Attempts, &c.Outcome, &c.Erased, &c.Kind,
@@ -274,7 +274,7 @@ func (s *Server) GetCall(ctx context.Context, in *pb.GetCallRequest) (*pb.GetCal
 		c.Id, c.PersonId = cid.String(), person.String()
 		out.Summary = &c
 		out.ToolsJson, out.TurnsJson, out.ReplyCallsJson, out.SettingsJson = string(tools), string(turns), string(calls), string(settings)
-		rows, err := tx.Query(ctx, `SELECT label, coalesce(passage_id, ''), text FROM modelgw.call_sources WHERE call_id = $1 ORDER BY ordinal`, id)
+		rows, err := tx.Query(ctx, `SELECT label, coalesce(passage_id, ''), text FROM modelgw.model_call_sources WHERE call_id = $1 ORDER BY ordinal`, id)
 		if err != nil {
 			return err
 		}

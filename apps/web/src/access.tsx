@@ -2,7 +2,7 @@ import { type Access, core, type Group, type PersonInfo, type Matter, read, type
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
 import { DeleteMatter } from "./deletions";
-import { Button, Eyebrow, Label, Problem, Waiting } from "./ui";
+import { Button, Eyebrow, Label, ErrorNote, Waiting } from "./ui";
 
 export const usePeople = () =>
   useQuery<PersonInfo[]>({ queryKey: ["people"], queryFn: async () => (await read(core.GET("/v1/people"))).people });
@@ -116,7 +116,7 @@ export function MatterPeople({ matter }: { matter: Matter }) {
         Only these people can open this matter. Your firm's admins cannot, unless they are listed here.
       </p>
       {access.isPending && <Waiting>Loading people…</Waiting>}
-      {access.error && <Problem error={access.error} retry={() => void access.refetch()} />}
+      {access.error && <ErrorNote error={access.error} retry={() => void access.refetch()} />}
       {owner && on && (
         <form
           className="mb-5 flex flex-wrap items-end gap-2"
@@ -161,7 +161,7 @@ export function MatterPeople({ matter }: { matter: Matter }) {
           <p className="m-0 w-full text-[13px] text-soft">{roles[role].can}.</p>
         </form>
       )}
-      {change.error && <Problem error={change.error} />}
+      {change.error && <ErrorNote error={change.error} />}
       {change.error && <p className="m-0 mb-3 text-[13px] text-soft">A matter always keeps at least one owner.</p>}
       {on && on.groups.length > 0 && (
         <section className="mb-5">

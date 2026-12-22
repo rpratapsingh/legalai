@@ -17,8 +17,8 @@ import (
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
 
+	"legalai.local/legalai/libs/go/firmdb"
 	"legalai.local/legalai/libs/go/oidcstandin"
-	"legalai.local/legalai/libs/go/tenantdb"
 	"legalai.local/legalai/libs/go/testdb"
 	"legalai.local/legalai/services/core/migrations"
 )
@@ -30,7 +30,7 @@ const ours, theirs = "11111111-1111-4111-8111-111111111111", "22222222-2222-4222
 func TestWaysToSignIn(t *testing.T) {
 	ctx := context.Background()
 	adminURL, app := testdb.New(t, "app_core", migrations.FS)
-	db, err := tenantdb.Open(ctx, app, "")
+	db, err := firmdb.Open(ctx, app, "")
 	if err != nil {
 		t.Fatal(err)
 	}

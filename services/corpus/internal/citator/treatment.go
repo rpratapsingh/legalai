@@ -100,7 +100,7 @@ var (
 
 	wrongLaw  = regexp.MustCompile(`(?i)\b(?:(?:not|no\s+longer|never|cannot|can\s+no\s+longer)\s+(?:\w+\s+){0,5}?(?:good|correct)\s+law|(?:does|do|did|has|have)\s+not\s+(?:\w+\s+){0,3}?(?:correctly\s+)?la(?:y|id|ys)\s+(?:down\s+)?(?:the\s+)?(?:correct|good)\s+(?:law|proposition|position)|(?:does|do|did)\s+not\s+correctly\s+lay\s+down|not\s+(?:been\s+)?(?:correctly|rightly)\s+decided|wrongly\s+decided|not\s+lay(?:ing)?\s+down\s+the\s+law\s+correctly)\b|\b(?:is|are|was|were)\s+not\s+correct\s*(?:[.;,]|$)`)
 	incuriam  = regexp.MustCompile(`(?i)\bper\s+incuriam\b`)
-	noIncuria = regexp.MustCompile(`(?i)\b(?:not|never|cannot|nor|concept|doctrine|principle|rule|maxim|meaning|ignored|issue|question|nothing)\b[^;]{0,50}$`)
+	noIncuria = regexp.MustCompile(`(?i)\b(?:not|never|cannot|nor|concept|doctrine|principle|rule|maxim|meaning|ignored|problem|question|nothing)\b[^;]{0,50}$`)
 	doubt     = regexp.MustCompile(`(?i)\bdoubt(?:ed|ing|s)?\b`)
 	correct   = regexp.MustCompile(`(?i)\b(?:correctness|reconsider\w*|re-?consideration|re-?visit\w*)\b`)
 	correctOf = regexp.MustCompile(`(?i)\b(?:correctness\s+of|reconsider\w*|re-?consideration)\b`) // not "doubt of its correctness"

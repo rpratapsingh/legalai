@@ -32,7 +32,7 @@ const shots = [
   ["findings", `${m}/findings`, null],
   ["table", `${m}/tables/${d.table}`, "amendment.docx", ["cell"]],
   ["draft", `/matters/${d.lease}/drafts/${d.draft}`, "Parties"],
-  ["contract", `${m}/contracts/${d.review}`, "Disputes"],
+  ["contract", `${m}/contract-reviews/${d.review}`, "Disputes"],
   ["memory", `${m}/memory`, "We act for the buyer"],
   ["people", `${m}/people`, "Arjun"],
   ["activity", `${m}/activity`, null],

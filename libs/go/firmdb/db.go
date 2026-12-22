@@ -1,6 +1,6 @@
-// Package tenantdb is the only way into Postgres for application code. Each call
+// Package firmdb is the only way into Postgres for application code. Each call
 // runs in a transaction that tells the row rules which firm and person is asking.
-package tenantdb
+package firmdb
 
 import (
 	"context"
@@ -20,7 +20,7 @@ type DB struct{ write, read *pgxpool.Pool }
 func Open(ctx context.Context, writeURL, readURL string) (*DB, error) {
 	w, err := pgxpool.New(ctx, writeURL)
 	if err != nil {
-		return nil, fmt.Errorf("tenantdb: writer: %w", err)
+		return nil, fmt.Errorf("firmdb: writer: %w", err)
 	}
 	if readURL == "" || readURL == writeURL {
 		return &DB{w, w}, nil
@@ -28,7 +28,7 @@ func Open(ctx context.Context, writeURL, readURL string) (*DB, error) {
 	r, err := pgxpool.New(ctx, readURL)
 	if err != nil {
 		w.Close()
-		return nil, fmt.Errorf("tenantdb: reader: %w", err)
+		return nil, fmt.Errorf("firmdb: reader: %w", err)
 	}
 	return &DB{w, r}, nil
 }
@@ -59,13 +59,13 @@ func (d *DB) BeforeSignIn(ctx context.Context, fn func(pgx.Tx) error) error {
 
 func run(ctx context.Context, p *pgxpool.Pool, s authz.AccessScope, o pgx.TxOptions, fn func(pgx.Tx) error) error {
 	if !s.Valid() {
-		return errors.New("tenantdb: no access scope")
+		return errors.New("firmdb: no access scope")
 	}
 	return pgx.BeginTxFunc(ctx, p, o, func(tx pgx.Tx) error {
 		// true = only for this transaction, so it cannot reach the next request.
 		if _, err := tx.Exec(ctx, `SELECT set_config('app.firm_id',$1,true), set_config('app.person_id',$2,true)`,
 			s.FirmID().String(), s.PersonID().String()); err != nil {
-			return fmt.Errorf("tenantdb: set scope: %w", err)
+			return fmt.Errorf("firmdb: set scope: %w", err)
 		}
 		return fn(tx)
 	})

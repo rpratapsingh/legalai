@@ -10,14 +10,14 @@ import (
 	"github.com/jackc/pgx/v5"
 
 	"legalai.local/legalai/libs/go/authz"
-	"legalai.local/legalai/libs/go/tenantdb"
+	"legalai.local/legalai/libs/go/firmdb"
 	"legalai.local/legalai/libs/go/testdb"
 	"legalai.local/legalai/services/core/migrations"
 )
 
 type world struct {
 	t                           *testing.T
-	db                          *tenantdb.DB
+	db                          *firmdb.DB
 	admin                       *pgx.Conn
 	asha, bilal, boss, outsider authz.AccessScope
 	client, matter              uuid.UUID
@@ -41,7 +41,7 @@ func scope(t *testing.T, firm, person uuid.UUID) authz.AccessScope {
 func setup(t *testing.T) *world {
 	ctx := context.Background()
 	adminURL, appURL := testdb.New(t, "app_core", migrations.FS)
-	db, err := tenantdb.Open(ctx, appURL, "")
+	db, err := firmdb.Open(ctx, appURL, "")
 	if err != nil {
 		t.Fatal(err)
 	}

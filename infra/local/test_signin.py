@@ -51,14 +51,14 @@ check("a reviewer is known as one", code == 200 and me["isReviewer"] and not me[
 for path_ in ("/api/core/v1/clients", "/api/core/v1/matters", path, "/api/agents/v1/waiting"):
     code, body = reviewer.call("GET", path_)
     check(f"a reviewer finds nothing at {path_.replace(matter['id'], '{id}')}", code == 404, (code, body))
-code, queue = reviewer.call("GET", "/api/corpus/v1/review")
+code, queue = reviewer.call("GET", "/api/corpus/v1/law-review")
 check("a reviewer can open the review queue", code == 200 and queue["open"] >= len(queue["items"]), (code, queue))
 for who, person, want in (
     ("a firm's lawyer", asha, 404),
     ("a firm's admin", Person().sign_in("admin"), 404),
     ("a stranger", stranger, 401),
 ):
-    check(f"the review queue is closed to {who}", person.call("GET", "/api/corpus/v1/review")[0] == want)
+    check(f"the review queue is closed to {who}", person.call("GET", "/api/corpus/v1/law-review")[0] == want)
 
 evil = {"Origin": "https://evil.example", "Sec-Fetch-Site": "cross-site"}
 code, body = asha.call("POST", "/api/core/v1/clients", {"name": "x"}, evil)

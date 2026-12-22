@@ -6,7 +6,7 @@ import { findCited } from "./marks";
 import type { Pdf, Sheet } from "./pdf";
 import { Page } from "./shell";
 import { matterQuery } from "./thread";
-import { Button, Problem, Waiting } from "./ui";
+import { Button, ErrorNote, Waiting } from "./ui";
 
 /** A file and page, or a cited passage, which knows its own file and page. */
 export type Place = { file?: string; page?: number; passage?: string };
@@ -24,7 +24,7 @@ export function FilePage() {
   if (matter.error)
     return (
       <Page>
-        <Problem error={matter.error} />
+        <ErrorNote error={matter.error} />
       </Page>
     );
   if (!matter.data)
@@ -160,8 +160,8 @@ export function FileView({ matter, place, onPage }: { matter: Matter; place: Pla
         )}
       </header>
       <main className="min-h-0 flex-1 overflow-auto bg-side px-5 py-6 md:px-8">
-        {cited.error && <Problem error={cited.error} retry={() => void cited.refetch()} />}
-        {error ? <Problem error={error} retry={again} /> : null}
+        {cited.error && <ErrorNote error={cited.error} retry={() => void cited.refetch()} />}
+        {error ? <ErrorNote error={error} retry={again} /> : null}
         {!file && !error && !cited.error && <Waiting>Opening the file…</Waiting>}
         {file?.kind === "pdf" && <PdfSheet pdf={file.pdf} page={page} zoom={zoom} cited={words} />}
         {file?.kind === "text" && <WordText text={file.text} cited={words} />}
@@ -227,7 +227,7 @@ function PdfSheet({ pdf, page, zoom, cited }: { pdf: Pdf; page: number; zoom: nu
   }, [pdf, page, zoom, cited, attempt]);
   return (
     <>
-      {error ? <Problem error={error} retry={() => setAttempt((n) => n + 1)} /> : null}
+      {error ? <ErrorNote error={error} retry={() => setAttempt((n) => n + 1)} /> : null}
       {!sheet && !error && <Waiting>Drawing the page…</Waiting>}
       {cited && sheet && !sheet.marked && (
         <Unmarked

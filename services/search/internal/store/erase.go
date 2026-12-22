@@ -11,15 +11,15 @@ import (
 	"google.golang.org/grpc/status"
 
 	pb "legalai.local/legalai/contracts/gen/go/searchv1"
+	"legalai.local/legalai/libs/go/firmdb"
 	"legalai.local/legalai/libs/go/osearch"
-	"legalai.local/legalai/libs/go/tenantdb"
 )
 
 // Eraser removes a deleted file's or matter's passages. What it may remove is
 // decided by the database, so it needs no identity.
 type Eraser struct {
 	pb.UnimplementedSearchEraseServiceServer
-	DB     *tenantdb.DB
+	DB     *firmdb.DB
 	Search *osearch.Client
 	Index  string
 }

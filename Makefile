@@ -26,8 +26,8 @@ format:      ## Format Go, TypeScript and Python in place
 	cd services/docproc && .venv/bin/ruff check --fix docproc tests ../../infra/local && .venv/bin/ruff format docproc tests ../../infra/local
 reset-firms: ## Delete every firm's data here and start empty; keeps the law library: make reset-firms CONFIRM=yes
 	CONFIRM=$(CONFIRM) services/docproc/.venv/bin/python infra/local/reset_firms.py
-check-names: ## List old names the glossary replaced (docs/glossary.md). Only reports, until the renames are done
-	-python3 infra/local/check_names.py
+check-names: ## Fail on an old name the glossary replaced (docs/glossary.md)
+	python3 infra/local/check_names.py
 check-stack: ## Check every local service answers
 	@bash infra/local/check.sh
 test:        ## Run all Go checks and tests (needs `make up`)
@@ -69,7 +69,7 @@ test-flow:   ## Use the whole product through the real gateway (needs `make dev`
 	cd infra/local && ../../services/docproc/.venv/bin/python test_log.py
 	cd infra/local && ../../services/docproc/.venv/bin/python test_deletion.py
 	cd infra/local && ../../services/docproc/.venv/bin/python test_usage.py
-	cd infra/local && ../../services/docproc/.venv/bin/python test_issues.py
+	cd infra/local && ../../services/docproc/.venv/bin/python test_problems.py
 	cd infra/local && ../../services/docproc/.venv/bin/python test_agent.py
 	cd infra/local && ../../services/docproc/.venv/bin/python test_proposals.py
 	cd infra/local && ../../services/docproc/.venv/bin/python test_addin.py

@@ -1,6 +1,6 @@
 // Package drafts writes a draft section by section from an approved template and
 // the files of a matter. The model only proposes; our code decides whether a
-// block is the template's wording, rests on a source, or must be checked.
+// paragraph is the template's wording, rests on a source, or must be checked.
 // Temporal holds only IDs.
 package drafts
 
@@ -41,7 +41,7 @@ const (
 )
 
 // WriteDraft writes every section that waits in this run, or finds a source for
-// one block.
+// one paragraph.
 func WriteDraft(ctx workflow.Context, run string, parallel int) error {
 	return job.Each(ctx, Prefix, Signal, run, parallel, 2*time.Hour)
 }
@@ -58,14 +58,14 @@ type Activities struct {
 
 func (a *Activities) most() int { return cmp.Or(a.Sources, a.Recipe.Limits.Sources) }
 
-// Next gives the sections of a run, or the one block it finds a source for.
+// Next gives the sections of a run, or the one paragraph it finds a source for.
 func (a *Activities) Next(ctx context.Context, run string) (ids []string, err error) {
 	who, _, err := a.Base.Open(ctx, run)
 	if err != nil {
 		return nil, err
 	}
 	err = a.Base.Save(ctx, who, "listing the sections", func(tx pgx.Tx) error {
-		rows, err := tx.Query(ctx, `SELECT block_id::text FROM agents.draft_runs WHERE id=$1 AND status='working' AND block_id IS NOT NULL
+		rows, err := tx.Query(ctx, `SELECT paragraph_id::text FROM agents.draft_runs WHERE id=$1 AND status='working' AND paragraph_id IS NOT NULL
 			UNION ALL SELECT id::text FROM (SELECT id FROM agents.draft_sections WHERE run_id=$1 AND status IN ('queued','writing') AND NOT removed ORDER BY position) s`, run)
 		if err != nil {
 			return err
@@ -76,19 +76,19 @@ func (a *Activities) Next(ctx context.Context, run string) (ids []string, err er
 	return ids, err
 }
 
-// Do writes a section, or finds a source when the item is a block.
+// Do writes a section, or finds a source when the item is a paragraph.
 func (a *Activities) Do(ctx context.Context, run, id string) error {
 	who, _, err := a.Base.Open(ctx, run)
 	if err != nil {
 		return err
 	}
-	var block bool
+	var paragraph bool
 	if err := a.Base.Save(ctx, who, "opening the item", func(tx pgx.Tx) error {
-		return tx.QueryRow(ctx, `SELECT coalesce(block_id=$2,false) FROM agents.draft_runs WHERE id=$1`, run, id).Scan(&block)
+		return tx.QueryRow(ctx, `SELECT coalesce(paragraph_id=$2,false) FROM agents.draft_runs WHERE id=$1`, run, id).Scan(&paragraph)
 	}); err != nil {
 		return err
 	}
-	if block {
+	if paragraph {
 		return a.FindSource(ctx, run, id)
 	}
 	return a.WriteSection(ctx, run, id)
@@ -110,7 +110,7 @@ func cite(s writer.Source, words string) cited {
 	return cited{s.Kind, s.ID, s.Title, append([]string{}, s.Citations...), s.Decided, s.Paragraph, s.Page, strings.TrimSpace(words)}
 }
 
-type block struct {
+type paragraph struct {
 	kind, text, note string
 	sources          []cited
 }
@@ -126,7 +126,7 @@ func (a *Activities) begin(ctx context.Context, who authz.AccessScope, run, id s
 	err = a.Base.Save(ctx, who, "starting the section", func(tx pgx.Tx) error {
 		err := tx.QueryRow(ctx, `UPDATE agents.draft_sections s SET status='writing', note='' FROM agents.drafts d
 			WHERE s.id=$1 AND s.run_id=$2 AND s.status IN ('queued','writing') AND d.id=s.draft_id
-			RETURNING d.title, s.heading, s.template, s.ask, (SELECT coalesce(max(version),0) FROM agents.draft_blocks WHERE section_id=s.id),
+			RETURNING d.title, s.heading, s.template, s.ask, (SELECT coalesce(max(version),0) FROM agents.draft_paragraphs WHERE section_id=s.id),
 				ARRAY(SELECT file_id::text FROM agents.draft_files WHERE draft_id=d.id ORDER BY 1)`, id, run).Scan(&s.title, &s.heading, &s.template, &s.ask, &s.version, &s.files)
 		if errors.Is(err, pgx.ErrNoRows) {
 			return nil
@@ -160,10 +160,10 @@ func (a *Activities) WriteSection(ctx context.Context, run, id string) error {
 			return a.fail(ctx, run, id, "legalAI does not help with this kind of request.")
 		}
 	}
-	var blocks []block
+	var paragraphs []paragraph
 	left := 0
 	if s.template != "" {
-		if blocks, left, err = a.fill(ctx, run, matter, s); err != nil {
+		if paragraphs, left, err = a.fill(ctx, run, matter, s); err != nil {
 			return job.Plain("filling the gaps", err)
 		}
 	}
@@ -172,13 +172,13 @@ func (a *Activities) WriteSection(ctx context.Context, run, id string) error {
 		if err != nil {
 			return job.Plain("writing the section", err)
 		}
-		blocks, left = append(blocks, more...), left+n
+		paragraphs, left = append(paragraphs, more...), left+n
 	}
-	if len(blocks) > a.Recipe.Limits.Blocks {
-		blocks = blocks[:a.Recipe.Limits.Blocks]
+	if len(paragraphs) > a.Recipe.Limits.Paragraphs {
+		paragraphs = paragraphs[:a.Recipe.Limits.Paragraphs]
 	}
 	note := ""
-	if len(blocks) == 0 {
+	if len(paragraphs) == 0 {
 		note = "Nothing was found to write this from. Write it yourself, or say more about what it should hold."
 	}
 	if who, _, err = a.Base.Open(ctx, run); err != nil {
@@ -190,18 +190,18 @@ func (a *Activities) WriteSection(ctx context.Context, run, id string) error {
 		if err := tx.QueryRow(ctx, `SELECT run_id=$2 AND status='writing' FROM agents.draft_sections WHERE id=$1 FOR UPDATE`, id, run).Scan(&mine); err != nil || !mine {
 			return err
 		}
-		for i, b := range blocks {
+		for i, b := range paragraphs {
 			raw, err := json.Marshal(append([]cited{}, b.sources...))
 			if err != nil {
 				return err
 			}
-			if _, err := tx.Exec(ctx, `INSERT INTO agents.draft_blocks (id,firm_id,matter_id,section_id,version,position,kind,text,sources,note) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10)`,
+			if _, err := tx.Exec(ctx, `INSERT INTO agents.draft_paragraphs (id,firm_id,matter_id,section_id,version,position,kind,text,sources,note) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10)`,
 				uuid.New(), who.FirmID(), matter, id, s.version+1, i+1, b.kind, b.text, raw, b.note); err != nil {
 				return err
 			}
 		}
 		// Nothing written leaves the version that was there.
-		_, err := tx.Exec(ctx, `UPDATE agents.draft_sections SET status='written', version=CASE WHEN $2 THEN $3 ELSE version END, left_out=$4, note=$5 WHERE id=$1`, id, len(blocks) > 0, s.version+1, left, note)
+		_, err := tx.Exec(ctx, `UPDATE agents.draft_sections SET status='written', version=CASE WHEN $2 THEN $3 ELSE version END, left_out=$4, note=$5 WHERE id=$1`, id, len(paragraphs) > 0, s.version+1, left, note)
 		return err
 	})
 }
@@ -234,7 +234,7 @@ type filling struct {
 
 // fill keeps the template's words and puts in only what a file of the matter
 // settles. A gap that is not settled stays open, for the lawyer.
-func (a *Activities) fill(ctx context.Context, run string, matter uuid.UUID, s section) (blocks []block, left int, err error) {
+func (a *Activities) fill(ctx context.Context, run string, matter uuid.UUID, s section) (paragraphs []paragraph, left int, err error) {
 	names := Gaps(s.template)
 	filled := map[string]filling{}
 	if len(names) > 0 {
@@ -255,7 +255,7 @@ func (a *Activities) fill(ctx context.Context, run string, matter uuid.UUID, s s
 			continue
 		}
 		gaps := Gaps(line)
-		b, missing, looks := block{kind: "template", text: line}, false, []string{}
+		b, missing, looks := paragraph{kind: "template", text: line}, false, []string{}
 		for _, g := range gaps {
 			f, ok := filled[g]
 			if !ok {
@@ -274,9 +274,9 @@ func (a *Activities) fill(ctx context.Context, run string, matter uuid.UUID, s s
 			looks = append([]string{"Something is missing here."}, looks...)
 		}
 		b.note = strings.Join(looks, " ")
-		blocks = append(blocks, b)
+		paragraphs = append(paragraphs, b)
 	}
-	return blocks, left, nil
+	return paragraphs, left, nil
 }
 
 func (a *Activities) settle(ctx context.Context, s section, names []string, found []writer.Source) (map[string]filling, int, error) {
@@ -344,18 +344,18 @@ func label(found []writer.Source) (given map[string]string, sources []*mpb.Sourc
 }
 
 // free writes what the template has no words for.
-func (a *Activities) free(ctx context.Context, run string, matter uuid.UUID, s section) (blocks []block, left int, err error) {
+func (a *Activities) free(ctx context.Context, run string, matter uuid.UUID, s section) (paragraphs []paragraph, left int, err error) {
 	want := cmp.Or(s.ask, s.heading)
 	found, err := a.search(ctx, run, matter, s.files, []string{s.heading + ". " + want}, true)
 	if err != nil || len(found) == 0 {
 		return nil, 0, err
 	}
 	w := writer.Writer{Models: a.Models, Job: a.Recipe.Job, Rules: a.Recipe.Write, Unsourced: func(text string) error {
-		blocks = append(blocks, block{kind: "check", text: text, note: "No source was found for this."})
+		paragraphs = append(paragraphs, paragraph{kind: "check", text: text, note: "No source was found for this."})
 		return nil
 	}}
 	r, err := w.Write(ctx, "Write the section \""+s.heading+"\" of the document \""+s.title+"\". It should hold: "+want, found, func(text string, used []writer.Source, warning string) error {
-		b := block{kind: "sourced", text: text}
+		b := paragraph{kind: "sourced", text: text}
 		for _, u := range used {
 			b.sources = append(b.sources, cite(u, ""))
 		}
@@ -369,15 +369,15 @@ func (a *Activities) free(ctx context.Context, run string, matter uuid.UUID, s s
 		if warning != "" {
 			b.kind, b.note = "check", warning
 		}
-		blocks = append(blocks, b)
+		paragraphs = append(paragraphs, b)
 		return nil
 	})
-	for i := range blocks {
-		if strings.Contains(blocks[i].text, "[[") { // only a template may leave a gap
-			blocks[i].text = strings.NewReplacer("[[", "[", "]]", "]").Replace(blocks[i].text)
+	for i := range paragraphs {
+		if strings.Contains(paragraphs[i].text, "[[") { // only a template may leave a gap
+			paragraphs[i].text = strings.NewReplacer("[[", "[", "]]", "]").Replace(paragraphs[i].text)
 		}
 	}
-	return blocks, r.Removed, err
+	return paragraphs, r.Removed, err
 }
 
 // search gathers passages for several queries in turn, so each has its share.
@@ -439,7 +439,7 @@ func (a *Activities) search(ctx context.Context, run string, matter uuid.UUID, f
 
 const findSchema = `{"type":"object","properties":{"source":{"type":"string"},"quote":{"type":"string"}},"required":["source","quote"]}`
 
-// FindSource looks for a passage that says what a block says. The block's words
+// FindSource looks for a passage that says what a paragraph says. The paragraph's words
 // are never changed.
 func (a *Activities) FindSource(ctx context.Context, run, id string) error {
 	defer temporalx.KeepAlive(ctx)()
@@ -449,8 +449,8 @@ func (a *Activities) FindSource(ctx context.Context, run, id string) error {
 	}
 	var words string
 	var files []string
-	if err := a.Base.Save(ctx, who, "reading the block", func(tx pgx.Tx) error {
-		return tx.QueryRow(ctx, `SELECT b.text, ARRAY(SELECT file_id::text FROM agents.draft_files WHERE draft_id=r.draft_id) FROM agents.draft_blocks b, agents.draft_runs r WHERE b.id=$1 AND r.id=$2`, id, run).Scan(&words, &files)
+	if err := a.Base.Save(ctx, who, "reading the paragraph", func(tx pgx.Tx) error {
+		return tx.QueryRow(ctx, `SELECT b.text, ARRAY(SELECT file_id::text FROM agents.draft_files WHERE draft_id=r.draft_id) FROM agents.draft_paragraphs b, agents.draft_runs r WHERE b.id=$1 AND r.id=$2`, id, run).Scan(&words, &files)
 	}); err != nil {
 		return err
 	}
@@ -483,7 +483,7 @@ func (a *Activities) FindSource(ctx context.Context, run, id string) error {
 	}
 	return a.Base.Save(ctx, who, "saving the source", func(tx pgx.Tx) error {
 		if proof == nil {
-			_, err := tx.Exec(ctx, `UPDATE agents.draft_blocks SET note='No source was found that says this.' WHERE id=$1 AND text=$2 AND NOT removed`, id, words)
+			_, err := tx.Exec(ctx, `UPDATE agents.draft_paragraphs SET note='No source was found that says this.' WHERE id=$1 AND text=$2 AND NOT removed`, id, words)
 			return err
 		}
 		raw, err := json.Marshal([]cited{*proof})
@@ -491,7 +491,7 @@ func (a *Activities) FindSource(ctx context.Context, run, id string) error {
 			return err
 		}
 		// Only if nobody changed the words in the meantime.
-		_, err = tx.Exec(ctx, `UPDATE agents.draft_blocks SET kind='sourced', sources=$3, note='', confirmed_by=NULL, confirmed_at=NULL WHERE id=$1 AND text=$2 AND NOT removed`, id, words, raw)
+		_, err = tx.Exec(ctx, `UPDATE agents.draft_paragraphs SET kind='sourced', sources=$3, note='', confirmed_by=NULL, confirmed_at=NULL WHERE id=$1 AND text=$2 AND NOT removed`, id, words, raw)
 		return err
 	})
 }
@@ -514,7 +514,7 @@ func (a *Activities) Failed(ctx context.Context, run, id string) error {
 		return err
 	}
 	if err := a.Base.Save(ctx, who, "recording the failure", func(tx pgx.Tx) error {
-		_, err := tx.Exec(ctx, `UPDATE agents.draft_blocks SET note='The search for a source did not work. Try again.' WHERE id=$1 AND NOT removed`, id)
+		_, err := tx.Exec(ctx, `UPDATE agents.draft_paragraphs SET note='The search for a source did not work. Try again.' WHERE id=$1 AND NOT removed`, id)
 		return err
 	}); err != nil {
 		return err

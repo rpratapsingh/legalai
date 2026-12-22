@@ -19,16 +19,16 @@ import (
 	"legalai.local/legalai/libs/go/telemetry"
 	"legalai.local/legalai/libs/go/usage"
 	"legalai.local/legalai/services/modelgw/internal/meter"
+	"legalai.local/legalai/services/modelgw/internal/modelcalls"
 	"legalai.local/legalai/services/modelgw/internal/provider"
-	"legalai.local/legalai/services/modelgw/internal/records"
 	"legalai.local/legalai/services/modelgw/internal/routes"
 )
 
 const maxTexts, maxPrompt = 128, 400_000
 
 type Server struct {
-	Meter   *meter.Meter   // nil counts nothing
-	Records *records.Store // nil keeps no record; production always has one
+	Meter   *meter.Meter      // nil counts nothing
+	Records *modelcalls.Store // nil keeps no record; production always has one
 	pb.UnimplementedModelGatewayServiceServer
 	table     *routes.Table
 	providers map[string]provider.Provider
@@ -37,7 +37,7 @@ type Server struct {
 }
 
 func New(t *routes.Table, p map[string]provider.Provider) *Server {
-	records.Evidence = evidenceRule
+	modelcalls.Evidence = evidenceRule
 	n := t.Defaults.MaxParallel
 	// Bulk work can never take the last place, so a waiting lawyer goes first.
 	return &Server{table: t, providers: p, all: make(chan struct{}, n), bulk: make(chan struct{}, max(1, n-1)), wait: 250 * time.Millisecond}

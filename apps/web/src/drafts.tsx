@@ -2,8 +2,8 @@ import {
   agents,
   core,
   type Draft,
-  type DraftBlock,
-  type DraftBlockHistory,
+  type DraftParagraph,
+  type DraftParagraphHistory,
   type DraftSection,
   type DraftSource,
   type DraftSummary,
@@ -22,12 +22,12 @@ import { day } from "./format";
 import { Wording } from "./library";
 import { Files } from "./tables";
 import { SourcePanel } from "./thread";
-import { Button, Eyebrow, Field, Label, type Look, Panel, Problem, Waiting } from "./ui";
+import { Button, Eyebrow, Field, Label, type Look, Panel, ErrorNote, Waiting } from "./ui";
 
 const newId = () => crypto.randomUUID();
 const area = "block w-full rounded border border-line bg-page p-2 text-sm leading-relaxed text-ink";
-const open = (b: DraftBlock) => b.kind === "check" && !b.confirmed;
-const gap = (b: DraftBlock) => b.text.includes("[[");
+const open = (b: DraftParagraph) => b.kind === "check" && !b.confirmed;
+const gap = (b: DraftParagraph) => b.text.includes("[[");
 const busy = (s: DraftSection) => s.status === "queued" || s.status === "writing";
 
 export function Drafts({ matter }: { matter: Matter }) {
@@ -49,7 +49,7 @@ export function Drafts({ matter }: { matter: Matter }) {
         {canEdit(matter) && <Button onClick={() => setMaking(true)}>New draft</Button>}
       </div>
       {list.isPending && <Waiting>Loading drafts…</Waiting>}
-      {list.error && <Problem error={list.error} retry={() => void list.refetch()} />}
+      {list.error && <ErrorNote error={list.error} retry={() => void list.refetch()} />}
       {list.data?.length === 0 && <p className="text-soft">No drafts yet.</p>}
       {!!list.data?.length && (
         <ul className="m-0 list-none border-b border-line p-0">
@@ -143,7 +143,7 @@ function NewDraft({ matter, onCancel }: { matter: Matter; onCancel: () => void }
         Template
       </Eyebrow>
       {templates.isPending && <Waiting>Loading templates…</Waiting>}
-      {templates.error && <Problem error={templates.error} retry={() => void templates.refetch()} />}
+      {templates.error && <ErrorNote error={templates.error} retry={() => void templates.refetch()} />}
       {templates.data && offered.length === 0 && (
         <p className="m-0 text-soft">
           Your firm has no approved template yet. Suggest one in the{" "}
@@ -177,7 +177,7 @@ function NewDraft({ matter, onCancel }: { matter: Matter; onCancel: () => void }
       </Eyebrow>
       <p className="m-0 mb-2 text-[13px] text-soft">Choose none to use every file in the matter.</p>
       <Files matterId={matter.id} chosen={files} onChange={setFiles} />
-      {create.error && <Problem error={create.error} />}
+      {create.error && <ErrorNote error={create.error} />}
       <div className="mt-6 flex items-center gap-3">
         <Button type="submit" disabled={!title.trim() || !template || create.isPending}>
           Show the outline
@@ -228,15 +228,15 @@ export function DraftView({ matter, draftId }: { matter: Matter; draftId: string
   if (draft.error)
     return (
       <div className="p-9">
-        <Problem error={draft.error} retry={() => void draft.refetch()} />
+        <ErrorNote error={draft.error} retry={() => void draft.refetch()} />
       </div>
     );
   const d = draft.data,
     edit = canEdit(matter);
   const left = d.sections.filter((s) => s.status === "planned" || s.status === "failed" || s.status === "stopped");
   const writing = d.sections.some(busy),
-    written = d.sections.some((s) => s.blocks.length > 0);
-  const marks = d.sections.flatMap((s) => s.blocks.filter(open));
+    written = d.sections.some((s) => s.paragraphs.length > 0);
+  const marks = d.sections.flatMap((s) => s.paragraphs.filter(open));
   const jump = (id: string) => document.getElementById(id)?.scrollIntoView({ block: "center", behavior: "smooth" });
   return (
     <div className="flex min-h-0 flex-1">
@@ -247,7 +247,7 @@ export function DraftView({ matter, draftId }: { matter: Matter; draftId: string
         <Eyebrow className="mb-2">Outline</Eyebrow>
         <ol className="m-0 list-none p-0 text-[13px]">
           {d.sections.map((s) => {
-            const n = s.blocks.filter(open).length;
+            const n = s.paragraphs.filter(open).length;
             return (
               <li key={s.id}>
                 <button
@@ -326,7 +326,7 @@ export function DraftView({ matter, draftId }: { matter: Matter; draftId: string
               )}
             </div>
           </div>
-          {(write.error ?? stop.error ?? ready.error) && <Problem error={write.error ?? stop.error ?? ready.error} />}
+          {(write.error ?? stop.error ?? ready.error) && <ErrorNote error={write.error ?? stop.error ?? ready.error} />}
           {marks.length > 0 && !writing && (
             <div className="mt-4 flex flex-wrap items-center gap-3 rounded bg-warn-bg px-3 py-2 text-[13px] text-warn">
               <span>
@@ -474,7 +474,7 @@ function Outline({ draft, onClose, onSaved }: { draft: Draft; onClose: () => voi
           </li>
         ))}
       </ol>
-      {save.error && <Problem error={save.error} />}
+      {save.error && <ErrorNote error={save.error} />}
       <div className="mt-4 flex flex-wrap gap-2">
         <Button type="submit" disabled={save.isPending || parts.some((p) => !p.heading.trim())}>
           Save the outline
@@ -514,11 +514,11 @@ function SectionView({
   const [adding, setAdding] = useState(false);
   const [words, setWords] = useState("");
   const [sure, setSure] = useState(false);
-  const last = s.blocks[s.blocks.length - 1];
+  const last = s.paragraphs[s.paragraphs.length - 1];
   const add = useMutation({
     mutationFn: () =>
       read(
-        agents.POST("/v1/draft-sections/{sectionId}/blocks", {
+        agents.POST("/v1/draft-sections/{sectionId}/paragraphs", {
           params: { path: { sectionId: s.id } },
           body: { id: newId(), text: words.trim(), ...(last ? { after: last.id } : {}) },
         }),
@@ -546,7 +546,7 @@ function SectionView({
             </button>
           )}
           {edit &&
-            s.blocks.length > 0 &&
+            s.paragraphs.length > 0 &&
             (sure ? (
               <span className="flex items-center gap-2">
                 <span className="text-soft">Your changes stay under earlier versions.</span>
@@ -580,7 +580,7 @@ function SectionView({
       {busy(s) && (
         <Waiting>{s.status === "queued" ? "Waiting to be written…" : "Reading the files and writing…"}</Waiting>
       )}
-      {!busy(s) && s.blocks.length === 0 && (
+      {!busy(s) && s.paragraphs.length === 0 && (
         <div className="mt-2 border-l-2 border-line pl-3 text-soft">
           {s.template ? (
             <Wording text={s.template} />
@@ -592,12 +592,12 @@ function SectionView({
       {s.note && (
         <p className={`m-0 mt-2 text-[13px] ${s.status === "failed" ? "text-warn" : "text-soft"}`}>{s.note}</p>
       )}
-      {s.blocks.length > 0 && (
+      {s.paragraphs.length > 0 && (
         <div className={busy(s) ? "opacity-50" : ""}>
-          {s.blocks.map((b) => (
-            <BlockView
+          {s.paragraphs.map((b) => (
+            <ParagraphView
               key={b.id}
-              block={b}
+              paragraph={b}
               edit={edit}
               searching={searching === b.id}
               onSource={onSource}
@@ -631,7 +631,7 @@ function SectionView({
               onChange={(e) => setWords(e.target.value)}
               className={area}
             />
-            {add.error && <Problem error={add.error} />}
+            {add.error && <ErrorNote error={add.error} />}
             <div className="mt-2 flex gap-2">
               <Button type="submit" disabled={!words.trim() || add.isPending}>
                 Add
@@ -654,45 +654,45 @@ function SectionView({
   );
 }
 
-const looks: Record<DraftBlock["kind"], { text: string; look: Look }> = {
+const looks: Record<DraftParagraph["kind"], { text: string; look: Look }> = {
   template: { text: "Template", look: "plain" },
   sourced: { text: "Sourced", look: "ok" },
   check: { text: "Check this", look: "warn" },
   lawyer: { text: "Written by a lawyer", look: "plain" },
 };
 
-function BlockView({
-  block: b,
+function ParagraphView({
+  paragraph: b,
   edit,
   searching,
   onSource,
   onChanged,
 }: {
-  block: DraftBlock;
+  paragraph: DraftParagraph;
   edit: boolean;
   searching: boolean;
   onSource: (s: DraftSource) => void;
   onChanged: () => Promise<unknown>;
 }) {
-  const params = { path: { blockId: b.id } };
+  const params = { path: { paragraphId: b.id } };
   const [words, setWords] = useState<string>();
   const [past, setPast] = useState(false);
   const change = useMutation({
     mutationFn: (body: { action: "edited" | "confirmed" | "reopened" | "removed"; text?: string }) =>
-      read(agents.PUT("/v1/draft-blocks/{blockId}", { params, body })),
+      read(agents.PUT("/v1/draft-paragraphs/{paragraphId}", { params, body })),
     onSuccess: async () => {
       setWords(undefined);
       await onChanged();
     },
   });
   const find = useMutation({
-    mutationFn: () => read(agents.POST("/v1/draft-blocks/{blockId}/source", { params, body: { id: newId() } })),
+    mutationFn: () => read(agents.POST("/v1/draft-paragraphs/{paragraphId}/source", { params, body: { id: newId() } })),
     onSuccess: onChanged,
   });
-  const history = useQuery<DraftBlockHistory>({
-    queryKey: ["draft-block", b.id, b.text, b.confirmed],
+  const history = useQuery<DraftParagraphHistory>({
+    queryKey: ["draft-paragraph", b.id, b.text, b.confirmed],
     enabled: past,
-    queryFn: () => read(agents.GET("/v1/draft-blocks/{blockId}", { params })),
+    queryFn: () => read(agents.GET("/v1/draft-paragraphs/{paragraphId}", { params })),
   });
   const small =
     "cursor-pointer border-0 bg-transparent p-0 text-soft hover:underline disabled:cursor-default disabled:no-underline disabled:opacity-60";
@@ -807,12 +807,12 @@ function BlockView({
           History
         </button>
       </div>
-      {(change.error ?? find.error) && <Problem error={change.error ?? find.error} />}
+      {(change.error ?? find.error) && <ErrorNote error={change.error ?? find.error} />}
       {past &&
         (history.isPending ? (
           <Waiting>Loading…</Waiting>
         ) : history.error ? (
-          <Problem error={history.error} />
+          <ErrorNote error={history.error} />
         ) : (
           <ul className="m-0 mt-1 list-none p-0 text-[13px] text-soft">
             {history.data.edits.length === 0 && <li>Nobody has changed this.</li>}
@@ -831,7 +831,7 @@ function BlockView({
     </div>
   );
 }
-const said: Record<DraftBlockHistory["edits"][number]["action"], string> = {
+const said: Record<DraftParagraphHistory["edits"][number]["action"], string> = {
   edited: "Changed",
   confirmed: "Confirmed",
   reopened: "Opened again",
@@ -872,7 +872,7 @@ function Versions({
       title={<h2 className="m-0 text-[15px] font-semibold">{section.heading}</h2>}
     >
       {list.isPending && <Waiting>Loading versions…</Waiting>}
-      {(list.error ?? use.error) && <Problem error={list.error ?? use.error} />}
+      {(list.error ?? use.error) && <ErrorNote error={list.error ?? use.error} />}
       {list.data?.versions.map((v) => (
         <section key={v.version} aria-label={`Version ${v.version}`} className="mt-4 border-t border-line pt-3">
           <div className="flex items-center justify-between gap-2">
@@ -891,7 +891,7 @@ function Versions({
             )}
           </div>
           <div className="mt-2 flex flex-col gap-2 text-[13px]">
-            {v.blocks.map((b) => (
+            {v.paragraphs.map((b) => (
               <Wording key={b.id} text={b.text} />
             ))}
           </div>

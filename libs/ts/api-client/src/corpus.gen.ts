@@ -4,7 +4,7 @@
  */
 
 export interface paths {
-    "/v1/review": {
+    "/v1/law-review": {
         parameters: {
             query?: {
                 state?: components["schemas"]["State"];
@@ -23,7 +23,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/v1/review/{itemId}": {
+    "/v1/law-review/{itemId}": {
         parameters: {
             query?: never;
             header?: never;
@@ -42,7 +42,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/v1/review-codes": {
+    "/v1/law-review-codes": {
         parameters: {
             query?: {
                 state?: components["schemas"]["State"];
@@ -61,7 +61,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/v1/review-codes/{itemId}": {
+    "/v1/law-review-codes/{itemId}": {
         parameters: {
             query?: never;
             header?: never;

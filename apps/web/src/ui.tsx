@@ -3,7 +3,7 @@ import { Button } from "@legalai/ui";
 
 export * from "@legalai/ui";
 
-export function Problem({ error, retry }: { error: unknown; retry?: () => void }) {
+export function ErrorNote({ error, retry }: { error: unknown; retry?: () => void }) {
   const status = error instanceof ApiError ? error.status : 0;
   const text =
     status === 404

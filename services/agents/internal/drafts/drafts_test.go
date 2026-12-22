@@ -27,7 +27,7 @@ import (
 	spb "legalai.local/legalai/contracts/gen/go/searchv1"
 	"legalai.local/legalai/libs/go/authz"
 	"legalai.local/legalai/libs/go/doubt"
-	"legalai.local/legalai/libs/go/tenantdb"
+	"legalai.local/legalai/libs/go/firmdb"
 	"legalai.local/legalai/libs/go/testdb"
 	"legalai.local/legalai/recipes"
 	"legalai.local/legalai/services/agents/internal/job"
@@ -41,7 +41,7 @@ const lease = "The rent of the shop at 4 Invented Lane is Rs. 25,000 each month 
 type world struct {
 	t                       *testing.T
 	admin                   *pgx.Conn
-	db                      *tenantdb.DB
+	db                      *firmdb.DB
 	a                       *Activities
 	key                     ed25519.PrivateKey
 	firm, asha, matter, run uuid.UUID
@@ -133,7 +133,7 @@ func (m model) Generate(_ context.Context, in *mpb.GenerateRequest, _ ...grpc.Ca
 func setup(t *testing.T) *world {
 	ctx := context.Background()
 	adminURL, app := testdb.NewWith(t, "app_agents", testdb.Set{Schema: "core", Files: coredb.FS}, testdb.Set{Schema: "agents", Files: migrations.FS})
-	db, err := tenantdb.Open(ctx, app, "")
+	db, err := firmdb.Open(ctx, app, "")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -215,9 +215,9 @@ func (w *world) text(q string, a ...any) (s string) {
 	return s
 }
 
-// blocks lists what stands in the draft now.
-func (w *world) blocks() string {
-	return w.text(`SELECT coalesce(string_agg(s.heading||' '||b.kind||': '||b.text||' ('||jsonb_array_length(b.sources)||')', chr(10) ORDER BY s.position, b.position),'') FROM agents.draft_sections s JOIN agents.draft_blocks b ON b.section_id=s.id AND b.version=s.version WHERE NOT b.removed`)
+// paragraphs lists what stands in the draft now.
+func (w *world) paragraphs() string {
+	return w.text(`SELECT coalesce(string_agg(s.heading||' '||b.kind||': '||b.text||' ('||jsonb_array_length(b.sources)||')', chr(10) ORDER BY s.position, b.position),'') FROM agents.draft_sections s JOIN agents.draft_paragraphs b ON b.section_id=s.id AND b.version=s.version WHERE NOT b.removed`)
 }
 
 func (w *world) sections() string {
@@ -266,7 +266,7 @@ func TestGapsAreFilledOnlyFromTheFiles(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	same(t, w.blocks(), `
+	same(t, w.paragraphs(), `
 Opening template: We write for our client. (0)
 Lease sourced: The rent is Rs. 25,000. (1)
 Lease check: The lease is dated 3 March 2020 and the deposit is [[deposit]]. (1)
@@ -282,7 +282,7 @@ Lease check: The shop is at [[place]]. (0)`)
 			t.Errorf("Temporal was told %q:\n%s", words, seen)
 		}
 	}
-	if got := w.text(`SELECT sources->0->>'quote'||' p'||(sources->0->>'page')||' '||(sources->0->>'title') FROM agents.draft_blocks WHERE kind='sourced'`); got != "Rs. 25,000 each month p2 lease.pdf" {
+	if got := w.text(`SELECT sources->0->>'quote'||' p'||(sources->0->>'page')||' '||(sources->0->>'title') FROM agents.draft_paragraphs WHERE kind='sourced'`); got != "Rs. 25,000 each month p2 lease.pdf" {
 		t.Errorf("the source: %s", got)
 	}
 }
@@ -302,7 +302,7 @@ func TestOwnSectionsKeepUnsourcedWordsMarked(t *testing.T) {
 	if _, err := w.write(nil); err != nil {
 		t.Fatal(err)
 	}
-	same(t, w.blocks(), `
+	same(t, w.paragraphs(), `
 Demand sourced: The lease sets the rent at Rs. 25,000. (1)
 Demand check: We therefore ask you to pay [now]. (0)
 Demand check: This is an invented fact. (0)
@@ -312,20 +312,20 @@ Demand sourced: A tenant needs a fair time. (1)`)
 	if err := w.ready(); !errors.As(err, &pg) || pg.Code != "23514" {
 		t.Errorf("a draft with open marks became ready: %v", err)
 	}
-	w.sql("UPDATE agents.draft_blocks SET confirmed_by=$1, confirmed_at=now() WHERE kind='check'", w.asha)
+	w.sql("UPDATE agents.draft_paragraphs SET confirmed_by=$1, confirmed_at=now() WHERE kind='check'", w.asha)
 	if err := w.ready(); err != nil {
 		t.Errorf("a settled draft: %v", err)
 	}
 	// A source can be found later. The words stay as they are, and "ready" ends.
-	id := w.text("SELECT id::text FROM agents.draft_blocks WHERE text LIKE 'We therefore%'")
+	id := w.text("SELECT id::text FROM agents.draft_paragraphs WHERE text LIKE 'We therefore%'")
 	w.next()
-	w.sql("UPDATE agents.draft_runs SET block_id=$2 WHERE id=$1", w.run, id)
+	w.sql("UPDATE agents.draft_runs SET paragraph_id=$2 WHERE id=$1", w.run, id)
 	w.say = func(string) string { return `{"source":"S2","quote":"a fair time to pay"}` }
 	if _, err := w.write(nil); err != nil {
 		t.Fatal(err)
 	}
-	if got := w.text("SELECT kind||' '||(sources->0->>'quote')||' '||(SELECT ready_at IS NULL FROM agents.drafts) FROM agents.draft_blocks WHERE id=$1", id); got != "sourced a fair time to pay true" {
-		t.Errorf("the block is %s", got)
+	if got := w.text("SELECT kind||' '||(sources->0->>'quote')||' '||(SELECT ready_at IS NULL FROM agents.drafts) FROM agents.draft_paragraphs WHERE id=$1", id); got != "sourced a fair time to pay true" {
+		t.Errorf("the paragraph is %s", got)
 	}
 	// A new version replaces the section and keeps the old one.
 	w.next()
@@ -388,7 +388,7 @@ func TestReadyAndAChangeAtTheSameMoment(t *testing.T) {
 	}
 	ctx := context.Background()
 	for i := range 25 {
-		w.sql("DELETE FROM agents.draft_blocks WHERE kind='check'")
+		w.sql("DELETE FROM agents.draft_paragraphs WHERE kind='check'")
 		w.sql("UPDATE agents.drafts SET ready_by=NULL, ready_at=NULL")
 		var both sync.WaitGroup
 		both.Add(2)
@@ -396,7 +396,7 @@ func TestReadyAndAChangeAtTheSameMoment(t *testing.T) {
 		go func() {
 			defer both.Done()
 			if err := w.db.Write(ctx, w.who(), func(tx pgx.Tx) error {
-				_, err := tx.Exec(ctx, "INSERT INTO agents.draft_blocks (id,firm_id,matter_id,section_id,version,position,kind,text) VALUES ($1,$2,$3,$4,1,9,'check','Is this right?')", uuid.New(), w.firm, w.matter, id)
+				_, err := tx.Exec(ctx, "INSERT INTO agents.draft_paragraphs (id,firm_id,matter_id,section_id,version,position,kind,text) VALUES ($1,$2,$3,$4,1,9,'check','Is this right?')", uuid.New(), w.firm, w.matter, id)
 				return err
 			}); err != nil {
 				t.Error(err)
@@ -418,7 +418,7 @@ func TestAFilledGapThatNeedsALookSaysWhich(t *testing.T) {
 	if _, err := w.write(nil); err != nil {
 		t.Fatal(err)
 	}
-	if got := w.text("SELECT string_agg(kind||': '||note, '|' ORDER BY position) FROM agents.draft_blocks"); got != "check: Something is missing here.|check: “Rs. 25,000”: "+doubt.Far {
+	if got := w.text("SELECT string_agg(kind||': '||note, '|' ORDER BY position) FROM agents.draft_paragraphs"); got != "check: Something is missing here.|check: “Rs. 25,000”: "+doubt.Far {
 		t.Errorf("the notes: %s", got)
 	}
 }

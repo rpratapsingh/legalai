@@ -8,7 +8,7 @@ from person import Person
 
 asha = Person().sign_in("asha")
 matter = asha.call("GET", "/api/core/v1/matters")[1]["matters"][0]["id"]
-paths = ["/api/core/v1/me", f"/api/research/v1/matters/{matter}/threads", f"/api/agents/v1/matters/{matter}/runs"]
+paths = ["/api/core/v1/me", f"/api/research/v1/matters/{matter}/threads", f"/api/agents/v1/matters/{matter}/chronology-runs"]
 answers, stop = collections.Counter(), pathlib.Path("/tmp/update-finished")
 stop.unlink(missing_ok=True)
 print("started", flush=True)

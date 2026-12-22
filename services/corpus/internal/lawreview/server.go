@@ -1,6 +1,6 @@
 // Package review is the HTTP side of the law library. It is for our own lawyers
 // and holds public law only.
-package review
+package lawreview
 
 import (
 	"context"

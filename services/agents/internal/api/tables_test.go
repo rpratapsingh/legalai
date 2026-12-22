@@ -19,7 +19,7 @@ import (
 
 	corepb "legalai.local/legalai/contracts/gen/go/corev1"
 	"legalai.local/legalai/libs/go/authz"
-	"legalai.local/legalai/libs/go/tenantdb"
+	"legalai.local/legalai/libs/go/firmdb"
 	"legalai.local/legalai/libs/go/testdb"
 	"legalai.local/legalai/recipes"
 	"legalai.local/legalai/services/agents/migrations"
@@ -53,7 +53,7 @@ func (s shelf) ListReadyFiles(context.Context, *corepb.ListReadyFilesRequest, ..
 func TestWhoCanUseATable(t *testing.T) {
 	ctx := context.Background()
 	adminURL, app := testdb.NewWith(t, "app_agents", testdb.Set{Schema: "core", Files: coredb.FS}, testdb.Set{Schema: "agents", Files: migrations.FS})
-	db, err := tenantdb.Open(ctx, app, "")
+	db, err := firmdb.Open(ctx, app, "")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -204,9 +204,9 @@ func TestWhoCanUseATable(t *testing.T) {
 	}
 	// An end date is ours, not the document's, and the file says so.
 	limit := uuid.New()
-	sql(`INSERT INTO agents.limits (id,firm_id,matter_id,file_id,file_name,passage_id,page,position,written,sentence,amount,unit,backwards,start_day,start_written,ends)
+	sql(`INSERT INTO agents.time_limits (id,firm_id,matter_id,file_id,file_name,passage_id,page,position,written,sentence,amount,unit,backwards,start_day,start_written,ends)
 		VALUES ($1,$2,$3,$1,'notice.pdf',$1,1,0,'within fifteen days','Pay within fifteen days of 14 March 2024.',15,'day',false,'2024-03-14','14 March 2024','2024-03-29')`, limit, firm, matter)
-	sql("INSERT INTO agents.findings (id,firm_id,matter_id,limit_id,kind) VALUES ($1,$2,$3,$4,'time_limit')", uuid.New(), firm, matter, limit)
+	sql("INSERT INTO agents.date_checks (id,firm_id,matter_id,time_limit_id,kind) VALUES ($1,$2,$3,$4,'time_limit')", uuid.New(), firm, matter, limit)
 	if book, err := excelize.OpenReader(strings.NewReader(call(viewer, 200, "GET", "/matters/"+matter.String()+"/dates/export?as=excel", ""))); err != nil {
 		t.Error(err)
 	} else if rows, _ := book.GetRows("Time limits"); len(rows) != 2 || rows[0][3] != "Ends (worked out by us)" || rows[1][3] != "29 Mar 2024" || rows[1][5] != "notice.pdf" {
@@ -257,10 +257,10 @@ func TestWhoCanUseATable(t *testing.T) {
 	call(owner, 404, "DELETE", "/notes/"+mine.String(), "")
 
 	// Problems: who may look for them, and who may decide.
-	issue, hunt := uuid.New(), "/matters/"+matter.String()+"/issues"
-	sql("INSERT INTO agents.issues (id,firm_id,matter_id,kind,serious,title,sources,found_by) VALUES ($1,$2,$3,'contradiction','high','They disagree on the rent.',$4,'run')", issue, firm, matter,
+	problem, hunt := uuid.New(), "/matters/"+matter.String()+"/problems"
+	sql("INSERT INTO agents.problems (id,firm_id,matter_id,kind,serious,title,sources,found_by) VALUES ($1,$2,$3,'contradiction','high','They disagree on the rent.',$4,'run')", problem, firm, matter,
 		`[{"passageId":"a","title":"lease.pdf","page":1,"quote":"Rs. 25,000"},{"passageId":"b","title":"scan.pdf","page":1,"quote":"Rs. 20,000"}]`)
-	if _, err := admin.Exec(ctx, "INSERT INTO agents.issues (id,firm_id,matter_id,kind,serious,title,sources,found_by) VALUES ($1,$2,$3,'contradiction','high','x','[{}]','run')", uuid.New(), firm, matter); err == nil {
+	if _, err := admin.Exec(ctx, "INSERT INTO agents.problems (id,firm_id,matter_id,kind,serious,title,sources,found_by) VALUES ($1,$2,$3,'contradiction','high','x','[{}]','run')", uuid.New(), firm, matter); err == nil {
 		t.Error("a contradiction with one source was stored")
 	}
 	looking := `{"id":"` + uuid.NewString() + `"}`
@@ -270,7 +270,7 @@ func TestWhoCanUseATable(t *testing.T) {
 	call(owner, 202, "POST", hunt, looking)
 	call(owner, 202, "POST", hunt, looking)
 	call(owner, 400, "POST", hunt, `{"id":"`+uuid.NewString()+`"}`) // one at a time
-	decide := "/issues/" + issue.String() + "/review"
+	decide := "/problems/" + problem.String() + "/review"
 	call(viewer, 404, "PUT", decide, `{"review":"accepted"}`)
 	call(owner, 400, "PUT", decide, `{"review":"perhaps"}`)
 	call(owner, 204, "PUT", decide, `{"review":"accepted"}`)

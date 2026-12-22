@@ -11,13 +11,13 @@ import (
 	"google.golang.org/grpc/status"
 
 	pb "legalai.local/legalai/contracts/gen/go/corev1"
-	"legalai.local/legalai/libs/go/tenantdb"
+	"legalai.local/legalai/libs/go/firmdb"
 )
 
 // Usage takes the model gateway's reports. They hold numbers and IDs only.
 type Usage struct {
 	pb.UnimplementedUsageServiceServer
-	DB *tenantdb.DB
+	DB *firmdb.DB
 }
 
 func (s *Usage) RecordUsage(ctx context.Context, in *pb.RecordUsageRequest) (*pb.RecordUsageResponse, error) {

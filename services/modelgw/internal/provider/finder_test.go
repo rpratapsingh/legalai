@@ -24,7 +24,7 @@ func TestTheFinderAnswersFromTheText(t *testing.T) {
 	if got := ask(`{"answers"}`, "Question:\nDo disputes go to arbitration?"); got != `{"answers":[]}` {
 		t.Errorf("what is not there is not found: %s", got)
 	}
-	if got := ask(`{"issues"}`, "x"); strings.Count(got, `"risk"`) != 1 || strings.Count(got, "delivered on") != 2 {
+	if got := ask(`{"problems"}`, "x"); strings.Count(got, `"risk"`) != 1 || strings.Count(got, "delivered on") != 2 {
 		t.Errorf("got %s", got)
 	}
 	if got := ask(`{"pairs"}`, "x"); strings.Count(got, `"first":"S1"`) != 1 || !strings.Contains(got, `"second":"S2"`) {

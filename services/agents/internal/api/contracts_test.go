@@ -18,7 +18,7 @@ import (
 
 	corepb "legalai.local/legalai/contracts/gen/go/corev1"
 	"legalai.local/legalai/libs/go/authz"
-	"legalai.local/legalai/libs/go/tenantdb"
+	"legalai.local/legalai/libs/go/firmdb"
 	"legalai.local/legalai/libs/go/testdb"
 	"legalai.local/legalai/recipes"
 	"legalai.local/legalai/services/agents/migrations"
@@ -61,7 +61,7 @@ func (c *copier) CopyWithChanges(_ context.Context, in *corepb.CopyWithChangesRe
 func TestWhoCanReviewAContract(t *testing.T) {
 	ctx := context.Background()
 	adminURL, app := testdb.NewWith(t, "app_agents", testdb.Set{Schema: "core", Files: coredb.FS}, testdb.Set{Schema: "agents", Files: migrations.FS})
-	db, err := tenantdb.Open(ctx, app, "")
+	db, err := firmdb.Open(ctx, app, "")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -126,7 +126,7 @@ func TestWhoCanReviewAContract(t *testing.T) {
 		}
 		return string(b)
 	}
-	base, one := "/matters/"+matter.String()+"/contracts", "/contracts/"+review.String()
+	base, one := "/matters/"+matter.String()+"/contract-reviews", "/contract-reviews/"+review.String()
 	new := func(file string, book uuid.UUID) string {
 		return fmt.Sprintf(`{"id":%q,"fileId":%q,"playbookId":%q}`, review, file, book)
 	}

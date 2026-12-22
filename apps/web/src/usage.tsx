@@ -1,7 +1,7 @@
 import { core, read, type Usage, type UsageLine } from "@legalai/api-client";
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
-import { Button, Eyebrow, Field, Problem, Waiting } from "./ui";
+import { Button, Eyebrow, Field, ErrorNote, Waiting } from "./ui";
 
 const jobs: Record<string, string> = {
   scope_check: "Checking that a request is legal work",
@@ -82,7 +82,7 @@ export function ModelUsage() {
         </label>
       </div>
       {u.isPending && <Waiting>Adding it up…</Waiting>}
-      {u.error && <Problem error={u.error} retry={() => void u.refetch()} />}
+      {u.error && <ErrorNote error={u.error} retry={() => void u.refetch()} />}
       {u.data && (
         <div aria-busy={u.isPlaceholderData}>
           <p className="m-0 text-2xl font-semibold tabular-nums">
@@ -193,7 +193,7 @@ function Limit({ u }: { u: Usage }) {
           Write a whole number, or leave it empty.
         </p>
       )}
-      {save.error && <Problem error={save.error} />}
+      {save.error && <ErrorNote error={save.error} />}
     </form>
   );
 }

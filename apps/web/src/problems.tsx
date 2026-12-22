@@ -1,24 +1,24 @@
-import { agents, type Issue, type IssueList, type Matter, read, type Source } from "@legalai/api-client";
+import { agents, type Problem, type ProblemList, type Matter, read, type Source } from "@legalai/api-client";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { type ReactNode, useState } from "react";
 import { canEdit } from "./data";
 import { ExportButtons } from "./export";
 import { SourcePanel } from "./thread";
-import { Button, Eyebrow, Flag, Label, type Look, Problem, Search, Waiting } from "./ui";
+import { Button, Eyebrow, Flag, Label, type Look, ErrorNote, Search, Waiting } from "./ui";
 
-const kinds: Record<Issue["kind"], { name: string; next: string }> = {
+const kinds: Record<Problem["kind"], { name: string; next: string }> = {
   risk: { name: "Risk", next: "Decide what to do about it" },
   missing_paper: { name: "Paper not here", next: "Ask for it, or add it" },
   contradiction: { name: "Contradiction", next: "Find out which is right" },
 };
-const levels: Record<Issue["serious"], { name: string; look: Look }> = {
+const levels: Record<Problem["serious"], { name: string; look: Look }> = {
   high: { name: "High", look: "gap" },
   medium: { name: "Medium", look: "warn" },
   low: { name: "Low", look: "plain" },
 };
 
 /** The problems to show, for what was typed and chosen. The server sorts them. */
-export function choose(all: Issue[], words: string, openOnly: boolean): Issue[] {
+export function choose(all: Problem[], words: string, openOnly: boolean): Problem[] {
   const w = words.trim().toLowerCase();
   return all.filter(
     (i) =>
@@ -31,36 +31,37 @@ export function choose(all: Issue[], words: string, openOnly: boolean): Issue[] 
   );
 }
 
-export function Issues({ matter, switcher }: { matter: Matter; switcher?: ReactNode }) {
+export function Problems({ matter, switcher }: { matter: Matter; switcher?: ReactNode }) {
   const cache = useQueryClient();
-  const key = ["issues", matter.id],
+  const key = ["problems", matter.id],
     params = { path: { matterId: matter.id } },
     edit = canEdit(matter);
   const [source, setSource] = useState<Source>();
   const [words, setWords] = useState("");
   const [openOnly, setOpenOnly] = useState(false);
-  const list = useQuery<IssueList>({
+  const list = useQuery<ProblemList>({
     queryKey: key,
-    queryFn: () => read(agents.GET("/v1/matters/{matterId}/issues", { params })),
+    queryFn: () => read(agents.GET("/v1/matters/{matterId}/problems", { params })),
     refetchInterval: (q) => (q.state.data?.run?.status === "working" ? 2000 : false),
   });
   const settle = () => cache.invalidateQueries({ queryKey: key });
   const look = useMutation({
-    mutationFn: () => read(agents.POST("/v1/matters/{matterId}/issues", { params, body: { id: crypto.randomUUID() } })),
+    mutationFn: () =>
+      read(agents.POST("/v1/matters/{matterId}/problems", { params, body: { id: crypto.randomUUID() } })),
     onSuccess: settle,
   });
   const stop = useMutation({
-    mutationFn: (runId: string) => read(agents.POST("/v1/issue-runs/{runId}/stop", { params: { path: { runId } } })),
+    mutationFn: (runId: string) => read(agents.POST("/v1/problem-runs/{runId}/stop", { params: { path: { runId } } })),
     onSuccess: settle,
   });
   const review = useMutation({
-    mutationFn: ({ id, to }: { id: string; to: Issue["review"] }) =>
-      read(agents.PUT("/v1/issues/{itemId}/review", { params: { path: { itemId: id } }, body: { review: to } })),
+    mutationFn: ({ id, to }: { id: string; to: Problem["review"] }) =>
+      read(agents.PUT("/v1/problems/{itemId}/review", { params: { path: { itemId: id } }, body: { review: to } })),
     onSuccess: settle,
   });
   const run = list.data?.run,
     working = run?.status === "working",
-    all = list.data?.issues ?? [],
+    all = list.data?.problems ?? [],
     shown = choose(all, words, openOnly);
   const head = (text: string, wide = "") => (
     <th scope="col" className={`border-b border-line px-2 pb-2 text-left align-bottom ${wide}`}>
@@ -96,7 +97,7 @@ export function Issues({ matter, switcher }: { matter: Matter; switcher?: ReactN
                 ))}
             </div>
           </div>
-          {(look.error ?? stop.error ?? review.error) && <Problem error={look.error ?? stop.error ?? review.error} />}
+          {(look.error ?? stop.error ?? review.error) && <ErrorNote error={look.error ?? stop.error ?? review.error} />}
           {run && (
             <p role="status" className="mt-0 mb-4 text-[13px] text-soft">
               {working
@@ -121,7 +122,7 @@ export function Issues({ matter, switcher }: { matter: Matter; switcher?: ReactN
             </p>
           )}
           {list.isPending && <Waiting>Loading findings…</Waiting>}
-          {list.error && <Problem error={list.error} retry={() => void list.refetch()} />}
+          {list.error && <ErrorNote error={list.error} retry={() => void list.refetch()} />}
           {list.isSuccess && all.length === 0 && !working && (
             <p className="text-soft">
               {run?.status === "done" && !run.problem

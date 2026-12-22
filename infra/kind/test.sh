@@ -32,7 +32,7 @@ network() {
   check "the API gateway is open" "$(reach deps person legalai-gateway.envoy-gateway-system 80)" open
 }
 # The newest scripts, every time.
-tar -C infra/local -cf - person.py samples.py checks.py test_signin.py test_firms.py test_people.py test_library.py test_research.py test_upload.py test_chronology.py test_tables.py test_drafts.py test_contracts.py test_proposals.py test_addin.py test_walls.py test_log.py test_deletion.py test_usage.py test_issues.py test_agent.py | kubectl -n deps exec -i person -- sh -c 'mkdir -p /tmp/flow && tar -C /tmp/flow -xf -'
+tar -C infra/local -cf - person.py samples.py checks.py test_signin.py test_firms.py test_people.py test_library.py test_research.py test_upload.py test_chronology.py test_tables.py test_drafts.py test_contracts.py test_proposals.py test_addin.py test_walls.py test_log.py test_deletion.py test_usage.py test_problems.py test_agent.py | kubectl -n deps exec -i person -- sh -c 'mkdir -p /tmp/flow && tar -C /tmp/flow -xf -'
 flow() { person env MUST_PROPOSE=1 python "/tmp/flow/test_$1.py" > "$out/$1.txt" 2>&1; echo $? > "$out/$1.code"; }
 
 # These do not disturb each other. The next two do, so they take turns.
@@ -52,9 +52,9 @@ flow walls
 flow log
 flow deletion # makes Bilal an admin for a moment
 flow usage # sets the firm's limit for a moment
-flow issues
+flow problems
 flow agent
-for t in signin firms people library research upload chronology tables drafts contracts proposals addin walls log deletion usage issues agent; do
+for t in signin firms people library research upload chronology tables drafts contracts proposals addin walls log deletion usage problems agent; do
   check "product flow: $t, $(grep -c '^ok' "$out/$t.txt") checks" "$(cat "$out/$t.code")" 0
   grep -E '^FAIL|Error|gave up' "$out/$t.txt" | head -5
 done

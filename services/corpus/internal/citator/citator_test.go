@@ -137,7 +137,7 @@ func TestReadsWhatHappened(t *testing.T) {
 		"Assuming that Anil Hooda (supra) is overruled, the result is the same.":                                                                                                          nil,
 		"In Anil Hooda v. Indian Acrylic Ltd., 1999 INSC 400 by which the older decision was partly overruled, it was so held.":                                                           nil,
 		"In a recent judgment of this Court in Anil Hooda v. Indian Acrylic Ltd., 1999 INSC 400 Air Bharat case (supra) is specifically overruled.":                                       nil,
-		"While addressing the issue of per incuriam, the Bench in Anil Hooda (supra) said much.":                                                                                          nil,
+		"While addressing the problem of per incuriam, the Bench in Anil Hooda (supra) said much.":                                                                                        nil,
 		"It is not that the decision in Anil Hooda (supra) does not hold the field, having been overruled.":                                                                               nil,
 		// None of these is a court saying that a case is bad law.
 		"Learned counsel submitted that Anil Hooda (supra) has been overruled.":                            nil,

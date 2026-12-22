@@ -36,13 +36,13 @@ beforeEach(() => {
   install(w);
   answers = {
     "/matters": { matters: [{ id: "p", clientName: "C", name: "Looms" }] },
-    "/matters/p/contracts": {
+    "/matters/p/contract-reviews": {
       reviews: [
         { id: "r1", fileName: "other.docx", playbook: "Buyer" },
         { id: "r", fileName: "supply agreement.docx", playbook: "Buyer" },
       ],
     },
-    "/contracts/r/word": {
+    "/contract-reviews/r/word": {
       fileName: "supply agreement.docx",
       playbook: "Buyer",
       outcome: "found",
@@ -129,7 +129,7 @@ test("accepted edits go in as tracked changes, after the activity log", async ()
   expect(within(screen.getByRole("listitem", { name: "Notice" })).getByText("To decide")).toBeTruthy();
   await userEvent.click(screen.getByRole("button", { name: "Put in the accepted edit" }));
   expect(await screen.findByText("In the document")).toBeTruthy();
-  expect(asked.at(-1)!.to).toBe("POST /contracts/r/word");
+  expect(asked.at(-1)!.to).toBe("POST /contract-reviews/r/word");
   expect(w.marks()).toEqual(["Supply agreement", "1. Liability is limited to Rs. [-5,000-][+9,000+].", LINES[2]]); // the undecided one stays out
   await userEvent.click(screen.getByRole("button", { name: "Accept the edit for Notice" }));
   await waitFor(() => expect(asked.some((a) => a.to === "PUT /contract-rules/Notice/edit")).toBe(true));
@@ -137,7 +137,7 @@ test("accepted edits go in as tracked changes, after the activity log", async ()
 
 test("without the log nothing is changed", async () => {
   await chosen();
-  refuse["POST /contracts/r/word"] = 500;
+  refuse["POST /contract-reviews/r/word"] = 500;
   await userEvent.click(screen.getByRole("button", { name: "Put in the edit for Liability" }));
   expect(await screen.findByText(/stopped before it was finished/)).toBeTruthy();
   expect(w.marks()).toEqual(LINES);
@@ -157,7 +157,7 @@ test("changed text is said, and another document is noticed", async () => {
 
 test("a session that ended signs the panel out and forgets what it showed", async () => {
   await chosen();
-  for (const k of ["POST /contracts/r/word"]) refuse[k] = 401;
+  for (const k of ["POST /contract-reviews/r/word"]) refuse[k] = 401;
   await userEvent.click(screen.getByRole("button", { name: "Put in the accepted edit" }));
   expect(await screen.findByText("Your session ended. Sign in again.")).toBeTruthy();
   expect(screen.queryByText("Liability")).toBeNull();

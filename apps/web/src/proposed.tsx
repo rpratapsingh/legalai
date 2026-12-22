@@ -2,7 +2,7 @@ import { agents, ApiError, type ProposedDraft, type ProposedReview, read } from 
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
 import type { ReactNode } from "react";
-import { Button, Eyebrow, Problem } from "./ui";
+import { Button, Eyebrow, ErrorNote } from "./ui";
 
 /** Something the agent suggests in a thread. It exists only once a lawyer clicks. */
 function Card({
@@ -59,7 +59,7 @@ function Card({
       <Eyebrow>{made.data ? name : `Proposed ${name}`}</Eyebrow>
       <p className="mt-1 mb-0 font-medium">{title}</p>
       <p className="m-0 mt-1 text-[13px] text-soft">{children}</p>
-      {(made.error ?? create.error) && <Problem error={made.error ?? create.error} />}
+      {(made.error ?? create.error) && <ErrorNote error={made.error ?? create.error} />}
       <div className="mt-3 flex flex-wrap items-center gap-3 text-[13px]">
         {made.data
           ? open
@@ -144,10 +144,10 @@ export function ProposedReviewCard({
       list={["contracts", matterId]}
       action="Start this review"
       note="The contract itself is not changed."
-      look={() => read(agents.GET("/v1/contracts/{reviewId}", { params: { path: { reviewId: r.id } } }))}
+      look={() => read(agents.GET("/v1/contract-reviews/{reviewId}", { params: { path: { reviewId: r.id } } }))}
       make={() =>
         read(
-          agents.POST("/v1/matters/{matterId}/contracts", {
+          agents.POST("/v1/matters/{matterId}/contract-reviews", {
             params: { path: { matterId } },
             body: { id: r.id, fileId: r.file.id, playbookId: r.playbookId },
           }),
@@ -155,7 +155,7 @@ export function ProposedReviewCard({
       }
       open={
         <Link
-          to="/matters/$matterId/contracts/$reviewId"
+          to="/matters/$matterId/contract-reviews/$reviewId"
           params={{ matterId, reviewId: r.id }}
           className="font-medium text-ink"
         >

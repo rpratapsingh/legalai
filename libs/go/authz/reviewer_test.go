@@ -48,9 +48,9 @@ func TestAReviewerReachesNoFirm(t *testing.T) {
 		{"reviewer at a firm page", firm, "/v1/clients", ours, 404},
 		{"reviewer asking who they are", firm, "/v1/me", ours, 200},
 		{"reviewer below an open path", firm, "/v1/me/clients", ours, 404},
-		{"reviewer at the review", review, "/v1/review", ours, 200},
-		{"lawyer at the review", review, "/v1/review", lawyer, 404},
-		{"nobody at the review", review, "/v1/review", "", 401},
+		{"reviewer at the review", review, "/v1/law-review", ours, 200},
+		{"lawyer at the review", review, "/v1/law-review", lawyer, 404},
+		{"nobody at the review", review, "/v1/law-review", "", 401},
 		{"nobody at a firm page", firm, "/v1/me", "", 401},
 	} {
 		r := httptest.NewRequest("GET", c.path, nil)

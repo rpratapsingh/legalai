@@ -11,7 +11,7 @@ import (
 	"google.golang.org/grpc/status"
 
 	pb "legalai.local/legalai/contracts/gen/go/corev1"
-	"legalai.local/legalai/libs/go/tenantdb"
+	"legalai.local/legalai/libs/go/firmdb"
 	"legalai.local/legalai/libs/go/testdb"
 	"legalai.local/legalai/services/core/migrations"
 )
@@ -19,7 +19,7 @@ import (
 func TestUsageIsCountedOncePerFirm(t *testing.T) {
 	ctx := context.Background()
 	adminURL, appURL := testdb.New(t, "app_core", migrations.FS)
-	db, err := tenantdb.Open(ctx, appURL, "")
+	db, err := firmdb.Open(ctx, appURL, "")
 	if err != nil {
 		t.Fatal(err)
 	}

@@ -18,8 +18,8 @@ const addinPage = "word-addin/dialog.html"
 // may is all that a key opens. A stolen one must not be worth much, so the rest of
 // the app answers as if nobody were signed in.
 var may = map[string]*regexp.Regexp{
-	http.MethodGet:  regexp.MustCompile(`^/api/(core/v1/matters|agents/v1/(matters/[0-9a-f-]{36}/contracts|contracts/[0-9a-f-]{36}/word))$`),
-	http.MethodPost: regexp.MustCompile(`^/api/agents/v1/contracts/[0-9a-f-]{36}/word$`),
+	http.MethodGet:  regexp.MustCompile(`^/api/(core/v1/matters|agents/v1/(matters/[0-9a-f-]{36}/contract-reviews|contract-reviews/[0-9a-f-]{36}/word))$`),
+	http.MethodPost: regexp.MustCompile(`^/api/agents/v1/contract-reviews/[0-9a-f-]{36}/word$`),
 	http.MethodPut:  regexp.MustCompile(`^/api/agents/v1/contract-rules/[0-9a-f-]{36}/edit$`),
 }
 

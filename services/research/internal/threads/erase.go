@@ -12,14 +12,14 @@ import (
 	pb "legalai.local/legalai/contracts/gen/go/researchv1"
 	spb "legalai.local/legalai/contracts/gen/go/searchv1"
 	"legalai.local/legalai/libs/go/erase"
-	"legalai.local/legalai/libs/go/tenantdb"
+	"legalai.local/legalai/libs/go/firmdb"
 )
 
 // Eraser removes a deleted matter's threads, or one deleted file's quotes. What it
 // may remove is decided by the database, so it needs no identity.
 type Eraser struct {
 	pb.UnimplementedThreadEraseServiceServer
-	DB    *tenantdb.DB
+	DB    *firmdb.DB
 	Files spb.SearchEraseServiceClient
 }
 

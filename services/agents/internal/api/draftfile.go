@@ -31,11 +31,11 @@ func draftFile(d Draft, sources bool) docx.Draft {
 	out, numbers, missing := docx.Draft{Title: d.Title}, map[string]int{}, 0
 	for _, x := range d.Sections {
 		out.Body = append(out.Body, docx.Block{Kind: docx.Heading, Text: x.Heading})
-		if len(x.Blocks) == 0 {
+		if len(x.Paragraphs) == 0 {
 			missing++
 			out.Body = append(out.Body, docx.Block{Text: "[Not written yet]"})
 		}
-		for _, b := range x.Blocks {
+		for _, b := range x.Paragraphs {
 			words := strings.TrimSpace(b.Text)
 			if b.Kind == "check" && !b.Confirmed {
 				words = "[Check this] " + words

@@ -11,7 +11,7 @@ import { keepPreviousData, useInfiniteQuery, useQuery } from "@tanstack/react-qu
 import { useDeferredValue, useState } from "react";
 import { called, usePeople } from "./access";
 import { ExportButtons } from "./export";
-import { Button, Label, Problem, Waiting } from "./ui";
+import { Button, Label, ErrorNote, Waiting } from "./ui";
 
 const kinds: Record<ActivityKind, string> = {
   signin: "Signing in",
@@ -132,7 +132,7 @@ export function ActivityLog({ matter }: { matter?: Matter }) {
         )}
       </div>
       {log.isPending && <Waiting>Loading the log…</Waiting>}
-      {log.error && <Problem error={log.error} retry={() => void log.refetch()} />}
+      {log.error && <ErrorNote error={log.error} retry={() => void log.refetch()} />}
       {!log.isPending && !log.error && entries.length === 0 && (
         <p className="text-soft">{filtered ? "Nothing matches." : "Nothing has happened yet."}</p>
       )}
@@ -247,7 +247,7 @@ function MatterFilter({
         </ul>
       )}
       {found.error && !(found.error instanceof ApiError && found.error.status === 400) && (
-        <Problem error={found.error} />
+        <ErrorNote error={found.error} />
       )}
     </div>
   );

@@ -161,7 +161,7 @@ func TestErasingAFileReopensTheDraftsThatUsedIt(t *testing.T) {
 	w.sql("INSERT INTO agents.draft_files VALUES ($1,$2,$3,$4,'zanzibar.pdf')", draft, w.firm, w.matter, w.doc)
 	w.sql("INSERT INTO agents.draft_runs (id,firm_id,matter_id,draft_id,started_by,status) VALUES ($1,$2,$3,$4,$5,'done')", run, w.firm, w.matter, draft, w.asha)
 	w.sql("INSERT INTO agents.draft_sections (id,firm_id,matter_id,draft_id,position,heading,version,status) VALUES ($1,$2,$3,$4,1,'H',1,'written')", section, w.firm, w.matter, draft)
-	w.sql("INSERT INTO agents.draft_blocks (id,firm_id,matter_id,section_id,version,position,kind,text,sources) VALUES ($1,$2,$3,$4,1,1,'sourced','The rent is due.',jsonb_build_array(jsonb_build_object('passageId',$5::text,'title','zanzibar.pdf','quote','zanzibar'))), ($6,$2,$3,$4,1,2,'template','Firm words.','[]')", uuid.New(), w.firm, w.matter, section, passage, uuid.New())
+	w.sql("INSERT INTO agents.draft_paragraphs (id,firm_id,matter_id,section_id,version,position,kind,text,sources) VALUES ($1,$2,$3,$4,1,1,'sourced','The rent is due.',jsonb_build_array(jsonb_build_object('passageId',$5::text,'title','zanzibar.pdf','quote','zanzibar'))), ($6,$2,$3,$4,1,2,'template','Firm words.','[]')", uuid.New(), w.firm, w.matter, section, passage, uuid.New())
 	w.sql("INSERT INTO agents.draft_edits (firm_id,matter_id,draft_id,action,made_by) VALUES ($1,$2,$3,'ready',$4)", w.firm, w.matter, draft, w.asha)
 	w.sql("UPDATE agents.drafts SET ready_by=$1, ready_at=now()", w.asha)
 	id, ids := w.deletion(&w.doc, "erasing"), []string{passage.String()}
@@ -169,13 +169,13 @@ func TestErasingAFileReopensTheDraftsThatUsedIt(t *testing.T) {
 		t.Errorf("counted %d", n)
 	}
 	w.sql("SELECT agents.erase($1,$2,false)", id, ids)
-	if n := w.number("SELECT count(*) FROM agents.draft_blocks b, agents.drafts d WHERE d.ready_at IS NULL AND (b.kind='template' OR b.kind='check' AND b.text='The rent is due.' AND b.sources::text LIKE '%Erased file%' AND b.sources::text NOT LIKE '%zanzibar%')"); n != 2 || w.number("SELECT agents.erase($1,$2,true)", id, ids) != 0 {
-		t.Errorf("%d blocks are as they should be", n)
+	if n := w.number("SELECT count(*) FROM agents.draft_paragraphs b, agents.drafts d WHERE d.ready_at IS NULL AND (b.kind='template' OR b.kind='check' AND b.text='The rent is due.' AND b.sources::text LIKE '%Erased file%' AND b.sources::text NOT LIKE '%zanzibar%')"); n != 2 || w.number("SELECT agents.erase($1,$2,true)", id, ids) != 0 {
+		t.Errorf("%d paragraphs are as they should be", n)
 	}
 	w.sql("DELETE FROM core.deletions")
 	whole := w.deletion(nil, "erasing")
 	w.sql("SELECT agents.erase($1,'{}',false)", whole)
-	if n := w.number("SELECT (SELECT count(*) FROM agents.drafts)+(SELECT count(*) FROM agents.draft_sections)+(SELECT count(*) FROM agents.draft_blocks)+(SELECT count(*) FROM agents.draft_runs)+(SELECT count(*) FROM agents.draft_edits)"); n != 0 {
+	if n := w.number("SELECT (SELECT count(*) FROM agents.drafts)+(SELECT count(*) FROM agents.draft_sections)+(SELECT count(*) FROM agents.draft_paragraphs)+(SELECT count(*) FROM agents.draft_runs)+(SELECT count(*) FROM agents.draft_edits)"); n != 0 {
 		t.Errorf("%d rows of the matter are left", n)
 	}
 }

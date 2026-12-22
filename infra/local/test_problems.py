@@ -11,11 +11,11 @@ from person import Person
 from samples import LETTER, SCAN, TYPED, add, scanned_pdf, typed_pdf, word
 
 asha, bilal = Person().sign_in("asha"), Person().sign_in("bilal")
-_, client = asha.call("POST", "/api/core/v1/clients", {"name": "Findings Test Client"})
+_, client = asha.call("POST", "/api/core/v1/clients", {"name": "Problems Test Client"})
 _, matter = asha.call(
     "POST", "/api/core/v1/matters", {"clientId": client["id"], "name": "Loom quarrel", "kind": "litigation"}
 )
-docs, path = f"/api/core/v1/matters/{matter['id']}/files", f"/api/agents/v1/matters/{matter['id']}/issues"
+docs, path = f"/api/core/v1/matters/{matter['id']}/files", f"/api/agents/v1/matters/{matter['id']}/problems"
 
 
 def look():
@@ -53,7 +53,7 @@ check(
 )
 squash = lambda s: "".join(c for c in s.lower() if c.isalnum())
 bad = []
-for i in found["issues"]:
+for i in found["problems"]:
     print(f"        {i['kind']}, {i['serious']}: {i['title'][:110]}")
     if len(i["sources"]) < (2 if i["kind"] == "contradiction" else 1):
         bad.append(i)
@@ -66,17 +66,17 @@ for i in found["issues"]:
         ):
             bad.append(s)
 check("every finding opens at its exact words", not bad, bad)
-check("everything waits for a lawyer", all(i["review"] == "open" for i in found["issues"]))
+check("everything waits for a lawyer", all(i["review"] == "open" for i in found["problems"]))
 check("a colleague sees none of it", bilal.call("GET", path)[0] == 404)
-if found["issues"]:
-    one = found["issues"][0]["id"]
+if found["problems"]:
+    one = found["problems"][0]["id"]
     check(
         "a colleague cannot decide",
-        bilal.call("PUT", f"/api/agents/v1/issues/{one}/review", {"review": "accepted"})[0] == 404,
+        bilal.call("PUT", f"/api/agents/v1/problems/{one}/review", {"review": "accepted"})[0] == 404,
     )
     check(
         "a lawyer dismisses one",
-        asha.call("PUT", f"/api/agents/v1/issues/{one}/review", {"review": "dismissed"})[0] == 204,
+        asha.call("PUT", f"/api/agents/v1/problems/{one}/review", {"review": "dismissed"})[0] == 204,
     )
     check(
         "the dismissal is in the activity log",
@@ -89,7 +89,8 @@ if found["issues"]:
     start()
     again = over()
     check(
-        "looking again keeps the decision", next(i for i in again["issues"] if i["id"] == one)["review"] == "dismissed"
+        "looking again keeps the decision",
+        next(i for i in again["problems"] if i["id"] == one)["review"] == "dismissed",
     )
 print(f"\n{len(failures)} failed; matter {matter['id']}")
 sys.exit(1 if failures else 0)

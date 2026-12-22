@@ -9,7 +9,7 @@ import { Walls } from "./walls";
 import { called, people, useGroups, usePeople } from "./access";
 import { useMe } from "./data";
 import { Page } from "./shell";
-import { Button, Dot, Eyebrow, Field, Label, Problem, Waiting } from "./ui";
+import { Button, Dot, Eyebrow, Field, Label, ErrorNote, Waiting } from "./ui";
 
 const useOrphans = () =>
   useQuery<Orphan[]>({
@@ -24,7 +24,7 @@ type Part = "people" | "groups" | "walls" | "orphans" | "deletions" | "holds" | 
 export function ControlCenter() {
   const me = useMe();
   const [part, setPart] = useState<Part>("people");
-  if (!me.data?.isAdmin) return <Page>{me.data && <Problem error={new ApiError(404)} />}</Page>;
+  if (!me.data?.isAdmin) return <Page>{me.data && <ErrorNote error={new ApiError(404)} />}</Page>;
   return <Admin part={part} onPart={setPart} myId={me.data.id} firm={me.data.firm} />;
 }
 
@@ -142,10 +142,10 @@ function PeopleList({ myId }: { myId: string }) {
             That address cannot be added. It is already in use.
           </p>
         ) : (
-          <Problem error={add.error} />
+          <ErrorNote error={add.error} />
         ))}
       {all.isPending && <Waiting>Loading people…</Waiting>}
-      {all.error && <Problem error={all.error} retry={() => void all.refetch()} />}
+      {all.error && <ErrorNote error={all.error} retry={() => void all.refetch()} />}
       <ul className="m-0 list-none border-b border-line p-0">
         {all.data?.map((p) => (
           <PersonLine key={p.id} person={p} mine={p.id === myId} invites={invites} onDone={settle} />
@@ -304,7 +304,7 @@ function PersonLine({
             Your firm needs at least one admin. Make someone else an admin first.
           </p>
         ) : (
-          <Problem error={save.error} />
+          <ErrorNote error={save.error} />
         ))}
     </li>
   );
@@ -360,10 +360,10 @@ function Groups({ myId }: { myId: string }) {
             There is already a group with that name.
           </p>
         ) : (
-          <Problem error={add.error} />
+          <ErrorNote error={add.error} />
         ))}
       {groups.isPending && <Waiting>Loading groups…</Waiting>}
-      {groups.error && <Problem error={groups.error} retry={() => void groups.refetch()} />}
+      {groups.error && <ErrorNote error={groups.error} retry={() => void groups.refetch()} />}
       {groups.data?.length === 0 && <p className="text-soft">No groups yet.</p>}
       <ul className="m-0 list-none p-0">
         {groups.data?.map((g) => (
@@ -466,14 +466,14 @@ function GroupLine({
           </select>
         )}
       </div>
-      {move.error && <Problem error={move.error} />}
+      {move.error && <ErrorNote error={move.error} />}
       {remove.error &&
         (remove.error instanceof ApiError && remove.error.status === 400 ? (
           <p role="alert" className="m-0 mt-1 text-[13px] text-warn">
             This group cannot be deleted while an ethical wall uses it.
           </p>
         ) : (
-          <Problem error={remove.error} />
+          <ErrorNote error={remove.error} />
         ))}
     </li>
   );
@@ -495,7 +495,7 @@ function Orphans({ myId, list }: { myId: string; list: ReturnType<typeof useOrph
         yourself.
       </p>
       {list.isPending && <Waiting>Loading matters…</Waiting>}
-      {list.error && <Problem error={list.error} retry={() => void list.refetch()} />}
+      {list.error && <ErrorNote error={list.error} retry={() => void list.refetch()} />}
       {give.error && (
         <p role="alert" className="text-[13px] text-warn">
           That person cannot become the owner of this matter. Choose someone else.

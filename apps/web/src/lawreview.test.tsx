@@ -3,7 +3,7 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { cleanup, render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, expect, test, vi } from "vitest";
-import { Review } from "./review";
+import { LawReview } from "./lawreview";
 
 afterEach(() => {
   cleanup();
@@ -30,7 +30,7 @@ function show(all: ReviewItem[]) {
     "fetch",
     vi.fn(async (r: Request) => {
       const url = new URL(r.url),
-        id = url.pathname.split("/review/")[1],
+        id = url.pathname.split("/law-review/")[1],
         found = all.find((i) => i.id === id);
       const json = (body: unknown) =>
         new Response(JSON.stringify(body), { headers: { "Content-Type": "application/json" } });
@@ -58,7 +58,7 @@ function show(all: ReviewItem[]) {
   );
   render(
     <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
-      <Review
+      <LawReview
         me={{
           id: "u",
           email: "reviewer@example.test",
@@ -133,7 +133,7 @@ test("rows on the criminal codes have a queue of their own", async () => {
         row.state = "confirmed";
         return new Response(null, { status: 204 });
       }
-      if (path.endsWith("/review-codes"))
+      if (path.endsWith("/law-review-codes"))
         return json({
           items: new URL(r.url).searchParams.get("state") === row.state ? [row] : [],
           open: 1,
@@ -146,7 +146,7 @@ test("rows on the criminal codes have a queue of their own", async () => {
   );
   render(
     <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
-      <Review
+      <LawReview
         me={{
           id: "u",
           email: "reviewer@example.test",
@@ -165,5 +165,5 @@ test("rows on the criminal codes have a queue of their own", async () => {
     "https://old.example/ipc.pdf#page=90",
   );
   await userEvent.keyboard("c");
-  await waitFor(() => expect(sent).toEqual(["review-codes/r1 confirmed"]));
+  await waitFor(() => expect(sent).toEqual(["law-review-codes/r1 confirmed"]));
 });

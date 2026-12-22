@@ -23,8 +23,8 @@ import (
 	"legalai.local/legalai/libs/go/authz"
 	"legalai.local/legalai/libs/go/dates"
 	"legalai.local/legalai/libs/go/doubt"
+	"legalai.local/legalai/libs/go/firmdb"
 	"legalai.local/legalai/libs/go/telemetry"
-	"legalai.local/legalai/libs/go/tenantdb"
 	"legalai.local/legalai/recipes"
 )
 
@@ -37,8 +37,8 @@ type Starter interface {
 	AskPart(ctx context.Context, version uuid.UUID) error
 	FillTable(ctx context.Context, fill uuid.UUID, parallel int) error
 	StopTable(ctx context.Context, fill uuid.UUID) error
-	FindIssues(ctx context.Context, run uuid.UUID, parallel int) error
-	StopIssues(ctx context.Context, run uuid.UUID) error
+	FindProblems(ctx context.Context, run uuid.UUID, parallel int) error
+	StopProblems(ctx context.Context, run uuid.UUID) error
 	WriteDraft(ctx context.Context, run uuid.UUID, parallel int) error
 	StopDraft(ctx context.Context, run uuid.UUID) error
 	ReviewContract(ctx context.Context, run uuid.UUID, parallel int) error
@@ -54,7 +54,7 @@ type server struct{ Needs }
 
 // Needs is what the service reaches.
 type Needs struct {
-	DB       *tenantdb.DB
+	DB       *firmdb.DB
 	Core     corepb.MatterServiceClient
 	Threads  rpb.ThreadServiceClient
 	Law      cpb.CorpusServiceClient
@@ -65,7 +65,7 @@ type Needs struct {
 	Draft    recipes.Draft
 	Contract recipes.Contract
 	Library  corepb.LibraryServiceClient
-	Issues   recipes.Issues
+	Problems recipes.Problems
 	Key      ed25519.PublicKey
 }
 
@@ -115,7 +115,7 @@ func fail(w http.ResponseWriter, r *http.Request, err error) {
 	}
 }
 
-func (s *server) StartRun(ctx context.Context, r StartRunRequestObject) (StartRunResponseObject, error) {
+func (s *server) StartChronologyRun(ctx context.Context, r StartChronologyRunRequestObject) (StartChronologyRunResponseObject, error) {
 	recipe, ok := s.Recipes[string(r.Body.Recipe)]
 	if !ok || r.Body.Id == uuid.Nil {
 		return nil, errInvalid
@@ -126,26 +126,26 @@ func (s *server) StartRun(ctx context.Context, r StartRunRequestObject) (StartRu
 		return nil, err
 	}
 	if err := s.DB.Write(ctx, who, func(tx pgx.Tx) error {
-		_, err := tx.Exec(ctx, `INSERT INTO agents.runs (id,firm_id,matter_id,started_by,recipe,recipe_version,ask_first) VALUES ($1,$2,$3,$4,$5,$6,$7) ON CONFLICT (id) DO NOTHING`,
+		_, err := tx.Exec(ctx, `INSERT INTO agents.chronology_runs (id,firm_id,matter_id,started_by,recipe,recipe_version,ask_first) VALUES ($1,$2,$3,$4,$5,$6,$7) ON CONFLICT (id) DO NOTHING`,
 			r.Body.Id, who.FirmID(), r.MatterId, who.PersonID(), recipe.Name, recipe.Version, r.Body.PlanFirst != nil && *r.Body.PlanFirst)
 		return err
 	}); err != nil {
 		return nil, err
 	}
-	return StartRun202Response{}, s.Jobs.Start(ctx, r.Body.Id)
+	return StartChronologyRun202Response{}, s.Jobs.Start(ctx, r.Body.Id)
 }
 
 // A start that never reached Temporal must not look busy for ever.
 const runSQL = `SELECT r.id, r.matter_id, r.recipe, CASE WHEN late THEN 'failed' ELSE r.status END, CASE WHEN late THEN 'This task did not start. Start it again.' ELSE r.problem END, r.files, r.pages,
 	(SELECT count(*) FROM agents.parts p WHERE p.run_id=r.id AND p.status NOT IN ('waiting','reading','sorting')), r.model_calls, r.created_at
-	FROM (SELECT *, status='planning' AND created_at < now() - interval '15 minutes' AS late FROM agents.runs) r `
+	FROM (SELECT *, status='planning' AND created_at < now() - interval '15 minutes' AS late FROM agents.chronology_runs) r `
 
-func (s *server) runs(ctx context.Context, tx pgx.Tx, where string, args ...any) ([]Run, error) {
+func (s *server) runs(ctx context.Context, tx pgx.Tx, where string, args ...any) ([]ChronologyRun, error) {
 	rows, err := tx.Query(ctx, runSQL+where, args...)
 	if err != nil {
 		return nil, err
 	}
-	return pgx.CollectRows(rows, func(row pgx.CollectableRow) (r Run, err error) {
+	return pgx.CollectRows(rows, func(row pgx.CollectableRow) (r ChronologyRun, err error) {
 		err = row.Scan(&r.Id, &r.MatterId, &r.Title, &r.Status, &r.Problem, &r.Files, &r.Pages, &r.FilesDone, &r.ModelCalls, &r.CreatedAt)
 		r.Title = s.Recipes[r.Title].Title
 		return r, err
@@ -160,7 +160,7 @@ func visible(ctx context.Context, tx pgx.Tx, matter uuid.UUID) error {
 func (s *server) ListWaiting(ctx context.Context, _ ListWaitingRequestObject) (ListWaitingResponseObject, error) {
 	out := WaitingList{}
 	err := s.DB.Write(ctx, authz.From(ctx), func(tx pgx.Tx) (err error) {
-		if out.Runs, err = s.runs(ctx, tx, `WHERE r.status='waiting' AND core.can_edit(r.matter_id) ORDER BY r.created_at LIMIT 50`); err != nil {
+		if out.ChronologyRuns, err = s.runs(ctx, tx, `WHERE r.status='waiting' AND core.can_edit(r.matter_id) ORDER BY r.created_at LIMIT 50`); err != nil {
 			return err
 		}
 		out.Tasks, err = waitingTasks(ctx, tx)
@@ -169,19 +169,19 @@ func (s *server) ListWaiting(ctx context.Context, _ ListWaitingRequestObject) (L
 	return ListWaiting200JSONResponse(out), err
 }
 
-func (s *server) ListRuns(ctx context.Context, r ListRunsRequestObject) (ListRunsResponseObject, error) {
-	var out []Run
+func (s *server) ListChronologyRuns(ctx context.Context, r ListChronologyRunsRequestObject) (ListChronologyRunsResponseObject, error) {
+	var out []ChronologyRun
 	err := s.DB.Write(ctx, authz.From(ctx), func(tx pgx.Tx) (err error) {
 		if err = visible(ctx, tx, r.MatterId); err == nil {
 			out, err = s.runs(ctx, tx, `WHERE r.matter_id=$1 ORDER BY r.created_at DESC LIMIT 20`, r.MatterId)
 		}
 		return err
 	})
-	return ListRuns200JSONResponse{Runs: out}, err
+	return ListChronologyRuns200JSONResponse{ChronologyRuns: out}, err
 }
 
-func (s *server) GetRun(ctx context.Context, r GetRunRequestObject) (GetRunResponseObject, error) {
-	var out RunDetail
+func (s *server) GetChronologyRun(ctx context.Context, r GetChronologyRunRequestObject) (GetChronologyRunResponseObject, error) {
+	var out ChronologyRunDetail
 	err := s.DB.Write(ctx, authz.From(ctx), func(tx pgx.Tx) error {
 		found, err := s.runs(ctx, tx, `WHERE r.id=$1`, r.RunId)
 		if err != nil {
@@ -191,37 +191,37 @@ func (s *server) GetRun(ctx context.Context, r GetRunRequestObject) (GetRunRespo
 			return errGone
 		}
 		out.Run = found[0]
-		rows, err := tx.Query(ctx, `SELECT id, file_name, pages, status, note, dates, (SELECT count(*) FROM agents.limits l WHERE l.file_id=parts.file_id) FROM agents.parts WHERE run_id=$1 ORDER BY position`, r.RunId)
+		rows, err := tx.Query(ctx, `SELECT id, file_name, pages, status, note, dates, (SELECT count(*) FROM agents.time_limits l WHERE l.file_id=parts.file_id) FROM agents.parts WHERE run_id=$1 ORDER BY position`, r.RunId)
 		if err != nil {
 			return err
 		}
 		out.Parts, err = pgx.CollectRows(rows, func(row pgx.CollectableRow) (p Part, err error) {
-			return p, row.Scan(&p.Id, &p.FileName, &p.Pages, &p.Status, &p.Note, &p.Dates, &p.Limits)
+			return p, row.Scan(&p.Id, &p.FileName, &p.Pages, &p.Status, &p.Note, &p.Dates, &p.TimeLimits)
 		})
 		return err
 	})
-	return GetRun200JSONResponse(out), err
+	return GetChronologyRun200JSONResponse(out), err
 }
 
-func (s *server) ApproveRun(ctx context.Context, r ApproveRunRequestObject) (ApproveRunResponseObject, error) {
+func (s *server) ApproveChronologyRun(ctx context.Context, r ApproveChronologyRunRequestObject) (ApproveChronologyRunResponseObject, error) {
 	who := authz.From(ctx)
 	if err := s.DB.Write(ctx, who, func(tx pgx.Tx) error {
 		var one int
-		return tx.QueryRow(ctx, `UPDATE agents.runs SET approved_by=$2 WHERE id=$1 AND status='waiting' RETURNING 1`, r.RunId, who.PersonID()).Scan(&one)
+		return tx.QueryRow(ctx, `UPDATE agents.chronology_runs SET approved_by=$2 WHERE id=$1 AND status='waiting' RETURNING 1`, r.RunId, who.PersonID()).Scan(&one)
 	}); err != nil {
 		return nil, err
 	}
-	return ApproveRun202Response{}, s.Jobs.Decide(ctx, r.RunId, "go")
+	return ApproveChronologyRun202Response{}, s.Jobs.Decide(ctx, r.RunId, "go")
 }
 
-func (s *server) StopRun(ctx context.Context, r StopRunRequestObject) (StopRunResponseObject, error) {
+func (s *server) StopChronologyRun(ctx context.Context, r StopChronologyRunRequestObject) (StopChronologyRunResponseObject, error) {
 	if err := s.DB.Write(ctx, authz.From(ctx), func(tx pgx.Tx) error {
 		var one int
-		return tx.QueryRow(ctx, `SELECT 1 FROM agents.runs WHERE id=$1 AND status IN ('planning','waiting','working') AND core.can_edit(matter_id)`, r.RunId).Scan(&one)
+		return tx.QueryRow(ctx, `SELECT 1 FROM agents.chronology_runs WHERE id=$1 AND status IN ('planning','waiting','working') AND core.can_edit(matter_id)`, r.RunId).Scan(&one)
 	}); err != nil {
 		return nil, err
 	}
-	return StopRun202Response{}, s.Jobs.Decide(ctx, r.RunId, "stop")
+	return StopChronologyRun202Response{}, s.Jobs.Decide(ctx, r.RunId, "stop")
 }
 
 const dateColumns = `d.id, d.day, d.no_year, d.written, d.sentence, d.kind, d.review, d.file_name, d.passage_id, d.page`
@@ -279,57 +279,57 @@ func (s *server) ListDates(ctx context.Context, r ListDatesRequestObject) (ListD
 		if out.Dates, err = pgx.CollectRows(rows, func(row pgx.CollectableRow) (d FoundDate, err error) { return d, readDate(row, &d) }); err != nil {
 			return err
 		}
-		if rows, err = tx.Query(ctx, `SELECT `+limitColumns+` FROM agents.limits l WHERE l.matter_id=$1 ORDER BY l.ends NULLS LAST, l.file_name, l.position`, r.MatterId); err != nil {
+		if rows, err = tx.Query(ctx, `SELECT `+limitColumns+` FROM agents.time_limits l WHERE l.matter_id=$1 ORDER BY l.ends NULLS LAST, l.file_name, l.position`, r.MatterId); err != nil {
 			return err
 		}
-		out.Limits, err = pgx.CollectRows(rows, func(row pgx.CollectableRow) (l TimeLimit, err error) { return l, readLimit(row, &l) })
+		out.TimeLimits, err = pgx.CollectRows(rows, func(row pgx.CollectableRow) (l TimeLimit, err error) { return l, readLimit(row, &l) })
 		return err
 	})
 	return ListDates200JSONResponse(out), err
 }
 
-func (s *server) ListFindings(ctx context.Context, r ListFindingsRequestObject) (ListFindingsResponseObject, error) {
-	var out []Finding
+func (s *server) ListDateChecks(ctx context.Context, r ListDateChecksRequestObject) (ListDateChecksResponseObject, error) {
+	var out []DateCheck
 	err := s.DB.Write(ctx, authz.From(ctx), func(tx pgx.Tx) error {
 		if err := visible(ctx, tx, r.MatterId); err != nil {
 			return err
 		}
-		rows, err := tx.Query(ctx, `SELECT f.id, f.kind, f.review, `+dateColumns+` FROM agents.findings f JOIN agents.dates d ON d.id=f.date_id
+		rows, err := tx.Query(ctx, `SELECT f.id, f.kind, f.review, `+dateColumns+` FROM agents.date_checks f JOIN agents.dates d ON d.id=f.date_id
 			WHERE f.matter_id=$1 ORDER BY f.kind, d.no_year, d.day, d.position`, r.MatterId) // possible deadlines come first
 		if err != nil {
 			return err
 		}
-		if out, err = pgx.CollectRows(rows, func(row pgx.CollectableRow) (f Finding, err error) {
+		if out, err = pgx.CollectRows(rows, func(row pgx.CollectableRow) (f DateCheck, err error) {
 			f.Date = &FoundDate{}
 			return f, readDate(row, f.Date, &f.Id, &f.Kind, &f.Review)
 		}); err != nil {
 			return err
 		}
-		if rows, err = tx.Query(ctx, `SELECT f.id, f.kind, f.review, `+limitColumns+` FROM agents.findings f JOIN agents.limits l ON l.id=f.limit_id
+		if rows, err = tx.Query(ctx, `SELECT f.id, f.kind, f.review, `+limitColumns+` FROM agents.date_checks f JOIN agents.time_limits l ON l.id=f.time_limit_id
 			WHERE f.matter_id=$1 ORDER BY l.ends NULLS LAST, l.file_name, l.position`, r.MatterId); err != nil {
 			return err
 		}
-		limits, err := pgx.CollectRows(rows, func(row pgx.CollectableRow) (f Finding, err error) {
-			f.Limit = &TimeLimit{}
-			return f, readLimit(row, f.Limit, &f.Id, &f.Kind, &f.Review)
+		limits, err := pgx.CollectRows(rows, func(row pgx.CollectableRow) (f DateCheck, err error) {
+			f.TimeLimit = &TimeLimit{}
+			return f, readLimit(row, f.TimeLimit, &f.Id, &f.Kind, &f.Review)
 		})
 		out = append(out, limits...)
 		return err
 	})
-	return ListFindings200JSONResponse{Findings: out}, err
+	return ListDateChecks200JSONResponse{DateChecks: out}, err
 }
 
-// SetLimitStart works out the end date from the lawyer's starting date. What was
+// SetTimeLimitStart works out the end date from the lawyer's starting date. What was
 // confirmed before was another date, so the limit and its finding are open again.
-func (s *server) SetLimitStart(ctx context.Context, r SetLimitStartRequestObject) (SetLimitStartResponseObject, error) {
+func (s *server) SetTimeLimitStart(ctx context.Context, r SetTimeLimitStartRequestObject) (SetTimeLimitStartResponseObject, error) {
 	start, err := time.Parse(time.DateOnly, r.Body.Day)
 	if err != nil || start.Year() < 1800 || start.Year() > 2200 {
 		return nil, errInvalid
 	}
 	who := authz.From(ctx)
-	return SetLimitStart204Response{}, s.DB.Write(ctx, who, func(tx pgx.Tx) error {
+	return SetTimeLimitStart204Response{}, s.DB.Write(ctx, who, func(tx pgx.Tx) error {
 		var long dates.Length
-		if err := tx.QueryRow(ctx, `SELECT amount, unit, backwards, cannot FROM agents.limits WHERE id=$1 FOR UPDATE`, r.ItemId).Scan(&long.Count, &long.Unit, &long.Before, &long.Cannot); err != nil {
+		if err := tx.QueryRow(ctx, `SELECT amount, unit, backwards, cannot FROM agents.time_limits WHERE id=$1 FOR UPDATE`, r.ItemId).Scan(&long.Count, &long.Unit, &long.Before, &long.Cannot); err != nil {
 			return err
 		}
 		ends, ok := long.End(start)
@@ -337,13 +337,13 @@ func (s *server) SetLimitStart(ctx context.Context, r SetLimitStartRequestObject
 			return errInvalid
 		}
 		var matter uuid.UUID
-		if err := tx.QueryRow(ctx, `UPDATE agents.limits SET start_day=$2, start_written='', start_by=$3, start_at=now(), ends=$4, review='open', reviewed_by=NULL, reviewed_at=NULL WHERE id=$1 RETURNING matter_id`, r.ItemId, start, who.PersonID(), ends).Scan(&matter); err != nil {
+		if err := tx.QueryRow(ctx, `UPDATE agents.time_limits SET start_day=$2, start_written='', start_by=$3, start_at=now(), ends=$4, review='open', reviewed_by=NULL, reviewed_at=NULL WHERE id=$1 RETURNING matter_id`, r.ItemId, start, who.PersonID(), ends).Scan(&matter); err != nil {
 			return err
 		}
-		if _, err := tx.Exec(ctx, `UPDATE agents.findings SET review='open', reviewed_by=NULL, reviewed_at=NULL WHERE limit_id=$1`, r.ItemId); err != nil {
+		if _, err := tx.Exec(ctx, `UPDATE agents.date_checks SET review='open', reviewed_by=NULL, reviewed_at=NULL WHERE time_limit_id=$1`, r.ItemId); err != nil {
 			return err
 		}
-		return decided(ctx, tx, matter, "limit", r.ItemId, "start_given", nil)
+		return decided(ctx, tx, matter, "time_limit", r.ItemId, "start_given", nil)
 	})
 }
 
@@ -353,13 +353,13 @@ func (s *server) review(ctx context.Context, table string, id uuid.UUID, d Decis
 	if d.Review != "open" && d.Review != "confirmed" && d.Review != "dismissed" {
 		return errInvalid
 	}
-	limit := map[string]string{"limits": `id=$1`, "findings": `id=(SELECT limit_id FROM agents.findings WHERE id=$1)`}[table]
+	limit := map[string]string{"time_limits": `id=$1`, "date_checks": `id=(SELECT time_limit_id FROM agents.date_checks WHERE id=$1)`}[table]
 	who := authz.From(ctx)
 	return s.DB.Write(ctx, who, func(tx pgx.Tx) error {
 		if d.Review == "confirmed" && limit != "" {
 			var ends *time.Time
 			var canCount bool
-			err := tx.QueryRow(ctx, `SELECT ends, cannot='' FROM agents.limits WHERE `+limit+` FOR UPDATE`, id).Scan(&ends, &canCount)
+			err := tx.QueryRow(ctx, `SELECT ends, cannot='' FROM agents.time_limits WHERE `+limit+` FOR UPDATE`, id).Scan(&ends, &canCount)
 			switch {
 			case errors.Is(err, pgx.ErrNoRows): // a finding about a date, or nothing this person may change
 			case err != nil:
@@ -372,7 +372,7 @@ func (s *server) review(ctx context.Context, table string, id uuid.UUID, d Decis
 		if err := tx.QueryRow(ctx, `UPDATE agents.`+table+` SET review=$2, reviewed_by=$3, reviewed_at=now() WHERE id=$1 RETURNING matter_id`, id, d.Review, who.PersonID()).Scan(&matter); err != nil {
 			return err
 		}
-		return decided(ctx, tx, matter, map[string]string{"dates": "date", "limits": "limit", "findings": "finding"}[table], id, again(string(d.Review)), nil)
+		return decided(ctx, tx, matter, map[string]string{"dates": "date", "time_limits": "time_limit", "date_checks": "date_check"}[table], id, again(string(d.Review)), nil)
 	})
 }
 
@@ -380,10 +380,10 @@ func (s *server) ReviewDate(ctx context.Context, r ReviewDateRequestObject) (Rev
 	return ReviewDate204Response{}, s.review(ctx, "dates", r.ItemId, *r.Body)
 }
 
-func (s *server) ReviewLimit(ctx context.Context, r ReviewLimitRequestObject) (ReviewLimitResponseObject, error) {
-	return ReviewLimit204Response{}, s.review(ctx, "limits", r.ItemId, *r.Body)
+func (s *server) ReviewTimeLimit(ctx context.Context, r ReviewTimeLimitRequestObject) (ReviewTimeLimitResponseObject, error) {
+	return ReviewTimeLimit204Response{}, s.review(ctx, "time_limits", r.ItemId, *r.Body)
 }
 
-func (s *server) ReviewFinding(ctx context.Context, r ReviewFindingRequestObject) (ReviewFindingResponseObject, error) {
-	return ReviewFinding204Response{}, s.review(ctx, "findings", r.ItemId, *r.Body)
+func (s *server) ReviewDateCheck(ctx context.Context, r ReviewDateCheckRequestObject) (ReviewDateCheckResponseObject, error) {
+	return ReviewDateCheck204Response{}, s.review(ctx, "date_checks", r.ItemId, *r.Body)
 }

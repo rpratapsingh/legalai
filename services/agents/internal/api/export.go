@@ -204,7 +204,7 @@ func tableReport(t Table, places map[uuid.UUID]string, word bool) office.Report 
 var (
 	reviews   = map[Review]string{"open": "Not reviewed", "confirmed": "Confirmed by a lawyer"}
 	dateKinds = map[FoundDateKind]string{"event": "Event", "deadline": "Possible deadline", "unsorted": "Not sorted"}
-	findings  = map[FindingKind]string{"possible_deadline": "Possible deadline", "year_missing": "Date without a year", "time_limit": "Time limit"}
+	findings  = map[DateCheckKind]string{"possible_deadline": "Possible deadline", "year_missing": "Date without a year", "time_limit": "Time limit"}
 )
 
 // foundDay is a day as the document gives it. A missing year is said.
@@ -260,7 +260,7 @@ func (s *server) ExportDates(ctx context.Context, r ExportDatesRequestObject) (E
 			g.Rows = append(g.Rows, []office.Cell{foundDay(d), withWarning(d.Sentence, d.Warning), office.Text(dateKinds[d.Kind]), office.Text(d.FileName), office.Text(strconv.Itoa(d.Page)), office.Text(reviews[d.Review])})
 		}
 		limits := office.Grid{Name: "Time limits", Head: []string{"Time limit", "What the file says", "Runs from", "Ends (worked out by us)", "Note", "File", "Page", "Review"}, Widths: []int{26, 60, 24, 24, 40, 32, 8, 24}}
-		for _, l := range got.(ListDates200JSONResponse).Limits {
+		for _, l := range got.(ListDates200JSONResponse).TimeLimits {
 			if l.Review == "dismissed" {
 				left++
 				continue
@@ -279,14 +279,14 @@ func (s *server) ExportDates(ctx context.Context, r ExportDatesRequestObject) (E
 func itoa(n int) string { return strconv.Itoa(n) }
 
 func (s *server) ExportFindings(ctx context.Context, r ExportFindingsRequestObject) (ExportFindingsResponseObject, error) {
-	got, err := s.ListFindings(ctx, ListFindingsRequestObject{MatterId: r.MatterId})
+	got, err := s.ListDateChecks(ctx, ListDateChecksRequestObject{MatterId: r.MatterId})
 	if err != nil {
 		return nil, err
 	}
 	body, size, name, err := s.file(ctx, r.MatterId, "findings", nil, string(r.Params.As), func() (office.Report, error) {
-		g := office.Grid{Name: "Findings", Head: []string{"Finding", "Date", "What the file says", "File", "Page", "Review"}, Widths: []int{24, 22, 70, 32, 8, 24}}
+		g := office.Grid{Name: "Findings", Head: []string{"Date to check", "Date", "What the file says", "File", "Page", "Review"}, Widths: []int{24, 22, 70, 32, 8, 24}}
 		left := 0
-		for _, f := range got.(ListFindings200JSONResponse).Findings {
+		for _, f := range got.(ListDateChecks200JSONResponse).DateChecks {
 			if f.Review == "dismissed" {
 				left++
 				continue
@@ -294,19 +294,19 @@ func (s *server) ExportFindings(ctx context.Context, r ExportFindingsRequestObje
 			switch { // a finding is about a date or about a time limit
 			case f.Date != nil:
 				g.Rows = append(g.Rows, []office.Cell{office.Text(findings[f.Kind]), foundDay(*f.Date), withWarning(f.Date.Sentence, f.Date.Warning), office.Text(f.Date.FileName), office.Text(strconv.Itoa(f.Date.Page)), office.Text(reviews[f.Review])})
-			case f.Limit != nil:
-				ends := f.Limit.endsOn()
+			case f.TimeLimit != nil:
+				ends := f.TimeLimit.endsOn()
 				if !ends.Day.IsZero() {
 					ends = office.Text("Ends " + ends.Words() + " (worked out by us)")
 				}
-				g.Rows = append(g.Rows, []office.Cell{office.Text(findings[f.Kind]), ends, withWarning(f.Limit.Sentence, f.Limit.Warning), office.Text(f.Limit.FileName), office.Text(strconv.Itoa(f.Limit.Page)), office.Text(reviews[f.Review])})
+				g.Rows = append(g.Rows, []office.Cell{office.Text(findings[f.Kind]), ends, withWarning(f.TimeLimit.Sentence, f.TimeLimit.Warning), office.Text(f.TimeLimit.FileName), office.Text(strconv.Itoa(f.TimeLimit.Page)), office.Text(reviews[f.Review])})
 			}
 		}
-		more, err := s.ListIssues(ctx, ListIssuesRequestObject{MatterId: r.MatterId})
+		more, err := s.ListProblems(ctx, ListProblemsRequestObject{MatterId: r.MatterId})
 		if err != nil {
 			return office.Report{}, err
 		}
-		problems, gone := issueGrid(more.(ListIssues200JSONResponse).Issues)
+		problems, gone := problemGrid(more.(ListProblems200JSONResponse).Problems)
 		g.Name = "Dates to check"
 		return office.Report{Title: "Findings", Notes: []string{made(), fmt.Sprintf("%d findings that a lawyer dismissed are left out.", left+gone)}, Grids: []office.Grid{problems, g}}, nil
 	})

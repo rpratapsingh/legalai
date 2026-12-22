@@ -16,7 +16,7 @@ import (
 
 	corepb "legalai.local/legalai/contracts/gen/go/corev1"
 	"legalai.local/legalai/libs/go/authz"
-	"legalai.local/legalai/libs/go/tenantdb"
+	"legalai.local/legalai/libs/go/firmdb"
 	"legalai.local/legalai/libs/go/usage"
 )
 
@@ -24,7 +24,7 @@ import (
 const NoAccess = "NoAccess"
 
 type Base struct {
-	DB     *tenantdb.DB
+	DB     *firmdb.DB
 	Work   corepb.WorkServiceClient
 	Public ed25519.PublicKey
 }

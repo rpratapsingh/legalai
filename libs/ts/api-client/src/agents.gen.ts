@@ -21,7 +21,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/v1/matters/{matterId}/runs": {
+    "/v1/matters/{matterId}/chronology-runs": {
         parameters: {
             query?: never;
             header?: never;
@@ -31,17 +31,17 @@ export interface paths {
             cookie?: never;
         };
         /** @description The latest 20. */
-        get: operations["listRuns"];
+        get: operations["listChronologyRuns"];
         put?: never;
         /** @description Sending the same id again does not start a second run. */
-        post: operations["startRun"];
+        post: operations["startChronologyRun"];
         delete?: never;
         options?: never;
         head?: never;
         patch?: never;
         trace?: never;
     };
-    "/v1/runs/{runId}": {
+    "/v1/chronology-runs/{runId}": {
         parameters: {
             query?: never;
             header?: never;
@@ -50,7 +50,7 @@ export interface paths {
             };
             cookie?: never;
         };
-        get: operations["getRun"];
+        get: operations["getChronologyRun"];
         put?: never;
         post?: never;
         delete?: never;
@@ -59,7 +59,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/v1/runs/{runId}/approve": {
+    "/v1/chronology-runs/{runId}/approve": {
         parameters: {
             query?: never;
             header?: never;
@@ -70,14 +70,14 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        post: operations["approveRun"];
+        post: operations["approveChronologyRun"];
         delete?: never;
         options?: never;
         head?: never;
         patch?: never;
         trace?: never;
     };
-    "/v1/runs/{runId}/stop": {
+    "/v1/chronology-runs/{runId}/stop": {
         parameters: {
             query?: never;
             header?: never;
@@ -89,7 +89,7 @@ export interface paths {
         get?: never;
         put?: never;
         /** @description What was already found is kept. */
-        post: operations["stopRun"];
+        post: operations["stopChronologyRun"];
         delete?: never;
         options?: never;
         head?: never;
@@ -132,7 +132,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/v1/limits/{itemId}/start": {
+    "/v1/time-limits/{itemId}/start": {
         parameters: {
             query?: never;
             header?: never;
@@ -143,7 +143,7 @@ export interface paths {
         };
         get?: never;
         /** @description The lawyer gives the day a time limit runs from, and our code works out the end date. Any earlier review is opened again. 400 when we must not work the date out. */
-        put: operations["setLimitStart"];
+        put: operations["setTimeLimitStart"];
         post?: never;
         delete?: never;
         options?: never;
@@ -151,7 +151,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/v1/limits/{itemId}/review": {
+    "/v1/time-limits/{itemId}/review": {
         parameters: {
             query?: never;
             header?: never;
@@ -162,7 +162,7 @@ export interface paths {
         };
         get?: never;
         /** @description 400 when confirmed before there is an end date, or when ends is not the end date now saved. */
-        put: operations["reviewLimit"];
+        put: operations["reviewTimeLimit"];
         post?: never;
         delete?: never;
         options?: never;
@@ -170,7 +170,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/v1/matters/{matterId}/findings": {
+    "/v1/matters/{matterId}/date-checks": {
         parameters: {
             query?: never;
             header?: never;
@@ -179,7 +179,7 @@ export interface paths {
             };
             cookie?: never;
         };
-        get: operations["listFindings"];
+        get: operations["listDateChecks"];
         put?: never;
         post?: never;
         delete?: never;
@@ -188,7 +188,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/v1/findings/{itemId}/review": {
+    "/v1/date-checks/{itemId}/review": {
         parameters: {
             query?: never;
             header?: never;
@@ -198,7 +198,7 @@ export interface paths {
             cookie?: never;
         };
         get?: never;
-        put: operations["reviewFinding"];
+        put: operations["reviewDateCheck"];
         post?: never;
         delete?: never;
         options?: never;
@@ -680,7 +680,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/v1/draft-sections/{sectionId}/blocks": {
+    "/v1/draft-sections/{sectionId}/paragraphs": {
         parameters: {
             query?: never;
             header?: never;
@@ -691,26 +691,26 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        post: operations["addDraftBlock"];
+        post: operations["addDraftParagraph"];
         delete?: never;
         options?: never;
         head?: never;
         patch?: never;
         trace?: never;
     };
-    "/v1/draft-blocks/{blockId}": {
+    "/v1/draft-paragraphs/{paragraphId}": {
         parameters: {
             query?: never;
             header?: never;
             path: {
-                blockId: components["parameters"]["BlockId"];
+                paragraphId: components["parameters"]["ParagraphId"];
             };
             cookie?: never;
         };
         /** @description What people did with it. */
-        get: operations["getDraftBlock"];
+        get: operations["getDraftParagraph"];
         /** @description Edit it, confirm a mark, take that back, or take it out. Earlier words are kept. */
-        put: operations["changeDraftBlock"];
+        put: operations["changeDraftParagraph"];
         post?: never;
         delete?: never;
         options?: never;
@@ -718,12 +718,12 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/v1/draft-blocks/{blockId}/source": {
+    "/v1/draft-paragraphs/{paragraphId}/source": {
         parameters: {
             query?: never;
             header?: never;
             path: {
-                blockId: components["parameters"]["BlockId"];
+                paragraphId: components["parameters"]["ParagraphId"];
             };
             cookie?: never;
         };
@@ -737,7 +737,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/v1/matters/{matterId}/contracts": {
+    "/v1/matters/{matterId}/contract-reviews": {
         parameters: {
             query?: never;
             header?: never;
@@ -756,7 +756,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/v1/contracts/{reviewId}": {
+    "/v1/contract-reviews/{reviewId}": {
         parameters: {
             query?: never;
             header?: never;
@@ -774,7 +774,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/v1/contracts/{reviewId}/again": {
+    "/v1/contract-reviews/{reviewId}/again": {
         parameters: {
             query?: never;
             header?: never;
@@ -793,7 +793,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/v1/contracts/{reviewId}/stop": {
+    "/v1/contract-reviews/{reviewId}/stop": {
         parameters: {
             query?: never;
             header?: never;
@@ -811,7 +811,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/v1/contracts/{reviewId}/export": {
+    "/v1/contract-reviews/{reviewId}/export": {
         parameters: {
             query: {
                 as: components["parameters"]["As"];
@@ -832,7 +832,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/v1/contracts/{reviewId}/copy": {
+    "/v1/contract-reviews/{reviewId}/copy": {
         parameters: {
             query?: never;
             header?: never;
@@ -851,7 +851,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/v1/contracts/{reviewId}/word": {
+    "/v1/contract-reviews/{reviewId}/word": {
         parameters: {
             query?: never;
             header?: never;
@@ -951,7 +951,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/v1/matters/{matterId}/issues": {
+    "/v1/matters/{matterId}/problems": {
         parameters: {
             query?: never;
             header?: never;
@@ -961,17 +961,17 @@ export interface paths {
             cookie?: never;
         };
         /** @description Problems found in this matter's files, the most serious first, and the latest run that looked for them. */
-        get: operations["listIssues"];
+        get: operations["listProblems"];
         put?: never;
         /** @description Reads every file and compares them. 400 while another run works. Sending the same id again starts it once. */
-        post: operations["findIssues"];
+        post: operations["findProblems"];
         delete?: never;
         options?: never;
         head?: never;
         patch?: never;
         trace?: never;
     };
-    "/v1/issue-runs/{runId}/stop": {
+    "/v1/problem-runs/{runId}/stop": {
         parameters: {
             query?: never;
             header?: never;
@@ -982,14 +982,14 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        post: operations["stopIssues"];
+        post: operations["stopProblems"];
         delete?: never;
         options?: never;
         head?: never;
         patch?: never;
         trace?: never;
     };
-    "/v1/issues/{itemId}/review": {
+    "/v1/problems/{itemId}/review": {
         parameters: {
             query?: never;
             header?: never;
@@ -999,7 +999,7 @@ export interface paths {
             cookie?: never;
         };
         get?: never;
-        put: operations["reviewIssue"];
+        put: operations["reviewProblem"];
         post?: never;
         delete?: never;
         options?: never;
@@ -1057,7 +1057,7 @@ export interface components {
             /** @description YYYY-MM-DD. The end date the lawyer saw. Needed to confirm a time limit that has one. */
             ends?: string;
         };
-        NewRun: {
+        NewChronologyRun: {
             /** Format: uuid */
             id: string;
             /** @enum {string} */
@@ -1066,14 +1066,14 @@ export interface components {
             planFirst?: boolean;
         };
         /** @enum {string} */
-        RunStatus: "planning" | "waiting" | "working" | "finished" | "stopped" | "failed";
-        Run: {
+        ChronologyRunStatus: "planning" | "waiting" | "working" | "finished" | "stopped" | "failed";
+        ChronologyRun: {
             /** Format: uuid */
             id: string;
             /** Format: uuid */
             matterId: string;
             title: string;
-            status: components["schemas"]["RunStatus"];
+            status: components["schemas"]["ChronologyRunStatus"];
             problem: string;
             files: number;
             pages: number;
@@ -1082,11 +1082,11 @@ export interface components {
             /** Format: date-time */
             createdAt: string;
         };
-        RunList: {
-            runs: components["schemas"]["Run"][];
+        ChronologyRunList: {
+            chronologyRuns: components["schemas"]["ChronologyRun"][];
         };
         WaitingList: {
-            runs: components["schemas"]["Run"][];
+            chronologyRuns: components["schemas"]["ChronologyRun"][];
             tasks: components["schemas"]["WaitingTask"][];
         };
         WaitingTask: {
@@ -1301,10 +1301,10 @@ export interface components {
             status: "waiting" | "reading" | "sorting" | "done" | "partial" | "failed" | "stopped";
             note: string;
             dates: number;
-            limits: number;
+            timeLimits: number;
         };
-        RunDetail: {
-            run: components["schemas"]["Run"];
+        ChronologyRunDetail: {
+            run: components["schemas"]["ChronologyRun"];
             parts: components["schemas"]["Part"][];
         };
         /** @description The date and the sentence are exactly as the document has them. */
@@ -1328,9 +1328,9 @@ export interface components {
         };
         DateList: {
             dates: components["schemas"]["FoundDate"][];
-            limits: components["schemas"]["TimeLimit"][];
+            timeLimits: components["schemas"]["TimeLimit"][];
         };
-        LimitStart: {
+        TimeLimitStart: {
             /** @description YYYY-MM-DD */
             day: string;
         };
@@ -1364,17 +1364,17 @@ export interface components {
             page: number;
         };
         /** @description About a date, or about a time limit when the kind is time_limit. */
-        Finding: {
+        DateCheck: {
             /** Format: uuid */
             id: string;
             /** @enum {string} */
             kind: "possible_deadline" | "year_missing" | "time_limit";
             review: components["schemas"]["Review"];
             date?: components["schemas"]["FoundDate"];
-            limit?: components["schemas"]["TimeLimit"];
+            timeLimit?: components["schemas"]["TimeLimit"];
         };
-        FindingList: {
-            findings: components["schemas"]["Finding"][];
+        DateCheckList: {
+            dateChecks: components["schemas"]["DateCheck"][];
         };
         /** @enum {string} */
         ColumnKind: "text" | "yes_no" | "date" | "amount" | "choice";
@@ -1535,7 +1535,7 @@ export interface components {
             drafts: components["schemas"]["DraftSummary"][];
         };
         /** @enum {string} */
-        DraftBlockKind: "template" | "sourced" | "check" | "lawyer";
+        DraftParagraphKind: "template" | "sourced" | "check" | "lawyer";
         DraftSource: {
             /** @enum {string} */
             kind: "law" | "file" | "act";
@@ -1548,10 +1548,10 @@ export interface components {
             quote: string;
         };
         /** @description template is the firm's wording, sourced passed the checks, check is open until a lawyer settles it, lawyer was written by a person */
-        DraftBlock: {
+        DraftParagraph: {
             /** Format: uuid */
             id: string;
-            kind: components["schemas"]["DraftBlockKind"];
+            kind: components["schemas"]["DraftParagraphKind"];
             text: string;
             note: string;
             confirmed: boolean;
@@ -1569,7 +1569,7 @@ export interface components {
             note: string;
             /** @description What was removed because it did not hold up. */
             leftOut: number;
-            blocks: components["schemas"]["DraftBlock"][];
+            paragraphs: components["schemas"]["DraftParagraph"][];
         };
         DraftFile: {
             /** Format: uuid */
@@ -1619,7 +1619,7 @@ export interface components {
             inUse: boolean;
             /** Format: date-time */
             madeAt: string;
-            blocks: components["schemas"]["DraftBlock"][];
+            paragraphs: components["schemas"]["DraftParagraph"][];
         };
         SectionVersions: {
             versions: components["schemas"]["SectionVersion"][];
@@ -1627,7 +1627,7 @@ export interface components {
         SectionVersionChoice: {
             version: number;
         };
-        NewDraftBlock: {
+        NewDraftParagraph: {
             /** Format: uuid */
             id: string;
             /**
@@ -1637,7 +1637,7 @@ export interface components {
             after?: string;
             text: string;
         };
-        DraftBlockChange: {
+        DraftParagraphChange: {
             /** @enum {string} */
             action: "edited" | "confirmed" | "reopened" | "removed";
             /** @description Needed for edited. */
@@ -1655,7 +1655,7 @@ export interface components {
             /** Format: date-time */
             at: string;
         };
-        DraftBlockHistory: {
+        DraftParagraphHistory: {
             edits: components["schemas"]["DraftEdit"][];
         };
         NewContractReview: {
@@ -1833,15 +1833,15 @@ export interface components {
             name: string;
         };
         /** @enum {string} */
-        IssueReview: "open" | "accepted" | "dismissed";
-        IssueSource: {
+        ProblemReview: "open" | "accepted" | "dismissed";
+        ProblemSource: {
             passageId: string;
             /** @description The file. */
             title: string;
             page: number;
             quote: string;
         };
-        Issue: {
+        Problem: {
             /** Format: uuid */
             id: string;
             /** @enum {string} */
@@ -1850,12 +1850,12 @@ export interface components {
             serious: "high" | "medium" | "low";
             title: string;
             /** @description A contradiction has two or more. */
-            sources: components["schemas"]["IssueSource"][];
+            sources: components["schemas"]["ProblemSource"][];
             /** @enum {string} */
             foundBy: "run" | "agent";
-            review: components["schemas"]["IssueReview"];
+            review: components["schemas"]["ProblemReview"];
         };
-        IssueRun: {
+        ProblemRun: {
             /** Format: uuid */
             id: string;
             /** @enum {string} */
@@ -1869,9 +1869,9 @@ export interface components {
             filesDone: number;
             notRead: string[];
         };
-        IssueList: {
-            issues: components["schemas"]["Issue"][];
-            run?: components["schemas"]["IssueRun"];
+        ProblemList: {
+            problems: components["schemas"]["Problem"][];
+            run?: components["schemas"]["ProblemRun"];
         };
         Note: {
             /** Format: uuid */
@@ -1899,7 +1899,7 @@ export interface components {
         RuleId: string;
         DraftId: string;
         SectionId: string;
-        BlockId: string;
+        ParagraphId: string;
         PartId: string;
         TaskId: string;
         MatterId: string;
@@ -1932,7 +1932,7 @@ export interface operations {
             };
         };
     };
-    listRuns: {
+    listChronologyRuns: {
         parameters: {
             query?: never;
             header?: never;
@@ -1949,12 +1949,12 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["RunList"];
+                    "application/json": components["schemas"]["ChronologyRunList"];
                 };
             };
         };
     };
-    startRun: {
+    startChronologyRun: {
         parameters: {
             query?: never;
             header?: never;
@@ -1965,7 +1965,7 @@ export interface operations {
         };
         requestBody: {
             content: {
-                "application/json": components["schemas"]["NewRun"];
+                "application/json": components["schemas"]["NewChronologyRun"];
             };
         };
         responses: {
@@ -1978,7 +1978,7 @@ export interface operations {
             };
         };
     };
-    getRun: {
+    getChronologyRun: {
         parameters: {
             query?: never;
             header?: never;
@@ -1995,12 +1995,12 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["RunDetail"];
+                    "application/json": components["schemas"]["ChronologyRunDetail"];
                 };
             };
         };
     };
-    approveRun: {
+    approveChronologyRun: {
         parameters: {
             query?: never;
             header?: never;
@@ -2020,7 +2020,7 @@ export interface operations {
             };
         };
     };
-    stopRun: {
+    stopChronologyRun: {
         parameters: {
             query?: never;
             header?: never;
@@ -2086,7 +2086,7 @@ export interface operations {
             };
         };
     };
-    setLimitStart: {
+    setTimeLimitStart: {
         parameters: {
             query?: never;
             header?: never;
@@ -2097,7 +2097,7 @@ export interface operations {
         };
         requestBody: {
             content: {
-                "application/json": components["schemas"]["LimitStart"];
+                "application/json": components["schemas"]["TimeLimitStart"];
             };
         };
         responses: {
@@ -2110,7 +2110,7 @@ export interface operations {
             };
         };
     };
-    reviewLimit: {
+    reviewTimeLimit: {
         parameters: {
             query?: never;
             header?: never;
@@ -2134,7 +2134,7 @@ export interface operations {
             };
         };
     };
-    listFindings: {
+    listDateChecks: {
         parameters: {
             query?: never;
             header?: never;
@@ -2151,12 +2151,12 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["FindingList"];
+                    "application/json": components["schemas"]["DateCheckList"];
                 };
             };
         };
     };
-    reviewFinding: {
+    reviewDateCheck: {
         parameters: {
             query?: never;
             header?: never;
@@ -2844,7 +2844,7 @@ export interface operations {
             };
         };
     };
-    addDraftBlock: {
+    addDraftParagraph: {
         parameters: {
             query?: never;
             header?: never;
@@ -2855,7 +2855,7 @@ export interface operations {
         };
         requestBody: {
             content: {
-                "application/json": components["schemas"]["NewDraftBlock"];
+                "application/json": components["schemas"]["NewDraftParagraph"];
             };
         };
         responses: {
@@ -2868,12 +2868,12 @@ export interface operations {
             };
         };
     };
-    getDraftBlock: {
+    getDraftParagraph: {
         parameters: {
             query?: never;
             header?: never;
             path: {
-                blockId: components["parameters"]["BlockId"];
+                paragraphId: components["parameters"]["ParagraphId"];
             };
             cookie?: never;
         };
@@ -2885,23 +2885,23 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["DraftBlockHistory"];
+                    "application/json": components["schemas"]["DraftParagraphHistory"];
                 };
             };
         };
     };
-    changeDraftBlock: {
+    changeDraftParagraph: {
         parameters: {
             query?: never;
             header?: never;
             path: {
-                blockId: components["parameters"]["BlockId"];
+                paragraphId: components["parameters"]["ParagraphId"];
             };
             cookie?: never;
         };
         requestBody: {
             content: {
-                "application/json": components["schemas"]["DraftBlockChange"];
+                "application/json": components["schemas"]["DraftParagraphChange"];
             };
         };
         responses: {
@@ -2919,7 +2919,7 @@ export interface operations {
             query?: never;
             header?: never;
             path: {
-                blockId: components["parameters"]["BlockId"];
+                paragraphId: components["parameters"]["ParagraphId"];
             };
             cookie?: never;
         };
@@ -3241,7 +3241,7 @@ export interface operations {
             };
         };
     };
-    listIssues: {
+    listProblems: {
         parameters: {
             query?: never;
             header?: never;
@@ -3258,12 +3258,12 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["IssueList"];
+                    "application/json": components["schemas"]["ProblemList"];
                 };
             };
         };
     };
-    findIssues: {
+    findProblems: {
         parameters: {
             query?: never;
             header?: never;
@@ -3290,7 +3290,7 @@ export interface operations {
             };
         };
     };
-    stopIssues: {
+    stopProblems: {
         parameters: {
             query?: never;
             header?: never;
@@ -3310,7 +3310,7 @@ export interface operations {
             };
         };
     };
-    reviewIssue: {
+    reviewProblem: {
         parameters: {
             query?: never;
             header?: never;
@@ -3322,7 +3322,7 @@ export interface operations {
         requestBody: {
             content: {
                 "application/json": {
-                    review: components["schemas"]["IssueReview"];
+                    review: components["schemas"]["ProblemReview"];
                 };
             };
         };

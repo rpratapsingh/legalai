@@ -15,7 +15,7 @@ import {
   LayoutGrid,
   Mark,
   Menu,
-  Problem,
+  ErrorNote,
   Settings,
   SquarePen,
   Waiting,
@@ -110,7 +110,7 @@ export function Sidebar({ me }: { me: Me }) {
         )}
         {matters.error && (
           <div className="px-3">
-            <Problem error={matters.error} retry={() => void matters.refetch()} />
+            <ErrorNote error={matters.error} retry={() => void matters.refetch()} />
           </div>
         )}
         {matters.data?.length === 0 && <p className="m-0 px-3.5 text-[13px] text-soft">None yet.</p>}
@@ -232,7 +232,7 @@ export function Person({ me }: { me: Me }) {
             Sign out
           </Button>
         </div>
-        {out.error && <Problem error={out.error} />}
+        {out.error && <ErrorNote error={out.error} />}
       </div>
     </details>
   );

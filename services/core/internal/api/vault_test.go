@@ -25,7 +25,7 @@ import (
 	ipb "legalai.local/legalai/contracts/gen/go/ingestv1"
 	spb "legalai.local/legalai/contracts/gen/go/searchv1"
 	"legalai.local/legalai/libs/go/authz"
-	"legalai.local/legalai/libs/go/tenantdb"
+	"legalai.local/legalai/libs/go/firmdb"
 	"legalai.local/legalai/libs/go/testdb"
 	"legalai.local/legalai/services/core/internal/jobs"
 	"legalai.local/legalai/services/core/migrations"
@@ -121,7 +121,7 @@ func (w *wordReader) ReadParagraphs(_ context.Context, in *ipb.ReadParagraphsReq
 func newVault(t *testing.T) *vault {
 	ctx := context.Background()
 	adminURL, appURL := testdb.New(t, "app_core", migrations.FS)
-	db, err := tenantdb.Open(ctx, appURL, "")
+	db, err := firmdb.Open(ctx, appURL, "")
 	if err != nil {
 		t.Fatal(err)
 	}

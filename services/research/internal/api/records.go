@@ -75,7 +75,7 @@ func (s *server) GetModelCall(ctx context.Context, r GetModelCallRequestObject) 
 	}
 	// Opening it is logged, by ID only, like opening a source.
 	if err := s.threads.DB.Write(ctx, authz.From(ctx), func(tx pgx.Tx) error {
-		_, err := tx.Exec(ctx, `SELECT core.log_use($1,'record.opened',$2)`, r.MatterId, r.CallId)
+		_, err := tx.Exec(ctx, `SELECT core.log_use($1,'model_call.opened',$2)`, r.MatterId, r.CallId)
 		return err
 	}); err != nil {
 		return nil, err

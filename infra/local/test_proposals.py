@@ -40,7 +40,7 @@ for kind, text in ASKS.items():
     code, made = asha.call("POST", base + "/tasks", {"id": new(), "text": text})
     check(f"the request for a {kind} is taken", code == 202, (code, made))
     threads[kind] = made["threadId"]
-WHERE = {"draft": ("/drafts", "drafts"), "contract": ("/contracts", "reviews")}
+WHERE = {"draft": ("/drafts", "drafts"), "contract": ("/contract-reviews", "reviews")}
 for kind, thread in threads.items():
     task = wait(
         "the agent",

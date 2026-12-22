@@ -26,8 +26,8 @@ import (
 	pb "legalai.local/legalai/contracts/gen/go/searchv1"
 	"legalai.local/legalai/libs/go/authz"
 	"legalai.local/legalai/libs/go/citation"
+	"legalai.local/legalai/libs/go/firmdb"
 	"legalai.local/legalai/libs/go/osearch"
-	"legalai.local/legalai/libs/go/tenantdb"
 	"legalai.local/legalai/libs/go/usage"
 )
 
@@ -37,7 +37,7 @@ var namespace = uuid.MustParse("0c0a54f6-9f4d-4c39-8a35-5a2f2a6f7a11")
 
 type Server struct {
 	pb.UnimplementedSearchServiceServer
-	DB     *tenantdb.DB
+	DB     *firmdb.DB
 	Search *osearch.Client
 	Models mpb.ModelGatewayServiceClient
 	Index  string

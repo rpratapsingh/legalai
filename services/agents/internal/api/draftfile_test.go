@@ -11,7 +11,7 @@ import (
 func TestDraftFile(t *testing.T) {
 	from := DraftSource{Kind: "file", Title: "lease.pdf", Page: 3, Quote: "Rs. 25,000\neach month"}
 	d := Draft{Title: "Rent notice", Open: 2, Sections: []DraftSection{
-		{Heading: "Facts", Blocks: []DraftBlock{{Kind: "template", Text: "First.\n\nSecond."}, {Kind: "sourced", Text: "The rent is Rs. 25,000.", Sources: []DraftSource{from, from}}, {Kind: "check", Text: "Owed: [[sum]]."}, {Kind: "check", Text: "Settled.", Confirmed: true, Sources: []DraftSource{{Kind: "law", Title: "A v. B", Citations: []string{"(2001) 1 SCC 1"}, Paragraph: 7}}}}},
+		{Heading: "Facts", Paragraphs: []DraftParagraph{{Kind: "template", Text: "First.\n\nSecond."}, {Kind: "sourced", Text: "The rent is Rs. 25,000.", Sources: []DraftSource{from, from}}, {Kind: "check", Text: "Owed: [[sum]]."}, {Kind: "check", Text: "Settled.", Confirmed: true, Sources: []DraftSource{{Kind: "law", Title: "A v. B", Citations: []string{"(2001) 1 SCC 1"}, Paragraph: 7}}}}},
 		{Heading: "Demand"}}}
 	text := func(f docx.Draft) string {
 		var out []string

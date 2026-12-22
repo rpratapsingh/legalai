@@ -20,7 +20,7 @@ import { canEdit } from "./data";
 import { ExportButtons } from "./export";
 import { day } from "./format";
 import { SourcePanel } from "./thread";
-import { Button, Eyebrow, Field, Label, type Look, Panel, Problem, Waiting } from "./ui";
+import { Button, Eyebrow, Field, Label, type Look, Panel, ErrorNote, Waiting } from "./ui";
 
 type ColumnKind = ColumnQuestion["kind"];
 const kindNames: Record<ColumnKind, string> = {
@@ -77,7 +77,7 @@ export function Tables({ matter }: { matter: Matter }) {
         {canEdit(matter) && <Button onClick={() => setMaking(true)}>New table</Button>}
       </div>
       {list.isPending && <Waiting>Loading tables…</Waiting>}
-      {list.error && <Problem error={list.error} retry={() => void list.refetch()} />}
+      {list.error && <ErrorNote error={list.error} retry={() => void list.refetch()} />}
       {list.data?.length === 0 && <p className="text-soft">No tables yet.</p>}
       {!!list.data?.length && (
         <ul className="m-0 list-none border-b border-line p-0">
@@ -195,7 +195,7 @@ export function Files({
   const all = (files.data ?? []).filter((f) => f.status === "ready" && !without.includes(f.id));
   const left = (files.data ?? []).filter((f) => f.status !== "ready").length;
   if (files.isPending) return <Waiting>Loading files…</Waiting>;
-  if (files.error) return <Problem error={files.error} retry={() => void files.refetch()} />;
+  if (files.error) return <ErrorNote error={files.error} retry={() => void files.refetch()} />;
   return (
     <>
       {all.length === 0 ? (
@@ -297,7 +297,7 @@ function NewTable({ matter, onCancel }: { matter: Matter; onCancel: () => void }
         Questions
       </Eyebrow>
       {suggestions.isPending && <Waiting>Loading suggestions…</Waiting>}
-      {suggestions.error && <Problem error={suggestions.error} retry={() => void suggestions.refetch()} />}
+      {suggestions.error && <ErrorNote error={suggestions.error} retry={() => void suggestions.refetch()} />}
       <div className="flex flex-wrap gap-2">
         {offered.map((q) => (
           <button
@@ -337,7 +337,7 @@ function NewTable({ matter, onCancel }: { matter: Matter; onCancel: () => void }
         Files
       </Eyebrow>
       <Files matterId={matter.id} chosen={files} onChange={setFiles} />
-      {create.error && <Problem error={create.error} />}
+      {create.error && <ErrorNote error={create.error} />}
       <div className="mt-6 flex flex-wrap items-center gap-3">
         <Button
           type="submit"
@@ -394,7 +394,7 @@ export function TableView({ matter, tableId }: { matter: Matter; tableId: string
   if (table.error)
     return (
       <div className="p-9">
-        <Problem error={table.error} retry={() => void table.refetch()} />
+        <ErrorNote error={table.error} retry={() => void table.refetch()} />
       </div>
     );
   const t = table.data,
@@ -458,7 +458,7 @@ export function TableView({ matter, tableId }: { matter: Matter; tableId: string
             )}
           </div>
         </div>
-        {(grow.error ?? stop.error) && <Problem error={grow.error ?? stop.error} />}
+        {(grow.error ?? stop.error) && <ErrorNote error={grow.error ?? stop.error} />}
         {adding === "question" && (
           <div className="pb-4">
             <OwnQuestion onAdd={(q) => grow.mutate({ columns: [q] })} />
@@ -723,9 +723,9 @@ function CellPanel({
             </div>
           </form>
         ))}
-      {review.error && <Problem error={review.error} />}
+      {review.error && <ErrorNote error={review.error} />}
       {detail.isPending && <Waiting>Opening the sources…</Waiting>}
-      {detail.error && <Problem error={detail.error} retry={() => void detail.refetch()} />}
+      {detail.error && <ErrorNote error={detail.error} retry={() => void detail.refetch()} />}
       {d && d.points.length > 0 && (
         <>
           <Eyebrow className="mt-6">Where it says so</Eyebrow>
@@ -827,7 +827,7 @@ export function ProposedTableCard({
           ))}
         </ul>
       </details>
-      {create.error && <Problem error={create.error} />}
+      {create.error && <ErrorNote error={create.error} />}
       <div className="mt-2 flex flex-wrap items-center gap-3 text-[13px]">
         {made.data ? (
           <Link

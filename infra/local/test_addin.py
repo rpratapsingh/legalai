@@ -46,10 +46,10 @@ file = wait("the file", lambda: next((d for d in asha.call("GET", docs)[1]["file
     "id"
 ]
 review = str(uuid.uuid4())
-path = f"/api/agents/v1/contracts/{review}"
+path = f"/api/agents/v1/contract-reviews/{review}"
 asha.call(
     "POST",
-    f"/api/agents/v1/matters/{matter['id']}/contracts",
+    f"/api/agents/v1/matters/{matter['id']}/contract-reviews",
     {"id": review, "fileId": file, "playbookId": PLAYBOOK},
 )
 rules = wait("the review", lambda: (r := asha.call("GET", path)[1]) and not r["working"] and r or None, 420)["rules"]

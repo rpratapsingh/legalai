@@ -1,13 +1,13 @@
 import {
   agents,
   type DateList,
-  type Finding,
+  type DateCheck,
   type FoundDate,
   type Matter,
   read,
   type Review,
-  type Run,
-  type RunDetail,
+  type ChronologyRun,
+  type ChronologyRunDetail,
   type Source,
   type TimeLimit,
 } from "@legalai/api-client";
@@ -16,9 +16,9 @@ import { useState } from "react";
 import { ExportButtons } from "./export";
 import { day } from "./format";
 import { SourcePanel, Warning } from "./thread";
-import { ArrowUpDown, Button, Eyebrow, Flag, Label, Problem, Search, Waiting } from "./ui";
+import { ArrowUpDown, Button, Eyebrow, Flag, Label, ErrorNote, Search, Waiting } from "./ui";
 
-const active = (r?: Run) => r !== undefined && ["planning", "waiting", "working"].includes(r.status);
+const active = (r?: ChronologyRun) => r !== undefined && ["planning", "waiting", "working"].includes(r.status);
 const count = (n: number, one: string, many = `${one}s`) => `${n} ${n === 1 ? one : many}`;
 
 /** A day as the document gives it. A missing year is said, never guessed. */
@@ -103,7 +103,9 @@ function Counting({ limit, can }: { limit: TimeLimit; can: boolean }) {
   const [start, setStart] = useState("");
   const save = useMutation({
     mutationFn: () =>
-      read(agents.PUT("/v1/limits/{itemId}/start", { params: { path: { itemId: limit.id } }, body: { day: start } })),
+      read(
+        agents.PUT("/v1/time-limits/{itemId}/start", { params: { path: { itemId: limit.id } }, body: { day: start } }),
+      ),
     onSuccess: () => {
       setTyping(false);
       setStart("");
@@ -171,12 +173,12 @@ function Counting({ limit, can }: { limit: TimeLimit; can: boolean }) {
           )}
         </form>
       )}
-      {save.error && <Problem error={save.error} />}
+      {save.error && <ErrorNote error={save.error} />}
     </div>
   );
 }
 
-const partWords: Record<RunDetail["parts"][number]["status"], string> = {
+const partWords: Record<ChronologyRunDetail["parts"][number]["status"], string> = {
   waiting: "Waiting",
   reading: "Reading",
   sorting: "Sorting dates",
@@ -186,12 +188,12 @@ const partWords: Record<RunDetail["parts"][number]["status"], string> = {
   stopped: "Stopped",
 };
 
-export function RunCard({ run, canEdit }: { run: Run; canEdit: boolean }) {
+export function RunCard({ run, canEdit }: { run: ChronologyRun; canEdit: boolean }) {
   const cache = useQueryClient();
   const params = { path: { runId: run.id } };
-  const detail = useQuery<RunDetail>({
+  const detail = useQuery<ChronologyRunDetail>({
     queryKey: ["run", run.id, run.status],
-    queryFn: () => read(agents.GET("/v1/runs/{runId}", { params })),
+    queryFn: () => read(agents.GET("/v1/chronology-runs/{runId}", { params })),
     refetchInterval: active(run) ? 1500 : false,
   });
   const settle = () =>
@@ -200,11 +202,11 @@ export function RunCard({ run, canEdit }: { run: Run; canEdit: boolean }) {
       cache.invalidateQueries({ queryKey: ["waiting"] }),
     ]);
   const approve = useMutation({
-    mutationFn: () => read(agents.POST("/v1/runs/{runId}/approve", { params })),
+    mutationFn: () => read(agents.POST("/v1/chronology-runs/{runId}/approve", { params })),
     onSuccess: settle,
   });
   const stop = useMutation({
-    mutationFn: () => read(agents.POST("/v1/runs/{runId}/stop", { params })),
+    mutationFn: () => read(agents.POST("/v1/chronology-runs/{runId}/stop", { params })),
     onSuccess: settle,
   });
   const parts = detail.data?.parts ?? [];
@@ -248,7 +250,7 @@ export function RunCard({ run, canEdit }: { run: Run; canEdit: boolean }) {
       {run.status === "stopped" && (
         <p className="m-0 mt-1 text-sm text-soft">{run.problem || "The dates found before that are kept."}</p>
       )}
-      {(approve.error ?? stop.error) && <Problem error={approve.error ?? stop.error} />}
+      {(approve.error ?? stop.error) && <ErrorNote error={approve.error ?? stop.error} />}
       {parts.length > 0 && (
         <details className="mt-3 text-sm" open={active(run)}>
           <summary className="cursor-pointer text-soft">What it reads</summary>
@@ -267,7 +269,7 @@ export function RunCard({ run, canEdit }: { run: Run; canEdit: boolean }) {
                   {p.status !== "waiting" && p.status !== "reading" && p.status !== "failed" && (
                     <span className="ml-2">
                       {count(p.dates, "date")}
-                      {p.limits > 0 && `, ${count(p.limits, "time limit")}`}
+                      {p.timeLimits > 0 && `, ${count(p.timeLimits, "time limit")}`}
                     </span>
                   )}
                   {p.note && <span className="block text-soft">{p.note}</span>}
@@ -294,9 +296,10 @@ export function Dates({ matter }: { matter: Matter }) {
   const [references, setReferences] = useState(false);
   const canEdit = matter.role !== "viewer" && matter.status === "active";
   const path = { matterId: matter.id };
-  const runs = useQuery<Run[]>({
+  const runs = useQuery<ChronologyRun[]>({
     queryKey: ["runs", matter.id],
-    queryFn: async () => (await read(agents.GET("/v1/matters/{matterId}/runs", { params: { path } }))).runs,
+    queryFn: async () =>
+      (await read(agents.GET("/v1/matters/{matterId}/chronology-runs", { params: { path } }))).chronologyRuns,
     refetchInterval: (q) => (active(q.state.data?.[0]) ? 1500 : false),
   });
   const last = runs.data?.[0];
@@ -309,7 +312,7 @@ export function Dates({ matter }: { matter: Matter }) {
   const start = useMutation({
     mutationFn: () =>
       read(
-        agents.POST("/v1/matters/{matterId}/runs", {
+        agents.POST("/v1/matters/{matterId}/chronology-runs", {
           params: { path },
           body: { id: crypto.randomUUID(), recipe: "chronology" },
         }),
@@ -322,10 +325,10 @@ export function Dates({ matter }: { matter: Matter }) {
     onSuccess: () => cache.invalidateQueries({ queryKey: ["dates", matter.id] }),
   });
   // The end date goes back with a confirmation, so a lawyer confirms only what they saw.
-  const reviewLimit = useMutation({
+  const reviewTimeLimit = useMutation({
     mutationFn: ({ limit, to }: { limit: TimeLimit; to: Review }) =>
       read(
-        agents.PUT("/v1/limits/{itemId}/review", {
+        agents.PUT("/v1/time-limits/{itemId}/review", {
           params: { path: { itemId: limit.id } },
           body: { review: to, ends: limit.ends },
         }),
@@ -333,7 +336,7 @@ export function Dates({ matter }: { matter: Matter }) {
     onSettled: () => cache.invalidateQueries({ queryKey: ["dates", matter.id] }),
   });
   const found = dates.data?.dates ?? [];
-  const limits = dates.data?.limits ?? [];
+  const limits = dates.data?.timeLimits ?? [];
   const main = found.filter((d) => d.kind !== "reference");
   const other = found.filter((d) => d.kind === "reference");
   const row = (d: FoundDate) => (
@@ -378,7 +381,7 @@ export function Dates({ matter }: { matter: Matter }) {
         review={l.review}
         can={canEdit}
         confirm={canConfirm(l)}
-        onChange={(to) => reviewLimit.mutate({ limit: l, to })}
+        onChange={(to) => reviewTimeLimit.mutate({ limit: l, to })}
       />
     </li>
   );
@@ -395,7 +398,7 @@ export function Dates({ matter }: { matter: Matter }) {
           <div className="flex items-center justify-between gap-4">
             <h2 className="m-0 text-base font-semibold">Dates</h2>
             <span className="ml-auto">
-              {!!(dates.data && dates.data.dates.length + dates.data.limits.length) && (
+              {!!(dates.data && dates.data.dates.length + dates.data.timeLimits.length) && (
                 <ExportButtons path={`/v1/matters/${matter.id}/dates/export`} name={`${matter.name}, chronology`} />
               )}
             </span>
@@ -409,13 +412,13 @@ export function Dates({ matter }: { matter: Matter }) {
             Dates and time limits in this matter's files, in the file's own words. End dates we worked out are marked.
             Some can be missed, such as dates written in words, so do not rely on this list alone.
           </p>
-          {start.error && <Problem error={start.error} />}
-          {runs.error && <Problem error={runs.error} retry={() => void runs.refetch()} />}
-          {review.error && <Problem error={review.error} />}
-          {reviewLimit.error && <Problem error={reviewLimit.error} />}
+          {start.error && <ErrorNote error={start.error} />}
+          {runs.error && <ErrorNote error={runs.error} retry={() => void runs.refetch()} />}
+          {review.error && <ErrorNote error={review.error} />}
+          {reviewTimeLimit.error && <ErrorNote error={reviewTimeLimit.error} />}
           {last && <RunCard run={last} canEdit={canEdit} />}
           {dates.isPending && <Waiting>Loading dates…</Waiting>}
-          {dates.error && <Problem error={dates.error} retry={() => void dates.refetch()} />}
+          {dates.error && <ErrorNote error={dates.error} retry={() => void dates.refetch()} />}
           {dates.data && found.length + limits.length === 0 && !active(last) && (
             <p className="mt-6 text-soft">
               {last?.status === "finished"
@@ -450,7 +453,7 @@ export function Dates({ matter }: { matter: Matter }) {
 }
 
 /** Most serious first. "short" is the label in the table; "next" says what to do. */
-const findingWords: Record<Finding["kind"], { title: string; short: string; next: string; rank: number }> = {
+const findingWords: Record<DateCheck["kind"], { title: string; short: string; next: string; rank: number }> = {
   time_limit: {
     title: "Time limit",
     short: "Check the end date",
@@ -472,16 +475,16 @@ const findingWords: Record<Finding["kind"], { title: string; short: string; next
 };
 type Order = "serious" | "date";
 
-const textOf = (f: Finding) => f.limit ?? f.date;
+const textOf = (f: DateCheck) => f.timeLimit ?? f.date;
 /** A limit without an end date comes after those that have one. */
-const dayOf = (f: Finding) => (f.limit ? f.limit.ends : f.date?.day) ?? "9999";
-const nextOf = (f: Finding) =>
-  f.limit && !f.limit.ends && f.limit.canCount
+const dayOf = (f: DateCheck) => (f.timeLimit ? f.timeLimit.ends : f.date?.day) ?? "9999";
+const nextOf = (f: DateCheck) =>
+  f.timeLimit && !f.timeLimit.ends && f.timeLimit.canCount
     ? { short: "Give the starting date", next: "Type the day this time limit runs from." }
     : findingWords[f.kind];
 
 /** The findings to show, for what was typed and chosen. */
-export function pick(all: Finding[], words: string, openOnly: boolean, order: Order): Finding[] {
+export function pick(all: DateCheck[], words: string, openOnly: boolean, order: Order): DateCheck[] {
   const w = words.trim().toLowerCase();
   return all
     .filter(
@@ -496,7 +499,7 @@ export function pick(all: Finding[], words: string, openOnly: boolean, order: Or
     );
 }
 
-export function Findings({ matter }: { matter: Matter }) {
+export function DateChecks({ matter }: { matter: Matter }) {
   const cache = useQueryClient();
   const [source, setSource] = useState<Source>();
   const [words, setWords] = useState("");
@@ -504,18 +507,18 @@ export function Findings({ matter }: { matter: Matter }) {
   const [order, setOrder] = useState<Order>("serious");
   const canEdit = matter.role !== "viewer" && matter.status === "active";
   const key = ["findings", matter.id];
-  const found = useQuery<Finding[]>({
+  const found = useQuery<DateCheck[]>({
     queryKey: key,
     queryFn: async () =>
-      (await read(agents.GET("/v1/matters/{matterId}/findings", { params: { path: { matterId: matter.id } } })))
-        .findings,
+      (await read(agents.GET("/v1/matters/{matterId}/date-checks", { params: { path: { matterId: matter.id } } })))
+        .dateChecks,
   });
   const review = useMutation({
-    mutationFn: ({ finding: f, to }: { finding: Finding; to: Review }) =>
+    mutationFn: ({ finding: f, to }: { finding: DateCheck; to: Review }) =>
       read(
-        agents.PUT("/v1/findings/{itemId}/review", {
+        agents.PUT("/v1/date-checks/{itemId}/review", {
           params: { path: { itemId: f.id } },
-          body: { review: to, ends: f.limit?.ends },
+          body: { review: to, ends: f.timeLimit?.ends },
         }),
       ),
     onSettled: () => cache.invalidateQueries({ queryKey: key }),
@@ -532,8 +535,8 @@ export function Findings({ matter }: { matter: Matter }) {
         <div className="mx-auto max-w-[960px]">
           <h2 className="sr-only">Findings</h2>
           {found.isPending && <Waiting>Loading findings…</Waiting>}
-          {found.error && <Problem error={found.error} retry={() => void found.refetch()} />}
-          {review.error && <Problem error={review.error} />}
+          {found.error && <ErrorNote error={found.error} retry={() => void found.refetch()} />}
+          {review.error && <ErrorNote error={review.error} />}
           {found.data?.length === 0 && (
             <p className="text-soft">
               Nothing yet. Build a chronology under Dates to look for deadlines and unclear dates.
@@ -585,7 +588,7 @@ export function Findings({ matter }: { matter: Matter }) {
                   <table className="w-full min-w-[620px] border-collapse">
                     <thead>
                       <tr>
-                        {head("Finding")}
+                        {head("Date to check")}
                         {head("Found by", "w-[130px]")}
                         {head("Next step", "w-[150px]")}
                         <th scope="col" className="w-[170px] border-b border-line">
@@ -607,15 +610,19 @@ export function Findings({ matter }: { matter: Matter }) {
                               <div>
                                 <p className="m-0 font-medium">
                                   {findingWords[f.kind].title}:{" "}
-                                  {f.limit ? <span className="italic">{ending(f.limit)}</span> : f.date && when(f.date)}
-                                  {f.limit?.ends && (
+                                  {f.timeLimit ? (
+                                    <span className="italic">{ending(f.timeLimit)}</span>
+                                  ) : (
+                                    f.date && when(f.date)
+                                  )}
+                                  {f.timeLimit?.ends && (
                                     <span className="ml-2">
                                       <Label look="open">Worked out, not in the file</Label>
                                     </span>
                                   )}
                                 </p>
                                 <p className="my-0.5">{textOf(f)?.sentence}</p>
-                                {f.limit && <Counting limit={f.limit} can={canEdit} />}
+                                {f.timeLimit && <Counting limit={f.timeLimit} can={canEdit} />}
                                 {textOf(f) && <SourceLink date={textOf(f)!} onOpen={setSource} />}
                               </div>
                             </div>
@@ -633,7 +640,7 @@ export function Findings({ matter }: { matter: Matter }) {
                               <Decide
                                 review={f.review}
                                 can={canEdit}
-                                confirm={!f.limit || canConfirm(f.limit)}
+                                confirm={!f.timeLimit || canConfirm(f.timeLimit)}
                                 onChange={(to) => review.mutate({ finding: f, to })}
                               />
                             </div>

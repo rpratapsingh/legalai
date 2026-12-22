@@ -10,13 +10,13 @@ import (
 
 	pb "legalai.local/legalai/contracts/gen/go/corev1"
 	"legalai.local/legalai/libs/go/authz"
-	"legalai.local/legalai/libs/go/tenantdb"
+	"legalai.local/legalai/libs/go/firmdb"
 )
 
 // Library gives other services the firm's approved wording, and nothing else.
 type Library struct {
 	pb.UnimplementedLibraryServiceServer
-	DB *tenantdb.DB
+	DB *firmdb.DB
 }
 
 const inUse = ` FROM core.library_items i JOIN core.library_versions v ON v.item_id=i.id AND v.id=i.live_version WHERE i.retired_at IS NULL AND v.state='approved' `

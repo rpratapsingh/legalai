@@ -18,7 +18,7 @@ import { type ReactNode, useRef, useState } from "react";
 import { called, usePeople } from "./access";
 import { useMe, useMatters } from "./data";
 import { Page } from "./shell";
-import { Button, Dot, Eyebrow, Field, Label, Problem, Waiting } from "./ui";
+import { Button, Dot, Eyebrow, Field, Label, ErrorNote, Waiting } from "./ui";
 
 export const kindNames: Record<LibraryKind, { one: string; many: string; about: string }> = {
   template: { one: "Template", many: "Templates", about: "Sections with gaps that a draft fills" },
@@ -117,7 +117,7 @@ export function Library() {
         />
       </div>
       {all.isPending && <Waiting>Loading the library…</Waiting>}
-      {all.error && <Problem error={all.error} retry={() => void all.refetch()} />}
+      {all.error && <ErrorNote error={all.error} retry={() => void all.refetch()} />}
       {all.data && shown.length === 0 && (
         <p className="text-soft">
           {all.data.length ? "Nothing matches." : "Nothing is here yet. Suggest the first item."}
@@ -176,7 +176,7 @@ export function LibraryItemPage() {
   if (item.error)
     return (
       <Page>
-        <Problem error={item.error} />
+        <ErrorNote error={item.error} />
       </Page>
     );
   return (
@@ -239,7 +239,7 @@ export function Item({ item }: { item: LibraryItem }) {
           )}
         </span>
       </div>
-      {retire.error && <Problem error={retire.error} />}
+      {retire.error && <ErrorNote error={retire.error} />}
       <Owner item={item} may={!!me && (me.isLibraryApprover || me.id === item.ownerId)} onDone={settle} />
       <div className="mt-6 grid gap-8 md:grid-cols-[1fr_230px]">
         <div className="min-w-0">
@@ -309,7 +309,7 @@ function Owner({ item, may, onDone }: { item: LibraryItem; may: boolean; onDone:
       ) : (
         <span className="text-ink">{item.owner}</span>
       )}
-      {set.error && <Problem error={set.error} />}
+      {set.error && <ErrorNote error={set.error} />}
     </p>
   );
 }
@@ -348,7 +348,7 @@ function State({
         ) : (
           approver && <Decide v={v} onDone={onDone} />
         )}
-        {withdraw.error && <Problem error={withdraw.error} />}
+        {withdraw.error && <ErrorNote error={withdraw.error} />}
       </div>
     );
   return (
@@ -414,7 +414,7 @@ function Decide({ v, onDone }: { v: LibraryVersion; onDone: () => Promise<unknow
               A newer version is approved already, so this one can only be refused.
             </p>
           ) : (
-            <Problem error={decide.error} />
+            <ErrorNote error={decide.error} />
           )}
         </div>
       )}
@@ -603,7 +603,9 @@ function FromWord({ onWords }: { onWords: (s: LibrarySection[]) => void }) {
           </select>
         </label>
       </div>
-      {(matters.error ?? files.error ?? bring.error) && <Problem error={matters.error ?? files.error ?? bring.error} />}
+      {(matters.error ?? files.error ?? bring.error) && (
+        <ErrorNote error={matters.error ?? files.error ?? bring.error} />
+      )}
       {bring.data && (
         <p role="status" className={`m-0 mt-3 ${bring.data.problem ? "text-warn" : ""}`}>
           {bring.data.problem ||
@@ -808,7 +810,7 @@ export function Editor({
             Something is missing, or a gap is not closed with ]].
           </p>
         ) : (
-          <Problem error={save.error} />
+          <ErrorNote error={save.error} />
         ))}
       <div className="flex gap-2">
         <Button type="submit" disabled={!full || (fromMatter && !clean) || save.isPending}>

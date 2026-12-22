@@ -1,9 +1,9 @@
-import type { Finding, FoundDate, Matter, Run, TimeLimit } from "@legalai/api-client";
+import type { DateCheck, FoundDate, Matter, ChronologyRun, TimeLimit } from "@legalai/api-client";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { cleanup, render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, expect, test, vi } from "vitest";
-import { Dates, ending, Findings, pick, when } from "./chronology";
+import { Dates, ending, DateChecks, pick, when } from "./chronology";
 
 afterEach(() => {
   cleanup();
@@ -59,7 +59,7 @@ const counted = (over: Partial<TimeLimit> = {}) =>
     note: "15 calendar days after 1 March 2024. That first day is not counted. Holidays and court rules are not considered.",
     ...over,
   });
-const run = (over: Partial<Run> = {}): Run => ({
+const run = (over: Partial<ChronologyRun> = {}): ChronologyRun => ({
   id: "r",
   matterId: "p",
   title: "Chronology",
@@ -105,21 +105,21 @@ test("a missing year is said, never guessed", () => {
 
 test("a large task waits, and starts only when the lawyer agrees", async () => {
   const sent = serve({
-    "/matters/p/runs": { runs: [run({ status: "waiting", filesDone: 0 })] },
-    "/matters/p/dates": { dates: [], limits: [] },
-    "/runs/r": { run: run({ status: "waiting", filesDone: 0 }), parts: [] },
+    "/matters/p/chronology-runs": { chronologyRuns: [run({ status: "waiting", filesDone: 0 })] },
+    "/matters/p/dates": { dates: [], timeLimits: [] },
+    "/chronology-runs/r": { run: run({ status: "waiting", filesDone: 0 }), parts: [] },
   });
   show(<Dates matter={matter("editor")} />);
   expect(await screen.findByText("Read 2 files, 300 pages?")).toBeTruthy();
   expect(sent).toEqual([]);
   await userEvent.click(screen.getByText("Start reading"));
-  await waitFor(() => expect(sent).toEqual(["POST /runs/r/approve"]));
+  await waitFor(() => expect(sent).toEqual(["POST /chronology-runs/r/approve"]));
 });
 
 test("dates show the document's words, and reference dates are folded but counted", async () => {
   const sent = serve({
-    "/matters/p/runs": { runs: [run()] },
-    "/runs/r": {
+    "/matters/p/chronology-runs": { chronologyRuns: [run()] },
+    "/chronology-runs/r": {
       run: run(),
       parts: [
         {
@@ -129,13 +129,13 @@ test("dates show the document's words, and reference dates are folded but counte
           status: "partial",
           note: "The dates were found but could not all be sorted.",
           dates: 2,
-          limits: 1,
+          timeLimits: 1,
         },
       ],
     },
     "/matters/p/dates": {
       dates: [date(), date({ id: "e", kind: "reference", sentence: "Notification dated 1 July 2017." })],
-      limits: [],
+      timeLimits: [],
     },
   });
   show(<Dates matter={matter("owner")} />);
@@ -150,19 +150,19 @@ test("dates show the document's words, and reference dates are folded but counte
 
 test("viewers see dates and findings but cannot decide or start anything", async () => {
   serve({
-    "/matters/p/runs": { runs: [] },
-    "/matters/p/dates": { dates: [date()], limits: [limit(), counted()] },
-    "/matters/p/findings": {
-      findings: [
+    "/matters/p/chronology-runs": { chronologyRuns: [] },
+    "/matters/p/dates": { dates: [date()], timeLimits: [limit(), counted()] },
+    "/matters/p/date-checks": {
+      dateChecks: [
         { id: "f", kind: "possible_deadline", review: "open", date: date() },
-        { id: "g", kind: "time_limit", review: "open", limit: limit() },
+        { id: "g", kind: "time_limit", review: "open", timeLimit: limit() },
       ],
     },
   });
   show(
     <>
       <Dates matter={matter("viewer")} />
-      <Findings matter={matter("viewer")} />
+      <DateChecks matter={matter("viewer")} />
     </>,
   );
   expect(await screen.findByText("Possible deadline: 14 Mar 2024")).toBeTruthy();
@@ -173,11 +173,11 @@ test("viewers see dates and findings but cannot decide or start anything", async
 test("findings are searched, filtered and put in order of seriousness", () => {
   const finding = (
     id: string,
-    kind: Finding["kind"],
-    review: Finding["review"],
+    kind: DateCheck["kind"],
+    review: DateCheck["review"],
     day: string,
     sentence: string,
-  ): Finding => ({ id, kind, review, date: date({ id, day, sentence }) });
+  ): DateCheck => ({ id, kind, review, date: date({ id, day, sentence }) });
   const all = [
     finding("a", "year_missing", "open", "2000-02-02", "The loom stopped."),
     finding("b", "possible_deadline", "confirmed", "2024-05-01", "Pay by 1 May."),
@@ -195,13 +195,13 @@ test("findings are searched, filtered and put in order of seriousness", () => {
 
 test("a worked-out date is marked, says how it was counted, and stands in order", async () => {
   const sent = serve({
-    "/matters/p/runs": { runs: [] },
+    "/matters/p/chronology-runs": { chronologyRuns: [] },
     "/matters/p/dates": {
       dates: [
         date({ day: "2024-03-01", sentence: "Dated 1 March 2024." }),
         date({ id: "e", day: "2024-04-01", sentence: "He left on 1 April 2024." }),
       ],
-      limits: [counted()],
+      timeLimits: [counted()],
     },
   });
   show(<Dates matter={matter("owner")} />);
@@ -215,18 +215,18 @@ test("a worked-out date is marked, says how it was counted, and stands in order"
   const rows = screen.getAllByRole("listitem").map((r) => r.textContent);
   expect(rows.map((r) => /Dated|Ends|left/.exec(r ?? "")?.[0])).toEqual(["Dated", "Ends", "left"]);
   await userEvent.click(screen.getAllByText("Confirm")[1]!);
-  await waitFor(() => expect(sent).toEqual(['PUT /limits/m/review {"review":"confirmed","ends":"2024-03-16"}']));
+  await waitFor(() => expect(sent).toEqual(['PUT /time-limits/m/review {"review":"confirmed","ends":"2024-03-16"}']));
 });
 
 test("without a certain start the lawyer types it, and cannot confirm before", async () => {
   const sent = serve({
-    "/matters/p/runs": { runs: [] },
-    "/matters/p/dates": { dates: [], limits: [limit()] },
-    "/matters/p/findings": { findings: [{ id: "g", kind: "time_limit", review: "open", limit: limit() }] },
+    "/matters/p/chronology-runs": { chronologyRuns: [] },
+    "/matters/p/dates": { dates: [], timeLimits: [limit()] },
+    "/matters/p/date-checks": { dateChecks: [{ id: "g", kind: "time_limit", review: "open", timeLimit: limit() }] },
   });
   for (const tab of [
     <Dates key="dates" matter={matter("editor")} />,
-    <Findings key="findings" matter={matter("editor")} />,
+    <DateChecks key="findings" matter={matter("editor")} />,
   ]) {
     show(tab);
     expect(await screen.findByText("Pay within fifteen days of receipt.")).toBeTruthy();
@@ -235,14 +235,17 @@ test("without a certain start the lawyer types it, and cannot confirm before", a
     expect(screen.getByText("Dismiss")).toBeTruthy();
     await userEvent.type(screen.getByLabelText("Starting date"), "2024-03-14");
     await userEvent.click(screen.getByText("Work out the end date"));
-    await waitFor(() => expect(sent.splice(0)).toEqual(['PUT /limits/l/start {"day":"2024-03-14"}']));
+    await waitFor(() => expect(sent.splice(0)).toEqual(['PUT /time-limits/l/start {"day":"2024-03-14"}']));
     cleanup();
   }
 });
 
 test("a limit we must not count says why and takes no starting date", async () => {
   const hours = limit({ canCount: false, note: "This limit is in hours. Work it out from the exact time." });
-  serve({ "/matters/p/runs": { runs: [] }, "/matters/p/dates": { dates: [], limits: [hours] } });
+  serve({
+    "/matters/p/chronology-runs": { chronologyRuns: [] },
+    "/matters/p/dates": { dates: [], timeLimits: [hours] },
+  });
   show(<Dates matter={matter("owner")} />);
   expect(await screen.findByText(hours.note)).toBeTruthy();
   expect(screen.queryByLabelText("Starting date")).toBeNull();
@@ -250,9 +253,9 @@ test("a limit we must not count says why and takes no starting date", async () =
 });
 
 test("time limits are found by their words, and those without an end date come last", () => {
-  const all: Finding[] = [
-    { id: "a", kind: "time_limit", review: "open", limit: limit() },
-    { id: "b", kind: "time_limit", review: "open", limit: counted() },
+  const all: DateCheck[] = [
+    { id: "a", kind: "time_limit", review: "open", timeLimit: limit() },
+    { id: "b", kind: "time_limit", review: "open", timeLimit: counted() },
     { id: "c", kind: "possible_deadline", review: "open", date: date() },
   ];
   expect(

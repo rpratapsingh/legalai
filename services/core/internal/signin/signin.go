@@ -23,8 +23,8 @@ import (
 	"golang.org/x/oauth2"
 
 	"legalai.local/legalai/libs/go/authz"
+	"legalai.local/legalai/libs/go/firmdb"
 	"legalai.local/legalai/libs/go/telemetry"
-	"legalai.local/legalai/libs/go/tenantdb"
 	"legalai.local/legalai/services/core/internal/pace"
 )
 
@@ -47,7 +47,7 @@ type Config struct {
 }
 
 type Handler struct {
-	db     *tenantdb.DB
+	db     *firmdb.DB
 	key    ed25519.PrivateKey
 	cfg    Config
 	logins map[string]*login
@@ -84,7 +84,7 @@ func (l *login) ready() (*oauth2.Config, *oidc.IDTokenVerifier, error) {
 	return l.oauth, l.verify, nil
 }
 
-func New(ctx context.Context, db *tenantdb.DB, key ed25519.PrivateKey, cfg Config) (*Handler, error) {
+func New(ctx context.Context, db *firmdb.DB, key ed25519.PrivateKey, cfg Config) (*Handler, error) {
 	h := &Handler{pace: pace.New(cfg.PerMinute), db: db, key: key, cfg: cfg, logins: map[string]*login{}}
 	cfg.Main.Name = Main
 	for _, p := range cfg.More {
@@ -275,11 +275,11 @@ func (h *Handler) Check(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if err == nil {
-		issue, token := authz.Issue, ""
+		sign, token := authz.Issue, ""
 		if reviewer {
-			issue = authz.IssueReviewer
+			sign = authz.IssueReviewer
 		}
-		if token, err = issue(h.key, firm, person, time.Now()); err == nil {
+		if token, err = sign(h.key, firm, person, time.Now()); err == nil {
 			w.Header().Set(authz.Header, token)
 			w.WriteHeader(http.StatusOK)
 			return

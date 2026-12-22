@@ -1,7 +1,7 @@
 import { core, type NewSyncKey, read, type SignIn } from "@legalai/api-client";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
-import { Button, Eyebrow, Mark, Problem, SignInForm, Waiting } from "./ui";
+import { Button, Eyebrow, Mark, ErrorNote, SignInForm, Waiting } from "./ui";
 
 export function SignInPage() {
   return (
@@ -35,7 +35,7 @@ export function SignInSettings() {
     },
   });
   if (now.isPending) return <Waiting>Loading…</Waiting>;
-  if (now.error) return <Problem error={now.error} retry={() => void now.refetch()} />;
+  if (now.error) return <ErrorNote error={now.error} retry={() => void now.refetch()} />;
   return (
     <>
       <Eyebrow className="mb-1">Login</Eyebrow>
@@ -75,7 +75,7 @@ export function SignInSettings() {
           {now.data.keys.length ? "Make another key" : "Make a key"}
         </Button>
       )}
-      {make.error && <Problem error={make.error} />}
+      {make.error && <ErrorNote error={make.error} />}
     </>
   );
 }
@@ -156,7 +156,7 @@ function Ways({ now, onDone }: { now: SignIn; onDone: () => Promise<unknown> }) 
           </Button>
         </div>
       )}
-      {code.error && <Problem error={code.error} />}
+      {code.error && <ErrorNote error={code.error} />}
       {now.logins.length > 0 && (
         <p className="mt-0 mb-1 text-[13px] text-soft">
           Only people with an address at {now.logins.map((l) => l.domain).join(", ")} can sign in.
@@ -205,7 +205,7 @@ function KeyLine({ k, onDone }: { k: SignIn["keys"][number]; onDone: () => Promi
           </Button>
         </div>
       )}
-      {end.error && <Problem error={end.error} />}
+      {end.error && <ErrorNote error={end.error} />}
     </li>
   );
 }

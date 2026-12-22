@@ -12,14 +12,14 @@ import (
 	"google.golang.org/grpc/status"
 
 	pb "legalai.local/legalai/contracts/gen/go/corev1"
-	"legalai.local/legalai/libs/go/tenantdb"
+	"legalai.local/legalai/libs/go/firmdb"
 )
 
 // Eraser answers the job that erases what was approved. It takes no identity and
 // gives none out: the database functions allow only what is due.
 type Eraser struct {
 	pb.UnimplementedDeletionServiceServer
-	DB *tenantdb.DB
+	DB *firmdb.DB
 }
 
 func (e *Eraser) do(ctx context.Context, what string, fn func(pgx.Tx) error) error {

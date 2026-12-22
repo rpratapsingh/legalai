@@ -30,8 +30,8 @@ import (
 	"legalai.local/legalai/libs/go/telemetry"
 	"legalai.local/legalai/services/corpus/internal/acts"
 	"legalai.local/legalai/services/corpus/internal/codes"
+	"legalai.local/legalai/services/corpus/internal/lawreview"
 	"legalai.local/legalai/services/corpus/internal/library"
-	"legalai.local/legalai/services/corpus/internal/review"
 	"legalai.local/legalai/services/corpus/migrations"
 )
 
@@ -203,7 +203,7 @@ func serve(ctx context.Context) error {
 		return errors.New("SCOPE_PUBLIC_KEY is missing; get it from `core public-key`")
 	}
 	// Only the review pages are reached from outside, and only by a reviewer.
-	web := &http.Server{Addr: os.Getenv("CORPUS_HTTP_ADDR"), Handler: review.New(law, key), ReadHeaderTimeout: 5 * time.Second, ReadTimeout: 15 * time.Second, WriteTimeout: 30 * time.Second, IdleTimeout: 2 * time.Minute}
+	web := &http.Server{Addr: os.Getenv("CORPUS_HTTP_ADDR"), Handler: lawreview.New(law, key), ReadHeaderTimeout: 5 * time.Second, ReadTimeout: 15 * time.Second, WriteTimeout: 30 * time.Second, IdleTimeout: 2 * time.Minute}
 	errs := make(chan error, 2)
 	go func() { errs <- web.ListenAndServe() }()
 	go func() { errs <- g.Serve(l) }()

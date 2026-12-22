@@ -15,7 +15,7 @@ import { Fragment, type ReactNode, useEffect, useRef, useState } from "react";
 import { caseTitle, citation, day, laterLabel, place } from "./format";
 import { codeNames } from "./sections";
 import { Person } from "./shell";
-import { Button, Eyebrow, Label, Mark, Problem, TriangleAlert, Waiting } from "./ui";
+import { Button, Eyebrow, Label, Mark, ErrorNote, TriangleAlert, Waiting } from "./ui";
 
 type Case = ReviewItem["cited"];
 const named = (c: Case) => `${caseTitle(c.title)}, ${citation(c.citations[0] ?? "")}`;
@@ -41,8 +41,8 @@ interface Lane<I extends { id: string; state: ReviewState }> {
 const later: Lane<ReviewItem> = {
   key: "later",
   name: "Later treatment",
-  list: (state): Promise<ReviewQueue> => read(corpus.GET("/v1/review", { params: { query: { state } } })),
-  decide: (itemId, body) => read(corpus.POST("/v1/review/{itemId}", { params: { path: { itemId } }, body })),
+  list: (state): Promise<ReviewQueue> => read(corpus.GET("/v1/law-review", { params: { query: { state } } })),
+  decide: (itemId, body) => read(corpus.POST("/v1/law-review/{itemId}", { params: { path: { itemId } }, body })),
   title: (i) => caseTitle(i.cited.title),
   line: (i) => `${laterLabel(i.kind, true)} · cited by ${i.timesCited.toLocaleString("en-IN")}`,
   entry: (i) => <Entry item={i} />,
@@ -61,8 +61,8 @@ const side = (s: CodeItem["old"]) => `${codeNames[s.code]}${s.section && ` ${s.s
 const rows: Lane<CodeItem> = {
   key: "codes",
   name: "Criminal codes",
-  list: (state): Promise<CodeQueue> => read(corpus.GET("/v1/review-codes", { params: { query: { state } } })),
-  decide: (itemId, body) => read(corpus.POST("/v1/review-codes/{itemId}", { params: { path: { itemId } }, body })),
+  list: (state): Promise<CodeQueue> => read(corpus.GET("/v1/law-review-codes", { params: { query: { state } } })),
+  decide: (itemId, body) => read(corpus.POST("/v1/law-review-codes/{itemId}", { params: { path: { itemId } }, body })),
   title: (i) =>
     i.kind === "dropped"
       ? `${side(i.old)}, dropped`
@@ -74,7 +74,7 @@ const rows: Lane<CodeItem> = {
 };
 
 /** Where our own lawyers check public law for every firm. */
-export function Review({ me }: { me: Me }) {
+export function LawReview({ me }: { me: Me }) {
   const [codes, setCodes] = useState(false);
   const pick = (
     <div className="flex gap-1 px-3 pb-3" role="group" aria-label="What to review">
@@ -221,7 +221,7 @@ function Desk<I extends { id: string; state: ReviewState }>({
         )}
         {queue.error && (
           <div className="p-8">
-            <Problem error={queue.error} retry={() => void queue.refetch()} />
+            <ErrorNote error={queue.error} retry={() => void queue.refetch()} />
           </div>
         )}
         {queue.data && !item && (
@@ -230,7 +230,7 @@ function Desk<I extends { id: string; state: ReviewState }>({
         {item && <Fragment key={item.id}>{lane.entry(item)}</Fragment>}
         {(item || last) && (
           <div className="border-t border-line px-5 py-3 md:px-8">
-            {decide.error && <Problem error={decide.error} />}
+            {decide.error && <ErrorNote error={decide.error} />}
             <div className="flex flex-wrap items-center gap-2">
               {item && (
                 <>
@@ -310,7 +310,7 @@ function Marked({ text, words }: { text: string; words: string }) {
 function Entry({ item }: { item: ReviewItem }) {
   const detail = useQuery<ReviewDetail>({
     queryKey: ["review-item", item.id],
-    queryFn: () => read(corpus.GET("/v1/review/{itemId}", { params: { path: { itemId: item.id } } })),
+    queryFn: () => read(corpus.GET("/v1/law-review/{itemId}", { params: { path: { itemId: item.id } } })),
   });
   const by = item.by ?? item.foundIn;
   return (
@@ -340,7 +340,7 @@ function Entry({ item }: { item: ReviewItem }) {
           </p>
         )}
         {detail.isPending && <Waiting>Opening the text…</Waiting>}
-        {detail.error && <Problem error={detail.error} retry={() => void detail.refetch()} />}
+        {detail.error && <ErrorNote error={detail.error} retry={() => void detail.refetch()} />}
         {detail.data && (
           <>
             <Eyebrow className="mt-6">The words it rests on</Eyebrow>
@@ -406,7 +406,7 @@ const asks: Record<CodeItem["kind"], string> = {
 function CodeEntry({ item }: { item: CodeItem }) {
   const history = useQuery({
     queryKey: ["review-item", item.id],
-    queryFn: () => read(corpus.GET("/v1/review-codes/{itemId}", { params: { path: { itemId: item.id } } })),
+    queryFn: () => read(corpus.GET("/v1/law-review-codes/{itemId}", { params: { path: { itemId: item.id } } })),
   });
   const box = (name: string, s: CodeItem["old"], none: string) => (
     <section className="rounded border border-line p-4">
@@ -456,7 +456,7 @@ function CodeEntry({ item }: { item: CodeItem }) {
             )}
           </>
         )}
-        {history.error && <Problem error={history.error} retry={() => void history.refetch()} />}
+        {history.error && <ErrorNote error={history.error} retry={() => void history.refetch()} />}
         {history.data && <History all={history.data.history} />}
       </div>
     </div>

@@ -1,7 +1,8 @@
 """Finds names that docs/glossary.md replaced, in code, contracts, migrations and
 settings. Prose, generated code and outside standards are left alone.
 
-Only reports for now (make check-names). Once the renames are done it fails CI.
+It fails CI when one comes back. An exception is written next to its name, with
+the reason the old word is right there.
 """
 
 import pathlib
@@ -38,20 +39,42 @@ OLD = {
         r"|/matters/[^/\s\"'`]+/documents\b",
         r"",
     ),
+    # A key is issued at sign-in, and court papers speak of "the issue of process"
+    # and "facts in issue": those are not a problem found in the files.
     "issue": (
         "problem",
-        r"\b([Ii]ssues?|issue_runs|issue_files|IssueRun|IssueKind|IssueList)\b",
-        r"[Ii]ssuer|IssueAt|issued|GitHub",
+        r"\b([Ii]ssues?|issue_runs|issue_files|issue_id|IssueRun|IssueKind|IssueList|find_issues|propose_finding)\b|/issue-runs\b",
+        r"[Ii]ssuer|issued|GitHub|authz\.Issue|\bIssue(Reviewer)?\(|\bissue\(key|// Issue|issue of|issue the|in issue|\|issue\|",
     ),
-    "finding": ("date check", r"\b(agents\.findings|findings_|Finding(s|Kind|List)?\b|/findings/\{)", r""),
-    "audit_events": ("activity", r"\baudit_events\b|/v1/log\b|/matters/[^/\s\"'`]+/log\b", r""),
-    "draft block": ("draft paragraph", r"\b(draft_blocks|block_id|blockId|BlockId|BlockID|DraftBlock\w*)\b", r""),
-    "limits": ("time limits", r"\bagents\.limits\b", r""),
-    "runs": ("chronology runs", r"\bagents\.runs\b", r""),
+    # The Findings tab is a place and keeps its name, and the corpus has findings
+    # of its own: what a judgment says happened to an older one.
+    "finding": (
+        "date check",
+        r"\b(agents\.findings|findings_\w+|FindingList|FindingKind|listFindings|reviewFinding)\b|/findings/\{|/v1/matters/\{matterId\}/findings[\"`]",
+        r"",
+    ),
+    "audit_events": ("activity", r"\baudit_events\b|/v1/log\b|/matters/[^/\s\"'`]+/log\b|\blog\.opened\b", r""),
+    "draft block": (
+        "draft paragraph",
+        r"\b(draft_blocks|block_id|blockId|BlockId|BlockID|DraftBlock\w*)\b|/draft-blocks\b|/draft-sections/[^/\s]+/blocks\b",
+        r"",
+    ),
+    "limits": ("time limits", r"\bagents\.limits\b|/v1/limits/|\blimit_id\b", r""),
+    "runs": ("chronology runs", r"\bagents\.runs\b|/v1/runs/|/matters/\{[^}]+\}/runs\b", r""),
+    "contracts": (
+        "contract reviews",
+        r"/v1/contracts/|/matters/\{[^}]+\}/contracts\b|\$matterId/contracts\b",
+        r"",
+    ),
+    "review": ("law review", r"/v1/review(-codes)?\b", r""),
     "holds": ("legal holds", r"\bcore\.holds\b|/v1/holds\b", r""),
     "walls": ("ethical walls", r"/v1/walls\b", r""),
     "tenantdb": ("firmdb", r"\btenantdb\b", r""),
-    "records": ("modelcalls", r"\bmodelgw/internal/records\b|\brecords\.(Store|Server|Call)\b", r""),
+    "records": (
+        "model calls",
+        r"\bmodelgw/internal/records\b|\brecords\.(Store|Server|Call)\b|\bmodelgw\.(calls|call_sources)\b|\brecord\.opened\b",
+        r"",
+    ),
 }
 
 

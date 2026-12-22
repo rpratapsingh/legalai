@@ -6,7 +6,7 @@
 CREATE FUNCTION core.log_decision(p_matter uuid, p_on text, p_item uuid, p_how text, p_in uuid) RETURNS void
 LANGUAGE plpgsql SECURITY DEFINER SET search_path = pg_catalog, core AS $$
 BEGIN
-  IF p_on NOT IN ('date', 'limit', 'finding', 'problem', 'cell', 'rule', 'edit', 'draft', 'section', 'block', 'note')
+  IF p_on NOT IN ('date', 'time_limit', 'date_check', 'problem', 'cell', 'rule', 'edit', 'draft', 'section', 'paragraph', 'note')
     OR p_how !~ '^[a-z_]{1,20}$' OR p_item IS NULL
     OR NOT EXISTS (SELECT 1 FROM core.matter_access WHERE firm_id = core.my_firm() AND person_id = core.me() AND matter_id = p_matter AND role IN ('owner', 'editor')) THEN
     RAISE EXCEPTION 'not found' USING ERRCODE = 'P0002';

@@ -12,7 +12,7 @@ import (
 	"github.com/jackc/pgx/v5"
 
 	"legalai.local/legalai/libs/go/authz"
-	"legalai.local/legalai/libs/go/tenantdb"
+	"legalai.local/legalai/libs/go/firmdb"
 	"legalai.local/legalai/libs/go/testdb"
 	"legalai.local/legalai/services/core/internal/pace"
 	"legalai.local/legalai/services/core/migrations"
@@ -21,7 +21,7 @@ import (
 func TestTheAddinsKey(t *testing.T) {
 	ctx := context.Background()
 	adminURL, app := testdb.New(t, "app_core", migrations.FS)
-	db, err := tenantdb.Open(ctx, app, "")
+	db, err := firmdb.Open(ctx, app, "")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -87,9 +87,9 @@ func TestTheAddinsKey(t *testing.T) {
 	id := uuid.NewString()
 	matters := "/api/core/v1/matters"
 	check("the panel's matters", 200, "GET", matters, "", k)
-	check("a review", 200, "GET", "/api/agents/v1/contracts/"+id+"/word", "", k)
+	check("a review", 200, "GET", "/api/agents/v1/contract-reviews/"+id+"/word", "", k)
 	check("a decision", 200, "PUT", "/api/agents/v1/contract-rules/"+id+"/edit", "", k)
-	for _, no := range [][2]string{{"POST", matters}, {"GET", "/api/core/v1/me"}, {"GET", "/api/core/v1/matters/" + id}, {"GET", "/api/core/v1/activity"}, {"GET", "/api/core/v1/people"}, {"GET", "/api/agents/v1/contracts/" + id}, {"DELETE", "/api/agents/v1/contracts/" + id + "/word"},
+	for _, no := range [][2]string{{"POST", matters}, {"GET", "/api/core/v1/me"}, {"GET", "/api/core/v1/matters/" + id}, {"GET", "/api/core/v1/activity"}, {"GET", "/api/core/v1/people"}, {"GET", "/api/agents/v1/contract-reviews/" + id}, {"DELETE", "/api/agents/v1/contract-reviews/" + id + "/word"},
 		{"GET", matters + "/"}, {"GET", "/x" + matters}, {"GET", matters + "/../activity"}, {"GET", "/api/research/v1/matters/" + id + "/threads"}, {"POST", "/api/core/v1/matters/" + id + "/documents"}} {
 		check("beyond the panel: "+no[0]+" "+no[1], 401, no[0], no[1], "", k)
 		check("a cookie does not widen it: "+no[1], 401, no[0], no[1], mine, k)

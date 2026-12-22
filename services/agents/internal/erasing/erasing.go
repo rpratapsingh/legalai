@@ -14,15 +14,15 @@ import (
 	rpb "legalai.local/legalai/contracts/gen/go/researchv1"
 	spb "legalai.local/legalai/contracts/gen/go/searchv1"
 	"legalai.local/legalai/libs/go/erase"
+	"legalai.local/legalai/libs/go/firmdb"
 	"legalai.local/legalai/libs/go/temporalx"
-	"legalai.local/legalai/libs/go/tenantdb"
 )
 
 // Name is part of the contract with the ingest service.
 const Name = "EraseWork"
 
 type Eraser struct {
-	DB      *tenantdb.DB
+	DB      *firmdb.DB
 	Files   spb.SearchEraseServiceClient
 	Threads rpb.ThreadEraseServiceClient
 	Records mpb.RecordEraseServiceClient // what was sent to the models and came back

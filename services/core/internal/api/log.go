@@ -109,7 +109,7 @@ type logDetail struct {
 }
 
 func (s *server) page(ctx context.Context, f logFilter) (Activity, error) {
-	out, err := s.readLog(ctx, f, logPage+1, "log.opened")
+	out, err := s.readLog(ctx, f, logPage+1, "activity.opened")
 	more := len(out) > logPage
 	if more {
 		out = out[:logPage]
@@ -251,7 +251,7 @@ func said(action, about string, d logDetail) string {
 		return "Asked a question"
 	case "source.opened":
 		return "Opened a source in a file"
-	case "record.opened":
+	case "model_call.opened":
 		return "Opened the record of a model call"
 	case "files.searched":
 		return "Searched the files"
@@ -340,7 +340,7 @@ func said(action, about string, d logDetail) string {
 			return "Put edits of a contract review into Word"
 		}
 		return "Saved " + or(map[string]string{"table": "a table", "chronology": "the chronology", "findings": "the findings", "draft": "a draft", "contract": "a contract review"}[d.What], "a file") + " as " + or(map[string]string{"excel": "Excel", "word": "Word"}[d.Format], "a file")
-	case "log.opened":
+	case "activity.opened":
 		return "Opened the activity log"
 	case "log.exported":
 		return fmt.Sprintf("Saved the activity log as Excel, %d entries", d.Entries)
@@ -358,10 +358,10 @@ func libraryKind(kind string) string {
 // decision says what a lawyer did with the AI's work, by kind and by what was
 // decided. The log keeps no words of the item, so neither does the sentence.
 func decision(on, how string) string {
-	thing := map[string]string{"date": "a date the AI found", "limit": "a time limit the AI found", "finding": "a date to check", "problem": "a problem the AI found",
+	thing := map[string]string{"date": "a date the AI found", "time_limit": "a time limit the AI found", "date_check": "a date to check", "problem": "a problem the AI found",
 		"cell": "a cell of a table", "edit": "an edit the AI proposed in a contract review", "rule": "a rule of a contract review", "note": "a note for the agent"}[on]
 	switch on + "/" + how {
-	case "limit/start_given":
+	case "time_limit/start_given":
 		return "Gave the starting date of a time limit"
 	case "cell/corrected":
 		return "Corrected a cell of a table"
@@ -379,16 +379,16 @@ func decision(on, how string) string {
 		return "Changed the outline of a draft"
 	case "section/version":
 		return "Went back to another version of a section of a draft"
-	case "block/confirmed":
-		return "Confirmed a passage of a draft that was marked check this"
-	case "block/edited":
-		return "Changed a passage of a draft"
-	case "block/removed":
+	case "paragraph/confirmed":
+		return "Confirmed a paragraph of a draft that was marked check this"
+	case "paragraph/edited":
+		return "Changed a paragraph of a draft"
+	case "paragraph/removed":
 		return "Took a passage out of a draft"
-	case "block/reopened":
-		return "Opened a passage of a draft again for checking"
-	case "block/added":
-		return "Wrote a passage of a draft"
+	case "paragraph/reopened":
+		return "Opened a paragraph of a draft again for checking"
+	case "paragraph/added":
+		return "Wrote a paragraph of a draft"
 	case "note/saved":
 		return "Saved a note the agent proposed"
 	case "note/edited":

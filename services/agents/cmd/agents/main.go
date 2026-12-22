@@ -34,19 +34,19 @@ import (
 	mpb "legalai.local/legalai/contracts/gen/go/modelgwv1"
 	rpb "legalai.local/legalai/contracts/gen/go/researchv1"
 	spb "legalai.local/legalai/contracts/gen/go/searchv1"
+	"legalai.local/legalai/libs/go/firmdb"
 	"legalai.local/legalai/libs/go/health"
 	"legalai.local/legalai/libs/go/rpc"
 	"legalai.local/legalai/libs/go/telemetry"
 	"legalai.local/legalai/libs/go/temporalx"
-	"legalai.local/legalai/libs/go/tenantdb"
 	"legalai.local/legalai/libs/go/usage"
 	"legalai.local/legalai/recipes"
 	"legalai.local/legalai/services/agents/internal/api"
 	"legalai.local/legalai/services/agents/internal/contracts"
 	"legalai.local/legalai/services/agents/internal/drafts"
 	"legalai.local/legalai/services/agents/internal/erasing"
-	"legalai.local/legalai/services/agents/internal/issues"
 	"legalai.local/legalai/services/agents/internal/job"
+	"legalai.local/legalai/services/agents/internal/problems"
 	"legalai.local/legalai/services/agents/internal/runs"
 	"legalai.local/legalai/services/agents/internal/tables"
 	"legalai.local/legalai/services/agents/internal/tasks"
@@ -141,9 +141,9 @@ func (s starter) StopTable(ctx context.Context, fill uuid.UUID) error {
 	return err
 }
 
-func (s starter) FindIssues(ctx context.Context, run uuid.UUID, parallel int) error {
-	_, err := s.ExecuteWorkflow(ctx, client.StartWorkflowOptions{ID: "issues-" + run.String(), TaskQueue: runs.Queue,
-		WorkflowIDReusePolicy: enums.WORKFLOW_ID_REUSE_POLICY_REJECT_DUPLICATE, WorkflowExecutionTimeout: issues.Longest}, issues.WorkflowName, run.String(), parallel)
+func (s starter) FindProblems(ctx context.Context, run uuid.UUID, parallel int) error {
+	_, err := s.ExecuteWorkflow(ctx, client.StartWorkflowOptions{ID: "problems-" + run.String(), TaskQueue: runs.Queue,
+		WorkflowIDReusePolicy: enums.WORKFLOW_ID_REUSE_POLICY_REJECT_DUPLICATE, WorkflowExecutionTimeout: problems.Longest}, problems.WorkflowName, run.String(), parallel)
 	var already *serviceerror.WorkflowExecutionAlreadyStarted
 	if errors.As(err, &already) {
 		return nil
@@ -151,8 +151,8 @@ func (s starter) FindIssues(ctx context.Context, run uuid.UUID, parallel int) er
 	return err
 }
 
-func (s starter) StopIssues(ctx context.Context, run uuid.UUID) error {
-	err := s.SignalWorkflow(ctx, "issues-"+run.String(), "", issues.Signal, "stop")
+func (s starter) StopProblems(ctx context.Context, run uuid.UUID) error {
+	err := s.SignalWorkflow(ctx, "problems-"+run.String(), "", problems.Signal, "stop")
 	var gone *serviceerror.NotFound
 	if errors.As(err, &gone) {
 		return nil // it has just finished
@@ -230,11 +230,11 @@ func serve(ctx context.Context, web, work bool) error {
 	if err != nil {
 		return err
 	}
-	problems, err := recipes.LoadIssues()
+	problemRecipe, err := recipes.LoadProblems()
 	if err != nil {
 		return err
 	}
-	db, err := tenantdb.Open(ctx, os.Getenv("AGENTS_DB_WRITE_URL"), os.Getenv("AGENTS_DB_READ_URL"))
+	db, err := firmdb.Open(ctx, os.Getenv("AGENTS_DB_WRITE_URL"), os.Getenv("AGENTS_DB_READ_URL"))
 	if err != nil {
 		return err
 	}
@@ -282,9 +282,9 @@ func serve(ctx context.Context, web, work bool) error {
 		w.RegisterWorkflowWithOptions(contracts.ReviewContract, workflow.RegisterOptions{Name: contracts.WorkflowName})
 		w.RegisterActivityWithOptions(&contracts.Activities{Base: job.Base{DB: db, Work: corepb.NewWorkServiceClient(links["CORE_GRPC_ADDR"]), Public: key}, Files: spb.NewSearchServiceClient(links["SEARCH_ADDR"]),
 			Models: mpb.NewModelGatewayServiceClient(links["MODELGW_ADDR"]), Recipe: contract, Batch: sources}, activity.RegisterOptions{Name: contracts.Prefix})
-		w.RegisterWorkflowWithOptions(issues.FindIssues, workflow.RegisterOptions{Name: issues.WorkflowName})
-		w.RegisterActivityWithOptions(&issues.Activities{Base: job.Base{DB: db, Work: corepb.NewWorkServiceClient(links["CORE_GRPC_ADDR"]), Public: key}, Matters: core, Files: spb.NewSearchServiceClient(links["SEARCH_ADDR"]),
-			Models: mpb.NewModelGatewayServiceClient(links["MODELGW_ADDR"]), Recipe: problems, Batch: sources}, activity.RegisterOptions{Name: issues.Prefix})
+		w.RegisterWorkflowWithOptions(problems.FindProblems, workflow.RegisterOptions{Name: problems.WorkflowName})
+		w.RegisterActivityWithOptions(&problems.Activities{Base: job.Base{DB: db, Work: corepb.NewWorkServiceClient(links["CORE_GRPC_ADDR"]), Public: key}, Matters: core, Files: spb.NewSearchServiceClient(links["SEARCH_ADDR"]),
+			Models: mpb.NewModelGatewayServiceClient(links["MODELGW_ADDR"]), Recipe: problemRecipe, Batch: sources}, activity.RegisterOptions{Name: problems.Prefix})
 		w.RegisterActivityWithOptions((&erasing.Eraser{DB: db, Files: spb.NewSearchEraseServiceClient(links["SEARCH_ADDR"]), Threads: rpb.NewThreadEraseServiceClient(links["RESEARCH_GRPC_ADDR"]), Records: mpb.NewRecordEraseServiceClient(links["MODELGW_ADDR"])}).EraseWork, activity.RegisterOptions{Name: erasing.Name})
 		if err := w.Start(); err != nil {
 			return err
@@ -293,7 +293,7 @@ func serve(ctx context.Context, web, work bool) error {
 	}
 	errs := make(chan error, 1)
 	if web {
-		s := &http.Server{Addr: os.Getenv("AGENTS_ADDR"), Handler: api.New(api.Needs{DB: db, Core: core, Threads: threads, Law: law, Jobs: starter{t}, Recipes: known, Agents: agents, Table: table, Issues: problems, Draft: draft, Contract: contract, Library: corepb.NewLibraryServiceClient(links["CORE_GRPC_ADDR"]), Key: key}), ReadHeaderTimeout: 5 * time.Second, ReadTimeout: 15 * time.Second, WriteTimeout: 30 * time.Second, IdleTimeout: 2 * time.Minute}
+		s := &http.Server{Addr: os.Getenv("AGENTS_ADDR"), Handler: api.New(api.Needs{DB: db, Core: core, Threads: threads, Law: law, Jobs: starter{t}, Recipes: known, Agents: agents, Table: table, Problems: problemRecipe, Draft: draft, Contract: contract, Library: corepb.NewLibraryServiceClient(links["CORE_GRPC_ADDR"]), Key: key}), ReadHeaderTimeout: 5 * time.Second, ReadTimeout: 15 * time.Second, WriteTimeout: 30 * time.Second, IdleTimeout: 2 * time.Minute}
 		go func() { errs <- s.ListenAndServe() }()
 		defer func() {
 			bye, cancel := context.WithTimeout(context.Background(), 20*time.Second)
