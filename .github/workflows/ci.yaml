@@ -41,6 +41,9 @@ jobs:
       - name: Names (report only)
         continue-on-error: true
         run: go tool -modfile=tools/go.mod golangci-lint run -c .golangci-names.yml ./...
+      - name: Old names of the glossary (report only)
+        continue-on-error: true
+        run: python3 infra/local/check_names.py
 
   infra:
     runs-on: ubuntu-latest

@@ -139,6 +139,8 @@ make up            # databases, search, queue, storage, sign-in, gateway
 make dev           # every service, then open http://127.0.0.1:8080
 make load-sample   # about 1,000 public judgments, while dev runs
 make lint          # Go, TypeScript and Python, as CI checks them
+make check-names   # old names that docs/glossary.md replaced
+make reset-firms   # delete every firm's data here and start empty; CONFIRM=yes
 make format        # fixes the format in place
 make test          # all Go tests
 make test-flow     # the whole product, through the real gateway

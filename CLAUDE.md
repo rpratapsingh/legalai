@@ -20,6 +20,9 @@ Legal AI for Indian law firms. Order of things: firm → client → project → 
 12. Claude runs on the India route only. Never use a model name that starts with `global.`
 13. The text of a real Act is stored only with its source and a written approval. Until then, only invented Acts.
 
+## Names
+Each thing has one name, the same on screen, in the code, the API and the database: see `docs/glossary.md`. A new thing gets its name there first.
+
 ## Where code goes
 - Go by default. Python only in `services/docproc` and for model work. TypeScript in `apps` and `libs/ts`.
 - A service never imports another service or reads its tables. Change `contracts/` first.
