@@ -9,7 +9,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
-	"log/slog"
+	"legalai.local/legalai/libs/go/rpcerr"
 	"net/http"
 	"strings"
 	"time"
@@ -17,7 +17,6 @@ import (
 
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
-	"github.com/jackc/pgx/v5/pgconn"
 	"golang.org/x/sync/errgroup"
 	"google.golang.org/grpc/codes"
 	"google.golang.org/grpc/status"
@@ -60,18 +59,6 @@ func (s *Server) EnsureIndex(ctx context.Context) error {
 		}}}, nil)
 }
 
-func hide(ctx context.Context, what string, err error) error {
-	var pg *pgconn.PgError
-	if errors.Is(err, pgx.ErrNoRows) || errors.As(err, &pg) && pg.Code == "42501" {
-		return status.Error(codes.NotFound, "not found")
-	}
-	if ctx.Err() != nil {
-		return status.FromContextError(ctx.Err()).Err()
-	}
-	slog.ErrorContext(ctx, "search call failed", "call", what) // the error may quote the text
-	return status.Error(codes.Unavailable, "search is unavailable")
-}
-
 // PutPassages is safe to repeat: the same text in the same place keeps its ID.
 func (s *Server) PutPassages(ctx context.Context, in *pb.PutPassagesRequest) (*pb.PutPassagesResponse, error) {
 	matter, e1 := uuid.Parse(in.MatterId)
@@ -93,13 +80,13 @@ func (s *Server) PutPassages(ctx context.Context, in *pb.PutPassagesRequest) (*p
 			ids[i], who.FirmID(), matter, document, in.FileName, p.Ordinal, p.Page, p.Text)
 	}
 	if err := s.DB.Write(ctx, who, func(tx pgx.Tx) error { return tx.SendBatch(ctx, batch).Close() }); err != nil {
-		return nil, hide(ctx, "put", err)
+		return nil, rpcerr.Status(ctx, "put", err)
 	}
 	for from := 0; from < len(ids); from += embedBatch {
 		to := min(from+embedBatch, len(ids))
 		r, err := s.Models.Embed(ctx, &mpb.EmbedRequest{Job: "embedding", Texts: texts[from:to], Bulk: true})
 		if err != nil {
-			return nil, hide(ctx, "embed", err)
+			return nil, rpcerr.Status(ctx, "embed", err)
 		}
 		var b bytes.Buffer
 		e := json.NewEncoder(&b)
@@ -107,11 +94,11 @@ func (s *Server) PutPassages(ctx context.Context, in *pb.PutPassagesRequest) (*p
 			_ = e.Encode(map[string]any{"index": map[string]any{"_index": s.Index, "_id": ids[i]}})
 			if err := e.Encode(map[string]any{"firm_id": who.FirmID(), "matter_id": matter, "file_id": document, "name": in.FileName,
 				"sections": citation.Sections(texts[i]), "body": texts[i], "vector": r.Vectors[i-from].Values}); err != nil {
-				return nil, hide(ctx, "index", err)
+				return nil, rpcerr.Status(ctx, "index", err)
 			}
 		}
 		if err := s.Search.Bulk(ctx, b.Bytes()); err != nil {
-			return nil, hide(ctx, "index", err)
+			return nil, rpcerr.Status(ctx, "index", err)
 		}
 	}
 	return &pb.PutPassagesResponse{}, s.Search.Do(ctx, http.MethodPost, "/"+s.Index+"/_refresh", nil, nil)
@@ -129,7 +116,7 @@ func (s *Server) SearchMatter(ctx context.Context, in *pb.SearchMatterRequest) (
 	if err := s.DB.Write(ctx, who, func(tx pgx.Tx) error {
 		return tx.QueryRow(ctx, `SELECT core.trashed_files() FROM core.matter_access WHERE matter_id=$1`, matter).Scan(&trashed)
 	}); err != nil {
-		return nil, hide(ctx, "access", err)
+		return nil, rpcerr.Status(ctx, "access", err)
 	}
 	files := make([]uuid.UUID, len(in.FileIds))
 	for i, d := range in.FileIds {
@@ -172,12 +159,12 @@ func (s *Server) SearchMatter(ctx context.Context, in *pb.SearchMatterRequest) (
 		return err
 	})
 	if err := g.Wait(); err != nil {
-		return nil, hide(ctx, "search", err)
+		return nil, rpcerr.Status(ctx, "search", err)
 	}
 	found, err := s.read(ctx, who, `SELECT p.id::text, p.file_id::text, p.file_name, p.page, p.body, p.ordinal FROM unnest($1::uuid[]) WITH ORDINALITY w(id,n)
 		JOIN search.passages p ON p.id=w.id AND p.matter_id=$2 ORDER BY w.n`, osearch.Merge(int(in.Limit), words, meaning), matter)
 	if err != nil {
-		return nil, hide(ctx, "read", err)
+		return nil, rpcerr.Status(ctx, "read", err)
 	}
 	out := &pb.SearchMatterResponse{Passages: found, KeywordOnly: keywordOnly}
 	if len(meaning) > 0 {
@@ -194,7 +181,7 @@ func (s *Server) GetContext(ctx context.Context, in *pb.GetContextRequest) (*pb.
 	found, err := s.read(ctx, authz.From(ctx), `SELECT n.id::text, n.file_id::text, n.file_name, n.page, n.body, n.ordinal FROM search.passages p
 		JOIN search.passages n ON n.file_id=p.file_id AND abs(n.ordinal-p.ordinal)<=1 WHERE p.id=$1 ORDER BY n.ordinal`, id)
 	if err != nil {
-		return nil, hide(ctx, "context", err)
+		return nil, rpcerr.Status(ctx, "context", err)
 	}
 	return &pb.GetContextResponse{Passages: found}, nil
 }
@@ -207,7 +194,7 @@ func (s *Server) ListPassages(ctx context.Context, in *pb.ListPassagesRequest) (
 	found, err := s.read(ctx, authz.From(ctx), `SELECT id::text, file_id::text, file_name, page, body, ordinal FROM search.passages
 		WHERE file_id=$1 AND ordinal>=$2 ORDER BY ordinal LIMIT $3`, document, in.FromOrdinal, in.Limit)
 	if err != nil {
-		return nil, hide(ctx, "list", err)
+		return nil, rpcerr.Status(ctx, "list", err)
 	}
 	return &pb.ListPassagesResponse{Passages: found}, nil
 }

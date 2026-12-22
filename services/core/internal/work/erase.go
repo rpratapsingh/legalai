@@ -3,11 +3,10 @@ package work
 import (
 	"context"
 	"errors"
-	"log/slog"
+	"legalai.local/legalai/libs/go/rpcerr"
 
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
-	"github.com/jackc/pgx/v5/pgconn"
 	"google.golang.org/grpc/codes"
 	"google.golang.org/grpc/status"
 
@@ -23,20 +22,7 @@ type Eraser struct {
 }
 
 func (e *Eraser) do(ctx context.Context, what string, fn func(pgx.Tx) error) error {
-	err := e.DB.BeforeSignIn(ctx, fn)
-	var pg *pgconn.PgError
-	if err == nil {
-		return nil
-	}
-	if errors.As(err, &pg) && pg.Code == "P0002" {
-		return status.Error(codes.NotFound, "no such deletion")
-	}
-	code := ""
-	if pg != nil {
-		code = pg.Code
-	}
-	slog.ErrorContext(ctx, "erasing failed", "step", what, "pg_code", code)
-	return status.Error(codes.Unavailable, "try again")
+	return rpcerr.Status(ctx, "erasing: "+what, e.DB.BeforeSignIn(ctx, fn))
 }
 
 func (e *Eraser) ListDue(ctx context.Context, _ *pb.ListDueRequest) (*pb.ListDueResponse, error) {

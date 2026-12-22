@@ -2,6 +2,7 @@ package work
 
 import (
 	"context"
+	"legalai.local/legalai/libs/go/rpcerr"
 	"path/filepath"
 	"strings"
 	"time"
@@ -50,14 +51,14 @@ func (s *Server) FindChanges(ctx context.Context, in *pb.FindChangesRequest) (*p
 	if err := s.DB.Write(ctx, who, func(tx pgx.Tx) error {
 		return tx.QueryRow(ctx, `SELECT name FROM core.files WHERE id=$1 AND matter_id=$2 AND status='ready'`, document, matter).Scan(&name)
 	}); err != nil {
-		return nil, hide(ctx, err)
+		return nil, rpcerr.Status(ctx, "work", err)
 	}
 	if !strings.EqualFold(filepath.Ext(name), ".docx") {
 		return &pb.FindChangesResponse{Outcome: "not_word"}, nil
 	}
 	all, outcome, err := wordfile.Read(authz.Pass(ctx, who), s.Word, matter, document)
 	if err != nil {
-		return nil, hide(ctx, err)
+		return nil, rpcerr.Status(ctx, "work", err)
 	}
 	if outcome != ipb.WordOutcome_WORD_OUTCOME_DONE {
 		return &pb.FindChangesResponse{Outcome: outcomes[outcome]}, nil
@@ -96,11 +97,11 @@ func (s *Server) CopyWithChanges(ctx context.Context, in *pb.CopyWithChangesRequ
 		return tx.QueryRow(ctx, `SELECT d.name, coalesce((SELECT nullif(name,'') FROM core.people WHERE id=core.me()),'Lawyer'), coalesce((SELECT name FROM core.files WHERE id=$3 AND matter_id=$1 AND uploaded_by=core.me()),'')
 			FROM core.files d WHERE d.id=$2 AND d.matter_id=$1 AND d.status='ready' AND core.can_edit(d.matter_id)`, matter, document, fresh).Scan(&name, &author, &made)
 	}); err != nil {
-		return nil, hide(ctx, err)
+		return nil, rpcerr.Status(ctx, "work", err)
 	}
 	if made != "" {
 		if err := s.Reader.ReadFile(ctx, fresh); err != nil {
-			return nil, hide(ctx, err)
+			return nil, rpcerr.Status(ctx, "work", err)
 		}
 		return &pb.CopyWithChangesResponse{Outcome: "made", Name: made}, nil
 	}
@@ -110,7 +111,7 @@ func (s *Server) CopyWithChanges(ctx context.Context, in *pb.CopyWithChangesRequ
 	ctx = authz.Pass(ctx, who)
 	all, outcome, err := wordfile.Read(ctx, s.Word, matter, document)
 	if err != nil {
-		return nil, hide(ctx, err)
+		return nil, rpcerr.Status(ctx, "work", err)
 	}
 	if outcome != ipb.WordOutcome_WORD_OUTCOME_DONE {
 		return &pb.CopyWithChangesResponse{Outcome: outcomes[outcome]}, nil
@@ -156,7 +157,7 @@ func (s *Server) CopyWithChanges(ctx context.Context, in *pb.CopyWithChangesRequ
 	}
 	done, err := s.Word.MakeEditedCopy(ctx, ask)
 	if err != nil {
-		return nil, hide(ctx, err)
+		return nil, rpcerr.Status(ctx, "work", err)
 	}
 	for _, r := range done.Refused {
 		if int(r.Edit) >= len(from) || r.Edit < 0 {
@@ -184,10 +185,10 @@ func (s *Server) CopyWithChanges(ctx context.Context, in *pb.CopyWithChangesRequ
 		_, err := tx.Exec(ctx, `INSERT INTO core.activity (firm_id,person_id,matter_id,action,detail) VALUES ($1,$2,$3,'file.edited',jsonb_build_object('file',$4::uuid,'from',$5::uuid))`, who.FirmID(), who.PersonID(), matter, fresh, document)
 		return err
 	}); err != nil {
-		return nil, hide(ctx, err)
+		return nil, rpcerr.Status(ctx, "work", err)
 	}
 	if err := s.Reader.ReadFile(ctx, fresh); err != nil {
-		return nil, hide(ctx, err)
+		return nil, rpcerr.Status(ctx, "work", err)
 	}
 	return out, nil
 }

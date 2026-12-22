@@ -8,6 +8,7 @@ import (
 	"crypto/sha256"
 	"encoding/json"
 	"errors"
+	"legalai.local/legalai/libs/go/rpcerr"
 	"log/slog"
 	"net/http"
 	"net/mail"
@@ -19,7 +20,6 @@ import (
 	"github.com/go-chi/chi/v5"
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
-	"github.com/jackc/pgx/v5/pgconn"
 
 	"legalai.local/legalai/libs/go/firmdb"
 	"legalai.local/legalai/services/core/internal/pace"
@@ -126,27 +126,24 @@ func (b badRequest) Error() string { return b.detail }
 
 func fail(w http.ResponseWriter, r *http.Request, err error) {
 	var bad badRequest
-	var pg *pgconn.PgError
-	errors.As(err, &pg)
-	switch {
-	case errors.As(err, &bad):
+	if errors.As(err, &bad) {
 		refuse(w, http.StatusBadRequest, bad.kind, bad.detail)
-	case errors.Is(err, pgx.ErrNoRows), pg != nil && pg.Code == "P0002":
+		return
+	}
+	// The same kinds as everywhere else, in the words a directory expects.
+	switch rpcerr.Of(err) {
+	case rpcerr.NotFound:
 		refuse(w, http.StatusNotFound, "", "not found")
-	case pg != nil && pg.Code == "28000":
+	case rpcerr.BadKey:
 		refuse(w, http.StatusUnauthorized, "", "the key is not valid")
-	case pg != nil && pg.Code == "23505":
+	case rpcerr.Taken:
 		refuse(w, http.StatusConflict, "uniqueness", "that name or address is already in use")
-	case pg != nil && pg.Code == "55006":
+	case rpcerr.InUse:
 		refuse(w, http.StatusConflict, "mutability", "an ethical wall uses this group")
-	case pg != nil && (pg.Code == "23514" || pg.Code == "23503"):
+	case rpcerr.Invalid:
 		refuse(w, http.StatusBadRequest, "invalidValue", "a value is not allowed for this firm")
 	default:
-		code := ""
-		if pg != nil {
-			code = pg.Code
-		}
-		slog.ErrorContext(r.Context(), "user sync failed", "route", chi.RouteContext(r.Context()).RoutePattern(), "pg_code", code)
+		slog.ErrorContext(r.Context(), "user sync failed", "route", chi.RouteContext(r.Context()).RoutePattern(), "pg_code", rpcerr.Code(err))
 		refuse(w, http.StatusInternalServerError, "", "something went wrong")
 	}
 }

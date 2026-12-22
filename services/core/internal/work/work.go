@@ -6,14 +6,13 @@ import (
 	"context"
 	"crypto/ed25519"
 	"errors"
-	"log/slog"
+	"legalai.local/legalai/libs/go/rpcerr"
 	"slices"
 	"strings"
 	"time"
 
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
-	"github.com/jackc/pgx/v5/pgconn"
 	"google.golang.org/grpc"
 	"google.golang.org/grpc/codes"
 	"google.golang.org/grpc/status"
@@ -46,18 +45,6 @@ func Guard(key ed25519.PublicKey) grpc.UnaryServerInterceptor {
 	}
 }
 
-func hide(ctx context.Context, err error) error {
-	var pg *pgconn.PgError
-	if errors.Is(err, pgx.ErrNoRows) || errors.As(err, &pg) && pg.Code == "42501" {
-		return status.Error(codes.NotFound, "not found")
-	}
-	if pg != nil && pg.Code == "53400" {
-		return status.Error(codes.ResourceExhausted, "the monthly limit is used up")
-	}
-	slog.ErrorContext(ctx, "work call failed")
-	return status.Error(codes.Unavailable, "try again")
-}
-
 // StartWork is safe to repeat with the same ID.
 func (s *Server) StartWork(ctx context.Context, in *pb.StartWorkRequest) (*pb.StartWorkResponse, error) {
 	id, e1 := uuid.Parse(in.WorkId)
@@ -84,7 +71,7 @@ func (s *Server) StartWork(ctx context.Context, in *pb.StartWorkRequest) (*pb.St
 		var one int
 		return tx.QueryRow(ctx, `SELECT 1 FROM core.work WHERE id=$1 AND matter_id=$2`, id, matter).Scan(&one)
 	}); err != nil {
-		return nil, hide(ctx, err)
+		return nil, rpcerr.Status(ctx, "work", err)
 	}
 	return &pb.StartWorkResponse{}, nil
 }
@@ -107,7 +94,7 @@ func (s *Server) ListReadyFiles(ctx context.Context, in *pb.ListReadyFilesReques
 		})
 		return err
 	}); err != nil {
-		return nil, hide(ctx, err)
+		return nil, rpcerr.Status(ctx, "work", err)
 	}
 	return out, nil
 }
@@ -129,7 +116,7 @@ func (s *Server) RecordExport(ctx context.Context, in *pb.RecordExportRequest) (
 			who.FirmID(), who.PersonID(), matter, in.What, strings.ToLower(in.ItemId), in.Format)
 		return err
 	}); err != nil {
-		return nil, hide(ctx, err)
+		return nil, rpcerr.Status(ctx, "work", err)
 	}
 	return &pb.RecordExportResponse{}, nil
 }
@@ -162,7 +149,7 @@ func (s *Server) open(ctx context.Context, work string) (uuid.UUID, authz.Access
 func (s *Server) OpenWork(ctx context.Context, in *pb.OpenWorkRequest) (*pb.OpenWorkResponse, error) {
 	_, _, out, err := s.open(ctx, in.WorkId)
 	if err != nil {
-		return nil, hide(ctx, err)
+		return nil, rpcerr.Status(ctx, "work", err)
 	}
 	return out, nil
 }
@@ -180,7 +167,7 @@ func (s *Server) EndWork(ctx context.Context, in *pb.EndWorkRequest) (*pb.EndWor
 		})
 	}
 	if err != nil {
-		return nil, hide(ctx, err)
+		return nil, rpcerr.Status(ctx, "work", err)
 	}
 	return &pb.EndWorkResponse{}, nil
 }

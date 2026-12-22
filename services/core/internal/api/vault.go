@@ -3,6 +3,7 @@ package api
 import (
 	"context"
 	"errors"
+	"legalai.local/legalai/libs/go/rpcerr"
 	"path/filepath"
 	"strings"
 	"time"
@@ -17,11 +18,6 @@ import (
 	"legalai.local/legalai/libs/go/files"
 	"legalai.local/legalai/services/core/internal/wordfile"
 )
-
-func isPg(err error, code string) bool {
-	var pg *pgconn.PgError
-	return errors.As(err, &pg) && pg.Code == code
-}
 
 // one turns "nothing changed" into "not found". The row rules skip what a person
 // may not change, so a viewer and a stranger get the same answer.
@@ -69,7 +65,7 @@ func (s *server) CreateFolder(ctx context.Context, r CreateFolderRequestObject) 
 		}
 		return record(ctx, tx, r.MatterId, "folder.created", "folder", f.Id)
 	})
-	if isPg(err, "23505") {
+	if rpcerr.Of(err) == rpcerr.Taken {
 		return CreateFolder409Response{}, nil
 	}
 	return CreateFolder201JSONResponse(f), err
@@ -86,7 +82,7 @@ func (s *server) RenameFolder(ctx context.Context, r RenameFolderRequestObject) 
 		}
 		return record(ctx, tx, r.MatterId, "folder.renamed", "folder", r.FolderId)
 	})
-	if isPg(err, "23505") {
+	if rpcerr.Of(err) == rpcerr.Taken {
 		return RenameFolder409Response{}, nil
 	}
 	return RenameFolder204Response{}, err
@@ -101,7 +97,7 @@ func (s *server) DeleteFolder(ctx context.Context, r DeleteFolderRequestObject) 
 		}
 		return record(ctx, tx, r.MatterId, "folder.deleted", "folder", r.FolderId)
 	})
-	if isPg(err, "23503") {
+	if rpcerr.Of(err) == rpcerr.Invalid { // files still point at it
 		return DeleteFolder409Response{}, nil
 	}
 	return DeleteFolder204Response{}, err

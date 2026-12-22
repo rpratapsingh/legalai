@@ -3,6 +3,7 @@ package store
 import (
 	"context"
 	"errors"
+	"legalai.local/legalai/libs/go/rpcerr"
 	"net/http"
 
 	"github.com/google/uuid"
@@ -43,7 +44,7 @@ func (s *Eraser) ListErasing(ctx context.Context, in *pb.ListErasingRequest) (*p
 		out.PassageIds, err = pgx.CollectRows(rows, pgx.RowTo[string])
 		return err
 	}); err != nil {
-		return nil, hide(ctx, "list what to erase", err)
+		return nil, rpcerr.Status(ctx, "list what to erase", err)
 	}
 	return out, nil
 }
@@ -64,7 +65,7 @@ func (s *Eraser) ErasePassages(ctx context.Context, in *pb.ErasePassagesRequest)
 		return &pb.ErasePassagesResponse{}, nil
 	}
 	if err != nil {
-		return nil, hide(ctx, "what to erase", err)
+		return nil, rpcerr.Status(ctx, "what to erase", err)
 	}
 	only := []any{map[string]any{"term": map[string]any{"firm_id": firm}}, map[string]any{"term": map[string]any{"matter_id": matter}}}
 	if document != nil {
@@ -72,15 +73,15 @@ func (s *Eraser) ErasePassages(ctx context.Context, in *pb.ErasePassagesRequest)
 	}
 	query := map[string]any{"query": map[string]any{"bool": map[string]any{"filter": only}}}
 	if err := s.Search.Do(ctx, http.MethodPost, "/"+s.Index+"/_refresh", nil, nil); err != nil {
-		return nil, hide(ctx, "refresh", err)
+		return nil, rpcerr.Status(ctx, "refresh", err)
 	}
 	var found struct{ Count, Deleted int64 }
 	if err := s.Search.Do(ctx, http.MethodPost, "/"+s.Index+"/_count", query, &found); err != nil {
-		return nil, hide(ctx, "count", err)
+		return nil, rpcerr.Status(ctx, "count", err)
 	}
 	for left := found.Count; !in.CountOnly && left > 0; { // in pieces that fit the time one call gets
 		if err := s.Search.Do(ctx, http.MethodPost, "/"+s.Index+"/_delete_by_query?refresh=true&conflicts=proceed&max_docs=5000", query, &found); err != nil {
-			return nil, hide(ctx, "erase", err)
+			return nil, rpcerr.Status(ctx, "erase", err)
 		}
 		if found.Deleted == 0 {
 			break // the count that follows will show it
@@ -91,7 +92,7 @@ func (s *Eraser) ErasePassages(ctx context.Context, in *pb.ErasePassagesRequest)
 	if err := s.DB.BeforeSignIn(ctx, func(tx pgx.Tx) error {
 		return tx.QueryRow(ctx, `SELECT search.erase($1,$2)`, id, in.CountOnly).Scan(&rows)
 	}); err != nil {
-		return nil, hide(ctx, "erase rows", err)
+		return nil, rpcerr.Status(ctx, "erase rows", err)
 	}
 	return &pb.ErasePassagesResponse{Found: max(rows, found.Count)}, nil
 }
