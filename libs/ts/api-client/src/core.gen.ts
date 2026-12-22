@@ -1295,7 +1295,7 @@ export interface components {
             targets: components["schemas"]["WallTarget"][];
         };
         /** @enum {string} */
-        LogKind: "signin" | "use" | "files" | "access" | "deletions" | "exports" | "library";
+        LogKind: "signin" | "use" | "files" | "access" | "deletions" | "exports" | "library" | "decisions";
         LogEntry: {
             /** Format: int64 */
             id: number;

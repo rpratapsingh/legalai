@@ -70,6 +70,8 @@ for x in r["rules"]:
         check(f"the edit for {x['topic']} is decided", asha.call("PUT", rule + "/edit", {"action": "changed", "text": "Settled by a lawyer."})[0] == 204)
     elif x["needsYou"]:
         check(f"{x['topic']} is dealt with", asha.call("PUT", rule, {"settled": True})[0] == 204)
+decided = [e["what"] for e in asha.call("GET", f"/api/core/v1/projects/{project['id']}/log?kind=decisions")[1]["entries"]]
+check("each decision is in the activity log, without the new words", any("with other words" in d or "dealt with" in d for d in decided) and "Settled by a lawyer" not in str(decided), decided[:4])
 r = look()
 check("nothing is left to decide", r["open"] == 0 and not any(x["needsYou"] for x in r["rules"]), r["open"])
 with zipfile.ZipFile(io.BytesIO(asha.web.open(BASE + path + "/export?as=word").read())) as z:

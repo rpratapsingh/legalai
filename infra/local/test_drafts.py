@@ -87,6 +87,8 @@ for s in d["sections"]:
         if b["kind"] == "check" and not b["confirmed"]:
             asha.call("PUT", f"/api/agents/v1/draft-blocks/{b['id']}", {"action": "edited", "text": "Settled by a lawyer."} if "[[" in b["text"] else {"action": "confirmed"})
 check("once all is settled it can be ready", asha.call("PUT", path + "/ready", {"ready": True})[0] == 204 and look()["ready"])
+decided = [e["what"] for e in asha.call("GET", f"/api/core/v1/projects/{project['id']}/log?kind=decisions")[1]["entries"]]
+check("the activity log tells how the draft was settled and made ready", decided[:1] == ["Marked a draft as ready"] and "Settled by a lawyer" not in str(decided), decided[:4])
 check("and the Word file no longer warns", "not ready" not in as_word("?sources=false") and "[Check this]" not in as_word())
 first = d["sections"][0]
 check("one section is written again", asha.call("POST", path + "/write", {"id": new(), "sections": [first["id"]]})[0] == 202)

@@ -30,6 +30,7 @@ var logKinds = map[LogKind][]string{
 	LogDeletions: {"deletion", "hold"},
 	LogExports:   {"file", "log"},
 	LogLibrary:   {"library"},
+	LogDecisions: {"decision"},
 }
 
 type logFilter struct {
@@ -100,6 +101,7 @@ type logDetail struct {
 	Gone                     bool
 	Admin, Active, In        *bool
 	What, Format, Kind, Role string
+	On, How                  string // a lawyer's decision on the AI's work
 	Documents                []uuid.UUID
 	Entries, Days            int
 	Tokens                   int64
@@ -243,6 +245,8 @@ func said(action, about string, d logDetail) string {
 		return "Put up an ethical wall for " + someone
 	case "wall.lifted":
 		return "Lifted an ethical wall for " + someone
+	case "decision.made":
+		return decision(d.On, d.How)
 	case "question.asked":
 		return "Asked a question"
 	case "source.opened":
@@ -349,4 +353,52 @@ func libraryKind(kind string) string {
 		return "an item"
 	}
 	return "a " + kind
+}
+
+// decision says what a lawyer did with the AI's work, by kind and by what was
+// decided. The log keeps no words of the item, so neither does the sentence.
+func decision(on, how string) string {
+	thing := map[string]string{"date": "a date the AI found", "limit": "a time limit the AI found", "finding": "a date to check", "problem": "a problem the AI found",
+		"cell": "a cell of a table", "edit": "an edit the AI proposed in a contract review", "rule": "a rule of a contract review", "note": "a note for the agent"}[on]
+	switch on + "/" + how {
+	case "limit/start_given":
+		return "Gave the starting date of a time limit"
+	case "cell/corrected":
+		return "Corrected a cell of a table"
+	case "edit/changed":
+		return "Accepted an edit the AI proposed in a contract review, with other words"
+	case "rule/settled":
+		return "Marked a rule of a contract review as dealt with"
+	case "rule/unsettled":
+		return "Opened a rule of a contract review again"
+	case "draft/ready":
+		return "Marked a draft as ready"
+	case "draft/not_ready":
+		return "Marked a draft as not ready after all"
+	case "draft/outline":
+		return "Changed the outline of a draft"
+	case "section/version":
+		return "Went back to another version of a section of a draft"
+	case "block/confirmed":
+		return "Confirmed a passage of a draft that was marked check this"
+	case "block/edited":
+		return "Changed a passage of a draft"
+	case "block/removed":
+		return "Took a passage out of a draft"
+	case "block/reopened":
+		return "Opened a passage of a draft again for checking"
+	case "block/added":
+		return "Wrote a passage of a draft"
+	case "note/saved":
+		return "Saved a note the agent proposed"
+	case "note/edited":
+		return "Changed a note for the agent"
+	case "note/deleted":
+		return "Deleted a note for the agent"
+	}
+	verb := map[string]string{"confirmed": "Confirmed", "dismissed": "Dismissed", "accepted": "Accepted", "rejected": "Rejected", "reopened": "Opened again"}[how]
+	if thing == "" || verb == "" {
+		return "Decided about the AI's work"
+	}
+	return verb + " " + thing
 }
