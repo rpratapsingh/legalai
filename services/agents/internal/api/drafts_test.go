@@ -66,13 +66,13 @@ func TestWhoCanDraft(t *testing.T) {
 		}
 		return n
 	}
-	firm, other, client, project, draft := uuid.New(), uuid.New(), uuid.New(), uuid.New(), uuid.New()
+	firm, other, client, matter, draft := uuid.New(), uuid.New(), uuid.New(), uuid.New(), uuid.New()
 	owner, viewer, stranger, abroad := uuid.New(), uuid.New(), uuid.New(), uuid.New()
 	sql("INSERT INTO core.firms VALUES ($1,'F'),($2,'G')", firm, other)
-	sql("INSERT INTO core.users (id,firm_id,email) VALUES ($1,$4,'o@example.test'),($2,$4,'v@example.test'),($3,$4,'s@example.test'),($5,$6,'n@north.test')", owner, viewer, stranger, firm, abroad, other)
+	sql("INSERT INTO core.people (id,firm_id,email) VALUES ($1,$4,'o@example.test'),($2,$4,'v@example.test'),($3,$4,'s@example.test'),($5,$6,'n@north.test')", owner, viewer, stranger, firm, abroad, other)
 	sql("INSERT INTO core.clients (id,firm_id,name,created_by) VALUES ($1,$2,'C',$3)", client, firm, owner)
-	sql("INSERT INTO core.projects (id,firm_id,client_id,name,kind) VALUES ($1,$2,$3,'P','contract')", project, firm, client)
-	sql("INSERT INTO core.project_members VALUES ($1,$2,$3,'owner'),($1,$2,$4,'viewer')", firm, project, owner, viewer)
+	sql("INSERT INTO core.matters (id,firm_id,client_id,name,kind) VALUES ($1,$2,$3,'P','contract')", matter, firm, client)
+	sql("INSERT INTO core.matter_members VALUES ($1,$2,$3,'owner'),($1,$2,$4,'viewer')", firm, matter, owner, viewer)
 	recipe, err := recipes.LoadDraft()
 	if err != nil {
 		t.Fatal(err)
@@ -108,7 +108,7 @@ func TestWhoCanDraft(t *testing.T) {
 		}
 		return string(b)
 	}
-	base, one := "/projects/"+project.String()+"/drafts", "/drafts/"+draft.String()
+	base, one := "/matters/"+matter.String()+"/drafts", "/drafts/"+draft.String()
 	new := func(title string, template uuid.UUID, more string) string {
 		return fmt.Sprintf(`{"id":%q,"title":%q,"templateId":%q%s}`, draft, title, template, more)
 	}
@@ -169,7 +169,7 @@ func TestWhoCanDraft(t *testing.T) {
 	gap, loose := uuid.New(), uuid.New()
 	sql("UPDATE agents.draft_sections SET status='written', version=1 WHERE run_id=$1", run)
 	sql("UPDATE agents.draft_runs SET status='done'")
-	sql("INSERT INTO agents.draft_blocks (id,firm_id,project_id,section_id,version,position,kind,text) VALUES ($1,$3,$4,$5,1,1,'check','The rent is [[rent]].'),($2,$3,$4,$6,1,1,'check','We ask for it.')", gap, loose, firm, project, lease, mine)
+	sql("INSERT INTO agents.draft_blocks (id,firm_id,matter_id,section_id,version,position,kind,text) VALUES ($1,$3,$4,$5,1,1,'check','The rent is [[rent]].'),($2,$3,$4,$6,1,1,'check','We ask for it.')", gap, loose, firm, matter, lease, mine)
 	if d = look(); d.Open != 2 || d.Working {
 		t.Errorf("open: %d", d.Open)
 	}
@@ -247,7 +247,7 @@ func TestWhoCanDraft(t *testing.T) {
 	if got := call(owner, 200, "GET", block(gap), ""); !strings.Contains(got, `"before":"The rent is [[rent]]."`) || !strings.Contains(got, `"mine":true`) {
 		t.Errorf("the history: %s", got)
 	}
-	sql("INSERT INTO agents.draft_blocks (id,firm_id,project_id,section_id,version,position,kind,text) VALUES ($1,$2,$3,$4,2,1,'template','Second try.')", uuid.New(), firm, project, lease)
+	sql("INSERT INTO agents.draft_blocks (id,firm_id,matter_id,section_id,version,position,kind,text) VALUES ($1,$2,$3,$4,2,1,'template','Second try.')", uuid.New(), firm, matter, lease)
 	sql("UPDATE agents.draft_sections SET version=2 WHERE id=$1", lease)
 	call(owner, 404, "PUT", block(gap), `{"action":"removed"}`) // it is not in use now
 	versions := "/draft-sections/" + lease.String() + "/versions"

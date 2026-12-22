@@ -39,18 +39,18 @@ const lease = "The rent of the shop at 4 Invented Lane is Rs. 25,000 each month 
 
 // world stands in for the other services. The database is real.
 type world struct {
-	t                        *testing.T
-	admin                    *pgx.Conn
-	db                       *tenantdb.DB
-	a                        *Activities
-	key                      ed25519.PrivateKey
-	firm, asha, project, run uuid.UUID
-	draft, passage, doc      uuid.UUID
-	mu                       sync.Mutex
-	law                      string
-	say                      func(user string) string
-	locked, broken, ended    bool
-	only                     []string
+	t                       *testing.T
+	admin                   *pgx.Conn
+	db                      *tenantdb.DB
+	a                       *Activities
+	key                     ed25519.PrivateKey
+	firm, asha, matter, run uuid.UUID
+	draft, passage, doc     uuid.UUID
+	mu                      sync.Mutex
+	law                     string
+	say                     func(prompt string) string
+	locked, broken, ended   bool
+	only                    []string
 }
 type work struct {
 	corepb.WorkServiceClient
@@ -88,7 +88,7 @@ func (w work) OpenWork(context.Context, *corepb.OpenWorkRequest, ...grpc.CallOpt
 		return nil, status.Error(codes.NotFound, "no")
 	}
 	token, err := authz.Issue(w.key, w.firm, w.asha, time.Now())
-	return &corepb.OpenWorkResponse{Scope: token, ProjectId: w.project.String()}, err
+	return &corepb.OpenWorkResponse{Scope: token, MatterId: w.matter.String()}, err
 }
 func (w work) EndWork(context.Context, *corepb.EndWorkRequest, ...grpc.CallOption) (*corepb.EndWorkResponse, error) {
 	w.mu.Lock()
@@ -96,14 +96,14 @@ func (w work) EndWork(context.Context, *corepb.EndWorkRequest, ...grpc.CallOptio
 	w.ended = true
 	return &corepb.EndWorkResponse{}, nil
 }
-func (w search) SearchProject(_ context.Context, in *spb.SearchProjectRequest, _ ...grpc.CallOption) (*spb.SearchProjectResponse, error) {
+func (w search) SearchMatter(_ context.Context, in *spb.SearchMatterRequest, _ ...grpc.CallOption) (*spb.SearchMatterResponse, error) {
 	w.mu.Lock()
 	defer w.mu.Unlock()
 	w.only = in.DocumentIds
 	if w.broken {
 		return nil, errors.New("a message that repeats " + lease)
 	}
-	return &spb.SearchProjectResponse{Passages: []*spb.Passage{{Id: w.passage.String(), DocumentId: w.doc.String(), DocumentName: "lease.pdf", Page: 2, Text: lease}}}, nil
+	return &spb.SearchMatterResponse{Passages: []*spb.Passage{{Id: w.passage.String(), DocumentId: w.doc.String(), DocumentName: "lease.pdf", Page: 2, Text: lease}}}, nil
 }
 func (w library) SearchLaw(context.Context, *cpb.SearchLawRequest, ...grpc.CallOption) (*cpb.SearchLawResponse, error) {
 	if w.law == "" {
@@ -114,20 +114,20 @@ func (w library) SearchLaw(context.Context, *cpb.SearchLawRequest, ...grpc.CallO
 func (m model) Generate(_ context.Context, in *mpb.GenerateRequest, _ ...grpc.CallOption) (grpc.ServerStreamingClient[mpb.GenerateResponse], error) {
 	m.mu.Lock()
 	defer m.mu.Unlock()
-	user := in.Turns[0].Text
+	prompt := in.Turns[0].Text
 	switch in.Job {
 	case "scope_check":
-		if strings.Contains(user, "poem") {
+		if strings.Contains(prompt, "poem") {
 			return &stream{text: `{"decision":"refused"}`}, nil
 		}
 		return &stream{text: `{"decision":"legal"}`}, nil
 	case "claim_support":
-		if strings.Contains(user, "invented fact") {
+		if strings.Contains(prompt, "invented fact") {
 			return &stream{text: `{"verdict":"not_supported","answers_question":true}`}, nil
 		}
 		return &stream{text: `{"verdict":"supported","answers_question":true}`}, nil
 	}
-	return &stream{text: m.say(user)}, nil
+	return &stream{text: m.say(prompt)}, nil
 }
 
 func setup(t *testing.T) *world {
@@ -148,15 +148,15 @@ func setup(t *testing.T) *world {
 		t.Fatal(err)
 	}
 	public, key, _ := ed25519.GenerateKey(nil)
-	w := &world{t: t, admin: admin, db: db, key: key, firm: uuid.New(), asha: uuid.New(), project: uuid.New(), run: uuid.New(), draft: uuid.New(), passage: uuid.New(), doc: uuid.New()}
+	w := &world{t: t, admin: admin, db: db, key: key, firm: uuid.New(), asha: uuid.New(), matter: uuid.New(), run: uuid.New(), draft: uuid.New(), passage: uuid.New(), doc: uuid.New()}
 	w.a = &Activities{Base: job.Base{DB: db, Work: work{world: w}, Public: public}, Files: search{world: w}, Law: library{world: w}, Models: model{world: w}, Recipe: recipe}
 	client := uuid.New()
 	w.sql("INSERT INTO core.firms VALUES ($1,'F')", w.firm)
-	w.sql("INSERT INTO core.users (id,firm_id,email) VALUES ($1,$2,'asha@example.test')", w.asha, w.firm)
+	w.sql("INSERT INTO core.people (id,firm_id,email) VALUES ($1,$2,'asha@example.test')", w.asha, w.firm)
 	w.sql("INSERT INTO core.clients (id,firm_id,name,created_by) VALUES ($1,$2,'C',$3)", client, w.firm, w.asha)
-	w.sql("INSERT INTO core.projects (id,firm_id,client_id,name,kind) VALUES ($1,$2,$3,'P','contract')", w.project, w.firm, client)
-	w.sql("INSERT INTO core.project_members VALUES ($1,$2,$3,'owner')", w.firm, w.project, w.asha)
-	w.sql("INSERT INTO agents.drafts (id,firm_id,project_id,title,item_id,version_id,template,recipe_version,started_by) VALUES ($1,$2,$3,'Rent notice',$4,$5,'Notice',1,$6)", w.draft, w.firm, w.project, uuid.New(), uuid.New(), w.asha)
+	w.sql("INSERT INTO core.matters (id,firm_id,client_id,name,kind) VALUES ($1,$2,$3,'P','contract')", w.matter, w.firm, client)
+	w.sql("INSERT INTO core.matter_members VALUES ($1,$2,$3,'owner')", w.firm, w.matter, w.asha)
+	w.sql("INSERT INTO agents.drafts (id,firm_id,matter_id,title,item_id,version_id,template,recipe_version,started_by) VALUES ($1,$2,$3,'Rent notice',$4,$5,'Notice',1,$6)", w.draft, w.firm, w.matter, uuid.New(), uuid.New(), w.asha)
 	w.next()
 	return w
 }
@@ -170,12 +170,12 @@ func (w *world) sql(q string, a ...any) {
 
 func (w *world) next() {
 	w.run = uuid.New()
-	w.sql("INSERT INTO agents.draft_runs (id,firm_id,project_id,draft_id,started_by) VALUES ($1,$2,$3,$4,$5)", w.run, w.firm, w.project, w.draft, w.asha)
+	w.sql("INSERT INTO agents.draft_runs (id,firm_id,matter_id,draft_id,started_by) VALUES ($1,$2,$3,$4,$5)", w.run, w.firm, w.matter, w.draft, w.asha)
 }
 
 func (w *world) section(heading, template, ask string) uuid.UUID {
 	id := uuid.New()
-	w.sql("INSERT INTO agents.draft_sections (id,firm_id,project_id,draft_id,position,heading,template,ask,status,run_id) SELECT $1,$2,$3,$4,count(*),$5,$6,$7,'queued',$8 FROM agents.draft_sections", id, w.firm, w.project, w.draft, heading, template, ask, w.run)
+	w.sql("INSERT INTO agents.draft_sections (id,firm_id,matter_id,draft_id,position,heading,template,ask,status,run_id) SELECT $1,$2,$3,$4,count(*),$5,$6,$7,'queued',$8 FROM agents.draft_sections", id, w.firm, w.matter, w.draft, heading, template, ask, w.run)
 	return id
 }
 
@@ -251,12 +251,12 @@ func same(t *testing.T, got, want string) {
 
 func TestGapsAreFilledOnlyFromTheFiles(t *testing.T) {
 	w := setup(t)
-	w.sql("INSERT INTO agents.draft_files VALUES ($1,$2,$3,$4,'lease.pdf')", w.draft, w.firm, w.project, w.doc)
+	w.sql("INSERT INTO agents.draft_files VALUES ($1,$2,$3,$4,'lease.pdf')", w.draft, w.firm, w.matter, w.doc)
 	w.section("Opening", "We write for our client.", "")
 	w.section("Lease", "The rent is [[monthly rent]].\nThe lease is dated [[date]] and the deposit is [[deposit]].\nYou owe [[sum owed]].\nThe tenant is [[tenant]].\nThe shop is at [[place]].", "")
-	w.say = func(user string) string {
-		if !strings.Contains(user, "1. monthly rent\n2. date\n3. deposit\n4. sum owed\n5. tenant\n6. place") {
-			t.Errorf("the gaps: %s", user)
+	w.say = func(prompt string) string {
+		if !strings.Contains(prompt, "1. monthly rent\n2. date\n3. deposit\n4. sum owed\n5. tenant\n6. place") {
+			t.Errorf("the gaps: %s", prompt)
 		}
 		return `{"gaps":[{"gap":1,"value":"Rs. 25,000","source":"S1","quote":"Rs. 25,000 each month"},{"gap":2,"value":"3 March 2020 [S1]","source":"[s1]","quote":"the lease dated 3 March 2020"},
 			{"gap":3,"value":"Rs. 99","source":"S1","quote":"is Rs. 25,000 each month"},{"gap":4,"value":"Rs. 25,000","source":"S1","quote":"words that are not there"},
@@ -396,7 +396,7 @@ func TestReadyAndAChangeAtTheSameMoment(t *testing.T) {
 		go func() {
 			defer both.Done()
 			if err := w.db.Write(ctx, w.who(), func(tx pgx.Tx) error {
-				_, err := tx.Exec(ctx, "INSERT INTO agents.draft_blocks (id,firm_id,project_id,section_id,version,position,kind,text) VALUES ($1,$2,$3,$4,1,9,'check','Is this right?')", uuid.New(), w.firm, w.project, id)
+				_, err := tx.Exec(ctx, "INSERT INTO agents.draft_blocks (id,firm_id,matter_id,section_id,version,position,kind,text) VALUES ($1,$2,$3,$4,1,9,'check','Is this right?')", uuid.New(), w.firm, w.matter, id)
 				return err
 			}); err != nil {
 				t.Error(err)

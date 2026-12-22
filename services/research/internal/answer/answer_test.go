@@ -215,11 +215,11 @@ type caseFiles struct {
 	err error
 }
 
-func (c caseFiles) SearchProject(_ context.Context, in *spb.SearchProjectRequest, _ ...grpc.CallOption) (*spb.SearchProjectResponse, error) {
-	if c.err != nil || in.ProjectId != "project-1" {
-		return nil, errors.Join(c.err, errors.New("wrong project"))
+func (c caseFiles) SearchMatter(_ context.Context, in *spb.SearchMatterRequest, _ ...grpc.CallOption) (*spb.SearchMatterResponse, error) {
+	if c.err != nil || in.MatterId != "matter-1" {
+		return nil, errors.Join(c.err, errors.New("wrong matter"))
 	}
-	return &spb.SearchProjectResponse{Passages: []*spb.Passage{{Id: "f", DocumentName: "letter.pdf", Page: 3, Text: "The loom stopped on 2 February."}}}, nil
+	return &spb.SearchMatterResponse{Passages: []*spb.Passage{{Id: "f", DocumentName: "letter.pdf", Page: 3, Text: "The loom stopped on 2 February."}}}, nil
 }
 
 func TestCaseFilesAndLaw(t *testing.T) {
@@ -232,7 +232,7 @@ func TestCaseFilesAndLaw(t *testing.T) {
 	for look, want := range map[string]string{"both": "file law", "files": "file file", "law": "law law"} {
 		var kinds []string
 		e := Engine{Law: found, Files: caseFiles{}, Models: model{say: say}}
-		r, err := e.Run(context.Background(), Question{Text: question, LookIn: look, Project: "project-1"}, Out{Status: func(string) error { return nil }, Paragraph: func(_ string, s []Source, _ string) error {
+		r, err := e.Run(context.Background(), Question{Text: question, LookIn: look, Matter: "matter-1"}, Out{Status: func(string) error { return nil }, Paragraph: func(_ string, s []Source, _ string) error {
 			kinds = append(kinds, string(s[0].Kind))
 			return nil
 		}})
@@ -241,7 +241,7 @@ func TestCaseFilesAndLaw(t *testing.T) {
 		}
 	}
 	e := Engine{Law: found, Files: caseFiles{err: errors.New("down")}, Models: model{say: say}}
-	if _, err := e.Run(context.Background(), Question{Text: question, Project: "project-1"}, Out{Status: func(string) error { return nil }}); err == nil {
+	if _, err := e.Run(context.Background(), Question{Text: question, Matter: "matter-1"}, Out{Status: func(string) error { return nil }}); err == nil {
 		t.Error("the case files were left out without saying so")
 	}
 }
@@ -290,7 +290,7 @@ func TestTheSideBesideThePointGetsFewerPlaces(t *testing.T) {
 		files               int
 		first               Kind
 	}{
-		{3, 0.68, 0.85, 1, Law},  // a question of law in a project about something else
+		{3, 0.68, 0.85, 1, Law},  // a question of law in a matter about something else
 		{8, 0.68, 0.85, 2, Law},  // never none
 		{3, 0.72, 0.82, 2, File}, // not clear enough to act on
 		{8, 0.90, 0.74, 6, File}, // a question only the files can answer

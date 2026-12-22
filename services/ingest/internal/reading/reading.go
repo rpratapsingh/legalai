@@ -111,7 +111,7 @@ func ReadDocument(ctx workflow.Context, document string) error {
 	if reason == malware {
 		// A step of its own, so a crash cannot delete the file and forget why. The
 		// lawyer is told even if deleting keeps failing. Without access to the
-		// project there is no one to tell.
+		// matter there is no one to tell.
 		if err := workflow.ExecuteActivity(step(temporalx.DeadAfter, 0, Queue), a.Remove, document).Get(ctx, nil); kind(err) == noAccess {
 			return nil
 		} else if err != nil {
@@ -146,9 +146,9 @@ func (a *Activities) open(ctx context.Context, document string) (*corepb.OpenJob
 		return nil, "", stop(err)
 	}
 	firm, e1 := uuid.Parse(job.FirmId)
-	project, e2 := uuid.Parse(job.ProjectId)
+	matter, e2 := uuid.Parse(job.MatterId)
 	id, e3 := uuid.Parse(document)
-	return job, files.Key(firm, project, id, ""), errors.Join(e1, e2, e3)
+	return job, files.Key(firm, matter, id, ""), errors.Join(e1, e2, e3)
 }
 
 func stop(err error) error {
@@ -346,7 +346,7 @@ func (a *Activities) Store(ctx context.Context, document string) error {
 		if err != nil {
 			return errors.New("the identity was not accepted")
 		}
-		if _, err := a.Search.PutPassages(authz.Pass(labelled(ctx, document), who), &searchpb.PutPassagesRequest{ProjectId: job.ProjectId, DocumentId: document, DocumentName: job.Name, Passages: all[from:min(from+batch, len(all))]}); err != nil {
+		if _, err := a.Search.PutPassages(authz.Pass(labelled(ctx, document), who), &searchpb.PutPassagesRequest{MatterId: job.MatterId, DocumentId: document, DocumentName: job.Name, Passages: all[from:min(from+batch, len(all))]}); err != nil {
 			return stop(err)
 		}
 	}

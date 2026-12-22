@@ -25,7 +25,7 @@ type Kind string
 
 const (
 	Law  Kind = "law"  // a judgment, the same for everyone
-	File Kind = "file" // a document in this project
+	File Kind = "file" // a document in this matter
 	Act  Kind = "act"  // a section of an Act as it stood on the day in Decided
 )
 
@@ -250,9 +250,9 @@ func stream(ctx context.Context, models mpb.ModelGatewayServiceClient, in *mpb.G
 }
 
 // Ask makes one model call and returns the whole reply.
-func Ask(ctx context.Context, models mpb.ModelGatewayServiceClient, job, rules string, sources []*mpb.Source, user, schema string) (string, error) {
+func Ask(ctx context.Context, models mpb.ModelGatewayServiceClient, job, rules string, sources []*mpb.Source, prompt, schema string) (string, error) {
 	var b strings.Builder
-	err := stream(ctx, models, &mpb.GenerateRequest{Job: job, Rules: rules, Sources: sources, JsonSchema: schema, Turns: []*mpb.Turn{{Role: mpb.Turn_ROLE_USER, Text: user}}}, &b)
+	err := stream(ctx, models, &mpb.GenerateRequest{Job: job, Rules: rules, Sources: sources, JsonSchema: schema, Turns: []*mpb.Turn{{Role: mpb.Turn_ROLE_USER, Text: prompt}}}, &b)
 	return b.String(), err
 }
 

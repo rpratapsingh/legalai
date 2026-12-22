@@ -1,4 +1,4 @@
-import type { Project } from "@legalai/api-client";
+import type { Matter } from "@legalai/api-client";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import {
   createMemoryHistory,
@@ -38,7 +38,7 @@ afterEach(() => {
   vi.unstubAllGlobals();
 });
 
-const project: Project = {
+const matter: Matter = {
   id: "p",
   clientId: "c",
   clientName: "C",
@@ -70,13 +70,13 @@ function open(
           link === 200 ? { url: "http://storage/for-a-minute", kind, name: "lease.pdf" } : { error: "not found" },
           link,
         );
-      return json(url.includes("/passages/") ? cited : project);
+      return json(url.includes("/passages/") ? cited : matter);
     }),
   );
   const root = createRootRoute(),
     page = createRoute({
       getParentRoute: () => root,
-      path: "/projects/$projectId/file",
+      path: "/matters/$matterId/file",
       component: FilePage,
       validateSearch: placeFrom,
     });
@@ -85,7 +85,7 @@ function open(
     path: "/panel",
     component: () => (
       <SourcePanel
-        projectId="p"
+        matterId="p"
         onClose={vi.fn()}
         source={{ kind: "file", passageId: "x", title: "lease.pdf", citations: [], decided: "", paragraph: 0, page: 4 }}
       />
@@ -102,7 +102,7 @@ function open(
 }
 
 test("a cited passage opens its file at its page, with the words to mark", async () => {
-  const { fetched } = open("/projects/p/file?passage=x");
+  const { fetched } = open("/matters/p/file?passage=x");
   expect(await screen.findByText("picture of page 4")).toBeTruthy();
   expect(pdf.drawn.at(-1)).toEqual({ page: 4, cited: "on sixty days notice" });
   await waitFor(() => expect(screen.queryByRole("status")).toBeNull()); // "Drawing the page…" goes just after the picture appears
@@ -111,7 +111,7 @@ test("a cited passage opens its file at its page, with the words to mark", async
 });
 
 test("a link can name any page, and turning the page keeps the address right", async () => {
-  const { history } = open("/projects/p/file?document=d&page=7");
+  const { history } = open("/matters/p/file?document=d&page=7");
   expect(await screen.findByText("picture of page 7")).toBeTruthy();
   await userEvent.click(screen.getByRole("button", { name: "Next page" }));
   expect(await screen.findByText("picture of page 8")).toBeTruthy();
@@ -124,13 +124,13 @@ test("a link can name any page, and turning the page keeps the address right", a
 });
 
 test("a page that is past the end opens the last one", async () => {
-  open("/projects/p/file?document=d&page=400");
+  open("/matters/p/file?document=d&page=400");
   expect(await screen.findByText("picture of page 9")).toBeTruthy();
 });
 
 test("a scan shows the page and the words beside it", async () => {
   Object.assign(pdf, { hasText: false, marked: false });
-  open("/projects/p/file?passage=x");
+  open("/matters/p/file?passage=x");
   expect(await screen.findByText("picture of page 4")).toBeTruthy();
   await waitFor(() =>
     expect(screen.getByRole("status").textContent).toMatch(/This page is a scan.*on sixty days notice/),
@@ -139,20 +139,20 @@ test("a scan shows the page and the words beside it", async () => {
 
 test("a Word file is only ever text, with the cited words marked", async () => {
   const text = 'Ends on sixty\ndays notice. <img src="http://elsewhere.example/x.png"><script>alert(1)</script>';
-  open("/projects/p/file?passage=x", { kind: "text", file: JSON.stringify({ pages: [{ number: 1, text }] }) });
+  open("/matters/p/file?passage=x", { kind: "text", file: JSON.stringify({ pages: [{ number: 1, text }] }) });
   await waitFor(() => expect(document.querySelector("mark")?.textContent).toBe("on sixty\ndays notice"));
   expect(document.querySelector("article img, article script")).toBeNull();
   expect(document.querySelector("article")?.textContent).toContain("<img src=");
 });
 
 test("a file that may not be opened says so, and nothing is fetched", async () => {
-  const { fetched } = open("/projects/p/file?document=d", { link: 404 });
+  const { fetched } = open("/matters/p/file?document=d", { link: 404 });
   expect(await screen.findByText(/isn't here, or you don't have access/)).toBeTruthy();
   expect(fetched.some((f) => f.url.startsWith("http://storage"))).toBe(false);
 });
 
 test("leaving closes the file", async () => {
-  open("/projects/p/file?document=d");
+  open("/matters/p/file?document=d");
   await screen.findByText("picture of page 1");
   cleanup();
   expect(pdf.closed).toBe(1);
@@ -161,6 +161,6 @@ test("leaving closes the file", async () => {
 test("the source panel links to the cited page", async () => {
   open("/panel");
   expect((await screen.findByRole("link", { name: "Open the file at page 4" })).getAttribute("href")).toBe(
-    "/projects/p/file?passage=x",
+    "/matters/p/file?passage=x",
   );
 });

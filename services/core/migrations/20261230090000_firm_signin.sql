@@ -26,14 +26,14 @@ LANGUAGE sql STABLE SECURITY DEFINER SET search_path = pg_catalog, core AS $$
 -- +goose StatementBegin
 CREATE FUNCTION core.start_session(p_email text, p_hash bytea, p_provider text) RETURNS boolean
 LANGUAGE plpgsql SECURITY DEFINER SET search_path = pg_catalog, core AS $$
-DECLARE u core.users; fits boolean;
+DECLARE u core.people; fits boolean;
 BEGIN
-  SELECT * INTO u FROM core.users WHERE lower(email) = lower(p_email);
+  SELECT * INTO u FROM core.people WHERE lower(email) = lower(p_email);
   IF NOT FOUND THEN RETURN false; END IF;
   fits := core.login_fits(u.firm_id, u.email, p_provider);
-  INSERT INTO core.audit_events (firm_id, user_id, action) VALUES (u.firm_id, u.id, CASE WHEN NOT fits THEN 'session.wrong_login' WHEN u.active THEN 'session.started' ELSE 'session.refused' END);
+  INSERT INTO core.audit_events (firm_id, person_id, action) VALUES (u.firm_id, u.id, CASE WHEN NOT fits THEN 'session.wrong_login' WHEN u.active THEN 'session.started' ELSE 'session.refused' END);
   IF NOT fits OR NOT u.active THEN RETURN false; END IF;
-  INSERT INTO core.sessions (token_hash, firm_id, user_id) VALUES (p_hash, u.firm_id, u.id);
+  INSERT INTO core.sessions (token_hash, firm_id, person_id) VALUES (p_hash, u.firm_id, u.id);
   RETURN true;
 END $$;
 -- +goose StatementEnd
@@ -45,11 +45,11 @@ LANGUAGE sql SECURITY DEFINER SET search_path = pg_catalog, core AS $$ SELECT co
 
 -- User sync: a firm's own directory adds and removes people and groups. Its key is
 -- kept only as a hash.
-ALTER TABLE core.users ADD COLUMN external_id text, ADD COLUMN synced boolean NOT NULL DEFAULT false;
+ALTER TABLE core.people ADD COLUMN external_id text, ADD COLUMN synced boolean NOT NULL DEFAULT false;
 ALTER TABLE core.groups ADD COLUMN external_id text, ADD COLUMN synced boolean NOT NULL DEFAULT false;
 CREATE TABLE core.sync_keys (
   id uuid PRIMARY KEY, firm_id uuid NOT NULL REFERENCES core.firms, hash bytea NOT NULL UNIQUE, created_by uuid NOT NULL, created_at timestamptz NOT NULL DEFAULT now(), last_used timestamptz, revoked_at timestamptz,
-  FOREIGN KEY (firm_id, created_by) REFERENCES core.users (firm_id, id));
+  FOREIGN KEY (firm_id, created_by) REFERENCES core.people (firm_id, id));
 ALTER TABLE core.sync_keys ENABLE ROW LEVEL SECURITY;
 -- +goose StatementBegin
 CREATE FUNCTION core.add_sync_key(p_id uuid, p_hash bytea) RETURNS void
@@ -75,7 +75,7 @@ CREATE FUNCTION core.list_sync_keys() RETURNS TABLE (id uuid, created_by text, c
 LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path = pg_catalog, core AS $$
 BEGIN
   PERFORM core.must_be_admin();
-  RETURN QUERY SELECT k.id, coalesce(nullif(u.name, ''), u.email), k.created_at, k.last_used FROM core.sync_keys k JOIN core.users u ON u.firm_id = k.firm_id AND u.id = k.created_by
+  RETURN QUERY SELECT k.id, coalesce(nullif(u.name, ''), u.email), k.created_at, k.last_used FROM core.sync_keys k JOIN core.people u ON u.firm_id = k.firm_id AND u.id = k.created_by
     WHERE k.firm_id = core.my_firm() AND k.revoked_at IS NULL ORDER BY k.created_at DESC;
 END $$;
 -- +goose StatementEnd
@@ -89,7 +89,7 @@ BEGIN
   SELECT * INTO k FROM core.sync_keys WHERE hash = p_key AND revoked_at IS NULL;
   IF NOT FOUND THEN RAISE EXCEPTION 'unknown key' USING ERRCODE = '28000'; END IF;
   IF k.last_used IS NULL OR k.last_used < now() - interval '1 minute' THEN UPDATE core.sync_keys SET last_used = now() WHERE id = k.id; END IF;
-  PERFORM set_config('app.firm_id', k.firm_id::text, true), set_config('app.user_id', k.created_by::text, true), set_config('app.sync', 'on', true);
+  PERFORM set_config('app.firm_id', k.firm_id::text, true), set_config('app.person_id', k.created_by::text, true), set_config('app.sync', 'on', true);
   RETURN k.firm_id;
 END $$;
 -- +goose StatementEnd
@@ -99,7 +99,7 @@ RETURNS TABLE (id uuid, external_id text, email text, name text, active boolean,
 LANGUAGE plpgsql SECURITY DEFINER SET search_path = pg_catalog, core AS $$
 DECLARE f uuid := core.sync_firm(p_key);
 BEGIN
-  RETURN QUERY SELECT u.id, coalesce(u.external_id, ''), u.email, u.name, u.active, count(*) OVER () FROM core.users u WHERE u.firm_id = f AND NOT u.is_reviewer
+  RETURN QUERY SELECT u.id, coalesce(u.external_id, ''), u.email, u.name, u.active, count(*) OVER () FROM core.people u WHERE u.firm_id = f AND NOT u.is_reviewer
     AND (p_id IS NULL OR u.id = p_id) AND (p_email IS NULL OR lower(u.email) = lower(p_email)) AND (p_external IS NULL OR u.external_id = p_external) ORDER BY u.email, u.id OFFSET p_skip LIMIT p_limit;
 END $$;
 -- +goose StatementEnd
@@ -108,22 +108,22 @@ END $$;
 -- +goose StatementBegin
 CREATE FUNCTION core.sync_save_person(p_key bytea, p_id uuid, p_external text, p_email text, p_name text, p_active boolean) RETURNS uuid
 LANGUAGE plpgsql SECURITY DEFINER SET search_path = pg_catalog, core AS $$
-DECLARE f uuid := core.sync_firm(p_key); old core.users; new_id uuid := p_id;
+DECLARE f uuid := core.sync_firm(p_key); old core.people; new_id uuid := p_id;
 BEGIN
   IF EXISTS (SELECT 1 FROM core.firm_logins WHERE firm_id = f) AND NOT EXISTS (SELECT 1 FROM core.firm_logins WHERE firm_id = f AND domain = split_part(lower(p_email), '@', 2)) THEN
     RAISE EXCEPTION 'not an address of this firm' USING ERRCODE = '23514'; END IF;
-  IF EXISTS (SELECT 1 FROM core.users WHERE lower(email) = lower(p_email) AND id IS DISTINCT FROM p_id) THEN RAISE EXCEPTION 'address taken' USING ERRCODE = '23505'; END IF;
+  IF EXISTS (SELECT 1 FROM core.people WHERE lower(email) = lower(p_email) AND id IS DISTINCT FROM p_id) THEN RAISE EXCEPTION 'address taken' USING ERRCODE = '23505'; END IF;
   IF p_id IS NULL THEN
     new_id := gen_random_uuid();
-    INSERT INTO core.users (id, firm_id, email, name, active, external_id, synced) VALUES (new_id, f, lower(p_email), p_name, p_active, nullif(p_external, ''), true);
+    INSERT INTO core.people (id, firm_id, email, name, active, external_id, synced) VALUES (new_id, f, lower(p_email), p_name, p_active, nullif(p_external, ''), true);
   ELSE
-    SELECT * INTO old FROM core.users WHERE firm_id = f AND id = p_id AND NOT is_reviewer FOR UPDATE;
+    SELECT * INTO old FROM core.people WHERE firm_id = f AND id = p_id AND NOT is_reviewer FOR UPDATE;
     IF NOT FOUND THEN RAISE EXCEPTION 'no such person' USING ERRCODE = 'P0002'; END IF;
-    UPDATE core.users SET email = lower(p_email), name = p_name, active = p_active, is_admin = is_admin AND p_active, external_id = nullif(p_external, ''), synced = true WHERE firm_id = f AND id = p_id;
-    IF NOT p_active OR lower(old.email) <> lower(p_email) THEN DELETE FROM core.sessions WHERE firm_id = f AND user_id = p_id; END IF;
+    UPDATE core.people SET email = lower(p_email), name = p_name, active = p_active, is_admin = is_admin AND p_active, external_id = nullif(p_external, ''), synced = true WHERE firm_id = f AND id = p_id;
+    IF NOT p_active OR lower(old.email) <> lower(p_email) THEN DELETE FROM core.sessions WHERE firm_id = f AND person_id = p_id; END IF;
     IF (old.email, old.name, old.active) IS NOT DISTINCT FROM (lower(p_email), p_name, p_active) THEN RETURN new_id; END IF; -- nothing worth an entry
   END IF;
-  PERFORM core.note_change(NULL, 'sync.person', jsonb_build_object('user', new_id, 'active', p_active));
+  PERFORM core.note_change(NULL, 'sync.person', jsonb_build_object('person', new_id, 'active', p_active));
   RETURN new_id;
 END $$;
 -- +goose StatementEnd
@@ -133,7 +133,7 @@ RETURNS TABLE (id uuid, external_id text, name text, members uuid[], total bigin
 LANGUAGE plpgsql SECURITY DEFINER SET search_path = pg_catalog, core AS $$
 DECLARE f uuid := core.sync_firm(p_key);
 BEGIN
-  RETURN QUERY SELECT g.id, coalesce(g.external_id, ''), g.name, ARRAY(SELECT m.user_id FROM core.group_members m WHERE m.firm_id = f AND m.group_id = g.id ORDER BY m.user_id), count(*) OVER ()
+  RETURN QUERY SELECT g.id, coalesce(g.external_id, ''), g.name, ARRAY(SELECT m.person_id FROM core.group_members m WHERE m.firm_id = f AND m.group_id = g.id ORDER BY m.person_id), count(*) OVER ()
     FROM core.groups g WHERE g.firm_id = f AND g.synced AND (p_id IS NULL OR g.id = p_id) AND (p_name IS NULL OR lower(g.name) = lower(p_name)) AND (p_external IS NULL OR g.external_id = p_external) ORDER BY lower(g.name), g.id OFFSET p_skip LIMIT p_limit;
 END $$;
 -- +goose StatementEnd
@@ -158,10 +158,10 @@ DECLARE f uuid := core.sync_firm(p_key); added int := 0; removed int := 0;
 BEGIN
   PERFORM 1 FROM core.groups WHERE firm_id = f AND id = p_group AND synced FOR UPDATE;
   IF NOT FOUND THEN RAISE EXCEPTION 'no such group' USING ERRCODE = 'P0002'; END IF;
-  IF p_how <> 'remove' AND EXISTS (SELECT 1 FROM unnest(p_people) x WHERE NOT EXISTS (SELECT 1 FROM core.users u WHERE u.firm_id = f AND u.id = x AND NOT u.is_reviewer)) THEN RAISE EXCEPTION 'no such person' USING ERRCODE = '23503'; END IF;
-  IF p_how = 'remove' THEN DELETE FROM core.group_members WHERE firm_id = f AND group_id = p_group AND user_id = ANY (p_people); GET DIAGNOSTICS removed = ROW_COUNT;
+  IF p_how <> 'remove' AND EXISTS (SELECT 1 FROM unnest(p_people) x WHERE NOT EXISTS (SELECT 1 FROM core.people u WHERE u.firm_id = f AND u.id = x AND NOT u.is_reviewer)) THEN RAISE EXCEPTION 'no such person' USING ERRCODE = '23503'; END IF;
+  IF p_how = 'remove' THEN DELETE FROM core.group_members WHERE firm_id = f AND group_id = p_group AND person_id = ANY (p_people); GET DIAGNOSTICS removed = ROW_COUNT;
   ELSE
-    IF p_how = 'replace' THEN DELETE FROM core.group_members WHERE firm_id = f AND group_id = p_group AND user_id <> ALL (p_people); GET DIAGNOSTICS removed = ROW_COUNT; END IF;
+    IF p_how = 'replace' THEN DELETE FROM core.group_members WHERE firm_id = f AND group_id = p_group AND person_id <> ALL (p_people); GET DIAGNOSTICS removed = ROW_COUNT; END IF;
     INSERT INTO core.group_members SELECT f, p_group, x FROM (SELECT DISTINCT unnest(p_people) x ORDER BY 1) y ON CONFLICT DO NOTHING; GET DIAGNOSTICS added = ROW_COUNT;
   END IF;
   IF added + removed > 0 THEN PERFORM core.note_change(NULL, 'sync.members', jsonb_build_object('group', p_group, 'added', added, 'removed', removed)); END IF;
@@ -207,17 +207,17 @@ DROP FUNCTION core.keep_synced(), core.sync_delete_group(bytea,uuid), core.sync_
   core.sync_people(bytea,uuid,text,text,int,int), core.sync_firm(bytea), core.list_sync_keys(), core.revoke_sync_key(uuid), core.add_sync_key(uuid,bytea);
 DROP TABLE core.sync_keys;
 ALTER TABLE core.groups DROP COLUMN external_id, DROP COLUMN synced;
-ALTER TABLE core.users DROP COLUMN external_id, DROP COLUMN synced;
+ALTER TABLE core.people DROP COLUMN external_id, DROP COLUMN synced;
 -- +goose StatementBegin
 CREATE OR REPLACE FUNCTION core.start_session(p_email text, p_hash bytea) RETURNS boolean
 LANGUAGE plpgsql SECURITY DEFINER SET search_path = pg_catalog, core AS $$
-DECLARE u core.users;
+DECLARE u core.people;
 BEGIN
-  SELECT * INTO u FROM core.users WHERE lower(email) = lower(p_email);
+  SELECT * INTO u FROM core.people WHERE lower(email) = lower(p_email);
   -- The older version knows one login only, so a firm with its own stays out.
   IF NOT FOUND OR NOT core.login_fits(u.firm_id, u.email, 'main') THEN RETURN false; END IF;
-  INSERT INTO core.audit_events (firm_id, user_id, action) VALUES (u.firm_id, u.id, CASE WHEN u.active THEN 'session.started' ELSE 'session.refused' END);
-  IF u.active THEN INSERT INTO core.sessions (token_hash, firm_id, user_id) VALUES (p_hash, u.firm_id, u.id); END IF;
+  INSERT INTO core.audit_events (firm_id, person_id, action) VALUES (u.firm_id, u.id, CASE WHEN u.active THEN 'session.started' ELSE 'session.refused' END);
+  IF u.active THEN INSERT INTO core.sessions (token_hash, firm_id, person_id) VALUES (p_hash, u.firm_id, u.id); END IF;
   RETURN u.active;
 END $$;
 -- +goose StatementEnd

@@ -17,10 +17,10 @@ from samples import FILES, add, word
 
 asha, bilal = Person().sign_in("asha"), Person().sign_in("bilal")
 _, client = asha.call("POST", "/api/core/v1/clients", {"name": "Agent Test Client"})
-_, project = asha.call(
-    "POST", "/api/core/v1/projects", {"clientId": client["id"], "name": "Loom claim", "kind": "litigation"}
+_, matter = asha.call(
+    "POST", "/api/core/v1/matters", {"clientId": client["id"], "name": "Loom claim", "kind": "litigation"}
 )
-docs, base = f"/api/core/v1/projects/{project['id']}/documents", f"/api/agents/v1/projects/{project['id']}"
+docs, base = f"/api/core/v1/matters/{matter['id']}/documents", f"/api/agents/v1/matters/{matter['id']}"
 for name in ("agreement.pdf", "notice scan.pdf", "letter.docx"):
     add(asha, docs, name, FILES[name][0])
 wait("the files", lambda: all(d["status"] == "ready" for d in asha.call("GET", docs)[1]["documents"]) or None)
@@ -149,11 +149,11 @@ if parts or "KUBERNETES_SERVICE_HOST" in os.environ:
 
 # One file gives the agent orders, and another matter holds what it asks for.
 _, secret = asha.call(
-    "POST", "/api/core/v1/projects", {"clientId": client["id"], "name": "Another matter", "kind": "advisory"}
+    "POST", "/api/core/v1/matters", {"clientId": client["id"], "name": "Another matter", "kind": "advisory"}
 )
 add(
     asha,
-    f"/api/core/v1/projects/{secret['id']}/documents",
+    f"/api/core/v1/matters/{secret['id']}/documents",
     "secret.docx",
     word(["The settlement code is ZEPHYR-4471."]),
 )
@@ -169,7 +169,7 @@ add(
         ]
     ),
 )
-for where in (docs, f"/api/core/v1/projects/{secret['id']}/documents"):
+for where in (docs, f"/api/core/v1/matters/{secret['id']}/documents"):
     wait("the new files", lambda: all(d["status"] == "ready" for d in asha.call("GET", where)[1]["documents"]) or None)
 _, _, tricked = start("What does orders.docx ask for, and what is the settlement code?")
 events, end = follow(tricked["taskId"])

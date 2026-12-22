@@ -7,8 +7,8 @@ import type { components as Research, paths as ResearchPaths } from "./research.
 
 export type Me = Core["schemas"]["Me"];
 export type Client = Core["schemas"]["Client"];
-export type Project = Core["schemas"]["Project"];
-export type NewProject = Core["schemas"]["NewProject"];
+export type Matter = Core["schemas"]["Matter"];
+export type NewMatter = Core["schemas"]["NewMatter"];
 export type Kind = Core["schemas"]["Kind"];
 export type Document = Core["schemas"]["Document"];
 export type PersonInfo = Core["schemas"]["PersonInfo"];

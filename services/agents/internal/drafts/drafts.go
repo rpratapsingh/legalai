@@ -141,7 +141,7 @@ func (a *Activities) begin(ctx context.Context, who authz.AccessScope, run, id s
 // crash never leaves half of one.
 func (a *Activities) WriteSection(ctx context.Context, run, id string) error {
 	defer temporalx.KeepAlive(ctx)()
-	who, project, err := a.Base.Open(ctx, run)
+	who, matter, err := a.Base.Open(ctx, run)
 	if err != nil {
 		return err
 	}
@@ -163,12 +163,12 @@ func (a *Activities) WriteSection(ctx context.Context, run, id string) error {
 	var blocks []block
 	left := 0
 	if s.template != "" {
-		if blocks, left, err = a.fill(ctx, run, project, s); err != nil {
+		if blocks, left, err = a.fill(ctx, run, matter, s); err != nil {
 			return job.Plain("filling the gaps", err)
 		}
 	}
 	if s.ask != "" || s.template == "" {
-		more, n, err := a.free(ctx, run, project, s)
+		more, n, err := a.free(ctx, run, matter, s)
 		if err != nil {
 			return job.Plain("writing the section", err)
 		}
@@ -195,8 +195,8 @@ func (a *Activities) WriteSection(ctx context.Context, run, id string) error {
 			if err != nil {
 				return err
 			}
-			if _, err := tx.Exec(ctx, `INSERT INTO agents.draft_blocks (id,firm_id,project_id,section_id,version,position,kind,text,sources,note) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10)`,
-				uuid.New(), who.FirmID(), project, id, s.version+1, i+1, b.kind, b.text, raw, b.note); err != nil {
+			if _, err := tx.Exec(ctx, `INSERT INTO agents.draft_blocks (id,firm_id,matter_id,section_id,version,position,kind,text,sources,note) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10)`,
+				uuid.New(), who.FirmID(), matter, id, s.version+1, i+1, b.kind, b.text, raw, b.note); err != nil {
 				return err
 			}
 		}
@@ -234,13 +234,13 @@ type filling struct {
 
 // fill keeps the template's words and puts in only what a file of the matter
 // settles. A gap that is not settled stays open, for the lawyer.
-func (a *Activities) fill(ctx context.Context, run string, project uuid.UUID, s section) (blocks []block, left int, err error) {
+func (a *Activities) fill(ctx context.Context, run string, matter uuid.UUID, s section) (blocks []block, left int, err error) {
 	names := Gaps(s.template)
 	filled := map[string]filling{}
 	if len(names) > 0 {
 		queries := make([]string, len(names))
 		copy(queries, names)
-		found, err := a.search(ctx, run, project, s.files, queries, false)
+		found, err := a.search(ctx, run, matter, s.files, queries, false)
 		if err != nil {
 			return nil, 0, err
 		}
@@ -344,9 +344,9 @@ func label(found []writer.Source) (given map[string]string, sources []*mpb.Sourc
 }
 
 // free writes what the template has no words for.
-func (a *Activities) free(ctx context.Context, run string, project uuid.UUID, s section) (blocks []block, left int, err error) {
+func (a *Activities) free(ctx context.Context, run string, matter uuid.UUID, s section) (blocks []block, left int, err error) {
 	want := cmp.Or(s.ask, s.heading)
-	found, err := a.search(ctx, run, project, s.files, []string{s.heading + ". " + want}, true)
+	found, err := a.search(ctx, run, matter, s.files, []string{s.heading + ". " + want}, true)
 	if err != nil || len(found) == 0 {
 		return nil, 0, err
 	}
@@ -381,7 +381,7 @@ func (a *Activities) free(ctx context.Context, run string, project uuid.UUID, s 
 }
 
 // search gathers passages for several queries in turn, so each has its share.
-func (a *Activities) search(ctx context.Context, run string, project uuid.UUID, files, queries []string, law bool) ([]writer.Source, error) {
+func (a *Activities) search(ctx context.Context, run string, matter uuid.UUID, files, queries []string, law bool) ([]writer.Source, error) {
 	who, _, err := a.Base.Open(ctx, run)
 	if err != nil {
 		return nil, err
@@ -395,7 +395,7 @@ func (a *Activities) search(ctx context.Context, run string, project uuid.UUID, 
 			}
 		}
 		q = string([]rune(q)[:min(len([]rune(q)), 2000)])
-		r, err := a.Files.SearchProject(authz.Pass(ctx, who), &spb.SearchProjectRequest{ProjectId: project.String(), Query: q, Limit: int32(each), DocumentIds: files})
+		r, err := a.Files.SearchMatter(authz.Pass(ctx, who), &spb.SearchMatterRequest{MatterId: matter.String(), Query: q, Limit: int32(each), DocumentIds: files})
 		if err != nil {
 			return nil, err
 		}
@@ -443,7 +443,7 @@ const findSchema = `{"type":"object","properties":{"source":{"type":"string"},"q
 // are never changed.
 func (a *Activities) FindSource(ctx context.Context, run, id string) error {
 	defer temporalx.KeepAlive(ctx)()
-	who, project, err := a.Base.Open(ctx, run)
+	who, matter, err := a.Base.Open(ctx, run)
 	if err != nil {
 		return err
 	}
@@ -454,7 +454,7 @@ func (a *Activities) FindSource(ctx context.Context, run, id string) error {
 	}); err != nil {
 		return err
 	}
-	found, err := a.search(ctx, run, project, files, []string{words}, true)
+	found, err := a.search(ctx, run, matter, files, []string{words}, true)
 	if err != nil {
 		return job.Plain("looking for a source", err)
 	}

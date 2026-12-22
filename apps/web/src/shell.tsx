@@ -1,8 +1,8 @@
-import { core, type Me, type Project, read } from "@legalai/api-client";
+import { core, type Me, type Matter, read } from "@legalai/api-client";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { Link, useParams } from "@tanstack/react-router";
 import { type ReactNode, useState } from "react";
-import { recent, useClients, useProjects, useThreads, useWaiting, waitsIn } from "./data";
+import { recent, useClients, useMatters, useThreads, useWaiting, waitsIn } from "./data";
 import { applyTheme, savedTheme, type Theme } from "./theme";
 import { LibraryWaits } from "./library";
 import {
@@ -64,9 +64,9 @@ export function Shell({ me, children }: { me: Me; children: ReactNode }) {
 
 export function Sidebar({ me }: { me: Me }) {
   const clients = useClients();
-  const projects = useProjects();
+  const matters = useMatters();
   const waiting = useWaiting();
-  const { projectId } = useParams({ strict: false });
+  const { matterId } = useParams({ strict: false });
   const total = clients.data?.length ?? 0;
   return (
     <nav aria-label="Main" className="flex w-[236px] shrink-0 flex-col border-r border-line">
@@ -77,7 +77,7 @@ export function Sidebar({ me }: { me: Me }) {
       <div className="border-t border-line pt-2.5">
         <Link
           to="/new"
-          search={projectId ? { matter: projectId } : {}}
+          search={matterId ? { matter: matterId } : {}}
           className={row}
           activeProps={here}
           activeOptions={{ includeSearch: false }}
@@ -103,23 +103,23 @@ export function Sidebar({ me }: { me: Me }) {
       </div>
       <div className="min-h-0 flex-1 overflow-y-auto pb-3">
         <Eyebrow className="px-3.5 pt-5 pb-1.5">Recent matters</Eyebrow>
-        {projects.isPending && (
+        {matters.isPending && (
           <div className="px-3.5">
             <Waiting>Loading…</Waiting>
           </div>
         )}
-        {projects.error && (
+        {matters.error && (
           <div className="px-3">
-            <Problem error={projects.error} retry={() => void projects.refetch()} />
+            <Problem error={matters.error} retry={() => void matters.refetch()} />
           </div>
         )}
-        {projects.data?.length === 0 && <p className="m-0 px-3.5 text-[13px] text-soft">None yet.</p>}
+        {matters.data?.length === 0 && <p className="m-0 px-3.5 text-[13px] text-soft">None yet.</p>}
         <ul className="m-0 list-none p-0">
-          {recent(projects.data ?? [], projectId).map((p) => (
+          {recent(matters.data ?? [], matterId).map((p) => (
             <Matter
               key={p.id}
               p={p}
-              open={p.id === projectId}
+              open={p.id === matterId}
               waits={Object.values(waitsIn(waiting.data, p.id)).some(Boolean)}
             />
           ))}
@@ -138,15 +138,15 @@ export function Sidebar({ me }: { me: Me }) {
   );
 }
 
-function Matter({ p, open, waits }: { p: Project; open: boolean; waits: boolean }) {
+function Matter({ p, open, waits }: { p: Matter; open: boolean; waits: boolean }) {
   const { threadId } = useParams({ strict: false });
   const Arrow = open ? ChevronDown : ChevronRight;
   return (
     <li>
       {/* The bar marks one place only: the open thread, or the matter when none is open. */}
       <Link
-        to="/projects/$projectId"
-        params={{ projectId: p.id }}
+        to="/matters/$matterId"
+        params={{ matterId: p.id }}
         className={`${row} ${open ? "font-medium" : ""} ${open && !threadId ? "border-l-accent! bg-side" : ""}`}
       >
         <Arrow size={13} aria-hidden className="shrink-0 text-soft" />
@@ -160,21 +160,21 @@ function Matter({ p, open, waits }: { p: Project; open: boolean; waits: boolean 
         </span>
         {waits && <Dot>Waiting for you</Dot>}
       </Link>
-      {open && <Threads projectId={p.id} threadId={threadId} />}
+      {open && <Threads matterId={p.id} threadId={threadId} />}
     </li>
   );
 }
 
-function Threads({ projectId, threadId }: { projectId: string; threadId?: string }) {
-  const threads = useThreads(projectId);
+function Threads({ matterId, threadId }: { matterId: string; threadId?: string }) {
+  const threads = useThreads(matterId);
   if (!threads.data?.length) return null;
   return (
     <ul className="m-0 list-none p-0">
       {recent(threads.data, threadId, 8).map((t) => (
         <li key={t.id}>
           <Link
-            to="/projects/$projectId/threads/$threadId"
-            params={{ projectId, threadId: t.id }}
+            to="/matters/$matterId/threads/$threadId"
+            params={{ matterId, threadId: t.id }}
             title={t.title}
             className="block truncate border-l-2 border-transparent py-1 pr-3 pl-[34px] text-[13px] text-soft no-underline hover:bg-side"
             activeProps={{ className: "border-l-accent! bg-side font-medium text-ink!" }}

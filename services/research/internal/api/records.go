@@ -33,10 +33,10 @@ func hidden(err error) error {
 
 // mayRead says whether this person is an owner or editor of the matter. Anyone
 // else gets not found, so an empty list never shows that a matter exists.
-func (s *server) mayRead(ctx context.Context, project openapi_types.UUID) error {
+func (s *server) mayRead(ctx context.Context, matter openapi_types.UUID) error {
 	return s.threads.DB.Read(ctx, authz.From(ctx), func(tx pgx.Tx) error {
 		var ok bool
-		if err := tx.QueryRow(ctx, `SELECT EXISTS (SELECT 1 FROM core.project_access WHERE firm_id = core.my_firm() AND user_id = core.me() AND project_id = $1 AND role IN ('owner','editor'))`, project).Scan(&ok); err != nil {
+		if err := tx.QueryRow(ctx, `SELECT EXISTS (SELECT 1 FROM core.matter_access WHERE firm_id = core.my_firm() AND person_id = core.me() AND matter_id = $1 AND role IN ('owner','editor'))`, matter).Scan(&ok); err != nil {
 			return err
 		}
 		if !ok {
@@ -47,10 +47,10 @@ func (s *server) mayRead(ctx context.Context, project openapi_types.UUID) error 
 }
 
 func (s *server) ListModelCalls(ctx context.Context, r ListModelCallsRequestObject) (ListModelCallsResponseObject, error) {
-	if err := s.mayRead(ctx, r.ProjectId); err != nil {
+	if err := s.mayRead(ctx, r.MatterId); err != nil {
 		return nil, err
 	}
-	in := &mpb.ListCallsRequest{ProjectId: r.ProjectId.String(), Limit: 50}
+	in := &mpb.ListCallsRequest{MatterId: r.MatterId.String(), Limit: 50}
 	if r.Params.Work != nil {
 		in.Work = *r.Params.Work
 	}
@@ -69,13 +69,13 @@ func (s *server) ListModelCalls(ctx context.Context, r ListModelCallsRequestObje
 }
 
 func (s *server) GetModelCall(ctx context.Context, r GetModelCallRequestObject) (GetModelCallResponseObject, error) {
-	c, err := s.records.GetCall(authz.Pass(ctx, authz.From(ctx)), &mpb.GetCallRequest{Id: r.CallId.String(), ProjectId: r.ProjectId.String()})
+	c, err := s.records.GetCall(authz.Pass(ctx, authz.From(ctx)), &mpb.GetCallRequest{Id: r.CallId.String(), MatterId: r.MatterId.String()})
 	if err != nil {
 		return nil, hidden(err)
 	}
 	// Opening it is logged, by ID only, like opening a source.
 	if err := s.threads.DB.Write(ctx, authz.From(ctx), func(tx pgx.Tx) error {
-		_, err := tx.Exec(ctx, `SELECT core.log_use($1,'record.opened',$2)`, r.ProjectId, r.CallId)
+		_, err := tx.Exec(ctx, `SELECT core.log_use($1,'record.opened',$2)`, r.MatterId, r.CallId)
 		return err
 	}); err != nil {
 		return nil, err

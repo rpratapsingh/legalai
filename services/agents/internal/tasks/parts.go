@@ -37,7 +37,7 @@ func (a *Activities) split(ctx context.Context, t task, step string, in input) (
 	if question == "" || len([]rune(question)) > 1000 {
 		return nil, outcome{}, wrong("Send one question of up to 1,000 characters.")
 	}
-	docs, err := a.ready(ctx, call{project: t.project, who: t.who})
+	docs, err := a.ready(ctx, call{matter: t.matter, who: t.who})
 	if err != nil {
 		return nil, outcome{}, err
 	}
@@ -62,12 +62,12 @@ func (a *Activities) split(ctx context.Context, t task, step string, in input) (
 	err = a.save(ctx, t.who, "saving the parts", func(tx pgx.Tx) error {
 		for i, d := range chosen {
 			id := uuid.NewSHA1(partSpace, []byte(step+"|"+d.Id))
-			if _, err := tx.Exec(ctx, `INSERT INTO agents.task_parts (id,firm_id,project_id,task_id,step_id,position,document_id,title,covers) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9) ON CONFLICT DO NOTHING`,
-				id, t.who.FirmID(), t.project, t.id, step, i, d.Id, d.Name, question); err != nil {
+			if _, err := tx.Exec(ctx, `INSERT INTO agents.task_parts (id,firm_id,matter_id,task_id,step_id,position,document_id,title,covers) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9) ON CONFLICT DO NOTHING`,
+				id, t.who.FirmID(), t.matter, t.id, step, i, d.Id, d.Name, question); err != nil {
 				return err
 			}
 			// The first version takes the part's own ID.
-			if _, err := tx.Exec(ctx, `INSERT INTO agents.part_versions (id,firm_id,project_id,part_id,kind) VALUES ($1,$2,$3,$1,'first') ON CONFLICT DO NOTHING`, id, t.who.FirmID(), t.project); err != nil {
+			if _, err := tx.Exec(ctx, `INSERT INTO agents.part_versions (id,firm_id,matter_id,part_id,kind) VALUES ($1,$2,$3,$1,'first') ON CONFLICT DO NOTHING`, id, t.who.FirmID(), t.matter); err != nil {
 				return err
 			}
 			if err := t.show(ctx, tx, "part:"+id.String()+":queued", "part", partEvent(id.String(), d.Name, "queued", 0, 1)); err != nil {
@@ -115,7 +115,7 @@ func (r reading) question() string {
 // far it got, so a crash costs one batch.
 func (a *Activities) ReadPart(ctx context.Context, work, version string) error {
 	defer temporalx.KeepAlive(ctx)()
-	who, project, err := a.open(ctx, work)
+	who, matter, err := a.open(ctx, work)
 	if err != nil {
 		return err
 	}
@@ -131,7 +131,7 @@ func (a *Activities) ReadPart(ctx context.Context, work, version string) error {
 			return ctx.Err()
 		}
 		if d == guard.Refused {
-			return a.endPart(ctx, who, project, r, version, "refused")
+			return a.endPart(ctx, who, matter, r, version, "refused")
 		}
 	}
 	open := false // a stop that came in the meantime must not be undone
@@ -140,7 +140,7 @@ func (a *Activities) ReadPart(ctx context.Context, work, version string) error {
 		if open = err == nil && done.RowsAffected() > 0; !open || r.kind != "first" {
 			return err
 		}
-		_, err = Show(ctx, tx, who.FirmID(), project, r.task, "part:"+version+":working", "part", partEvent(r.part, r.title, "working", 0, 1))
+		_, err = Show(ctx, tx, who.FirmID(), matter, r.task, "part:"+version+":working", "part", partEvent(r.part, r.title, "working", 0, 1))
 		return err
 	}); err != nil || !open {
 		return err
@@ -184,7 +184,7 @@ func (a *Activities) ReadPart(ctx context.Context, work, version string) error {
 				if err != nil {
 					return err
 				}
-				if _, err := tx.Exec(ctx, `INSERT INTO agents.part_points (version_id,number,firm_id,project_id,body,sources,warning) VALUES ($1,$2,$3,$4,$5,$6,$7) ON CONFLICT DO NOTHING`, version, from*100+i+1, who.FirmID(), project, p.text, raw, p.warning); err != nil {
+				if _, err := tx.Exec(ctx, `INSERT INTO agents.part_points (version_id,number,firm_id,matter_id,body,sources,warning) VALUES ($1,$2,$3,$4,$5,$6,$7) ON CONFLICT DO NOTHING`, version, from*100+i+1, who.FirmID(), matter, p.text, raw, p.warning); err != nil {
 					return err
 				}
 			}
@@ -200,7 +200,7 @@ func (a *Activities) ReadPart(ctx context.Context, work, version string) error {
 	if who, _, err = a.open(ctx, work); err != nil {
 		return err
 	}
-	return a.endPart(ctx, who, project, r, version, "")
+	return a.endPart(ctx, who, matter, r, version, "")
 }
 
 type point struct {
@@ -220,7 +220,7 @@ func (a *Activities) reading(ctx context.Context, who authz.AccessScope, version
 
 // endPart closes a version. An improved reading that found something becomes the
 // one in use; one that found nothing leaves the old one in place.
-func (a *Activities) endPart(ctx context.Context, who authz.AccessScope, project uuid.UUID, r reading, version, state string) error {
+func (a *Activities) endPart(ctx context.Context, who authz.AccessScope, matter uuid.UUID, r reading, version, state string) error {
 	return a.save(ctx, who, "ending the part", func(tx pgx.Tx) error {
 		var found int
 		if err := tx.QueryRow(ctx, `SELECT count(*) FROM agents.part_points WHERE version_id=$1`, version).Scan(&found); err != nil {
@@ -240,14 +240,14 @@ func (a *Activities) endPart(ctx context.Context, who authz.AccessScope, project
 				return err
 			}
 		}
-		_, err = Show(ctx, tx, who.FirmID(), project, r.task, "part:"+version+":over", "part", partEvent(r.part, r.title, state, found, r.number))
+		_, err = Show(ctx, tx, who.FirmID(), matter, r.task, "part:"+version+":over", "part", partEvent(r.part, r.title, state, found, r.number))
 		return err
 	})
 }
 
 // PartFailed records that a file could not be read, so the rest can go on.
 func (a *Activities) PartFailed(ctx context.Context, work, version string) error {
-	who, project, err := a.open(ctx, work)
+	who, matter, err := a.open(ctx, work)
 	if err != nil {
 		return err
 	}
@@ -255,7 +255,7 @@ func (a *Activities) PartFailed(ctx context.Context, work, version string) error
 	if err != nil {
 		return err
 	}
-	return a.endPart(ctx, who, project, r, version, "failed")
+	return a.endPart(ctx, who, matter, r, version, "failed")
 }
 
 // Gather gives the main agent what the parts reported, as the result of its one
@@ -408,7 +408,7 @@ func list(used []writer.Source) []map[string]any {
 // plan, what was noted, the last results, and the passages worth keeping.
 func (a *Activities) fresh(ctx context.Context, tx pgx.Tx, t *task, n int) (string, error) {
 	var b strings.Builder
-	memory, err := kept(ctx, tx, t.project)
+	memory, err := kept(ctx, tx, t.matter)
 	if err != nil {
 		return "", err
 	}

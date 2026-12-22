@@ -108,7 +108,7 @@ func (s *server) GetReview(ctx context.Context, r GetReviewRequestObject) (GetRe
 }
 
 func decided(ctx context.Context, history []library.Decision) []Decision {
-	me, out := authz.From(ctx).UserID().String(), []Decision{}
+	me, out := authz.From(ctx).PersonID().String(), []Decision{}
 	for _, d := range history {
 		out = append(out, Decision{Decision: State(d.Decision), Note: d.Note, Mine: d.Reviewer == me, At: d.At})
 	}
@@ -131,7 +131,7 @@ func (s *server) Decide(ctx context.Context, r DecideRequestObject) (DecideRespo
 	if err != nil {
 		return nil, err
 	}
-	return Decide204Response{}, s.law.Decide(ctx, r.ItemId, string(r.Body.Decision), note, authz.From(ctx).UserID().String())
+	return Decide204Response{}, s.law.Decide(ctx, r.ItemId, string(r.Body.Decision), note, authz.From(ctx).PersonID().String())
 }
 
 func (s *server) ListCodeReview(ctx context.Context, r ListCodeReviewRequestObject) (ListCodeReviewResponseObject, error) {
@@ -161,5 +161,5 @@ func (s *server) DecideCode(ctx context.Context, r DecideCodeRequestObject) (Dec
 	if err != nil {
 		return nil, err
 	}
-	return DecideCode204Response{}, s.law.DecideCode(ctx, r.ItemId, string(r.Body.Decision), note, authz.From(ctx).UserID().String())
+	return DecideCode204Response{}, s.law.DecideCode(ctx, r.ItemId, string(r.Body.Decision), note, authz.From(ctx).PersonID().String())
 }

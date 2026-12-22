@@ -83,7 +83,7 @@ func (x *NewPassage) GetText() string {
 
 type PutPassagesRequest struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
-	ProjectId     string                 `protobuf:"bytes,1,opt,name=project_id,json=projectId,proto3" json:"project_id,omitempty"`
+	MatterId      string                 `protobuf:"bytes,1,opt,name=matter_id,json=matterId,proto3" json:"matter_id,omitempty"`
 	DocumentId    string                 `protobuf:"bytes,2,opt,name=document_id,json=documentId,proto3" json:"document_id,omitempty"`
 	DocumentName  string                 `protobuf:"bytes,3,opt,name=document_name,json=documentName,proto3" json:"document_name,omitempty"`
 	Passages      []*NewPassage          `protobuf:"bytes,4,rep,name=passages,proto3" json:"passages,omitempty"`
@@ -121,9 +121,9 @@ func (*PutPassagesRequest) Descriptor() ([]byte, []int) {
 	return file_legalai_search_v1_search_proto_rawDescGZIP(), []int{1}
 }
 
-func (x *PutPassagesRequest) GetProjectId() string {
+func (x *PutPassagesRequest) GetMatterId() string {
 	if x != nil {
-		return x.ProjectId
+		return x.MatterId
 	}
 	return ""
 }
@@ -185,9 +185,9 @@ func (*PutPassagesResponse) Descriptor() ([]byte, []int) {
 	return file_legalai_search_v1_search_proto_rawDescGZIP(), []int{2}
 }
 
-type SearchProjectRequest struct {
+type SearchMatterRequest struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
-	ProjectId     string                 `protobuf:"bytes,1,opt,name=project_id,json=projectId,proto3" json:"project_id,omitempty"`
+	MatterId      string                 `protobuf:"bytes,1,opt,name=matter_id,json=matterId,proto3" json:"matter_id,omitempty"`
 	Query         string                 `protobuf:"bytes,2,opt,name=query,proto3" json:"query,omitempty"`
 	Limit         int32                  `protobuf:"varint,3,opt,name=limit,proto3" json:"limit,omitempty"`
 	DocumentIds   []string               `protobuf:"bytes,4,rep,name=document_ids,json=documentIds,proto3" json:"document_ids,omitempty"` // only these files; empty for all
@@ -195,20 +195,20 @@ type SearchProjectRequest struct {
 	sizeCache     protoimpl.SizeCache
 }
 
-func (x *SearchProjectRequest) Reset() {
-	*x = SearchProjectRequest{}
+func (x *SearchMatterRequest) Reset() {
+	*x = SearchMatterRequest{}
 	mi := &file_legalai_search_v1_search_proto_msgTypes[3]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
 
-func (x *SearchProjectRequest) String() string {
+func (x *SearchMatterRequest) String() string {
 	return protoimpl.X.MessageStringOf(x)
 }
 
-func (*SearchProjectRequest) ProtoMessage() {}
+func (*SearchMatterRequest) ProtoMessage() {}
 
-func (x *SearchProjectRequest) ProtoReflect() protoreflect.Message {
+func (x *SearchMatterRequest) ProtoReflect() protoreflect.Message {
 	mi := &file_legalai_search_v1_search_proto_msgTypes[3]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
@@ -220,40 +220,40 @@ func (x *SearchProjectRequest) ProtoReflect() protoreflect.Message {
 	return mi.MessageOf(x)
 }
 
-// Deprecated: Use SearchProjectRequest.ProtoReflect.Descriptor instead.
-func (*SearchProjectRequest) Descriptor() ([]byte, []int) {
+// Deprecated: Use SearchMatterRequest.ProtoReflect.Descriptor instead.
+func (*SearchMatterRequest) Descriptor() ([]byte, []int) {
 	return file_legalai_search_v1_search_proto_rawDescGZIP(), []int{3}
 }
 
-func (x *SearchProjectRequest) GetProjectId() string {
+func (x *SearchMatterRequest) GetMatterId() string {
 	if x != nil {
-		return x.ProjectId
+		return x.MatterId
 	}
 	return ""
 }
 
-func (x *SearchProjectRequest) GetQuery() string {
+func (x *SearchMatterRequest) GetQuery() string {
 	if x != nil {
 		return x.Query
 	}
 	return ""
 }
 
-func (x *SearchProjectRequest) GetLimit() int32 {
+func (x *SearchMatterRequest) GetLimit() int32 {
 	if x != nil {
 		return x.Limit
 	}
 	return 0
 }
 
-func (x *SearchProjectRequest) GetDocumentIds() []string {
+func (x *SearchMatterRequest) GetDocumentIds() []string {
 	if x != nil {
 		return x.DocumentIds
 	}
 	return nil
 }
 
-type SearchProjectResponse struct {
+type SearchMatterResponse struct {
 	state       protoimpl.MessageState `protogen:"open.v1"`
 	Passages    []*Passage             `protobuf:"bytes,1,rep,name=passages,proto3" json:"passages,omitempty"`
 	KeywordOnly bool                   `protobuf:"varint,2,opt,name=keyword_only,json=keywordOnly,proto3" json:"keyword_only,omitempty"`
@@ -264,20 +264,20 @@ type SearchProjectResponse struct {
 	sizeCache     protoimpl.SizeCache
 }
 
-func (x *SearchProjectResponse) Reset() {
-	*x = SearchProjectResponse{}
+func (x *SearchMatterResponse) Reset() {
+	*x = SearchMatterResponse{}
 	mi := &file_legalai_search_v1_search_proto_msgTypes[4]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
 
-func (x *SearchProjectResponse) String() string {
+func (x *SearchMatterResponse) String() string {
 	return protoimpl.X.MessageStringOf(x)
 }
 
-func (*SearchProjectResponse) ProtoMessage() {}
+func (*SearchMatterResponse) ProtoMessage() {}
 
-func (x *SearchProjectResponse) ProtoReflect() protoreflect.Message {
+func (x *SearchMatterResponse) ProtoReflect() protoreflect.Message {
 	mi := &file_legalai_search_v1_search_proto_msgTypes[4]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
@@ -289,26 +289,26 @@ func (x *SearchProjectResponse) ProtoReflect() protoreflect.Message {
 	return mi.MessageOf(x)
 }
 
-// Deprecated: Use SearchProjectResponse.ProtoReflect.Descriptor instead.
-func (*SearchProjectResponse) Descriptor() ([]byte, []int) {
+// Deprecated: Use SearchMatterResponse.ProtoReflect.Descriptor instead.
+func (*SearchMatterResponse) Descriptor() ([]byte, []int) {
 	return file_legalai_search_v1_search_proto_rawDescGZIP(), []int{4}
 }
 
-func (x *SearchProjectResponse) GetPassages() []*Passage {
+func (x *SearchMatterResponse) GetPassages() []*Passage {
 	if x != nil {
 		return x.Passages
 	}
 	return nil
 }
 
-func (x *SearchProjectResponse) GetKeywordOnly() bool {
+func (x *SearchMatterResponse) GetKeywordOnly() bool {
 	if x != nil {
 		return x.KeywordOnly
 	}
 	return false
 }
 
-func (x *SearchProjectResponse) GetCloseness() float64 {
+func (x *SearchMatterResponse) GetCloseness() float64 {
 	if x != nil {
 		return x.Closeness
 	}
@@ -800,22 +800,20 @@ const file_legalai_search_v1_search_proto_rawDesc = "" +
 	"NewPassage\x12\x18\n" +
 	"\aordinal\x18\x01 \x01(\x05R\aordinal\x12\x12\n" +
 	"\x04page\x18\x02 \x01(\x05R\x04page\x12\x12\n" +
-	"\x04text\x18\x03 \x01(\tR\x04text\"\xb4\x01\n" +
-	"\x12PutPassagesRequest\x12\x1d\n" +
-	"\n" +
-	"project_id\x18\x01 \x01(\tR\tprojectId\x12\x1f\n" +
+	"\x04text\x18\x03 \x01(\tR\x04text\"\xb2\x01\n" +
+	"\x12PutPassagesRequest\x12\x1b\n" +
+	"\tmatter_id\x18\x01 \x01(\tR\bmatterId\x12\x1f\n" +
 	"\vdocument_id\x18\x02 \x01(\tR\n" +
 	"documentId\x12#\n" +
 	"\rdocument_name\x18\x03 \x01(\tR\fdocumentName\x129\n" +
 	"\bpassages\x18\x04 \x03(\v2\x1d.legalai.search.v1.NewPassageR\bpassages\"\x15\n" +
-	"\x13PutPassagesResponse\"\x84\x01\n" +
-	"\x14SearchProjectRequest\x12\x1d\n" +
-	"\n" +
-	"project_id\x18\x01 \x01(\tR\tprojectId\x12\x14\n" +
+	"\x13PutPassagesResponse\"\x81\x01\n" +
+	"\x13SearchMatterRequest\x12\x1b\n" +
+	"\tmatter_id\x18\x01 \x01(\tR\bmatterId\x12\x14\n" +
 	"\x05query\x18\x02 \x01(\tR\x05query\x12\x14\n" +
 	"\x05limit\x18\x03 \x01(\x05R\x05limit\x12!\n" +
-	"\fdocument_ids\x18\x04 \x03(\tR\vdocumentIds\"\x90\x01\n" +
-	"\x15SearchProjectResponse\x126\n" +
+	"\fdocument_ids\x18\x04 \x03(\tR\vdocumentIds\"\x8f\x01\n" +
+	"\x14SearchMatterResponse\x126\n" +
 	"\bpassages\x18\x01 \x03(\v2\x1a.legalai.search.v1.PassageR\bpassages\x12!\n" +
 	"\fkeyword_only\x18\x02 \x01(\bR\vkeywordOnly\x12\x1c\n" +
 	"\tcloseness\x18\x03 \x01(\x01R\tcloseness\"#\n" +
@@ -852,10 +850,10 @@ const file_legalai_search_v1_search_proto_rawDesc = "" +
 	"\n" +
 	"count_only\x18\x02 \x01(\bR\tcountOnly\"-\n" +
 	"\x15ErasePassagesResponse\x12\x14\n" +
-	"\x05found\x18\x01 \x01(\x03R\x05found2\x8d\x03\n" +
+	"\x05found\x18\x01 \x01(\x03R\x05found2\x8a\x03\n" +
 	"\rSearchService\x12\\\n" +
-	"\vPutPassages\x12%.legalai.search.v1.PutPassagesRequest\x1a&.legalai.search.v1.PutPassagesResponse\x12b\n" +
-	"\rSearchProject\x12'.legalai.search.v1.SearchProjectRequest\x1a(.legalai.search.v1.SearchProjectResponse\x12Y\n" +
+	"\vPutPassages\x12%.legalai.search.v1.PutPassagesRequest\x1a&.legalai.search.v1.PutPassagesResponse\x12_\n" +
+	"\fSearchMatter\x12&.legalai.search.v1.SearchMatterRequest\x1a'.legalai.search.v1.SearchMatterResponse\x12Y\n" +
 	"\n" +
 	"GetContext\x12$.legalai.search.v1.GetContextRequest\x1a%.legalai.search.v1.GetContextResponse\x12_\n" +
 	"\fListPassages\x12&.legalai.search.v1.ListPassagesRequest\x1a'.legalai.search.v1.ListPassagesResponse2\xd6\x01\n" +
@@ -880,8 +878,8 @@ var file_legalai_search_v1_search_proto_goTypes = []any{
 	(*NewPassage)(nil),            // 0: legalai.search.v1.NewPassage
 	(*PutPassagesRequest)(nil),    // 1: legalai.search.v1.PutPassagesRequest
 	(*PutPassagesResponse)(nil),   // 2: legalai.search.v1.PutPassagesResponse
-	(*SearchProjectRequest)(nil),  // 3: legalai.search.v1.SearchProjectRequest
-	(*SearchProjectResponse)(nil), // 4: legalai.search.v1.SearchProjectResponse
+	(*SearchMatterRequest)(nil),   // 3: legalai.search.v1.SearchMatterRequest
+	(*SearchMatterResponse)(nil),  // 4: legalai.search.v1.SearchMatterResponse
 	(*GetContextRequest)(nil),     // 5: legalai.search.v1.GetContextRequest
 	(*GetContextResponse)(nil),    // 6: legalai.search.v1.GetContextResponse
 	(*Passage)(nil),               // 7: legalai.search.v1.Passage
@@ -894,17 +892,17 @@ var file_legalai_search_v1_search_proto_goTypes = []any{
 }
 var file_legalai_search_v1_search_proto_depIdxs = []int32{
 	0,  // 0: legalai.search.v1.PutPassagesRequest.passages:type_name -> legalai.search.v1.NewPassage
-	7,  // 1: legalai.search.v1.SearchProjectResponse.passages:type_name -> legalai.search.v1.Passage
+	7,  // 1: legalai.search.v1.SearchMatterResponse.passages:type_name -> legalai.search.v1.Passage
 	7,  // 2: legalai.search.v1.GetContextResponse.passages:type_name -> legalai.search.v1.Passage
 	7,  // 3: legalai.search.v1.ListPassagesResponse.passages:type_name -> legalai.search.v1.Passage
 	1,  // 4: legalai.search.v1.SearchService.PutPassages:input_type -> legalai.search.v1.PutPassagesRequest
-	3,  // 5: legalai.search.v1.SearchService.SearchProject:input_type -> legalai.search.v1.SearchProjectRequest
+	3,  // 5: legalai.search.v1.SearchService.SearchMatter:input_type -> legalai.search.v1.SearchMatterRequest
 	5,  // 6: legalai.search.v1.SearchService.GetContext:input_type -> legalai.search.v1.GetContextRequest
 	8,  // 7: legalai.search.v1.SearchService.ListPassages:input_type -> legalai.search.v1.ListPassagesRequest
 	10, // 8: legalai.search.v1.SearchEraseService.ListErasing:input_type -> legalai.search.v1.ListErasingRequest
 	12, // 9: legalai.search.v1.SearchEraseService.ErasePassages:input_type -> legalai.search.v1.ErasePassagesRequest
 	2,  // 10: legalai.search.v1.SearchService.PutPassages:output_type -> legalai.search.v1.PutPassagesResponse
-	4,  // 11: legalai.search.v1.SearchService.SearchProject:output_type -> legalai.search.v1.SearchProjectResponse
+	4,  // 11: legalai.search.v1.SearchService.SearchMatter:output_type -> legalai.search.v1.SearchMatterResponse
 	6,  // 12: legalai.search.v1.SearchService.GetContext:output_type -> legalai.search.v1.GetContextResponse
 	9,  // 13: legalai.search.v1.SearchService.ListPassages:output_type -> legalai.search.v1.ListPassagesResponse
 	11, // 14: legalai.search.v1.SearchEraseService.ListErasing:output_type -> legalai.search.v1.ListErasingResponse

@@ -79,9 +79,9 @@ func TestOnlyAnApprovedVersionIsOffered(t *testing.T) {
 	if got := o.library(o.omar); len(got) != 1 || !got[0].Retired {
 		t.Errorf("a retired item shows as %+v", got)
 	}
-	o.ok(404, o.omar, "PUT", at+"/owner", `{"userId":"`+o.omar.String()+`"}`)
-	o.ok(400, o.asha, "PUT", at+"/owner", `{"userId":"`+o.eve.String()+`"}`)
-	o.ok(204, o.asha, "PUT", at+"/owner", `{"userId":"`+o.omar.String()+`"}`)
+	o.ok(404, o.omar, "PUT", at+"/owner", `{"personId":"`+o.omar.String()+`"}`)
+	o.ok(400, o.asha, "PUT", at+"/owner", `{"personId":"`+o.eve.String()+`"}`)
+	o.ok(204, o.asha, "PUT", at+"/owner", `{"personId":"`+o.omar.String()+`"}`)
 
 	l := o.log(o.boss, "/log?kind=library")
 	if len(find(l, "Approved a clause for the library")) != 2 || len(find(l, "Retired a library item")) != 1 || len(find(o.log(o.boss, "/log?kind=access"), "Made Vera a library approver")) != 1 {
@@ -94,7 +94,7 @@ func TestOnlyAnApprovedVersionIsOffered(t *testing.T) {
 
 func TestRefusedAndWithdrawnSuggestions(t *testing.T) {
 	o := newOffice(t)
-	o.sql("UPDATE core.users SET is_library_approver=true WHERE id=$1", o.vera)
+	o.sql("UPDATE core.people SET is_library_approver=true WHERE id=$1", o.vera)
 	item, v1, v2, v3 := uuid.New(), uuid.New(), uuid.New(), uuid.New()
 	at := "/library/" + item.String()
 	o.ok(204, o.asha, "POST", "/library", clauseItem(item, v1, "One."))
@@ -116,7 +116,7 @@ func TestRefusedAndWithdrawnSuggestions(t *testing.T) {
 	}
 	// An approver who left decides nothing.
 	o.ok(204, o.asha, "POST", at+"/versions", clauseItem(item, uuid.New(), "Four."))
-	o.sql("UPDATE core.users SET active=false WHERE id=$1", o.vera)
+	o.sql("UPDATE core.people SET active=false WHERE id=$1", o.vera)
 	if len(o.library(o.vera)) != 0 {
 		t.Error("someone who left still sees the library")
 	}
@@ -145,7 +145,7 @@ func TestWhatALibraryItemMayHold(t *testing.T) {
 		}
 	}
 	// The approver learns that it came from a matter, and no one which.
-	o.sql("UPDATE core.users SET is_library_approver=true WHERE id=$1", o.vera)
+	o.sql("UPDATE core.people SET is_library_approver=true WHERE id=$1", o.vera)
 	if got := o.library(o.vera); len(got) != 3 {
 		t.Errorf("%d suggestions", len(got))
 	}
@@ -154,7 +154,7 @@ func TestWhatALibraryItemMayHold(t *testing.T) {
 // Two approvers decide at the same moment: one decision stands.
 func TestTwoDecisionsAtOnce(t *testing.T) {
 	o := newOffice(t)
-	o.sql("UPDATE core.users SET is_library_approver=true WHERE id IN ($1,$2)", o.vera, o.omar)
+	o.sql("UPDATE core.people SET is_library_approver=true WHERE id IN ($1,$2)", o.vera, o.omar)
 	for range 15 {
 		item, v := uuid.New(), uuid.New()
 		o.ok(204, o.asha, "POST", "/library", clauseItem(item, v, "One."))

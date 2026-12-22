@@ -55,7 +55,7 @@ type server struct{ Needs }
 // Needs is what the service reaches.
 type Needs struct {
 	DB       *tenantdb.DB
-	Core     corepb.ProjectServiceClient
+	Core     corepb.MatterServiceClient
 	Threads  rpb.ThreadServiceClient
 	Law      cpb.CorpusServiceClient
 	Jobs     Starter
@@ -122,12 +122,12 @@ func (s *server) StartRun(ctx context.Context, r StartRunRequestObject) (StartRu
 	}
 	who := authz.From(ctx)
 	// Each step is safe to repeat, so a person who tries again completes the start.
-	if _, err := s.Core.StartWork(authz.Pass(ctx, who), &corepb.StartWorkRequest{WorkId: r.Body.Id.String(), ProjectId: r.ProjectId.String(), Kind: "dates"}); err != nil {
+	if _, err := s.Core.StartWork(authz.Pass(ctx, who), &corepb.StartWorkRequest{WorkId: r.Body.Id.String(), MatterId: r.MatterId.String(), Kind: "dates"}); err != nil {
 		return nil, err
 	}
 	if err := s.DB.Write(ctx, who, func(tx pgx.Tx) error {
-		_, err := tx.Exec(ctx, `INSERT INTO agents.runs (id,firm_id,project_id,started_by,recipe,recipe_version,ask_first) VALUES ($1,$2,$3,$4,$5,$6,$7) ON CONFLICT (id) DO NOTHING`,
-			r.Body.Id, who.FirmID(), r.ProjectId, who.UserID(), recipe.Name, recipe.Version, r.Body.PlanFirst != nil && *r.Body.PlanFirst)
+		_, err := tx.Exec(ctx, `INSERT INTO agents.runs (id,firm_id,matter_id,started_by,recipe,recipe_version,ask_first) VALUES ($1,$2,$3,$4,$5,$6,$7) ON CONFLICT (id) DO NOTHING`,
+			r.Body.Id, who.FirmID(), r.MatterId, who.PersonID(), recipe.Name, recipe.Version, r.Body.PlanFirst != nil && *r.Body.PlanFirst)
 		return err
 	}); err != nil {
 		return nil, err
@@ -136,7 +136,7 @@ func (s *server) StartRun(ctx context.Context, r StartRunRequestObject) (StartRu
 }
 
 // A start that never reached Temporal must not look busy for ever.
-const runSQL = `SELECT r.id, r.project_id, r.recipe, CASE WHEN late THEN 'failed' ELSE r.status END, CASE WHEN late THEN 'This task did not start. Start it again.' ELSE r.problem END, r.files, r.pages,
+const runSQL = `SELECT r.id, r.matter_id, r.recipe, CASE WHEN late THEN 'failed' ELSE r.status END, CASE WHEN late THEN 'This task did not start. Start it again.' ELSE r.problem END, r.files, r.pages,
 	(SELECT count(*) FROM agents.parts p WHERE p.run_id=r.id AND p.status NOT IN ('waiting','reading','sorting')), r.model_calls, r.created_at
 	FROM (SELECT *, status='planning' AND created_at < now() - interval '15 minutes' AS late FROM agents.runs) r `
 
@@ -146,21 +146,21 @@ func (s *server) runs(ctx context.Context, tx pgx.Tx, where string, args ...any)
 		return nil, err
 	}
 	return pgx.CollectRows(rows, func(row pgx.CollectableRow) (r Run, err error) {
-		err = row.Scan(&r.Id, &r.ProjectId, &r.Title, &r.Status, &r.Problem, &r.Files, &r.Pages, &r.FilesDone, &r.ModelCalls, &r.CreatedAt)
+		err = row.Scan(&r.Id, &r.MatterId, &r.Title, &r.Status, &r.Problem, &r.Files, &r.Pages, &r.FilesDone, &r.ModelCalls, &r.CreatedAt)
 		r.Title = s.Recipes[r.Title].Title
 		return r, err
 	})
 }
 
-func visible(ctx context.Context, tx pgx.Tx, project uuid.UUID) error {
+func visible(ctx context.Context, tx pgx.Tx, matter uuid.UUID) error {
 	var one int
-	return tx.QueryRow(ctx, `SELECT 1 FROM core.project_access WHERE project_id=$1`, project).Scan(&one)
+	return tx.QueryRow(ctx, `SELECT 1 FROM core.matter_access WHERE matter_id=$1`, matter).Scan(&one)
 }
 
 func (s *server) ListWaiting(ctx context.Context, _ ListWaitingRequestObject) (ListWaitingResponseObject, error) {
 	out := WaitingList{}
 	err := s.DB.Write(ctx, authz.From(ctx), func(tx pgx.Tx) (err error) {
-		if out.Runs, err = s.runs(ctx, tx, `WHERE r.status='waiting' AND core.can_edit(r.project_id) ORDER BY r.created_at LIMIT 50`); err != nil {
+		if out.Runs, err = s.runs(ctx, tx, `WHERE r.status='waiting' AND core.can_edit(r.matter_id) ORDER BY r.created_at LIMIT 50`); err != nil {
 			return err
 		}
 		out.Tasks, err = waitingTasks(ctx, tx)
@@ -172,8 +172,8 @@ func (s *server) ListWaiting(ctx context.Context, _ ListWaitingRequestObject) (L
 func (s *server) ListRuns(ctx context.Context, r ListRunsRequestObject) (ListRunsResponseObject, error) {
 	var out []Run
 	err := s.DB.Write(ctx, authz.From(ctx), func(tx pgx.Tx) (err error) {
-		if err = visible(ctx, tx, r.ProjectId); err == nil {
-			out, err = s.runs(ctx, tx, `WHERE r.project_id=$1 ORDER BY r.created_at DESC LIMIT 20`, r.ProjectId)
+		if err = visible(ctx, tx, r.MatterId); err == nil {
+			out, err = s.runs(ctx, tx, `WHERE r.matter_id=$1 ORDER BY r.created_at DESC LIMIT 20`, r.MatterId)
 		}
 		return err
 	})
@@ -207,7 +207,7 @@ func (s *server) ApproveRun(ctx context.Context, r ApproveRunRequestObject) (App
 	who := authz.From(ctx)
 	if err := s.DB.Write(ctx, who, func(tx pgx.Tx) error {
 		var one int
-		return tx.QueryRow(ctx, `UPDATE agents.runs SET approved_by=$2 WHERE id=$1 AND status='waiting' RETURNING 1`, r.RunId, who.UserID()).Scan(&one)
+		return tx.QueryRow(ctx, `UPDATE agents.runs SET approved_by=$2 WHERE id=$1 AND status='waiting' RETURNING 1`, r.RunId, who.PersonID()).Scan(&one)
 	}); err != nil {
 		return nil, err
 	}
@@ -217,7 +217,7 @@ func (s *server) ApproveRun(ctx context.Context, r ApproveRunRequestObject) (App
 func (s *server) StopRun(ctx context.Context, r StopRunRequestObject) (StopRunResponseObject, error) {
 	if err := s.DB.Write(ctx, authz.From(ctx), func(tx pgx.Tx) error {
 		var one int
-		return tx.QueryRow(ctx, `SELECT 1 FROM agents.runs WHERE id=$1 AND status IN ('planning','waiting','working') AND core.can_edit(project_id)`, r.RunId).Scan(&one)
+		return tx.QueryRow(ctx, `SELECT 1 FROM agents.runs WHERE id=$1 AND status IN ('planning','waiting','working') AND core.can_edit(matter_id)`, r.RunId).Scan(&one)
 	}); err != nil {
 		return nil, err
 	}
@@ -269,17 +269,17 @@ func readLimit(row pgx.CollectableRow, l *TimeLimit, first ...any) error {
 func (s *server) ListDates(ctx context.Context, r ListDatesRequestObject) (ListDatesResponseObject, error) {
 	var out DateList
 	err := s.DB.Write(ctx, authz.From(ctx), func(tx pgx.Tx) error {
-		if err := visible(ctx, tx, r.ProjectId); err != nil {
+		if err := visible(ctx, tx, r.MatterId); err != nil {
 			return err
 		}
-		rows, err := tx.Query(ctx, `SELECT `+dateColumns+` FROM agents.dates d WHERE d.project_id=$1 ORDER BY d.no_year, d.day, d.document_name, d.position`, r.ProjectId)
+		rows, err := tx.Query(ctx, `SELECT `+dateColumns+` FROM agents.dates d WHERE d.matter_id=$1 ORDER BY d.no_year, d.day, d.document_name, d.position`, r.MatterId)
 		if err != nil {
 			return err
 		}
 		if out.Dates, err = pgx.CollectRows(rows, func(row pgx.CollectableRow) (d FoundDate, err error) { return d, readDate(row, &d) }); err != nil {
 			return err
 		}
-		if rows, err = tx.Query(ctx, `SELECT `+limitColumns+` FROM agents.limits l WHERE l.project_id=$1 ORDER BY l.ends NULLS LAST, l.document_name, l.position`, r.ProjectId); err != nil {
+		if rows, err = tx.Query(ctx, `SELECT `+limitColumns+` FROM agents.limits l WHERE l.matter_id=$1 ORDER BY l.ends NULLS LAST, l.document_name, l.position`, r.MatterId); err != nil {
 			return err
 		}
 		out.Limits, err = pgx.CollectRows(rows, func(row pgx.CollectableRow) (l TimeLimit, err error) { return l, readLimit(row, &l) })
@@ -291,11 +291,11 @@ func (s *server) ListDates(ctx context.Context, r ListDatesRequestObject) (ListD
 func (s *server) ListFindings(ctx context.Context, r ListFindingsRequestObject) (ListFindingsResponseObject, error) {
 	var out []Finding
 	err := s.DB.Write(ctx, authz.From(ctx), func(tx pgx.Tx) error {
-		if err := visible(ctx, tx, r.ProjectId); err != nil {
+		if err := visible(ctx, tx, r.MatterId); err != nil {
 			return err
 		}
 		rows, err := tx.Query(ctx, `SELECT f.id, f.kind, f.review, `+dateColumns+` FROM agents.findings f JOIN agents.dates d ON d.id=f.date_id
-			WHERE f.project_id=$1 ORDER BY f.kind, d.no_year, d.day, d.position`, r.ProjectId) // possible deadlines come first
+			WHERE f.matter_id=$1 ORDER BY f.kind, d.no_year, d.day, d.position`, r.MatterId) // possible deadlines come first
 		if err != nil {
 			return err
 		}
@@ -306,7 +306,7 @@ func (s *server) ListFindings(ctx context.Context, r ListFindingsRequestObject) 
 			return err
 		}
 		if rows, err = tx.Query(ctx, `SELECT f.id, f.kind, f.review, `+limitColumns+` FROM agents.findings f JOIN agents.limits l ON l.id=f.limit_id
-			WHERE f.project_id=$1 ORDER BY l.ends NULLS LAST, l.document_name, l.position`, r.ProjectId); err != nil {
+			WHERE f.matter_id=$1 ORDER BY l.ends NULLS LAST, l.document_name, l.position`, r.MatterId); err != nil {
 			return err
 		}
 		limits, err := pgx.CollectRows(rows, func(row pgx.CollectableRow) (f Finding, err error) {
@@ -336,14 +336,14 @@ func (s *server) SetLimitStart(ctx context.Context, r SetLimitStartRequestObject
 		if !ok {
 			return errInvalid
 		}
-		var project uuid.UUID
-		if err := tx.QueryRow(ctx, `UPDATE agents.limits SET start_day=$2, start_written='', start_by=$3, start_at=now(), ends=$4, review='open', reviewed_by=NULL, reviewed_at=NULL WHERE id=$1 RETURNING project_id`, r.ItemId, start, who.UserID(), ends).Scan(&project); err != nil {
+		var matter uuid.UUID
+		if err := tx.QueryRow(ctx, `UPDATE agents.limits SET start_day=$2, start_written='', start_by=$3, start_at=now(), ends=$4, review='open', reviewed_by=NULL, reviewed_at=NULL WHERE id=$1 RETURNING matter_id`, r.ItemId, start, who.PersonID(), ends).Scan(&matter); err != nil {
 			return err
 		}
 		if _, err := tx.Exec(ctx, `UPDATE agents.findings SET review='open', reviewed_by=NULL, reviewed_at=NULL WHERE limit_id=$1`, r.ItemId); err != nil {
 			return err
 		}
-		return decided(ctx, tx, project, "limit", r.ItemId, "start_given", nil)
+		return decided(ctx, tx, matter, "limit", r.ItemId, "start_given", nil)
 	})
 }
 
@@ -368,11 +368,11 @@ func (s *server) review(ctx context.Context, table string, id uuid.UUID, d Decis
 				return errInvalid
 			}
 		}
-		var project uuid.UUID
-		if err := tx.QueryRow(ctx, `UPDATE agents.`+table+` SET review=$2, reviewed_by=$3, reviewed_at=now() WHERE id=$1 RETURNING project_id`, id, d.Review, who.UserID()).Scan(&project); err != nil {
+		var matter uuid.UUID
+		if err := tx.QueryRow(ctx, `UPDATE agents.`+table+` SET review=$2, reviewed_by=$3, reviewed_at=now() WHERE id=$1 RETURNING matter_id`, id, d.Review, who.PersonID()).Scan(&matter); err != nil {
 			return err
 		}
-		return decided(ctx, tx, project, map[string]string{"dates": "date", "limits": "limit", "findings": "finding"}[table], id, again(string(d.Review)), nil)
+		return decided(ctx, tx, matter, map[string]string{"dates": "date", "limits": "limit", "findings": "finding"}[table], id, again(string(d.Review)), nil)
 	})
 }
 

@@ -33,11 +33,11 @@ const tableCounts = `(SELECT count(*) FROM agents.table_cells x WHERE x.table_id
 func (s *server) ListTables(ctx context.Context, r ListTablesRequestObject) (ListTablesResponseObject, error) {
 	out := TableList{Tables: []TableSummary{}}
 	err := s.DB.Write(ctx, authz.From(ctx), func(tx pgx.Tx) error {
-		if err := visible(ctx, tx, r.ProjectId); err != nil {
+		if err := visible(ctx, tx, r.MatterId); err != nil {
 			return err
 		}
 		rows, err := tx.Query(ctx, `SELECT t.id, t.title, t.created_at, (SELECT count(*) FROM agents.table_rows x WHERE x.table_id=t.id), (SELECT count(*) FROM agents.table_columns x WHERE x.table_id=t.id), `+tableCounts+`
-			FROM agents.tables t WHERE t.project_id=$1 ORDER BY t.created_at DESC LIMIT 100`, r.ProjectId)
+			FROM agents.tables t WHERE t.matter_id=$1 ORDER BY t.created_at DESC LIMIT 100`, r.MatterId)
 		if err != nil {
 			return err
 		}
@@ -52,8 +52,8 @@ func (s *server) ListTables(ctx context.Context, r ListTablesRequestObject) (Lis
 func (s *server) GetTable(ctx context.Context, r GetTableRequestObject) (GetTableResponseObject, error) {
 	out := Table{Id: r.TableId, Columns: []TableColumn{}, Rows: []TableRow{}, Cells: []Cell{}}
 	err := s.DB.Write(ctx, authz.From(ctx), func(tx pgx.Tx) error {
-		if err := tx.QueryRow(ctx, `SELECT t.project_id, t.title, t.created_at, EXISTS (SELECT 1 FROM agents.table_fills f WHERE f.table_id=t.id AND f.status='working') FROM agents.tables t WHERE t.id=$1`, r.TableId).
-			Scan(&out.ProjectId, &out.Title, &out.CreatedAt, &out.Working); err != nil {
+		if err := tx.QueryRow(ctx, `SELECT t.matter_id, t.title, t.created_at, EXISTS (SELECT 1 FROM agents.table_fills f WHERE f.table_id=t.id AND f.status='working') FROM agents.tables t WHERE t.id=$1`, r.TableId).
+			Scan(&out.MatterId, &out.Title, &out.CreatedAt, &out.Working); err != nil {
 			return err
 		}
 		rows, err := tx.Query(ctx, `SELECT id, title, question, kind, choices FROM agents.table_columns WHERE table_id=$1 ORDER BY position`, r.TableId)
@@ -122,11 +122,11 @@ func (s *server) columns(in []ColumnQuestion) ([]recipes.Question, error) {
 }
 
 // files picks the chosen files among those this person can read in the matter.
-func (s *server) files(ctx context.Context, project uuid.UUID, want *[]uuid.UUID, all bool) ([]*corepb.ReadyDocument, error) {
+func (s *server) files(ctx context.Context, matter uuid.UUID, want *[]uuid.UUID, all bool) ([]*corepb.ReadyDocument, error) {
 	if !all && (want == nil || len(*want) == 0) {
 		return nil, nil
 	}
-	r, err := s.Core.ListReadyDocuments(authz.Pass(ctx, authz.From(ctx)), &corepb.ListReadyDocumentsRequest{ProjectId: project.String()})
+	r, err := s.Core.ListReadyDocuments(authz.Pass(ctx, authz.From(ctx)), &corepb.ListReadyDocumentsRequest{MatterId: matter.String()})
 	if err != nil {
 		return nil, err
 	}
@@ -153,16 +153,16 @@ func (s *server) CreateTable(ctx context.Context, r CreateTableRequestObject) (C
 	if err != nil || r.Body.Id == uuid.Nil || len(r.Body.Columns) == 0 {
 		return nil, errInvalid
 	}
-	return CreateTable202Response{}, s.fill(ctx, r.ProjectId, r.Body.Id, r.Body.Id, title, r.Body.Columns, r.Body.Documents)
+	return CreateTable202Response{}, s.fill(ctx, r.MatterId, r.Body.Id, r.Body.Id, title, r.Body.Columns, r.Body.Documents)
 }
 
 func (s *server) GrowTable(ctx context.Context, r GrowTableRequestObject) (GrowTableResponseObject, error) {
 	if r.Body.Id == uuid.Nil || r.Body.Id == r.TableId {
 		return nil, errInvalid
 	}
-	var project uuid.UUID
+	var matter uuid.UUID
 	if err := s.DB.Write(ctx, authz.From(ctx), func(tx pgx.Tx) error {
-		return tx.QueryRow(ctx, `SELECT project_id FROM agents.tables WHERE id=$1 AND core.can_edit(project_id)`, r.TableId).Scan(&project)
+		return tx.QueryRow(ctx, `SELECT matter_id FROM agents.tables WHERE id=$1 AND core.can_edit(matter_id)`, r.TableId).Scan(&matter)
 	}); err != nil {
 		return nil, err
 	}
@@ -170,18 +170,18 @@ func (s *server) GrowTable(ctx context.Context, r GrowTableRequestObject) (GrowT
 	if r.Body.Columns != nil {
 		columns = *r.Body.Columns
 	}
-	return GrowTable202Response{}, s.fill(ctx, project, r.TableId, r.Body.Id, "", columns, r.Body.Documents)
+	return GrowTable202Response{}, s.fill(ctx, matter, r.TableId, r.Body.Id, "", columns, r.Body.Documents)
 }
 
 // fill makes the cells that are missing and starts reading them. A title means a
 // new table. Every ID comes from the request's own, so sending it twice does it once.
-func (s *server) fill(ctx context.Context, project, table, fill uuid.UUID, title string, asked []ColumnQuestion, documents *[]uuid.UUID) error {
+func (s *server) fill(ctx context.Context, matter, table, fill uuid.UUID, title string, asked []ColumnQuestion, documents *[]uuid.UUID) error {
 	who := authz.From(ctx)
 	// First of all: a matter this person cannot edit is "not found", whatever else
 	// is wrong with the request.
 	if err := s.DB.Write(ctx, who, func(tx pgx.Tx) error {
 		var one int
-		return tx.QueryRow(ctx, `SELECT 1 WHERE core.can_edit($1)`, project).Scan(&one)
+		return tx.QueryRow(ctx, `SELECT 1 WHERE core.can_edit($1)`, matter).Scan(&one)
 	}); err != nil {
 		return err
 	}
@@ -189,20 +189,20 @@ func (s *server) fill(ctx context.Context, project, table, fill uuid.UUID, title
 	if err != nil {
 		return err
 	}
-	files, err := s.files(ctx, project, documents, title != "")
+	files, err := s.files(ctx, matter, documents, title != "")
 	if err != nil {
 		return err
 	}
 	if title != "" && len(files) == 0 {
 		return errInvalid
 	}
-	if _, err := s.Core.StartWork(authz.Pass(ctx, who), &corepb.StartWorkRequest{WorkId: fill.String(), ProjectId: project.String(), Kind: "table"}); err != nil {
+	if _, err := s.Core.StartWork(authz.Pass(ctx, who), &corepb.StartWorkRequest{WorkId: fill.String(), MatterId: matter.String(), Kind: "table"}); err != nil {
 		return err
 	}
 	made := 0
 	if err := s.DB.Write(ctx, who, func(tx pgx.Tx) error {
 		if title != "" {
-			if _, err := tx.Exec(ctx, `INSERT INTO agents.tables (id,firm_id,project_id,title,recipe_version,started_by) VALUES ($1,$2,$3,$4,$5,$6) ON CONFLICT (id) DO NOTHING`, table, who.FirmID(), project, title, s.Table.Version, who.UserID()); err != nil {
+			if _, err := tx.Exec(ctx, `INSERT INTO agents.tables (id,firm_id,matter_id,title,recipe_version,started_by) VALUES ($1,$2,$3,$4,$5,$6) ON CONFLICT (id) DO NOTHING`, table, who.FirmID(), matter, title, s.Table.Version, who.PersonID()); err != nil {
 				return err
 			}
 		}
@@ -210,7 +210,7 @@ func (s *server) fill(ctx context.Context, project, table, fill uuid.UUID, title
 		if _, err := tx.Exec(ctx, `SELECT pg_advisory_xact_lock(hashtextextended($1::text, 0))`, table); err != nil {
 			return err
 		}
-		new, err := tx.Exec(ctx, `INSERT INTO agents.table_fills (id,firm_id,project_id,table_id,started_by) VALUES ($1,$2,$3,$4,$5) ON CONFLICT (id) DO NOTHING`, fill, who.FirmID(), project, table, who.UserID())
+		new, err := tx.Exec(ctx, `INSERT INTO agents.table_fills (id,firm_id,matter_id,table_id,started_by) VALUES ($1,$2,$3,$4,$5) ON CONFLICT (id) DO NOTHING`, fill, who.FirmID(), matter, table, who.PersonID())
 		if err != nil {
 			return err
 		}
@@ -219,8 +219,8 @@ func (s *server) fill(ctx context.Context, project, table, fill uuid.UUID, title
 		}
 		for i, c := range columns {
 			id := uuid.NewSHA1(tableSpace, []byte(fmt.Sprintf("%s|column|%d", fill, i)))
-			if _, err := tx.Exec(ctx, `INSERT INTO agents.table_columns (id,firm_id,project_id,table_id,position,title,question,kind,choices)
-				SELECT $1,$2,$3,$4,coalesce(max(position),-1)+1,$5,$6,$7,$8 FROM agents.table_columns WHERE table_id=$4`, id, who.FirmID(), project, table, c.Title, c.Question, c.Kind, c.Choices); err != nil {
+			if _, err := tx.Exec(ctx, `INSERT INTO agents.table_columns (id,firm_id,matter_id,table_id,position,title,question,kind,choices)
+				SELECT $1,$2,$3,$4,coalesce(max(position),-1)+1,$5,$6,$7,$8 FROM agents.table_columns WHERE table_id=$4`, id, who.FirmID(), matter, table, c.Title, c.Question, c.Kind, c.Choices); err != nil {
 				return err
 			}
 		}
@@ -229,8 +229,8 @@ func (s *server) fill(ctx context.Context, project, table, fill uuid.UUID, title
 			for _, p := range d.UnreadPages {
 				unread = append(unread, fmt.Sprint(p))
 			}
-			if _, err := tx.Exec(ctx, `INSERT INTO agents.table_rows (table_id,firm_id,project_id,document_id,position,name,pages,unread)
-				SELECT $1,$2,$3,$4,coalesce(max(position),-1)+1,$5,$6,$7 FROM agents.table_rows WHERE table_id=$1 ON CONFLICT DO NOTHING`, table, who.FirmID(), project, d.Id, d.Name, d.Pages, strings.Join(unread, ", ")); err != nil {
+			if _, err := tx.Exec(ctx, `INSERT INTO agents.table_rows (table_id,firm_id,matter_id,document_id,position,name,pages,unread)
+				SELECT $1,$2,$3,$4,coalesce(max(position),-1)+1,$5,$6,$7 FROM agents.table_rows WHERE table_id=$1 ON CONFLICT DO NOTHING`, table, who.FirmID(), matter, d.Id, d.Name, d.Pages, strings.Join(unread, ", ")); err != nil {
 				return err
 			}
 		}
@@ -241,9 +241,9 @@ func (s *server) fill(ctx context.Context, project, table, fill uuid.UUID, title
 		if l := s.Table.Limits; columnCount > l.Columns || rowCount > l.Files || columnCount*rowCount > l.Cells {
 			return errInvalid
 		}
-		cells, err := tx.Exec(ctx, `INSERT INTO agents.table_cells (id,firm_id,project_id,table_id,column_id,document_id,fill_id,position)
+		cells, err := tx.Exec(ctx, `INSERT INTO agents.table_cells (id,firm_id,matter_id,table_id,column_id,document_id,fill_id,position)
 			SELECT md5(c.id::text||r.document_id::text)::uuid, $2, $3, $1, c.id, r.document_id, $4, r.position*100+c.position FROM agents.table_columns c JOIN agents.table_rows r ON r.table_id=c.table_id
-			WHERE c.table_id=$1 ON CONFLICT (column_id, document_id) DO NOTHING`, table, who.FirmID(), project, fill)
+			WHERE c.table_id=$1 ON CONFLICT (column_id, document_id) DO NOTHING`, table, who.FirmID(), matter, fill)
 		if err != nil {
 			return err
 		}
@@ -270,7 +270,7 @@ func (s *server) StopTable(ctx context.Context, r StopTableRequestObject) (StopT
 	var working []uuid.UUID
 	if err := s.DB.Write(ctx, authz.From(ctx), func(tx pgx.Tx) error {
 		var one int
-		if err := tx.QueryRow(ctx, `SELECT 1 FROM agents.tables WHERE id=$1 AND core.can_edit(project_id)`, r.TableId).Scan(&one); err != nil {
+		if err := tx.QueryRow(ctx, `SELECT 1 FROM agents.tables WHERE id=$1 AND core.can_edit(matter_id)`, r.TableId).Scan(&one); err != nil {
 			return err
 		}
 		rows, err := tx.Query(ctx, `SELECT id FROM agents.table_fills WHERE table_id=$1 AND status='working'`, r.TableId)
@@ -312,7 +312,7 @@ func (s *server) GetCell(ctx context.Context, r GetCellRequestObject) (GetCellRe
 		}); err != nil {
 			return err
 		}
-		if rows, err = tx.Query(ctx, `SELECT action, text, made_by=$2, made_at FROM agents.cell_edits WHERE cell_id=$1 ORDER BY id DESC LIMIT 50`, r.CellId, who.UserID()); err != nil {
+		if rows, err = tx.Query(ctx, `SELECT action, text, made_by=$2, made_at FROM agents.cell_edits WHERE cell_id=$1 ORDER BY id DESC LIMIT 50`, r.CellId, who.PersonID()); err != nil {
 			return err
 		}
 		out.Edits, err = pgx.CollectRows(rows, func(row pgx.CollectableRow) (e CellEdit, err error) {
@@ -342,9 +342,9 @@ func (s *server) ReviewCell(ctx context.Context, r ReviewCellRequestObject) (Rev
 	}
 	who := authz.From(ctx)
 	return ReviewCell204Response{}, s.DB.Write(ctx, who, func(tx pgx.Tx) error {
-		var project uuid.UUID
+		var matter uuid.UUID
 		var state string
-		if err := tx.QueryRow(ctx, `SELECT project_id, status FROM agents.table_cells WHERE id=$1 AND core.can_edit(project_id) FOR UPDATE`, r.CellId).Scan(&project, &state); err != nil {
+		if err := tx.QueryRow(ctx, `SELECT matter_id, status FROM agents.table_cells WHERE id=$1 AND core.can_edit(matter_id) FOR UPDATE`, r.CellId).Scan(&matter, &state); err != nil {
 			return err
 		}
 		// A cell that is being read, or that was not read, has nothing to confirm.
@@ -352,20 +352,20 @@ func (s *server) ReviewCell(ctx context.Context, r ReviewCellRequestObject) (Rev
 		if state == "queued" || state == "reading" || r.Body.Action == "confirmed" && (state == "failed" || state == "stopped") {
 			return errInvalid
 		}
-		q, args := `UPDATE agents.table_cells SET review='confirmed', reviewed_by=$2, reviewed_at=now(), edited=coalesce($3,edited) WHERE id=$1`, []any{r.CellId, who.UserID(), edited}
+		q, args := `UPDATE agents.table_cells SET review='confirmed', reviewed_by=$2, reviewed_at=now(), edited=coalesce($3,edited) WHERE id=$1`, []any{r.CellId, who.PersonID(), edited}
 		if r.Body.Action == "reopened" {
 			q, args = `UPDATE agents.table_cells SET review='open', reviewed_by=NULL, reviewed_at=NULL, edited=NULL WHERE id=$1`, args[:1]
 		}
 		if _, err := tx.Exec(ctx, q, args...); err != nil {
 			return err
 		}
-		if _, err := tx.Exec(ctx, `INSERT INTO agents.cell_edits (cell_id,firm_id,project_id,action,text,made_by) VALUES ($1,$2,$3,$4,$5,$6)`, r.CellId, who.FirmID(), project, r.Body.Action, words, who.UserID()); err != nil {
+		if _, err := tx.Exec(ctx, `INSERT INTO agents.cell_edits (cell_id,firm_id,matter_id,action,text,made_by) VALUES ($1,$2,$3,$4,$5,$6)`, r.CellId, who.FirmID(), matter, r.Body.Action, words, who.PersonID()); err != nil {
 			return err
 		}
 		var table uuid.UUID
 		if err := tx.QueryRow(ctx, `SELECT table_id FROM agents.table_cells WHERE id=$1`, r.CellId).Scan(&table); err != nil {
 			return err
 		}
-		return decided(ctx, tx, project, "cell", r.CellId, string(r.Body.Action), &table)
+		return decided(ctx, tx, matter, "cell", r.CellId, string(r.Body.Action), &table)
 	})
 }

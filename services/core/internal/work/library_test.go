@@ -43,7 +43,7 @@ func TestOnlyApprovedWordingLeavesTheLibrary(t *testing.T) {
 	}
 	firm, other, asha, bilal, nina := uuid.New(), uuid.New(), uuid.New(), uuid.New(), uuid.New()
 	sql("INSERT INTO core.firms VALUES ($1,'F'),($2,'G')", firm, other)
-	sql("INSERT INTO core.users (id,firm_id,email) VALUES ($1,$3,'a@f.test'),($2,$3,'b@f.test'),($4,$5,'n@g.test')", asha, bilal, firm, nina, other)
+	sql("INSERT INTO core.people (id,firm_id,email) VALUES ($1,$3,'a@f.test'),($2,$3,'b@f.test'),($4,$5,'n@g.test')", asha, bilal, firm, nina, other)
 	item := func(title, state string, retired bool) uuid.UUID {
 		id, live, next := uuid.New(), uuid.New(), uuid.New()
 		sql("INSERT INTO core.library_items (id,firm_id,kind,owner_id) VALUES ($1,$2,'template',$3)", id, firm, asha)

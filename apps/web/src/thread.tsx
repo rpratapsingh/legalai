@@ -5,7 +5,7 @@ import {
   type LaterTreatment,
   type LookIn,
   type PassageView,
-  type Project,
+  type Matter,
   type Question,
   read,
   research,
@@ -34,7 +34,7 @@ const places: Record<LookIn, string> = { both: "Case files and law", files: "Cas
 /** Asks in a thread, or starts one. "work" hands it to the agent, which chooses
  *  its own steps; otherwise it is a quick answer. A retry after a failure
  *  reuses the same id, so nothing can be asked twice. */
-export function useAsk(projectId: string, threadId: string | undefined, done: (threadId: string) => void) {
+export function useAsk(matterId: string, threadId: string | undefined, done: (threadId: string) => void) {
   const queries = useQueryClient();
   const attempt = useRef<{ key: string; id: string }>(undefined);
   return useMutation({
@@ -44,18 +44,18 @@ export function useAsk(projectId: string, threadId: string | undefined, done: (t
       lookIn = "both",
       work = false,
     }: Asked): Promise<{ threadId: string }> => {
-      const key = JSON.stringify([projectId, threadId, text, confirmed, lookIn, work]);
+      const key = JSON.stringify([matterId, threadId, text, confirmed, lookIn, work]);
       if (attempt.current?.key !== key) attempt.current = { key, id: crypto.randomUUID() };
       if (work)
         return read(
-          agents.POST("/v1/projects/{projectId}/tasks", {
-            params: { path: { projectId } },
+          agents.POST("/v1/matters/{matterId}/tasks", {
+            params: { path: { matterId } },
             body: { id: attempt.current.id, threadId, text, confirmed },
           }),
         );
       return read(
-        research.POST("/v1/projects/{projectId}/questions", {
-          params: { path: { projectId } },
+        research.POST("/v1/matters/{matterId}/questions", {
+          params: { path: { matterId } },
           body: { id: attempt.current.id, threadId, text, confirmed, lookIn },
         }),
       );
@@ -65,7 +65,7 @@ export function useAsk(projectId: string, threadId: string | undefined, done: (t
       await Promise.all([
         queries.invalidateQueries({ queryKey: ["thread", r.threadId] }),
         queries.invalidateQueries({ queryKey: ["tasks", r.threadId] }),
-        queries.invalidateQueries({ queryKey: ["threads", projectId] }),
+        queries.invalidateQueries({ queryKey: ["threads", matterId] }),
       ]);
       done(r.threadId);
     },
@@ -79,14 +79,14 @@ export function AskBox({
   onAsk,
   busy,
   error,
-  project,
+  matter,
   plain,
 }: {
   label: string;
   onAsk: (text: string, lookIn: LookIn, work: boolean) => Promise<unknown>;
   busy: boolean;
   error: unknown;
-  project?: Project;
+  matter?: Matter;
   plain?: boolean;
 }) {
   const [text, setText] = useState("");
@@ -124,7 +124,7 @@ export function AskBox({
         />
         <div className="mt-2 flex items-end justify-between gap-3">
           <div className="flex flex-wrap items-center gap-2">
-            {project && <AttachFiles projectId={project.id} />}
+            {matter && <AttachFiles matterId={matter.id} />}
             {!plain && (
               <label className="text-[13px] text-soft">
                 <span className="sr-only">How to answer</span>
@@ -360,19 +360,19 @@ export function Later({ later }: { later: LaterTreatment | undefined }) {
   );
 }
 
-export function SourcePanel(p: { projectId: string; source: Source; onClose: () => void }) {
+export function SourcePanel(p: { matterId: string; source: Source; onClose: () => void }) {
   return p.source.kind === "act" ? <ActPanel source={p.source} onClose={p.onClose} /> : <PassagePanel {...p} />;
 }
 
-function PassagePanel({ projectId, source, onClose }: { projectId: string; source: Source; onClose: () => void }) {
+function PassagePanel({ matterId, source, onClose }: { matterId: string; source: Source; onClose: () => void }) {
   const isFile = source.kind === "file";
   const view = useQuery<PassageView>({
     queryKey: ["passage", source.kind, source.passageId],
     queryFn: () =>
       isFile
         ? read(
-            research.GET("/v1/projects/{projectId}/file-passages/{passageId}", {
-              params: { path: { projectId, passageId: source.passageId } },
+            research.GET("/v1/matters/{matterId}/file-passages/{passageId}", {
+              params: { path: { matterId, passageId: source.passageId } },
             }),
           )
         : read(research.GET("/v1/passages/{passageId}", { params: { path: { passageId: source.passageId } } })),
@@ -406,8 +406,8 @@ function PassagePanel({ projectId, source, onClose }: { projectId: string; sourc
           {isFile && (
             <p className="my-1 text-[13px]">
               <Link
-                to="/projects/$projectId/file"
-                params={{ projectId }}
+                to="/matters/$matterId/file"
+                params={{ matterId }}
                 search={{ passage: source.passageId }}
                 className="text-ink"
               >
@@ -450,7 +450,7 @@ function PassagePanel({ projectId, source, onClose }: { projectId: string; sourc
   );
 }
 
-export function ThreadView({ project, threadId }: { project: Project; threadId: string }) {
+export function ThreadView({ matter, threadId }: { matter: Matter; threadId: string }) {
   const queries = useQueryClient();
   const [source, setSource] = useState<Source>();
   const [part, setPart] = useState<string>(); // an open part, or "all" for the list
@@ -458,9 +458,9 @@ export function ThreadView({ project, threadId }: { project: Project; threadId: 
     queryKey: ["thread", threadId],
     queryFn: () => read(research.GET("/v1/threads/{threadId}", { params: { path: { threadId } } })),
   });
-  const threads = useThreads(project.id);
-  const ask = useAsk(project.id, threadId, () => undefined);
-  const tasks = useTasks(project.id, threadId);
+  const threads = useThreads(matter.id);
+  const ask = useAsk(matter.id, threadId, () => undefined);
+  const tasks = useTasks(matter.id, threadId);
   const refresh = () =>
     void Promise.all(["thread", "tasks"].map((k) => queries.invalidateQueries({ queryKey: [k, threadId] })));
   const stop = useMutation({
@@ -494,11 +494,11 @@ export function ThreadView({ project, threadId }: { project: Project; threadId: 
           <div className="min-w-0">
             <p className="m-0 truncate">
               <Link
-                to="/projects/$projectId"
-                params={{ projectId: project.id }}
+                to="/matters/$matterId"
+                params={{ matterId: matter.id }}
                 className="text-soft no-underline hover:underline"
               >
-                {project.name}
+                {matter.name}
               </Link>{" "}
               <span aria-hidden="true" className="text-soft">
                 /
@@ -506,7 +506,7 @@ export function ThreadView({ project, threadId }: { project: Project; threadId: 
               <span className="font-semibold">{title}</span>
             </p>
             <p className="m-0 text-xs text-soft">
-              {project.clientName}
+              {matter.clientName}
               {parts.length > 0 && ` · ${partsDone(parts)}`}
             </p>
           </div>
@@ -534,16 +534,16 @@ export function ThreadView({ project, threadId }: { project: Project; threadId: 
                   />
                   {q.status !== "running" && (
                     <div className="-mt-3 mb-6 pl-8">
-                      <RecordLink project={project} work={`question:${q.id}`} />
+                      <RecordLink matter={matter} work={`question:${q.id}`} />
                     </div>
                   )}
                 </div>
               ) : (
                 <div key={task.id}>
                   <TaskBlock
-                    projectId={project.id}
+                    matterId={matter.id}
                     task={task}
-                    canEdit={canEdit(project)}
+                    canEdit={canEdit(matter)}
                     onSource={setSource}
                     onEnd={refresh}
                     onAsks={setAsks}
@@ -552,7 +552,7 @@ export function ThreadView({ project, threadId }: { project: Project; threadId: 
                   />
                   {task.status !== "working" && task.status !== "waiting" && (
                     <div className="-mt-3 mb-6 pl-8">
-                      <RecordLink project={project} work={`task:${task.id}`} />
+                      <RecordLink matter={matter} work={`task:${task.id}`} />
                     </div>
                   )}
                 </div>
@@ -560,14 +560,14 @@ export function ThreadView({ project, threadId }: { project: Project; threadId: 
             )}
           </div>
         </div>
-        {thread.data && canEdit(project) && (
+        {thread.data && canEdit(matter) && (
           <div className="px-5 pb-5 md:px-8">
             <div className="mx-auto max-w-[760px]">
               {active ? (
                 <AskBox
                   key="tell"
                   plain
-                  project={project}
+                  matter={matter}
                   label={asks ? "Answer the question above" : "Add something while it works"}
                   busy={tell.isPending}
                   error={tell.error}
@@ -576,7 +576,7 @@ export function ThreadView({ project, threadId }: { project: Project; threadId: 
               ) : (
                 <AskBox
                   key="ask"
-                  project={project}
+                  matter={matter}
                   label="Reply in this thread"
                   busy={ask.isPending || running}
                   error={ask.error}
@@ -588,13 +588,13 @@ export function ThreadView({ project, threadId }: { project: Project; threadId: 
         )}
       </div>
       {source ? (
-        <SourcePanel projectId={project.id} source={source} onClose={() => setSource(undefined)} />
+        <SourcePanel matterId={matter.id} source={source} onClose={() => setSource(undefined)} />
       ) : (
         part && (
           <PartPanel
             open={part}
             parts={parts}
-            canEdit={canEdit(project)}
+            canEdit={canEdit(matter)}
             onOpen={setPart}
             onSource={setSource}
             onClose={() => setPart(undefined)}
@@ -606,7 +606,7 @@ export function ThreadView({ project, threadId }: { project: Project; threadId: 
   );
 }
 
-export const projectQuery = (id: string) => ({
-  queryKey: ["project", id],
-  queryFn: () => read<Project>(core.GET("/v1/projects/{projectId}", { params: { path: { projectId: id } } })),
+export const matterQuery = (id: string) => ({
+  queryKey: ["matter", id],
+  queryFn: () => read<Matter>(core.GET("/v1/matters/{matterId}", { params: { path: { matterId: id } } })),
 });

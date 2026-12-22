@@ -16,7 +16,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Link, useNavigate, useParams } from "@tanstack/react-router";
 import { type ReactNode, useRef, useState } from "react";
 import { called, usePeople } from "./access";
-import { useMe, useProjects } from "./data";
+import { useMe, useMatters } from "./data";
 import { Page } from "./shell";
 import { Button, Dot, Eyebrow, Field, Label, Problem, Waiting } from "./ui";
 
@@ -282,8 +282,8 @@ const states: Record<LibraryVersion["state"], string> = {
 function Owner({ item, may, onDone }: { item: LibraryItem; may: boolean; onDone: () => Promise<unknown> }) {
   const all = usePeople();
   const set = useMutation({
-    mutationFn: (userId: string) =>
-      read(core.PUT("/v1/library/{itemId}/owner", { params: { path: { itemId: item.id } }, body: { userId } })),
+    mutationFn: (personId: string) =>
+      read(core.PUT("/v1/library/{itemId}/owner", { params: { path: { itemId: item.id } }, body: { personId } })),
     onSuccess: onDone,
   });
   return (
@@ -527,19 +527,18 @@ function FromWord({ onWords }: { onWords: (s: LibrarySection[]) => void }) {
   const [open, setOpen] = useState(false);
   const [matter, setMatter] = useState("");
   const [file, setFile] = useState("");
-  const matters = useProjects();
+  const matters = useMatters();
   const files = useQuery<Document[]>({
     queryKey: ["documents", matter],
     enabled: open && !!matter,
     queryFn: async () =>
-      (await read(core.GET("/v1/projects/{projectId}/documents", { params: { path: { projectId: matter } } })))
-        .documents,
+      (await read(core.GET("/v1/matters/{matterId}/documents", { params: { path: { matterId: matter } } }))).documents,
   });
   const word = files.data?.filter((f) => f.status === "ready" && /\.docx$/i.test(f.name)) ?? [];
   const bring = useMutation({
     mutationFn: async () => {
-      const { data, error, response } = await core.GET("/v1/projects/{projectId}/documents/{documentId}/template", {
-        params: { path: { projectId: matter, documentId: file } },
+      const { data, error, response } = await core.GET("/v1/matters/{matterId}/documents/{documentId}/template", {
+        params: { path: { matterId: matter, documentId: file } },
       });
       if (data) return { sections: data.sections, problem: "" };
       if (response.status === 422 && error) return { sections: [], problem: unusable[error.reason] };

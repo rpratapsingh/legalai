@@ -8,7 +8,7 @@ import {
   type DraftSource,
   type DraftSummary,
   type LibraryLine,
-  type Project,
+  type Matter,
   read,
   type SectionVersions,
   type Source,
@@ -30,16 +30,15 @@ const open = (b: DraftBlock) => b.kind === "check" && !b.confirmed;
 const gap = (b: DraftBlock) => b.text.includes("[[");
 const busy = (s: DraftSection) => s.status === "queued" || s.status === "writing";
 
-export function Drafts({ project }: { project: Project }) {
+export function Drafts({ matter }: { matter: Matter }) {
   const [making, setMaking] = useState(false);
   const list = useQuery<DraftSummary[]>({
-    queryKey: ["drafts", project.id],
+    queryKey: ["drafts", matter.id],
     queryFn: async () =>
-      (await read(agents.GET("/v1/projects/{projectId}/drafts", { params: { path: { projectId: project.id } } })))
-        .drafts,
+      (await read(agents.GET("/v1/matters/{matterId}/drafts", { params: { path: { matterId: matter.id } } }))).drafts,
     refetchInterval: (q) => (q.state.data?.some((d) => d.working) ? 3000 : false),
   });
-  if (making) return <NewDraft project={project} onCancel={() => setMaking(false)} />;
+  if (making) return <NewDraft matter={matter} onCancel={() => setMaking(false)} />;
   return (
     <>
       <div className="mb-4 flex items-start justify-between gap-4">
@@ -47,7 +46,7 @@ export function Drafts({ project }: { project: Project }) {
           Write from one of your firm's templates. Facts come from this matter's files, and each one opens at its
           source.
         </p>
-        {canEdit(project) && <Button onClick={() => setMaking(true)}>New draft</Button>}
+        {canEdit(matter) && <Button onClick={() => setMaking(true)}>New draft</Button>}
       </div>
       {list.isPending && <Waiting>Loading drafts…</Waiting>}
       {list.error && <Problem error={list.error} retry={() => void list.refetch()} />}
@@ -57,8 +56,8 @@ export function Drafts({ project }: { project: Project }) {
           {list.data.map((d) => (
             <li key={d.id}>
               <Link
-                to="/projects/$projectId/drafts/$draftId"
-                params={{ projectId: project.id, draftId: d.id }}
+                to="/matters/$matterId/drafts/$draftId"
+                params={{ matterId: matter.id, draftId: d.id }}
                 className="flex items-center justify-between gap-4 border-t border-line px-2 py-2.5 text-ink no-underline hover:bg-side"
               >
                 <span className="min-w-0">
@@ -100,7 +99,7 @@ const State = ({
     <Label look="open">Nothing open</Label>
   );
 
-function NewDraft({ project, onCancel }: { project: Project; onCancel: () => void }) {
+function NewDraft({ matter, onCancel }: { matter: Matter; onCancel: () => void }) {
   const go = useNavigate();
   const cache = useQueryClient();
   const templates = useQuery<LibraryLine[]>({
@@ -115,14 +114,14 @@ function NewDraft({ project, onCancel }: { project: Project; onCancel: () => voi
   const create = useMutation({
     mutationFn: () =>
       read(
-        agents.POST("/v1/projects/{projectId}/drafts", {
-          params: { path: { projectId: project.id } },
+        agents.POST("/v1/matters/{matterId}/drafts", {
+          params: { path: { matterId: matter.id } },
           body: { id, title: title.trim(), templateId: template, ...(files.length ? { documents: files } : {}) },
         }),
       ),
     onSuccess: () => {
-      void cache.invalidateQueries({ queryKey: ["drafts", project.id] });
-      void go({ to: "/projects/$projectId/drafts/$draftId", params: { projectId: project.id, draftId: id } });
+      void cache.invalidateQueries({ queryKey: ["drafts", matter.id] });
+      void go({ to: "/matters/$matterId/drafts/$draftId", params: { matterId: matter.id, draftId: id } });
     },
   });
   return (
@@ -177,7 +176,7 @@ function NewDraft({ project, onCancel }: { project: Project; onCancel: () => voi
         Files to draw on
       </Eyebrow>
       <p className="m-0 mb-2 text-[13px] text-soft">Choose none to use every file in the matter.</p>
-      <Files projectId={project.id} chosen={files} onChange={setFiles} />
+      <Files matterId={matter.id} chosen={files} onChange={setFiles} />
       {create.error && <Problem error={create.error} />}
       <div className="mt-6 flex items-center gap-3">
         <Button type="submit" disabled={!title.trim() || !template || create.isPending}>
@@ -192,7 +191,7 @@ function NewDraft({ project, onCancel }: { project: Project; onCancel: () => voi
   );
 }
 
-export function DraftView({ project, draftId }: { project: Project; draftId: string }) {
+export function DraftView({ matter, draftId }: { matter: Matter; draftId: string }) {
   const cache = useQueryClient();
   const params = { path: { draftId } };
   const key = ["draft", draftId];
@@ -233,7 +232,7 @@ export function DraftView({ project, draftId }: { project: Project; draftId: str
       </div>
     );
   const d = draft.data,
-    edit = canEdit(project);
+    edit = canEdit(matter);
   const left = d.sections.filter((s) => s.status === "planned" || s.status === "failed" || s.status === "stopped");
   const writing = d.sections.some(busy),
     written = d.sections.some((s) => s.blocks.length > 0);
@@ -357,7 +356,7 @@ export function DraftView({ project, draftId }: { project: Project; draftId: str
         </div>
       </main>
       {source ? (
-        <SourcePanel projectId={project.id} source={asSource(source)} onClose={() => setSource(undefined)} />
+        <SourcePanel matterId={matter.id} source={asSource(source)} onClose={() => setSource(undefined)} />
       ) : (
         past && (
           <Versions

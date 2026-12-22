@@ -24,9 +24,9 @@ const (
 
 var logKinds = map[LogKind][]string{
 	LogSignin:    {"session"},
-	LogUse:       {"matter", "question", "source", "files", "work", "record"},
+	LogUse:       {"matter.opened", "question", "source", "files", "work", "record"},
 	LogFiles:     {"document", "folder"},
-	LogAccess:    {"project", "client", "member", "group", "owner", "wall", "person", "sync", "usage"},
+	LogAccess:    {"matter.created", "client", "member", "group", "owner", "wall", "person", "sync", "usage"},
 	LogDeletions: {"deletion", "hold"},
 	LogExports:   {"file", "log"},
 	LogLibrary:   {"library"},
@@ -81,7 +81,7 @@ func (s *server) readLog(ctx context.Context, f logFilter, limit int, first stri
 		}
 		// Reading the log is an entry of its own, and no file is given without one.
 		if first == "log.exported" {
-			_, err = tx.Exec(ctx, `INSERT INTO core.audit_events (firm_id,user_id,project_id,action,detail) VALUES ($1,$2,$3,$4,jsonb_build_object('entries',$5::int))`, who(ctx).FirmID(), who(ctx).UserID(), ownMatter(f), first, len(out))
+			_, err = tx.Exec(ctx, `INSERT INTO core.audit_events (firm_id,person_id,matter_id,action,detail) VALUES ($1,$2,$3,$4,jsonb_build_object('entries',$5::int))`, who(ctx).FirmID(), who(ctx).PersonID(), ownMatter(f), first, len(out))
 		} else {
 			_, err = tx.Exec(ctx, `SELECT core.log_use($1,$2,NULL)`, ownMatter(f), first)
 		}
@@ -125,7 +125,7 @@ func (s *server) ReadLog(ctx context.Context, r ReadLogRequestObject) (ReadLogRe
 
 func (s *server) ReadMatterLog(ctx context.Context, r ReadMatterLogRequestObject) (ReadMatterLogResponseObject, error) {
 	p := r.Params
-	out, err := s.page(ctx, logFilter{owner: true, matter: &r.ProjectId, person: p.Person, kind: p.Kind, from: p.From, to: p.To, before: p.Before})
+	out, err := s.page(ctx, logFilter{owner: true, matter: &r.MatterId, person: p.Person, kind: p.Kind, from: p.From, to: p.To, before: p.Before})
 	return ReadMatterLog200JSONResponse(out), err
 }
 
@@ -140,7 +140,7 @@ func (s *server) ExportLog(ctx context.Context, r ExportLogRequestObject) (Expor
 
 func (s *server) ExportMatterLog(ctx context.Context, r ExportMatterLogRequestObject) (ExportMatterLogResponseObject, error) {
 	p := r.Params
-	body, size, name, err := s.logFile(ctx, logFilter{owner: true, matter: &r.ProjectId, person: p.Person, kind: p.Kind, from: p.From, to: p.To})
+	body, size, name, err := s.logFile(ctx, logFilter{owner: true, matter: &r.MatterId, person: p.Person, kind: p.Kind, from: p.From, to: p.To})
 	if err != nil {
 		return nil, err
 	}
@@ -206,7 +206,7 @@ func said(action, about string, d logDetail) string {
 		return "Signed out"
 	case "client.created":
 		return "Added a client"
-	case "project.created":
+	case "matter.created":
 		return "Created the matter"
 	case "matter.opened":
 		return "Opened the matter"

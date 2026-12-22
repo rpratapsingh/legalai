@@ -73,9 +73,9 @@ func setup(t *testing.T) *world {
 	t.Cleanup(func() { w.admin.Close(ctx) })
 	client := uuid.New()
 	w.sql("INSERT INTO core.firms VALUES ($1,'F')", w.firm)
-	w.sql("INSERT INTO core.users (id,firm_id,email) VALUES ($1,$3,'a@example.test'),($2,$3,'b@example.test')", w.asha, w.bilal, w.firm)
+	w.sql("INSERT INTO core.people (id,firm_id,email) VALUES ($1,$3,'a@example.test'),($2,$3,'b@example.test')", w.asha, w.bilal, w.firm)
 	w.sql("INSERT INTO core.clients (id,firm_id,name,created_by) VALUES ($1,$2,'C',$3)", client, w.firm, w.asha)
-	w.sql("INSERT INTO core.projects (id,firm_id,client_id,name,kind) VALUES ($1,$2,$3,'P','litigation')", w.proj, w.firm, client)
+	w.sql("INSERT INTO core.matters (id,firm_id,client_id,name,kind) VALUES ($1,$2,$3,'P','litigation')", w.proj, w.firm, client)
 	w.member(w.asha, "owner")
 	w.svc = threads.New(db, w.e)
 	w.svc.Beat = 20 * time.Millisecond
@@ -95,7 +95,7 @@ func (w *world) sql(q string, a ...any) {
 	}
 }
 func (w *world) member(u uuid.UUID, role string) {
-	w.sql("INSERT INTO core.project_members VALUES ($1,$2,$3,$4) ON CONFLICT (firm_id,project_id,user_id) DO UPDATE SET role=EXCLUDED.role", w.firm, w.proj, u, role)
+	w.sql("INSERT INTO core.matter_members VALUES ($1,$2,$3,$4) ON CONFLICT (firm_id,matter_id,person_id) DO UPDATE SET role=EXCLUDED.role", w.firm, w.proj, u, role)
 }
 func (w *world) open(u uuid.UUID, method, path, body, lastID string) *http.Response {
 	w.t.Helper()
@@ -128,7 +128,7 @@ func (w *world) ask(extra string) (question, thread string) {
 	w.t.Helper()
 	question = uuid.NewString()
 	var s Started
-	_ = json.Unmarshal([]byte(w.call(202, w.asha, "POST", "/v1/projects/"+w.proj.String()+"/questions", `{"id":"`+question+`","text":"What is the law?"`+extra+`}`)), &s)
+	_ = json.Unmarshal([]byte(w.call(202, w.asha, "POST", "/v1/matters/"+w.proj.String()+"/questions", `{"id":"`+question+`","text":"What is the law?"`+extra+`}`)), &s)
 	return question, s.ThreadId.String()
 }
 func (w *world) until(res *http.Response, want string) string {
@@ -180,7 +180,7 @@ func TestStreamDropAndResume(t *testing.T) {
 func TestPrivacy(t *testing.T) {
 	w := setup(t)
 	q, thread := w.ask("")
-	base := "/v1/projects/" + w.proj.String()
+	base := "/v1/matters/" + w.proj.String()
 	hidden := w.call(404, w.bilal, "GET", "/v1/threads/"+thread, "")
 	if hidden != w.call(404, w.bilal, "GET", "/v1/threads/"+uuid.NewString(), "") {
 		t.Error("a hidden thread can be told apart from a missing one")
@@ -200,16 +200,16 @@ func TestPrivacy(t *testing.T) {
 	close(w.e.next)
 }
 
-func TestAThreadStaysInItsProject(t *testing.T) {
+func TestAThreadStaysInItsMatter(t *testing.T) {
 	w := setup(t)
 	_, thread := w.ask("")
 	other, client := uuid.New(), uuid.New()
 	w.sql("INSERT INTO core.clients (id,firm_id,name,created_by) VALUES ($1,$2,'D',$3)", client, w.firm, w.asha)
-	w.sql("INSERT INTO core.projects (id,firm_id,client_id,name,kind) VALUES ($1,$2,$3,'Q','litigation')", other, w.firm, client)
-	w.sql("INSERT INTO core.project_members VALUES ($1,$2,$3,'owner')", w.firm, other, w.asha)
-	w.call(404, w.asha, "POST", "/v1/projects/"+other.String()+"/questions", `{"id":"`+uuid.NewString()+`","threadId":"`+thread+`","text":"mix"}`)
-	w.sql("UPDATE core.projects SET status='closed' WHERE id=$1", other)
-	w.call(404, w.asha, "POST", "/v1/projects/"+other.String()+"/questions", `{"id":"`+uuid.NewString()+`","text":"closed"}`)
+	w.sql("INSERT INTO core.matters (id,firm_id,client_id,name,kind) VALUES ($1,$2,$3,'Q','litigation')", other, w.firm, client)
+	w.sql("INSERT INTO core.matter_members VALUES ($1,$2,$3,'owner')", w.firm, other, w.asha)
+	w.call(404, w.asha, "POST", "/v1/matters/"+other.String()+"/questions", `{"id":"`+uuid.NewString()+`","threadId":"`+thread+`","text":"mix"}`)
+	w.sql("UPDATE core.matters SET status='closed' WHERE id=$1", other)
+	w.call(404, w.asha, "POST", "/v1/matters/"+other.String()+"/questions", `{"id":"`+uuid.NewString()+`","text":"closed"}`)
 	close(w.e.next)
 }
 
@@ -217,7 +217,7 @@ func TestADoubleClickAsksOnce(t *testing.T) {
 	w := setup(t)
 	q, thread := w.ask("")
 	var s Started
-	_ = json.Unmarshal([]byte(w.call(202, w.asha, "POST", "/v1/projects/"+w.proj.String()+"/questions", `{"id":"`+q+`","text":"What is the law?"}`)), &s)
+	_ = json.Unmarshal([]byte(w.call(202, w.asha, "POST", "/v1/matters/"+w.proj.String()+"/questions", `{"id":"`+q+`","text":"What is the law?"}`)), &s)
 	if s.ThreadId.String() != thread {
 		t.Error("the second click started another thread")
 	}
@@ -259,7 +259,7 @@ func TestLosingAccessStopsTheAnswer(t *testing.T) {
 	defer res.Body.Close()
 	w.e.next <- "Before the wall."
 	w.until(res, "Before the wall.")
-	w.sql("INSERT INTO core.ethical_walls (firm_id,user_id,project_id,reason,created_by) VALUES ($1,$2,$3,'x',$2)", w.firm, w.asha, w.proj)
+	w.sql("INSERT INTO core.ethical_walls (firm_id,person_id,matter_id,reason,created_by) VALUES ($1,$2,$3,'x',$2)", w.firm, w.asha, w.proj)
 	w.stops("a wall was added")
 	rest, _ := io.ReadAll(res.Body)
 	if strings.Contains(string(rest), "paragraph") || strings.Contains(string(rest), "event: end") {

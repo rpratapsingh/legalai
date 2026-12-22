@@ -70,14 +70,14 @@ func (q *queue) ExecuteWorkflow(_ context.Context, o client.StartWorkflowOptions
 type searcher struct {
 	spb.SearchServiceClient
 	passages []*spb.Passage
-	asked    *spb.SearchProjectRequest
+	asked    *spb.SearchMatterRequest
 }
 
-func (s *searcher) SearchProject(_ context.Context, in *spb.SearchProjectRequest, _ ...grpc.CallOption) (*spb.SearchProjectResponse, error) {
+func (s *searcher) SearchMatter(_ context.Context, in *spb.SearchMatterRequest, _ ...grpc.CallOption) (*spb.SearchMatterResponse, error) {
 	if s.asked = in; s.passages == nil {
 		return nil, status.Error(codes.NotFound, "not found")
 	}
-	return &spb.SearchProjectResponse{Passages: s.passages, KeywordOnly: true}, nil
+	return &spb.SearchMatterResponse{Passages: s.passages, KeywordOnly: true}, nil
 }
 func (s *searcher) GetContext(context.Context, *spb.GetContextRequest, ...grpc.CallOption) (*spb.GetContextResponse, error) {
 	return &spb.GetContextResponse{Passages: s.passages}, nil
@@ -133,18 +133,18 @@ func newVault(t *testing.T) *vault {
 	t.Cleanup(func() { v.admin.Close(ctx) })
 	v.sql("INSERT INTO core.firms VALUES ($1,'F')", v.firm)
 	for name, id := range map[string]uuid.UUID{"asha": v.asha, "vera": v.vera, "bilal": v.bilal} {
-		v.sql("INSERT INTO core.users (id,firm_id,email) VALUES ($1,$2,$3)", id, v.firm, name+"@example.test")
+		v.sql("INSERT INTO core.people (id,firm_id,email) VALUES ($1,$2,$3)", id, v.firm, name+"@example.test")
 	}
 	customer := uuid.New()
 	v.sql("INSERT INTO core.clients (id,firm_id,name,created_by) VALUES ($1,$2,'C',$3)", customer, v.firm, v.asha)
 	matter := func() string {
 		id := uuid.New()
-		v.sql("INSERT INTO core.projects (id,firm_id,client_id,name,kind) VALUES ($1,$2,$3,'P','litigation')", id, v.firm, customer)
-		v.sql("INSERT INTO core.project_members VALUES ($1,$2,$3,'owner')", v.firm, id, v.asha)
+		v.sql("INSERT INTO core.matters (id,firm_id,client_id,name,kind) VALUES ($1,$2,$3,'P','litigation')", id, v.firm, customer)
+		v.sql("INSERT INTO core.matter_members VALUES ($1,$2,$3,'owner')", v.firm, id, v.asha)
 		return id.String()
 	}
 	v.matter, v.other = matter(), matter()
-	v.sql("INSERT INTO core.project_members VALUES ($1,$2,$3,'viewer')", v.firm, v.matter, v.vera)
+	v.sql("INSERT INTO core.matter_members VALUES ($1,$2,$3,'viewer')", v.firm, v.matter, v.vera)
 	var pub ed25519.PublicKey
 	pub, v.key, _ = ed25519.GenerateKey(nil)
 	v.h = New(db, &fakes{}, jobs.Starter{Temporal: v.temporal}, v.search, v.unlock, v.word, nil, pub)
@@ -158,19 +158,19 @@ func (v *vault) sql(q string, a ...any) {
 	}
 }
 
-func (v *vault) call(user uuid.UUID, method, path, body string) (int, string) {
-	r := httptest.NewRequest(method, "/v1/projects/"+path, strings.NewReader(body))
+func (v *vault) call(person uuid.UUID, method, path, body string) (int, string) {
+	r := httptest.NewRequest(method, "/v1/matters/"+path, strings.NewReader(body))
 	r.Header.Set("Content-Type", "application/json")
-	token, _ := authz.Issue(v.key, v.firm, user, time.Now())
+	token, _ := authz.Issue(v.key, v.firm, person, time.Now())
 	r.Header.Set(authz.Header, token)
 	w := httptest.NewRecorder()
 	v.h.ServeHTTP(w, r)
 	return w.Code, w.Body.String()
 }
 
-func (v *vault) ok(code int, user uuid.UUID, method, path, body string) string {
+func (v *vault) ok(code int, person uuid.UUID, method, path, body string) string {
 	v.t.Helper()
-	got, b := v.call(user, method, path, body)
+	got, b := v.call(person, method, path, body)
 	if got != code {
 		v.t.Fatalf("%s %s: got %d %s, want %d", method, path, got, b, code)
 	}
@@ -179,7 +179,7 @@ func (v *vault) ok(code int, user uuid.UUID, method, path, body string) string {
 
 func (v *vault) file(matter, name, state string) string {
 	id := uuid.NewString()
-	v.sql("INSERT INTO core.documents (id,firm_id,project_id,name,bytes,status,uploaded_by) VALUES ($1,$2,$3,$4,10,$5,$6)", id, v.firm, matter, name, state, v.asha)
+	v.sql("INSERT INTO core.documents (id,firm_id,matter_id,name,bytes,status,uploaded_by) VALUES ($1,$2,$3,$4,10,$5,$6)", id, v.firm, matter, name, state, v.asha)
 	return id
 }
 
@@ -254,7 +254,7 @@ func TestFoldersFollowTheMatter(t *testing.T) {
 	if got := v.one("SELECT string_agg(DISTINCT action, ' ' ORDER BY action) FROM core.audit_events"); got != "document.added document.moved folder.created folder.deleted folder.renamed" {
 		t.Errorf("audit list: %s", got)
 	}
-	v.sql("UPDATE core.projects SET status='closed' WHERE id=$1", v.matter)
+	v.sql("UPDATE core.matters SET status='closed' WHERE id=$1", v.matter)
 	v.ok(404, v.asha, "POST", list, `{"name":"Late"}`)
 }
 
@@ -296,7 +296,7 @@ func TestOpeningAndFindingFiles(t *testing.T) {
 	v.ok(404, v.bilal, "POST", look, `{"query":"notice"}`) // search itself says not found
 	passage := uuid.NewString()
 	v.search.passages = []*spb.Passage{{Id: uuid.NewString(), DocumentId: pdf, DocumentName: "a.pdf", Page: 2, Text: "before"}, {Id: passage, DocumentId: pdf, DocumentName: "a.pdf", Page: 3, Text: "sixty days"}}
-	if b := v.ok(200, v.vera, "POST", look, `{"query":" notice period "}`); !strings.Contains(b, `"page":3`) || !strings.Contains(b, `"keywordOnly":true`) || v.search.asked.Query != "notice period" || v.search.asked.ProjectId != v.matter {
+	if b := v.ok(200, v.vera, "POST", look, `{"query":" notice period "}`); !strings.Contains(b, `"page":3`) || !strings.Contains(b, `"keywordOnly":true`) || v.search.asked.Query != "notice period" || v.search.asked.MatterId != v.matter {
 		t.Errorf("search: %s, asked %v", b, v.search.asked)
 	}
 	v.ok(400, v.asha, "POST", look, `{"query":"  "}`)
@@ -318,9 +318,9 @@ func TestPasswords(t *testing.T) {
 	at := v.matter + "/documents/" + doc + "/unlock"
 	body := func(password string) string { b, _ := json.Marshal(Unlock{Password: password}); return string(b) }
 	var answers strings.Builder
-	try := func(code int, user uuid.UUID, password string) string {
+	try := func(code int, person uuid.UUID, password string) string {
 		t.Helper()
-		b := v.ok(code, user, "POST", at, body(password))
+		b := v.ok(code, person, "POST", at, body(password))
 		answers.WriteString(b)
 		return b
 	}

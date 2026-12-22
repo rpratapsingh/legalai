@@ -44,15 +44,15 @@ var contract = []string{
 }
 
 type world struct {
-	t                        *testing.T
-	admin                    *pgx.Conn
-	a                        *Activities
-	key                      ed25519.PrivateKey
-	firm, asha, project, run uuid.UUID
-	mu                       sync.Mutex
-	find, judge              func(topic, text string) string
-	locked, broken, ended    bool
-	reads                    int
+	t                       *testing.T
+	admin                   *pgx.Conn
+	a                       *Activities
+	key                     ed25519.PrivateKey
+	firm, asha, matter, run uuid.UUID
+	mu                      sync.Mutex
+	find, judge             func(topic, text string) string
+	locked, broken, ended   bool
+	reads                   int
 }
 type work struct {
 	corepb.WorkServiceClient
@@ -86,7 +86,7 @@ func (w work) OpenWork(context.Context, *corepb.OpenWorkRequest, ...grpc.CallOpt
 		return nil, status.Error(codes.NotFound, "no")
 	}
 	token, err := authz.Issue(w.key, w.firm, w.asha, time.Now())
-	return &corepb.OpenWorkResponse{Scope: token, ProjectId: w.project.String()}, err
+	return &corepb.OpenWorkResponse{Scope: token, MatterId: w.matter.String()}, err
 }
 func (w work) EndWork(context.Context, *corepb.EndWorkRequest, ...grpc.CallOption) (*corepb.EndWorkResponse, error) {
 	w.mu.Lock()
@@ -131,14 +131,14 @@ func (w search) GetContext(_ context.Context, in *spb.GetContextRequest, _ ...gr
 func (m model) Generate(_ context.Context, in *mpb.GenerateRequest, _ ...grpc.CallOption) (grpc.ServerStreamingClient[mpb.GenerateResponse], error) {
 	m.mu.Lock()
 	defer m.mu.Unlock()
-	user := in.Turns[0].Text
+	prompt := in.Turns[0].Text
 	if in.Job == "claim_support" {
-		if strings.Contains(user, "invented") {
+		if strings.Contains(prompt, "invented") {
 			return &stream{text: `{"verdict":"not_supported","answers_question":true}`}, nil
 		}
 		return &stream{text: `{"verdict":"supported","answers_question":true}`}, nil
 	}
-	topic, _, _ := strings.Cut(strings.TrimPrefix(user, "Topic: "), "\n")
+	topic, _, _ := strings.Cut(strings.TrimPrefix(prompt, "Topic: "), "\n")
 	var text []string
 	for _, s := range in.Sources {
 		text = append(text, s.Id+" "+s.Text)
@@ -167,16 +167,16 @@ func setup(t *testing.T) *world {
 		t.Fatal(err)
 	}
 	public, key, _ := ed25519.GenerateKey(nil)
-	w := &world{t: t, admin: admin, key: key, firm: uuid.New(), asha: uuid.New(), project: uuid.New(), run: uuid.New()}
+	w := &world{t: t, admin: admin, key: key, firm: uuid.New(), asha: uuid.New(), matter: uuid.New(), run: uuid.New()}
 	w.a = &Activities{Base: job.Base{DB: db, Work: work{world: w}, Public: public}, Files: search{world: w}, Models: model{world: w}, Recipe: recipe, Batch: 2}
 	client := uuid.New()
 	w.sql("INSERT INTO core.firms VALUES ($1,'F')", w.firm)
-	w.sql("INSERT INTO core.users (id,firm_id,email) VALUES ($1,$2,'asha@example.test')", w.asha, w.firm)
+	w.sql("INSERT INTO core.people (id,firm_id,email) VALUES ($1,$2,'asha@example.test')", w.asha, w.firm)
 	w.sql("INSERT INTO core.clients (id,firm_id,name,created_by) VALUES ($1,$2,'C',$3)", client, w.firm, w.asha)
-	w.sql("INSERT INTO core.projects (id,firm_id,client_id,name,kind) VALUES ($1,$2,$3,'P','contract')", w.project, w.firm, client)
-	w.sql("INSERT INTO core.project_members VALUES ($1,$2,$3,'owner')", w.firm, w.project, w.asha)
-	w.sql("INSERT INTO agents.contract_reviews (id,firm_id,project_id,document_id,document_name,pages,item_id,version_id,playbook,recipe_version,started_by) VALUES ($1,$2,$3,$4,'supply.docx',5,$4,$4,'Buyer',1,$5)", w.run, w.firm, w.project, uuid.New(), w.asha)
-	w.sql("INSERT INTO agents.contract_runs (id,firm_id,project_id,review_id,started_by) VALUES ($1,$2,$3,$1,$4)", w.run, w.firm, w.project, w.asha)
+	w.sql("INSERT INTO core.matters (id,firm_id,client_id,name,kind) VALUES ($1,$2,$3,'P','contract')", w.matter, w.firm, client)
+	w.sql("INSERT INTO core.matter_members VALUES ($1,$2,$3,'owner')", w.firm, w.matter, w.asha)
+	w.sql("INSERT INTO agents.contract_reviews (id,firm_id,matter_id,document_id,document_name,pages,item_id,version_id,playbook,recipe_version,started_by) VALUES ($1,$2,$3,$4,'supply.docx',5,$4,$4,'Buyer',1,$5)", w.run, w.firm, w.matter, uuid.New(), w.asha)
+	w.sql("INSERT INTO agents.contract_runs (id,firm_id,matter_id,review_id,started_by) VALUES ($1,$2,$3,$1,$4)", w.run, w.firm, w.matter, w.asha)
 	return w
 }
 
@@ -188,7 +188,7 @@ func (w *world) sql(q string, a ...any) {
 }
 
 func (w *world) rule(topic, want, fallback, clause string) {
-	w.sql("INSERT INTO agents.contract_rules (id,firm_id,project_id,review_id,position,topic,want,fallback,never,clause,required,run_id) SELECT gen_random_uuid(),$2,$3,$1,count(*),$4,$5,$6,'',$7,$7<>'',$1 FROM agents.contract_rules", w.run, w.firm, w.project, topic, want, fallback, clause)
+	w.sql("INSERT INTO agents.contract_rules (id,firm_id,matter_id,review_id,position,topic,want,fallback,never,clause,required,run_id) SELECT gen_random_uuid(),$2,$3,$1,count(*),$4,$5,$6,'',$7,$7<>'',$1 FROM agents.contract_rules", w.run, w.firm, w.matter, topic, want, fallback, clause)
 }
 
 func (w *world) review(env func(*testsuite.TestWorkflowEnvironment)) string {

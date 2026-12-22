@@ -26,15 +26,15 @@ import (
 )
 
 // Every tool reads. None can write, send, browse or run anything, and none takes
-// a project or a person from the model: those come from the task.
+// a matter or a person from the model: those come from the task.
 
 const perSearch, perRead, longestResult = 5, 12, 12_000
 
 type call struct {
-	task    string
-	project uuid.UUID
-	who     authz.AccessScope
-	input   input
+	task   string
+	matter uuid.UUID
+	who    authz.AccessScope
+	input  input
 }
 
 // input holds every tool's fields. Each schema says which ones it takes.
@@ -224,7 +224,7 @@ func count(n int, word string) string {
 }
 
 func (a *Activities) ready(ctx context.Context, c call) ([]*corepb.ReadyDocument, error) {
-	r, err := a.Projects.ListReadyDocuments(authz.Pass(ctx, c.who), &corepb.ListReadyDocumentsRequest{ProjectId: c.project.String()})
+	r, err := a.Matters.ListReadyDocuments(authz.Pass(ctx, c.who), &corepb.ListReadyDocumentsRequest{MatterId: c.matter.String()})
 	if err != nil {
 		return nil, err
 	}
@@ -279,7 +279,7 @@ func (a *Activities) searchFiles(ctx context.Context, c call) (outcome, error) {
 	if err != nil {
 		return outcome{}, err
 	}
-	r, err := a.Files.SearchProject(authz.Pass(ctx, c.who), &spb.SearchProjectRequest{ProjectId: c.project.String(), Query: q, Limit: perSearch})
+	r, err := a.Files.SearchMatter(authz.Pass(ctx, c.who), &spb.SearchMatterRequest{MatterId: c.matter.String(), Query: q, Limit: perSearch})
 	if err != nil {
 		return outcome{}, err
 	}
@@ -569,7 +569,7 @@ func (a *Activities) listDates(ctx context.Context, c call) (outcome, error) {
 	var out outcome
 	lines := 0
 	err := a.Base.DB.Write(ctx, c.who, func(tx pgx.Tx) error {
-		rows, err := tx.Query(ctx, `SELECT passage_id::text, document_name, page, sentence, day, no_year, kind FROM agents.dates WHERE project_id=$1 AND review<>'dismissed' AND kind<>'reference' ORDER BY no_year, day, position LIMIT 40`, c.project)
+		rows, err := tx.Query(ctx, `SELECT passage_id::text, document_name, page, sentence, day, no_year, kind FROM agents.dates WHERE matter_id=$1 AND review<>'dismissed' AND kind<>'reference' ORDER BY no_year, day, position LIMIT 40`, c.matter)
 		if err != nil {
 			return err
 		}

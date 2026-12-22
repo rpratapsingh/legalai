@@ -485,7 +485,7 @@ type Status string
 // Thread defines model for Thread.
 type Thread struct {
 	Id        openapi_types.UUID `json:"id"`
-	ProjectId openapi_types.UUID `json:"projectId"`
+	MatterId  openapi_types.UUID `json:"matterId"`
 	Questions []Question         `json:"questions"`
 	Title     string             `json:"title"`
 }
@@ -502,8 +502,8 @@ type ThreadSummary struct {
 	Title     string             `json:"title"`
 }
 
-// ProjectId defines model for ProjectId.
-type ProjectId = openapi_types.UUID
+// MatterId defines model for MatterId.
+type MatterId = openapi_types.UUID
 
 // QuestionId defines model for QuestionId.
 type QuestionId = openapi_types.UUID
@@ -534,23 +534,23 @@ type ServerInterface interface {
 	// (GET /v1/act-sections/{versionId})
 	GetActSection(w http.ResponseWriter, r *http.Request, versionId openapi_types.UUID)
 
+	// (GET /v1/matters/{matterId}/file-passages/{passageId})
+	GetFilePassage(w http.ResponseWriter, r *http.Request, matterId MatterId, passageId openapi_types.UUID)
+
+	// (GET /v1/matters/{matterId}/model-calls)
+	ListModelCalls(w http.ResponseWriter, r *http.Request, matterId MatterId, params ListModelCallsParams)
+
+	// (GET /v1/matters/{matterId}/model-calls/{callId})
+	GetModelCall(w http.ResponseWriter, r *http.Request, matterId MatterId, callId openapi_types.UUID)
+
+	// (POST /v1/matters/{matterId}/questions)
+	Ask(w http.ResponseWriter, r *http.Request, matterId MatterId)
+
+	// (GET /v1/matters/{matterId}/threads)
+	ListThreads(w http.ResponseWriter, r *http.Request, matterId MatterId)
+
 	// (GET /v1/passages/{passageId})
 	GetPassage(w http.ResponseWriter, r *http.Request, passageId openapi_types.UUID)
-
-	// (GET /v1/projects/{projectId}/file-passages/{passageId})
-	GetFilePassage(w http.ResponseWriter, r *http.Request, projectId ProjectId, passageId openapi_types.UUID)
-
-	// (GET /v1/projects/{projectId}/model-calls)
-	ListModelCalls(w http.ResponseWriter, r *http.Request, projectId ProjectId, params ListModelCallsParams)
-
-	// (GET /v1/projects/{projectId}/model-calls/{callId})
-	GetModelCall(w http.ResponseWriter, r *http.Request, projectId ProjectId, callId openapi_types.UUID)
-
-	// (POST /v1/projects/{projectId}/questions)
-	Ask(w http.ResponseWriter, r *http.Request, projectId ProjectId)
-
-	// (GET /v1/projects/{projectId}/threads)
-	ListThreads(w http.ResponseWriter, r *http.Request, projectId ProjectId)
 
 	// (POST /v1/questions/{questionId}/stop)
 	Stop(w http.ResponseWriter, r *http.Request, questionId QuestionId)
@@ -570,33 +570,33 @@ func (_ Unimplemented) GetActSection(w http.ResponseWriter, r *http.Request, ver
 	w.WriteHeader(http.StatusNotImplemented)
 }
 
+// (GET /v1/matters/{matterId}/file-passages/{passageId})
+func (_ Unimplemented) GetFilePassage(w http.ResponseWriter, r *http.Request, matterId MatterId, passageId openapi_types.UUID) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// (GET /v1/matters/{matterId}/model-calls)
+func (_ Unimplemented) ListModelCalls(w http.ResponseWriter, r *http.Request, matterId MatterId, params ListModelCallsParams) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// (GET /v1/matters/{matterId}/model-calls/{callId})
+func (_ Unimplemented) GetModelCall(w http.ResponseWriter, r *http.Request, matterId MatterId, callId openapi_types.UUID) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// (POST /v1/matters/{matterId}/questions)
+func (_ Unimplemented) Ask(w http.ResponseWriter, r *http.Request, matterId MatterId) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// (GET /v1/matters/{matterId}/threads)
+func (_ Unimplemented) ListThreads(w http.ResponseWriter, r *http.Request, matterId MatterId) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
 // (GET /v1/passages/{passageId})
 func (_ Unimplemented) GetPassage(w http.ResponseWriter, r *http.Request, passageId openapi_types.UUID) {
-	w.WriteHeader(http.StatusNotImplemented)
-}
-
-// (GET /v1/projects/{projectId}/file-passages/{passageId})
-func (_ Unimplemented) GetFilePassage(w http.ResponseWriter, r *http.Request, projectId ProjectId, passageId openapi_types.UUID) {
-	w.WriteHeader(http.StatusNotImplemented)
-}
-
-// (GET /v1/projects/{projectId}/model-calls)
-func (_ Unimplemented) ListModelCalls(w http.ResponseWriter, r *http.Request, projectId ProjectId, params ListModelCallsParams) {
-	w.WriteHeader(http.StatusNotImplemented)
-}
-
-// (GET /v1/projects/{projectId}/model-calls/{callId})
-func (_ Unimplemented) GetModelCall(w http.ResponseWriter, r *http.Request, projectId ProjectId, callId openapi_types.UUID) {
-	w.WriteHeader(http.StatusNotImplemented)
-}
-
-// (POST /v1/projects/{projectId}/questions)
-func (_ Unimplemented) Ask(w http.ResponseWriter, r *http.Request, projectId ProjectId) {
-	w.WriteHeader(http.StatusNotImplemented)
-}
-
-// (GET /v1/projects/{projectId}/threads)
-func (_ Unimplemented) ListThreads(w http.ResponseWriter, r *http.Request, projectId ProjectId) {
 	w.WriteHeader(http.StatusNotImplemented)
 }
 
@@ -650,44 +650,18 @@ func (siw *ServerInterfaceWrapper) GetActSection(w http.ResponseWriter, r *http.
 	handler.ServeHTTP(w, r)
 }
 
-// GetPassage operation middleware
-func (siw *ServerInterfaceWrapper) GetPassage(w http.ResponseWriter, r *http.Request) {
-
-	var err error
-	_ = err
-
-	// ------------- Path parameter "passageId" -------------
-	var passageId openapi_types.UUID
-
-	err = runtime.BindStyledParameterWithOptions("simple", "passageId", chi.URLParam(r, "passageId"), &passageId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: r.URL.RawPath == ""})
-	if err != nil {
-		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "passageId", Err: err})
-		return
-	}
-
-	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		siw.Handler.GetPassage(w, r, passageId)
-	}))
-
-	for _, middleware := range siw.HandlerMiddlewares {
-		handler = middleware(handler)
-	}
-
-	handler.ServeHTTP(w, r)
-}
-
 // GetFilePassage operation middleware
 func (siw *ServerInterfaceWrapper) GetFilePassage(w http.ResponseWriter, r *http.Request) {
 
 	var err error
 	_ = err
 
-	// ------------- Path parameter "projectId" -------------
-	var projectId ProjectId
+	// ------------- Path parameter "matterId" -------------
+	var matterId MatterId
 
-	err = runtime.BindStyledParameterWithOptions("simple", "projectId", chi.URLParam(r, "projectId"), &projectId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: r.URL.RawPath == ""})
+	err = runtime.BindStyledParameterWithOptions("simple", "matterId", chi.URLParam(r, "matterId"), &matterId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: r.URL.RawPath == ""})
 	if err != nil {
-		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "projectId", Err: err})
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "matterId", Err: err})
 		return
 	}
 
@@ -701,7 +675,7 @@ func (siw *ServerInterfaceWrapper) GetFilePassage(w http.ResponseWriter, r *http
 	}
 
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		siw.Handler.GetFilePassage(w, r, projectId, passageId)
+		siw.Handler.GetFilePassage(w, r, matterId, passageId)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -717,12 +691,12 @@ func (siw *ServerInterfaceWrapper) ListModelCalls(w http.ResponseWriter, r *http
 	var err error
 	_ = err
 
-	// ------------- Path parameter "projectId" -------------
-	var projectId ProjectId
+	// ------------- Path parameter "matterId" -------------
+	var matterId MatterId
 
-	err = runtime.BindStyledParameterWithOptions("simple", "projectId", chi.URLParam(r, "projectId"), &projectId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: r.URL.RawPath == ""})
+	err = runtime.BindStyledParameterWithOptions("simple", "matterId", chi.URLParam(r, "matterId"), &matterId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: r.URL.RawPath == ""})
 	if err != nil {
-		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "projectId", Err: err})
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "matterId", Err: err})
 		return
 	}
 
@@ -756,7 +730,7 @@ func (siw *ServerInterfaceWrapper) ListModelCalls(w http.ResponseWriter, r *http
 	}
 
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		siw.Handler.ListModelCalls(w, r, projectId, params)
+		siw.Handler.ListModelCalls(w, r, matterId, params)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -772,12 +746,12 @@ func (siw *ServerInterfaceWrapper) GetModelCall(w http.ResponseWriter, r *http.R
 	var err error
 	_ = err
 
-	// ------------- Path parameter "projectId" -------------
-	var projectId ProjectId
+	// ------------- Path parameter "matterId" -------------
+	var matterId MatterId
 
-	err = runtime.BindStyledParameterWithOptions("simple", "projectId", chi.URLParam(r, "projectId"), &projectId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: r.URL.RawPath == ""})
+	err = runtime.BindStyledParameterWithOptions("simple", "matterId", chi.URLParam(r, "matterId"), &matterId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: r.URL.RawPath == ""})
 	if err != nil {
-		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "projectId", Err: err})
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "matterId", Err: err})
 		return
 	}
 
@@ -791,7 +765,7 @@ func (siw *ServerInterfaceWrapper) GetModelCall(w http.ResponseWriter, r *http.R
 	}
 
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		siw.Handler.GetModelCall(w, r, projectId, callId)
+		siw.Handler.GetModelCall(w, r, matterId, callId)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -807,17 +781,17 @@ func (siw *ServerInterfaceWrapper) Ask(w http.ResponseWriter, r *http.Request) {
 	var err error
 	_ = err
 
-	// ------------- Path parameter "projectId" -------------
-	var projectId ProjectId
+	// ------------- Path parameter "matterId" -------------
+	var matterId MatterId
 
-	err = runtime.BindStyledParameterWithOptions("simple", "projectId", chi.URLParam(r, "projectId"), &projectId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: r.URL.RawPath == ""})
+	err = runtime.BindStyledParameterWithOptions("simple", "matterId", chi.URLParam(r, "matterId"), &matterId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: r.URL.RawPath == ""})
 	if err != nil {
-		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "projectId", Err: err})
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "matterId", Err: err})
 		return
 	}
 
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		siw.Handler.Ask(w, r, projectId)
+		siw.Handler.Ask(w, r, matterId)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -833,17 +807,43 @@ func (siw *ServerInterfaceWrapper) ListThreads(w http.ResponseWriter, r *http.Re
 	var err error
 	_ = err
 
-	// ------------- Path parameter "projectId" -------------
-	var projectId ProjectId
+	// ------------- Path parameter "matterId" -------------
+	var matterId MatterId
 
-	err = runtime.BindStyledParameterWithOptions("simple", "projectId", chi.URLParam(r, "projectId"), &projectId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: r.URL.RawPath == ""})
+	err = runtime.BindStyledParameterWithOptions("simple", "matterId", chi.URLParam(r, "matterId"), &matterId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: r.URL.RawPath == ""})
 	if err != nil {
-		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "projectId", Err: err})
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "matterId", Err: err})
 		return
 	}
 
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		siw.Handler.ListThreads(w, r, projectId)
+		siw.Handler.ListThreads(w, r, matterId)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// GetPassage operation middleware
+func (siw *ServerInterfaceWrapper) GetPassage(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "passageId" -------------
+	var passageId openapi_types.UUID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "passageId", chi.URLParam(r, "passageId"), &passageId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "passageId", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.GetPassage(w, r, passageId)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -1034,10 +1034,10 @@ func HandlerWithOptions(si ServerInterface, options ChiServerOptions) http.Handl
 	}
 
 	r.Group(func(r chi.Router) {
-		r.Get(options.BaseURL+"/v1/projects/{projectId}/threads", wrapper.ListThreads)
+		r.Get(options.BaseURL+"/v1/matters/{matterId}/threads", wrapper.ListThreads)
 	})
 	r.Group(func(r chi.Router) {
-		r.Post(options.BaseURL+"/v1/projects/{projectId}/questions", wrapper.Ask)
+		r.Post(options.BaseURL+"/v1/matters/{matterId}/questions", wrapper.Ask)
 	})
 	r.Group(func(r chi.Router) {
 		r.Get(options.BaseURL+"/v1/threads/{threadId}", wrapper.GetThread)
@@ -1049,13 +1049,13 @@ func HandlerWithOptions(si ServerInterface, options ChiServerOptions) http.Handl
 		r.Get(options.BaseURL+"/v1/passages/{passageId}", wrapper.GetPassage)
 	})
 	r.Group(func(r chi.Router) {
-		r.Get(options.BaseURL+"/v1/projects/{projectId}/file-passages/{passageId}", wrapper.GetFilePassage)
+		r.Get(options.BaseURL+"/v1/matters/{matterId}/file-passages/{passageId}", wrapper.GetFilePassage)
 	})
 	r.Group(func(r chi.Router) {
-		r.Get(options.BaseURL+"/v1/projects/{projectId}/model-calls", wrapper.ListModelCalls)
+		r.Get(options.BaseURL+"/v1/matters/{matterId}/model-calls", wrapper.ListModelCalls)
 	})
 	r.Group(func(r chi.Router) {
-		r.Get(options.BaseURL+"/v1/projects/{projectId}/model-calls/{callId}", wrapper.GetModelCall)
+		r.Get(options.BaseURL+"/v1/matters/{matterId}/model-calls/{callId}", wrapper.GetModelCall)
 	})
 	r.Group(func(r chi.Router) {
 		r.Get(options.BaseURL+"/v1/act-sections/{versionId}", wrapper.GetActSection)
@@ -1089,30 +1089,8 @@ func (response GetActSection200JSONResponse) VisitGetActSectionResponse(w http.R
 	return err
 }
 
-type GetPassageRequestObject struct {
-	PassageId openapi_types.UUID `json:"passageId"`
-}
-
-type GetPassageResponseObject interface {
-	VisitGetPassageResponse(w http.ResponseWriter) error
-}
-
-type GetPassage200JSONResponse PassageView
-
-func (response GetPassage200JSONResponse) VisitGetPassageResponse(w http.ResponseWriter) error {
-
-	var buf bytes.Buffer
-	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
-		return err
-	}
-	w.Header().Set("Content-Type", "application/json")
-	w.WriteHeader(200)
-	_, err := buf.WriteTo(w)
-	return err
-}
-
 type GetFilePassageRequestObject struct {
-	ProjectId ProjectId          `json:"projectId"`
+	MatterId  MatterId           `json:"matterId"`
 	PassageId openapi_types.UUID `json:"passageId"`
 }
 
@@ -1135,8 +1113,8 @@ func (response GetFilePassage200JSONResponse) VisitGetFilePassageResponse(w http
 }
 
 type ListModelCallsRequestObject struct {
-	ProjectId ProjectId `json:"projectId"`
-	Params    ListModelCallsParams
+	MatterId MatterId `json:"matterId"`
+	Params   ListModelCallsParams
 }
 
 type ListModelCallsResponseObject interface {
@@ -1158,8 +1136,8 @@ func (response ListModelCalls200JSONResponse) VisitListModelCallsResponse(w http
 }
 
 type GetModelCallRequestObject struct {
-	ProjectId ProjectId          `json:"projectId"`
-	CallId    openapi_types.UUID `json:"callId"`
+	MatterId MatterId           `json:"matterId"`
+	CallId   openapi_types.UUID `json:"callId"`
 }
 
 type GetModelCallResponseObject interface {
@@ -1181,8 +1159,8 @@ func (response GetModelCall200JSONResponse) VisitGetModelCallResponse(w http.Res
 }
 
 type AskRequestObject struct {
-	ProjectId ProjectId `json:"projectId"`
-	Body      *AskJSONRequestBody
+	MatterId MatterId `json:"matterId"`
+	Body     *AskJSONRequestBody
 }
 
 type AskResponseObject interface {
@@ -1204,7 +1182,7 @@ func (response Ask202JSONResponse) VisitAskResponse(w http.ResponseWriter) error
 }
 
 type ListThreadsRequestObject struct {
-	ProjectId ProjectId `json:"projectId"`
+	MatterId MatterId `json:"matterId"`
 }
 
 type ListThreadsResponseObject interface {
@@ -1214,6 +1192,28 @@ type ListThreadsResponseObject interface {
 type ListThreads200JSONResponse ThreadList
 
 func (response ListThreads200JSONResponse) VisitListThreadsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetPassageRequestObject struct {
+	PassageId openapi_types.UUID `json:"passageId"`
+}
+
+type GetPassageResponseObject interface {
+	VisitGetPassageResponse(w http.ResponseWriter) error
+}
+
+type GetPassage200JSONResponse PassageView
+
+func (response GetPassage200JSONResponse) VisitGetPassageResponse(w http.ResponseWriter) error {
 
 	var buf bytes.Buffer
 	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
@@ -1291,23 +1291,23 @@ type StrictServerInterface interface {
 	// (GET /v1/act-sections/{versionId})
 	GetActSection(ctx context.Context, request GetActSectionRequestObject) (GetActSectionResponseObject, error)
 
-	// (GET /v1/passages/{passageId})
-	GetPassage(ctx context.Context, request GetPassageRequestObject) (GetPassageResponseObject, error)
-
-	// (GET /v1/projects/{projectId}/file-passages/{passageId})
+	// (GET /v1/matters/{matterId}/file-passages/{passageId})
 	GetFilePassage(ctx context.Context, request GetFilePassageRequestObject) (GetFilePassageResponseObject, error)
 
-	// (GET /v1/projects/{projectId}/model-calls)
+	// (GET /v1/matters/{matterId}/model-calls)
 	ListModelCalls(ctx context.Context, request ListModelCallsRequestObject) (ListModelCallsResponseObject, error)
 
-	// (GET /v1/projects/{projectId}/model-calls/{callId})
+	// (GET /v1/matters/{matterId}/model-calls/{callId})
 	GetModelCall(ctx context.Context, request GetModelCallRequestObject) (GetModelCallResponseObject, error)
 
-	// (POST /v1/projects/{projectId}/questions)
+	// (POST /v1/matters/{matterId}/questions)
 	Ask(ctx context.Context, request AskRequestObject) (AskResponseObject, error)
 
-	// (GET /v1/projects/{projectId}/threads)
+	// (GET /v1/matters/{matterId}/threads)
 	ListThreads(ctx context.Context, request ListThreadsRequestObject) (ListThreadsResponseObject, error)
+
+	// (GET /v1/passages/{passageId})
+	GetPassage(ctx context.Context, request GetPassageRequestObject) (GetPassageResponseObject, error)
 
 	// (POST /v1/questions/{questionId}/stop)
 	Stop(ctx context.Context, request StopRequestObject) (StopResponseObject, error)
@@ -1387,37 +1387,11 @@ func (sh *strictHandler) GetActSection(w http.ResponseWriter, r *http.Request, v
 	}
 }
 
-// GetPassage operation middleware
-func (sh *strictHandler) GetPassage(w http.ResponseWriter, r *http.Request, passageId openapi_types.UUID) {
-	var request GetPassageRequestObject
-
-	request.PassageId = passageId
-
-	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
-		return sh.ssi.GetPassage(ctx, request.(GetPassageRequestObject))
-	}
-	for _, middleware := range sh.middlewares {
-		handler = middleware(handler, "GetPassage")
-	}
-
-	response, err := handler(r.Context(), w, r, request)
-
-	if err != nil {
-		sh.options.ResponseErrorHandlerFunc(w, r, err)
-	} else if validResponse, ok := response.(GetPassageResponseObject); ok {
-		if err := validResponse.VisitGetPassageResponse(w); err != nil {
-			sh.options.ResponseErrorHandlerFunc(w, r, err)
-		}
-	} else if response != nil {
-		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
-	}
-}
-
 // GetFilePassage operation middleware
-func (sh *strictHandler) GetFilePassage(w http.ResponseWriter, r *http.Request, projectId ProjectId, passageId openapi_types.UUID) {
+func (sh *strictHandler) GetFilePassage(w http.ResponseWriter, r *http.Request, matterId MatterId, passageId openapi_types.UUID) {
 	var request GetFilePassageRequestObject
 
-	request.ProjectId = projectId
+	request.MatterId = matterId
 	request.PassageId = passageId
 
 	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
@@ -1441,10 +1415,10 @@ func (sh *strictHandler) GetFilePassage(w http.ResponseWriter, r *http.Request, 
 }
 
 // ListModelCalls operation middleware
-func (sh *strictHandler) ListModelCalls(w http.ResponseWriter, r *http.Request, projectId ProjectId, params ListModelCallsParams) {
+func (sh *strictHandler) ListModelCalls(w http.ResponseWriter, r *http.Request, matterId MatterId, params ListModelCallsParams) {
 	var request ListModelCallsRequestObject
 
-	request.ProjectId = projectId
+	request.MatterId = matterId
 	request.Params = params
 
 	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
@@ -1468,10 +1442,10 @@ func (sh *strictHandler) ListModelCalls(w http.ResponseWriter, r *http.Request, 
 }
 
 // GetModelCall operation middleware
-func (sh *strictHandler) GetModelCall(w http.ResponseWriter, r *http.Request, projectId ProjectId, callId openapi_types.UUID) {
+func (sh *strictHandler) GetModelCall(w http.ResponseWriter, r *http.Request, matterId MatterId, callId openapi_types.UUID) {
 	var request GetModelCallRequestObject
 
-	request.ProjectId = projectId
+	request.MatterId = matterId
 	request.CallId = callId
 
 	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
@@ -1495,10 +1469,10 @@ func (sh *strictHandler) GetModelCall(w http.ResponseWriter, r *http.Request, pr
 }
 
 // Ask operation middleware
-func (sh *strictHandler) Ask(w http.ResponseWriter, r *http.Request, projectId ProjectId) {
+func (sh *strictHandler) Ask(w http.ResponseWriter, r *http.Request, matterId MatterId) {
 	var request AskRequestObject
 
-	request.ProjectId = projectId
+	request.MatterId = matterId
 
 	var body AskJSONRequestBody
 	if err := runtime.BindJSONBody(r, &body); err != nil {
@@ -1528,10 +1502,10 @@ func (sh *strictHandler) Ask(w http.ResponseWriter, r *http.Request, projectId P
 }
 
 // ListThreads operation middleware
-func (sh *strictHandler) ListThreads(w http.ResponseWriter, r *http.Request, projectId ProjectId) {
+func (sh *strictHandler) ListThreads(w http.ResponseWriter, r *http.Request, matterId MatterId) {
 	var request ListThreadsRequestObject
 
-	request.ProjectId = projectId
+	request.MatterId = matterId
 
 	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
 		return sh.ssi.ListThreads(ctx, request.(ListThreadsRequestObject))
@@ -1546,6 +1520,32 @@ func (sh *strictHandler) ListThreads(w http.ResponseWriter, r *http.Request, pro
 		sh.options.ResponseErrorHandlerFunc(w, r, err)
 	} else if validResponse, ok := response.(ListThreadsResponseObject); ok {
 		if err := validResponse.VisitListThreadsResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// GetPassage operation middleware
+func (sh *strictHandler) GetPassage(w http.ResponseWriter, r *http.Request, passageId openapi_types.UUID) {
+	var request GetPassageRequestObject
+
+	request.PassageId = passageId
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.GetPassage(ctx, request.(GetPassageRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "GetPassage")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(GetPassageResponseObject); ok {
+		if err := validResponse.VisitGetPassageResponse(w); err != nil {
 			sh.options.ResponseErrorHandlerFunc(w, r, err)
 		}
 	} else if response != nil {

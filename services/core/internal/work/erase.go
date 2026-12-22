@@ -58,7 +58,7 @@ func (e *Eraser) StartErasing(ctx context.Context, in *pb.StartErasingRequest) (
 	}
 	out := &pb.StartErasingResponse{}
 	return out, e.do(ctx, "start", func(tx pgx.Tx) error {
-		err := tx.QueryRow(ctx, `SELECT firm::text, project::text, coalesce(document::text,'') FROM core.start_erasing($1)`, id).Scan(&out.FirmId, &out.ProjectId, &out.DocumentId)
+		err := tx.QueryRow(ctx, `SELECT firm::text, matter::text, coalesce(document::text,'') FROM core.start_erasing($1)`, id).Scan(&out.FirmId, &out.MatterId, &out.DocumentId)
 		if errors.Is(err, pgx.ErrNoRows) {
 			return nil
 		}

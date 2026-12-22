@@ -37,10 +37,10 @@ def panel(key, method, path, body=None):
 
 asha, bilal = Person().sign_in("asha"), Person().sign_in("bilal")
 _, client = asha.call("POST", "/api/core/v1/clients", {"name": "Add-in Test Client"})
-_, project = asha.call(
-    "POST", "/api/core/v1/projects", {"clientId": client["id"], "name": "Add-in papers", "kind": "contract"}
+_, matter = asha.call(
+    "POST", "/api/core/v1/matters", {"clientId": client["id"], "name": "Add-in papers", "kind": "contract"}
 )
-docs = f"/api/core/v1/projects/{project['id']}/documents"
+docs = f"/api/core/v1/matters/{matter['id']}/documents"
 add(asha, docs, "supply.docx", word(LINES))
 file = wait(
     "the file", lambda: next((d for d in asha.call("GET", docs)[1]["documents"] if d["status"] == "ready"), None)
@@ -49,7 +49,7 @@ review = str(uuid.uuid4())
 path = f"/api/agents/v1/contracts/{review}"
 asha.call(
     "POST",
-    f"/api/agents/v1/projects/{project['id']}/contracts",
+    f"/api/agents/v1/matters/{matter['id']}/contracts",
     {"id": review, "documentId": file, "playbookId": PLAYBOOK},
 )
 rules = wait("the review", lambda: (r := asha.call("GET", path)[1]) and not r["working"] and r or None, 420)["rules"]
@@ -58,7 +58,7 @@ check("nobody gets a key without signing in", Person().call("POST", "/api/core/v
 key, other = (p.call("POST", "/api/core/v1/auth/addin")[1]["key"] for p in (asha, bilal))
 check(
     "the key opens the matters of its person",
-    project["id"] in [p["id"] for p in panel(key, "GET", "/api/core/v1/projects")[1]["projects"]],
+    matter["id"] in [p["id"] for p in panel(key, "GET", "/api/core/v1/matters")[1]["matters"]],
 )
 code, seen = panel(key, "GET", path + "/word")
 check(
@@ -81,8 +81,8 @@ beyond = [
     ("GET", docs),
     ("GET", path),
     ("POST", "/api/core/v1/clients"),
-    ("GET", f"/api/research/v1/projects/{project['id']}/threads"),
-    ("GET", "/api/core/v1/projects/../people"),
+    ("GET", f"/api/research/v1/matters/{matter['id']}/threads"),
+    ("GET", "/api/core/v1/matters/../people"),
     ("GET", "/api/core//v1/people"),
 ]
 check(
@@ -91,15 +91,15 @@ check(
     [(p, panel(key, m, p)[0]) for m, p in beyond],
 )
 check("putting edits into Word is written down first", panel(key, "POST", path + "/word")[0] == 204)
-log = [e["what"] for e in asha.call("GET", f"/api/core/v1/projects/{project['id']}/log")[1]["entries"]]
+log = [e["what"] for e in asha.call("GET", f"/api/core/v1/matters/{matter['id']}/log")[1]["entries"]]
 check("and the matter's log says so", "Put edits of a contract review into Word" in log, log[:4])
 second = asha.call("POST", "/api/core/v1/auth/addin")[1]["key"]
 check(
     "signing out in the panel ends that key only",
     panel(second, "POST", "/api/core/v1/auth/addin/end")[0] == 204
-    and panel(second, "GET", "/api/core/v1/projects")[0] == 401
-    and panel(key, "GET", "/api/core/v1/projects")[0] == 200,
+    and panel(second, "GET", "/api/core/v1/matters")[0] == 401
+    and panel(key, "GET", "/api/core/v1/matters")[0] == 200,
 )
 asha.call("POST", "/api/core/v1/auth/logout")
-check("signing out in the browser ends every key", panel(key, "GET", "/api/core/v1/projects")[0] == 401)
+check("signing out in the browser ends every key", panel(key, "GET", "/api/core/v1/matters")[0] == 401)
 sys.exit(bool(failures))

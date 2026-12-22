@@ -2,17 +2,17 @@
 -- The firm library: templates, clauses and playbooks. An item has versions, and a
 -- version never changes once it is written. Only an approved version is offered to
 -- lawyers and the AI. It belongs to the firm, not to a matter, and outlives both.
-ALTER TABLE core.users ADD COLUMN is_library_approver boolean NOT NULL DEFAULT false;
+ALTER TABLE core.people ADD COLUMN is_library_approver boolean NOT NULL DEFAULT false;
 CREATE TABLE core.library_items (
   id uuid PRIMARY KEY, firm_id uuid NOT NULL REFERENCES core.firms, kind text NOT NULL CHECK (kind IN ('template','clause','playbook')),
   owner_id uuid NOT NULL, live_version uuid, retired_at timestamptz, created_at timestamptz NOT NULL DEFAULT now(),
-  UNIQUE (firm_id, id), FOREIGN KEY (firm_id, owner_id) REFERENCES core.users (firm_id, id));
+  UNIQUE (firm_id, id), FOREIGN KEY (firm_id, owner_id) REFERENCES core.people (firm_id, id));
 CREATE TABLE core.library_versions (
   id uuid PRIMARY KEY, firm_id uuid NOT NULL, item_id uuid NOT NULL, number int NOT NULL, title text NOT NULL CHECK (title <> ''), about text NOT NULL DEFAULT '',
   body jsonb NOT NULL, from_matter boolean NOT NULL DEFAULT false, -- which matter is never kept
   state text NOT NULL DEFAULT 'suggested' CHECK (state IN ('suggested','approved','refused','withdrawn')),
   made_by uuid NOT NULL, made_at timestamptz NOT NULL DEFAULT now(), decided_by uuid, decided_at timestamptz, note text NOT NULL DEFAULT '', review_by date,
-  UNIQUE (item_id, number), UNIQUE (item_id, id), FOREIGN KEY (firm_id, item_id) REFERENCES core.library_items (firm_id, id), FOREIGN KEY (firm_id, made_by) REFERENCES core.users (firm_id, id),
+  UNIQUE (item_id, number), UNIQUE (item_id, id), FOREIGN KEY (firm_id, item_id) REFERENCES core.library_items (firm_id, id), FOREIGN KEY (firm_id, made_by) REFERENCES core.people (firm_id, id),
   CHECK (decided_by IS DISTINCT FROM made_by), CHECK ((state IN ('approved','refused')) = (decided_by IS NOT NULL)), CHECK (state <> 'approved' OR review_by IS NOT NULL));
 ALTER TABLE core.library_items ADD FOREIGN KEY (id, live_version) REFERENCES core.library_versions (item_id, id);
 CREATE INDEX ON core.library_items (firm_id, kind);
@@ -22,12 +22,12 @@ ALTER TABLE core.library_versions ENABLE ROW LEVEL SECURITY;
 -- +goose StatementBegin
 CREATE FUNCTION core.is_library_approver() RETURNS boolean
 LANGUAGE sql STABLE SECURITY DEFINER SET search_path = pg_catalog, core AS $$
-  SELECT EXISTS (SELECT 1 FROM core.users WHERE firm_id = core.my_firm() AND id = core.me() AND active AND is_library_approver) $$;
+  SELECT EXISTS (SELECT 1 FROM core.people WHERE firm_id = core.my_firm() AND id = core.me() AND active AND is_library_approver) $$;
 -- +goose StatementEnd
 -- +goose StatementBegin
 CREATE FUNCTION core.is_member() RETURNS boolean
 LANGUAGE sql STABLE SECURITY DEFINER SET search_path = pg_catalog, core AS $$
-  SELECT EXISTS (SELECT 1 FROM core.users WHERE firm_id = core.my_firm() AND id = core.me() AND active AND NOT is_reviewer) $$;
+  SELECT EXISTS (SELECT 1 FROM core.people WHERE firm_id = core.my_firm() AND id = core.me() AND active AND NOT is_reviewer) $$;
 -- +goose StatementEnd
 -- Everyone in the firm sees what was approved. A suggestion is seen by whoever
 -- made it and by the approvers.
@@ -46,13 +46,13 @@ END $$;
 -- +goose StatementEnd
 CREATE TRIGGER never_changed BEFORE UPDATE ON core.library_versions FOR EACH ROW EXECUTE FUNCTION core.keep_version();
 -- +goose StatementBegin
-CREATE FUNCTION core.set_library_approver(p_user uuid, p_on boolean) RETURNS void
+CREATE FUNCTION core.set_library_approver(p_person uuid, p_on boolean) RETURNS void
 LANGUAGE plpgsql SECURITY DEFINER SET search_path = pg_catalog, core AS $$
 BEGIN
   PERFORM core.must_be_admin();
-  UPDATE core.users SET is_library_approver = p_on WHERE firm_id = core.my_firm() AND id = p_user AND NOT is_reviewer;
+  UPDATE core.people SET is_library_approver = p_on WHERE firm_id = core.my_firm() AND id = p_person AND NOT is_reviewer;
   IF NOT FOUND THEN RAISE EXCEPTION 'no such person' USING ERRCODE = 'P0002'; END IF;
-  PERFORM core.note_change(NULL, 'person.approver', jsonb_build_object('user', p_user, 'in', p_on));
+  PERFORM core.note_change(NULL, 'person.approver', jsonb_build_object('person', p_person, 'in', p_on));
 END $$;
 -- +goose StatementEnd
 -- A new item, or a new version of one. The same version ID again changes nothing.
@@ -114,13 +114,13 @@ BEGIN
 END $$;
 -- +goose StatementEnd
 -- +goose StatementBegin
-CREATE FUNCTION core.library_owner(p_item uuid, p_user uuid) RETURNS void
+CREATE FUNCTION core.library_owner(p_item uuid, p_person uuid) RETURNS void
 LANGUAGE plpgsql SECURITY DEFINER SET search_path = pg_catalog, core AS $$
 BEGIN
   IF NOT EXISTS (SELECT 1 FROM core.library_items WHERE firm_id = core.my_firm() AND id = p_item AND (owner_id = core.me() OR core.is_library_approver())) THEN RAISE EXCEPTION 'not found' USING ERRCODE = 'P0002'; END IF;
-  IF NOT EXISTS (SELECT 1 FROM core.users WHERE firm_id = core.my_firm() AND id = p_user AND active AND NOT is_reviewer) THEN RAISE EXCEPTION 'no such person' USING ERRCODE = '23503'; END IF;
-  UPDATE core.library_items SET owner_id = p_user WHERE id = p_item;
-  PERFORM core.note_change(NULL, 'library.owner', jsonb_build_object('item', p_item, 'user', p_user));
+  IF NOT EXISTS (SELECT 1 FROM core.people WHERE firm_id = core.my_firm() AND id = p_person AND active AND NOT is_reviewer) THEN RAISE EXCEPTION 'no such person' USING ERRCODE = '23503'; END IF;
+  UPDATE core.library_items SET owner_id = p_person WHERE id = p_item;
+  PERFORM core.note_change(NULL, 'library.owner', jsonb_build_object('item', p_item, 'person', p_person));
 END $$;
 -- +goose StatementEnd
 REVOKE ALL ON FUNCTION core.is_library_approver(), core.is_member(), core.keep_version(), core.set_library_approver(uuid,boolean), core.library_suggest(uuid,uuid,text,text,text,jsonb,boolean,boolean), core.library_withdraw(uuid), core.library_decide(uuid,boolean,text,date), core.library_retire(uuid,boolean), core.library_owner(uuid,uuid) FROM PUBLIC;
@@ -131,4 +131,4 @@ ALTER TABLE core.library_items DROP CONSTRAINT library_items_id_live_version_fke
 DROP POLICY visible ON core.library_items;
 DROP TABLE core.library_versions, core.library_items;
 DROP FUNCTION core.keep_version(), core.is_member(), core.is_library_approver();
-ALTER TABLE core.users DROP COLUMN is_library_approver;
+ALTER TABLE core.people DROP COLUMN is_library_approver;

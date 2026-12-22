@@ -21,12 +21,12 @@ ids = {p["email"].split("@")[0]: p["id"] for p in admin.call("GET", CORE + "/peo
 
 def matter(name):
     _, client = asha.call("POST", CORE + "/clients", {"name": f"Deletion Test {uuid.uuid4().hex[:6]}"})
-    _, m = asha.call("POST", CORE + "/projects", {"clientId": client["id"], "name": name, "kind": "contract"})
+    _, m = asha.call("POST", CORE + "/matters", {"clientId": client["id"], "name": name, "kind": "contract"})
     return client["id"], m["id"]
 
 
-def files(project, *names):
-    docs = f"{CORE}/projects/{project}/documents"
+def files(matter, *names):
+    docs = f"{CORE}/matters/{matter}/documents"
     for n, name in enumerate(names):
         add(asha, docs, name, typed_pdf([*TYPED, f"The {ODD} loom, number {n}, is delivered on 14 March 2024."]))
 
@@ -37,17 +37,17 @@ def files(project, *names):
     return {d["name"]: d["id"] for d in wait("the files", ready)}
 
 
-def use(project):
+def use(matter):
     """Leaves the odd word in as many places as a lawyer would."""
     question, table, run = (str(uuid.uuid4()) for _ in range(3))
     asha.call(
         "POST",
-        f"{RESEARCH}/projects/{project}/questions",
+        f"{RESEARCH}/matters/{matter}/questions",
         {"id": question, "text": f"When is the {ODD} loom delivered under the contract?", "lookIn": "files"},
     )
     asha.call(
         "POST",
-        f"{AGENTS}/projects/{project}/tables",
+        f"{AGENTS}/matters/{matter}/tables",
         {
             "id": table,
             "title": f"{ODD} table",
@@ -55,9 +55,9 @@ def use(project):
         },
     )
     asha.call(
-        "POST", f"{AGENTS}/projects/{project}/notes", {"id": str(uuid.uuid4()), "text": f"The {ODD} loom matters most."}
+        "POST", f"{AGENTS}/matters/{matter}/notes", {"id": str(uuid.uuid4()), "text": f"The {ODD} loom matters most."}
     )
-    asha.call("POST", f"{AGENTS}/projects/{project}/runs", {"id": run, "recipe": "chronology"})
+    asha.call("POST", f"{AGENTS}/matters/{matter}/runs", {"id": run, "recipe": "chronology"})
     wait("the table", lambda: not asha.call("GET", f"{AGENTS}/tables/{table}")[1]["working"] or None)
     wait(
         "the dates",
@@ -73,7 +73,7 @@ def use(project):
 
 client, gone = matter("Loom papers")
 _, kept = matter("Kept papers")
-at = f"{CORE}/projects/{gone}"
+at = f"{CORE}/matters/{gone}"
 held = files(gone, f"{ODD} agreement.pdf", f"{ODD} letter.pdf", f"{ODD} notice.pdf")
 files(kept, "kept.pdf")
 table = use(gone)
@@ -81,8 +81,8 @@ use(kept)
 letter = held[f"{ODD} letter.pdf"]
 
 
-def found(project):
-    hits = asha.call("POST", f"{CORE}/projects/{project}/documents/search", {"query": f"{ODD} loom delivered"})[1][
+def found(matter):
+    hits = asha.call("POST", f"{CORE}/matters/{matter}/documents/search", {"query": f"{ODD} loom delivered"})[1][
         "hits"
     ]
     return {h["documentId"] for h in hits}
@@ -116,7 +116,7 @@ check(
     "and is gone from the list, the search and the sources",
     letter not in str(asha.call("GET", at + "/documents")[1])
     and letter not in found(gone)
-    and asha.call("GET", f"{RESEARCH}/projects/{gone}/file-passages/{passage}")[0] == 404,
+    and asha.call("GET", f"{RESEARCH}/matters/{gone}/file-passages/{passage}")[0] == 404,
 )
 check("it comes back whole", asha.call("DELETE", f"{at}/trash/{letter}")[0] == 204 and letter in found(gone))
 asha.call("PUT", f"{at}/trash/{letter}")
@@ -134,7 +134,7 @@ def sql(q):
 def erase_now(what):
     """The date moves, and nothing else. The hourly look does the rest, only sooner."""
     sql(
-        f"UPDATE core.deletions SET erase_after = now() WHERE project_id = '{gone}' AND state = 'trash' AND document_id IS {what}"
+        f"UPDATE core.deletions SET erase_after = now() WHERE matter_id = '{gone}' AND state = 'trash' AND document_id IS {what}"
     )
     root = pathlib.Path(__file__).resolve().parents[2]
     subprocess.run(
@@ -152,7 +152,7 @@ def traces(word):
 
 def state(what):
     return sql(
-        f"SELECT state FROM core.deletions WHERE project_id = '{gone}' AND document_id IS {what} ORDER BY asked_at DESC LIMIT 1"
+        f"SELECT state FROM core.deletions WHERE matter_id = '{gone}' AND document_id IS {what} ORDER BY asked_at DESC LIMIT 1"
     )
 
 
@@ -185,7 +185,7 @@ request = next(
 check("an admin approves", admin.call("POST", f"{CORE}/deletions/{request['id']}", {"approve": True})[0] == 204)
 closed = {
     p: asha.call("GET", p)[0]
-    for p in (at, at + "/documents", f"{AGENTS}/tables/{table}", f"{RESEARCH}/projects/{gone}/threads")
+    for p in (at, at + "/documents", f"{AGENTS}/tables/{table}", f"{RESEARCH}/matters/{gone}/threads")
 }
 check("it is closed to everyone, its owner too", set(closed.values()) == {404}, closed)
 check(
@@ -204,8 +204,8 @@ admin.call("POST", f"{CORE}/deletions/{request['id']}", {"approve": True})
 
 if local:
     keep_before = (
-        sql(f"SELECT count(*) FROM search.passages WHERE project_id = '{kept}'"),
-        sql(f"SELECT count(*) FROM agents.table_cells WHERE project_id = '{kept}'"),
+        sql(f"SELECT count(*) FROM search.passages WHERE matter_id = '{kept}'"),
+        sql(f"SELECT count(*) FROM agents.table_cells WHERE matter_id = '{kept}'"),
     )
     erase_now("NULL")
     for service in ("agents", "ingest", "search"):
@@ -224,10 +224,10 @@ if local:
     left = {
         t: n
         for t in sql(
-            "SELECT string_agg(format('%I.%I', table_schema, table_name), ' ') FROM information_schema.columns WHERE table_schema IN ('core','research','agents','search') AND column_name='project_id'"
+            "SELECT string_agg(format('%I.%I', table_schema, table_name), ' ') FROM information_schema.columns WHERE table_schema IN ('core','research','agents','search') AND column_name='matter_id'"
         ).split()
         if not t.startswith(("core.audit_events", "core.deletions", "core.usage"))
-        and (n := int(sql(f"SELECT count(*) FROM {t} WHERE project_id = '{gone}'")))
+        and (n := int(sql(f"SELECT count(*) FROM {t} WHERE matter_id = '{gone}'")))
     }
     check("no table holds a row of the matter", not left, left)
     others = {
@@ -266,7 +266,7 @@ if local:
     import json
     import urllib.request
 
-    query = json.dumps({"query": {"term": {"project_id": gone}}}).encode()
+    query = json.dumps({"query": {"term": {"matter_id": gone}}}).encode()
     count = json.load(
         urllib.request.urlopen(
             urllib.request.Request(
@@ -280,8 +280,8 @@ if local:
         "the other matter is untouched",
         keep_before
         == (
-            sql(f"SELECT count(*) FROM search.passages WHERE project_id = '{kept}'"),
-            sql(f"SELECT count(*) FROM agents.table_cells WHERE project_id = '{kept}'"),
+            sql(f"SELECT count(*) FROM search.passages WHERE matter_id = '{kept}'"),
+            sql(f"SELECT count(*) FROM agents.table_cells WHERE matter_id = '{kept}'"),
         )
         and len(found(kept)) == 1,
     )

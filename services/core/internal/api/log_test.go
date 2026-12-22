@@ -33,7 +33,7 @@ func find(l Log, what string) (out []LogEntry) {
 
 func TestWhoReadsTheActivityLog(t *testing.T) {
 	o := newOffice(t)
-	own := "/projects/" + o.project.String() + "/log"
+	own := "/matters/" + o.matter.String() + "/log"
 	for _, c := range []struct {
 		name        string
 		who         uuid.UUID
@@ -54,14 +54,14 @@ func TestWhoReadsTheActivityLog(t *testing.T) {
 
 func TestWhatTheActivityLogSays(t *testing.T) {
 	o := newOffice(t)
-	matter := "/projects/" + o.project.String()
+	matter := "/matters/" + o.matter.String()
 	for range 3 {
 		o.ok(200, o.asha, "GET", matter, "") // three times within the hour is one entry
 	}
 	o.ok(204, o.asha, "PUT", matter+"/members/"+o.omar.String(), `{"role":"editor"}`)
 	o.ok(201, o.asha, "POST", matter+"/documents", `{"name":"plaint zanzibar.pdf","bytes":10}`)
 	o.ok(201, o.asha, "POST", matter+"/folders", `{"name":"zanzibar"}`)
-	wall := o.wall(204, o.boss, "userId", o.vera, "projectId", o.project)
+	wall := o.wall(204, o.boss, "personId", o.vera, "matterId", o.matter)
 
 	all := o.log(o.boss, "/log")
 	for what, n := range map[string]int{"Opened the matter": 1, "Put Omar on the matter as editor": 1, "Uploaded a file": 1, "Created a folder": 1, "Put up an ethical wall for Vera": 1} {
@@ -85,7 +85,7 @@ func TestWhatTheActivityLogSays(t *testing.T) {
 	if n := count("person=" + o.asha.String() + "&kind=access"); n != 1 {
 		t.Errorf("%d access changes by Asha", n)
 	}
-	if n := count("matter=" + o.project.String() + "&kind=use"); n != 1 {
+	if n := count("matter=" + o.matter.String() + "&kind=use"); n != 1 {
 		t.Errorf("%d uses of the matter", n)
 	}
 	if n := count("to=2020-01-01"); n != 0 {
@@ -96,13 +96,13 @@ func TestWhatTheActivityLogSays(t *testing.T) {
 	// The second admin is kept from the client: its entries have no name and no
 	// details, and the wall itself is not mentioned.
 	second := uuid.New()
-	o.sql("INSERT INTO core.users (id,firm_id,email,name,is_admin) VALUES ($1,$2,'second@f.test','Second',true)", second, o.firm)
-	o.wall(204, o.boss, "userId", second, "clientId", o.client)
+	o.sql("INSERT INTO core.people (id,firm_id,email,name,is_admin) VALUES ($1,$2,'second@f.test','Second',true)", second, o.firm)
+	o.wall(204, o.boss, "personId", second, "clientId", o.client)
 	hidden := o.ok(200, second, "GET", "/log", "")
 	if strings.Contains(hidden, `"Matter"`) || strings.Contains(hidden, `"Client"`) || strings.Contains(hidden, "Omar") || strings.Contains(hidden, "wall for Second") || !strings.Contains(hidden, "A restricted matter") {
 		t.Errorf("the admin behind a wall reads %s", hidden)
 	}
-	if n := len(o.log(second, "/log?matter="+o.project.String()).Entries); n != 0 {
+	if n := len(o.log(second, "/log?matter="+o.matter.String()).Entries); n != 0 {
 		t.Errorf("the admin finds %d entries by the matter's ID", n)
 	}
 	o.ok(204, o.boss, "DELETE", "/walls/"+wall, "")
@@ -110,7 +110,7 @@ func TestWhatTheActivityLogSays(t *testing.T) {
 
 func TestPagesAndExportOfTheLog(t *testing.T) {
 	o := newOffice(t)
-	o.sql("INSERT INTO core.audit_events (firm_id,user_id,project_id,action) SELECT $1,$2,$3,'question.asked' FROM generate_series(1,120)", o.firm, o.asha, o.project)
+	o.sql("INSERT INTO core.audit_events (firm_id,person_id,matter_id,action) SELECT $1,$2,$3,'question.asked' FROM generate_series(1,120)", o.firm, o.asha, o.matter)
 	seen, path := map[int64]bool{}, "/log?kind=use"
 	for pages := 1; ; pages++ {
 		l := o.log(o.boss, path)
@@ -149,19 +149,19 @@ func TestPagesAndExportOfTheLog(t *testing.T) {
 func TestTheLogCannotBeChangedOrHoldWords(t *testing.T) {
 	o := newOffice(t)
 	ctx := context.Background()
-	o.ok(200, o.asha, "GET", "/projects/"+o.project.String(), "")
+	o.ok(200, o.asha, "GET", "/matters/"+o.matter.String(), "")
 	for what, q := range map[string]string{
 		"change":             "UPDATE core.audit_events SET action='x'",
 		"delete":             "DELETE FROM core.audit_events",
-		"a sentence":         `INSERT INTO core.audit_events (firm_id,user_id,action,detail) SELECT firm_id,id,'x','{"a":"What is the notice period?"}' FROM core.users LIMIT 1`,
-		"a nested file name": `INSERT INTO core.audit_events (firm_id,user_id,action,detail) SELECT firm_id,id,'x','{"a":[{"b":"notice.pdf"}]}' FROM core.users LIMIT 1`,
+		"a sentence":         `INSERT INTO core.audit_events (firm_id,person_id,action,detail) SELECT firm_id,id,'x','{"a":"What is the notice period?"}' FROM core.people LIMIT 1`,
+		"a nested file name": `INSERT INTO core.audit_events (firm_id,person_id,action,detail) SELECT firm_id,id,'x','{"a":[{"b":"notice.pdf"}]}' FROM core.people LIMIT 1`,
 	} {
 		if _, err := o.admin.Exec(ctx, q); err == nil {
 			t.Errorf("%s: even the database's own admin must be refused", what)
 		}
 	}
 	// Someone who was deactivated and tries again shows up for the admin.
-	o.sql("UPDATE core.users SET active=false WHERE id=$1", o.omar)
+	o.sql("UPDATE core.people SET active=false WHERE id=$1", o.omar)
 	var in bool
 	if err := o.admin.QueryRow(ctx, "SELECT core.start_session('OMAR@f.test','\\x01')").Scan(&in); err != nil || in {
 		t.Errorf("he got in: %v, %v", in, err)

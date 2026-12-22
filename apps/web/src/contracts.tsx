@@ -7,7 +7,7 @@ import {
   core,
   type Document,
   type LibraryLine,
-  type Project,
+  type Matter,
   read,
   type Source,
 } from "@legalai/api-client";
@@ -23,16 +23,16 @@ import { Button, Eyebrow, Label, type Look, Problem, Waiting } from "./ui";
 const newId = () => crypto.randomUUID();
 const busy = (r: ContractRule) => r.status === "queued" || r.status === "reading";
 
-export function Contracts({ project }: { project: Project }) {
+export function Contracts({ matter }: { matter: Matter }) {
   const [making, setMaking] = useState(false);
   const list = useQuery<ContractReviewSummary[]>({
-    queryKey: ["contracts", project.id],
+    queryKey: ["contracts", matter.id],
     queryFn: async () =>
-      (await read(agents.GET("/v1/projects/{projectId}/contracts", { params: { path: { projectId: project.id } } })))
+      (await read(agents.GET("/v1/matters/{matterId}/contracts", { params: { path: { matterId: matter.id } } })))
         .reviews,
     refetchInterval: (q) => (q.state.data?.some((r) => r.working) ? 3000 : false),
   });
-  if (making) return <NewReview project={project} onCancel={() => setMaking(false)} />;
+  if (making) return <NewReview matter={matter} onCancel={() => setMaking(false)} />;
   return (
     <>
       <div className="mb-4 flex items-start justify-between gap-4">
@@ -40,7 +40,7 @@ export function Contracts({ project }: { project: Project }) {
           Hold a contract against one of your firm's playbooks. Nothing in the contract changes; you decide about every
           edit.
         </p>
-        {canEdit(project) && <Button onClick={() => setMaking(true)}>Review a contract</Button>}
+        {canEdit(matter) && <Button onClick={() => setMaking(true)}>Review a contract</Button>}
       </div>
       {list.isPending && <Waiting>Loading reviews…</Waiting>}
       {list.error && <Problem error={list.error} retry={() => void list.refetch()} />}
@@ -50,8 +50,8 @@ export function Contracts({ project }: { project: Project }) {
           {list.data.map((r) => (
             <li key={r.id}>
               <Link
-                to="/projects/$projectId/contracts/$reviewId"
-                params={{ projectId: project.id, reviewId: r.id }}
+                to="/matters/$matterId/contracts/$reviewId"
+                params={{ matterId: matter.id, reviewId: r.id }}
                 className="flex items-center justify-between gap-4 border-t border-line px-2 py-2.5 text-ink no-underline hover:bg-side"
               >
                 <span className="min-w-0">
@@ -78,7 +78,7 @@ export function Contracts({ project }: { project: Project }) {
   );
 }
 
-function NewReview({ project, onCancel }: { project: Project; onCancel: () => void }) {
+function NewReview({ matter, onCancel }: { matter: Matter; onCancel: () => void }) {
   const go = useNavigate();
   const cache = useQueryClient();
   const books = useQuery<LibraryLine[]>({
@@ -86,9 +86,9 @@ function NewReview({ project, onCancel }: { project: Project; onCancel: () => vo
     queryFn: async () => (await read(core.GET("/v1/library"))).items,
   });
   const files = useQuery({
-    queryKey: ["documents", project.id],
+    queryKey: ["documents", matter.id],
     queryFn: async () =>
-      (await read(core.GET("/v1/projects/{projectId}/documents", { params: { path: { projectId: project.id } } })))
+      (await read(core.GET("/v1/matters/{matterId}/documents", { params: { path: { matterId: matter.id } } })))
         .documents,
   });
   const [id] = useState(newId); // the same review, however often it is sent
@@ -99,14 +99,14 @@ function NewReview({ project, onCancel }: { project: Project; onCancel: () => vo
   const start = useMutation({
     mutationFn: () =>
       read(
-        agents.POST("/v1/projects/{projectId}/contracts", {
-          params: { path: { projectId: project.id } },
+        agents.POST("/v1/matters/{matterId}/contracts", {
+          params: { path: { matterId: matter.id } },
           body: { id, documentId: file, playbookId: book },
         }),
       ),
     onSuccess: () => {
-      void cache.invalidateQueries({ queryKey: ["contracts", project.id] });
-      void go({ to: "/projects/$projectId/contracts/$reviewId", params: { projectId: project.id, reviewId: id } });
+      void cache.invalidateQueries({ queryKey: ["contracts", matter.id] });
+      void go({ to: "/matters/$matterId/contracts/$reviewId", params: { matterId: matter.id, reviewId: id } });
     },
   });
   const row = "flex cursor-pointer items-start gap-2 border-t border-line px-1 py-2 hover:bg-side";
@@ -198,7 +198,7 @@ const looks: Record<ContractRule["status"], { text: string; look: Look }> = {
   stopped: { text: "Stopped", look: "plain" },
 };
 
-export function ContractView({ project, reviewId }: { project: Project; reviewId: string }) {
+export function ContractView({ matter, reviewId }: { matter: Matter; reviewId: string }) {
   const cache = useQueryClient();
   const params = { path: { reviewId } };
   const key = ["contract", reviewId];
@@ -231,7 +231,7 @@ export function ContractView({ project, reviewId }: { project: Project; reviewId
       </div>
     );
   const c = review.data,
-    edit = canEdit(project);
+    edit = canEdit(matter);
   const done = c.rules.filter((r) => !busy(r)).length;
   const left = c.rules.filter((r) => !r.settled && (r.status === "failed" || r.status === "stopped")).length;
   const accepted = c.rules.filter((r) => r.edit?.decision === "accepted").length;
@@ -283,7 +283,7 @@ export function ContractView({ project, reviewId }: { project: Project; reviewId
               )}
             </div>
           </div>
-          {edit && !c.working && accepted > 0 && <Copy project={project} review={c} accepted={accepted} />}
+          {edit && !c.working && accepted > 0 && <Copy matter={matter} review={c} accepted={accepted} />}
           {(stop.error ?? again.error) && <Problem error={stop.error ?? again.error} />}
           {c.unread && (
             <p className="m-0 mt-3 rounded bg-warn-bg px-3 py-2 text-[13px] text-warn">
@@ -296,7 +296,7 @@ export function ContractView({ project, reviewId }: { project: Project; reviewId
           ))}
         </div>
       </main>
-      {source && <SourcePanel projectId={project.id} source={source} onClose={() => setSource(undefined)} />}
+      {source && <SourcePanel matterId={matter.id} source={source} onClose={() => setSource(undefined)} />}
     </div>
   );
 }
@@ -316,7 +316,7 @@ const noCopy: Record<Exclude<ContractCopy["outcome"], "made">, string> = {
 };
 
 /** The accepted edits as tracked changes, in a copy that is scanned like any upload. */
-function Copy({ project, review: c, accepted }: { project: Project; review: ContractReview; accepted: number }) {
+function Copy({ matter, review: c, accepted }: { matter: Matter; review: ContractReview; accepted: number }) {
   const cache = useQueryClient();
   const [id, setId] = useState(newId); // the same copy, however often it is sent
   const [comments, setComments] = useState(false);
@@ -330,16 +330,16 @@ function Copy({ project, review: c, accepted }: { project: Project; review: Cont
       ),
     onSuccess: () => {
       setId(newId());
-      void cache.invalidateQueries({ queryKey: ["documents", project.id] });
+      void cache.invalidateQueries({ queryKey: ["documents", matter.id] });
     },
   });
   const got = make.data,
     made = got?.outcome === "made" ? make.variables : undefined;
   const files = useQuery<Document[]>({
-    queryKey: ["documents", project.id],
+    queryKey: ["documents", matter.id],
     enabled: !!made,
     queryFn: async () =>
-      (await read(core.GET("/v1/projects/{projectId}/documents", { params: { path: { projectId: project.id } } })))
+      (await read(core.GET("/v1/matters/{matterId}/documents", { params: { path: { matterId: matter.id } } })))
         .documents,
     refetchInterval: (q) => {
       const f = q.state.data?.find((d) => d.id === made);
@@ -385,7 +385,7 @@ function Copy({ project, review: c, accepted }: { project: Project; review: Cont
               <p className="m-0 font-medium wrap-anywhere">{got.name}</p>
               <div className="mt-1.5">
                 {file?.status === "ready" ? (
-                  <SaveFile projectId={project.id} id={file.id} name={file.name} label="Download" quiet={false} />
+                  <SaveFile matterId={matter.id} id={file.id} name={file.name} label="Download" quiet={false} />
                 ) : file?.status === "failed" ? (
                   <p className="m-0 text-warn">The copy could not be used. {file.problem}</p>
                 ) : files.error ? (

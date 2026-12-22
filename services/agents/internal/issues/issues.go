@@ -110,21 +110,21 @@ func FindIssues(ctx workflow.Context, run string, parallel int) error {
 }
 
 type Activities struct {
-	Base     job.Base
-	Projects corepb.ProjectServiceClient
-	Files    spb.SearchServiceClient
-	Models   mpb.ModelGatewayServiceClient
-	Recipe   recipes.Issues
-	Batch    int // passages the model reads at once; 0 means 8
+	Base    job.Base
+	Matters corepb.MatterServiceClient
+	Files   spb.SearchServiceClient
+	Models  mpb.ModelGatewayServiceClient
+	Recipe  recipes.Issues
+	Batch   int // passages the model reads at once; 0 means 8
 }
 
 // Plan lists the files this run will read. Doing it again gives the same list.
 func (a *Activities) Plan(ctx context.Context, run string) (ids []string, err error) {
-	who, project, err := a.Base.Open(ctx, run)
+	who, matter, err := a.Base.Open(ctx, run)
 	if err != nil {
 		return nil, err
 	}
-	docs, err := a.Projects.ListReadyDocuments(authz.Pass(ctx, who), &corepb.ListReadyDocumentsRequest{ProjectId: project.String()})
+	docs, err := a.Matters.ListReadyDocuments(authz.Pass(ctx, who), &corepb.ListReadyDocumentsRequest{MatterId: matter.String()})
 	if err != nil {
 		return nil, job.Plain("listing the files", err)
 	}
@@ -136,7 +136,7 @@ func (a *Activities) Plan(ctx context.Context, run string) (ids []string, err er
 	}
 	err = a.Base.Save(ctx, who, "planning the run", func(tx pgx.Tx) error {
 		for i, d := range docs.Documents {
-			if _, err := tx.Exec(ctx, `INSERT INTO agents.issue_files (run_id,firm_id,project_id,document_id,position,name) VALUES ($1,$2,$3,$4,$5,$6) ON CONFLICT DO NOTHING`, run, who.FirmID(), project, d.Id, i, d.Name); err != nil {
+			if _, err := tx.Exec(ctx, `INSERT INTO agents.issue_files (run_id,firm_id,matter_id,document_id,position,name) VALUES ($1,$2,$3,$4,$5,$6) ON CONFLICT DO NOTHING`, run, who.FirmID(), matter, d.Id, i, d.Name); err != nil {
 				return err
 			}
 		}
@@ -169,7 +169,7 @@ const readSchema = `{"type":"object","properties":{"issues":{"type":"array","max
 // ReadFile reads one file a few passages at a time and saves how far it got.
 func (a *Activities) ReadFile(ctx context.Context, run, document string) error {
 	defer temporalx.KeepAlive(ctx)()
-	who, project, err := a.Base.Open(ctx, run)
+	who, matter, err := a.Base.Open(ctx, run)
 	if err != nil {
 		return err
 	}
@@ -213,13 +213,13 @@ func (a *Activities) ReadFile(ctx context.Context, run, document string) error {
 		}
 		if err := a.Base.Save(ctx, who, "saving what was found", func(tx pgx.Tx) error {
 			for _, f := range issues {
-				if err := Save(ctx, tx, who.FirmID(), project, Found{Kind: f.kind, Serious: f.serious, Title: f.title, Places: f.places, Run: run}); err != nil {
+				if err := Save(ctx, tx, who.FirmID(), matter, Found{Kind: f.kind, Serious: f.serious, Title: f.title, Places: f.places, Run: run}); err != nil {
 					return err
 				}
 			}
 			for i, p := range statements {
-				if _, err := tx.Exec(ctx, `INSERT INTO agents.statements (run_id,number,firm_id,project_id,document_id,quote,passage_id,page) VALUES ($1,$2,$3,$4,$5,$6,$7,$8) ON CONFLICT DO NOTHING`,
-					run, from*100+i, who.FirmID(), project, document, p.Quote, p.Passage, p.Page); err != nil {
+				if _, err := tx.Exec(ctx, `INSERT INTO agents.statements (run_id,number,firm_id,matter_id,document_id,quote,passage_id,page) VALUES ($1,$2,$3,$4,$5,$6,$7,$8) ON CONFLICT DO NOTHING`,
+					run, from*100+i, who.FirmID(), matter, document, p.Quote, p.Passage, p.Page); err != nil {
 					return err
 				}
 			}
@@ -347,7 +347,7 @@ var space = uuid.MustParse("d4e7a1c2-3f0b-4a3e-8b55-6a2f1c9e7d10")
 
 // Save proposes a finding. The same one found again keeps its place and what a
 // lawyer decided.
-func Save(ctx context.Context, tx pgx.Tx, firm, project uuid.UUID, f Found) error {
+func Save(ctx context.Context, tx pgx.Tx, firm, matter uuid.UUID, f Found) error {
 	keys := []string{}
 	for _, p := range f.Places {
 		keys = append(keys, p.Passage+"|"+strings.ToLower(strings.Join(strings.Fields(p.Quote), " ")))
@@ -364,8 +364,8 @@ func Save(ctx context.Context, tx pgx.Tx, firm, project uuid.UUID, f Found) erro
 	} else {
 		by, task = "agent", &f.Task
 	}
-	_, err = tx.Exec(ctx, `INSERT INTO agents.issues (id,firm_id,project_id,kind,serious,title,sources,found_by,run_id,task_id) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10) ON CONFLICT (id) DO NOTHING`,
-		uuid.NewSHA1(space, []byte(project.String()+"|"+f.Kind+"|"+strings.Join(keys, "|"))), firm, project, f.Kind, f.Serious, f.Title, raw, by, run, task)
+	_, err = tx.Exec(ctx, `INSERT INTO agents.issues (id,firm_id,matter_id,kind,serious,title,sources,found_by,run_id,task_id) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10) ON CONFLICT (id) DO NOTHING`,
+		uuid.NewSHA1(space, []byte(matter.String()+"|"+f.Kind+"|"+strings.Join(keys, "|"))), firm, matter, f.Kind, f.Serious, f.Title, raw, by, run, task)
 	return err
 }
 
@@ -374,7 +374,7 @@ const compareSchema = `{"type":"object","properties":{"pairs":{"type":"array","m
 // Compare puts every statement beside every other one, a group at a time.
 func (a *Activities) Compare(ctx context.Context, run string) error {
 	defer temporalx.KeepAlive(ctx)()
-	who, project, err := a.Base.Open(ctx, run)
+	who, matter, err := a.Base.Open(ctx, run)
 	if err != nil {
 		return err
 	}
@@ -416,7 +416,7 @@ func (a *Activities) Compare(ctx context.Context, run string) error {
 			}
 			if err := a.Base.Save(ctx, who, "saving the contradictions", func(tx pgx.Tx) error {
 				for _, f := range pairs {
-					if err := Save(ctx, tx, who.FirmID(), project, Found{Kind: f.kind, Serious: f.serious, Title: f.title, Places: f.places, Run: run}); err != nil {
+					if err := Save(ctx, tx, who.FirmID(), matter, Found{Kind: f.kind, Serious: f.serious, Title: f.title, Places: f.places, Run: run}); err != nil {
 						return err
 					}
 				}

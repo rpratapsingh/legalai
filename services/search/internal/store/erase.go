@@ -55,10 +55,10 @@ func (s *Eraser) ErasePassages(ctx context.Context, in *pb.ErasePassagesRequest)
 	if err != nil {
 		return nil, status.Error(codes.InvalidArgument, "send a deletion ID")
 	}
-	var firm, project uuid.UUID
+	var firm, matter uuid.UUID
 	var document *uuid.UUID
 	err = s.DB.BeforeSignIn(ctx, func(tx pgx.Tx) error {
-		return tx.QueryRow(ctx, `SELECT firm, project, document FROM search.erasing($1)`, id).Scan(&firm, &project, &document)
+		return tx.QueryRow(ctx, `SELECT firm, matter, document FROM search.erasing($1)`, id).Scan(&firm, &matter, &document)
 	})
 	if errors.Is(err, pgx.ErrNoRows) {
 		return &pb.ErasePassagesResponse{}, nil
@@ -66,7 +66,7 @@ func (s *Eraser) ErasePassages(ctx context.Context, in *pb.ErasePassagesRequest)
 	if err != nil {
 		return nil, hide(ctx, "what to erase", err)
 	}
-	only := []any{map[string]any{"term": map[string]any{"firm_id": firm}}, map[string]any{"term": map[string]any{"project_id": project}}}
+	only := []any{map[string]any{"term": map[string]any{"firm_id": firm}}, map[string]any{"term": map[string]any{"matter_id": matter}}}
 	if document != nil {
 		only = append(only, map[string]any{"term": map[string]any{"document_id": document}})
 	}

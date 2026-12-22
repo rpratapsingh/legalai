@@ -10,9 +10,9 @@ import (
 
 func TestTheFinderAnswersFromTheText(t *testing.T) {
 	system := "<source id=\"S1\">\n(Document from the case)\nThe monthly rent is Rs. 25,000/- for the yard. Loom 1 was delivered on 3 May 2015.\n</source>\n<source id=\"S2\">\nNothing about money here at all. A penalty of 5 rupees falls due. Loom 1 was delivered on 4 May 2015.\n</source>"
-	ask := func(schema, user string) (out string) {
+	ask := func(schema, prompt string) (out string) {
 		t.Helper()
-		_, err := Fake{}.Generate(context.Background(), routes.Route{Model: finderModel}, Prompt{System: system, Schema: []byte(schema), Messages: []Message{{Role: "user", Blocks: []Block{{Text: user}}}}}, func(e Event) error { out += e.Text; return nil })
+		_, err := Fake{}.Generate(context.Background(), routes.Route{Model: finderModel}, Prompt{System: system, Schema: []byte(schema), Messages: []Message{{Role: "user", Blocks: []Block{{Text: prompt}}}}}, func(e Event) error { out += e.Text; return nil })
 		if err != nil {
 			t.Fatal(err)
 		}

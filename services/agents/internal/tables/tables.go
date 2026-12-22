@@ -217,7 +217,7 @@ func (a *Activities) begin(ctx context.Context, who authz.AccessScope, fill, id 
 // a crash costs one batch.
 func (a *Activities) ReadCell(ctx context.Context, fill, id string) error {
 	defer temporalx.KeepAlive(ctx)()
-	who, project, err := a.Base.Open(ctx, fill)
+	who, matter, err := a.Base.Open(ctx, fill)
 	if err != nil {
 		return err
 	}
@@ -249,8 +249,8 @@ func (a *Activities) ReadCell(ctx context.Context, fill, id string) error {
 		}
 		if err := a.Base.Save(ctx, who, "saving the answers", func(tx pgx.Tx) error {
 			for i, p := range points {
-				if _, err := tx.Exec(ctx, `INSERT INTO agents.cell_points (cell_id,number,firm_id,project_id,answer,value,quote,passage_id,page,doubt) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10) ON CONFLICT DO NOTHING`,
-					id, from*100+i+1, who.FirmID(), project, p.shown, p.value, p.quote, p.passage, p.page, p.doubt); err != nil {
+				if _, err := tx.Exec(ctx, `INSERT INTO agents.cell_points (cell_id,number,firm_id,matter_id,answer,value,quote,passage_id,page,doubt) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10) ON CONFLICT DO NOTHING`,
+					id, from*100+i+1, who.FirmID(), matter, p.shown, p.value, p.quote, p.passage, p.page, p.doubt); err != nil {
 					return err
 				}
 			}
@@ -360,8 +360,8 @@ func (a *Activities) ask(ctx context.Context, c cell, passages []*spb.Passage) (
 		given[label], at[label] = p.Text, p
 		sources = append(sources, &mpb.Source{Id: label, Text: "(Document from the case)\n" + p.Text, PassageId: p.Id})
 	}
-	user := "Question:\n" + c.question + "\n" + c.hint()
-	raw, err := writer.Ask(ctx, a.Models, a.Recipe.Job, a.Recipe.Rules, sources, user, schema)
+	prompt := "Question:\n" + c.question + "\n" + c.hint()
+	raw, err := writer.Ask(ctx, a.Models, a.Recipe.Job, a.Recipe.Rules, sources, prompt, schema)
 	if err != nil {
 		return nil, 0, false, err
 	}

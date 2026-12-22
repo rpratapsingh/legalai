@@ -48,7 +48,7 @@ export function useAnswer(question: Question, onEnd: () => void): Live {
       ended.current();
     });
     stream.onerror = () => {
-      // Closed means refused: signed out, or no longer on this project.
+      // Closed means refused: signed out, or no longer on this matter.
       if (stream.readyState === EventSource.CLOSED) {
         setLive((l) => ({ ...l, lost: true }));
         ended.current();

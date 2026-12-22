@@ -19,8 +19,8 @@ func (s *server) change(ctx context.Context, query string, args ...any) error {
 func (s *server) ListPeople(ctx context.Context, _ ListPeopleRequestObject) (ListPeopleResponseObject, error) {
 	var out []PersonInfo
 	err := s.db.Write(ctx, who(ctx), func(tx pgx.Tx) error {
-		rows, err := tx.Query(ctx, `SELECT u.id, u.name, u.email, u.is_admin, u.is_library_approver, u.active, u.synced FROM core.users u WHERE NOT u.is_reviewer
-			AND (u.active OR EXISTS (SELECT 1 FROM core.users m WHERE m.id=core.me() AND m.is_admin)) ORDER BY u.active DESC, lower(coalesce(nullif(u.name,''), u.email)), u.id`)
+		rows, err := tx.Query(ctx, `SELECT u.id, u.name, u.email, u.is_admin, u.is_library_approver, u.active, u.synced FROM core.people u WHERE NOT u.is_reviewer
+			AND (u.active OR EXISTS (SELECT 1 FROM core.people m WHERE m.id=core.me() AND m.is_admin)) ORDER BY u.active DESC, lower(coalesce(nullif(u.name,''), u.email)), u.id`)
 		if err != nil {
 			return err
 		}
@@ -50,13 +50,13 @@ func (s *server) ChangePerson(ctx context.Context, r ChangePersonRequestObject) 
 	if err != nil {
 		return nil, err
 	}
-	return ChangePerson204Response{}, s.change(ctx, `SELECT core.change_person($1,$2,$3,$4)`, r.UserId, name, r.Body.IsAdmin, r.Body.Active)
+	return ChangePerson204Response{}, s.change(ctx, `SELECT core.change_person($1,$2,$3,$4)`, r.PersonId, name, r.Body.IsAdmin, r.Body.Active)
 }
 
 func (s *server) ListGroups(ctx context.Context, _ ListGroupsRequestObject) (ListGroupsResponseObject, error) {
 	var out []Group
 	err := s.db.Write(ctx, who(ctx), func(tx pgx.Tx) error {
-		rows, err := tx.Query(ctx, `SELECT g.id, g.name, ARRAY(SELECT m.user_id FROM core.group_members m WHERE m.group_id=g.id ORDER BY m.user_id), g.synced FROM core.groups g ORDER BY lower(g.name)`)
+		rows, err := tx.Query(ctx, `SELECT g.id, g.name, ARRAY(SELECT m.person_id FROM core.group_members m WHERE m.group_id=g.id ORDER BY m.person_id), g.synced FROM core.groups g ORDER BY lower(g.name)`)
 		if err != nil {
 			return err
 		}
@@ -81,22 +81,22 @@ func (s *server) DeleteGroup(ctx context.Context, r DeleteGroupRequestObject) (D
 }
 
 func (s *server) AddToGroup(ctx context.Context, r AddToGroupRequestObject) (AddToGroupResponseObject, error) {
-	return AddToGroup204Response{}, s.change(ctx, `SELECT core.set_group_member($1,$2,true)`, r.GroupId, r.UserId)
+	return AddToGroup204Response{}, s.change(ctx, `SELECT core.set_group_member($1,$2,true)`, r.GroupId, r.PersonId)
 }
 
 func (s *server) RemoveFromGroup(ctx context.Context, r RemoveFromGroupRequestObject) (RemoveFromGroupResponseObject, error) {
-	return RemoveFromGroup204Response{}, s.change(ctx, `SELECT core.set_group_member($1,$2,false)`, r.GroupId, r.UserId)
+	return RemoveFromGroup204Response{}, s.change(ctx, `SELECT core.set_group_member($1,$2,false)`, r.GroupId, r.PersonId)
 }
 
 func (s *server) GetAccess(ctx context.Context, r GetAccessRequestObject) (GetAccessResponseObject, error) {
 	out := Access{}
 	err := s.db.Write(ctx, who(ctx), func(tx pgx.Tx) error {
 		var one int
-		if err := tx.QueryRow(ctx, `SELECT 1 FROM core.projects WHERE id=$1`, r.ProjectId).Scan(&one); err != nil {
+		if err := tx.QueryRow(ctx, `SELECT 1 FROM core.matters WHERE id=$1`, r.MatterId).Scan(&one); err != nil {
 			return err
 		}
-		rows, err := tx.Query(ctx, `SELECT u.id, u.name, u.email, m.role, u.id IN (SELECT core.kept_out($1)) FROM core.project_members m JOIN core.users u ON u.firm_id=m.firm_id AND u.id=m.user_id
-			WHERE m.project_id=$1 AND u.active ORDER BY array_position(ARRAY['owner','editor','viewer'], m.role), lower(coalesce(nullif(u.name,''), u.email))`, r.ProjectId)
+		rows, err := tx.Query(ctx, `SELECT u.id, u.name, u.email, m.role, u.id IN (SELECT core.kept_out($1)) FROM core.matter_members m JOIN core.people u ON u.firm_id=m.firm_id AND u.id=m.person_id
+			WHERE m.matter_id=$1 AND u.active ORDER BY array_position(ARRAY['owner','editor','viewer'], m.role), lower(coalesce(nullif(u.name,''), u.email))`, r.MatterId)
 		if err != nil {
 			return err
 		}
@@ -105,8 +105,8 @@ func (s *server) GetAccess(ctx context.Context, r GetAccessRequestObject) (GetAc
 		}); err != nil {
 			return err
 		}
-		if rows, err = tx.Query(ctx, `SELECT g.id, g.name, p.role, (SELECT count(*) FROM core.group_members m WHERE m.group_id=g.id), (SELECT count(*) FROM core.group_members m WHERE m.group_id=g.id AND m.user_id IN (SELECT core.kept_out($1))) FROM core.project_groups p JOIN core.groups g ON g.firm_id=p.firm_id AND g.id=p.group_id
-			WHERE p.project_id=$1 ORDER BY lower(g.name)`, r.ProjectId); err != nil {
+		if rows, err = tx.Query(ctx, `SELECT g.id, g.name, p.role, (SELECT count(*) FROM core.group_members m WHERE m.group_id=g.id), (SELECT count(*) FROM core.group_members m WHERE m.group_id=g.id AND m.person_id IN (SELECT core.kept_out($1))) FROM core.matter_groups p JOIN core.groups g ON g.firm_id=p.firm_id AND g.id=p.group_id
+			WHERE p.matter_id=$1 ORDER BY lower(g.name)`, r.MatterId); err != nil {
 			return err
 		}
 		out.Groups, err = pgx.CollectRows(rows, func(row pgx.CollectableRow) (g AccessGroup, err error) {
@@ -118,17 +118,17 @@ func (s *server) GetAccess(ctx context.Context, r GetAccessRequestObject) (GetAc
 }
 
 func (s *server) SetGroupRole(ctx context.Context, r SetGroupRoleRequestObject) (SetGroupRoleResponseObject, error) {
-	return SetGroupRole204Response{}, s.change(ctx, `SELECT core.set_group_role($1,$2,$3)`, r.ProjectId, r.GroupId, string(r.Body.Role))
+	return SetGroupRole204Response{}, s.change(ctx, `SELECT core.set_group_role($1,$2,$3)`, r.MatterId, r.GroupId, string(r.Body.Role))
 }
 
 func (s *server) RemoveGroupRole(ctx context.Context, r RemoveGroupRoleRequestObject) (RemoveGroupRoleResponseObject, error) {
-	return RemoveGroupRole204Response{}, s.change(ctx, `SELECT core.set_group_role($1,$2,NULL)`, r.ProjectId, r.GroupId)
+	return RemoveGroupRole204Response{}, s.change(ctx, `SELECT core.set_group_role($1,$2,NULL)`, r.MatterId, r.GroupId)
 }
 
 func (s *server) ListOrphans(ctx context.Context, _ ListOrphansRequestObject) (ListOrphansResponseObject, error) {
 	var out []Orphan
 	err := s.db.Write(ctx, who(ctx), func(tx pgx.Tx) error {
-		rows, err := tx.Query(ctx, `SELECT project, name, client FROM core.matters_without_owner()`)
+		rows, err := tx.Query(ctx, `SELECT matter, name, client FROM core.matters_without_owner()`)
 		if err != nil {
 			return err
 		}
@@ -139,5 +139,5 @@ func (s *server) ListOrphans(ctx context.Context, _ ListOrphansRequestObject) (L
 }
 
 func (s *server) GiveOwner(ctx context.Context, r GiveOwnerRequestObject) (GiveOwnerResponseObject, error) {
-	return GiveOwner204Response{}, s.change(ctx, `SELECT core.give_owner($1,$2)`, r.ProjectId, r.Body.UserId)
+	return GiveOwner204Response{}, s.change(ctx, `SELECT core.give_owner($1,$2)`, r.MatterId, r.Body.PersonId)
 }

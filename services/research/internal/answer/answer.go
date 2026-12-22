@@ -33,13 +33,13 @@ const (
 	File = writer.File
 )
 
-// Question is asked by one person about one project. LookIn narrows it to
+// Question is asked by one person about one matter. LookIn narrows it to
 // "files" or "law"; anything else means both.
 type Question struct {
 	Text      string
 	Confirmed bool
 	LookIn    string
-	Project   string
+	Matter    string
 	Who       authz.AccessScope
 }
 
@@ -116,7 +116,7 @@ func (e *Engine) Run(ctx context.Context, q Question, out Out) (Result, error) {
 		g.Go(func() error {
 			// A failure here stops the answer. Leaving the case files out without
 			// saying so would mislead.
-			r, err := e.Files.SearchProject(authz.Pass(gctx, q.Who), &spb.SearchProjectRequest{ProjectId: q.Project, Query: question, Limit: limit})
+			r, err := e.Files.SearchMatter(authz.Pass(gctx, q.Who), &spb.SearchMatterRequest{MatterId: q.Matter, Query: question, Limit: limit})
 			if err != nil {
 				return err
 			}

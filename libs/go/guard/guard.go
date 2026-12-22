@@ -19,7 +19,7 @@ const (
 )
 
 // Ask calls the small model for one job and returns its JSON reply.
-type Ask func(ctx context.Context, rules, user, schema string) (string, error)
+type Ask func(ctx context.Context, rules, prompt, schema string) (string, error)
 
 const thing = `(?:image|picture|photo(?:graph)?|logo|painting|illustration|cartoon|poster|wallpaper|video|animation|song|music|poem|meme)s?`
 

@@ -1,4 +1,4 @@
-import { agents, type Issue, type IssueList, type Project, read, type Source } from "@legalai/api-client";
+import { agents, type Issue, type IssueList, type Matter, read, type Source } from "@legalai/api-client";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { type ReactNode, useState } from "react";
 import { canEdit } from "./data";
@@ -31,23 +31,22 @@ export function choose(all: Issue[], words: string, openOnly: boolean): Issue[] 
   );
 }
 
-export function Issues({ project, switcher }: { project: Project; switcher?: ReactNode }) {
+export function Issues({ matter, switcher }: { matter: Matter; switcher?: ReactNode }) {
   const cache = useQueryClient();
-  const key = ["issues", project.id],
-    params = { path: { projectId: project.id } },
-    edit = canEdit(project);
+  const key = ["issues", matter.id],
+    params = { path: { matterId: matter.id } },
+    edit = canEdit(matter);
   const [source, setSource] = useState<Source>();
   const [words, setWords] = useState("");
   const [openOnly, setOpenOnly] = useState(false);
   const list = useQuery<IssueList>({
     queryKey: key,
-    queryFn: () => read(agents.GET("/v1/projects/{projectId}/issues", { params })),
+    queryFn: () => read(agents.GET("/v1/matters/{matterId}/issues", { params })),
     refetchInterval: (q) => (q.state.data?.run?.status === "working" ? 2000 : false),
   });
   const settle = () => cache.invalidateQueries({ queryKey: key });
   const look = useMutation({
-    mutationFn: () =>
-      read(agents.POST("/v1/projects/{projectId}/issues", { params, body: { id: crypto.randomUUID() } })),
+    mutationFn: () => read(agents.POST("/v1/matters/{matterId}/issues", { params, body: { id: crypto.randomUUID() } })),
     onSuccess: settle,
   });
   const stop = useMutation({
@@ -82,7 +81,7 @@ export function Issues({ project, switcher }: { project: Project; switcher?: Rea
             </div>
             <div className="flex items-center gap-2">
               {all.length > 0 && (
-                <ExportButtons path={`/v1/projects/${project.id}/findings/export`} name={`${project.name}, findings`} />
+                <ExportButtons path={`/v1/matters/${matter.id}/findings/export`} name={`${matter.name}, findings`} />
               )}
               {edit &&
                 list.isSuccess &&
@@ -256,7 +255,7 @@ export function Issues({ project, switcher }: { project: Project; switcher?: Rea
           )}
         </div>
       </main>
-      {source && <SourcePanel projectId={project.id} source={source} onClose={() => setSource(undefined)} />}
+      {source && <SourcePanel matterId={matter.id} source={source} onClose={() => setSource(undefined)} />}
     </div>
   );
 }

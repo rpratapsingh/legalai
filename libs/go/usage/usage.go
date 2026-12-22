@@ -30,7 +30,7 @@ func Track(ctx context.Context) context.Context {
 
 func Set(ctx context.Context, who authz.AccessScope, matter uuid.UUID) {
 	if p, ok := ctx.Value(key{}).(*atomic.Pointer[For]); ok {
-		p.Store(&For{who.FirmID(), who.UserID(), matter})
+		p.Store(&For{who.FirmID(), who.PersonID(), matter})
 	}
 }
 

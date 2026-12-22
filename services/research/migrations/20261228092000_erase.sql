@@ -25,14 +25,14 @@ BEGIN
   SELECT * INTO e FROM core.erasing(p_deletion);
   IF NOT FOUND THEN RETURN 0; END IF;
   IF e.document IS NULL THEN
-    SELECT (SELECT count(*) FROM research.threads WHERE firm_id = e.firm AND project_id = e.project) + (SELECT count(*) FROM research.questions WHERE firm_id = e.firm AND project_id = e.project)
-      + (SELECT count(*) FROM research.paragraphs WHERE firm_id = e.firm AND project_id = e.project) INTO n;
-    IF NOT p_count_only THEN DELETE FROM research.threads WHERE firm_id = e.firm AND project_id = e.project; END IF;
+    SELECT (SELECT count(*) FROM research.threads WHERE firm_id = e.firm AND matter_id = e.matter) + (SELECT count(*) FROM research.questions WHERE firm_id = e.firm AND matter_id = e.matter)
+      + (SELECT count(*) FROM research.paragraphs WHERE firm_id = e.firm AND matter_id = e.matter) INTO n;
+    IF NOT p_count_only THEN DELETE FROM research.threads WHERE firm_id = e.firm AND matter_id = e.matter; END IF;
     RETURN n;
   END IF;
-  SELECT count(*) INTO n FROM research.paragraphs WHERE firm_id = e.firm AND project_id = e.project AND sources <> research.scrub(sources, e.document::text, p_passages);
+  SELECT count(*) INTO n FROM research.paragraphs WHERE firm_id = e.firm AND matter_id = e.matter AND sources <> research.scrub(sources, e.document::text, p_passages);
   IF NOT p_count_only THEN
-    UPDATE research.paragraphs SET sources = research.scrub(sources, e.document::text, p_passages) WHERE firm_id = e.firm AND project_id = e.project AND sources <> research.scrub(sources, e.document::text, p_passages);
+    UPDATE research.paragraphs SET sources = research.scrub(sources, e.document::text, p_passages) WHERE firm_id = e.firm AND matter_id = e.matter AND sources <> research.scrub(sources, e.document::text, p_passages);
   END IF;
   RETURN n;
 END $$;

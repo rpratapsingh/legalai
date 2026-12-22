@@ -1,4 +1,4 @@
-import type { Document, Project } from "@legalai/api-client";
+import type { Document, Matter } from "@legalai/api-client";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { cleanup, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
@@ -16,7 +16,7 @@ afterEach(() => {
   cleanup();
   vi.unstubAllGlobals();
 });
-const project = (role: Project["role"]): Project => ({
+const matter = (role: Matter["role"]): Matter => ({
   id: "p",
   clientId: "c",
   clientName: "C",
@@ -39,15 +39,15 @@ const doc = (over: Partial<Document> = {}): Document => ({
   createdAt: "2026-12-20T00:00:00Z",
   ...over,
 });
-const show = async (role: Project["role"]) => {
+const show = async (role: Matter["role"]) => {
   vi.stubGlobal("scrollTo", vi.fn());
   const root = createRootRoute(),
     home = createRoute({
       getParentRoute: () => root,
       path: "/",
-      component: () => <Documents project={project(role)} />,
+      component: () => <Documents matter={matter(role)} />,
     }),
-    file = createRoute({ getParentRoute: () => root, path: "/projects/$projectId/file" });
+    file = createRoute({ getParentRoute: () => root, path: "/matters/$matterId/file" });
   const router = createRouter({ routeTree: root.addChildren([home, file]), history: createMemoryHistory() });
   render(
     <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
@@ -62,7 +62,7 @@ const serve = (answers: Record<string, unknown>) => {
   vi.stubGlobal(
     "fetch",
     vi.fn(async (r: Request) => {
-      const call = `${r.method} ${new URL(r.url).pathname.replace("/api/core/v1/projects/p", "")}`;
+      const call = `${r.method} ${new URL(r.url).pathname.replace("/api/core/v1/matters/p", "")}`;
       sent.push({ call, body: await r.text() });
       const a = answers[call];
       return a instanceof Response ? a.clone() : a === undefined ? new Response(null, { status: 204 }) : json(a);
@@ -111,9 +111,9 @@ test("the file goes to storage without our cookies, then reading starts", async 
   await userEvent.upload(screen.getByLabelText("Choose files"), new File(["x"], "a.pdf", { type: "application/pdf" }));
   await waitFor(() =>
     expect(calls.filter((c) => !c.startsWith("GET"))).toEqual([
-      "POST /api/core/v1/projects/p/documents",
+      "POST /api/core/v1/matters/p/documents",
       "PUT http://storage/one-time omit",
-      "POST /api/core/v1/projects/p/documents/d1/uploaded",
+      "POST /api/core/v1/matters/p/documents/d1/uploaded",
     ]),
   );
 });
@@ -160,7 +160,7 @@ test("files added in a reply box join the documents, and a wrong one is named", 
   );
   render(
     <QueryClientProvider client={new QueryClient()}>
-      <AttachFiles projectId="p" />
+      <AttachFiles matterId="p" />
     </QueryClientProvider>,
   );
   await userEvent.upload(screen.getByLabelText("Choose files"), [
@@ -256,7 +256,7 @@ test("names are found as you type, and words inside files on request", async () 
   await userEvent.type(box, "notice{Enter}");
   const found = within(await screen.findByRole("region", { name: "Inside files" }));
   expect((await found.findByRole("link", { name: "a.pdf, page 7" })).getAttribute("href")).toBe(
-    "/projects/p/file?passage=x1",
+    "/matters/p/file?passage=x1",
   );
   expect(found.queryByText(/new\.pdf/)).toBeNull(); // still being read
 });

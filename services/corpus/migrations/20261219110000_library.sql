@@ -1,5 +1,5 @@
 -- +goose Up
--- Public law only. No firm, client or user data may ever be stored here.
+-- Public law only. No firm, client or person's data may ever be stored here.
 CREATE TABLE corpus.judgments (
   id uuid PRIMARY KEY, source_id text NOT NULL UNIQUE, source_sha256 text NOT NULL, title text NOT NULL,
   court text NOT NULL, decided date NOT NULL, case_number text NOT NULL, outcome text NOT NULL,

@@ -177,7 +177,7 @@ func (a *Activities) EraseStored(ctx context.Context, id string, countOnly bool)
 		return out, temporal.NewNonRetryableApplicationError("no longer allowed", "Gone", nil)
 	}
 	firm, e1 := uuid.Parse(at.FirmId)
-	project, e2 := uuid.Parse(at.ProjectId)
+	matter, e2 := uuid.Parse(at.MatterId)
 	if errors.Join(e1, e2) != nil {
 		return out, errors.New("core gave no place")
 	}
@@ -194,7 +194,7 @@ func (a *Activities) EraseStored(ctx context.Context, id string, countOnly bool)
 		return out, plain("erasing passages", err)
 	}
 	out.Passages = r.Found
-	if out.Stored, err = a.Files.Erase(ctx, firm, project, document, countOnly); err != nil {
+	if out.Stored, err = a.Files.Erase(ctx, firm, matter, document, countOnly); err != nil {
 		return out, errors.New("erasing stored files failed")
 	}
 	return out, nil

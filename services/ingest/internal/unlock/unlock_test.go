@@ -161,7 +161,7 @@ func TestUnlockKeepsTheReceivedFileAndForgetsThePassword(t *testing.T) {
 	at, received := "/d/"+files.Key(firm, matter, doc, ""), locked(t, "Secret-Word-7", "boss", true, 256)
 	store.now[at+"original"] = received
 	try := func(ctx context.Context, password string) (pb.Outcome, int64, error) {
-		r, err := pb.NewUnlockServiceClient(conn).Unlock(ctx, &pb.UnlockRequest{ProjectId: matter.String(), DocumentId: doc.String(), Password: password})
+		r, err := pb.NewUnlockServiceClient(conn).Unlock(ctx, &pb.UnlockRequest{MatterId: matter.String(), DocumentId: doc.String(), Password: password})
 		return r.GetOutcome(), r.GetBytes(), err
 	}
 	if _, _, err := try(context.Background(), "Secret-Word-7"); err == nil {

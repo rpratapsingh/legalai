@@ -7,8 +7,8 @@ import time
 from person import Person
 
 asha = Person().sign_in("asha")
-project = asha.call("GET", "/api/core/v1/projects")[1]["projects"][0]["id"]
-paths = ["/api/core/v1/me", f"/api/research/v1/projects/{project}/threads", f"/api/agents/v1/projects/{project}/runs"]
+matter = asha.call("GET", "/api/core/v1/matters")[1]["matters"][0]["id"]
+paths = ["/api/core/v1/me", f"/api/research/v1/matters/{matter}/threads", f"/api/agents/v1/matters/{matter}/runs"]
 answers, stop = collections.Counter(), pathlib.Path("/tmp/update-finished")
 stop.unlink(missing_ok=True)
 print("started", flush=True)

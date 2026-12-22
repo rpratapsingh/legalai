@@ -196,7 +196,7 @@ func (a *Activities) draftProposal(ctx context.Context, t task, step string, in 
 	}
 	files := []file{}
 	if len(in.Documents) > 0 {
-		docs, err := a.ready(ctx, call{project: t.project, who: t.who})
+		docs, err := a.ready(ctx, call{matter: t.matter, who: t.who})
 		if err != nil {
 			return "", nil, err
 		}
@@ -223,7 +223,7 @@ func (a *Activities) reviewProposal(ctx context.Context, t task, step string, in
 		out, err := asWords(err)
 		return out, nil, err
 	}
-	docs, err := a.ready(ctx, call{project: t.project, who: t.who})
+	docs, err := a.ready(ctx, call{matter: t.matter, who: t.who})
 	if err != nil {
 		return "", nil, err
 	}

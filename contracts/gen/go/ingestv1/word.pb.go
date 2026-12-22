@@ -230,7 +230,7 @@ func (WordReason) EnumDescriptor() ([]byte, []int) {
 
 type ReadParagraphsRequest struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
-	ProjectId     string                 `protobuf:"bytes,1,opt,name=project_id,json=projectId,proto3" json:"project_id,omitempty"`
+	MatterId      string                 `protobuf:"bytes,1,opt,name=matter_id,json=matterId,proto3" json:"matter_id,omitempty"`
 	DocumentId    string                 `protobuf:"bytes,2,opt,name=document_id,json=documentId,proto3" json:"document_id,omitempty"`
 	From          int32                  `protobuf:"varint,3,opt,name=from,proto3" json:"from,omitempty"` // the first paragraph to send; 0 is the same as 1
 	unknownFields protoimpl.UnknownFields
@@ -267,9 +267,9 @@ func (*ReadParagraphsRequest) Descriptor() ([]byte, []int) {
 	return file_legalai_ingest_v1_word_proto_rawDescGZIP(), []int{0}
 }
 
-func (x *ReadParagraphsRequest) GetProjectId() string {
+func (x *ReadParagraphsRequest) GetMatterId() string {
 	if x != nil {
-		return x.ProjectId
+		return x.MatterId
 	}
 	return ""
 }
@@ -458,7 +458,7 @@ func (x *WordParagraph) GetPlace() WordPlace {
 
 type MakeEditedCopyRequest struct {
 	state      protoimpl.MessageState `protogen:"open.v1"`
-	ProjectId  string                 `protobuf:"bytes,1,opt,name=project_id,json=projectId,proto3" json:"project_id,omitempty"`
+	MatterId   string                 `protobuf:"bytes,1,opt,name=matter_id,json=matterId,proto3" json:"matter_id,omitempty"`
 	DocumentId string                 `protobuf:"bytes,2,opt,name=document_id,json=documentId,proto3" json:"document_id,omitempty"`
 	// A new document that has no file yet. Its copy waits in quarantine, like an upload:
 	// start the reading of the new document, which scans it before anyone can open it.
@@ -500,9 +500,9 @@ func (*MakeEditedCopyRequest) Descriptor() ([]byte, []int) {
 	return file_legalai_ingest_v1_word_proto_rawDescGZIP(), []int{3}
 }
 
-func (x *MakeEditedCopyRequest) GetProjectId() string {
+func (x *MakeEditedCopyRequest) GetMatterId() string {
 	if x != nil {
-		return x.ProjectId
+		return x.MatterId
 	}
 	return ""
 }
@@ -726,10 +726,9 @@ var File_legalai_ingest_v1_word_proto protoreflect.FileDescriptor
 
 const file_legalai_ingest_v1_word_proto_rawDesc = "" +
 	"\n" +
-	"\x1clegalai/ingest/v1/word.proto\x12\x11legalai.ingest.v1\"k\n" +
-	"\x15ReadParagraphsRequest\x12\x1d\n" +
-	"\n" +
-	"project_id\x18\x01 \x01(\tR\tprojectId\x12\x1f\n" +
+	"\x1clegalai/ingest/v1/word.proto\x12\x11legalai.ingest.v1\"i\n" +
+	"\x15ReadParagraphsRequest\x12\x1b\n" +
+	"\tmatter_id\x18\x01 \x01(\tR\bmatterId\x12\x1f\n" +
 	"\vdocument_id\x18\x02 \x01(\tR\n" +
 	"documentId\x12\x12\n" +
 	"\x04from\x18\x03 \x01(\x05R\x04from\"\xa8\x01\n" +
@@ -749,10 +748,9 @@ const file_legalai_ingest_v1_word_proto_rawDesc = "" +
 	"\bin_table\x18\x06 \x01(\bR\ainTable\x12\x18\n" +
 	"\achanged\x18\a \x01(\bR\achanged\x12\x16\n" +
 	"\x06hidden\x18\b \x01(\bR\x06hidden\x122\n" +
-	"\x05place\x18\t \x01(\x0e2\x1c.legalai.ingest.v1.WordPlaceR\x05place\"\xda\x01\n" +
-	"\x15MakeEditedCopyRequest\x12\x1d\n" +
-	"\n" +
-	"project_id\x18\x01 \x01(\tR\tprojectId\x12\x1f\n" +
+	"\x05place\x18\t \x01(\x0e2\x1c.legalai.ingest.v1.WordPlaceR\x05place\"\xd8\x01\n" +
+	"\x15MakeEditedCopyRequest\x12\x1b\n" +
+	"\tmatter_id\x18\x01 \x01(\tR\bmatterId\x12\x1f\n" +
 	"\vdocument_id\x18\x02 \x01(\tR\n" +
 	"documentId\x12&\n" +
 	"\x0fnew_document_id\x18\x03 \x01(\tR\rnewDocumentId\x12\x16\n" +

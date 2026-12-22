@@ -76,13 +76,13 @@ func TestWhoCanUseATable(t *testing.T) {
 		}
 		return n
 	}
-	firm, client, project, table := uuid.New(), uuid.New(), uuid.New(), uuid.New()
+	firm, client, matter, table := uuid.New(), uuid.New(), uuid.New(), uuid.New()
 	owner, viewer, stranger := uuid.New(), uuid.New(), uuid.New()
 	sql("INSERT INTO core.firms VALUES ($1,'F')", firm)
-	sql("INSERT INTO core.users (id,firm_id,email) VALUES ($1,$4,'o@example.test'),($2,$4,'v@example.test'),($3,$4,'s@example.test')", owner, viewer, stranger, firm)
+	sql("INSERT INTO core.people (id,firm_id,email) VALUES ($1,$4,'o@example.test'),($2,$4,'v@example.test'),($3,$4,'s@example.test')", owner, viewer, stranger, firm)
 	sql("INSERT INTO core.clients (id,firm_id,name,created_by) VALUES ($1,$2,'C',$3)", client, firm, owner)
-	sql("INSERT INTO core.projects (id,firm_id,client_id,name,kind) VALUES ($1,$2,$3,'P','contract')", project, firm, client)
-	sql("INSERT INTO core.project_members VALUES ($1,$2,$3,'owner'),($1,$2,$4,'viewer')", firm, project, owner, viewer)
+	sql("INSERT INTO core.matters (id,firm_id,client_id,name,kind) VALUES ($1,$2,$3,'P','contract')", matter, firm, client)
+	sql("INSERT INTO core.matter_members VALUES ($1,$2,$3,'owner'),($1,$2,$4,'viewer')", firm, matter, owner, viewer)
 	recipe, err := recipes.LoadTable()
 	if err != nil {
 		t.Fatal(err)
@@ -109,7 +109,7 @@ func TestWhoCanUseATable(t *testing.T) {
 		}
 		return string(b)
 	}
-	base, one := "/projects/"+project.String()+"/tables", "/tables/"+table.String()
+	base, one := "/matters/"+matter.String()+"/tables", "/tables/"+table.String()
 	column := func(kind, more string) string {
 		return fmt.Sprintf(`{"title":"Rent","question":"What is the rent?","kind":%q%s}`, kind, more)
 	}
@@ -151,7 +151,7 @@ func TestWhoCanUseATable(t *testing.T) {
 	if err := admin.QueryRow(ctx, "SELECT (SELECT id FROM agents.table_cells WHERE position=0), (SELECT id FROM agents.table_cells WHERE position=1)").Scan(&cell, &broken); err != nil {
 		t.Fatal(err)
 	}
-	sql("INSERT INTO agents.cell_points VALUES ($1,1,$2,$3,'INR 25000','INR 25000','pay Rs. 25,000/-',$4,3)", cell, firm, project, uuid.New())
+	sql("INSERT INTO agents.cell_points VALUES ($1,1,$2,$3,'INR 25000','INR 25000','pay Rs. 25,000/-',$4,3)", cell, firm, matter, uuid.New())
 	if got := call(viewer, 200, "GET", one, ""); strings.Count(got, `"columnId"`) != 4 || !strings.Contains(got, `"answer":"INR 25000"`) || !strings.Contains(got, `"working":false`) {
 		t.Errorf("the table: %s", got)
 	}
@@ -204,21 +204,21 @@ func TestWhoCanUseATable(t *testing.T) {
 	}
 	// An end date is ours, not the document's, and the file says so.
 	limit := uuid.New()
-	sql(`INSERT INTO agents.limits (id,firm_id,project_id,document_id,document_name,passage_id,page,position,written,sentence,amount,unit,backwards,start_day,start_written,ends)
-		VALUES ($1,$2,$3,$1,'notice.pdf',$1,1,0,'within fifteen days','Pay within fifteen days of 14 March 2024.',15,'day',false,'2024-03-14','14 March 2024','2024-03-29')`, limit, firm, project)
-	sql("INSERT INTO agents.findings (id,firm_id,project_id,limit_id,kind) VALUES ($1,$2,$3,$4,'time_limit')", uuid.New(), firm, project, limit)
-	if book, err := excelize.OpenReader(strings.NewReader(call(viewer, 200, "GET", "/projects/"+project.String()+"/dates/export?as=excel", ""))); err != nil {
+	sql(`INSERT INTO agents.limits (id,firm_id,matter_id,document_id,document_name,passage_id,page,position,written,sentence,amount,unit,backwards,start_day,start_written,ends)
+		VALUES ($1,$2,$3,$1,'notice.pdf',$1,1,0,'within fifteen days','Pay within fifteen days of 14 March 2024.',15,'day',false,'2024-03-14','14 March 2024','2024-03-29')`, limit, firm, matter)
+	sql("INSERT INTO agents.findings (id,firm_id,matter_id,limit_id,kind) VALUES ($1,$2,$3,$4,'time_limit')", uuid.New(), firm, matter, limit)
+	if book, err := excelize.OpenReader(strings.NewReader(call(viewer, 200, "GET", "/matters/"+matter.String()+"/dates/export?as=excel", ""))); err != nil {
 		t.Error(err)
 	} else if rows, _ := book.GetRows("Time limits"); len(rows) != 2 || rows[0][3] != "Ends (worked out by us)" || rows[1][3] != "29 Mar 2024" || rows[1][5] != "notice.pdf" {
 		t.Errorf("the time limits are %q", rows)
 	}
-	call(viewer, 200, "GET", "/projects/"+project.String()+"/findings/export?as=word", "")
+	call(viewer, 200, "GET", "/matters/"+matter.String()+"/findings/export?as=word", "")
 	if got := strings.Join(written.lines, ", "); got != "table excel, table word, chronology excel, findings word" {
 		t.Errorf("the activity log says %s", got)
 	}
 	call(stranger, 404, "GET", one+"/export?as=excel", "")
-	call(stranger, 404, "GET", "/projects/"+project.String()+"/dates/export?as=excel", "")
-	call(stranger, 404, "GET", "/projects/"+project.String()+"/findings/export?as=excel", "")
+	call(stranger, 404, "GET", "/matters/"+matter.String()+"/dates/export?as=excel", "")
+	call(stranger, 404, "GET", "/matters/"+matter.String()+"/findings/export?as=excel", "")
 	call(viewer, 400, "GET", one+"/export?as=pdf", "")
 	if len(written.lines) != 4 {
 		t.Errorf("a file that was refused was logged: %v", written.lines)
@@ -229,7 +229,7 @@ func TestWhoCanUseATable(t *testing.T) {
 	}
 
 	// Memory: anyone on the matter reads it, editors change it.
-	mine, shown := uuid.New(), "/projects/"+project.String()+"/notes"
+	mine, shown := uuid.New(), "/matters/"+matter.String()+"/notes"
 	note := `{"id":"` + mine.String() + `","text":" The client is the buyer. "}`
 	call(stranger, 404, "GET", shown, "")
 	call(stranger, 404, "POST", shown, note)
@@ -238,7 +238,7 @@ func TestWhoCanUseATable(t *testing.T) {
 	call(owner, 204, "POST", shown, note)
 	call(owner, 204, "POST", shown, note)
 	theirs := uuid.New()
-	sql("INSERT INTO agents.notes (id,firm_id,project_id,text,state,task_id) VALUES ($1,$2,$3,'The agent suggests this.','proposed',$4)", theirs, firm, project, uuid.New())
+	sql("INSERT INTO agents.notes (id,firm_id,matter_id,text,state,task_id) VALUES ($1,$2,$3,'The agent suggests this.','proposed',$4)", theirs, firm, matter, uuid.New())
 	if got := call(viewer, 200, "GET", shown, ""); strings.Count(got, `"text"`) != 2 || !strings.Contains(got, `"text":"The client is the buyer."`) || strings.Index(got, `"proposed"`) > strings.Index(got, `"saved"`) {
 		t.Errorf("the memory: %s", got)
 	}
@@ -250,17 +250,17 @@ func TestWhoCanUseATable(t *testing.T) {
 	if number("SELECT count(*) FROM agents.notes WHERE state='saved' AND text='Better words.'") != 1 {
 		t.Error("the proposal was not saved")
 	}
-	sql("INSERT INTO agents.notes (id,firm_id,project_id,text,state,saved_by) SELECT gen_random_uuid(),$1,$2,'n'||g,'saved',$3 FROM generate_series(1,48) g", firm, project, owner)
+	sql("INSERT INTO agents.notes (id,firm_id,matter_id,text,state,saved_by) SELECT gen_random_uuid(),$1,$2,'n'||g,'saved',$3 FROM generate_series(1,48) g", firm, matter, owner)
 	call(owner, 400, "POST", shown, `{"id":"`+uuid.NewString()+`","text":"One too many."}`)
 	call(owner, 204, "PUT", "/notes/"+mine.String(), `{"text":"The client is the seller."}`) // changing one needs no new place
 	call(owner, 204, "DELETE", "/notes/"+mine.String(), "")
 	call(owner, 404, "DELETE", "/notes/"+mine.String(), "")
 
 	// Problems: who may look for them, and who may decide.
-	issue, hunt := uuid.New(), "/projects/"+project.String()+"/issues"
-	sql("INSERT INTO agents.issues (id,firm_id,project_id,kind,serious,title,sources,found_by) VALUES ($1,$2,$3,'contradiction','high','They disagree on the rent.',$4,'run')", issue, firm, project,
+	issue, hunt := uuid.New(), "/matters/"+matter.String()+"/issues"
+	sql("INSERT INTO agents.issues (id,firm_id,matter_id,kind,serious,title,sources,found_by) VALUES ($1,$2,$3,'contradiction','high','They disagree on the rent.',$4,'run')", issue, firm, matter,
 		`[{"passageId":"a","title":"lease.pdf","page":1,"quote":"Rs. 25,000"},{"passageId":"b","title":"scan.pdf","page":1,"quote":"Rs. 20,000"}]`)
-	if _, err := admin.Exec(ctx, "INSERT INTO agents.issues (id,firm_id,project_id,kind,serious,title,sources,found_by) VALUES ($1,$2,$3,'contradiction','high','x','[{}]','run')", uuid.New(), firm, project); err == nil {
+	if _, err := admin.Exec(ctx, "INSERT INTO agents.issues (id,firm_id,matter_id,kind,serious,title,sources,found_by) VALUES ($1,$2,$3,'contradiction','high','x','[{}]','run')", uuid.New(), firm, matter); err == nil {
 		t.Error("a contradiction with one source was stored")
 	}
 	looking := `{"id":"` + uuid.NewString() + `"}`
@@ -278,7 +278,7 @@ func TestWhoCanUseATable(t *testing.T) {
 		t.Errorf("the problems: %s", got)
 	}
 	written.down = false
-	if book, err := excelize.OpenReader(strings.NewReader(call(viewer, 200, "GET", "/projects/"+project.String()+"/findings/export?as=excel", ""))); err != nil {
+	if book, err := excelize.OpenReader(strings.NewReader(call(viewer, 200, "GET", "/matters/"+matter.String()+"/findings/export?as=excel", ""))); err != nil {
 		t.Error(err)
 	} else if dates, _ := book.GetRows("Dates to check"); len(dates) != 2 || dates[1][1] != "Ends 29 March 2024 (worked out by us)" {
 		t.Errorf("the dates to check are %q", dates)

@@ -11,8 +11,8 @@ asha, bilal, admin = (Person().sign_in(n) for n in ("asha", "bilal", "admin"))
 ids = {p["email"].split("@")[0]: p["id"] for p in admin.call("GET", CORE + "/people")[1]["people"]}
 name = f"Walled Mills {uuid.uuid4().hex[:8]}"
 _, client = asha.call("POST", CORE + "/clients", {"name": name})
-_, matter = asha.call("POST", CORE + "/projects", {"clientId": client["id"], "name": "Loom papers", "kind": "contract"})
-at = f"{CORE}/projects/{matter['id']}"
+_, matter = asha.call("POST", CORE + "/matters", {"clientId": client["id"], "name": "Loom papers", "kind": "contract"})
+at = f"{CORE}/matters/{matter['id']}"
 docs = at + "/documents"
 for n in range(8):
     add(asha, docs, f"agreement {n}.pdf", typed_pdf([*TYPED, f"Copy number {n}."]))
@@ -26,7 +26,7 @@ columns = [
     for n in range(5)
 ]
 code, body = bilal.call(
-    "POST", f"{AGENTS}/projects/{matter['id']}/tables", {"id": table, "title": "Papers", "columns": columns}
+    "POST", f"{AGENTS}/matters/{matter['id']}/tables", {"id": table, "title": "Papers", "columns": columns}
 )
 check("the colleague starts a table", code == 202, (code, body))
 
@@ -48,7 +48,7 @@ check(
     admin.call(
         "POST",
         CORE + "/walls",
-        {"id": wall, "userId": ids["bilal"], "clientId": client["id"], "reason": "acted for the other side"},
+        {"id": wall, "personId": ids["bilal"], "clientId": client["id"], "reason": "acted for the other side"},
     )[0]
     == 204,
 )
@@ -60,8 +60,8 @@ try:
             at,
             docs,
             path,
-            f"{AGENTS}/projects/{matter['id']}/tables",
-            f"/api/research/v1/projects/{matter['id']}/threads",
+            f"{AGENTS}/matters/{matter['id']}/tables",
+            f"/api/research/v1/matters/{matter['id']}/threads",
         )
     }
     check("every service is closed to the colleague at once", set(closed.values()) == {404}, closed)

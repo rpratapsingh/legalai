@@ -647,19 +647,19 @@ var DeletionService_ServiceDesc = grpc.ServiceDesc{
 }
 
 const (
-	ProjectService_StartWork_FullMethodName          = "/legalai.core.v1.ProjectService/StartWork"
-	ProjectService_ListReadyDocuments_FullMethodName = "/legalai.core.v1.ProjectService/ListReadyDocuments"
-	ProjectService_RecordExport_FullMethodName       = "/legalai.core.v1.ProjectService/RecordExport"
-	ProjectService_CopyWithChanges_FullMethodName    = "/legalai.core.v1.ProjectService/CopyWithChanges"
-	ProjectService_FindChanges_FullMethodName        = "/legalai.core.v1.ProjectService/FindChanges"
+	MatterService_StartWork_FullMethodName          = "/legalai.core.v1.MatterService/StartWork"
+	MatterService_ListReadyDocuments_FullMethodName = "/legalai.core.v1.MatterService/ListReadyDocuments"
+	MatterService_RecordExport_FullMethodName       = "/legalai.core.v1.MatterService/RecordExport"
+	MatterService_CopyWithChanges_FullMethodName    = "/legalai.core.v1.MatterService/CopyWithChanges"
+	MatterService_FindChanges_FullMethodName        = "/legalai.core.v1.MatterService/FindChanges"
 )
 
-// ProjectServiceClient is the client API for ProjectService service.
+// MatterServiceClient is the client API for MatterService service.
 //
 // For semantics around ctx use and closing/ending streaming RPCs, please refer to https://pkg.go.dev/google.golang.org/grpc/?tab=doc#ClientConn.NewStream.
 //
 // Every call here carries a signed identity.
-type ProjectServiceClient interface {
+type MatterServiceClient interface {
 	StartWork(ctx context.Context, in *StartWorkRequest, opts ...grpc.CallOption) (*StartWorkResponse, error)
 	ListReadyDocuments(ctx context.Context, in *ListReadyDocumentsRequest, opts ...grpc.CallOption) (*ListReadyDocumentsResponse, error)
 	// Writes to the activity log that this person takes a file out of the matter. No file is given without it.
@@ -671,70 +671,70 @@ type ProjectServiceClient interface {
 	FindChanges(ctx context.Context, in *FindChangesRequest, opts ...grpc.CallOption) (*FindChangesResponse, error)
 }
 
-type projectServiceClient struct {
+type matterServiceClient struct {
 	cc grpc.ClientConnInterface
 }
 
-func NewProjectServiceClient(cc grpc.ClientConnInterface) ProjectServiceClient {
-	return &projectServiceClient{cc}
+func NewMatterServiceClient(cc grpc.ClientConnInterface) MatterServiceClient {
+	return &matterServiceClient{cc}
 }
 
-func (c *projectServiceClient) StartWork(ctx context.Context, in *StartWorkRequest, opts ...grpc.CallOption) (*StartWorkResponse, error) {
+func (c *matterServiceClient) StartWork(ctx context.Context, in *StartWorkRequest, opts ...grpc.CallOption) (*StartWorkResponse, error) {
 	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
 	out := new(StartWorkResponse)
-	err := c.cc.Invoke(ctx, ProjectService_StartWork_FullMethodName, in, out, cOpts...)
+	err := c.cc.Invoke(ctx, MatterService_StartWork_FullMethodName, in, out, cOpts...)
 	if err != nil {
 		return nil, err
 	}
 	return out, nil
 }
 
-func (c *projectServiceClient) ListReadyDocuments(ctx context.Context, in *ListReadyDocumentsRequest, opts ...grpc.CallOption) (*ListReadyDocumentsResponse, error) {
+func (c *matterServiceClient) ListReadyDocuments(ctx context.Context, in *ListReadyDocumentsRequest, opts ...grpc.CallOption) (*ListReadyDocumentsResponse, error) {
 	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
 	out := new(ListReadyDocumentsResponse)
-	err := c.cc.Invoke(ctx, ProjectService_ListReadyDocuments_FullMethodName, in, out, cOpts...)
+	err := c.cc.Invoke(ctx, MatterService_ListReadyDocuments_FullMethodName, in, out, cOpts...)
 	if err != nil {
 		return nil, err
 	}
 	return out, nil
 }
 
-func (c *projectServiceClient) RecordExport(ctx context.Context, in *RecordExportRequest, opts ...grpc.CallOption) (*RecordExportResponse, error) {
+func (c *matterServiceClient) RecordExport(ctx context.Context, in *RecordExportRequest, opts ...grpc.CallOption) (*RecordExportResponse, error) {
 	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
 	out := new(RecordExportResponse)
-	err := c.cc.Invoke(ctx, ProjectService_RecordExport_FullMethodName, in, out, cOpts...)
+	err := c.cc.Invoke(ctx, MatterService_RecordExport_FullMethodName, in, out, cOpts...)
 	if err != nil {
 		return nil, err
 	}
 	return out, nil
 }
 
-func (c *projectServiceClient) CopyWithChanges(ctx context.Context, in *CopyWithChangesRequest, opts ...grpc.CallOption) (*CopyWithChangesResponse, error) {
+func (c *matterServiceClient) CopyWithChanges(ctx context.Context, in *CopyWithChangesRequest, opts ...grpc.CallOption) (*CopyWithChangesResponse, error) {
 	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
 	out := new(CopyWithChangesResponse)
-	err := c.cc.Invoke(ctx, ProjectService_CopyWithChanges_FullMethodName, in, out, cOpts...)
+	err := c.cc.Invoke(ctx, MatterService_CopyWithChanges_FullMethodName, in, out, cOpts...)
 	if err != nil {
 		return nil, err
 	}
 	return out, nil
 }
 
-func (c *projectServiceClient) FindChanges(ctx context.Context, in *FindChangesRequest, opts ...grpc.CallOption) (*FindChangesResponse, error) {
+func (c *matterServiceClient) FindChanges(ctx context.Context, in *FindChangesRequest, opts ...grpc.CallOption) (*FindChangesResponse, error) {
 	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
 	out := new(FindChangesResponse)
-	err := c.cc.Invoke(ctx, ProjectService_FindChanges_FullMethodName, in, out, cOpts...)
+	err := c.cc.Invoke(ctx, MatterService_FindChanges_FullMethodName, in, out, cOpts...)
 	if err != nil {
 		return nil, err
 	}
 	return out, nil
 }
 
-// ProjectServiceServer is the server API for ProjectService service.
-// All implementations must embed UnimplementedProjectServiceServer
+// MatterServiceServer is the server API for MatterService service.
+// All implementations must embed UnimplementedMatterServiceServer
 // for forward compatibility.
 //
 // Every call here carries a signed identity.
-type ProjectServiceServer interface {
+type MatterServiceServer interface {
 	StartWork(context.Context, *StartWorkRequest) (*StartWorkResponse, error)
 	ListReadyDocuments(context.Context, *ListReadyDocumentsRequest) (*ListReadyDocumentsResponse, error)
 	// Writes to the activity log that this person takes a file out of the matter. No file is given without it.
@@ -744,168 +744,168 @@ type ProjectServiceServer interface {
 	CopyWithChanges(context.Context, *CopyWithChangesRequest) (*CopyWithChangesResponse, error)
 	// Says where each change belongs, for the add-in, which makes it in an open document.
 	FindChanges(context.Context, *FindChangesRequest) (*FindChangesResponse, error)
-	mustEmbedUnimplementedProjectServiceServer()
+	mustEmbedUnimplementedMatterServiceServer()
 }
 
-// UnimplementedProjectServiceServer must be embedded to have
+// UnimplementedMatterServiceServer must be embedded to have
 // forward compatible implementations.
 //
 // NOTE: this should be embedded by value instead of pointer to avoid a nil
 // pointer dereference when methods are called.
-type UnimplementedProjectServiceServer struct{}
+type UnimplementedMatterServiceServer struct{}
 
-func (UnimplementedProjectServiceServer) StartWork(context.Context, *StartWorkRequest) (*StartWorkResponse, error) {
+func (UnimplementedMatterServiceServer) StartWork(context.Context, *StartWorkRequest) (*StartWorkResponse, error) {
 	return nil, status.Error(codes.Unimplemented, "method StartWork not implemented")
 }
-func (UnimplementedProjectServiceServer) ListReadyDocuments(context.Context, *ListReadyDocumentsRequest) (*ListReadyDocumentsResponse, error) {
+func (UnimplementedMatterServiceServer) ListReadyDocuments(context.Context, *ListReadyDocumentsRequest) (*ListReadyDocumentsResponse, error) {
 	return nil, status.Error(codes.Unimplemented, "method ListReadyDocuments not implemented")
 }
-func (UnimplementedProjectServiceServer) RecordExport(context.Context, *RecordExportRequest) (*RecordExportResponse, error) {
+func (UnimplementedMatterServiceServer) RecordExport(context.Context, *RecordExportRequest) (*RecordExportResponse, error) {
 	return nil, status.Error(codes.Unimplemented, "method RecordExport not implemented")
 }
-func (UnimplementedProjectServiceServer) CopyWithChanges(context.Context, *CopyWithChangesRequest) (*CopyWithChangesResponse, error) {
+func (UnimplementedMatterServiceServer) CopyWithChanges(context.Context, *CopyWithChangesRequest) (*CopyWithChangesResponse, error) {
 	return nil, status.Error(codes.Unimplemented, "method CopyWithChanges not implemented")
 }
-func (UnimplementedProjectServiceServer) FindChanges(context.Context, *FindChangesRequest) (*FindChangesResponse, error) {
+func (UnimplementedMatterServiceServer) FindChanges(context.Context, *FindChangesRequest) (*FindChangesResponse, error) {
 	return nil, status.Error(codes.Unimplemented, "method FindChanges not implemented")
 }
-func (UnimplementedProjectServiceServer) mustEmbedUnimplementedProjectServiceServer() {}
-func (UnimplementedProjectServiceServer) testEmbeddedByValue()                        {}
+func (UnimplementedMatterServiceServer) mustEmbedUnimplementedMatterServiceServer() {}
+func (UnimplementedMatterServiceServer) testEmbeddedByValue()                       {}
 
-// UnsafeProjectServiceServer may be embedded to opt out of forward compatibility for this service.
-// Use of this interface is not recommended, as added methods to ProjectServiceServer will
+// UnsafeMatterServiceServer may be embedded to opt out of forward compatibility for this service.
+// Use of this interface is not recommended, as added methods to MatterServiceServer will
 // result in compilation errors.
-type UnsafeProjectServiceServer interface {
-	mustEmbedUnimplementedProjectServiceServer()
+type UnsafeMatterServiceServer interface {
+	mustEmbedUnimplementedMatterServiceServer()
 }
 
-func RegisterProjectServiceServer(s grpc.ServiceRegistrar, srv ProjectServiceServer) {
-	// If the following call panics, it indicates UnimplementedProjectServiceServer was
+func RegisterMatterServiceServer(s grpc.ServiceRegistrar, srv MatterServiceServer) {
+	// If the following call panics, it indicates UnimplementedMatterServiceServer was
 	// embedded by pointer and is nil.  This will cause panics if an
 	// unimplemented method is ever invoked, so we test this at initialization
 	// time to prevent it from happening at runtime later due to I/O.
 	if t, ok := srv.(interface{ testEmbeddedByValue() }); ok {
 		t.testEmbeddedByValue()
 	}
-	s.RegisterService(&ProjectService_ServiceDesc, srv)
+	s.RegisterService(&MatterService_ServiceDesc, srv)
 }
 
-func _ProjectService_StartWork_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+func _MatterService_StartWork_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
 	in := new(StartWorkRequest)
 	if err := dec(in); err != nil {
 		return nil, err
 	}
 	if interceptor == nil {
-		return srv.(ProjectServiceServer).StartWork(ctx, in)
+		return srv.(MatterServiceServer).StartWork(ctx, in)
 	}
 	info := &grpc.UnaryServerInfo{
 		Server:     srv,
-		FullMethod: ProjectService_StartWork_FullMethodName,
+		FullMethod: MatterService_StartWork_FullMethodName,
 	}
 	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
-		return srv.(ProjectServiceServer).StartWork(ctx, req.(*StartWorkRequest))
+		return srv.(MatterServiceServer).StartWork(ctx, req.(*StartWorkRequest))
 	}
 	return interceptor(ctx, in, info, handler)
 }
 
-func _ProjectService_ListReadyDocuments_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+func _MatterService_ListReadyDocuments_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
 	in := new(ListReadyDocumentsRequest)
 	if err := dec(in); err != nil {
 		return nil, err
 	}
 	if interceptor == nil {
-		return srv.(ProjectServiceServer).ListReadyDocuments(ctx, in)
+		return srv.(MatterServiceServer).ListReadyDocuments(ctx, in)
 	}
 	info := &grpc.UnaryServerInfo{
 		Server:     srv,
-		FullMethod: ProjectService_ListReadyDocuments_FullMethodName,
+		FullMethod: MatterService_ListReadyDocuments_FullMethodName,
 	}
 	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
-		return srv.(ProjectServiceServer).ListReadyDocuments(ctx, req.(*ListReadyDocumentsRequest))
+		return srv.(MatterServiceServer).ListReadyDocuments(ctx, req.(*ListReadyDocumentsRequest))
 	}
 	return interceptor(ctx, in, info, handler)
 }
 
-func _ProjectService_RecordExport_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+func _MatterService_RecordExport_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
 	in := new(RecordExportRequest)
 	if err := dec(in); err != nil {
 		return nil, err
 	}
 	if interceptor == nil {
-		return srv.(ProjectServiceServer).RecordExport(ctx, in)
+		return srv.(MatterServiceServer).RecordExport(ctx, in)
 	}
 	info := &grpc.UnaryServerInfo{
 		Server:     srv,
-		FullMethod: ProjectService_RecordExport_FullMethodName,
+		FullMethod: MatterService_RecordExport_FullMethodName,
 	}
 	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
-		return srv.(ProjectServiceServer).RecordExport(ctx, req.(*RecordExportRequest))
+		return srv.(MatterServiceServer).RecordExport(ctx, req.(*RecordExportRequest))
 	}
 	return interceptor(ctx, in, info, handler)
 }
 
-func _ProjectService_CopyWithChanges_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+func _MatterService_CopyWithChanges_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
 	in := new(CopyWithChangesRequest)
 	if err := dec(in); err != nil {
 		return nil, err
 	}
 	if interceptor == nil {
-		return srv.(ProjectServiceServer).CopyWithChanges(ctx, in)
+		return srv.(MatterServiceServer).CopyWithChanges(ctx, in)
 	}
 	info := &grpc.UnaryServerInfo{
 		Server:     srv,
-		FullMethod: ProjectService_CopyWithChanges_FullMethodName,
+		FullMethod: MatterService_CopyWithChanges_FullMethodName,
 	}
 	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
-		return srv.(ProjectServiceServer).CopyWithChanges(ctx, req.(*CopyWithChangesRequest))
+		return srv.(MatterServiceServer).CopyWithChanges(ctx, req.(*CopyWithChangesRequest))
 	}
 	return interceptor(ctx, in, info, handler)
 }
 
-func _ProjectService_FindChanges_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+func _MatterService_FindChanges_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
 	in := new(FindChangesRequest)
 	if err := dec(in); err != nil {
 		return nil, err
 	}
 	if interceptor == nil {
-		return srv.(ProjectServiceServer).FindChanges(ctx, in)
+		return srv.(MatterServiceServer).FindChanges(ctx, in)
 	}
 	info := &grpc.UnaryServerInfo{
 		Server:     srv,
-		FullMethod: ProjectService_FindChanges_FullMethodName,
+		FullMethod: MatterService_FindChanges_FullMethodName,
 	}
 	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
-		return srv.(ProjectServiceServer).FindChanges(ctx, req.(*FindChangesRequest))
+		return srv.(MatterServiceServer).FindChanges(ctx, req.(*FindChangesRequest))
 	}
 	return interceptor(ctx, in, info, handler)
 }
 
-// ProjectService_ServiceDesc is the grpc.ServiceDesc for ProjectService service.
+// MatterService_ServiceDesc is the grpc.ServiceDesc for MatterService service.
 // It's only intended for direct use with grpc.RegisterService,
 // and not to be introspected or modified (even as a copy)
-var ProjectService_ServiceDesc = grpc.ServiceDesc{
-	ServiceName: "legalai.core.v1.ProjectService",
-	HandlerType: (*ProjectServiceServer)(nil),
+var MatterService_ServiceDesc = grpc.ServiceDesc{
+	ServiceName: "legalai.core.v1.MatterService",
+	HandlerType: (*MatterServiceServer)(nil),
 	Methods: []grpc.MethodDesc{
 		{
 			MethodName: "StartWork",
-			Handler:    _ProjectService_StartWork_Handler,
+			Handler:    _MatterService_StartWork_Handler,
 		},
 		{
 			MethodName: "ListReadyDocuments",
-			Handler:    _ProjectService_ListReadyDocuments_Handler,
+			Handler:    _MatterService_ListReadyDocuments_Handler,
 		},
 		{
 			MethodName: "RecordExport",
-			Handler:    _ProjectService_RecordExport_Handler,
+			Handler:    _MatterService_RecordExport_Handler,
 		},
 		{
 			MethodName: "CopyWithChanges",
-			Handler:    _ProjectService_CopyWithChanges_Handler,
+			Handler:    _MatterService_CopyWithChanges_Handler,
 		},
 		{
 			MethodName: "FindChanges",
-			Handler:    _ProjectService_FindChanges_Handler,
+			Handler:    _MatterService_FindChanges_Handler,
 		},
 	},
 	Streams:  []grpc.StreamDesc{},

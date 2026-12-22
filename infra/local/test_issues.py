@@ -12,10 +12,10 @@ from samples import LETTER, SCAN, TYPED, add, scanned_pdf, typed_pdf, word
 
 asha, bilal = Person().sign_in("asha"), Person().sign_in("bilal")
 _, client = asha.call("POST", "/api/core/v1/clients", {"name": "Findings Test Client"})
-_, project = asha.call(
-    "POST", "/api/core/v1/projects", {"clientId": client["id"], "name": "Loom quarrel", "kind": "litigation"}
+_, matter = asha.call(
+    "POST", "/api/core/v1/matters", {"clientId": client["id"], "name": "Loom quarrel", "kind": "litigation"}
 )
-docs, path = f"/api/core/v1/projects/{project['id']}/documents", f"/api/agents/v1/projects/{project['id']}/issues"
+docs, path = f"/api/core/v1/matters/{matter['id']}/documents", f"/api/agents/v1/matters/{matter['id']}/issues"
 
 
 def look():
@@ -58,7 +58,7 @@ for i in found["issues"]:
     if len(i["sources"]) < (2 if i["kind"] == "contradiction" else 1):
         bad.append(i)
     for s in i["sources"]:
-        code, view = asha.call("GET", f"/api/research/v1/projects/{project['id']}/file-passages/{s['passageId']}")
+        code, view = asha.call("GET", f"/api/research/v1/matters/{matter['id']}/file-passages/{s['passageId']}")
         if (
             code != 200
             or view["title"] != s["title"]
@@ -82,7 +82,7 @@ if found["issues"]:
         "the dismissal is in the activity log",
         [
             e["what"]
-            for e in asha.call("GET", f"/api/core/v1/projects/{project['id']}/log?kind=decisions")[1]["entries"]
+            for e in asha.call("GET", f"/api/core/v1/matters/{matter['id']}/log?kind=decisions")[1]["entries"]
         ][:1]
         == ["Dismissed a problem the AI found"],
     )
@@ -91,5 +91,5 @@ if found["issues"]:
     check(
         "looking again keeps the decision", next(i for i in again["issues"] if i["id"] == one)["review"] == "dismissed"
     )
-print(f"\n{len(failures)} failed; project {project['id']}")
+print(f"\n{len(failures)} failed; matter {matter['id']}")
 sys.exit(1 if failures else 0)

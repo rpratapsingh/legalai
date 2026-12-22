@@ -37,18 +37,18 @@ func TestRequestsAreCountedByPatternOnly(t *testing.T) {
 	defer Start(context.Background(), "test")()
 	r := chi.NewRouter()
 	r.Use(HTTP)
-	r.Get("/v1/projects/{id}/wall-targets", func(w http.ResponseWriter, _ *http.Request) { w.WriteHeader(http.StatusTeapot) })
+	r.Get("/v1/matters/{id}/wall-targets", func(w http.ResponseWriter, _ *http.Request) { w.WriteHeader(http.StatusTeapot) })
 	r.Get("/v1/stream", func(w http.ResponseWriter, _ *http.Request) {
 		if err := http.NewResponseController(w).Flush(); err != nil {
 			t.Errorf("a stream cannot flush any more: %v", err)
 		}
 	})
-	for _, path := range []string{"/v1/projects/zanzibar-7/wall-targets?name=zanzibar", "/v1/stream", "/zanzibar"} {
+	for _, path := range []string{"/v1/matters/zanzibar-7/wall-targets?name=zanzibar", "/v1/stream", "/zanzibar"} {
 		r.ServeHTTP(httptest.NewRecorder(), httptest.NewRequest("GET", path, nil))
 	}
 	r.ServeHTTP(httptest.NewRecorder(), httptest.NewRequest("ZANZIBAR", "/v1/stream", nil))
 	got := scrape(t)
-	for _, want := range []string{`code="418",method="GET",route="/v1/projects/{id}/wall-targets"`, `code="200",method="GET",route="/v1/stream"`, `code="404",method="GET",route="none"`, `method="other"`} {
+	for _, want := range []string{`code="418",method="GET",route="/v1/matters/{id}/wall-targets"`, `code="200",method="GET",route="/v1/stream"`, `code="404",method="GET",route="none"`, `method="other"`} {
 		if !strings.Contains(got, want) {
 			t.Errorf("not measured: %s", want)
 		}

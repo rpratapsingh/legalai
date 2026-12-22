@@ -5,12 +5,12 @@ option go_package = "legalai.local/legalai/contracts/gen/go/researchv1;researchv
 // For the agents service, whose tasks appear in the same threads as quick
 // answers. Every call carries a signed identity and a hidden thread is not found.
 service ThreadService {
-  // Starts a thread with this ID, or checks that it belongs to this project.
+  // Starts a thread with this ID, or checks that it belongs to this matter.
   rpc OpenThread(OpenThreadRequest) returns (OpenThreadResponse);
   // The latest finished questions and their checked answers, oldest first.
   rpc ReadThread(ReadThreadRequest) returns (ReadThreadResponse);
 }
-message OpenThreadRequest { string thread_id = 1; string project_id = 2; string title = 3; }
+message OpenThreadRequest { string thread_id = 1; string matter_id = 2; string title = 3; }
 message OpenThreadResponse {}
 message ReadThreadRequest { string thread_id = 1; int32 limit = 2; }
 message ReadThreadResponse { repeated Exchange exchanges = 1; }

@@ -93,7 +93,7 @@ func (s *server) Ask(ctx context.Context, r AskRequestObject) (AskResponseObject
 			return nil, errInvalid
 		}
 	}
-	thread, err := s.threads.Start(ctx, authz.From(ctx), threads.Ask{ID: r.Body.Id, Project: r.ProjectId, Thread: r.Body.ThreadId, Text: text, Confirmed: r.Body.Confirmed != nil && *r.Body.Confirmed, LookIn: lookIn})
+	thread, err := s.threads.Start(ctx, authz.From(ctx), threads.Ask{ID: r.Body.Id, Matter: r.MatterId, Thread: r.Body.ThreadId, Text: text, Confirmed: r.Body.Confirmed != nil && *r.Body.Confirmed, LookIn: lookIn})
 	return Ask202JSONResponse{QuestionId: r.Body.Id, ThreadId: thread}, err
 }
 
@@ -105,10 +105,10 @@ func (s *server) ListThreads(ctx context.Context, r ListThreadsRequestObject) (L
 	var out []ThreadSummary
 	err := s.threads.DB.Write(ctx, authz.From(ctx), func(tx pgx.Tx) error {
 		var one int
-		if err := tx.QueryRow(ctx, `SELECT 1 FROM core.project_access WHERE project_id=$1`, r.ProjectId).Scan(&one); err != nil {
+		if err := tx.QueryRow(ctx, `SELECT 1 FROM core.matter_access WHERE matter_id=$1`, r.MatterId).Scan(&one); err != nil {
 			return err
 		}
-		rows, err := tx.Query(ctx, `SELECT created_at, id, title FROM research.threads WHERE project_id=$1 ORDER BY created_at DESC, id LIMIT 200`, r.ProjectId)
+		rows, err := tx.Query(ctx, `SELECT created_at, id, title FROM research.threads WHERE matter_id=$1 ORDER BY created_at DESC, id LIMIT 200`, r.MatterId)
 		if err != nil {
 			return err
 		}
@@ -123,7 +123,7 @@ func (s *server) ListThreads(ctx context.Context, r ListThreadsRequestObject) (L
 func (s *server) GetThread(ctx context.Context, r GetThreadRequestObject) (GetThreadResponseObject, error) {
 	out := Thread{Id: r.ThreadId, Questions: []Question{}}
 	err := s.threads.DB.Write(ctx, authz.From(ctx), func(tx pgx.Tx) error {
-		if err := tx.QueryRow(ctx, `SELECT project_id, title FROM research.threads WHERE id=$1`, r.ThreadId).Scan(&out.ProjectId, &out.Title); err != nil {
+		if err := tx.QueryRow(ctx, `SELECT matter_id, title FROM research.threads WHERE id=$1`, r.ThreadId).Scan(&out.MatterId, &out.Title); err != nil {
 			return err
 		}
 		rows, err := tx.Query(ctx, `SELECT q.id, q.body, q.asked_at, q.status, q.removed, q.keyword_only, COALESCE((SELECT jsonb_agg(jsonb_build_object('number',p.ordinal,'text',p.body,'sources',p.sources,'warning',nullif(p.warning,'')) ORDER BY p.ordinal)
@@ -171,7 +171,7 @@ func (s *server) GetFilePassage(ctx context.Context, r GetFilePassageRequestObje
 		return nil, pgx.ErrNoRows
 	}
 	if err := s.threads.DB.Write(ctx, authz.From(ctx), func(tx pgx.Tx) error {
-		_, err := tx.Exec(ctx, `SELECT core.log_use($1,'source.opened',$2)`, r.ProjectId, r.PassageId)
+		_, err := tx.Exec(ctx, `SELECT core.log_use($1,'source.opened',$2)`, r.MatterId, r.PassageId)
 		return err
 	}); err != nil {
 		return nil, err

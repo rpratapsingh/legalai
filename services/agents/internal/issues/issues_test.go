@@ -47,25 +47,25 @@ func TestHere(t *testing.T) {
 
 // world stands in for the other services. The database is real.
 type world struct {
-	t                        *testing.T
-	admin                    *pgx.Conn
-	a                        *Activities
-	key                      ed25519.PrivateKey
-	firm, asha, project, run uuid.UUID
-	mu                       sync.Mutex
-	docs                     []*corepb.ReadyDocument
-	text                     map[string][]string
-	say                      func(schema, sources string) string
-	refuse                   string // claims with these words are not supported
-	broken                   string
-	locked, ended            bool
+	t                       *testing.T
+	admin                   *pgx.Conn
+	a                       *Activities
+	key                     ed25519.PrivateKey
+	firm, asha, matter, run uuid.UUID
+	mu                      sync.Mutex
+	docs                    []*corepb.ReadyDocument
+	text                    map[string][]string
+	say                     func(schema, sources string) string
+	refuse                  string // claims with these words are not supported
+	broken                  string
+	locked, ended           bool
 }
 type work struct {
 	corepb.WorkServiceClient
 	*world
 }
-type projects struct {
-	corepb.ProjectServiceClient
+type matters struct {
+	corepb.MatterServiceClient
 	*world
 }
 type search struct {
@@ -96,7 +96,7 @@ func (w work) OpenWork(context.Context, *corepb.OpenWorkRequest, ...grpc.CallOpt
 		return nil, status.Error(codes.NotFound, "no")
 	}
 	token, err := authz.Issue(w.key, w.firm, w.asha, time.Now())
-	return &corepb.OpenWorkResponse{Scope: token, ProjectId: w.project.String()}, err
+	return &corepb.OpenWorkResponse{Scope: token, MatterId: w.matter.String()}, err
 }
 func (w work) EndWork(context.Context, *corepb.EndWorkRequest, ...grpc.CallOption) (*corepb.EndWorkResponse, error) {
 	w.mu.Lock()
@@ -104,7 +104,7 @@ func (w work) EndWork(context.Context, *corepb.EndWorkRequest, ...grpc.CallOptio
 	w.ended = true
 	return &corepb.EndWorkResponse{}, nil
 }
-func (w projects) ListReadyDocuments(context.Context, *corepb.ListReadyDocumentsRequest, ...grpc.CallOption) (*corepb.ListReadyDocumentsResponse, error) {
+func (w matters) ListReadyDocuments(context.Context, *corepb.ListReadyDocumentsRequest, ...grpc.CallOption) (*corepb.ListReadyDocumentsResponse, error) {
 	return &corepb.ListReadyDocumentsResponse{Documents: w.docs}, nil
 }
 func (w search) ListPassages(_ context.Context, in *spb.ListPassagesRequest, _ ...grpc.CallOption) (*spb.ListPassagesResponse, error) {
@@ -155,21 +155,21 @@ func setup(t *testing.T) *world {
 		t.Fatal(err)
 	}
 	public, key, _ := ed25519.GenerateKey(nil)
-	w := &world{t: t, admin: admin, key: key, firm: uuid.New(), asha: uuid.New(), project: uuid.New(), run: uuid.New(), text: map[string][]string{}}
-	w.a = &Activities{Base: job.Base{DB: db, Work: work{world: w}, Public: public}, Projects: projects{world: w}, Files: search{world: w}, Models: model{world: w}, Recipe: recipe, Batch: 2}
+	w := &world{t: t, admin: admin, key: key, firm: uuid.New(), asha: uuid.New(), matter: uuid.New(), run: uuid.New(), text: map[string][]string{}}
+	w.a = &Activities{Base: job.Base{DB: db, Work: work{world: w}, Public: public}, Matters: matters{world: w}, Files: search{world: w}, Models: model{world: w}, Recipe: recipe, Batch: 2}
 	client := uuid.New()
 	w.sql("INSERT INTO core.firms VALUES ($1,'F')", w.firm)
-	w.sql("INSERT INTO core.users (id,firm_id,email) VALUES ($1,$2,'asha@example.test')", w.asha, w.firm)
+	w.sql("INSERT INTO core.people (id,firm_id,email) VALUES ($1,$2,'asha@example.test')", w.asha, w.firm)
 	w.sql("INSERT INTO core.clients (id,firm_id,name,created_by) VALUES ($1,$2,'C',$3)", client, w.firm, w.asha)
-	w.sql("INSERT INTO core.projects (id,firm_id,client_id,name,kind) VALUES ($1,$2,$3,'P','litigation')", w.project, w.firm, client)
-	w.sql("INSERT INTO core.project_members VALUES ($1,$2,$3,'owner')", w.firm, w.project, w.asha)
+	w.sql("INSERT INTO core.matters (id,firm_id,client_id,name,kind) VALUES ($1,$2,$3,'P','litigation')", w.matter, w.firm, client)
+	w.sql("INSERT INTO core.matter_members VALUES ($1,$2,$3,'owner')", w.firm, w.matter, w.asha)
 	w.begin()
 	return w
 }
 
 func (w *world) begin() {
 	w.run, w.ended = uuid.New(), false
-	w.sql("INSERT INTO agents.issue_runs (id,firm_id,project_id,started_by,recipe_version) VALUES ($1,$2,$3,$4,1)", w.run, w.firm, w.project, w.asha)
+	w.sql("INSERT INTO agents.issue_runs (id,firm_id,matter_id,started_by,recipe_version) VALUES ($1,$2,$3,$4,1)", w.run, w.firm, w.matter, w.asha)
 }
 
 func (w *world) sql(q string, a ...any) {
@@ -360,7 +360,7 @@ func TestStopAndLostAccess(t *testing.T) {
 		w.say = func(schema, sources string) string {
 			if lose {
 				w.locked = true
-				w.sql("DELETE FROM core.project_members")
+				w.sql("DELETE FROM core.matter_members")
 			} else {
 				env.SignalWorkflow(Signal, "stop")
 			}

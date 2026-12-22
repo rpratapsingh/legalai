@@ -24,8 +24,8 @@ type testFirm struct {
 	t                                        *testing.T
 	admin                                    *pgx.Conn
 	firm, other, asha, vera, omar, boss, eve uuid.UUID
-	project, client                          uuid.UUID
-	call                                     func(user uuid.UUID, method, path, body string) (int, string)
+	matter, client                           uuid.UUID
+	call                                     func(person uuid.UUID, method, path, body string) (int, string)
 }
 
 func newOffice(t *testing.T) *testFirm {
@@ -41,24 +41,24 @@ func newOffice(t *testing.T) *testFirm {
 		t.Fatal(err)
 	}
 	t.Cleanup(func() { conn.Close(ctx) })
-	o := &testFirm{t: t, admin: conn, firm: uuid.New(), other: uuid.New(), asha: uuid.New(), vera: uuid.New(), omar: uuid.New(), boss: uuid.New(), eve: uuid.New(), project: uuid.New(), client: uuid.New()}
+	o := &testFirm{t: t, admin: conn, firm: uuid.New(), other: uuid.New(), asha: uuid.New(), vera: uuid.New(), omar: uuid.New(), boss: uuid.New(), eve: uuid.New(), matter: uuid.New(), client: uuid.New()}
 	o.sql("INSERT INTO core.firms VALUES ($1,'F'),($2,'G')", o.firm, o.other)
-	o.sql(`INSERT INTO core.users (id,firm_id,email,name,is_admin) VALUES ($1,$6,'asha@f.test','Asha',false),($2,$6,'vera@f.test','Vera',false),($3,$6,'omar@f.test','Omar',false),($4,$6,'boss@f.test','Boss',true),($5,$7,'eve@g.test','Eve',true)`,
+	o.sql(`INSERT INTO core.people (id,firm_id,email,name,is_admin) VALUES ($1,$6,'asha@f.test','Asha',false),($2,$6,'vera@f.test','Vera',false),($3,$6,'omar@f.test','Omar',false),($4,$6,'boss@f.test','Boss',true),($5,$7,'eve@g.test','Eve',true)`,
 		o.asha, o.vera, o.omar, o.boss, o.eve, o.firm, o.other)
 	o.sql("INSERT INTO core.clients (id,firm_id,name,created_by) VALUES ($1,$2,'Client',$3)", o.client, o.firm, o.asha)
-	o.sql("INSERT INTO core.projects (id,firm_id,client_id,name,kind) VALUES ($1,$2,$3,'Matter','litigation')", o.project, o.firm, o.client)
-	o.sql("INSERT INTO core.project_members VALUES ($1,$2,$3,'owner'),($1,$2,$4,'viewer')", o.firm, o.project, o.asha, o.vera)
+	o.sql("INSERT INTO core.matters (id,firm_id,client_id,name,kind) VALUES ($1,$2,$3,'Matter','litigation')", o.matter, o.firm, o.client)
+	o.sql("INSERT INTO core.matter_members VALUES ($1,$2,$3,'owner'),($1,$2,$4,'viewer')", o.firm, o.matter, o.asha, o.vera)
 	pub, key, _ := ed25519.GenerateKey(nil)
 	store := &fakes{}
 	h := New(db, store, store, nil, nil, nil, nil, pub)
-	o.call = func(user uuid.UUID, method, path, body string) (int, string) {
+	o.call = func(person uuid.UUID, method, path, body string) (int, string) {
 		r := httptest.NewRequest(method, "/v1"+path, strings.NewReader(body))
 		r.Header.Set("Content-Type", "application/json")
 		firm := o.firm
-		if user == o.eve {
+		if person == o.eve {
 			firm = o.other
 		}
-		token, _ := authz.Issue(key, firm, user, time.Now())
+		token, _ := authz.Issue(key, firm, person, time.Now())
 		r.Header.Set(authz.Header, token)
 		w := httptest.NewRecorder()
 		h.ServeHTTP(w, r)
@@ -74,18 +74,18 @@ func (o *testFirm) sql(q string, a ...any) {
 	}
 }
 
-func (o *testFirm) ok(want int, user uuid.UUID, method, path, body string) string {
+func (o *testFirm) ok(want int, person uuid.UUID, method, path, body string) string {
 	o.t.Helper()
-	got, text := o.call(user, method, path, body)
+	got, text := o.call(person, method, path, body)
 	if got != want {
 		o.t.Errorf("%s %s answered %d, want %d: %s", method, path, got, want, text)
 	}
 	return text
 }
 
-func (o *testFirm) role(user uuid.UUID) (role string) {
+func (o *testFirm) role(person uuid.UUID) (role string) {
 	o.t.Helper()
-	if err := o.admin.QueryRow(context.Background(), "SELECT coalesce((SELECT role FROM core.project_access WHERE user_id=$1 AND project_id=$2),'none')", user, o.project).Scan(&role); err != nil {
+	if err := o.admin.QueryRow(context.Background(), "SELECT coalesce((SELECT role FROM core.matter_access WHERE person_id=$1 AND matter_id=$2),'none')", person, o.matter).Scan(&role); err != nil {
 		o.t.Fatal(err)
 	}
 	return role
@@ -96,7 +96,7 @@ func TestWhoMayManagePeople(t *testing.T) {
 	o := newOffice(t)
 	group := uuid.New()
 	o.sql("INSERT INTO core.groups (id,firm_id,name) VALUES ($1,$2,'Tax')", group, o.firm)
-	matter := "/projects/" + o.project.String()
+	matter := "/matters/" + o.matter.String()
 	person := `{"name":"Omar","isAdmin":false,"active":true}`
 	for _, c := range []struct {
 		method, path, body             string
@@ -117,7 +117,7 @@ func TestWhoMayManagePeople(t *testing.T) {
 		{"PUT", "/sign-in/code", `{"on":true}`, 404, 404, 404, 204, 204},
 		{"POST", "/people/" + o.omar.String() + "/invitation", `{"startOver":false}`, 404, 404, 404, 400, 404}, // no service for it here
 		{"GET", "/matters-without-owner", "", 404, 404, 404, 200, 200},
-		{"POST", "/matters-without-owner/" + o.project.String(), `{"userId":"` + o.omar.String() + `"}`, 404, 404, 404, 404, 404}, // it has an owner
+		{"POST", "/matters-without-owner/" + o.matter.String(), `{"personId":"` + o.omar.String() + `"}`, 404, 404, 404, 404, 404}, // it has an owner
 		{"GET", matter, "", 200, 200, 404, 404, 404},
 	} {
 		for i, who := range []struct {
@@ -145,7 +145,7 @@ func TestWhoMayManagePeople(t *testing.T) {
 
 func TestGroupsOpenMatters(t *testing.T) {
 	o := newOffice(t)
-	group, matter := uuid.NewString(), "/projects/"+o.project.String()
+	group, matter := uuid.NewString(), "/matters/"+o.matter.String()
 	o.ok(204, o.boss, "PUT", "/groups/"+group, `{"name":"Tax"}`)
 	o.ok(409, o.boss, "PUT", "/groups/"+uuid.NewString(), `{"name":" TAX "}`)
 	in := "/groups/" + group + "/members/"
@@ -162,13 +162,13 @@ func TestGroupsOpenMatters(t *testing.T) {
 	}
 	// Someone who joins the group later gets in, and a wall beats the group.
 	late := uuid.New()
-	o.sql("INSERT INTO core.users (id,firm_id,email) VALUES ($1,$2,'late@f.test')", late, o.firm)
+	o.sql("INSERT INTO core.people (id,firm_id,email) VALUES ($1,$2,'late@f.test')", late, o.firm)
 	o.ok(204, o.boss, "PUT", in+late.String(), "")
 	if o.role(late) != "editor" {
 		t.Error("a new member of the group was left out")
 	}
 	o.ok(400, o.boss, "PUT", in+o.boss.String(), "") // another admin changes an admin's own groups
-	o.sql("INSERT INTO core.ethical_walls (firm_id,user_id,client_id,reason,created_by) VALUES ($1,$2,$3,'x',$4)", o.firm, o.omar, o.client, o.boss)
+	o.sql("INSERT INTO core.ethical_walls (firm_id,person_id,client_id,reason,created_by) VALUES ($1,$2,$3,'x',$4)", o.firm, o.omar, o.client, o.boss)
 	o.ok(404, o.omar, "GET", matter, "")
 	o.ok(204, o.boss, "DELETE", in+late.String(), "")
 	if o.role(late) != "none" {
@@ -199,10 +199,10 @@ func TestLeavingTheFirm(t *testing.T) {
 	set(404, o.boss, o.omar, false, true) // no longer an admin
 	set(204, o.omar, o.boss, true, true)
 
-	o.sql("INSERT INTO core.sessions (token_hash,firm_id,user_id) VALUES ('\\x01',$1,$2)", o.firm, o.asha)
+	o.sql("INSERT INTO core.sessions (token_hash,firm_id,person_id) VALUES ('\\x01',$1,$2)", o.firm, o.asha)
 	set(204, o.boss, o.asha, false, false)
 	var sessions int
-	if err := o.admin.QueryRow(context.Background(), "SELECT count(*) FROM core.sessions WHERE user_id=$1", o.asha).Scan(&sessions); err != nil || sessions != 0 || o.role(o.asha) != "none" {
+	if err := o.admin.QueryRow(context.Background(), "SELECT count(*) FROM core.sessions WHERE person_id=$1", o.asha).Scan(&sessions); err != nil || sessions != 0 || o.role(o.asha) != "none" {
 		t.Errorf("%d sessions are left and the role is %s, %v", sessions, o.role(o.asha), err)
 	}
 	if got := o.ok(200, o.vera, "GET", "/people", ""); strings.Contains(got, "asha") {
@@ -215,18 +215,18 @@ func TestLeavingTheFirm(t *testing.T) {
 	// Their matter has no owner now. An admin names one, and it cannot be the admin.
 	give := func(want int, by, to uuid.UUID) {
 		t.Helper()
-		o.ok(want, by, "POST", "/matters-without-owner/"+o.project.String(), `{"userId":"`+to.String()+`"}`)
+		o.ok(want, by, "POST", "/matters-without-owner/"+o.matter.String(), `{"personId":"`+to.String()+`"}`)
 	}
 	if got := o.ok(200, o.boss, "GET", "/matters-without-owner", ""); !strings.Contains(got, `"name":"Matter"`) {
 		t.Errorf("the matter is not listed: %s", got)
 	}
-	o.ok(404, o.boss, "GET", "/projects/"+o.project.String(), "")
+	o.ok(404, o.boss, "GET", "/matters/"+o.matter.String(), "")
 	give(400, o.boss, o.boss)
 	give(400, o.boss, o.asha) // inactive
 	give(400, o.boss, o.eve)  // another firm
 	give(404, o.eve, o.eve)
 	give(404, o.vera, o.vera)
-	o.sql("INSERT INTO core.ethical_walls (firm_id,user_id,project_id,reason,created_by) VALUES ($1,$2,$3,'x',$4)", o.firm, o.vera, o.project, o.boss)
+	o.sql("INSERT INTO core.ethical_walls (firm_id,person_id,matter_id,reason,created_by) VALUES ($1,$2,$3,'x',$4)", o.firm, o.vera, o.matter, o.boss)
 	give(400, o.boss, o.vera) // behind a wall, so they could not open it
 	o.sql("DELETE FROM core.ethical_walls")
 	give(204, o.boss, o.vera)
@@ -237,7 +237,7 @@ func TestLeavingTheFirm(t *testing.T) {
 
 	// A wall against the admin hides the matter here too.
 	set(204, o.boss, o.vera, false, false)
-	o.sql("INSERT INTO core.ethical_walls (firm_id,user_id,client_id,reason,created_by) VALUES ($1,$2,$3,'x',$4)", o.firm, o.boss, o.client, o.omar)
+	o.sql("INSERT INTO core.ethical_walls (firm_id,person_id,client_id,reason,created_by) VALUES ($1,$2,$3,'x',$4)", o.firm, o.boss, o.client, o.omar)
 	if got := o.ok(200, o.boss, "GET", "/matters-without-owner", ""); strings.Contains(got, "Matter") {
 		t.Errorf("a wall did not hide the matter: %s", got)
 	}
@@ -255,11 +255,11 @@ func TestAnAddressBelongsToOnePerson(t *testing.T) {
 	add(409, "eve@g.test") // in another firm; the answer does not say where
 	add(400, "Name <x@f.test>")
 	add(400, "")
-	matter := "/projects/" + o.project.String()
+	matter := "/matters/" + o.matter.String()
 	o.ok(400, o.asha, "PUT", matter+"/members/"+o.eve.String(), `{"role":"viewer"}`)
 	o.ok(400, o.asha, "DELETE", matter+"/members/"+o.asha.String(), "") // the only owner
 	var lines int
-	if err := o.admin.QueryRow(context.Background(), "SELECT count(*) FROM core.audit_events WHERE action='person.added' AND user_id=$1", o.boss).Scan(&lines); err != nil || lines != 1 {
+	if err := o.admin.QueryRow(context.Background(), "SELECT count(*) FROM core.audit_events WHERE action='person.added' AND person_id=$1", o.boss).Scan(&lines); err != nil || lines != 1 {
 		t.Errorf("the log has %d lines, %v", lines, err)
 	}
 }

@@ -85,21 +85,21 @@ func (s *Service) Close(ctx context.Context) {
 }
 
 type Ask struct {
-	ID, Project uuid.UUID
-	Thread      *uuid.UUID
-	Text        string
-	Confirmed   bool
-	LookIn      string // both, files or law
+	ID, Matter uuid.UUID
+	Thread     *uuid.UUID
+	Text       string
+	Confirmed  bool
+	LookIn     string // both, files or law
 }
 
 // Start saves the question and begins the answer. A repeated ID changes nothing.
 func (s *Service) Start(ctx context.Context, who authz.AccessScope, a Ask) (thread uuid.UUID, err error) {
 	fresh := false
 	err = s.DB.Write(ctx, who, func(tx pgx.Tx) error {
-		var project, by uuid.UUID
-		err := tx.QueryRow(ctx, `SELECT thread_id, project_id, asked_by FROM research.questions WHERE id=$1`, a.ID).Scan(&thread, &project, &by)
+		var matter, by uuid.UUID
+		err := tx.QueryRow(ctx, `SELECT thread_id, matter_id, asked_by FROM research.questions WHERE id=$1`, a.ID).Scan(&thread, &matter, &by)
 		if err == nil {
-			if project != a.Project || by != who.UserID() {
+			if matter != a.Matter || by != who.PersonID() {
 				return pgx.ErrNoRows
 			}
 			return nil
@@ -114,15 +114,15 @@ func (s *Service) Start(ctx context.Context, who authz.AccessScope, a Ask) (thre
 			thread = *a.Thread
 		} else {
 			thread = uuid.Must(uuid.NewV7())
-			if _, err := tx.Exec(ctx, `INSERT INTO research.threads (id,firm_id,project_id,title,created_by) VALUES ($1,$2,$3,$4,$5)`, thread, who.FirmID(), a.Project, title(a.Text), who.UserID()); err != nil {
+			if _, err := tx.Exec(ctx, `INSERT INTO research.threads (id,firm_id,matter_id,title,created_by) VALUES ($1,$2,$3,$4,$5)`, thread, who.FirmID(), a.Matter, title(a.Text), who.PersonID()); err != nil {
 				return err
 			}
 		}
 		fresh = true
-		_, err = tx.Exec(ctx, `INSERT INTO research.questions (id,firm_id,project_id,thread_id,asked_by,body,confirmed,look_in) VALUES ($1,$2,$3,$4,$5,$6,$7,$8)`,
-			a.ID, who.FirmID(), a.Project, thread, who.UserID(), a.Text, a.Confirmed, a.LookIn)
+		_, err = tx.Exec(ctx, `INSERT INTO research.questions (id,firm_id,matter_id,thread_id,asked_by,body,confirmed,look_in) VALUES ($1,$2,$3,$4,$5,$6,$7,$8)`,
+			a.ID, who.FirmID(), a.Matter, thread, who.PersonID(), a.Text, a.Confirmed, a.LookIn)
 		if err == nil {
-			_, err = tx.Exec(ctx, `SELECT core.log_use($1,'question.asked',$2)`, a.Project, a.ID)
+			_, err = tx.Exec(ctx, `SELECT core.log_use($1,'question.asked',$2)`, a.Matter, a.ID)
 		}
 		return err
 	})
@@ -138,12 +138,12 @@ func (s *Service) run(from trace.SpanContext, who authz.AccessScope, a Ask) {
 	defer s.running.Done()
 	ctx, cancel := context.WithTimeout(trace.ContextWithRemoteSpanContext(s.quit, from), s.Limit)
 	defer cancel()
-	ctx = usage.With(ctx, who, a.Project)
+	ctx = usage.With(ctx, who, a.Matter)
 	ctx = usage.Work(ctx, "question", a.ID)
 	go s.watch(ctx, cancel, who, a.ID)
 	n := 0
 	began := time.Now()
-	r, err := s.Engine.Run(ctx, answer.Question{Text: a.Text, Confirmed: a.Confirmed, LookIn: a.LookIn, Project: a.Project.String(), Who: who}, answer.Out{
+	r, err := s.Engine.Run(ctx, answer.Question{Text: a.Text, Confirmed: a.Confirmed, LookIn: a.LookIn, Matter: a.Matter.String(), Who: who}, answer.Out{
 		Status: func(string) error { return nil },
 		Paragraph: func(text string, used []answer.Source, warning string) error {
 			sources := make([]Source, len(used))
@@ -157,8 +157,8 @@ func (s *Service) run(from trace.SpanContext, who authz.AccessScope, a Ask) {
 			n++
 			// The row rules check access again here, before anyone can see it.
 			return s.DB.Write(ctx, who, func(tx pgx.Tx) error {
-				_, err := tx.Exec(ctx, `INSERT INTO research.paragraphs (question_id,ordinal,firm_id,project_id,body,sources,warning) VALUES ($1,$2,$3,$4,$5,$6,$7)`,
-					a.ID, n, who.FirmID(), a.Project, text, raw, warning)
+				_, err := tx.Exec(ctx, `INSERT INTO research.paragraphs (question_id,ordinal,firm_id,matter_id,body,sources,warning) VALUES ($1,$2,$3,$4,$5,$6,$7)`,
+					a.ID, n, who.FirmID(), a.Matter, text, raw, warning)
 				return err
 			})
 		},

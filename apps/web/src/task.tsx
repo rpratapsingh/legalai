@@ -96,7 +96,7 @@ const planIcon = {
 /** A request the agent works through. Step titles come from our own code, made
  *  from the real tool call, so they cannot claim work that was not done. */
 export function TaskBlock({
-  projectId,
+  matterId,
   task,
   canEdit,
   onSource,
@@ -105,7 +105,7 @@ export function TaskBlock({
   onAsks,
   onPart,
 }: {
-  projectId: string;
+  matterId: string;
   task: Task;
   canEdit: boolean;
   onSource: (s: Source) => void;
@@ -220,13 +220,13 @@ export function TaskBlock({
       )}
       {v.parts.length > 0 && <PartList parts={v.parts} onOpen={onPart} />}
       {v.tables.map((t) => (
-        <ProposedTableCard key={t.id} projectId={projectId} table={t} canEdit={canEdit} />
+        <ProposedTableCard key={t.id} matterId={matterId} table={t} canEdit={canEdit} />
       ))}
       {v.drafts.map((d) => (
-        <ProposedDraftCard key={d.id} projectId={projectId} draft={d} canEdit={canEdit} />
+        <ProposedDraftCard key={d.id} matterId={matterId} draft={d} canEdit={canEdit} />
       ))}
       {v.reviews.map((r) => (
-        <ProposedReviewCard key={r.id} projectId={projectId} review={r} canEdit={canEdit} />
+        <ProposedReviewCard key={r.id} matterId={matterId} review={r} canEdit={canEdit} />
       ))}
       {v.paragraphs.length > 0 && (
         <div className="mt-3">

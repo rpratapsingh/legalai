@@ -23,10 +23,10 @@ def check(name, ok, detail=""):
 
 asha, bilal = Person().sign_in("asha"), Person().sign_in("bilal")
 _, client = asha.call("POST", "/api/core/v1/clients", {"name": "Upload Test Client"})
-_, project = asha.call(
-    "POST", "/api/core/v1/projects", {"clientId": client["id"], "name": "Loom contract", "kind": "contract"}
+_, matter = asha.call(
+    "POST", "/api/core/v1/matters", {"clientId": client["id"], "name": "Loom contract", "kind": "contract"}
 )
-docs = f"/api/core/v1/projects/{project['id']}/documents"
+docs = f"/api/core/v1/matters/{matter['id']}/documents"
 # EICAR is a harmless text that every scanner reports, made for tests like this.
 # It is put together here, so that no scanner reports this repository.
 EICAR = (r"X5O!P%@AP[4\PZX54(P^)7CC)7}$EICAR-" + "STANDARD-ANTIVIRUS-TEST-FILE!$H+H*").encode()
@@ -72,8 +72,8 @@ for name, document in stopped.items():
         f"{name} is stopped: {d['problem']}", d["status"] == "failed" and "contains malware" in (d["problem"] or ""), d
     )
     check(f"{name} cannot be opened", asha.call("POST", f"{docs}/{document}/link")[0] == 404)
-print(f"        all settled in {time.time() - began:.0f}s; project {project['id']}")
-base = f"/api/research/v1/projects/{project['id']}"
+print(f"        all settled in {time.time() - began:.0f}s; matter {matter['id']}")
+base = f"/api/research/v1/matters/{matter['id']}"
 # Real local models must get these right. The fake ones in CI cannot answer.
 must_answer = os.environ.get("MUST_ANSWER") == "1"
 for text, words in (
@@ -90,7 +90,7 @@ for text, words in (
     if must_answer:
         check("the answer is right", any(w in p["text"].lower() for p in shown for w in words), (end, shown))
     check(
-        "only this project's files are cited",
+        "only this matter's files are cited",
         all(s["kind"] == "file" and s["title"] in FILES for s in sources),
         sources,
     )
@@ -115,7 +115,7 @@ with urllib.request.urlopen(link["url"], timeout=30) as r:
         dict(r.headers),
     )
 check("a colleague gets no link", bilal.call("POST", f"{docs}/{locked}/link")[0] == 404)
-_, folder = asha.call("POST", f"/api/core/v1/projects/{project['id']}/folders", {"name": "Leases"})
+_, folder = asha.call("POST", f"/api/core/v1/matters/{matter['id']}/folders", {"name": "Leases"})
 check(
     "a file moves into a folder",
     asha.call("POST", docs + "/move", {"documentIds": [locked], "folderId": folder["id"]})[0] == 204,

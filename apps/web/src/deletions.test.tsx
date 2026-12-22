@@ -1,4 +1,4 @@
-import type { DeletionRecord, Project } from "@legalai/api-client";
+import type { DeletionRecord, Matter } from "@legalai/api-client";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { cleanup, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
@@ -30,7 +30,7 @@ const show = (what: React.ReactNode) =>
       {what}
     </QueryClientProvider>,
   );
-const project: Project = {
+const matter: Matter = {
   id: "p",
   clientId: "c",
   clientName: "C",
@@ -58,18 +58,18 @@ const record = (to: Partial<DeletionRecord>): DeletionRecord => ({
 
 test("deleting a file says what happens, asks first, and explains a legal hold", async () => {
   const sent = serve({}, 409);
-  show(<TrashFile projectId="p" id="f" name="notice.pdf" />);
+  show(<TrashFile matterId="p" id="f" name="notice.pdf" />);
   await userEvent.click(screen.getByRole("button", { name: "Delete notice.pdf" }));
   expect(sent).toEqual([]);
   expect(screen.getByText(/can be brought back/)).toBeTruthy();
   await userEvent.click(screen.getByRole("button", { name: "Put in the trash" }));
   expect((await screen.findByRole("alert")).textContent).toMatch(/legal hold applies/);
-  expect(sent).toEqual(["PUT /projects/p/trash/f"]);
+  expect(sent).toEqual(["PUT /matters/p/trash/f"]);
 });
 
 test("files and matters in the trash can be brought back, and an empty trash shows nothing", async () => {
   const sent = serve({
-    "/projects/p/trash": {
+    "/matters/p/trash": {
       files: [
         {
           id: "f",
@@ -84,18 +84,18 @@ test("files and matters in the trash can be brought back, and an empty trash sho
   });
   show(
     <>
-      <FilesInTrash projectId="p" canEdit />
+      <FilesInTrash matterId="p" canEdit />
       <MattersInTrash />
     </>,
   );
   await userEvent.click(await screen.findByRole("button", { name: "Bring back notice.pdf" }));
   await userEvent.click(await screen.findByRole("button", { name: "Bring back Old case" }));
-  await waitFor(() => expect(sent).toEqual(["DELETE /projects/p/trash/f", "DELETE /trash/m"]));
+  await waitFor(() => expect(sent).toEqual(["DELETE /matters/p/trash/f", "DELETE /trash/m"]));
   cleanup();
-  serve({ "/projects/p/trash": { files: [] }, "/trash": { matters: [] } });
+  serve({ "/matters/p/trash": { files: [] }, "/trash": { matters: [] } });
   const { container } = show(
     <>
-      <FilesInTrash projectId="p" canEdit />
+      <FilesInTrash matterId="p" canEdit />
       <MattersInTrash />
     </>,
   );
@@ -104,14 +104,14 @@ test("files and matters in the trash can be brought back, and an empty trash sho
 });
 
 test("an owner asks, and a hold takes the choice away", async () => {
-  const sent = serve({ "/projects/p/deletion": { held: false, trashDays: 30 } });
-  show(<DeleteMatter project={project} />);
+  const sent = serve({ "/matters/p/deletion": { held: false, trashDays: 30 } });
+  show(<DeleteMatter matter={matter} />);
   await userEvent.click(await screen.findByRole("button", { name: "Ask to delete" }));
   await userEvent.click(within(screen.getByRole("alertdialog")).getByRole("button", { name: "Ask to delete" }));
-  await waitFor(() => expect(sent).toEqual(["PUT /projects/p/deletion"]));
+  await waitFor(() => expect(sent).toEqual(["PUT /matters/p/deletion"]));
   cleanup();
-  serve({ "/projects/p/deletion": { held: true, trashDays: 30 } });
-  show(<DeleteMatter project={project} />);
+  serve({ "/matters/p/deletion": { held: true, trashDays: 30 } });
+  show(<DeleteMatter matter={matter} />);
   expect(await screen.findByText(/cannot be deleted/)).toBeTruthy();
   expect(screen.queryByRole("button")).toBeNull();
 });

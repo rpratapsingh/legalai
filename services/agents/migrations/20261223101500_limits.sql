@@ -2,7 +2,7 @@
 -- Time limits such as "within fifteen days of receipt". They are kept apart from
 -- agents.dates, so a date we worked out is never read as one written in a file.
 CREATE TABLE agents.limits (
-  id uuid PRIMARY KEY, firm_id uuid NOT NULL, project_id uuid NOT NULL, document_id uuid NOT NULL, document_name text NOT NULL,
+  id uuid PRIMARY KEY, firm_id uuid NOT NULL, matter_id uuid NOT NULL, document_id uuid NOT NULL, document_name text NOT NULL,
   passage_id uuid NOT NULL, page int NOT NULL, position int NOT NULL, -- no limit without a place to check it
   written text NOT NULL CHECK (written <> ''), sentence text NOT NULL CHECK (sentence <> ''),
   amount int NOT NULL, unit text NOT NULL CHECK (unit IN ('hour','day','week','month','year')), backwards boolean NOT NULL,
@@ -15,13 +15,13 @@ CREATE TABLE agents.limits (
   CHECK (cannot = '' OR ends IS NULL),
   -- Nobody can confirm a limit while its end date is still to be worked out.
   CHECK (review <> 'confirmed' OR ends IS NOT NULL OR cannot <> ''));
-CREATE INDEX ON agents.limits (firm_id, project_id, ends);
+CREATE INDEX ON agents.limits (firm_id, matter_id, ends);
 CREATE INDEX ON agents.limits (document_id, position);
 ALTER TABLE agents.limits ENABLE ROW LEVEL SECURITY;
 CREATE POLICY visible ON agents.limits FOR SELECT USING (firm_id = (SELECT core.my_firm()) AND EXISTS
-  (SELECT 1 FROM core.project_access a WHERE a.firm_id = limits.firm_id AND a.user_id = (SELECT core.me()) AND a.project_id = limits.project_id));
-CREATE POLICY add ON agents.limits FOR INSERT WITH CHECK (firm_id = (SELECT core.my_firm()) AND core.can_edit(project_id));
-CREATE POLICY change ON agents.limits FOR UPDATE USING (firm_id = (SELECT core.my_firm()) AND core.can_edit(project_id));
+  (SELECT 1 FROM core.matter_access a WHERE a.firm_id = limits.firm_id AND a.person_id = (SELECT core.me()) AND a.matter_id = limits.matter_id));
+CREATE POLICY add ON agents.limits FOR INSERT WITH CHECK (firm_id = (SELECT core.my_firm()) AND core.can_edit(matter_id));
+CREATE POLICY change ON agents.limits FOR UPDATE USING (firm_id = (SELECT core.my_firm()) AND core.can_edit(matter_id));
 GRANT SELECT, INSERT ON agents.limits TO app_agents;
 GRANT UPDATE (start_day, start_written, start_by, start_at, ends, review, reviewed_by, reviewed_at) ON agents.limits TO app_agents;
 -- A finding is about a date or a limit, never both.

@@ -21,10 +21,10 @@ SET = yaml.safe_load((root / "evals/tables.yaml").read_text())
 saved = root / "evals/baseline.tables.local.json"
 asha = Person().sign_in("asha")
 _, client = asha.call("POST", "/api/core/v1/clients", {"name": "Table Score Client"})
-_, project = asha.call(
-    "POST", "/api/core/v1/projects", {"clientId": client["id"], "name": "Scored table", "kind": "litigation"}
+_, matter = asha.call(
+    "POST", "/api/core/v1/matters", {"clientId": client["id"], "name": "Scored table", "kind": "litigation"}
 )
-docs, table = f"/api/core/v1/projects/{project['id']}/documents", str(uuid.uuid4())
+docs, table = f"/api/core/v1/matters/{matter['id']}/documents", str(uuid.uuid4())
 for name, f in SET["files"].items():
     add(
         asha,
@@ -36,7 +36,7 @@ wait("the files", lambda: all(d["status"] == "ready" for d in asha.call("GET", d
 assert (
     asha.call(
         "POST",
-        f"/api/agents/v1/projects/{project['id']}/tables",
+        f"/api/agents/v1/matters/{matter['id']}/tables",
         {"id": table, "title": "Scored", "columns": SET["columns"]},
     )[0]
     == 202

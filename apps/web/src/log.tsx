@@ -1,4 +1,4 @@
-import { ApiError, core, type Log, type LogKind, type Project, read, type WallTarget } from "@legalai/api-client";
+import { ApiError, core, type Log, type LogKind, type Matter, read, type WallTarget } from "@legalai/api-client";
 import { keepPreviousData, useInfiniteQuery, useQuery } from "@tanstack/react-query";
 import { useDeferredValue, useState } from "react";
 import { called, usePeople } from "./access";
@@ -27,20 +27,20 @@ const day = new Intl.DateTimeFormat("en-IN", { dateStyle: "full", timeZone: "Asi
 type Filter = { person?: string; kind?: LogKind; from?: string; to?: string; matter?: string };
 
 /** Who did what and when: the whole firm's for an admin, one matter's for its owner. */
-export function ActivityLog({ project }: { project?: Project }) {
+export function ActivityLog({ matter }: { matter?: Matter }) {
   const all = usePeople();
   const [f, setF] = useState<Filter>({});
-  const [matter, setMatter] = useState<WallTarget | null>(null);
+  const [chosen, setChosen] = useState<WallTarget | null>(null);
   const set = (to: Filter) => setF((old) => Object.fromEntries(Object.entries({ ...old, ...to }).filter(([, v]) => v)));
   const log = useInfiniteQuery<Log, Error, { pages: Log[] }, unknown[], number | undefined>({
-    queryKey: ["log", project?.id, f],
+    queryKey: ["log", matter?.id, f],
     initialPageParam: undefined,
     placeholderData: keepPreviousData,
     queryFn: ({ pageParam: before }) =>
-      project
+      matter
         ? read(
-            core.GET("/v1/projects/{projectId}/log", {
-              params: { path: { projectId: project.id }, query: { ...f, before } },
+            core.GET("/v1/matters/{matterId}/log", {
+              params: { path: { matterId: matter.id }, query: { ...f, before } },
             }),
           )
         : read(core.GET("/v1/log", { params: { query: { ...f, before } } })),
@@ -54,7 +54,7 @@ export function ActivityLog({ project }: { project?: Project }) {
     <>
       <div className="mb-4 flex flex-wrap items-start justify-between gap-3">
         <p className="m-0 max-w-[620px] text-soft">
-          {project
+          {matter
             ? "Who did what on this matter, and when."
             : "Who did what in your firm, and when. It never shows questions, answers, file names or quotes."}
         </p>
@@ -62,9 +62,9 @@ export function ActivityLog({ project }: { project?: Project }) {
           <ExportButtons
             service="core"
             only="excel"
-            path={`${project ? `/v1/projects/${project.id}` : "/v1"}/log/export`}
+            path={`${matter ? `/v1/matters/${matter.id}` : "/v1"}/log/export`}
             query={query}
-            name={project ? `${project.name}, activity` : "Activity log"}
+            name={matter ? `${matter.name}, activity` : "Activity log"}
           />
         )}
       </div>
@@ -85,7 +85,7 @@ export function ActivityLog({ project }: { project?: Project }) {
           <select value={f.kind ?? ""} onChange={(e) => set({ kind: e.target.value as LogKind })} className={box}>
             <option value="">Everything</option>
             {(Object.keys(kinds) as LogKind[])
-              .filter((k) => !project || (k !== "signin" && k !== "library"))
+              .filter((k) => !matter || (k !== "signin" && k !== "library"))
               .map((k) => (
                 <option key={k} value={k}>
                   {kinds[k]}
@@ -113,12 +113,12 @@ export function ActivityLog({ project }: { project?: Project }) {
             className={box}
           />
         </label>
-        {!project && (
+        {!matter && (
           <MatterFilter
-            chosen={matter}
+            chosen={chosen}
             onChoose={(m) => {
-              setMatter(m);
-              set({ matter: m?.projectId });
+              setChosen(m);
+              set({ matter: m?.matterId });
             }}
           />
         )}
@@ -143,7 +143,7 @@ export function ActivityLog({ project }: { project?: Project }) {
                 </time>
                 <span className="truncate font-medium">{e.who}</span>
                 <span className="max-md:col-start-2">{e.what}</span>
-                {!project && (
+                {!matter && (
                   <span className="min-w-0 text-soft max-md:col-start-2">
                     {e.restricted ? (
                       <Label>Restricted matter</Label>
@@ -179,7 +179,7 @@ function MatterFilter({ chosen, onChoose }: { chosen: WallTarget | null; onChoos
     placeholderData: keepPreviousData,
     queryFn: async () => (await read(core.GET("/v1/wall-targets", { params: { query: { name } } }))).targets,
   });
-  const matters = found.data?.filter((t) => t.projectId) ?? [];
+  const matters = found.data?.filter((t) => t.matterId) ?? [];
   if (chosen)
     return (
       <div className="text-[13px] text-soft">
@@ -219,7 +219,7 @@ function MatterFilter({ chosen, onChoose }: { chosen: WallTarget | null; onChoos
         >
           {matters.length === 0 && <li className="px-2 py-2 text-[13px] text-soft">No matter with that name.</li>}
           {matters.map((t) => (
-            <li key={t.projectId}>
+            <li key={t.matterId}>
               <button
                 type="button"
                 onClick={() => onChoose(t)}

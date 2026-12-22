@@ -14,9 +14,9 @@ import (
 )
 
 type world struct {
-	t                                       *testing.T
-	db                                      *pgx.Conn
-	firm, asha, client, project, other, doc uuid.UUID
+	t                                      *testing.T
+	db                                     *pgx.Conn
+	firm, asha, client, matter, other, doc uuid.UUID
 }
 
 func setup(t *testing.T) *world {
@@ -29,9 +29,9 @@ func setup(t *testing.T) *world {
 	t.Cleanup(func() { db.Close(ctx) })
 	w := &world{t, db, uuid.New(), uuid.New(), uuid.New(), uuid.New(), uuid.New(), uuid.New()}
 	w.sql("INSERT INTO core.firms VALUES ($1,'F')", w.firm)
-	w.sql("INSERT INTO core.users (id,firm_id,email) VALUES ($1,$2,'a@f.test')", w.asha, w.firm)
+	w.sql("INSERT INTO core.people (id,firm_id,email) VALUES ($1,$2,'a@f.test')", w.asha, w.firm)
 	w.sql("INSERT INTO core.clients (id,firm_id,name,created_by) VALUES ($1,$2,'C',$3)", w.client, w.firm, w.asha)
-	w.sql("INSERT INTO core.projects (id,firm_id,client_id,name,kind) VALUES ($1,$3,$4,'P','contract'),($2,$3,$4,'O','contract')", w.project, w.other, w.firm, w.client)
+	w.sql("INSERT INTO core.matters (id,firm_id,client_id,name,kind) VALUES ($1,$3,$4,'P','contract'),($2,$3,$4,'O','contract')", w.matter, w.other, w.firm, w.client)
 	return w
 }
 
@@ -53,12 +53,12 @@ func (w *world) number(q string, a ...any) (n int) {
 // deletion returns one that is being erased, of the matter or of one file.
 func (w *world) deletion(document *uuid.UUID, state string) uuid.UUID {
 	id := uuid.New()
-	w.sql("INSERT INTO core.deletions (id,firm_id,project_id,client_id,document_id,matter,client,state,asked_by,decided_by,erase_after) VALUES ($1,$2,$3,$4,$5,'P','C',$6,$7,$8,now())",
-		id, w.firm, w.project, w.client, document, state, w.asha, uuid.New())
+	w.sql("INSERT INTO core.deletions (id,firm_id,matter_id,client_id,document_id,matter,client,state,asked_by,decided_by,erase_after) VALUES ($1,$2,$3,$4,$5,'P','C',$6,$7,$8,now())",
+		id, w.firm, w.matter, w.client, document, state, w.asha, uuid.New())
 	return id
 }
 
-// A new table with a project_id that the erase function does not name would
+// A new table with a matter_id that the erase function does not name would
 // survive the deletion of its matter.
 func TestEveryTableOfAMatterIsErased(t *testing.T) {
 	w := setup(t)
@@ -66,7 +66,7 @@ func TestEveryTableOfAMatterIsErased(t *testing.T) {
 	if err := w.db.QueryRow(context.Background(), "SELECT prosrc FROM pg_proc WHERE oid='agents.erase(uuid,text[],boolean)'::regprocedure").Scan(&body); err != nil {
 		t.Fatal(err)
 	}
-	rows, err := w.db.Query(context.Background(), "SELECT table_name FROM information_schema.columns WHERE table_schema='agents' AND column_name='project_id'")
+	rows, err := w.db.Query(context.Background(), "SELECT table_name FROM information_schema.columns WHERE table_schema='agents' AND column_name='matter_id'")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -81,22 +81,22 @@ func TestEveryTableOfAMatterIsErased(t *testing.T) {
 	}
 }
 
-func (w *world) fill(project, doc, passage uuid.UUID) (task uuid.UUID) {
+func (w *world) fill(matter, doc, passage uuid.UUID) (task uuid.UUID) {
 	task = uuid.New()
 	date := uuid.New()
-	w.sql("INSERT INTO agents.tasks (id,firm_id,project_id,thread_id,started_by,body,confirmed,recipe,recipe_version,status) VALUES ($1,$2,$3,$4,$5,'What does it say?',false,'r',1,'waiting')", task, w.firm, project, uuid.New(), w.asha)
-	w.sql("INSERT INTO agents.turns (task_id,number,firm_id,project_id,content) VALUES ($1,1,$2,$3,'{\"text\":\"zanzibar\"}')", task, w.firm, project)
-	w.sql("INSERT INTO agents.task_passages (task_id,label,firm_id,project_id,kind,passage_id,title,body,rank) VALUES ($1,1,$2,$3,'file',$4,'zanzibar.pdf','zanzibar',1),($1,2,$2,$3,'law',$5,'A v B','the law',2)", task, w.firm, project, passage, uuid.New())
-	w.sql("INSERT INTO agents.events (task_id,number,firm_id,project_id,key,kind,data) VALUES ($1,1,$2,$3,'a','note','{\"text\":\"zanzibar\"}'), ($1,2,$2,$3,'b','paragraph',jsonb_build_object('text','The answer.','sources',jsonb_build_array(jsonb_build_object('passageId',$4::text,'title','zanzibar.pdf','quote','zanzibar'))))", task, w.firm, project, passage)
-	w.sql("INSERT INTO agents.dates (id,firm_id,project_id,document_id,document_name,passage_id,page,position,day,no_year,written,sentence,kind) SELECT $1,$2,$3,$4,'zanzibar.pdf',$5,1,1,'2024-03-14',false,'14 March','zanzibar','event'", date, w.firm, project, doc, passage)
+	w.sql("INSERT INTO agents.tasks (id,firm_id,matter_id,thread_id,started_by,body,confirmed,recipe,recipe_version,status) VALUES ($1,$2,$3,$4,$5,'What does it say?',false,'r',1,'waiting')", task, w.firm, matter, uuid.New(), w.asha)
+	w.sql("INSERT INTO agents.turns (task_id,number,firm_id,matter_id,content) VALUES ($1,1,$2,$3,'{\"text\":\"zanzibar\"}')", task, w.firm, matter)
+	w.sql("INSERT INTO agents.task_passages (task_id,label,firm_id,matter_id,kind,passage_id,title,body,rank) VALUES ($1,1,$2,$3,'file',$4,'zanzibar.pdf','zanzibar',1),($1,2,$2,$3,'law',$5,'A v B','the law',2)", task, w.firm, matter, passage, uuid.New())
+	w.sql("INSERT INTO agents.events (task_id,number,firm_id,matter_id,key,kind,data) VALUES ($1,1,$2,$3,'a','note','{\"text\":\"zanzibar\"}'), ($1,2,$2,$3,'b','paragraph',jsonb_build_object('text','The answer.','sources',jsonb_build_array(jsonb_build_object('passageId',$4::text,'title','zanzibar.pdf','quote','zanzibar'))))", task, w.firm, matter, passage)
+	w.sql("INSERT INTO agents.dates (id,firm_id,matter_id,document_id,document_name,passage_id,page,position,day,no_year,written,sentence,kind) SELECT $1,$2,$3,$4,'zanzibar.pdf',$5,1,1,'2024-03-14',false,'14 March','zanzibar','event'", date, w.firm, matter, doc, passage)
 	return task
 }
 
 func TestErasingOneFileKeepsAnswersWithoutItsWords(t *testing.T) {
 	w := setup(t)
 	passage, otherPassage, otherDoc := uuid.New(), uuid.New(), uuid.New()
-	task := w.fill(w.project, w.doc, passage)
-	untouched := w.fill(w.project, otherDoc, otherPassage)
+	task := w.fill(w.matter, w.doc, passage)
+	untouched := w.fill(w.matter, otherDoc, otherPassage)
 	ids := []string{passage.String()}
 	erase := func(id uuid.UUID, count bool) int { return w.number("SELECT agents.erase($1,$2,$3)", id, ids, count) }
 
@@ -135,7 +135,7 @@ func TestErasingOneFileKeepsAnswersWithoutItsWords(t *testing.T) {
 
 func TestErasingAMatterLeavesTheOthers(t *testing.T) {
 	w := setup(t)
-	w.fill(w.project, w.doc, uuid.New())
+	w.fill(w.matter, w.doc, uuid.New())
 	w.fill(w.other, uuid.New(), uuid.New())
 	id := w.deletion(nil, "erasing")
 	if n := w.number("SELECT agents.erase($1,'{}',true)", id); n != 7 {
@@ -143,7 +143,7 @@ func TestErasingAMatterLeavesTheOthers(t *testing.T) {
 	}
 	w.sql("SELECT agents.erase($1,'{}',false)", id)
 	for _, table := range []string{"tasks", "turns", "task_passages", "events", "dates"} {
-		if a, b := w.number("SELECT count(*) FROM agents."+table+" WHERE project_id=$1", w.project), w.number("SELECT count(*) FROM agents."+table+" WHERE project_id=$1", w.other); a != 0 || b == 0 {
+		if a, b := w.number("SELECT count(*) FROM agents."+table+" WHERE matter_id=$1", w.matter), w.number("SELECT count(*) FROM agents."+table+" WHERE matter_id=$1", w.other); a != 0 || b == 0 {
 			t.Errorf("%s: %d left here, %d in the other matter", table, a, b)
 		}
 	}
@@ -157,12 +157,12 @@ func TestErasingAMatterLeavesTheOthers(t *testing.T) {
 func TestErasingAFileReopensTheDraftsThatUsedIt(t *testing.T) {
 	w := setup(t)
 	passage, draft, section, run := uuid.New(), uuid.New(), uuid.New(), uuid.New()
-	w.sql("INSERT INTO agents.drafts (id,firm_id,project_id,title,item_id,version_id,template,recipe_version,started_by) VALUES ($1,$2,$3,'D',$1,$1,'T',1,$4)", draft, w.firm, w.project, w.asha)
-	w.sql("INSERT INTO agents.draft_files VALUES ($1,$2,$3,$4,'zanzibar.pdf')", draft, w.firm, w.project, w.doc)
-	w.sql("INSERT INTO agents.draft_runs (id,firm_id,project_id,draft_id,started_by,status) VALUES ($1,$2,$3,$4,$5,'done')", run, w.firm, w.project, draft, w.asha)
-	w.sql("INSERT INTO agents.draft_sections (id,firm_id,project_id,draft_id,position,heading,version,status) VALUES ($1,$2,$3,$4,1,'H',1,'written')", section, w.firm, w.project, draft)
-	w.sql("INSERT INTO agents.draft_blocks (id,firm_id,project_id,section_id,version,position,kind,text,sources) VALUES ($1,$2,$3,$4,1,1,'sourced','The rent is due.',jsonb_build_array(jsonb_build_object('passageId',$5::text,'title','zanzibar.pdf','quote','zanzibar'))), ($6,$2,$3,$4,1,2,'template','Firm words.','[]')", uuid.New(), w.firm, w.project, section, passage, uuid.New())
-	w.sql("INSERT INTO agents.draft_edits (firm_id,project_id,draft_id,action,made_by) VALUES ($1,$2,$3,'ready',$4)", w.firm, w.project, draft, w.asha)
+	w.sql("INSERT INTO agents.drafts (id,firm_id,matter_id,title,item_id,version_id,template,recipe_version,started_by) VALUES ($1,$2,$3,'D',$1,$1,'T',1,$4)", draft, w.firm, w.matter, w.asha)
+	w.sql("INSERT INTO agents.draft_files VALUES ($1,$2,$3,$4,'zanzibar.pdf')", draft, w.firm, w.matter, w.doc)
+	w.sql("INSERT INTO agents.draft_runs (id,firm_id,matter_id,draft_id,started_by,status) VALUES ($1,$2,$3,$4,$5,'done')", run, w.firm, w.matter, draft, w.asha)
+	w.sql("INSERT INTO agents.draft_sections (id,firm_id,matter_id,draft_id,position,heading,version,status) VALUES ($1,$2,$3,$4,1,'H',1,'written')", section, w.firm, w.matter, draft)
+	w.sql("INSERT INTO agents.draft_blocks (id,firm_id,matter_id,section_id,version,position,kind,text,sources) VALUES ($1,$2,$3,$4,1,1,'sourced','The rent is due.',jsonb_build_array(jsonb_build_object('passageId',$5::text,'title','zanzibar.pdf','quote','zanzibar'))), ($6,$2,$3,$4,1,2,'template','Firm words.','[]')", uuid.New(), w.firm, w.matter, section, passage, uuid.New())
+	w.sql("INSERT INTO agents.draft_edits (firm_id,matter_id,draft_id,action,made_by) VALUES ($1,$2,$3,'ready',$4)", w.firm, w.matter, draft, w.asha)
 	w.sql("UPDATE agents.drafts SET ready_by=$1, ready_at=now()", w.asha)
 	id, ids := w.deletion(&w.doc, "erasing"), []string{passage.String()}
 	if n := w.number("SELECT agents.erase($1,$2,true)", id, ids); n != 2 {
@@ -184,12 +184,12 @@ func TestErasingAContractRemovesItsReview(t *testing.T) {
 	w := setup(t)
 	for _, doc := range []uuid.UUID{w.doc, uuid.New()} {
 		review, rule := uuid.New(), uuid.New()
-		w.sql("INSERT INTO agents.contract_reviews (id,firm_id,project_id,document_id,document_name,pages,item_id,version_id,playbook,recipe_version,started_by) VALUES ($1,$2,$3,$4,'zanzibar.docx',1,$1,$1,'P',1,$5)", review, w.firm, w.project, doc, w.asha)
-		w.sql("INSERT INTO agents.contract_runs (id,firm_id,project_id,review_id,started_by) VALUES ($1,$2,$3,$1,$4)", review, w.firm, w.project, w.asha)
-		w.sql("INSERT INTO agents.contract_rules (id,firm_id,project_id,review_id,position,topic,want,fallback,never,clause,required,run_id) VALUES ($1,$2,$3,$4,1,'T','W','','','',false,$4)", rule, w.firm, w.project, review)
-		w.sql("INSERT INTO agents.contract_quotes (rule_id,number,firm_id,project_id,review_id,quote,passage_id,page) VALUES ($1,1,$2,$3,$4,'zanzibar',$1,1)", rule, w.firm, w.project, review)
-		w.sql("INSERT INTO agents.contract_edits (id,firm_id,project_id,review_id,rule_id,old_text,new_text,passage_id,page) VALUES ($1,$2,$3,$4,$1,'zanzibar','x',$1,1)", rule, w.firm, w.project, review)
-		w.sql("INSERT INTO agents.contract_decisions (firm_id,project_id,review_id,rule_id,action,made_by) VALUES ($1,$2,$3,$4,'accepted',$5)", w.firm, w.project, review, rule, w.asha)
+		w.sql("INSERT INTO agents.contract_reviews (id,firm_id,matter_id,document_id,document_name,pages,item_id,version_id,playbook,recipe_version,started_by) VALUES ($1,$2,$3,$4,'zanzibar.docx',1,$1,$1,'P',1,$5)", review, w.firm, w.matter, doc, w.asha)
+		w.sql("INSERT INTO agents.contract_runs (id,firm_id,matter_id,review_id,started_by) VALUES ($1,$2,$3,$1,$4)", review, w.firm, w.matter, w.asha)
+		w.sql("INSERT INTO agents.contract_rules (id,firm_id,matter_id,review_id,position,topic,want,fallback,never,clause,required,run_id) VALUES ($1,$2,$3,$4,1,'T','W','','','',false,$4)", rule, w.firm, w.matter, review)
+		w.sql("INSERT INTO agents.contract_quotes (rule_id,number,firm_id,matter_id,review_id,quote,passage_id,page) VALUES ($1,1,$2,$3,$4,'zanzibar',$1,1)", rule, w.firm, w.matter, review)
+		w.sql("INSERT INTO agents.contract_edits (id,firm_id,matter_id,review_id,rule_id,old_text,new_text,passage_id,page) VALUES ($1,$2,$3,$4,$1,'zanzibar','x',$1,1)", rule, w.firm, w.matter, review)
+		w.sql("INSERT INTO agents.contract_decisions (firm_id,matter_id,review_id,rule_id,action,made_by) VALUES ($1,$2,$3,$4,'accepted',$5)", w.firm, w.matter, review, rule, w.asha)
 	}
 	left := func() int {
 		return w.number("SELECT (SELECT count(*) FROM agents.contract_reviews)+(SELECT count(*) FROM agents.contract_runs)+(SELECT count(*) FROM agents.contract_rules)+(SELECT count(*) FROM agents.contract_quotes)+(SELECT count(*) FROM agents.contract_edits)+(SELECT count(*) FROM agents.contract_decisions)")

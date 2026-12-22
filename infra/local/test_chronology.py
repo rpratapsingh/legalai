@@ -12,10 +12,10 @@ PAGES = 14
 
 asha, bilal = Person().sign_in("asha"), Person().sign_in("bilal")
 _, client = asha.call("POST", "/api/core/v1/clients", {"name": "Chronology Test Client"})
-_, project = asha.call(
-    "POST", "/api/core/v1/projects", {"clientId": client["id"], "name": "Mill dispute", "kind": "litigation"}
+_, matter = asha.call(
+    "POST", "/api/core/v1/matters", {"clientId": client["id"], "name": "Mill dispute", "kind": "litigation"}
 )
-docs, base = f"/api/core/v1/projects/{project['id']}/documents", f"/api/agents/v1/projects/{project['id']}"
+docs, base = f"/api/core/v1/matters/{matter['id']}/documents", f"/api/agents/v1/matters/{matter['id']}"
 run_path = lambda run: f"/api/agents/v1/runs/{run}"
 
 
@@ -46,7 +46,7 @@ def finished(run):
 
 empty = finished(start())["run"]
 check(
-    "an empty project says why nothing happens",
+    "an empty matter says why nothing happens",
     empty["status"] == "failed" and "no documents" in empty["problem"],
     empty,
 )
@@ -109,7 +109,7 @@ if got != want:  # show what OCR made of the pages, which are invented
         p["id"]: p
         for d in dates
         for p in (
-            asha.call("GET", f"/api/research/v1/projects/{project['id']}/file-passages/{d['passageId']}")[1]
+            asha.call("GET", f"/api/research/v1/matters/{matter['id']}/file-passages/{d['passageId']}")[1]
             or {"passages": []}
         )["passages"]
     }
@@ -117,7 +117,7 @@ if got != want:  # show what OCR made of the pages, which are invented
         if "Entry" in p["text"] or "made on" in p["text"]:
             print(f"        page {p['page']} ends: {p['text'][-60:]!r}")
 check("each date is in its own sentence", all(d["written"] in d["sentence"] for d in dates))
-opened = [asha.call("GET", f"/api/research/v1/projects/{project['id']}/file-passages/{d['passageId']}") for d in dates]
+opened = [asha.call("GET", f"/api/research/v1/matters/{matter['id']}/file-passages/{d['passageId']}") for d in dates]
 squash = lambda t: " ".join(t.split())
 check(
     "each sentence is in the document it names",
@@ -130,7 +130,7 @@ check(
 )
 check(
     "a colleague cannot open a source",
-    bilal.call("GET", f"/api/research/v1/projects/{project['id']}/file-passages/{dates[0]['passageId']}")[0] == 404,
+    bilal.call("GET", f"/api/research/v1/matters/{matter['id']}/file-passages/{dates[0]['passageId']}")[0] == 404,
 )
 kinds = {}
 for d in dates:
@@ -150,7 +150,7 @@ check(
 )
 check(
     "the confirmation is in the activity log",
-    [e["what"] for e in asha.call("GET", f"/api/core/v1/projects/{project['id']}/log?kind=decisions")[1]["entries"]][:1]
+    [e["what"] for e in asha.call("GET", f"/api/core/v1/matters/{matter['id']}/log?kind=decisions")[1]["entries"]][:1]
     == ["Confirmed a date the AI found"],
 )
 again = finished(start())
@@ -162,5 +162,5 @@ check(
     and next(d for d in after if d["id"] == dates[0]["id"])["review"] == "confirmed",
     len(after),
 )
-print(f"\n{len(failures)} failed; project {project['id']}")
+print(f"\n{len(failures)} failed; matter {matter['id']}")
 sys.exit(1 if failures else 0)

@@ -10,8 +10,8 @@ import (
 // decided writes a lawyer's decision on the AI's work to the activity log, in the
 // same transaction as the decision, so neither is kept without the other. Only
 // IDs and short words go there: what kind of thing, which one, what was decided.
-func decided(ctx context.Context, tx pgx.Tx, project uuid.UUID, on string, item uuid.UUID, how string, in *uuid.UUID) error {
-	_, err := tx.Exec(ctx, `SELECT core.log_decision($1,$2,$3,$4,$5)`, project, on, item, how, in)
+func decided(ctx context.Context, tx pgx.Tx, matter uuid.UUID, on string, item uuid.UUID, how string, in *uuid.UUID) error {
+	_, err := tx.Exec(ctx, `SELECT core.log_decision($1,$2,$3,$4,$5)`, matter, on, item, how, in)
 	return err
 }
 

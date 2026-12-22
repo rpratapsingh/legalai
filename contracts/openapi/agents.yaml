@@ -1,13 +1,13 @@
 openapi: 3.0.3
-info: { title: legalAI agents, version: 0.1.0, description: "Long tasks inside one project, and what they found. A hidden item always answers 404." }
+info: { title: legalAI agents, version: 0.1.0, description: "Long tasks inside one matter, and what they found. A hidden item always answers 404." }
 paths:
   /v1/waiting:
     get:
       operationId: listWaiting
-      description: Plans and questions that need this person, across all their projects.
+      description: Plans and questions that need this person, across all their matters.
       responses: { "200": { description: ok, content: { application/json: { schema: { $ref: "#/components/schemas/WaitingList" } } } } }
-  /v1/projects/{projectId}/runs:
-    parameters: [{ $ref: "#/components/parameters/ProjectId" }]
+  /v1/matters/{matterId}/runs:
+    parameters: [{ $ref: "#/components/parameters/MatterId" }]
     get: { operationId: listRuns, description: The latest 20., responses: { "200": { description: ok, content: { application/json: { schema: { $ref: "#/components/schemas/RunList" } } } } } }
     post:
       operationId: startRun
@@ -23,8 +23,8 @@ paths:
   /v1/runs/{runId}/stop:
     parameters: [{ $ref: "#/components/parameters/RunId" }]
     post: { operationId: stopRun, description: What was already found is kept., responses: { "202": { description: accepted } } }
-  /v1/projects/{projectId}/dates:
-    parameters: [{ $ref: "#/components/parameters/ProjectId" }]
+  /v1/matters/{matterId}/dates:
+    parameters: [{ $ref: "#/components/parameters/MatterId" }]
     get: { operationId: listDates, responses: { "200": { description: ok, content: { application/json: { schema: { $ref: "#/components/schemas/DateList" } } } } } }
   /v1/dates/{itemId}/review:
     parameters: [{ $ref: "#/components/parameters/ItemId" }]
@@ -39,21 +39,21 @@ paths:
   /v1/limits/{itemId}/review:
     parameters: [{ $ref: "#/components/parameters/ItemId" }]
     put: { operationId: reviewLimit, description: "400 when confirmed before there is an end date, or when ends is not the end date now saved.", requestBody: { required: true, content: { application/json: { schema: { $ref: "#/components/schemas/Decision" } } } }, responses: { "204": { description: saved } } }
-  /v1/projects/{projectId}/findings:
-    parameters: [{ $ref: "#/components/parameters/ProjectId" }]
+  /v1/matters/{matterId}/findings:
+    parameters: [{ $ref: "#/components/parameters/MatterId" }]
     get: { operationId: listFindings, responses: { "200": { description: ok, content: { application/json: { schema: { $ref: "#/components/schemas/FindingList" } } } } } }
   /v1/findings/{itemId}/review:
     parameters: [{ $ref: "#/components/parameters/ItemId" }]
     put: { operationId: reviewFinding, requestBody: { required: true, content: { application/json: { schema: { $ref: "#/components/schemas/Decision" } } } }, responses: { "204": { description: saved } } }
-  /v1/projects/{projectId}/tasks:
-    parameters: [{ $ref: "#/components/parameters/ProjectId" }]
+  /v1/matters/{matterId}/tasks:
+    parameters: [{ $ref: "#/components/parameters/MatterId" }]
     post:
       operationId: startTask
       description: A request the agent works through, choosing its own steps. Sending the same id again does not start a second one.
       requestBody: { required: true, content: { application/json: { schema: { $ref: "#/components/schemas/NewTask" } } } }
       responses: { "202": { description: started, content: { application/json: { schema: { $ref: "#/components/schemas/StartedTask" } } } } }
-  /v1/projects/{projectId}/work:
-    parameters: [{ $ref: "#/components/parameters/ProjectId" }]
+  /v1/matters/{matterId}/work:
+    parameters: [{ $ref: "#/components/parameters/MatterId" }]
     get: { operationId: listWork, description: "The latest 50 tasks of a matter, newest first, without what was shown.", responses: { "200": { description: ok, content: { application/json: { schema: { $ref: "#/components/schemas/WorkList" } } } } } }
   /v1/parts/{partId}:
     parameters: [{ $ref: "#/components/parameters/PartId" }]
@@ -65,8 +65,8 @@ paths:
       description: A question changes nothing. An improvement reads the file again, and the new version is used from then on if it finds something. 400 while another one is being read.
       requestBody: { required: true, content: { application/json: { schema: { $ref: "#/components/schemas/NewPartVersion" } } } }
       responses: { "202": { description: started } }
-  /v1/projects/{projectId}/threads/{threadId}/tasks:
-    parameters: [{ $ref: "#/components/parameters/ProjectId" }, { name: threadId, in: path, required: true, schema: { type: string, format: uuid } }]
+  /v1/matters/{matterId}/threads/{threadId}/tasks:
+    parameters: [{ $ref: "#/components/parameters/MatterId" }, { name: threadId, in: path, required: true, schema: { type: string, format: uuid } }]
     get: { operationId: listTasks, description: "Every task in a thread with all that was shown, oldest first.", responses: { "200": { description: ok, content: { application/json: { schema: { $ref: "#/components/schemas/TaskList" } } } } } }
   /v1/tasks/{taskId}/events:
     parameters: [{ $ref: "#/components/parameters/TaskId" }]
@@ -96,8 +96,8 @@ paths:
     get: { operationId: getStep, description: What one step gave back., responses: { "200": { description: ok, content: { application/json: { schema: { $ref: "#/components/schemas/StepDetail" } } } } } }
   /v1/table-suggestions:
     get: { operationId: suggestColumns, description: "Questions to start a review table with, by kind of matter, and the limits.", responses: { "200": { description: ok, content: { application/json: { schema: { $ref: "#/components/schemas/TableSuggestions" } } } } } }
-  /v1/projects/{projectId}/tables:
-    parameters: [{ $ref: "#/components/parameters/ProjectId" }]
+  /v1/matters/{matterId}/tables:
+    parameters: [{ $ref: "#/components/parameters/MatterId" }]
     get: { operationId: listTables, responses: { "200": { description: ok, content: { application/json: { schema: { $ref: "#/components/schemas/TableList" } } } } } }
     post:
       operationId: createTable
@@ -131,8 +131,8 @@ paths:
       operationId: exportTable
       description: "A review table with its sources and what a lawyer decided. Written to the activity log first."
       responses: { "200": { description: the file, headers: { Content-Disposition: { schema: { type: string } } }, content: { application/octet-stream: { schema: { type: string, format: binary } } } } }
-  /v1/projects/{projectId}/drafts:
-    parameters: [{ $ref: "#/components/parameters/ProjectId" }]
+  /v1/matters/{matterId}/drafts:
+    parameters: [{ $ref: "#/components/parameters/MatterId" }]
     get: { operationId: listDrafts, responses: { "200": { description: ok, content: { application/json: { schema: { $ref: "#/components/schemas/DraftList" } } } } } }
     post:
       operationId: createDraft
@@ -194,8 +194,8 @@ paths:
       description: "Looks for a file or a judgment that says what this says. The words stay as they are."
       requestBody: { required: true, content: { application/json: { schema: { $ref: "#/components/schemas/NewDraftSearch" } } } }
       responses: { "202": { description: started } }
-  /v1/projects/{projectId}/contracts:
-    parameters: [{ $ref: "#/components/parameters/ProjectId" }]
+  /v1/matters/{matterId}/contracts:
+    parameters: [{ $ref: "#/components/parameters/MatterId" }]
     get: { operationId: listContractReviews, responses: { "200": { description: ok, content: { application/json: { schema: { $ref: "#/components/schemas/ContractReviewList" } } } } } }
     post:
       operationId: reviewContract
@@ -245,20 +245,20 @@ paths:
       description: "Accept the proposed edit, accept it with other words, reject it, or open it again. The contract itself is never changed."
       requestBody: { required: true, content: { application/json: { schema: { $ref: "#/components/schemas/EditDecision" } } } }
       responses: { "204": { description: saved } }
-  /v1/projects/{projectId}/dates/export:
-    parameters: [{ $ref: "#/components/parameters/ProjectId" }, { $ref: "#/components/parameters/As" }]
+  /v1/matters/{matterId}/dates/export:
+    parameters: [{ $ref: "#/components/parameters/MatterId" }, { $ref: "#/components/parameters/As" }]
     get:
       operationId: exportDates
       description: "The chronology. Written to the activity log first."
       responses: { "200": { description: the file, headers: { Content-Disposition: { schema: { type: string } } }, content: { application/octet-stream: { schema: { type: string, format: binary } } } } }
-  /v1/projects/{projectId}/findings/export:
-    parameters: [{ $ref: "#/components/parameters/ProjectId" }, { $ref: "#/components/parameters/As" }]
+  /v1/matters/{matterId}/findings/export:
+    parameters: [{ $ref: "#/components/parameters/MatterId" }, { $ref: "#/components/parameters/As" }]
     get:
       operationId: exportFindings
       description: "The findings. Written to the activity log first."
       responses: { "200": { description: the file, headers: { Content-Disposition: { schema: { type: string } } }, content: { application/octet-stream: { schema: { type: string, format: binary } } } } }
-  /v1/projects/{projectId}/issues:
-    parameters: [{ $ref: "#/components/parameters/ProjectId" }]
+  /v1/matters/{matterId}/issues:
+    parameters: [{ $ref: "#/components/parameters/MatterId" }]
     get: { operationId: listIssues, description: "Problems found in this matter's files, the most serious first, and the latest run that looked for them.", responses: { "200": { description: ok, content: { application/json: { schema: { $ref: "#/components/schemas/IssueList" } } } } } }
     post:
       operationId: findIssues
@@ -274,8 +274,8 @@ paths:
       operationId: reviewIssue
       requestBody: { required: true, content: { application/json: { schema: { type: object, required: [review], properties: { review: { $ref: "#/components/schemas/IssueReview" } } } } } }
       responses: { "204": { description: saved } }
-  /v1/projects/{projectId}/notes:
-    parameters: [{ $ref: "#/components/parameters/ProjectId" }]
+  /v1/matters/{matterId}/notes:
+    parameters: [{ $ref: "#/components/parameters/MatterId" }]
     get: { operationId: listNotes, description: "What the AI keeps in mind about this matter: proposed notes first, then the saved ones.", responses: { "200": { description: ok, content: { application/json: { schema: { $ref: "#/components/schemas/NoteList" } } } } } }
     post:
       operationId: addNote
@@ -301,7 +301,7 @@ components:
     BlockId: { name: blockId, in: path, required: true, schema: { type: string, format: uuid } }
     PartId: { name: partId, in: path, required: true, schema: { type: string, format: uuid } }
     TaskId: { name: taskId, in: path, required: true, schema: { type: string, format: uuid } }
-    ProjectId: { name: projectId, in: path, required: true, schema: { type: string, format: uuid } }
+    MatterId: { name: matterId, in: path, required: true, schema: { type: string, format: uuid } }
     RunId: { name: runId, in: path, required: true, schema: { type: string, format: uuid } }
     ItemId: { name: itemId, in: path, required: true, schema: { type: string, format: uuid } }
   schemas:
@@ -314,11 +314,11 @@ components:
     RunStatus: { type: string, enum: [planning, waiting, working, finished, stopped, failed] }
     Run:
       type: object
-      required: [id, projectId, title, status, problem, files, pages, filesDone, modelCalls, createdAt]
-      properties: { id: { type: string, format: uuid }, projectId: { type: string, format: uuid }, title: { type: string }, status: { $ref: "#/components/schemas/RunStatus" }, problem: { type: string }, files: { type: integer }, pages: { type: integer }, filesDone: { type: integer }, modelCalls: { type: integer }, createdAt: { type: string, format: date-time } }
+      required: [id, matterId, title, status, problem, files, pages, filesDone, modelCalls, createdAt]
+      properties: { id: { type: string, format: uuid }, matterId: { type: string, format: uuid }, title: { type: string }, status: { $ref: "#/components/schemas/RunStatus" }, problem: { type: string }, files: { type: integer }, pages: { type: integer }, filesDone: { type: integer }, modelCalls: { type: integer }, createdAt: { type: string, format: date-time } }
     RunList: { type: object, required: [runs], properties: { runs: { type: array, items: { $ref: "#/components/schemas/Run" } } } }
     WaitingList: { type: object, required: [runs, tasks], properties: { runs: { type: array, items: { $ref: "#/components/schemas/Run" } }, tasks: { type: array, items: { $ref: "#/components/schemas/WaitingTask" } } } }
-    WaitingTask: { type: object, required: [id, projectId, threadId, question], properties: { id: { type: string, format: uuid }, projectId: { type: string, format: uuid }, threadId: { type: string, format: uuid }, question: { type: string } } }
+    WaitingTask: { type: object, required: [id, matterId, threadId, question], properties: { id: { type: string, format: uuid }, matterId: { type: string, format: uuid }, threadId: { type: string, format: uuid }, question: { type: string } } }
     NewTask:
       type: object
       required: [id, text]
@@ -357,7 +357,7 @@ components:
     TaskPart: { type: object, required: [id, title, status, found, version], properties: { id: { type: string }, title: { type: string }, status: { $ref: "#/components/schemas/ReadingStatus" }, found: { type: integer, description: Checked points. }, version: { type: integer } } }
     PartPoint: { type: object, required: [text, sources], properties: { text: { type: string }, warning: { type: string, description: Why a lawyer should look at it first. Left out when there is no reason. }, sources: { type: array, items: { $ref: "#/components/schemas/TaskSource" } } } }
     PartVersion: { type: object, required: [id, kind, asked, status, removed, createdAt, points], properties: { id: { type: string, format: uuid }, kind: { type: string, enum: [first, question, improve] }, asked: { type: string }, status: { $ref: "#/components/schemas/ReadingStatus" }, removed: { type: integer }, createdAt: { type: string, format: date-time }, points: { type: array, items: { $ref: "#/components/schemas/PartPoint" } } } }
-    PartDetail: { type: object, required: [id, taskId, threadId, projectId, title, covers, versions], properties: { id: { type: string, format: uuid }, taskId: { type: string, format: uuid }, threadId: { type: string, format: uuid }, projectId: { type: string, format: uuid }, title: { type: string }, covers: { type: string }, current: { type: string, format: uuid, description: The version in use. }, versions: { type: array, items: { $ref: "#/components/schemas/PartVersion" } } } }
+    PartDetail: { type: object, required: [id, taskId, threadId, matterId, title, covers, versions], properties: { id: { type: string, format: uuid }, taskId: { type: string, format: uuid }, threadId: { type: string, format: uuid }, matterId: { type: string, format: uuid }, title: { type: string }, covers: { type: string }, current: { type: string, format: uuid, description: The version in use. }, versions: { type: array, items: { $ref: "#/components/schemas/PartVersion" } } } }
     NewPartVersion: { type: object, required: [id, kind, text], properties: { id: { type: string, format: uuid }, kind: { type: string, enum: [question, improve] }, text: { type: string, minLength: 1, maxLength: 1000 } } }
     WorkItem: { type: object, required: [id, threadId, text, status, createdAt, seconds, steps, parts, partsOver], properties: { id: { type: string, format: uuid }, threadId: { type: string, format: uuid }, text: { type: string }, status: { $ref: "#/components/schemas/TaskStatus" }, createdAt: { type: string, format: date-time }, seconds: { type: integer }, steps: { type: integer }, parts: { type: integer }, partsOver: { type: integer } } }
     WorkList: { type: object, required: [work], properties: { work: { type: array, items: { $ref: "#/components/schemas/WorkItem" } } } }
@@ -407,7 +407,7 @@ components:
     TableRow: { type: object, required: [documentId, name, pages], properties: { documentId: { type: string, format: uuid }, name: { type: string }, pages: { type: integer } } }
     CellStatus: { type: string, enum: [queued, reading, found, not_found, check, failed, stopped] }
     Cell: { type: object, required: [id, columnId, documentId, status, answer, value, confirmed], properties: { id: { type: string, format: uuid }, columnId: { type: string, format: uuid }, documentId: { type: string, format: uuid }, status: { $ref: "#/components/schemas/CellStatus" }, answer: { type: string, description: "What the AI found. Dates are YYYY-MM-DD and amounts are written INR 250000." }, value: { type: string, description: For sorting; empty for text. }, edited: { type: string, description: What a lawyer wrote instead. }, confirmed: { type: boolean } } }
-    Table: { type: object, required: [id, projectId, title, createdAt, working, columns, rows, cells], properties: { id: { type: string, format: uuid }, projectId: { type: string, format: uuid }, title: { type: string }, createdAt: { type: string, format: date-time }, working: { type: boolean }, columns: { type: array, items: { $ref: "#/components/schemas/TableColumn" } }, rows: { type: array, items: { $ref: "#/components/schemas/TableRow" } }, cells: { type: array, items: { $ref: "#/components/schemas/Cell" } } } }
+    Table: { type: object, required: [id, matterId, title, createdAt, working, columns, rows, cells], properties: { id: { type: string, format: uuid }, matterId: { type: string, format: uuid }, title: { type: string }, createdAt: { type: string, format: date-time }, working: { type: boolean }, columns: { type: array, items: { $ref: "#/components/schemas/TableColumn" } }, rows: { type: array, items: { $ref: "#/components/schemas/TableRow" } }, cells: { type: array, items: { $ref: "#/components/schemas/Cell" } } } }
     CellPoint: { type: object, required: [answer, quote, passageId, page], properties: { answer: { type: string }, quote: { type: string }, passageId: { type: string }, page: { type: integer } } }
     CellEdit: { type: object, required: [action, text, mine, at], properties: { action: { type: string, enum: [confirmed, corrected, reopened] }, text: { type: string }, mine: { type: boolean }, at: { type: string, format: date-time } } }
     CellDetail: { type: object, required: [cell, note, removed, points, edits], properties: { cell: { $ref: "#/components/schemas/Cell" }, note: { type: string }, removed: { type: integer, description: Answers left out because their quote or source did not hold up. }, points: { type: array, items: { $ref: "#/components/schemas/CellPoint" } }, edits: { type: array, items: { $ref: "#/components/schemas/CellEdit" } } } }
@@ -421,7 +421,7 @@ components:
     DraftBlock: { type: object, description: "template is the firm's wording, sourced passed the checks, check is open until a lawyer settles it, lawyer was written by a person", required: [id, kind, text, note, confirmed, sources], properties: { id: { type: string, format: uuid }, kind: { $ref: "#/components/schemas/DraftBlockKind" }, text: { type: string }, note: { type: string }, confirmed: { type: boolean }, sources: { type: array, items: { $ref: "#/components/schemas/DraftSource" } } } }
     DraftSection: { type: object, required: [id, heading, template, ask, status, version, note, leftOut, blocks], properties: { id: { type: string, format: uuid }, heading: { type: string }, template: { type: string }, ask: { type: string }, status: { type: string, enum: [planned, queued, writing, written, failed, stopped] }, version: { type: integer }, note: { type: string }, leftOut: { type: integer, description: What was removed because it did not hold up. }, blocks: { type: array, items: { $ref: "#/components/schemas/DraftBlock" } } } }
     DraftFile: { type: object, required: [documentId, name], properties: { documentId: { type: string, format: uuid }, name: { type: string } } }
-    Draft: { type: object, required: [id, projectId, title, template, createdAt, working, ready, open, files, sections], properties: { id: { type: string, format: uuid }, projectId: { type: string, format: uuid }, title: { type: string }, template: { type: string }, createdAt: { type: string, format: date-time }, working: { type: boolean }, searching: { type: string, format: uuid, description: The block a source is being looked for. }, ready: { type: boolean }, open: { type: integer }, files: { type: array, items: { $ref: "#/components/schemas/DraftFile" } }, sections: { type: array, items: { $ref: "#/components/schemas/DraftSection" } } } }
+    Draft: { type: object, required: [id, matterId, title, template, createdAt, working, ready, open, files, sections], properties: { id: { type: string, format: uuid }, matterId: { type: string, format: uuid }, title: { type: string }, template: { type: string }, createdAt: { type: string, format: date-time }, working: { type: boolean }, searching: { type: string, format: uuid, description: The block a source is being looked for. }, ready: { type: boolean }, open: { type: integer }, files: { type: array, items: { $ref: "#/components/schemas/DraftFile" } }, sections: { type: array, items: { $ref: "#/components/schemas/DraftSection" } } } }
     OutlineSection: { type: object, required: [id, heading, ask], properties: { id: { type: string, format: uuid }, heading: { type: string, maxLength: 200 }, ask: { type: string, maxLength: 2000, description: What it should hold beyond the template's words. } } }
     DraftOutline: { type: object, required: [sections], properties: { sections: { type: array, minItems: 1, maxItems: 60, items: { $ref: "#/components/schemas/OutlineSection" } } } }
     DraftWriting: { type: object, required: [id], properties: { id: { type: string, format: uuid }, sections: { type: array, maxItems: 60, items: { type: string, format: uuid } } } }
@@ -448,7 +448,7 @@ components:
     NewContractCopy: { type: object, required: [id], properties: { id: { type: string, format: uuid }, comments: { type: boolean, description: "Put the reason beside each change. Whoever gets the file can read it." } } }
     ContractCopy: { type: object, required: [outcome, name, made, addedAfter, notMade], properties: { outcome: { type: string, enum: [made, not_word, unreadable, too_big, nothing] }, name: { type: string }, made: { type: integer }, addedAfter: { type: string, description: How the paragraph begins that the new clauses follow. }, notMade: { type: array, items: { $ref: "#/components/schemas/EditNotMade" } } } }
     EditNotMade: { type: object, required: [topic, reason], properties: { topic: { type: string }, reason: { type: string, enum: [not_found, repeated, already_changed, overlaps, not_possible] } } }
-    ContractReview: { type: object, required: [id, projectId, documentId, document, pages, unread, playbook, createdAt, working, open, rules], properties: { id: { type: string, format: uuid }, projectId: { type: string, format: uuid }, documentId: { type: string, format: uuid }, document: { type: string }, pages: { type: integer }, unread: { type: string, description: Pages nobody could read. }, playbook: { type: string }, createdAt: { type: string, format: date-time }, working: { type: boolean }, open: { type: integer }, rules: { type: array, items: { $ref: "#/components/schemas/ContractRule" } } } }
+    ContractReview: { type: object, required: [id, matterId, documentId, document, pages, unread, playbook, createdAt, working, open, rules], properties: { id: { type: string, format: uuid }, matterId: { type: string, format: uuid }, documentId: { type: string, format: uuid }, document: { type: string }, pages: { type: integer }, unread: { type: string, description: Pages nobody could read. }, playbook: { type: string }, createdAt: { type: string, format: date-time }, working: { type: boolean }, open: { type: integer }, rules: { type: array, items: { $ref: "#/components/schemas/ContractRule" } } } }
     RuleSettled: { type: object, required: [settled], properties: { settled: { type: boolean } } }
     EditDecision: { type: object, required: [action], properties: { action: { type: string, enum: [accepted, changed, rejected, reopened] }, text: { type: string, maxLength: 5000, description: Needed for changed. } } }
     ProposedDraft: { type: object, description: "A draft the agent suggests. It exists once someone creates it with this id.", required: [id, title, templateId, template, files], properties: { id: { type: string, format: uuid }, title: { type: string }, templateId: { type: string, format: uuid }, template: { type: string }, files: { type: array, description: Empty means every file., items: { $ref: "#/components/schemas/ProposedFile" } } } }

@@ -1,4 +1,4 @@
-// Command research answers questions inside projects.
+// Command research answers questions inside matters.
 // `research migrate` updates its tables; run it after `core migrate`.
 package main
 

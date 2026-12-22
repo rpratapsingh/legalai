@@ -46,7 +46,7 @@ func (words) Embed(_ context.Context, in *mpb.EmbedRequest, _ ...grpc.CallOption
 	return out, nil
 }
 
-func TestDocumentsStayInTheirProject(t *testing.T) {
+func TestDocumentsStayInTheirMatter(t *testing.T) {
 	ctx := context.Background()
 	adminURL, app := testdb.NewWith(t, "app_search", testdb.Set{Schema: "core", Files: coredb.FS}, testdb.Set{Schema: "search", Files: migrations.FS})
 	db, err := tenantdb.Open(ctx, app, "")
@@ -67,13 +67,13 @@ func TestDocumentsStayInTheirProject(t *testing.T) {
 	}
 	firm, asha, bilal, client, p1, p2 := uuid.New(), uuid.New(), uuid.New(), uuid.New(), uuid.New(), uuid.New()
 	sql("INSERT INTO core.firms VALUES ($1,'F')", firm)
-	sql("INSERT INTO core.users (id,firm_id,email) VALUES ($1,$3,'a@example.test'),($2,$3,'b@example.test')", asha, bilal, firm)
+	sql("INSERT INTO core.people (id,firm_id,email) VALUES ($1,$3,'a@example.test'),($2,$3,'b@example.test')", asha, bilal, firm)
 	sql("INSERT INTO core.clients (id,firm_id,name,created_by) VALUES ($1,$2,'C',$3)", client, firm, asha)
 	for _, p := range []uuid.UUID{p1, p2} {
-		sql("INSERT INTO core.projects (id,firm_id,client_id,name,kind) VALUES ($1,$2,$3,'P','litigation')", p, firm, client)
-		sql("INSERT INTO core.project_members VALUES ($1,$2,$3,'owner')", firm, p, asha)
+		sql("INSERT INTO core.matters (id,firm_id,client_id,name,kind) VALUES ($1,$2,$3,'P','litigation')", p, firm, client)
+		sql("INSERT INTO core.matter_members VALUES ($1,$2,$3,'owner')", firm, p, asha)
 	}
-	sql("INSERT INTO core.project_members VALUES ($1,$2,$3,'viewer')", firm, p2, bilal)
+	sql("INSERT INTO core.matter_members VALUES ($1,$2,$3,'viewer')", firm, p2, bilal)
 
 	url := os.Getenv("TEST_OPENSEARCH_URL")
 	if url == "" {
@@ -104,14 +104,14 @@ func TestDocumentsStayInTheirProject(t *testing.T) {
 		}
 		return authz.Pass(ctx, scope)
 	}
-	put := func(u, project uuid.UUID, name, text string) error {
-		_, err := c.PutPassages(as(u), &pb.PutPassagesRequest{ProjectId: project.String(), DocumentId: uuid.NewSHA1(project, []byte(name)).String(), DocumentName: name,
+	put := func(u, matter uuid.UUID, name, text string) error {
+		_, err := c.PutPassages(as(u), &pb.PutPassagesRequest{MatterId: matter.String(), DocumentId: uuid.NewSHA1(matter, []byte(name)).String(), DocumentName: name,
 			Passages: []*pb.NewPassage{{Ordinal: 0, Page: 1, Text: text}, {Ordinal: 1, Page: 2, Text: "A second page about something else entirely."}}})
 		return err
 	}
-	find := func(u, project uuid.UUID, q string) []*pb.Passage {
+	find := func(u, matter uuid.UUID, q string) []*pb.Passage {
 		t.Helper()
-		r, err := c.SearchProject(as(u), &pb.SearchProjectRequest{ProjectId: project.String(), Query: q, Limit: 10})
+		r, err := c.SearchMatter(as(u), &pb.SearchMatterRequest{MatterId: matter.String(), Query: q, Limit: 10})
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -129,13 +129,13 @@ func TestDocumentsStayInTheirProject(t *testing.T) {
 		t.Fatal(err)
 	}
 	if got := find(asha, p1, "settlement figure"); len(got) != 2 || got[0].DocumentName != "letter.pdf" || got[0].Page != 1 {
-		t.Errorf("own project: %v", got)
+		t.Errorf("own matter: %v", got)
 	}
-	// The same person, asking in another of their projects, must not see it.
+	// The same person, asking in another of their matters, must not see it.
 	for _, u := range []uuid.UUID{asha, bilal} {
 		for _, p := range find(u, p2, "secret settlement figure ninety lakh") {
 			if strings.Contains(p.Text, "ninety") {
-				t.Error("a passage crossed from one project to another")
+				t.Error("a passage crossed from one matter to another")
 			}
 		}
 	}
@@ -152,19 +152,19 @@ func TestDocumentsStayInTheirProject(t *testing.T) {
 	if r, err := c.GetContext(as(bilal), &pb.GetContextRequest{Id: secret}); err != nil || len(r.Passages) != 0 {
 		t.Errorf("a stranger opened a passage by its id: %v %v", r, err)
 	}
-	if _, err := c.SearchProject(as(bilal), &pb.SearchProjectRequest{ProjectId: p1.String(), Query: "x", Limit: 5}); status.Code(err) != codes.NotFound {
-		t.Errorf("a stranger searched a project: %v", err)
+	if _, err := c.SearchMatter(as(bilal), &pb.SearchMatterRequest{MatterId: p1.String(), Query: "x", Limit: 5}); status.Code(err) != codes.NotFound {
+		t.Errorf("a stranger searched a matter: %v", err)
 	}
 	if err := put(bilal, p2, "x.pdf", "viewers cannot add documents here"); status.Code(err) != codes.NotFound {
 		t.Errorf("a viewer added a document: %v", err)
 	}
-	if _, err := c.SearchProject(ctx, &pb.SearchProjectRequest{ProjectId: p1.String(), Query: "x", Limit: 5}); status.Code(err) != codes.Unauthenticated {
+	if _, err := c.SearchMatter(ctx, &pb.SearchMatterRequest{MatterId: p1.String(), Query: "x", Limit: 5}); status.Code(err) != codes.Unauthenticated {
 		t.Errorf("a call without an identity: %v", err)
 	}
 
 	// A file in the trash is gone from every read at once, and comes back whole.
 	letter, deletion := uuid.NewSHA1(p1, []byte("letter.pdf")), uuid.New()
-	sql("INSERT INTO core.deletions (id,firm_id,project_id,client_id,document_id,matter,client,state,asked_by,erase_after) VALUES ($1,$2,$3,$4,$5,'P','C','trash',$6,now())", deletion, firm, p1, client, letter, asha)
+	sql("INSERT INTO core.deletions (id,firm_id,matter_id,client_id,document_id,matter,client,state,asked_by,erase_after) VALUES ($1,$2,$3,$4,$5,'P','C','trash',$6,now())", deletion, firm, p1, client, letter, asha)
 	if got := find(asha, p1, "settlement figure"); len(got) != 0 {
 		t.Errorf("a file in the trash was found: %v", got)
 	}
@@ -200,7 +200,7 @@ func TestDocumentsStayInTheirProject(t *testing.T) {
 		t.Error("the other matter lost its passages")
 	}
 	whole := uuid.New()
-	sql("INSERT INTO core.deletions (id,firm_id,project_id,client_id,matter,client,state,asked_by,decided_by,erase_after) VALUES ($1,$2,$3,$4,'P','C','erasing',$5,$6,now())", whole, firm, p2, client, asha, bilal)
+	sql("INSERT INTO core.deletions (id,firm_id,matter_id,client_id,matter,client,state,asked_by,decided_by,erase_after) VALUES ($1,$2,$3,$4,'P','C','erasing',$5,$6,now())", whole, firm, p2, client, asha, bilal)
 	if a, b := erase(whole, false), erase(whole, true); a != 4 || b != 0 {
 		t.Errorf("erased %d of the matter, left %d", a, b)
 	}

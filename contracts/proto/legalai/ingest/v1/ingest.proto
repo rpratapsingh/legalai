@@ -9,7 +9,7 @@ service UnlockService {
   rpc Unlock(UnlockRequest) returns (UnlockResponse);
 }
 message UnlockRequest {
-  string project_id = 1;
+  string matter_id = 1;
   string document_id = 2;
   string password = 3;
 }

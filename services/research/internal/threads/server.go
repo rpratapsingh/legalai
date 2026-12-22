@@ -40,17 +40,17 @@ func hide(ctx context.Context, err error) error {
 
 func (s *Server) OpenThread(ctx context.Context, in *pb.OpenThreadRequest) (*pb.OpenThreadResponse, error) {
 	id, e1 := uuid.Parse(in.ThreadId)
-	project, e2 := uuid.Parse(in.ProjectId)
+	matter, e2 := uuid.Parse(in.MatterId)
 	if errors.Join(e1, e2) != nil || in.Title == "" {
-		return nil, status.Error(codes.InvalidArgument, "send a thread, a project and a title")
+		return nil, status.Error(codes.InvalidArgument, "send a thread, a matter and a title")
 	}
 	who := authz.From(ctx)
 	if err := s.Threads.DB.Write(ctx, who, func(tx pgx.Tx) error {
-		if _, err := tx.Exec(ctx, `INSERT INTO research.threads (id,firm_id,project_id,title,created_by) VALUES ($1,$2,$3,$4,$5) ON CONFLICT (id) DO NOTHING`, id, who.FirmID(), project, title(in.Title), who.UserID()); err != nil {
+		if _, err := tx.Exec(ctx, `INSERT INTO research.threads (id,firm_id,matter_id,title,created_by) VALUES ($1,$2,$3,$4,$5) ON CONFLICT (id) DO NOTHING`, id, who.FirmID(), matter, title(in.Title), who.PersonID()); err != nil {
 			return err
 		}
 		var one int
-		return tx.QueryRow(ctx, `SELECT 1 FROM research.threads WHERE id=$1 AND project_id=$2`, id, project).Scan(&one)
+		return tx.QueryRow(ctx, `SELECT 1 FROM research.threads WHERE id=$1 AND matter_id=$2`, id, matter).Scan(&one)
 	}); err != nil {
 		return nil, hide(ctx, err)
 	}

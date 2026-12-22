@@ -19,10 +19,10 @@ def check(name, ok, detail=""):
 
 asha, bilal = Person().sign_in("asha"), Person().sign_in("bilal")
 _, client = asha.call("POST", "/api/core/v1/clients", {"name": "Flow Test Client"})
-_, project = asha.call(
-    "POST", "/api/core/v1/projects", {"clientId": client["id"], "name": "Cheque case", "kind": "litigation"}
+_, matter = asha.call(
+    "POST", "/api/core/v1/matters", {"clientId": client["id"], "name": "Cheque case", "kind": "litigation"}
 )
-base = f"/api/research/v1/projects/{project['id']}"
+base = f"/api/research/v1/matters/{matter['id']}"
 
 
 def ask(text, **extra):

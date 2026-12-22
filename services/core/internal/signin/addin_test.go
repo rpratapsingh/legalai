@@ -39,10 +39,10 @@ func TestTheAddinsKey(t *testing.T) {
 	}
 	firm, asha, rita := uuid.New(), uuid.New(), uuid.New()
 	sql("INSERT INTO core.firms VALUES ($1,'F')", firm)
-	sql("INSERT INTO core.users (id,firm_id,email,is_reviewer) VALUES ($1,$3,'a@f.test',false),($2,$3,'r@f.test',true)", asha, rita, firm)
+	sql("INSERT INTO core.people (id,firm_id,email,is_reviewer) VALUES ($1,$3,'a@f.test',false),($2,$3,'r@f.test',true)", asha, rita, firm)
 	session := func(who uuid.UUID) string {
 		s := random()
-		sql("INSERT INTO core.sessions (token_hash,firm_id,user_id) VALUES ($1,$2,$3)", digest(s), firm, who)
+		sql("INSERT INTO core.sessions (token_hash,firm_id,person_id) VALUES ($1,$2,$3)", digest(s), firm, who)
 		return s
 	}
 	pub, key, _ := ed25519.GenerateKey(nil)
@@ -75,7 +75,7 @@ func TestTheAddinsKey(t *testing.T) {
 		if w.Code != want {
 			t.Errorf("%s: %d, want %d", what, w.Code, want)
 		}
-		if who, err := authz.Verify(pub, w.Header().Get(authz.Header)); (want == 200) != (err == nil) || err == nil && (who.UserID() != asha || who.FirmID() != firm) {
+		if who, err := authz.Verify(pub, w.Header().Get(authz.Header)); (want == 200) != (err == nil) || err == nil && (who.PersonID() != asha || who.FirmID() != firm) {
 			t.Errorf("%s: the identity is %v, %v", what, who, err)
 		}
 	}
@@ -85,30 +85,30 @@ func TestTheAddinsKey(t *testing.T) {
 	mine := session(asha)
 	k := start(mine, 200)
 	id := uuid.NewString()
-	projects := "/api/core/v1/projects"
-	check("the panel's matters", 200, "GET", projects, "", k)
+	matters := "/api/core/v1/matters"
+	check("the panel's matters", 200, "GET", matters, "", k)
 	check("a review", 200, "GET", "/api/agents/v1/contracts/"+id+"/word", "", k)
 	check("a decision", 200, "PUT", "/api/agents/v1/contract-rules/"+id+"/edit", "", k)
-	for _, no := range [][2]string{{"POST", projects}, {"GET", "/api/core/v1/me"}, {"GET", "/api/core/v1/projects/" + id}, {"GET", "/api/core/v1/log"}, {"GET", "/api/core/v1/people"}, {"GET", "/api/agents/v1/contracts/" + id}, {"DELETE", "/api/agents/v1/contracts/" + id + "/word"},
-		{"GET", projects + "/"}, {"GET", "/x" + projects}, {"GET", projects + "/../log"}, {"GET", "/api/research/v1/projects/" + id + "/threads"}, {"POST", "/api/core/v1/projects/" + id + "/documents"}} {
+	for _, no := range [][2]string{{"POST", matters}, {"GET", "/api/core/v1/me"}, {"GET", "/api/core/v1/matters/" + id}, {"GET", "/api/core/v1/log"}, {"GET", "/api/core/v1/people"}, {"GET", "/api/agents/v1/contracts/" + id}, {"DELETE", "/api/agents/v1/contracts/" + id + "/word"},
+		{"GET", matters + "/"}, {"GET", "/x" + matters}, {"GET", matters + "/../log"}, {"GET", "/api/research/v1/matters/" + id + "/threads"}, {"POST", "/api/core/v1/matters/" + id + "/documents"}} {
 		check("beyond the panel: "+no[0]+" "+no[1], 401, no[0], no[1], "", k)
 		check("a cookie does not widen it: "+no[1], 401, no[0], no[1], mine, k)
 	}
 	check("the session itself opens everything still", 200, "GET", "/api/core/v1/log", mine, "")
-	check("a session is no key", 401, "GET", projects, "", mine)
-	check("a key is no session", 401, "GET", projects, k, "")
-	check("a made-up key", 401, "GET", projects, "", random())
+	check("a session is no key", 401, "GET", matters, "", mine)
+	check("a key is no session", 401, "GET", matters, k, "")
+	check("a made-up key", 401, "GET", matters, "", random())
 
 	other := start(mine, 200)
 	if w := send(h.EndAddin, "POST", "/v1/auth/addin/end", "", other); w.Code != 204 {
 		t.Errorf("ending a key: %d", w.Code)
 	}
-	check("a key that was ended", 401, "GET", projects, "", other)
-	check("the other key stays", 200, "GET", projects, "", k)
+	check("a key that was ended", 401, "GET", matters, "", other)
+	check("the other key stays", 200, "GET", matters, "", k)
 	sql("UPDATE core.sessions SET last_seen=now()-interval '61 minutes'")
-	check("after an idle hour", 401, "GET", projects, "", k)
+	check("after an idle hour", 401, "GET", matters, "", k)
 	sql("UPDATE core.sessions SET last_seen=now()-interval '30 minutes'")
-	check("in use", 200, "GET", projects, "", k)
+	check("in use", 200, "GET", matters, "", k)
 	var fresh bool
 	if err := admin.QueryRow(ctx, "SELECT last_seen > now()-interval '1 minute' FROM core.sessions WHERE token_hash=$1", digest(mine)).Scan(&fresh); err != nil || !fresh {
 		t.Errorf("using the panel counts as using the session: %v %v", fresh, err)
@@ -121,11 +121,11 @@ func TestTheAddinsKey(t *testing.T) {
 		t.Errorf("%d keys, %v", n, err)
 	}
 	k = start(mine, 200)
-	sql("UPDATE core.users SET active=false WHERE id=$1", asha)
-	check("after being deactivated", 401, "GET", projects, "", k)
-	sql("UPDATE core.users SET active=true WHERE id=$1", asha)
+	sql("UPDATE core.people SET active=false WHERE id=$1", asha)
+	check("after being deactivated", 401, "GET", matters, "", k)
+	sql("UPDATE core.people SET active=true WHERE id=$1", asha)
 	send(h.Logout, "POST", "/v1/auth/logout", mine, "")
-	check("after signing out in the browser", 401, "GET", projects, "", k)
+	check("after signing out in the browser", 401, "GET", matters, "", k)
 	if err := admin.QueryRow(ctx, "SELECT count(*) FROM core.addin_keys").Scan(&n); err != nil || n != 0 {
 		t.Errorf("%d keys outlive their session, %v", n, err)
 	}

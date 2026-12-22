@@ -22,13 +22,13 @@ const (
 // AccessScope is the verified identity behind a request. Its fields are private
 // so that other packages cannot build one by hand.
 type AccessScope struct {
-	firmID, userID uuid.UUID
-	token          string // as signed by core, to pass on to another service
+	firmID, personID uuid.UUID
+	token            string // as signed by core, to pass on to another service
 }
 
-func (s AccessScope) FirmID() uuid.UUID { return s.firmID }
-func (s AccessScope) UserID() uuid.UUID { return s.userID }
-func (s AccessScope) Valid() bool       { return s.firmID != uuid.Nil && s.userID != uuid.Nil }
+func (s AccessScope) FirmID() uuid.UUID   { return s.firmID }
+func (s AccessScope) PersonID() uuid.UUID { return s.personID }
+func (s AccessScope) Valid() bool         { return s.firmID != uuid.Nil && s.personID != uuid.Nil }
 
 // reviewer marks one of our own lawyers, who checks public law. It is a role of
 // its own: whoever has it can reach nothing that belongs to a firm.
@@ -41,21 +41,21 @@ type claims struct {
 }
 
 // Issue signs a scope. Only core holds the private key.
-func Issue(key ed25519.PrivateKey, firmID, userID uuid.UUID, now time.Time) (string, error) {
-	return issue(key, firmID, userID, "", now)
+func Issue(key ed25519.PrivateKey, firmID, personID uuid.UUID, now time.Time) (string, error) {
+	return issue(key, firmID, personID, "", now)
 }
 
 // IssueReviewer signs the identity of a reviewer, which Verify refuses.
-func IssueReviewer(key ed25519.PrivateKey, firmID, userID uuid.UUID, now time.Time) (string, error) {
-	return issue(key, firmID, userID, reviewer, now)
+func IssueReviewer(key ed25519.PrivateKey, firmID, personID uuid.UUID, now time.Time) (string, error) {
+	return issue(key, firmID, personID, reviewer, now)
 }
 
-func issue(key ed25519.PrivateKey, firmID, userID uuid.UUID, role string, now time.Time) (string, error) {
-	if firmID == uuid.Nil || userID == uuid.Nil {
-		return "", errors.New("authz: firm and user are required")
+func issue(key ed25519.PrivateKey, firmID, personID uuid.UUID, role string, now time.Time) (string, error) {
+	if firmID == uuid.Nil || personID == uuid.Nil {
+		return "", errors.New("authz: firm and person are required")
 	}
 	return jwt.NewWithClaims(jwt.SigningMethodEdDSA, claims{firmID, role, jwt.RegisteredClaims{
-		Issuer: issuer, Audience: jwt.ClaimStrings{audience}, Subject: userID.String(),
+		Issuer: issuer, Audience: jwt.ClaimStrings{audience}, Subject: personID.String(),
 		IssuedAt: jwt.NewNumericDate(now), ExpiresAt: jwt.NewNumericDate(now.Add(lifetime)),
 	}}).SignedString(key)
 }
@@ -81,11 +81,11 @@ func verify(key ed25519.PublicKey, token string) (AccessScope, string, error) {
 	if err != nil {
 		return AccessScope{}, "", err
 	}
-	user, err := uuid.Parse(c.Subject)
+	person, err := uuid.Parse(c.Subject)
 	if err != nil {
 		return AccessScope{}, "", err
 	}
-	s := AccessScope{c.Firm, user, token}
+	s := AccessScope{c.Firm, person, token}
 	if !s.Valid() {
 		return AccessScope{}, "", errors.New("authz: incomplete scope")
 	}

@@ -80,26 +80,26 @@ func TestCopyWithChanges(t *testing.T) {
 		}
 		return n
 	}
-	firm, asha, vera, bilal, client, project, other := uuid.New(), uuid.New(), uuid.New(), uuid.New(), uuid.New(), uuid.New(), uuid.New()
+	firm, asha, vera, bilal, client, matter, other := uuid.New(), uuid.New(), uuid.New(), uuid.New(), uuid.New(), uuid.New(), uuid.New()
 	word, pdf, elsewhere := uuid.New(), uuid.New(), uuid.New()
 	sql("INSERT INTO core.firms VALUES ($1,'F')", firm)
-	sql("INSERT INTO core.users (id,firm_id,email,name) VALUES ($1,$4,'a@example.test','Asha Example'),($2,$4,'v@example.test',''),($3,$4,'b@example.test','')", asha, vera, bilal, firm)
+	sql("INSERT INTO core.people (id,firm_id,email,name) VALUES ($1,$4,'a@example.test','Asha Example'),($2,$4,'v@example.test',''),($3,$4,'b@example.test','')", asha, vera, bilal, firm)
 	sql("INSERT INTO core.clients (id,firm_id,name,created_by) VALUES ($1,$2,'C',$3)", client, firm, asha)
-	sql("INSERT INTO core.projects (id,firm_id,client_id,name,kind) VALUES ($1,$3,$4,'P','contract'),($2,$3,$4,'Q','contract')", project, other, firm, client)
-	sql("INSERT INTO core.project_members VALUES ($1,$2,$4,'owner'),($1,$3,$4,'owner'),($1,$2,$5,'viewer')", firm, project, other, asha, vera)
-	sql("INSERT INTO core.documents (id,firm_id,project_id,name,bytes,status,uploaded_by) VALUES ($1,$4,$5,'supply.docx',9,'ready',$7),($2,$4,$5,'scan.pdf',9,'ready',$7),($3,$4,$6,'x.docx',9,'ready',$7)", word, pdf, elsewhere, firm, project, other, asha)
+	sql("INSERT INTO core.matters (id,firm_id,client_id,name,kind) VALUES ($1,$3,$4,'P','contract'),($2,$3,$4,'Q','contract')", matter, other, firm, client)
+	sql("INSERT INTO core.matter_members VALUES ($1,$2,$4,'owner'),($1,$3,$4,'owner'),($1,$2,$5,'viewer')", firm, matter, other, asha, vera)
+	sql("INSERT INTO core.documents (id,firm_id,matter_id,name,bytes,status,uploaded_by) VALUES ($1,$4,$5,'supply.docx',9,'ready',$7),($2,$4,$5,'scan.pdf',9,'ready',$7),($3,$4,$6,'x.docx',9,'ready',$7)", word, pdf, elsewhere, firm, matter, other, asha)
 	pub, key, _ := ed25519.GenerateKey(nil)
 	m, r := &maker{lines: []string{"Supply agreement", "1. Liability  is capped.", "2. Notice is ten days.", "Signed"}}, &reader{}
 	s := &Server{DB: db, Key: key, Word: m, Reader: r}
-	make := func(user, from, fresh uuid.UUID, changes ...*pb.WordChange) (out *pb.CopyWithChangesResponse, err error) {
+	make := func(person, from, fresh uuid.UUID, changes ...*pb.WordChange) (out *pb.CopyWithChangesResponse, err error) {
 		c := ctx
-		if user != uuid.Nil {
-			token, _ := authz.Issue(key, firm, user, time.Now())
+		if person != uuid.Nil {
+			token, _ := authz.Issue(key, firm, person, time.Now())
 			c = metadata.NewIncomingContext(ctx, metadata.Pairs("x-legalai-scope", token))
 		}
-		_, err = Guard(pub)(c, nil, &grpc.UnaryServerInfo{FullMethod: pb.ProjectService_CopyWithChanges_FullMethodName}, func(c context.Context, _ any) (any, error) {
+		_, err = Guard(pub)(c, nil, &grpc.UnaryServerInfo{FullMethod: pb.MatterService_CopyWithChanges_FullMethodName}, func(c context.Context, _ any) (any, error) {
 			var err error
-			out, err = s.CopyWithChanges(c, &pb.CopyWithChangesRequest{ProjectId: project.String(), DocumentId: from.String(), NewDocumentId: fresh.String(), Changes: changes})
+			out, err = s.CopyWithChanges(c, &pb.CopyWithChangesRequest{MatterId: matter.String(), DocumentId: from.String(), NewDocumentId: fresh.String(), Changes: changes})
 			return nil, err
 		})
 		return out, err
@@ -128,12 +128,12 @@ func TestCopyWithChanges(t *testing.T) {
 		t.Fatal("a copy was made for nothing")
 	}
 
-	find := func(user, from uuid.UUID) (out *pb.FindChangesResponse, err error) {
-		token, _ := authz.Issue(key, firm, user, time.Now())
+	find := func(person, from uuid.UUID) (out *pb.FindChangesResponse, err error) {
+		token, _ := authz.Issue(key, firm, person, time.Now())
 		c := metadata.NewIncomingContext(ctx, metadata.Pairs("x-legalai-scope", token))
-		_, err = Guard(pub)(c, nil, &grpc.UnaryServerInfo{FullMethod: pb.ProjectService_FindChanges_FullMethodName}, func(c context.Context, _ any) (any, error) {
+		_, err = Guard(pub)(c, nil, &grpc.UnaryServerInfo{FullMethod: pb.MatterService_FindChanges_FullMethodName}, func(c context.Context, _ any) (any, error) {
 			var err error
-			out, err = s.FindChanges(c, &pb.FindChangesRequest{ProjectId: project.String(), DocumentId: from.String(), Changes: []*pb.WordChange{cap, lost, law}})
+			out, err = s.FindChanges(c, &pb.FindChangesRequest{MatterId: matter.String(), DocumentId: from.String(), Changes: []*pb.WordChange{cap, lost, law}})
 			return nil, err
 		})
 		return out, err
@@ -160,7 +160,7 @@ func TestCopyWithChanges(t *testing.T) {
 	if again, err := make(asha, word, fresh, cap); err != nil || again.Name != got.Name || len(m.asked) != 1 {
 		t.Errorf("the same ID makes the same copy: %v %v", again, err)
 	}
-	if n := number("SELECT count(*) FROM core.audit_events WHERE action='document.edited' AND user_id=$1", asha); n != 1 {
+	if n := number("SELECT count(*) FROM core.audit_events WHERE action='document.edited' AND person_id=$1", asha); n != 1 {
 		t.Errorf("%d lines in the log", n)
 	}
 	if n := number("SELECT count(*) FROM core.audit_events WHERE detail::text ILIKE '%liability%'"); n != 0 {

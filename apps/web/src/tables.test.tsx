@@ -1,4 +1,4 @@
-import type { Project, ReviewTable, TableCell } from "@legalai/api-client";
+import type { Matter, ReviewTable, TableCell } from "@legalai/api-client";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { cleanup, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
@@ -15,7 +15,7 @@ afterEach(() => {
   vi.unstubAllGlobals();
   went.mockReset();
 });
-const project = (role: Project["role"] = "owner"): Project => ({
+const matter = (role: Matter["role"] = "owner"): Matter => ({
   id: "p",
   clientId: "c",
   clientName: "C",
@@ -39,7 +39,7 @@ const cell = (id: string, over: Partial<TableCell> = {}): TableCell => ({
 });
 const table = (over: Partial<ReviewTable> = {}): ReviewTable => ({
   id: "t",
-  projectId: "p",
+  matterId: "p",
   title: "Leases",
   createdAt: "2026-12-20T00:00:00Z",
   working: false,
@@ -98,7 +98,7 @@ test("the size of the work is said before it starts", () => {
 
 test("a table shows what was found, what was not, and what failed", async () => {
   serve({ "/tables/t": table() });
-  show(<TableView project={project()} tableId="t" />);
+  show(<TableView matter={matter()} tableId="t" />);
   expect(await screen.findByRole("button", { name: "Rent, lease.pdf: ₹2,50,000" })).toBeTruthy();
   expect(screen.getByRole("button", { name: "Made on, scan.pdf: Not found in this file" })).toBeTruthy();
   await userEvent.click(screen.getByLabelText("Only files with something to check"));
@@ -117,7 +117,7 @@ test("a cell opens with its words, and a correction keeps what was found", async
       points: [{ answer: "INR 250000", quote: "shall pay Rs. 2,50,000/-", passageId: "x", page: 3 }],
     },
   });
-  show(<TableView project={project()} tableId="t" />);
+  show(<TableView matter={matter()} tableId="t" />);
   await userEvent.click(await screen.findByRole("button", { name: /^Rent, lease.pdf/ }));
   const panel = within(await screen.findByRole("complementary", { name: "Cell" }));
   expect(await panel.findByText("“shall pay Rs. 2,50,000/-”")).toBeTruthy();
@@ -134,20 +134,20 @@ test("a cell opens with its words, and a correction keeps what was found", async
 
 test("cells that failed can be read again, by someone who may edit", async () => {
   const sent = serve({ "/tables/t": table() });
-  show(<TableView project={project()} tableId="t" />);
+  show(<TableView matter={matter()} tableId="t" />);
   await userEvent.click(await screen.findByRole("button", { name: "Read 1 again" }));
   await waitFor(() => expect(sent.map((s) => s.to)).toEqual(["POST /tables/t/fills"]));
   expect(Object.keys(sent[0]!.body)).toEqual(["id"]);
   cleanup();
-  show(<TableView project={project("viewer")} tableId="t" />);
+  show(<TableView matter={matter("viewer")} tableId="t" />);
   await screen.findByText("Leases");
   expect(screen.queryByRole("button", { name: /again|Add|Stop/ })).toBeNull();
 });
 
 test("a new table starts with suggested questions and chosen files", async () => {
   const sent = serve({
-    "/projects/p/tables": { tables: [] },
-    "/projects/p/documents": {
+    "/matters/p/tables": { tables: [] },
+    "/matters/p/documents": {
       documents: [
         { id: "1", name: "lease.pdf", status: "ready", pages: 4 },
         { id: "2", name: "new.pdf", status: "reading", pages: 0 },
@@ -160,7 +160,7 @@ test("a new table starts with suggested questions and chosen files", async () =>
       byKind: { contract: [{ title: "Term", question: "How long?", kind: "text" }] },
     },
   });
-  show(<Tables project={project()} />);
+  show(<Tables matter={matter()} />);
   await userEvent.click(await screen.findByRole("button", { name: "New table" }));
   expect((screen.getByRole("button", { name: "Start reading" }) as HTMLButtonElement).disabled).toBe(true);
   await userEvent.type(screen.getByLabelText("Name"), "Leases");
@@ -201,12 +201,12 @@ test("a table the agent proposes is made by a click, and then opens", async () =
       { id: "2", name: "b.pdf" },
     ],
   };
-  show(<ProposedTableCard projectId="p" table={proposed} canEdit />);
+  show(<ProposedTableCard matterId="p" table={proposed} canEdit />);
   await userEvent.click(await screen.findByRole("button", { name: "Make this table" }));
   expect(await screen.findByText("Open the table")).toBeTruthy();
   expect(sent).toEqual([{ id: "s1", title: "Notices", columns: proposed.columns, documents: ["1", "2"] }]);
   cleanup();
-  show(<ProposedTableCard projectId="p" table={proposed} canEdit={false} />);
+  show(<ProposedTableCard matterId="p" table={proposed} canEdit={false} />);
   await screen.findByText("Proposed table");
   expect(screen.queryByRole("button")).toBeNull();
 });

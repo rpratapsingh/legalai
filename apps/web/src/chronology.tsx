@@ -3,7 +3,7 @@ import {
   type DateList,
   type Finding,
   type FoundDate,
-  type Project,
+  type Matter,
   read,
   type Review,
   type Run,
@@ -196,7 +196,7 @@ export function RunCard({ run, canEdit }: { run: Run; canEdit: boolean }) {
   });
   const settle = () =>
     Promise.all([
-      cache.invalidateQueries({ queryKey: ["runs", run.projectId] }),
+      cache.invalidateQueries({ queryKey: ["runs", run.matterId] }),
       cache.invalidateQueries({ queryKey: ["waiting"] }),
     ]);
   const approve = useMutation({
@@ -288,38 +288,38 @@ const kindWords: Record<FoundDate["kind"], string> = {
   unsorted: "Not sorted",
 };
 
-export function Dates({ project }: { project: Project }) {
+export function Dates({ matter }: { matter: Matter }) {
   const cache = useQueryClient();
   const [source, setSource] = useState<Source>();
   const [references, setReferences] = useState(false);
-  const canEdit = project.role !== "viewer" && project.status === "active";
-  const path = { projectId: project.id };
+  const canEdit = matter.role !== "viewer" && matter.status === "active";
+  const path = { matterId: matter.id };
   const runs = useQuery<Run[]>({
-    queryKey: ["runs", project.id],
-    queryFn: async () => (await read(agents.GET("/v1/projects/{projectId}/runs", { params: { path } }))).runs,
+    queryKey: ["runs", matter.id],
+    queryFn: async () => (await read(agents.GET("/v1/matters/{matterId}/runs", { params: { path } }))).runs,
     refetchInterval: (q) => (active(q.state.data?.[0]) ? 1500 : false),
   });
   const last = runs.data?.[0];
   // A new status or a finished document means new dates to show.
   const dates = useQuery<DateList>({
-    queryKey: ["dates", project.id, last?.status, last?.filesDone],
+    queryKey: ["dates", matter.id, last?.status, last?.filesDone],
     placeholderData: (old) => old,
-    queryFn: () => read(agents.GET("/v1/projects/{projectId}/dates", { params: { path } })),
+    queryFn: () => read(agents.GET("/v1/matters/{matterId}/dates", { params: { path } })),
   });
   const start = useMutation({
     mutationFn: () =>
       read(
-        agents.POST("/v1/projects/{projectId}/runs", {
+        agents.POST("/v1/matters/{matterId}/runs", {
           params: { path },
           body: { id: crypto.randomUUID(), recipe: "chronology" },
         }),
       ),
-    onSuccess: () => cache.invalidateQueries({ queryKey: ["runs", project.id] }),
+    onSuccess: () => cache.invalidateQueries({ queryKey: ["runs", matter.id] }),
   });
   const review = useMutation({
     mutationFn: ({ id, to }: { id: string; to: Review }) =>
       read(agents.PUT("/v1/dates/{itemId}/review", { params: { path: { itemId: id } }, body: { review: to } })),
-    onSuccess: () => cache.invalidateQueries({ queryKey: ["dates", project.id] }),
+    onSuccess: () => cache.invalidateQueries({ queryKey: ["dates", matter.id] }),
   });
   // The end date goes back with a confirmation, so a lawyer confirms only what they saw.
   const reviewLimit = useMutation({
@@ -330,7 +330,7 @@ export function Dates({ project }: { project: Project }) {
           body: { review: to, ends: limit.ends },
         }),
       ),
-    onSettled: () => cache.invalidateQueries({ queryKey: ["dates", project.id] }),
+    onSettled: () => cache.invalidateQueries({ queryKey: ["dates", matter.id] }),
   });
   const found = dates.data?.dates ?? [];
   const limits = dates.data?.limits ?? [];
@@ -396,7 +396,7 @@ export function Dates({ project }: { project: Project }) {
             <h2 className="m-0 text-base font-semibold">Dates</h2>
             <span className="ml-auto">
               {!!(dates.data && dates.data.dates.length + dates.data.limits.length) && (
-                <ExportButtons path={`/v1/projects/${project.id}/dates/export`} name={`${project.name}, chronology`} />
+                <ExportButtons path={`/v1/matters/${matter.id}/dates/export`} name={`${matter.name}, chronology`} />
               )}
             </span>
             {canEdit && runs.isSuccess && !active(last) && (
@@ -444,7 +444,7 @@ export function Dates({ project }: { project: Project }) {
           )}
         </div>
       </main>
-      {source && <SourcePanel projectId={project.id} source={source} onClose={() => setSource(undefined)} />}
+      {source && <SourcePanel matterId={matter.id} source={source} onClose={() => setSource(undefined)} />}
     </div>
   );
 }
@@ -497,18 +497,18 @@ export function pick(all: Finding[], words: string, openOnly: boolean, order: Or
     );
 }
 
-export function Findings({ project }: { project: Project }) {
+export function Findings({ matter }: { matter: Matter }) {
   const cache = useQueryClient();
   const [source, setSource] = useState<Source>();
   const [words, setWords] = useState("");
   const [openOnly, setOpenOnly] = useState(false);
   const [order, setOrder] = useState<Order>("serious");
-  const canEdit = project.role !== "viewer" && project.status === "active";
-  const key = ["findings", project.id];
+  const canEdit = matter.role !== "viewer" && matter.status === "active";
+  const key = ["findings", matter.id];
   const found = useQuery<Finding[]>({
     queryKey: key,
     queryFn: async () =>
-      (await read(agents.GET("/v1/projects/{projectId}/findings", { params: { path: { projectId: project.id } } })))
+      (await read(agents.GET("/v1/matters/{matterId}/findings", { params: { path: { matterId: matter.id } } })))
         .findings,
   });
   const review = useMutation({
@@ -555,10 +555,7 @@ export function Findings({ project }: { project: Project }) {
                   />
                 </label>
                 <div className="flex flex-wrap items-center gap-3 text-[13px]">
-                  <ExportButtons
-                    path={`/v1/projects/${project.id}/findings/export`}
-                    name={`${project.name}, findings`}
-                  />
+                  <ExportButtons path={`/v1/matters/${matter.id}/findings/export`} name={`${matter.name}, findings`} />
                   <label className="flex items-center gap-1.5 text-soft">
                     <input
                       type="checkbox"
@@ -652,7 +649,7 @@ export function Findings({ project }: { project: Project }) {
           )}
         </div>
       </main>
-      {source && <SourcePanel projectId={project.id} source={source} onClose={() => setSource(undefined)} />}
+      {source && <SourcePanel matterId={matter.id} source={source} onClose={() => setSource(undefined)} />}
     </div>
   );
 }

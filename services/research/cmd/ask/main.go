@@ -1,5 +1,5 @@
 // Command ask runs one question through the real answer engine, for developers.
-// Public law only: it has no project and reads no firm data.
+// Public law only: it has no matter and reads no firm data.
 package main
 
 import (

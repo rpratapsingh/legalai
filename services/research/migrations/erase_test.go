@@ -33,18 +33,18 @@ func TestErasingThreads(t *testing.T) {
 		}
 		return n
 	}
-	firm, asha, client, project, other, file, passage := uuid.New(), uuid.New(), uuid.New(), uuid.New(), uuid.New(), uuid.New(), uuid.New()
+	firm, asha, client, matter, other, file, passage := uuid.New(), uuid.New(), uuid.New(), uuid.New(), uuid.New(), uuid.New(), uuid.New()
 	sql("INSERT INTO core.firms VALUES ($1,'F')", firm)
-	sql("INSERT INTO core.users (id,firm_id,email) VALUES ($1,$2,'a@f.test')", asha, firm)
-	for _, p := range []uuid.UUID{project, other} {
+	sql("INSERT INTO core.people (id,firm_id,email) VALUES ($1,$2,'a@f.test')", asha, firm)
+	for _, p := range []uuid.UUID{matter, other} {
 		thread, question := uuid.New(), uuid.New()
-		sql("INSERT INTO research.threads (id,firm_id,project_id,title,created_by) VALUES ($1,$2,$3,'T',$4)", thread, firm, p, asha)
-		sql("INSERT INTO research.questions (id,firm_id,project_id,thread_id,asked_by,body,confirmed,look_in) VALUES ($1,$2,$3,$4,$5,'Q',false,'both')", question, firm, p, thread, asha)
-		sql(`INSERT INTO research.paragraphs (question_id,ordinal,firm_id,project_id,body,sources) VALUES ($1,1,$2,$3,'The answer.',jsonb_build_array(jsonb_build_object('kind','file','title','zanzibar.pdf','passageId',$4::text),jsonb_build_object('kind','law','title','A v B','passageId','x')))`, question, firm, p, passage)
+		sql("INSERT INTO research.threads (id,firm_id,matter_id,title,created_by) VALUES ($1,$2,$3,'T',$4)", thread, firm, p, asha)
+		sql("INSERT INTO research.questions (id,firm_id,matter_id,thread_id,asked_by,body,confirmed,look_in) VALUES ($1,$2,$3,$4,$5,'Q',false,'both')", question, firm, p, thread, asha)
+		sql(`INSERT INTO research.paragraphs (question_id,ordinal,firm_id,matter_id,body,sources) VALUES ($1,1,$2,$3,'The answer.',jsonb_build_array(jsonb_build_object('kind','file','title','zanzibar.pdf','passageId',$4::text),jsonb_build_object('kind','law','title','A v B','passageId','x')))`, question, firm, p, passage)
 	}
 	deletion := func(document *uuid.UUID) uuid.UUID {
 		id := uuid.New()
-		sql("INSERT INTO core.deletions (id,firm_id,project_id,client_id,document_id,matter,client,state,asked_by,decided_by,erase_after) VALUES ($1,$2,$3,$4,$5,'P','C','erasing',$6,$7,now())", id, firm, project, client, document, asha, uuid.New())
+		sql("INSERT INTO core.deletions (id,firm_id,matter_id,client_id,document_id,matter,client,state,asked_by,decided_by,erase_after) VALUES ($1,$2,$3,$4,$5,'P','C','erasing',$6,$7,now())", id, firm, matter, client, document, asha, uuid.New())
 		return id
 	}
 	const erase = "SELECT research.erase($1,$2,$3)"
@@ -52,10 +52,10 @@ func TestErasingThreads(t *testing.T) {
 	if a, b, c := number(erase, one, ids, true), number(erase, one, ids, false), number(erase, one, ids, true); a != 1 || b != 1 || c != 0 {
 		t.Errorf("counted %d, changed %d, left %d", a, b, c)
 	}
-	if number("SELECT count(*) FROM research.paragraphs WHERE project_id=$1 AND body='The answer.' AND sources->0->>'title'='Erased file' AND sources->1->>'title'='A v B'", project) != 1 {
+	if number("SELECT count(*) FROM research.paragraphs WHERE matter_id=$1 AND body='The answer.' AND sources->0->>'title'='Erased file' AND sources->1->>'title'='A v B'", matter) != 1 {
 		t.Error("the answer should stay, with only the file's source marked as erased")
 	}
-	if number("SELECT count(*) FROM research.paragraphs WHERE project_id=$1 AND sources->0->>'title'='zanzibar.pdf'", other) != 1 {
+	if number("SELECT count(*) FROM research.paragraphs WHERE matter_id=$1 AND sources->0->>'title'='zanzibar.pdf'", other) != 1 {
 		t.Error("another matter was touched")
 	}
 	whole := deletion(nil)
@@ -67,7 +67,7 @@ func TestErasingThreads(t *testing.T) {
 			t.Errorf("%s holds %d rows", table, n)
 		}
 	}
-	if number("SELECT count(*) FROM information_schema.columns WHERE table_schema='research' AND column_name='project_id'") != 3 {
+	if number("SELECT count(*) FROM information_schema.columns WHERE table_schema='research' AND column_name='matter_id'") != 3 {
 		t.Error("a new table of a matter must be added to research.erase")
 	}
 }

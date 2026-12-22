@@ -45,10 +45,10 @@ func New(f *files.Store) *Server { return &Server{files: f} }
 // Unlock stores an unlocked copy, which becomes the original once it is scanned.
 // The file as it was received stays under "locked", because it may be evidence.
 func (s *Server) Unlock(ctx context.Context, in *pb.UnlockRequest) (*pb.UnlockResponse, error) {
-	project, e1 := uuid.Parse(in.ProjectId)
+	matter, e1 := uuid.Parse(in.MatterId)
 	document, e2 := uuid.Parse(in.DocumentId)
 	if errors.Join(e1, e2) != nil || in.Password == "" {
-		return nil, status.Error(codes.InvalidArgument, "send a project, a document and a password")
+		return nil, status.Error(codes.InvalidArgument, "send a matter, a document and a password")
 	}
 	done, err := child.Turn(ctx)
 	if err != nil {
@@ -56,7 +56,7 @@ func (s *Server) Unlock(ctx context.Context, in *pb.UnlockRequest) (*pb.UnlockRe
 	}
 	defer done()
 	// The firm comes from the signed identity, so no call can reach another firm's file.
-	at := files.Key(authz.From(ctx).FirmID(), project, document, "")
+	at := files.Key(authz.From(ctx).FirmID(), matter, document, "")
 	// A try that stopped halfway left the received file here, so it comes first.
 	data, err := s.files.Get(ctx, s.files.Documents, at+"locked", maxFile)
 	kept := err == nil

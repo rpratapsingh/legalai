@@ -16,10 +16,10 @@ NOTICE, PLAYBOOK = (f"aaaaaaaa-0000-4000-8000-00000000000{n}" for n in (1, 3))
 new = lambda: str(uuid.uuid4())
 asha, bilal = Person().sign_in("asha"), Person().sign_in("bilal")
 _, client = asha.call("POST", "/api/core/v1/clients", {"name": "Draft Test Client"})
-_, project = asha.call(
-    "POST", "/api/core/v1/projects", {"clientId": client["id"], "name": "Rent papers", "kind": "contract"}
+_, matter = asha.call(
+    "POST", "/api/core/v1/matters", {"clientId": client["id"], "name": "Rent papers", "kind": "contract"}
 )
-docs, base = f"/api/core/v1/projects/{project['id']}/documents", f"/api/agents/v1/projects/{project['id']}/drafts"
+docs, base = f"/api/core/v1/matters/{matter['id']}/documents", f"/api/agents/v1/matters/{matter['id']}/drafts"
 add(asha, docs, "letter.docx", word(LETTER))
 add(asha, docs, "agreement.pdf", typed_pdf(TYPED))
 wait("the files", lambda: all(d["status"] == "ready" for d in asha.call("GET", docs)[1]["documents"]) or None)
@@ -87,7 +87,7 @@ for b in blocks:
         bad.append(b)
     for s in b["sources"]:
         where = (
-            f"/api/research/v1/projects/{project['id']}/file-passages/{s['passageId']}"
+            f"/api/research/v1/matters/{matter['id']}/file-passages/{s['passageId']}"
             if s["kind"] == "file"
             else f"/api/research/v1/passages/{s['passageId']}"
         )
@@ -131,7 +131,7 @@ check(
     asha.call("PUT", path + "/ready", {"ready": True})[0] == 204 and look()["ready"],
 )
 decided = [
-    e["what"] for e in asha.call("GET", f"/api/core/v1/projects/{project['id']}/log?kind=decisions")[1]["entries"]
+    e["what"] for e in asha.call("GET", f"/api/core/v1/matters/{matter['id']}/log?kind=decisions")[1]["entries"]
 ]
 check(
     "the activity log tells how the draft was settled and made ready",

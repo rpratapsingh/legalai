@@ -34,19 +34,19 @@ LANGUAGE sql STABLE SECURITY DEFINER SET search_path = pg_catalog, core AS $$ SE
 CREATE FUNCTION core.login_for_address(p_email text) RETURNS text
 LANGUAGE sql STABLE SECURITY DEFINER SET search_path = pg_catalog, core AS $$
   SELECT coalesce((SELECT nullif(provider, 'main') FROM core.firm_logins WHERE domain = split_part(lower(p_email), '@', 2)),
-    (SELECT 'code' FROM core.users u JOIN core.firms f ON f.id = u.firm_id WHERE lower(u.email) = lower(p_email) AND f.password_login AND f.password_code), 'main') $$;
+    (SELECT 'code' FROM core.people u JOIN core.firms f ON f.id = u.firm_id WHERE lower(u.email) = lower(p_email) AND f.password_login AND f.password_code), 'main') $$;
 -- +goose StatementEnd
 -- +goose StatementBegin
 CREATE FUNCTION core.start_session(p_email text, p_hash bytea, p_provider text, p_proof text) RETURNS boolean
 LANGUAGE plpgsql SECURITY DEFINER SET search_path = pg_catalog, core AS $$
-DECLARE u core.users; fits boolean;
+DECLARE u core.people; fits boolean;
 BEGIN
-  SELECT * INTO u FROM core.users WHERE lower(email) = lower(p_email);
+  SELECT * INTO u FROM core.people WHERE lower(email) = lower(p_email);
   IF NOT FOUND THEN RETURN false; END IF;
   fits := core.login_fits(u.firm_id, u.email, p_provider, p_proof);
-  INSERT INTO core.audit_events (firm_id, user_id, action) VALUES (u.firm_id, u.id, CASE WHEN NOT fits THEN 'session.wrong_login' WHEN u.active THEN 'session.started' ELSE 'session.refused' END);
+  INSERT INTO core.audit_events (firm_id, person_id, action) VALUES (u.firm_id, u.id, CASE WHEN NOT fits THEN 'session.wrong_login' WHEN u.active THEN 'session.started' ELSE 'session.refused' END);
   IF NOT fits OR NOT u.active THEN RETURN false; END IF;
-  INSERT INTO core.sessions (token_hash, firm_id, user_id) VALUES (p_hash, u.firm_id, u.id);
+  INSERT INTO core.sessions (token_hash, firm_id, person_id) VALUES (p_hash, u.firm_id, u.id);
   RETURN true;
 END $$;
 -- +goose StatementEnd
@@ -73,16 +73,16 @@ BEGIN
 END $$;
 -- +goose StatementEnd
 -- +goose StatementBegin
-CREATE FUNCTION core.invite(p_user uuid) RETURNS TABLE (address text, code boolean)
+CREATE FUNCTION core.invite(p_person uuid) RETURNS TABLE (address text, code boolean)
 LANGUAGE plpgsql SECURITY DEFINER SET search_path = pg_catalog, core AS $$
 DECLARE r record;
 BEGIN
   SELECT * INTO r FROM core.password_rules();
-  SELECT u.email INTO address FROM core.users u WHERE u.firm_id = core.my_firm() AND u.id = p_user AND u.active AND NOT u.is_reviewer;
+  SELECT u.email INTO address FROM core.people u WHERE u.firm_id = core.my_firm() AND u.id = p_person AND u.active AND NOT u.is_reviewer;
   IF NOT FOUND THEN RAISE EXCEPTION 'no such person' USING ERRCODE = 'P0002'; END IF;
   IF NOT r.password THEN RAISE EXCEPTION 'the firm does not use passwords' USING ERRCODE = '23514'; END IF;
   code := r.code;
-  PERFORM core.note_change(NULL, 'person.invited', jsonb_build_object('user', p_user));
+  PERFORM core.note_change(NULL, 'person.invited', jsonb_build_object('person', p_person));
   RETURN NEXT;
 END $$;
 -- +goose StatementEnd
@@ -92,14 +92,14 @@ GRANT EXECUTE ON FUNCTION core.login_for_address(text), core.start_session(text,
 -- +goose StatementBegin
 CREATE OR REPLACE FUNCTION core.start_session(p_email text, p_hash bytea, p_provider text) RETURNS boolean
 LANGUAGE plpgsql SECURITY DEFINER SET search_path = pg_catalog, core AS $$
-DECLARE u core.users; fits boolean;
+DECLARE u core.people; fits boolean;
 BEGIN
-  SELECT * INTO u FROM core.users WHERE lower(email) = lower(p_email);
+  SELECT * INTO u FROM core.people WHERE lower(email) = lower(p_email);
   IF NOT FOUND THEN RETURN false; END IF;
   fits := core.login_fits(u.firm_id, u.email, p_provider);
-  INSERT INTO core.audit_events (firm_id, user_id, action) VALUES (u.firm_id, u.id, CASE WHEN NOT fits THEN 'session.wrong_login' WHEN u.active THEN 'session.started' ELSE 'session.refused' END);
+  INSERT INTO core.audit_events (firm_id, person_id, action) VALUES (u.firm_id, u.id, CASE WHEN NOT fits THEN 'session.wrong_login' WHEN u.active THEN 'session.started' ELSE 'session.refused' END);
   IF NOT fits OR NOT u.active THEN RETURN false; END IF;
-  INSERT INTO core.sessions (token_hash, firm_id, user_id) VALUES (p_hash, u.firm_id, u.id);
+  INSERT INTO core.sessions (token_hash, firm_id, person_id) VALUES (p_hash, u.firm_id, u.id);
   RETURN true;
 END $$;
 -- +goose StatementEnd

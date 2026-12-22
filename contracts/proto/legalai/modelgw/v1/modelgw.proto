@@ -66,7 +66,7 @@ service RecordEraseService {
   rpc EraseRecords(EraseRecordsRequest) returns (EraseRecordsResponse);
 }
 message ListCallsRequest {
-  string project_id = 1;
+  string matter_id = 1;
   string work = 2;      // "question:<id>" and the like; empty for the whole matter
   string before = 3;    // a call's ID, to read further back
   int32 limit = 4;      // 1 to 200
@@ -90,7 +90,7 @@ message CallSummary {
   bool erased = 15;      // a file it read was erased, and with it these words
   string kind = 16;      // generate or embed
 }
-message GetCallRequest { string id = 1; string project_id = 2; }
+message GetCallRequest { string id = 1; string matter_id = 2; }
 message GetCallResponse {
   CallSummary summary = 1;
   string instructions = 2;        // the rules, the evidence rule and the recipe, as sent

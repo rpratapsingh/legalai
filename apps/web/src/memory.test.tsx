@@ -1,4 +1,4 @@
-import type { Note, Project } from "@legalai/api-client";
+import type { Note, Matter } from "@legalai/api-client";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { cleanup, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
@@ -18,7 +18,7 @@ const note = (over: Partial<Note> = {}): Note => ({
   changedAt: "2026-12-20T00:00:00Z",
   ...over,
 });
-function show(notes: Note[], role: Project["role"] = "owner", most = 50) {
+function show(notes: Note[], role: Matter["role"] = "owner", most = 50) {
   const sent: string[] = [];
   vi.stubGlobal(
     "fetch",
@@ -31,7 +31,7 @@ function show(notes: Note[], role: Project["role"] = "owner", most = 50) {
       return new Response(JSON.stringify({ notes, most }), { headers: { "Content-Type": "application/json" } });
     }),
   );
-  const project: Project = {
+  const matter: Matter = {
     id: "p",
     clientId: "c",
     clientName: "C",
@@ -45,7 +45,7 @@ function show(notes: Note[], role: Project["role"] = "owner", most = 50) {
   };
   render(
     <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
-      <Memory project={project} />
+      <Memory matter={matter} />
     </QueryClientProvider>,
   );
   return sent;
@@ -67,7 +67,7 @@ test("a note can be added, changed and deleted", async () => {
   await screen.findByText("We act for the buyer.");
   await userEvent.type(screen.getByLabelText("New note"), "Be brief.");
   await userEvent.click(screen.getByRole("button", { name: "Add" }));
-  await waitFor(() => expect(sent).toEqual(["POST /projects/p/notes Be brief."]));
+  await waitFor(() => expect(sent).toEqual(["POST /matters/p/notes Be brief."]));
   await userEvent.click(screen.getByRole("button", { name: "Edit" }));
   await userEvent.type(screen.getByLabelText("Note"), " Only.");
   await userEvent.click(screen.getByRole("button", { name: "Save" }));

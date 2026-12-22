@@ -74,7 +74,7 @@ func (a *Activities) proposeFinding(ctx context.Context, c call) (outcome, error
 		serious = "medium"
 	}
 	if err := a.Base.DB.Write(ctx, c.who, func(tx pgx.Tx) error {
-		return issues.Save(ctx, tx, c.who.FirmID(), c.project, issues.Found{Kind: in.Kind, Serious: serious, Title: title, Places: places, Task: c.task})
+		return issues.Save(ctx, tx, c.who.FirmID(), c.matter, issues.Found{Kind: in.Kind, Serious: serious, Title: title, Places: places, Task: c.task})
 	}); err != nil {
 		return outcome{}, err
 	}

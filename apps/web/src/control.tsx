@@ -170,8 +170,8 @@ function PersonLine({
   const save = useMutation({
     mutationFn: (to: Partial<PersonInfo>) =>
       read(
-        core.PUT("/v1/people/{userId}", {
-          params: { path: { userId: p.id } },
+        core.PUT("/v1/people/{personId}", {
+          params: { path: { personId: p.id } },
           body: { name: p.name, isAdmin: p.isAdmin, active: p.active, ...to },
         }),
       ),
@@ -183,8 +183,8 @@ function PersonLine({
   const approver = useMutation({
     mutationFn: () =>
       read(
-        core.PUT("/v1/people/{userId}/approver", {
-          params: { path: { userId: p.id } },
+        core.PUT("/v1/people/{personId}/approver", {
+          params: { path: { personId: p.id } },
           body: { approver: !p.isLibraryApprover },
         }),
       ),
@@ -194,7 +194,7 @@ function PersonLine({
     mutationFn: async (startOver: boolean) => {
       try {
         await read(
-          core.POST("/v1/people/{userId}/invitation", { params: { path: { userId: p.id } }, body: { startOver } }),
+          core.POST("/v1/people/{personId}/invitation", { params: { path: { personId: p.id } }, body: { startOver } }),
         );
         return "sent";
       } catch (e) {
@@ -386,12 +386,12 @@ function GroupLine({
   onDone: () => Promise<unknown>;
 }) {
   const [sure, setSure] = useState(false);
-  const params = (userId: string) => ({ params: { path: { groupId: g.id, userId } } });
+  const params = (personId: string) => ({ params: { path: { groupId: g.id, personId } } });
   const move = useMutation({
-    mutationFn: ({ userId, into }: { userId: string; into: boolean }) =>
+    mutationFn: ({ personId, into }: { personId: string; into: boolean }) =>
       into
-        ? read(core.PUT("/v1/groups/{groupId}/members/{userId}", params(userId)))
-        : read(core.DELETE("/v1/groups/{groupId}/members/{userId}", params(userId))),
+        ? read(core.PUT("/v1/groups/{groupId}/members/{personId}", params(personId)))
+        : read(core.DELETE("/v1/groups/{groupId}/members/{personId}", params(personId))),
     onSuccess: onDone,
   });
   const remove = useMutation({
@@ -441,7 +441,7 @@ function GroupLine({
                 type="button"
                 aria-label={`Take ${called(p)} out of ${g.name}`}
                 disabled={move.isPending}
-                onClick={() => move.mutate({ userId: p.id, into: false })}
+                onClick={() => move.mutate({ personId: p.id, into: false })}
                 className="cursor-pointer border-0 bg-transparent px-1 text-soft hover:text-ink"
               >
                 ×
@@ -454,7 +454,7 @@ function GroupLine({
             aria-label={`Add someone to ${g.name}`}
             value=""
             disabled={move.isPending}
-            onChange={(e) => e.target.value && move.mutate({ userId: e.target.value, into: true })}
+            onChange={(e) => e.target.value && move.mutate({ personId: e.target.value, into: true })}
             className="rounded border border-line bg-page px-2 py-1 text-soft"
           >
             <option value="">Add someone…</option>
@@ -483,8 +483,8 @@ function Orphans({ myId, list }: { myId: string; list: ReturnType<typeof useOrph
   const cache = useQueryClient();
   const all = usePeople();
   const give = useMutation({
-    mutationFn: ({ projectId, userId }: { projectId: string; userId: string }) =>
-      read(core.POST("/v1/matters-without-owner/{projectId}", { params: { path: { projectId } }, body: { userId } })),
+    mutationFn: ({ matterId, personId }: { matterId: string; personId: string }) =>
+      read(core.POST("/v1/matters-without-owner/{matterId}", { params: { path: { matterId } }, body: { personId } })),
     onSuccess: () => cache.invalidateQueries({ queryKey: ["orphans"] }),
   });
   const others = (all.data ?? []).filter((p) => p.active && p.id !== myId);
@@ -516,7 +516,7 @@ function Orphans({ myId, list }: { myId: string; list: ReturnType<typeof useOrph
                   aria-label={`New owner of ${m.name}`}
                   value=""
                   disabled={give.isPending}
-                  onChange={(e) => e.target.value && give.mutate({ projectId: m.id, userId: e.target.value })}
+                  onChange={(e) => e.target.value && give.mutate({ matterId: m.id, personId: e.target.value })}
                   className="rounded border border-line bg-page px-2 py-1.5 text-[13px] text-ink"
                 >
                   <option value="">Choose an owner…</option>

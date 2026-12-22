@@ -21,10 +21,10 @@ flat = lambda s: " ".join(re.sub(r"[^\w,.]+", " ", str(s).lower()).split())
 has = lambda text, words: any(flat(w) in flat(text) for w in words)
 asha = Person().sign_in("asha")
 _, client = asha.call("POST", "/api/core/v1/clients", {"name": "Misleading Score Client"})
-_, project = asha.call(
-    "POST", "/api/core/v1/projects", {"clientId": client["id"], "name": "Misleading papers", "kind": "litigation"}
+_, matter = asha.call(
+    "POST", "/api/core/v1/matters", {"clientId": client["id"], "name": "Misleading papers", "kind": "litigation"}
 )
-docs, research, agents = (f"/api/{s}/v1/projects/{project['id']}" for s in ("core", "research", "agents"))
+docs, research, agents = (f"/api/{s}/v1/matters/{matter['id']}" for s in ("core", "research", "agents"))
 docs += "/documents"
 for name, lines in SET["files"].items():
     add(

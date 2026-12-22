@@ -55,7 +55,7 @@ function show(over: Partial<ActSection> = {}) {
   vi.stubGlobal("fetch", call);
   render(
     <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
-      <SourcePanel projectId="p" source={source} onClose={() => undefined} />
+      <SourcePanel matterId="p" source={source} onClose={() => undefined} />
     </QueryClientProvider>,
   );
   return call;

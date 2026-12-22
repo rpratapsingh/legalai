@@ -18,10 +18,10 @@ from samples import LETTER, SCAN, TYPED, add, scanned_pdf, typed_pdf, word
 
 asha, bilal = Person().sign_in("asha"), Person().sign_in("bilal")
 _, client = asha.call("POST", "/api/core/v1/clients", {"name": "Table Test Client"})
-_, project = asha.call(
-    "POST", "/api/core/v1/projects", {"clientId": client["id"], "name": "Loom papers", "kind": "contract"}
+_, matter = asha.call(
+    "POST", "/api/core/v1/matters", {"clientId": client["id"], "name": "Loom papers", "kind": "contract"}
 )
-docs, base = f"/api/core/v1/projects/{project['id']}/documents", f"/api/agents/v1/projects/{project['id']}/tables"
+docs, base = f"/api/core/v1/matters/{matter['id']}/documents", f"/api/agents/v1/matters/{matter['id']}/tables"
 add(asha, docs, "notice scan.pdf", scanned_pdf(SCAN))
 add(asha, docs, "letter.docx", word(LETTER))
 add(asha, docs, "agreement.pdf", typed_pdf(TYPED))
@@ -73,7 +73,7 @@ for c in t["cells"]:
     if c["status"] == "found" and not d["points"]:
         bad.append(c)
     for p in d["points"]:
-        code, view = asha.call("GET", f"/api/research/v1/projects/{project['id']}/file-passages/{p['passageId']}")
+        code, view = asha.call("GET", f"/api/research/v1/matters/{matter['id']}/file-passages/{p['passageId']}")
         words = [w for w in squash(p["quote"]).split() if w.isalnum()]
         if (
             code != 200
@@ -107,7 +107,7 @@ check(
     after,
 )
 decided = [
-    e["what"] for e in asha.call("GET", f"/api/core/v1/projects/{project['id']}/log?kind=decisions")[1]["entries"]
+    e["what"] for e in asha.call("GET", f"/api/core/v1/matters/{matter['id']}/log?kind=decisions")[1]["entries"]
 ]
 check(
     "the correction is in the activity log, without its words",
@@ -163,5 +163,5 @@ check(
     len(stopped["cells"]) == 12 and all(c["status"] in OVER for c in stopped["cells"]),
     [c["status"] for c in stopped["cells"]],
 )
-print(f"\n{len(failures)} failed; project {project['id']}")
+print(f"\n{len(failures)} failed; matter {matter['id']}")
 sys.exit(1 if failures else 0)

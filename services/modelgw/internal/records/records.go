@@ -214,7 +214,7 @@ func (s *Server) ListCalls(ctx context.Context, in *pb.ListCallsRequest) (*pb.Li
 	if err != nil {
 		return nil, err
 	}
-	project, err := uuid.Parse(in.ProjectId)
+	matter, err := uuid.Parse(in.MatterId)
 	if err != nil {
 		return nil, status.Error(codes.InvalidArgument, "no matter")
 	}
@@ -230,8 +230,8 @@ func (s *Server) ListCalls(ctx context.Context, in *pb.ListCallsRequest) (*pb.Li
 	}
 	out := &pb.ListCallsResponse{}
 	err = s.Store.Read.Read(ctx, who, func(tx pgx.Tx) error {
-		rows, err := tx.Query(ctx, `SELECT `+columns+` FROM modelgw.calls WHERE firm_id = $1 AND project_id = $2 AND ($3 = '' OR work = $3 OR work LIKE $3 || '/%') AND id < $4 ORDER BY id DESC LIMIT $5`,
-			who.FirmID(), project, in.Work, before, limit)
+		rows, err := tx.Query(ctx, `SELECT `+columns+` FROM modelgw.calls WHERE firm_id = $1 AND matter_id = $2 AND ($3 = '' OR work = $3 OR work LIKE $3 || '/%') AND id < $4 ORDER BY id DESC LIMIT $5`,
+			who.FirmID(), matter, in.Work, before, limit)
 		if err != nil {
 			return err
 		}
@@ -257,14 +257,14 @@ func (s *Server) GetCall(ctx context.Context, in *pb.GetCallRequest) (*pb.GetCal
 		return nil, err
 	}
 	id, e1 := uuid.Parse(in.Id)
-	project, e2 := uuid.Parse(in.ProjectId)
+	matter, e2 := uuid.Parse(in.MatterId)
 	if e1 != nil || e2 != nil {
 		return nil, status.Error(codes.NotFound, "not found")
 	}
 	out := &pb.GetCallResponse{Summary: &pb.CallSummary{}}
 	err = s.Store.Read.Read(ctx, who, func(tx pgx.Tx) error {
 		var tools, turns, calls, settings []byte
-		row := tx.QueryRow(ctx, `SELECT `+columns+`, instructions, tools, json_schema, turns, reply, reply_calls, prompt_sha256, settings FROM modelgw.calls WHERE id = $1 AND project_id = $2`, id, project)
+		row := tx.QueryRow(ctx, `SELECT `+columns+`, instructions, tools, json_schema, turns, reply, reply_calls, prompt_sha256, settings FROM modelgw.calls WHERE id = $1 AND matter_id = $2`, id, matter)
 		var c pb.CallSummary
 		var cid, person uuid.UUID
 		if err := row.Scan(&cid, &c.At, &person, &c.Work, &c.Reference, &c.Job, &c.Provider, &c.Model, &c.InputTokens, &c.OutputTokens, &c.CachedTokens, &c.Ms, &c.Attempts, &c.Outcome, &c.Erased, &c.Kind,

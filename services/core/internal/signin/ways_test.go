@@ -49,18 +49,18 @@ func TestWaysToSignIn(t *testing.T) {
 	firm := func(name, address string) uuid.UUID {
 		id := uuid.New()
 		sql("INSERT INTO core.firms VALUES ($1,$2)", id, name)
-		sql("INSERT INTO core.users (id,firm_id,email) VALUES (gen_random_uuid(),$1,$2)", id, address)
+		sql("INSERT INTO core.people (id,firm_id,email) VALUES (gen_random_uuid(),$1,$2)", id, address)
 		return id
 	}
 	plain, coded, cloud, owned, closed := firm("P", "p@plain.test"), firm("C", "c@coded.test"), firm("M", "m@cloud.test"), firm("O", "o@owned.test"), firm("X", "x@closed.test")
 	sql("UPDATE core.firms SET password_code=true WHERE id=$1", coded)
 	sql("UPDATE core.firms SET password_login=false WHERE id=$1", closed)
 	sql("INSERT INTO core.firm_ways VALUES ($1,'microsoft',$2),($1,'google','cloud.test'),($3,'google','gmail.com'),($4,'microsoft',$2),($4,'google','owned.test')", cloud, ours, plain, owned)
-	sql("INSERT INTO core.users (id,firm_id,email) VALUES (gen_random_uuid(),$1,'someone@gmail.com')", plain)
+	sql("INSERT INTO core.people (id,firm_id,email) VALUES (gen_random_uuid(),$1,'someone@gmail.com')", plain)
 	sql("INSERT INTO core.firm_logins VALUES ('owned.test',$1,'theirs')", owned)
 
 	domain := firm("D", "d@domain.test")
-	sql("INSERT INTO core.users (id,firm_id,email) VALUES (gen_random_uuid(),$1,'d@other.test')", domain)
+	sql("INSERT INTO core.people (id,firm_id,email) VALUES (gen_random_uuid(),$1,'d@other.test')", domain)
 	sql("INSERT INTO core.firm_logins VALUES ('domain.test',$1,'main')", domain)
 	sql("INSERT INTO core.firm_ways VALUES ($1,'google','domain.test')", domain)
 

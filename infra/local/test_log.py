@@ -12,8 +12,8 @@ CORE, AGENTS, RESEARCH = "/api/core/v1", "/api/agents/v1", "/api/research/v1"
 ODD = "Quixomber"
 asha, bilal, admin = (Person().sign_in(n) for n in ("asha", "bilal", "admin"))
 _, client = asha.call("POST", CORE + "/clients", {"name": f"Log Test Client {uuid.uuid4().hex[:6]}"})
-_, matter = asha.call("POST", CORE + "/projects", {"clientId": client["id"], "name": "Loom papers", "kind": "contract"})
-at = f"{CORE}/projects/{matter['id']}"
+_, matter = asha.call("POST", CORE + "/matters", {"clientId": client["id"], "name": "Loom papers", "kind": "contract"})
+at = f"{CORE}/matters/{matter['id']}"
 docs = at + "/documents"
 add(asha, docs, f"{ODD} agreement.pdf", typed_pdf([*TYPED, f"The {ODD} loom is delivered within ten days of notice."]))
 file = wait("the file", lambda: (d := asha.call("GET", docs)[1]["documents"][0])["status"] == "ready" and d or None)
@@ -22,19 +22,19 @@ code, hits = asha.call("POST", at + "/documents/search", {"query": f"{ODD} loom"
 check("the file is found by its words", code == 200 and hits["hits"], (code, hits))
 passage = hits["hits"][0]["passageId"]
 for _ in range(2):
-    check("a source opens", asha.call("GET", f"{RESEARCH}/projects/{matter['id']}/file-passages/{passage}")[0] == 200)
+    check("a source opens", asha.call("GET", f"{RESEARCH}/matters/{matter['id']}/file-passages/{passage}")[0] == 200)
 check("the file opens", asha.call("POST", f"{docs}/{file['id']}/link")[0] == 200)
 question = str(uuid.uuid4())
 code, _ = asha.call(
     "POST",
-    f"{RESEARCH}/projects/{matter['id']}/questions",
+    f"{RESEARCH}/matters/{matter['id']}/questions",
     {"id": question, "text": f"When is the {ODD} loom delivered under the contract?", "lookIn": "files"},
 )
 check("a question is asked", code == 202, code)
 table = str(uuid.uuid4())
 code, _ = asha.call(
     "POST",
-    f"{AGENTS}/projects/{matter['id']}/tables",
+    f"{AGENTS}/matters/{matter['id']}/tables",
     {
         "id": table,
         "title": f"{ODD} table",

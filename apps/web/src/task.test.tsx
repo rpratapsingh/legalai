@@ -79,7 +79,7 @@ function show(t: Task, over: Partial<Parameters<typeof TaskBlock>[0]> = {}) {
     }),
   );
   const props = {
-    projectId: "p",
+    matterId: "p",
     task: t,
     canEdit: true,
     onSource: vi.fn(),

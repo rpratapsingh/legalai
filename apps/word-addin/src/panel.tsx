@@ -5,7 +5,7 @@ import {
   type ContractReviewSummary,
   core,
   type EditForWord,
-  type Project,
+  type Matter,
   read,
 } from "@legalai/api-client";
 import { Button, Label, type Look, Mark, Waiting } from "@legalai/ui";
@@ -146,16 +146,15 @@ function Choose({
   onMatter: (id: string) => void;
   onReview: (id: string) => void;
 }) {
-  const matters = useQuery<Project[]>({
-    queryKey: ["projects"],
-    queryFn: async () => (await read(core.GET("/v1/projects"))).projects,
+  const matters = useQuery<Matter[]>({
+    queryKey: ["matters"],
+    queryFn: async () => (await read(core.GET("/v1/matters"))).matters,
   });
   const reviews = useQuery<ContractReviewSummary[]>({
     queryKey: ["reviews", matter],
     enabled: !!matter,
     queryFn: async () =>
-      (await read(agents.GET("/v1/projects/{projectId}/contracts", { params: { path: { projectId: matter } } })))
-        .reviews,
+      (await read(agents.GET("/v1/matters/{matterId}/contracts", { params: { path: { matterId: matter } } }))).reviews,
   });
   const list = [...(reviews.data ?? [])].sort((a, b) => Number(named(b)) - Number(named(a)));
   return (

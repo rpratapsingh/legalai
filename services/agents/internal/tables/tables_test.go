@@ -37,20 +37,20 @@ const secret = "The tenant shall pay a rent of Rs. 25,000/- each month."
 
 // world stands in for the other services. The database is real.
 type world struct {
-	t             *testing.T
-	admin         *pgx.Conn
-	a             *Activities
-	key           ed25519.PrivateKey
-	firm, asha    uuid.UUID
-	project, fill uuid.UUID
-	mu            sync.Mutex
-	files         map[string][]string // passages of each file
-	say           func(question, text string) string
-	locked        bool
-	broken        string // a file that cannot be read
-	reads         map[string]int
-	asked         int
-	ended         bool
+	t            *testing.T
+	admin        *pgx.Conn
+	a            *Activities
+	key          ed25519.PrivateKey
+	firm, asha   uuid.UUID
+	matter, fill uuid.UUID
+	mu           sync.Mutex
+	files        map[string][]string // passages of each file
+	say          func(question, text string) string
+	locked       bool
+	broken       string // a file that cannot be read
+	reads        map[string]int
+	asked        int
+	ended        bool
 }
 
 type work struct {
@@ -86,7 +86,7 @@ func (w work) OpenWork(context.Context, *corepb.OpenWorkRequest, ...grpc.CallOpt
 		return nil, status.Error(codes.NotFound, "no")
 	}
 	token, err := authz.Issue(w.key, w.firm, w.asha, time.Now())
-	return &corepb.OpenWorkResponse{Scope: token, ProjectId: w.project.String()}, err
+	return &corepb.OpenWorkResponse{Scope: token, MatterId: w.matter.String()}, err
 }
 func (w work) EndWork(context.Context, *corepb.EndWorkRequest, ...grpc.CallOption) (*corepb.EndWorkResponse, error) {
 	w.mu.Lock()
@@ -115,15 +115,15 @@ var tableTest = uuid.MustParse("7b2f1f43-5b8b-4a53-8f5e-0f1a6a5f9d11")
 func (m model) Generate(_ context.Context, in *mpb.GenerateRequest, _ ...grpc.CallOption) (grpc.ServerStreamingClient[mpb.GenerateResponse], error) {
 	m.mu.Lock()
 	defer m.mu.Unlock()
-	user := in.Turns[0].Text
+	prompt := in.Turns[0].Text
 	switch in.Job {
 	case "scope_check":
-		if strings.Contains(user, "poem") {
+		if strings.Contains(prompt, "poem") {
 			return &stream{text: `{"decision":"refused"}`}, nil
 		}
 		return &stream{text: `{"decision":"legal"}`}, nil
 	case "claim_support":
-		if strings.Contains(user, "invented") {
+		if strings.Contains(prompt, "invented") {
 			return &stream{text: `{"verdict":"not_supported","answers_question":true}`}, nil
 		}
 		return &stream{text: `{"verdict":"supported","answers_question":true}`}, nil
@@ -133,7 +133,7 @@ func (m model) Generate(_ context.Context, in *mpb.GenerateRequest, _ ...grpc.Ca
 	for _, s := range in.Sources {
 		text = append(text, s.Id+" "+s.Text)
 	}
-	return &stream{text: m.say(user, strings.Join(text, "\n"))}, nil
+	return &stream{text: m.say(prompt, strings.Join(text, "\n"))}, nil
 }
 
 func setup(t *testing.T) *world {
@@ -154,16 +154,16 @@ func setup(t *testing.T) *world {
 		t.Fatal(err)
 	}
 	public, key, _ := ed25519.GenerateKey(nil)
-	w := &world{t: t, admin: admin, key: key, firm: uuid.New(), asha: uuid.New(), project: uuid.New(), fill: uuid.New(), files: map[string][]string{}, reads: map[string]int{}}
+	w := &world{t: t, admin: admin, key: key, firm: uuid.New(), asha: uuid.New(), matter: uuid.New(), fill: uuid.New(), files: map[string][]string{}, reads: map[string]int{}}
 	w.a = &Activities{Base: job.Base{DB: db, Work: work{world: w}, Public: public}, Files: search{world: w}, Models: model{world: w}, Recipe: recipe, Batch: 2}
 	client := uuid.New()
 	w.sql("INSERT INTO core.firms VALUES ($1,'F')", w.firm)
-	w.sql("INSERT INTO core.users (id,firm_id,email) VALUES ($1,$2,'asha@example.test')", w.asha, w.firm)
+	w.sql("INSERT INTO core.people (id,firm_id,email) VALUES ($1,$2,'asha@example.test')", w.asha, w.firm)
 	w.sql("INSERT INTO core.clients (id,firm_id,name,created_by) VALUES ($1,$2,'C',$3)", client, w.firm, w.asha)
-	w.sql("INSERT INTO core.projects (id,firm_id,client_id,name,kind) VALUES ($1,$2,$3,'P','contract')", w.project, w.firm, client)
-	w.sql("INSERT INTO core.project_members VALUES ($1,$2,$3,'owner')", w.firm, w.project, w.asha)
-	w.sql("INSERT INTO agents.tables (id,firm_id,project_id,title,recipe_version,started_by) VALUES ($1,$2,$1,'T',1,$3)", w.project, w.firm, w.asha)
-	w.sql("INSERT INTO agents.table_fills (id,firm_id,project_id,table_id,started_by) VALUES ($1,$2,$3,$3,$4)", w.fill, w.firm, w.project, w.asha)
+	w.sql("INSERT INTO core.matters (id,firm_id,client_id,name,kind) VALUES ($1,$2,$3,'P','contract')", w.matter, w.firm, client)
+	w.sql("INSERT INTO core.matter_members VALUES ($1,$2,$3,'owner')", w.firm, w.matter, w.asha)
+	w.sql("INSERT INTO agents.tables (id,firm_id,matter_id,title,recipe_version,started_by) VALUES ($1,$2,$1,'T',1,$3)", w.matter, w.firm, w.asha)
+	w.sql("INSERT INTO agents.table_fills (id,firm_id,matter_id,table_id,started_by) VALUES ($1,$2,$3,$3,$4)", w.fill, w.firm, w.matter, w.asha)
 	return w
 }
 
@@ -178,14 +178,14 @@ func (w *world) sql(q string, a ...any) {
 func (w *world) file(name, unread string, passages ...string) string {
 	id := uuid.New()
 	w.files[id.String()] = passages
-	w.sql("INSERT INTO agents.table_rows (table_id,firm_id,project_id,document_id,position,name,pages,unread) SELECT $1,$2,$1,$3,count(*),$4,$5,$6 FROM agents.table_rows", w.project, w.firm, id, name, len(passages), unread)
-	w.sql(`INSERT INTO agents.table_cells (id,firm_id,project_id,table_id,column_id,document_id,fill_id,position) SELECT gen_random_uuid(),$2,$1,$1,c.id,r.document_id,$4,r.position*100+c.position
-		FROM agents.table_columns c, agents.table_rows r WHERE r.document_id=$3`, w.project, w.firm, id, w.fill)
+	w.sql("INSERT INTO agents.table_rows (table_id,firm_id,matter_id,document_id,position,name,pages,unread) SELECT $1,$2,$1,$3,count(*),$4,$5,$6 FROM agents.table_rows", w.matter, w.firm, id, name, len(passages), unread)
+	w.sql(`INSERT INTO agents.table_cells (id,firm_id,matter_id,table_id,column_id,document_id,fill_id,position) SELECT gen_random_uuid(),$2,$1,$1,c.id,r.document_id,$4,r.position*100+c.position
+		FROM agents.table_columns c, agents.table_rows r WHERE r.document_id=$3`, w.matter, w.firm, id, w.fill)
 	return id.String()
 }
 
 func (w *world) column(question, kind string, choices ...string) {
-	w.sql("INSERT INTO agents.table_columns (id,firm_id,project_id,table_id,position,title,question,kind,choices) SELECT gen_random_uuid(),$2,$1,$1,count(*),$3,$3,$4,$5 FROM agents.table_columns", w.project, w.firm, question, kind, append([]string{}, choices...))
+	w.sql("INSERT INTO agents.table_columns (id,firm_id,matter_id,table_id,position,title,question,kind,choices) SELECT gen_random_uuid(),$2,$1,$1,count(*),$3,$3,$4,$5 FROM agents.table_columns", w.matter, w.firm, question, kind, append([]string{}, choices...))
 }
 
 func (w *world) run(env func(*testsuite.TestWorkflowEnvironment)) (string, error) {
@@ -356,7 +356,7 @@ func TestStopAndLostAccess(t *testing.T) {
 		w.say = func(string, string) string {
 			if lose {
 				w.locked = true // the lock is held by the caller
-				w.sql("DELETE FROM core.project_members")
+				w.sql("DELETE FROM core.matter_members")
 			} else {
 				env.SignalWorkflow(Signal, "stop")
 			}
