@@ -116,7 +116,7 @@ export function Sidebar({ me }: { me: Me }) {
         {matters.data?.length === 0 && <p className="m-0 px-3.5 text-[13px] text-soft">None yet.</p>}
         <ul className="m-0 list-none p-0">
           {recent(matters.data ?? [], matterId).map((p) => (
-            <Matter
+            <MatterRow
               key={p.id}
               p={p}
               open={p.id === matterId}
@@ -138,7 +138,7 @@ export function Sidebar({ me }: { me: Me }) {
   );
 }
 
-function Matter({ p, open, waits }: { p: Matter; open: boolean; waits: boolean }) {
+function MatterRow({ p, open, waits }: { p: Matter; open: boolean; waits: boolean }) {
   const { threadId } = useParams({ strict: false });
   const Arrow = open ? ChevronDown : ChevronRight;
   return (
