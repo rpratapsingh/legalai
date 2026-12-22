@@ -1,4 +1,4 @@
-import type { Finding, FoundDate, Project, Run, TimeLimit } from "@legalai/api-client";
+import type { Finding, FoundDate, Matter, Run, TimeLimit } from "@legalai/api-client";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { cleanup, render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
@@ -9,7 +9,7 @@ afterEach(() => {
   cleanup();
   vi.unstubAllGlobals();
 });
-const project = (role: Project["role"]): Project => ({
+const matter = (role: Matter["role"]): Matter => ({
   id: "p",
   clientId: "c",
   clientName: "C",
@@ -61,7 +61,7 @@ const counted = (over: Partial<TimeLimit> = {}) =>
   });
 const run = (over: Partial<Run> = {}): Run => ({
   id: "r",
-  projectId: "p",
+  matterId: "p",
   title: "Chronology",
   status: "finished",
   problem: "",
@@ -105,11 +105,11 @@ test("a missing year is said, never guessed", () => {
 
 test("a large task waits, and starts only when the lawyer agrees", async () => {
   const sent = serve({
-    "/projects/p/runs": { runs: [run({ status: "waiting", filesDone: 0 })] },
-    "/projects/p/dates": { dates: [], limits: [] },
+    "/matters/p/runs": { runs: [run({ status: "waiting", filesDone: 0 })] },
+    "/matters/p/dates": { dates: [], limits: [] },
     "/runs/r": { run: run({ status: "waiting", filesDone: 0 }), parts: [] },
   });
-  show(<Dates project={project("editor")} />);
+  show(<Dates matter={matter("editor")} />);
   expect(await screen.findByText("Read 2 documents, 300 pages?")).toBeTruthy();
   expect(sent).toEqual([]);
   await userEvent.click(screen.getByText("Start reading"));
@@ -118,7 +118,7 @@ test("a large task waits, and starts only when the lawyer agrees", async () => {
 
 test("dates show the document's words, and reference dates are folded but counted", async () => {
   const sent = serve({
-    "/projects/p/runs": { runs: [run()] },
+    "/matters/p/runs": { runs: [run()] },
     "/runs/r": {
       run: run(),
       parts: [
@@ -133,12 +133,12 @@ test("dates show the document's words, and reference dates are folded but counte
         },
       ],
     },
-    "/projects/p/dates": {
+    "/matters/p/dates": {
       dates: [date(), date({ id: "e", kind: "reference", sentence: "Notification dated 1 July 2017." })],
       limits: [],
     },
   });
-  show(<Dates project={project("owner")} />);
+  show(<Dates matter={matter("owner")} />);
   expect(await screen.findByText("Served on 14 March 2024.")).toBeTruthy();
   expect(await screen.findByText("Check this")).toBeTruthy();
   expect(screen.queryByText("Notification dated 1 July 2017.")).toBeNull();
@@ -150,9 +150,9 @@ test("dates show the document's words, and reference dates are folded but counte
 
 test("viewers see dates and findings but cannot decide or start anything", async () => {
   serve({
-    "/projects/p/runs": { runs: [] },
-    "/projects/p/dates": { dates: [date()], limits: [limit(), counted()] },
-    "/projects/p/findings": {
+    "/matters/p/runs": { runs: [] },
+    "/matters/p/dates": { dates: [date()], limits: [limit(), counted()] },
+    "/matters/p/findings": {
       findings: [
         { id: "f", kind: "possible_deadline", review: "open", date: date() },
         { id: "g", kind: "time_limit", review: "open", limit: limit() },
@@ -161,8 +161,8 @@ test("viewers see dates and findings but cannot decide or start anything", async
   });
   show(
     <>
-      <Dates project={project("viewer")} />
-      <Findings project={project("viewer")} />
+      <Dates matter={matter("viewer")} />
+      <Findings matter={matter("viewer")} />
     </>,
   );
   expect(await screen.findByText("Possible deadline: 14 Mar 2024")).toBeTruthy();
@@ -195,8 +195,8 @@ test("findings are searched, filtered and put in order of seriousness", () => {
 
 test("a worked-out date is marked, says how it was counted, and stands in order", async () => {
   const sent = serve({
-    "/projects/p/runs": { runs: [] },
-    "/projects/p/dates": {
+    "/matters/p/runs": { runs: [] },
+    "/matters/p/dates": {
       dates: [
         date({ day: "2024-03-01", sentence: "Dated 1 March 2024." }),
         date({ id: "e", day: "2024-04-01", sentence: "He left on 1 April 2024." }),
@@ -204,7 +204,7 @@ test("a worked-out date is marked, says how it was counted, and stands in order"
       limits: [counted()],
     },
   });
-  show(<Dates project={project("owner")} />);
+  show(<Dates matter={matter("owner")} />);
   expect(await screen.findByText("Ends 16 Mar 2024")).toBeTruthy();
   expect(screen.getAllByText("Worked out, not in the file")).toHaveLength(1); // the dates in the file have no such mark
   expect(
@@ -220,13 +220,13 @@ test("a worked-out date is marked, says how it was counted, and stands in order"
 
 test("without a certain start the lawyer types it, and cannot confirm before", async () => {
   const sent = serve({
-    "/projects/p/runs": { runs: [] },
-    "/projects/p/dates": { dates: [], limits: [limit()] },
-    "/projects/p/findings": { findings: [{ id: "g", kind: "time_limit", review: "open", limit: limit() }] },
+    "/matters/p/runs": { runs: [] },
+    "/matters/p/dates": { dates: [], limits: [limit()] },
+    "/matters/p/findings": { findings: [{ id: "g", kind: "time_limit", review: "open", limit: limit() }] },
   });
   for (const tab of [
-    <Dates key="dates" project={project("editor")} />,
-    <Findings key="findings" project={project("editor")} />,
+    <Dates key="dates" matter={matter("editor")} />,
+    <Findings key="findings" matter={matter("editor")} />,
   ]) {
     show(tab);
     expect(await screen.findByText("Pay within fifteen days of receipt.")).toBeTruthy();
@@ -242,8 +242,8 @@ test("without a certain start the lawyer types it, and cannot confirm before", a
 
 test("a limit we must not count says why and takes no starting date", async () => {
   const hours = limit({ canCount: false, note: "This limit is in hours. Work it out from the exact time." });
-  serve({ "/projects/p/runs": { runs: [] }, "/projects/p/dates": { dates: [], limits: [hours] } });
-  show(<Dates project={project("owner")} />);
+  serve({ "/matters/p/runs": { runs: [] }, "/matters/p/dates": { dates: [], limits: [hours] } });
+  show(<Dates matter={matter("owner")} />);
   expect(await screen.findByText(hours.note)).toBeTruthy();
   expect(screen.queryByLabelText("Starting date")).toBeNull();
   expect(ending(hours)).toBe("Work out yourself");

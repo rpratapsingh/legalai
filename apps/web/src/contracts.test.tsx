@@ -1,4 +1,4 @@
-import type { ContractReview, ContractRule, Project } from "@legalai/api-client";
+import type { ContractReview, ContractRule, Matter } from "@legalai/api-client";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { cleanup, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
@@ -15,7 +15,7 @@ afterEach(() => {
   vi.unstubAllGlobals();
   went.mockReset();
 });
-const project = (role: Project["role"] = "owner"): Project => ({
+const matter = (role: Matter["role"] = "owner"): Matter => ({
   id: "p",
   clientId: "c",
   clientName: "C",
@@ -48,7 +48,7 @@ const rule = (id: string, over: Partial<ContractRule> = {}): ContractRule => ({
 });
 const review = (over: Partial<ContractReview> = {}): ContractReview => ({
   id: "r",
-  projectId: "p",
+  matterId: "p",
   documentId: "d",
   document: "supply.docx",
   pages: 4,
@@ -116,16 +116,16 @@ test("a review needs a file and an approved playbook", async () => {
     ...over,
   });
   const sent = serve({
-    "/projects/p/contracts": { reviews: [] },
+    "/matters/p/contracts": { reviews: [] },
     "/library": { items: [line("good"), line("old", { retired: true }), line("text", { kind: "template" })] },
-    "/projects/p/documents": {
+    "/matters/p/documents": {
       documents: [
         { id: "f", name: "supply.docx", status: "ready", pages: 4 },
         { id: "g", name: "late.pdf", status: "reading" },
       ],
     },
   });
-  show(<Contracts project={project()} />);
+  show(<Contracts matter={matter()} />);
   await userEvent.click(await screen.findByRole("button", { name: "Review a contract" }));
   await userEvent.click(await screen.findByLabelText("supply.docx"));
   const start = screen.getByRole("button", { name: "Start the review" }) as HTMLButtonElement;
@@ -134,12 +134,12 @@ test("a review needs a file and an approved playbook", async () => {
   await userEvent.click(await screen.findByLabelText(/B good/));
   await userEvent.click(start);
   await waitFor(() => expect(went).toHaveBeenCalled());
-  expect(sent[0]).toMatchObject({ to: "POST /projects/p/contracts", body: { documentId: "f", playbookId: "good" } });
+  expect(sent[0]).toMatchObject({ to: "POST /matters/p/contracts", body: { documentId: "f", playbookId: "good" } });
 });
 
 test("each rule shows its result, its place and one edit to decide", async () => {
   const sent = serve({ "/contracts/r": review() });
-  show(<ContractView project={project()} reviewId="r" />);
+  show(<ContractView matter={matter()} reviewId="r" />);
   const cap = within(await screen.findByRole("region", { name: "Topic cap" }));
   expect(cap.getByText("Differs")).toBeTruthy();
   expect(cap.getByRole("button", { name: /limited to Rs. 5,000/ })).toBeTruthy();
@@ -175,7 +175,7 @@ test("unread pages and rules that were not checked are said", async () => {
       rules: [rule("x", { status: "failed", needsYou: true, note: "This rule could not be checked. Try again." })],
     }),
   });
-  show(<ContractView project={project()} reviewId="r" />);
+  show(<ContractView matter={matter()} reviewId="r" />);
   expect(await screen.findByText(/These pages could not be read: 2, 3/)).toBeTruthy();
   await userEvent.click(screen.getByRole("button", { name: "Check 1 again" }));
   await waitFor(() => expect(sent[0]!.to).toBe("POST /contracts/r/again"));
@@ -183,7 +183,7 @@ test("unread pages and rules that were not checked are said", async () => {
 
 test("a viewer decides nothing", async () => {
   serve({ "/contracts/r": review() });
-  show(<ContractView project={project("viewer")} reviewId="r" />);
+  show(<ContractView matter={matter("viewer")} reviewId="r" />);
   expect(await screen.findByText("Differs")).toBeTruthy();
   for (const name of ["Accept", "Change", "Reject", "I have dealt with this"])
     expect(screen.queryByRole("button", { name })).toBeNull();
@@ -229,7 +229,7 @@ test("accepted edits go into a copy, and what is not in it is said", async () =>
       return json(c);
     }),
   );
-  show(<ContractView project={project()} reviewId="r" />);
+  show(<ContractView matter={matter()} reviewId="r" />);
   await userEvent.click(await screen.findByLabelText("Add the reasons as comments"));
   expect(screen.getByText(/the other side too/)).toBeTruthy();
   await userEvent.click(screen.getByLabelText("Add the reasons as comments")); // off unless asked for
@@ -249,12 +249,12 @@ test("no copy is offered to a viewer or for a PDF", async () => {
       rules: [rule("cap", { edit: { old: "a", new: "b", fromPlaybook: false, decision: "accepted" } })],
     });
   serve({ "/contracts/r": c("supply.docx") });
-  show(<ContractView project={project("viewer")} reviewId="r" />);
+  show(<ContractView matter={matter("viewer")} reviewId="r" />);
   await screen.findByText("supply.docx");
   expect(screen.queryByRole("button", { name: /tracked changes/ })).toBeNull();
   cleanup();
   serve({ "/contracts/r": c("supply.pdf") });
-  show(<ContractView project={project()} reviewId="r" />);
+  show(<ContractView matter={matter()} reviewId="r" />);
   expect(await screen.findByText(/this is a PDF/)).toBeTruthy();
   expect(screen.queryByRole("button", { name: /tracked changes/ })).toBeNull();
 });

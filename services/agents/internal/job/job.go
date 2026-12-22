@@ -20,7 +20,7 @@ import (
 	"legalai.local/legalai/libs/go/usage"
 )
 
-// NoAccess is the error type that means the person can no longer edit the project.
+// NoAccess is the error type that means the person can no longer edit the matter.
 const NoAccess = "NoAccess"
 
 type Base struct {
@@ -56,18 +56,18 @@ func Is(err error, kind string) bool {
 }
 
 // Open asks core again at every step, so losing access stops the work.
-func (b Base) Open(ctx context.Context, work string) (who authz.AccessScope, project uuid.UUID, err error) {
+func (b Base) Open(ctx context.Context, work string) (who authz.AccessScope, matter uuid.UUID, err error) {
 	job, err := b.Work.OpenWork(ctx, &corepb.OpenWorkRequest{WorkId: work})
 	if err != nil {
-		return who, project, Plain("opening the task", err)
+		return who, matter, Plain("opening the task", err)
 	}
 	if who, err = authz.Verify(b.Public, job.Scope); err != nil {
-		return who, project, errors.New("the identity was not accepted")
+		return who, matter, errors.New("the identity was not accepted")
 	}
-	if project, err = uuid.Parse(job.ProjectId); err == nil {
-		usage.Set(ctx, who, project) // model calls of this step are counted for them
+	if matter, err = uuid.Parse(job.MatterId); err == nil {
+		usage.Set(ctx, who, matter) // model calls of this step are counted for them
 	}
-	return who, project, err
+	return who, matter, err
 }
 
 // Save runs one short transaction. No model is ever called inside it.

@@ -15,10 +15,10 @@ from samples import add, word
 new = lambda: str(uuid.uuid4())
 asha, bilal = Person().sign_in("asha"), Person().sign_in("bilal")
 _, client = asha.call("POST", "/api/core/v1/clients", {"name": "Proposal Test Client"})
-_, project = asha.call(
-    "POST", "/api/core/v1/projects", {"clientId": client["id"], "name": "Loom supply", "kind": "contract"}
+_, matter = asha.call(
+    "POST", "/api/core/v1/matters", {"clientId": client["id"], "name": "Loom supply", "kind": "contract"}
 )
-docs, base = f"/api/core/v1/projects/{project['id']}/documents", f"/api/agents/v1/projects/{project['id']}"
+docs, base = f"/api/core/v1/matters/{matter['id']}/documents", f"/api/agents/v1/matters/{matter['id']}"
 add(
     asha,
     docs,

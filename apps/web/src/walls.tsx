@@ -4,8 +4,8 @@ import { useDeferredValue, useRef, useState } from "react";
 import { people, useGroups, usePeople } from "./access";
 import { Button, Field, Label, Problem, Waiting } from "./ui";
 
-export const about = (t: { projectId?: string; clientName: string }) =>
-  t.projectId ? `A matter of ${t.clientName}` : "A client and all its matters, also future ones";
+export const about = (t: { matterId?: string; clientName: string }) =>
+  t.matterId ? `A matter of ${t.clientName}` : "A client and all its matters, also future ones";
 const status = (e: unknown) => (e instanceof ApiError ? e.status : 0);
 
 /** Walls between people and matters. An admin sees names here and nothing else. */
@@ -52,8 +52,8 @@ function NewWall({ myId, onDone }: { myId: string; onDone: () => Promise<unknown
         core.POST("/v1/walls", {
           body: {
             id: id.current,
-            ...(kind === "group" ? { groupId: whoId } : { userId: whoId }),
-            ...(target?.projectId ? { projectId: target.projectId } : { clientId: target?.clientId }),
+            ...(kind === "group" ? { groupId: whoId } : { personId: whoId }),
+            ...(target?.matterId ? { matterId: target.matterId } : { clientId: target?.clientId }),
             reason: reason.trim(),
           },
         }),
@@ -186,7 +186,7 @@ export function TargetPicker({
         >
           {found.data.length === 0 && <li className="px-2 py-2 text-[13px] text-soft">Nothing with that name.</li>}
           {found.data.map((t) => (
-            <li key={t.projectId ?? t.clientId}>
+            <li key={t.matterId ?? t.clientId}>
               <button
                 type="button"
                 onClick={() => onTarget(t)}

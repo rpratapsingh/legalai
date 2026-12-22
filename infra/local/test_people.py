@@ -20,9 +20,9 @@ def change(who, name, **to):
 
 code, client = asha.call("POST", CORE + "/clients", {"name": "People Test Client"})
 code, matter = asha.call(
-    "POST", CORE + "/projects", {"clientId": client["id"], "name": "Mill lease", "kind": "contract"}
+    "POST", CORE + "/matters", {"clientId": client["id"], "name": "Mill lease", "kind": "contract"}
 )
-at = f"{CORE}/projects/{matter['id']}"
+at = f"{CORE}/matters/{matter['id']}"
 group = f"{CORE}/groups/{uuid.uuid4()}"
 member = f"{group}/members/{ids['bilal']['id']}"
 on_matter = f"{at}/groups/{group.rsplit('/', 1)[1]}"
@@ -34,7 +34,7 @@ try:
     check("an admin cannot put a group on a matter", admin.call("PUT", on_matter, {"role": "owner"})[0] == 404)
     check("the owner can", asha.call("PUT", on_matter, {"role": "editor"})[0] == 204)
     check("and the group's people get in at once", bilal.call("GET", at)[0] == 200)
-    check("other services follow", bilal.call("GET", f"/api/agents/v1/projects/{matter['id']}/tables")[0] == 200)
+    check("other services follow", bilal.call("GET", f"/api/agents/v1/matters/{matter['id']}/tables")[0] == 200)
     check(
         "the admin still cannot open it",
         admin.call("GET", at)[0] == 404 and admin.call("GET", at + "/access")[0] == 404,

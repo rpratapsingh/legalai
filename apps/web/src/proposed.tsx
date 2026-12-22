@@ -78,11 +78,11 @@ function Card({
 }
 
 export function ProposedDraftCard({
-  projectId,
+  matterId,
   draft: d,
   canEdit,
 }: {
-  projectId: string;
+  matterId: string;
   draft: ProposedDraft;
   canEdit: boolean;
 }) {
@@ -93,14 +93,14 @@ export function ProposedDraftCard({
       name="draft"
       title={d.title}
       edit={canEdit}
-      list={["drafts", projectId]}
+      list={["drafts", matterId]}
       action="Make this draft"
       note="You see the outline first. Nothing is written until you say so."
       look={() => read(agents.GET("/v1/drafts/{draftId}", { params: { path: { draftId: d.id } } }))}
       make={() =>
         read(
-          agents.POST("/v1/projects/{projectId}/drafts", {
-            params: { path: { projectId } },
+          agents.POST("/v1/matters/{matterId}/drafts", {
+            params: { path: { matterId } },
             body: {
               id: d.id,
               title: d.title,
@@ -112,8 +112,8 @@ export function ProposedDraftCard({
       }
       open={
         <Link
-          to="/projects/$projectId/drafts/$draftId"
-          params={{ projectId, draftId: d.id }}
+          to="/matters/$matterId/drafts/$draftId"
+          params={{ matterId, draftId: d.id }}
           className="font-medium text-ink"
         >
           Open the draft
@@ -126,11 +126,11 @@ export function ProposedDraftCard({
 }
 
 export function ProposedReviewCard({
-  projectId,
+  matterId,
   review: r,
   canEdit,
 }: {
-  projectId: string;
+  matterId: string;
   review: ProposedReview;
   canEdit: boolean;
 }) {
@@ -141,22 +141,22 @@ export function ProposedReviewCard({
       name="contract review"
       title={r.file.name}
       edit={canEdit}
-      list={["contracts", projectId]}
+      list={["contracts", matterId]}
       action="Start this review"
       note="The contract itself is not changed."
       look={() => read(agents.GET("/v1/contracts/{reviewId}", { params: { path: { reviewId: r.id } } }))}
       make={() =>
         read(
-          agents.POST("/v1/projects/{projectId}/contracts", {
-            params: { path: { projectId } },
+          agents.POST("/v1/matters/{matterId}/contracts", {
+            params: { path: { matterId } },
             body: { id: r.id, documentId: r.file.id, playbookId: r.playbookId },
           }),
         )
       }
       open={
         <Link
-          to="/projects/$projectId/contracts/$reviewId"
-          params={{ projectId, reviewId: r.id }}
+          to="/matters/$matterId/contracts/$reviewId"
+          params={{ matterId, reviewId: r.id }}
           className="font-medium text-ink"
         >
           Open the review

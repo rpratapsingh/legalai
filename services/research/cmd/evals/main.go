@@ -209,8 +209,8 @@ func searchScores(ctx context.Context, law cpb.CorpusServiceClient, rs researchS
 }
 
 func guardScores(ctx context.Context, models mpb.ModelGatewayServiceClient, gs guardSet, s *Scores) {
-	ask := func(c context.Context, rules, user, schema string) (string, error) {
-		st, err := models.Generate(c, &mpb.GenerateRequest{Job: "scope_check", Rules: rules, JsonSchema: schema, Turns: []*mpb.Turn{{Role: mpb.Turn_ROLE_USER, Text: user}}})
+	ask := func(c context.Context, rules, prompt, schema string) (string, error) {
+		st, err := models.Generate(c, &mpb.GenerateRequest{Job: "scope_check", Rules: rules, JsonSchema: schema, Turns: []*mpb.Turn{{Role: mpb.Turn_ROLE_USER, Text: prompt}}})
 		if err != nil {
 			return "", err
 		}

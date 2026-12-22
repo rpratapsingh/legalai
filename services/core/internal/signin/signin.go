@@ -265,12 +265,12 @@ func (h *Handler) Check(w http.ResponseWriter, r *http.Request) {
 		w.WriteHeader(http.StatusUnauthorized)
 		return
 	}
-	var firm, user uuid.UUID
+	var firm, person uuid.UUID
 	var reviewer bool
 	err := h.db.BeforeSignIn(r.Context(), func(tx pgx.Tx) error {
-		return tx.QueryRow(r.Context(), question, digest(args)).Scan(&firm, &user, &reviewer)
+		return tx.QueryRow(r.Context(), question, digest(args)).Scan(&firm, &person, &reviewer)
 	})
-	if err == nil && !h.pace.Allow(user, time.Now()) {
+	if err == nil && !h.pace.Allow(person, time.Now()) {
 		w.WriteHeader(http.StatusTooManyRequests)
 		return
 	}
@@ -279,7 +279,7 @@ func (h *Handler) Check(w http.ResponseWriter, r *http.Request) {
 		if reviewer {
 			issue = authz.IssueReviewer
 		}
-		if token, err = issue(h.key, firm, user, time.Now()); err == nil {
+		if token, err = issue(h.key, firm, person, time.Now()); err == nil {
 			w.Header().Set(authz.Header, token)
 			w.WriteHeader(http.StatusOK)
 			return

@@ -18,7 +18,7 @@ dangerous thing in the system.
   them always sees the other.
 
 ## What follows
-- A new table with a `project_id` must be added to its service's erase function. A
+- A new table with a `matter_id` must be added to its service's erase function. A
   test fails when one is missing.
 - When one file is erased, answers already written stay, because they are the
   lawyer's work. Their quotes from the file go, and so do the working notes of every

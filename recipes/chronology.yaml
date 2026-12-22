@@ -2,7 +2,7 @@
 name: chronology
 version: 1
 title: Chronology
-goal: List the dates written in the project's documents, each with the sentence it comes from.
+goal: List the dates written in the matter's documents, each with the sentence it comes from.
 job: date_sorting
 limits:
   files: 500              # refuse more than this, rather than leaving some out

@@ -82,13 +82,13 @@ func NewWith(t *testing.T, role string, sets ...Set) (admin, app string) {
 	return admin, withUser(t, base, role, name)
 }
 
-func withUser(t *testing.T, base, user, db string) string {
+func withUser(t *testing.T, base, login, db string) string {
 	u, err := url.Parse(base)
 	if err != nil {
 		t.Fatal(err)
 	}
-	if user != "" {
-		u.User = url.UserPassword(user, "local-only")
+	if login != "" {
+		u.User = url.UserPassword(login, "local-only")
 	}
 	u.Path = "/" + db
 	return u.String()

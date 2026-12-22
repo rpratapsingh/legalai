@@ -58,10 +58,10 @@ def services(reference, want, seconds=60):
 
 asha = Person().sign_in("asha")
 _, client = asha.call("POST", "/api/core/v1/clients", {"name": "Reference Client"})
-_, project = asha.call(
-    "POST", "/api/core/v1/projects", {"clientId": client["id"], "name": "Reference test", "kind": "litigation"}
+_, matter = asha.call(
+    "POST", "/api/core/v1/matters", {"clientId": client["id"], "name": "Reference test", "kind": "litigation"}
 )
-core, base = f"/api/core/v1/projects/{project['id']}", f"/api/research/v1/projects/{project['id']}"
+core, base = f"/api/core/v1/matters/{matter['id']}", f"/api/research/v1/matters/{matter['id']}"
 secret = f"Quillfeather{uuid.uuid4().hex[:6]}"  # planted, so a log line that holds it is found
 
 # An upload: core takes it, ingest checks it, docproc reads it.
@@ -93,14 +93,14 @@ have = services(ref, {"research", "modelgw"})
 check("the answer is found in research and in each model call", {"research", "modelgw"} <= have, have)
 calls = [line for line in lines(ref) if line.get("msg") == "model call"]
 check(
-    "each model call names the matter", calls and all(call.get("matter") == project["id"] for call in calls), calls[:2]
+    "each model call names the matter", calls and all(call.get("matter") == matter["id"] for call in calls), calls[:2]
 )
 
 # A task: agents starts it, its steps run later and call the model.
 ref, task = send(
     asha,
     "POST",
-    f"/api/agents/v1/projects/{project['id']}/tasks",
+    f"/api/agents/v1/matters/{matter['id']}/tasks",
     {"id": str(uuid.uuid4()), "text": f"When did the loom of {secret} stop?", "confirmed": True},
 )
 have = services(ref, {"agents", "modelgw"}, 180)

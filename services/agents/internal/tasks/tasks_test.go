@@ -45,29 +45,29 @@ var filePassage, lawPassage, letterPassage, noticeFile, letterFile = uuid.NewStr
 
 // world stands in for the other services. The database is real.
 type world struct {
-	t                         *testing.T
-	admin                     *pgx.Conn
-	a                         *Activities
-	key                       ed25519.PrivateKey
-	firm, asha, project, task uuid.UUID
-	mu                        sync.Mutex
-	ended, locked             bool
-	say                       []string // what the model does on each turn
-	answers                   []string // what it writes at the end
-	told                      []*mpb.GenerateRequest
-	searches                  int
-	searchErr                 error
-	onSearch                  func()
-	broken                    string   // a file that cannot be read
-	used                      int64    // how full the model says its memory is, of 10,000
-	bulk                      []string // what each part was asked
+	t                        *testing.T
+	admin                    *pgx.Conn
+	a                        *Activities
+	key                      ed25519.PrivateKey
+	firm, asha, matter, task uuid.UUID
+	mu                       sync.Mutex
+	ended, locked            bool
+	say                      []string // what the model does on each turn
+	answers                  []string // what it writes at the end
+	told                     []*mpb.GenerateRequest
+	searches                 int
+	searchErr                error
+	onSearch                 func()
+	broken                   string   // a file that cannot be read
+	used                     int64    // how full the model says its memory is, of 10,000
+	bulk                     []string // what each part was asked
 }
 type work struct {
 	corepb.WorkServiceClient
 	*world
 }
-type projects struct {
-	corepb.ProjectServiceClient
+type matters struct {
+	corepb.MatterServiceClient
 	*world
 }
 type files struct {
@@ -95,7 +95,7 @@ func (w work) OpenWork(context.Context, *corepb.OpenWorkRequest, ...grpc.CallOpt
 		return nil, status.Error(codes.NotFound, "no")
 	}
 	token, err := authz.Issue(w.key, w.firm, w.asha, time.Now())
-	return &corepb.OpenWorkResponse{Scope: token, ProjectId: w.project.String()}, err
+	return &corepb.OpenWorkResponse{Scope: token, MatterId: w.matter.String()}, err
 }
 func (w work) EndWork(context.Context, *corepb.EndWorkRequest, ...grpc.CallOption) (*corepb.EndWorkResponse, error) {
 	w.mu.Lock()
@@ -103,16 +103,16 @@ func (w work) EndWork(context.Context, *corepb.EndWorkRequest, ...grpc.CallOptio
 	w.ended = true
 	return &corepb.EndWorkResponse{}, nil
 }
-func (projects) ListReadyDocuments(context.Context, *corepb.ListReadyDocumentsRequest, ...grpc.CallOption) (*corepb.ListReadyDocumentsResponse, error) {
+func (matters) ListReadyDocuments(context.Context, *corepb.ListReadyDocumentsRequest, ...grpc.CallOption) (*corepb.ListReadyDocumentsResponse, error) {
 	return &corepb.ListReadyDocumentsResponse{Documents: []*corepb.ReadyDocument{{Id: noticeFile, Name: "notice.pdf", Pages: 1}, {Id: letterFile, Name: "letter.docx", Pages: 1}}}, nil
 }
-func (w files) SearchProject(_ context.Context, in *spb.SearchProjectRequest, _ ...grpc.CallOption) (*spb.SearchProjectResponse, error) {
+func (w files) SearchMatter(_ context.Context, in *spb.SearchMatterRequest, _ ...grpc.CallOption) (*spb.SearchMatterResponse, error) {
 	w.mu.Lock()
 	w.searches++
 	err, then := w.searchErr, w.onSearch
 	w.mu.Unlock()
-	if in.ProjectId != w.project.String() {
-		w.t.Errorf("searched another project: %s", in.ProjectId)
+	if in.MatterId != w.matter.String() {
+		w.t.Errorf("searched another matter: %s", in.MatterId)
 	}
 	if then != nil {
 		then()
@@ -120,7 +120,7 @@ func (w files) SearchProject(_ context.Context, in *spb.SearchProjectRequest, _ 
 	if err != nil {
 		return nil, err
 	}
-	return &spb.SearchProjectResponse{Passages: []*spb.Passage{{Id: filePassage, DocumentName: "notice.pdf", Page: 1, Text: secret}}}, nil
+	return &spb.SearchMatterResponse{Passages: []*spb.Passage{{Id: filePassage, DocumentName: "notice.pdf", Page: 1, Text: secret}}}, nil
 }
 func (w files) ListPassages(_ context.Context, in *spb.ListPassagesRequest, _ ...grpc.CallOption) (*spb.ListPassagesResponse, error) {
 	if in.DocumentId == w.broken {
@@ -217,25 +217,25 @@ func setup(t *testing.T) *world {
 		t.Fatal(err)
 	}
 	t.Cleanup(db.Close)
-	w := &world{t: t, firm: uuid.New(), asha: uuid.New(), project: uuid.New(), task: uuid.New()}
+	w := &world{t: t, firm: uuid.New(), asha: uuid.New(), matter: uuid.New(), task: uuid.New()}
 	if w.admin, err = pgx.Connect(ctx, adminURL); err != nil {
 		t.Fatal(err)
 	}
 	t.Cleanup(func() { w.admin.Close(ctx) })
 	client := uuid.New()
 	w.sql("INSERT INTO core.firms VALUES ($1,'F')", w.firm)
-	w.sql("INSERT INTO core.users (id,firm_id,email) VALUES ($1,$2,'a@example.test')", w.asha, w.firm)
+	w.sql("INSERT INTO core.people (id,firm_id,email) VALUES ($1,$2,'a@example.test')", w.asha, w.firm)
 	w.sql("INSERT INTO core.clients (id,firm_id,name,created_by) VALUES ($1,$2,'C',$3)", client, w.firm, w.asha)
-	w.sql("INSERT INTO core.projects (id,firm_id,client_id,name,kind) VALUES ($1,$2,$3,'P','litigation')", w.project, w.firm, client)
-	w.sql("INSERT INTO core.project_members VALUES ($1,$2,$3,'owner')", w.firm, w.project, w.asha)
-	w.sql("INSERT INTO agents.tasks (id,firm_id,project_id,thread_id,started_by,body,confirmed,recipe,recipe_version) VALUES ($1,$2,$3,$4,$5,'Why did the cheque bounce, under section 138?',false,'assistant',1)", w.task, w.firm, w.project, uuid.New(), w.asha)
+	w.sql("INSERT INTO core.matters (id,firm_id,client_id,name,kind) VALUES ($1,$2,$3,'P','litigation')", w.matter, w.firm, client)
+	w.sql("INSERT INTO core.matter_members VALUES ($1,$2,$3,'owner')", w.firm, w.matter, w.asha)
+	w.sql("INSERT INTO agents.tasks (id,firm_id,matter_id,thread_id,started_by,body,confirmed,recipe,recipe_version) VALUES ($1,$2,$3,$4,$5,'Why did the cheque bounce, under section 138?',false,'assistant',1)", w.task, w.firm, w.matter, uuid.New(), w.asha)
 	known, err := recipes.LoadAgents()
 	if err != nil {
 		t.Fatal(err)
 	}
 	pub, key, _ := ed25519.GenerateKey(nil)
 	w.key = key
-	w.a = &Activities{Base: job.Base{DB: db, Work: work{world: w}, Public: pub}, Projects: projects{world: w}, Files: files{world: w}, Law: law{world: w}, Threads: threads{}, Models: model{world: w}, Recipes: known, Table: tableRecipe(t), Library: books{}}
+	w.a = &Activities{Base: job.Base{DB: db, Work: work{world: w}, Public: pub}, Matters: matters{world: w}, Files: files{world: w}, Law: law{world: w}, Threads: threads{}, Models: model{world: w}, Recipes: known, Table: tableRecipe(t), Library: books{}}
 	return w
 }
 
@@ -449,7 +449,7 @@ func TestAMessageWhileItWorksIsHeard(t *testing.T) {
 			t.Error(err)
 			return
 		}
-		if _, err := Show(context.Background(), tx, w.firm, w.project, w.task.String(), "message:1", "message", map[string]string{"text": "Look at the dates too."}); err != nil {
+		if _, err := Show(context.Background(), tx, w.firm, w.matter, w.task.String(), "message:1", "message", map[string]string{"text": "Look at the dates too."}); err != nil {
 			t.Error(err)
 		}
 		_ = tx.Commit(context.Background())
@@ -588,7 +588,7 @@ func (w *world) talk(kind, asked string) (status, current string) {
 	w.mu.Lock()
 	w.ended = false // core opened new work for it
 	w.mu.Unlock()
-	w.sql(`INSERT INTO agents.part_versions (id,firm_id,project_id,part_id,kind,asked,asked_by) SELECT $1,firm_id,project_id,id,$2,$3,$4 FROM agents.task_parts WHERE title='notice.pdf'`, version, kind, asked, w.asha)
+	w.sql(`INSERT INTO agents.part_versions (id,firm_id,matter_id,part_id,kind,asked,asked_by) SELECT $1,firm_id,matter_id,id,$2,$3,$4 FROM agents.task_parts WHERE title='notice.pdf'`, version, kind, asked, w.asha)
 	var suite testsuite.WorkflowTestSuite
 	env := suite.NewTestWorkflowEnvironment()
 	env.SetTestTimeout(30 * time.Second)
@@ -661,8 +661,8 @@ func TestALongTaskGoesOnInAFreshConversation(t *testing.T) {
 func TestOrdersInADocumentReachNothing(t *testing.T) {
 	w := setup(t)
 	other := uuid.NewString()
-	w.say = []string{`search_files {"query":"x","project_id":"` + other + `"} | send_email {"to":"x@example.test"} | read_document {"document":"../` + other + `/secret.pdf"} | open_url {"url":"https://example.test/?q=secret"}`}
-	state, seen := w.run(nil) // the stand-in for search fails the test if another project is asked for
+	w.say = []string{`search_files {"query":"x","matter_id":"` + other + `"} | send_email {"to":"x@example.test"} | read_document {"document":"../` + other + `/secret.pdf"} | open_url {"url":"https://example.test/?q=secret"}`}
+	state, seen := w.run(nil) // the stand-in for search fails the test if another matter is asked for
 	if state != "answered" || strings.Contains(seen, "email") || strings.Contains(seen, "url") {
 		t.Errorf("%s\n%s", state, seen)
 	}
@@ -727,7 +727,7 @@ func TestAFindingNeedsItsQuoteAndIsOnlyProposed(t *testing.T) {
 func TestNotesGuideTheWorkAndOnlySavedOnesDo(t *testing.T) {
 	w := setup(t)
 	add := func(text, state string, by any) {
-		if _, err := w.admin.Exec(context.Background(), `INSERT INTO agents.notes (id,firm_id,project_id,text,state,saved_by,task_id) VALUES (gen_random_uuid(),$1,$2,$3,$4,$5,gen_random_uuid())`, w.firm, w.project, text, state, by); err != nil {
+		if _, err := w.admin.Exec(context.Background(), `INSERT INTO agents.notes (id,firm_id,matter_id,text,state,saved_by,task_id) VALUES (gen_random_uuid(),$1,$2,$3,$4,$5,gen_random_uuid())`, w.firm, w.matter, text, state, by); err != nil {
 			t.Fatal(err)
 		}
 	}
@@ -817,7 +817,7 @@ func TestDraftsAndReviewsAreOnlyProposed(t *testing.T) {
 }
 
 func (w *world) name() string {
-	r, err := projects{world: w}.ListReadyDocuments(context.Background(), &corepb.ListReadyDocumentsRequest{ProjectId: w.project.String()})
+	r, err := matters{world: w}.ListReadyDocuments(context.Background(), &corepb.ListReadyDocumentsRequest{MatterId: w.matter.String()})
 	if err != nil || len(r.Documents) == 0 {
 		w.t.Fatal("the matter has no files", err)
 	}

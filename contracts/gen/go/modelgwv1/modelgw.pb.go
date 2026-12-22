@@ -1017,7 +1017,7 @@ func (x *Vector) GetValues() []float32 {
 
 type ListCallsRequest struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
-	ProjectId     string                 `protobuf:"bytes,1,opt,name=project_id,json=projectId,proto3" json:"project_id,omitempty"`
+	MatterId      string                 `protobuf:"bytes,1,opt,name=matter_id,json=matterId,proto3" json:"matter_id,omitempty"`
 	Work          string                 `protobuf:"bytes,2,opt,name=work,proto3" json:"work,omitempty"`     // "question:<id>" and the like; empty for the whole matter
 	Before        string                 `protobuf:"bytes,3,opt,name=before,proto3" json:"before,omitempty"` // a call's ID, to read further back
 	Limit         int32                  `protobuf:"varint,4,opt,name=limit,proto3" json:"limit,omitempty"`  // 1 to 200
@@ -1055,9 +1055,9 @@ func (*ListCallsRequest) Descriptor() ([]byte, []int) {
 	return file_legalai_modelgw_v1_modelgw_proto_rawDescGZIP(), []int{13}
 }
 
-func (x *ListCallsRequest) GetProjectId() string {
+func (x *ListCallsRequest) GetMatterId() string {
 	if x != nil {
-		return x.ProjectId
+		return x.MatterId
 	}
 	return ""
 }
@@ -1294,7 +1294,7 @@ func (x *CallSummary) GetKind() string {
 type GetCallRequest struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
 	Id            string                 `protobuf:"bytes,1,opt,name=id,proto3" json:"id,omitempty"`
-	ProjectId     string                 `protobuf:"bytes,2,opt,name=project_id,json=projectId,proto3" json:"project_id,omitempty"`
+	MatterId      string                 `protobuf:"bytes,2,opt,name=matter_id,json=matterId,proto3" json:"matter_id,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -1336,9 +1336,9 @@ func (x *GetCallRequest) GetId() string {
 	return ""
 }
 
-func (x *GetCallRequest) GetProjectId() string {
+func (x *GetCallRequest) GetMatterId() string {
 	if x != nil {
-		return x.ProjectId
+		return x.MatterId
 	}
 	return ""
 }
@@ -1637,10 +1637,9 @@ const file_legalai_modelgw_v1_modelgw_proto_rawDesc = "" +
 	"\x05model\x18\x01 \x01(\tR\x05model\x124\n" +
 	"\avectors\x18\x02 \x03(\v2\x1a.legalai.modelgw.v1.VectorR\avectors\" \n" +
 	"\x06Vector\x12\x16\n" +
-	"\x06values\x18\x01 \x03(\x02R\x06values\"s\n" +
-	"\x10ListCallsRequest\x12\x1d\n" +
-	"\n" +
-	"project_id\x18\x01 \x01(\tR\tprojectId\x12\x12\n" +
+	"\x06values\x18\x01 \x03(\x02R\x06values\"q\n" +
+	"\x10ListCallsRequest\x12\x1b\n" +
+	"\tmatter_id\x18\x01 \x01(\tR\bmatterId\x12\x12\n" +
 	"\x04work\x18\x02 \x01(\tR\x04work\x12\x16\n" +
 	"\x06before\x18\x03 \x01(\tR\x06before\x12\x14\n" +
 	"\x05limit\x18\x04 \x01(\x05R\x05limit\"J\n" +
@@ -1663,11 +1662,10 @@ const file_legalai_modelgw_v1_modelgw_proto_rawDesc = "" +
 	"\battempts\x18\r \x01(\x05R\battempts\x12\x18\n" +
 	"\aoutcome\x18\x0e \x01(\tR\aoutcome\x12\x16\n" +
 	"\x06erased\x18\x0f \x01(\bR\x06erased\x12\x12\n" +
-	"\x04kind\x18\x10 \x01(\tR\x04kind\"?\n" +
+	"\x04kind\x18\x10 \x01(\tR\x04kind\"=\n" +
 	"\x0eGetCallRequest\x12\x0e\n" +
-	"\x02id\x18\x01 \x01(\tR\x02id\x12\x1d\n" +
-	"\n" +
-	"project_id\x18\x02 \x01(\tR\tprojectId\"\x8f\x03\n" +
+	"\x02id\x18\x01 \x01(\tR\x02id\x12\x1b\n" +
+	"\tmatter_id\x18\x02 \x01(\tR\bmatterId\"\x8f\x03\n" +
 	"\x0fGetCallResponse\x129\n" +
 	"\asummary\x18\x01 \x01(\v2\x1f.legalai.modelgw.v1.CallSummaryR\asummary\x12\"\n" +
 	"\finstructions\x18\x02 \x01(\tR\finstructions\x124\n" +

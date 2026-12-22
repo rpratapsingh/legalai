@@ -1,4 +1,4 @@
-import { core, type Document, type DocumentHits, type Project, read } from "@legalai/api-client";
+import { core, type Document, type DocumentHits, type Matter, read } from "@legalai/api-client";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
 import { type DragEvent, type FormEvent, useRef, useState } from "react";
@@ -18,10 +18,10 @@ export function refuse(file: { name: string; size: number }): string | undefined
 }
 
 /** The file goes straight to storage with a link that works once, for this size. */
-export async function upload(projectId: string, file: File, folderId?: string): Promise<void> {
-  const params = { path: { projectId } };
+export async function upload(matterId: string, file: File, folderId?: string): Promise<void> {
+  const params = { path: { matterId } };
   const made = await read(
-    core.POST("/v1/projects/{projectId}/documents", {
+    core.POST("/v1/matters/{matterId}/documents", {
       params,
       body: { name: file.name, bytes: file.size, ...(folderId ? { folderId } : {}) },
     }),
@@ -34,8 +34,8 @@ export async function upload(projectId: string, file: File, folderId?: string): 
   });
   if (!sent.ok) throw new Error("the file could not be stored");
   await read(
-    core.POST("/v1/projects/{projectId}/documents/{documentId}/uploaded", {
-      params: { path: { projectId, documentId: made.id } },
+    core.POST("/v1/matters/{matterId}/documents/{documentId}/uploaded", {
+      params: { path: { matterId, documentId: made.id } },
     }),
   );
 }
@@ -69,7 +69,7 @@ export function Status({ d }: { d: Document }) {
 }
 
 /** The Files button in a reply box. The files join the matter's documents. */
-export function AttachFiles({ projectId }: { projectId: string }) {
+export function AttachFiles({ matterId }: { matterId: string }) {
   const cache = useQueryClient();
   const picker = useRef<HTMLInputElement>(null);
   const [left, setLeft] = useState(0);
@@ -82,14 +82,14 @@ export function AttachFiles({ projectId }: { projectId: string }) {
     setLeft(good.length);
     for (const f of good) {
       try {
-        await upload(projectId, f);
+        await upload(matterId, f);
         setDone((n) => n + 1);
       } catch {
         setProblems((p) => [...p, `${f.name}: The upload didn't finish. Add the file again.`]);
       }
       setLeft((n) => n - 1);
     }
-    void cache.invalidateQueries({ queryKey: ["documents", projectId] });
+    void cache.invalidateQueries({ queryKey: ["documents", matterId] });
   };
   return (
     <>
@@ -128,13 +128,13 @@ export function AttachFiles({ projectId }: { projectId: string }) {
 
 type Sending = { key: number; name: string; problem?: string };
 
-export function Documents({ project }: { project: Project }) {
+export function Documents({ matter }: { matter: Matter }) {
   const cache = useQueryClient();
-  const key = ["documents", project.id];
+  const key = ["documents", matter.id];
   const list = useQuery<Document[]>({
     queryKey: key,
     queryFn: async () =>
-      (await read(core.GET("/v1/projects/{projectId}/documents", { params: { path: { projectId: project.id } } })))
+      (await read(core.GET("/v1/matters/{matterId}/documents", { params: { path: { matterId: matter.id } } })))
         .documents,
     // Ask again only while something is still being read.
     refetchInterval: (q) => (q.state.data?.some((d) => d.status in busy) ? 1500 : false),
@@ -143,20 +143,20 @@ export function Documents({ project }: { project: Project }) {
   const [over, setOver] = useState(false);
   const picker = useRef<HTMLInputElement>(null);
   const next = useRef(0);
-  const folders = useFolders(project.id);
+  const folders = useFolders(matter.id);
   const [open, setOpen] = useState<Shelf>("all");
   const [chosen, setChosen] = useState<string[]>([]);
   const [words, setWords] = useState("");
   const look = useMutation<DocumentHits, Error, string>({
     mutationFn: (query) =>
       read(
-        core.POST("/v1/projects/{projectId}/documents/search", {
-          params: { path: { projectId: project.id } },
+        core.POST("/v1/matters/{matterId}/documents/search", {
+          params: { path: { matterId: matter.id } },
           body: { query },
         }),
       ),
   });
-  const canAdd = project.role !== "viewer" && project.status === "active";
+  const canAdd = matter.role !== "viewer" && matter.status === "active";
 
   const folder = folders.data?.find((f) => f.id === open);
   const add = async (files: File[]) => {
@@ -170,7 +170,7 @@ export function Documents({ project }: { project: Project }) {
       for (let j = queue.shift(); j; j = queue.shift()) {
         const { key: k, file } = j;
         try {
-          await upload(project.id, file, folder?.id);
+          await upload(matter.id, file, folder?.id);
           setSending((s) => s.filter((x) => x.key !== k));
         } catch {
           setSending((s) =>
@@ -251,11 +251,11 @@ export function Documents({ project }: { project: Project }) {
           )}
         </div>
       </div>
-      {(look.isPending || look.error || look.data) && <Found projectId={project.id} look={look} docs={docs} />}
+      {(look.isPending || look.error || look.data) && <Found matterId={matter.id} look={look} docs={docs} />}
       <div className="flex gap-x-8 gap-y-4 max-md:flex-col">
         {folders.data && (
           <Folders
-            project={project}
+            matter={matter}
             docs={docs}
             folders={folders.data}
             canEdit={canAdd}
@@ -273,7 +273,7 @@ export function Documents({ project }: { project: Project }) {
           {!name && folder && (
             <FolderHead
               key={folder.id}
-              projectId={project.id}
+              matterId={matter.id}
               folder={folder}
               files={inside(docs, folder.id).length}
               canEdit={canAdd && !!list.data}
@@ -281,7 +281,7 @@ export function Documents({ project }: { project: Project }) {
             />
           )}
           {canMove && moving.length > 0 && (
-            <MoveBar projectId={project.id} ids={moving} folders={folders.data!} onDone={() => setChosen([])} />
+            <MoveBar matterId={matter.id} ids={moving} folders={folders.data!} onDone={() => setChosen([])} />
           )}
           <ul aria-live="polite" className="m-0 list-none p-0">
             {sending.map((s) => (
@@ -328,8 +328,8 @@ export function Documents({ project }: { project: Project }) {
                   <span className="min-w-0 truncate">
                     {d.status === "ready" ? (
                       <Link
-                        to="/projects/$projectId/file"
-                        params={{ projectId: project.id }}
+                        to="/matters/$matterId/file"
+                        params={{ matterId: matter.id }}
                         search={{ document: d.id }}
                         className="text-ink no-underline hover:underline"
                       >
@@ -352,14 +352,14 @@ export function Documents({ project }: { project: Project }) {
                 </span>
                 <div className="flex flex-wrap items-start justify-end gap-x-3 gap-y-2">
                   <Status d={d} />
-                  {canAdd && d.status === "needs_password" && <Unlock projectId={project.id} d={d} />}
-                  {d.status === "ready" && <SaveFile projectId={project.id} id={d.id} name={d.name} />}
-                  {canAdd && <TrashFile projectId={project.id} id={d.id} name={d.name} />}
+                  {canAdd && d.status === "needs_password" && <Unlock matterId={matter.id} d={d} />}
+                  {d.status === "ready" && <SaveFile matterId={matter.id} id={d.id} name={d.name} />}
+                  {canAdd && <TrashFile matterId={matter.id} id={d.id} name={d.name} />}
                 </div>
               </li>
             ))}
           </ul>
-          <FilesInTrash projectId={project.id} canEdit={canAdd} />
+          <FilesInTrash matterId={matter.id} canEdit={canAdd} />
         </div>
       </div>
     </div>
@@ -368,11 +368,11 @@ export function Documents({ project }: { project: Project }) {
 
 /** Passages that match. Each opens its file at the page, with the words marked. */
 function Found({
-  projectId,
+  matterId,
   look,
   docs,
 }: {
-  projectId: string;
+  matterId: string;
   look: { isPending: boolean; error: unknown; data?: DocumentHits };
   docs: Document[];
 }) {
@@ -396,8 +396,8 @@ function Found({
           {hits.map((h) => (
             <li key={h.passageId} className="border-t border-line py-2">
               <Link
-                to="/projects/$projectId/file"
-                params={{ projectId }}
+                to="/matters/$matterId/file"
+                params={{ matterId }}
                 search={{ passage: h.passageId }}
                 className="text-ink"
               >

@@ -12,7 +12,7 @@ message OpenJobRequest { string document_id = 1; }
 message OpenJobResponse {
   string scope = 1; // a signed identity that lasts one minute
   string firm_id = 2;
-  string project_id = 3;
+  string matter_id = 3;
   string name = 4;
   int64 bytes = 5;
 }
@@ -34,7 +34,7 @@ service WorkService {
 message OpenWorkRequest { string work_id = 1; }
 message OpenWorkResponse {
   string scope = 1; // a signed identity that lasts one minute
-  string project_id = 2;
+  string matter_id = 2;
 }
 message EndWorkRequest { string work_id = 1; }
 message EndWorkResponse {}
@@ -45,8 +45,8 @@ service UsageService {
   rpc RecordUsage(RecordUsageRequest) returns (RecordUsageResponse);
 }
 message Used {
-  string firm_id = 1; string user_id = 2;
-  string project_id = 3; // all zeros when there is no matter
+  string firm_id = 1; string person_id = 2;
+  string matter_id = 3; // all zeros when there is no matter
   string job = 4; string model = 5; int64 at = 6; // seconds since 1970
   int64 calls = 7; int64 input_tokens = 8; int64 output_tokens = 9; int64 cached_tokens = 10;
 }
@@ -67,14 +67,14 @@ service DeletionService {
 message ListDueRequest {}
 message ListDueResponse { repeated string deletion_ids = 1; }
 message StartErasingRequest { string deletion_id = 1; }
-message StartErasingResponse { bool started = 1; string firm_id = 2; string project_id = 3; string document_id = 4; }
+message StartErasingResponse { bool started = 1; string firm_id = 2; string matter_id = 3; string document_id = 4; }
 message SaveCountsRequest { string deletion_id = 1; int64 passages = 2; int64 stored = 3; int64 work = 4; }
 message SaveCountsResponse {}
 message FinishErasingRequest { string deletion_id = 1; }
 message FinishErasingResponse {}
 
 // Every call here carries a signed identity.
-service ProjectService {
+service MatterService {
   rpc StartWork(StartWorkRequest) returns (StartWorkResponse);
   rpc ListReadyDocuments(ListReadyDocumentsRequest) returns (ListReadyDocumentsResponse);
   // Writes to the activity log that this person takes a file out of the matter. No file is given without it.
@@ -99,20 +99,20 @@ message ReadApprovedResponse { LibraryItem item = 1; repeated LibrarySection sec
 message LibrarySection { string heading = 1; string text = 2; }
 message LibraryRule { string topic = 1; string position = 2; string fallback = 3; string never = 4; string clause = 5; bool required = 6; }
 message RecordExportRequest {
-  string project_id = 1;
+  string matter_id = 1;
   string what = 2;    // table, chronology, findings or draft
   string item_id = 3; // the table or draft; empty for the others
   string format = 4;  // excel or word; addin when edits go into an open document
 }
 message RecordExportResponse {}
 message CopyWithChangesRequest {
-  string project_id = 1;
+  string matter_id = 1;
   string document_id = 2;
   string new_document_id = 3; // the same ID gives the same copy
   repeated WordChange changes = 4;
 }
 message FindChangesRequest {
-  string project_id = 1;
+  string matter_id = 1;
   string document_id = 2;
   repeated WordChange changes = 3;
 }
@@ -141,9 +141,9 @@ message RefusedChange {
   string reason = 2; // not_found, repeated, already_changed, overlaps or not_possible
 }
 // kind is what the activity log says was started: task, part, table, dates or problems.
-message StartWorkRequest { string work_id = 1; string project_id = 2; string kind = 3; }
+message StartWorkRequest { string work_id = 1; string matter_id = 2; string kind = 3; }
 message StartWorkResponse {}
-message ListReadyDocumentsRequest { string project_id = 1; }
+message ListReadyDocumentsRequest { string matter_id = 1; }
 message ListReadyDocumentsResponse { repeated ReadyDocument documents = 1; }
 message ReadyDocument {
   string id = 1;

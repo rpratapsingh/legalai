@@ -55,8 +55,8 @@ func run(base string, each time.Duration) error {
 	}
 	// What the app asks for when a lawyer opens it, a matter, and its tabs.
 	paths := map[string]string{
-		"who am I": "/api/core/v1/me", "list of matters": "/api/core/v1/projects", "one matter": "/api/core/v1/projects/" + matter, "its files": "/api/core/v1/projects/" + matter + "/documents",
-		"its threads": "/api/research/v1/projects/" + matter + "/threads", "its tables": "/api/agents/v1/projects/" + matter + "/tables", "its log": "/api/core/v1/projects/" + matter + "/log",
+		"who am I": "/api/core/v1/me", "list of matters": "/api/core/v1/matters", "one matter": "/api/core/v1/matters/" + matter, "its files": "/api/core/v1/matters/" + matter + "/documents",
+		"its threads": "/api/research/v1/matters/" + matter + "/threads", "its tables": "/api/agents/v1/matters/" + matter + "/tables", "its log": "/api/core/v1/matters/" + matter + "/log",
 	}
 	names := make([]string, 0, len(paths))
 	for n := range paths {
@@ -170,5 +170,5 @@ func prepare(c *http.Client, base string) (string, error) {
 	if err != nil {
 		return "", err
 	}
-	return post("/api/core/v1/projects", map[string]string{"clientId": client, "name": "Load test", "kind": "contract"})
+	return post("/api/core/v1/matters", map[string]string{"clientId": client, "name": "Load test", "kind": "contract"})
 }

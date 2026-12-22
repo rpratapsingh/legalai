@@ -1,11 +1,11 @@
 openapi: 3.0.3
-info: { title: legalAI research, version: 0.1.0, description: "Threads and checked answers inside one project. A hidden item always answers 404." }
+info: { title: legalAI research, version: 0.1.0, description: "Threads and checked answers inside one matter. A hidden item always answers 404." }
 paths:
-  /v1/projects/{projectId}/threads:
-    parameters: [{ $ref: "#/components/parameters/ProjectId" }]
+  /v1/matters/{matterId}/threads:
+    parameters: [{ $ref: "#/components/parameters/MatterId" }]
     get: { operationId: listThreads, responses: { "200": { description: ok, content: { application/json: { schema: { $ref: "#/components/schemas/ThreadList" } } } } } }
-  /v1/projects/{projectId}/questions:
-    parameters: [{ $ref: "#/components/parameters/ProjectId" }]
+  /v1/matters/{matterId}/questions:
+    parameters: [{ $ref: "#/components/parameters/MatterId" }]
     post:
       operationId: ask
       description: Sending the same id again returns the first question, so a double click asks once.
@@ -29,14 +29,14 @@ paths:
       operationId: getPassage
       description: A cited passage of public law, with the passages just before and after it.
       responses: { "200": { description: ok, content: { application/json: { schema: { $ref: "#/components/schemas/PassageView" } } } } }
-  /v1/projects/{projectId}/file-passages/{passageId}:
-    parameters: [{ $ref: "#/components/parameters/ProjectId" }, { name: passageId, in: path, required: true, schema: { type: string, format: uuid } }]
+  /v1/matters/{matterId}/file-passages/{passageId}:
+    parameters: [{ $ref: "#/components/parameters/MatterId" }, { name: passageId, in: path, required: true, schema: { type: string, format: uuid } }]
     get:
       operationId: getFilePassage
-      description: A cited passage from this project's documents, with the passages just before and after it.
+      description: A cited passage from this matter's documents, with the passages just before and after it.
       responses: { "200": { description: ok, content: { application/json: { schema: { $ref: "#/components/schemas/PassageView" } } } } }
-  /v1/projects/{projectId}/model-calls:
-    parameters: [{ $ref: "#/components/parameters/ProjectId" }]
+  /v1/matters/{matterId}/model-calls:
+    parameters: [{ $ref: "#/components/parameters/MatterId" }]
     get:
       operationId: listModelCalls
       description: "The record of each model call made for this matter, newest first. Only the matter's owners and editors can read it; anyone else gets not found."
@@ -44,8 +44,8 @@ paths:
         - { name: work, in: query, description: "Only the calls for one piece of work, such as question:<id> or table:<id>.", schema: { type: string, maxLength: 100, pattern: "^[a-z_]{1,20}:[0-9a-f-]{36}$" } }
         - { name: before, in: query, description: The last call already shown, to read further back., schema: { type: string, format: uuid } }
       responses: { "200": { description: ok, content: { application/json: { schema: { $ref: "#/components/schemas/ModelCallList" } } } } }
-  /v1/projects/{projectId}/model-calls/{callId}:
-    parameters: [{ $ref: "#/components/parameters/ProjectId" }, { name: callId, in: path, required: true, schema: { type: string, format: uuid } }]
+  /v1/matters/{matterId}/model-calls/{callId}:
+    parameters: [{ $ref: "#/components/parameters/MatterId" }, { name: callId, in: path, required: true, schema: { type: string, format: uuid } }]
     get:
       operationId: getModelCall
       description: "Exactly what one model call sent and got back. Opening it is written to the activity log."
@@ -64,7 +64,7 @@ paths:
       responses: { "200": { description: ok, content: { application/json: { schema: { $ref: "#/components/schemas/SectionNotes" } } } } }
 components:
   parameters:
-    ProjectId: { name: projectId, in: path, required: true, schema: { type: string, format: uuid } }
+    MatterId: { name: matterId, in: path, required: true, schema: { type: string, format: uuid } }
     QuestionId: { name: questionId, in: path, required: true, schema: { type: string, format: uuid } }
   schemas:
     Status: { type: string, enum: [running, answered, nothing_found, refused, needs_confirmation, stopped, failed] }
@@ -142,7 +142,7 @@ components:
       type: object
       required: [id, text, askedAt, status, removed, keywordOnly, paragraphs]
       properties: { id: { type: string, format: uuid }, text: { type: string }, askedAt: { type: string, format: date-time }, status: { $ref: "#/components/schemas/Status" }, removed: { type: integer }, keywordOnly: { type: boolean }, paragraphs: { type: array, items: { $ref: "#/components/schemas/Paragraph" } } }
-    Thread: { type: object, required: [id, projectId, title, questions], properties: { id: { type: string, format: uuid }, projectId: { type: string, format: uuid }, title: { type: string }, questions: { type: array, items: { $ref: "#/components/schemas/Question" } } } }
+    Thread: { type: object, required: [id, matterId, title, questions], properties: { id: { type: string, format: uuid }, matterId: { type: string, format: uuid }, title: { type: string }, questions: { type: array, items: { $ref: "#/components/schemas/Question" } } } }
     SectionNotes:
       type: object
       required: [checked, notes, rules]

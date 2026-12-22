@@ -25,7 +25,7 @@ import (
 	coredb "legalai.local/legalai/services/core/migrations"
 )
 
-type core struct{ corepb.ProjectServiceClient }
+type core struct{ corepb.MatterServiceClient }
 
 func (core) StartWork(context.Context, *corepb.StartWorkRequest, ...grpc.CallOption) (*corepb.StartWorkResponse, error) {
 	return &corepb.StartWorkResponse{}, nil // the row rules must hold even if core let this through
@@ -115,13 +115,13 @@ func TestWhoCanDoWhat(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
-	firm, client, project, run, date, finding := uuid.New(), uuid.New(), uuid.New(), uuid.New(), uuid.New(), uuid.New()
+	firm, client, matter, run, date, finding := uuid.New(), uuid.New(), uuid.New(), uuid.New(), uuid.New(), uuid.New()
 	owner, viewer, stranger := uuid.New(), uuid.New(), uuid.New()
 	sql("INSERT INTO core.firms VALUES ($1,'F')", firm)
-	sql("INSERT INTO core.users (id,firm_id,email) VALUES ($1,$4,'o@example.test'),($2,$4,'v@example.test'),($3,$4,'s@example.test')", owner, viewer, stranger, firm)
+	sql("INSERT INTO core.people (id,firm_id,email) VALUES ($1,$4,'o@example.test'),($2,$4,'v@example.test'),($3,$4,'s@example.test')", owner, viewer, stranger, firm)
 	sql("INSERT INTO core.clients (id,firm_id,name,created_by) VALUES ($1,$2,'C',$3)", client, firm, owner)
-	sql("INSERT INTO core.projects (id,firm_id,client_id,name,kind) VALUES ($1,$2,$3,'P','litigation')", project, firm, client)
-	sql("INSERT INTO core.project_members VALUES ($1,$2,$3,'owner'),($1,$2,$4,'viewer')", firm, project, owner, viewer)
+	sql("INSERT INTO core.matters (id,firm_id,client_id,name,kind) VALUES ($1,$2,$3,'P','litigation')", matter, firm, client)
+	sql("INSERT INTO core.matter_members VALUES ($1,$2,$3,'owner'),($1,$2,$4,'viewer')", firm, matter, owner, viewer)
 	known, err := recipes.Load()
 	if err != nil {
 		t.Fatal(err)
@@ -151,7 +151,7 @@ func TestWhoCanDoWhat(t *testing.T) {
 		}
 		return string(b)
 	}
-	base, start := "/projects/"+project.String(), `{"id":"`+run.String()+`","recipe":"chronology","planFirst":true}`
+	base, start := "/matters/"+matter.String(), `{"id":"`+run.String()+`","recipe":"chronology","planFirst":true}`
 	call(stranger, 404, "POST", base+"/runs", start)
 	call(viewer, 404, "POST", base+"/runs", start)
 	if len(jobs.lines) != 0 {
@@ -161,8 +161,8 @@ func TestWhoCanDoWhat(t *testing.T) {
 	call(owner, 202, "POST", base+"/runs", start)
 	call(owner, 202, "POST", base+"/runs", start)
 	sql("UPDATE agents.runs SET status='waiting'")
-	sql("INSERT INTO agents.dates (id,firm_id,project_id,document_id,document_name,passage_id,page,position,day,no_year,written,sentence) VALUES ($1,$2,$3,$4,'a.pdf',$4,1,0,'2024-03-14',false,'14 March 2024','Served on 14 March 2024.')", date, firm, project, uuid.New())
-	sql("INSERT INTO agents.findings (id,firm_id,project_id,date_id,kind) VALUES ($1,$2,$3,$4,'possible_deadline')", finding, firm, project, date)
+	sql("INSERT INTO agents.dates (id,firm_id,matter_id,document_id,document_name,passage_id,page,position,day,no_year,written,sentence) VALUES ($1,$2,$3,$4,'a.pdf',$4,1,0,'2024-03-14',false,'14 March 2024','Served on 14 March 2024.')", date, firm, matter, uuid.New())
+	sql("INSERT INTO agents.findings (id,firm_id,matter_id,date_id,kind) VALUES ($1,$2,$3,$4,'possible_deadline')", finding, firm, matter, date)
 
 	paths := map[string]string{base + "/runs": `"title":"Chronology"`, "/runs/" + run.String(): `"parts":`, base + "/dates": `"day":"2024-03-14"`, base + "/findings": `"possible_deadline"`}
 	for p, has := range paths {
@@ -190,10 +190,10 @@ func TestWhoCanDoWhat(t *testing.T) {
 	// Time limits: the lawyer types the start, our code works out the end.
 	open, hours, about := uuid.New(), uuid.New(), uuid.New()
 	for id, row := range map[uuid.UUID][2]string{open: {"month", ""}, hours: {"hour", "hours"}} {
-		sql(`INSERT INTO agents.limits (id,firm_id,project_id,document_id,document_name,passage_id,page,position,written,sentence,amount,unit,backwards,cannot)
-			VALUES ($1,$2,$3,$4,'a.pdf',$4,1,0,'within one month of receipt','Pay within one month of receipt.',1,$5,false,$6)`, id, firm, project, uuid.New(), row[0], row[1])
+		sql(`INSERT INTO agents.limits (id,firm_id,matter_id,document_id,document_name,passage_id,page,position,written,sentence,amount,unit,backwards,cannot)
+			VALUES ($1,$2,$3,$4,'a.pdf',$4,1,0,'within one month of receipt','Pay within one month of receipt.',1,$5,false,$6)`, id, firm, matter, uuid.New(), row[0], row[1])
 	}
-	sql("INSERT INTO agents.findings (id,firm_id,project_id,limit_id,kind) VALUES ($1,$2,$3,$4,'time_limit')", about, firm, project, open)
+	sql("INSERT INTO agents.findings (id,firm_id,matter_id,limit_id,kind) VALUES ($1,$2,$3,$4,'time_limit')", about, firm, matter, open)
 	item, inFindings := "/limits/"+open.String(), "/findings/"+about.String()+"/review"
 	for _, who := range []uuid.UUID{viewer, stranger} {
 		call(who, 404, "PUT", item+"/start", `{"day":"2024-01-31"}`)

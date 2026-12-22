@@ -10,10 +10,10 @@ import (
 	"github.com/jackc/pgx/v5"
 )
 
-func (o *testFirm) used(firm, person, project uuid.UUID, job string, tokens int) {
+func (o *testFirm) used(firm, person, matter uuid.UUID, job string, tokens int) {
 	o.t.Helper()
-	o.sql(`INSERT INTO core.usage (day,firm_id,project_id,user_id,job,model,calls,input_tokens,output_tokens,cached_tokens) VALUES ((now() AT TIME ZONE 'Asia/Kolkata')::date,$1,$2,$3,$4,'m',1,$5,0,0)
-		ON CONFLICT (firm_id,day,project_id,user_id,job,model) DO UPDATE SET input_tokens=usage.input_tokens+EXCLUDED.input_tokens`, firm, project, person, job, tokens)
+	o.sql(`INSERT INTO core.usage (day,firm_id,matter_id,person_id,job,model,calls,input_tokens,output_tokens,cached_tokens) VALUES ((now() AT TIME ZONE 'Asia/Kolkata')::date,$1,$2,$3,$4,'m',1,$5,0,0)
+		ON CONFLICT (firm_id,day,matter_id,person_id,job,model) DO UPDATE SET input_tokens=usage.input_tokens+EXCLUDED.input_tokens`, firm, matter, person, job, tokens)
 }
 
 func TestUsageAndItsLimit(t *testing.T) {
@@ -24,7 +24,7 @@ func TestUsageAndItsLimit(t *testing.T) {
 	}
 	o.ok(400, o.boss, "PUT", "/usage-limit", `{"tokens":0}`)
 	o.ok(400, o.boss, "GET", "/usage?month=2026-13", "")
-	o.used(o.firm, o.asha, o.project, "drafting", 70)
+	o.used(o.firm, o.asha, o.matter, "drafting", 70)
 	o.used(o.firm, o.vera, uuid.Nil, "embedding", 20)
 	o.used(o.other, o.eve, uuid.New(), "drafting", 5000)
 	read := func(who uuid.UUID, path string) (u Usage) {
@@ -58,7 +58,7 @@ func TestUsageAndItsLimit(t *testing.T) {
 	if !allowed(o.firm) {
 		t.Error("refused below the limit")
 	}
-	o.used(o.firm, o.asha, o.project, "drafting", 1)
+	o.used(o.firm, o.asha, o.matter, "drafting", 1)
 	if allowed(o.firm) || !allowed(o.other) {
 		t.Errorf("at the limit this firm may go on: %v, the other: %v", allowed(o.firm), allowed(o.other))
 	}
@@ -72,8 +72,8 @@ func TestUsageAndItsLimit(t *testing.T) {
 
 	// A matter behind a wall against the admin is counted, not named.
 	second := uuid.New()
-	o.sql("INSERT INTO core.users (id,firm_id,email,is_admin) VALUES ($1,$2,'second@f.test',true)", second, o.firm)
-	o.wall(204, o.boss, "userId", second, "clientId", o.client)
+	o.sql("INSERT INTO core.people (id,firm_id,email,is_admin) VALUES ($1,$2,'second@f.test',true)", second, o.firm)
+	o.wall(204, o.boss, "personId", second, "clientId", o.client)
 	if got := o.ok(200, second, "GET", "/usage", ""); strings.Contains(got, `"Matter"`) || strings.Contains(got, `"Client"`) || !strings.Contains(got, "Restricted matters") {
 		t.Errorf("the admin behind a wall sees %s", got)
 	}

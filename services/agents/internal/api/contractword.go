@@ -13,8 +13,8 @@ func (s *server) GetContractForWord(ctx context.Context, r GetContractForWordReq
 	who := authz.From(ctx)
 	out, in := ContractForWord{Edits: []EditForWord{}}, &corepb.FindChangesRequest{}
 	if err := s.DB.Write(ctx, who, func(tx pgx.Tx) error {
-		if err := tx.QueryRow(ctx, `SELECT project_id::text, document_id::text, document_name, playbook, core.can_edit(project_id) FROM agents.contract_reviews WHERE id=$1`, r.ReviewId).
-			Scan(&in.ProjectId, &in.DocumentId, &out.Document, &out.Playbook, &out.CanEdit); err != nil {
+		if err := tx.QueryRow(ctx, `SELECT matter_id::text, document_id::text, document_name, playbook, core.can_edit(matter_id) FROM agents.contract_reviews WHERE id=$1`, r.ReviewId).
+			Scan(&in.MatterId, &in.DocumentId, &out.Document, &out.Playbook, &out.CanEdit); err != nil {
 			return err
 		}
 		rows, err := tx.Query(ctx, `SELECT r.id, r.topic, r.reason, e.decision, e.own_text IS NULL AND e.new_text=r.clause, e.old_text, coalesce(e.own_text, e.new_text)
@@ -57,7 +57,7 @@ func (s *server) GetContractForWord(ctx context.Context, r GetContractForWordReq
 func (s *server) TakeEditsToWord(ctx context.Context, r TakeEditsToWordRequestObject) (TakeEditsToWordResponseObject, error) {
 	who, in := authz.From(ctx), &corepb.RecordExportRequest{What: "contract", ItemId: r.ReviewId.String(), Format: "addin"}
 	if err := s.DB.Write(ctx, who, func(tx pgx.Tx) error {
-		return tx.QueryRow(ctx, `SELECT project_id::text FROM agents.contract_reviews WHERE id=$1`, r.ReviewId).Scan(&in.ProjectId)
+		return tx.QueryRow(ctx, `SELECT matter_id::text FROM agents.contract_reviews WHERE id=$1`, r.ReviewId).Scan(&in.MatterId)
 	}); err != nil {
 		return nil, err
 	}

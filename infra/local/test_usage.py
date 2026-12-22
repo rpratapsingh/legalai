@@ -11,8 +11,8 @@ CORE, AGENTS, RESEARCH = "/api/core/v1", "/api/agents/v1", "/api/research/v1"
 asha, bilal, admin = (Person().sign_in(n) for n in ("asha", "bilal", "admin"))
 name = f"Usage {uuid.uuid4().hex[:8]}"
 _, client = asha.call("POST", CORE + "/clients", {"name": "Usage Test Client"})
-_, matter = asha.call("POST", CORE + "/projects", {"clientId": client["id"], "name": name, "kind": "contract"})
-docs = f"{CORE}/projects/{matter['id']}/documents"
+_, matter = asha.call("POST", CORE + "/matters", {"clientId": client["id"], "name": name, "kind": "contract"})
+docs = f"{CORE}/matters/{matter['id']}/documents"
 
 
 def usage():
@@ -33,7 +33,7 @@ def ask():
     question = str(uuid.uuid4())
     code, _ = asha.call(
         "POST",
-        f"{RESEARCH}/projects/{matter['id']}/questions",
+        f"{RESEARCH}/matters/{matter['id']}/questions",
         {"id": question, "text": "What does the agreement say about notice?", "lookIn": "files"},
     )
     return code, question
@@ -45,7 +45,7 @@ def table(files_times):
         {"title": f"Q{n}", "question": f"What does the document say about notice, point {n}?", "kind": "text"}
         for n in range(files_times)
     ]
-    return asha.call("POST", f"{AGENTS}/projects/{matter['id']}/tables", {"id": t, "title": "T", "columns": columns})[
+    return asha.call("POST", f"{AGENTS}/matters/{matter['id']}/tables", {"id": t, "title": "T", "columns": columns})[
         0
     ], f"{AGENTS}/tables/{t}"
 
@@ -81,14 +81,12 @@ try:
     check("a new table is refused", table(1)[0] == 402)
     check(
         "a new look for dates is refused",
-        asha.call("POST", f"{AGENTS}/projects/{matter['id']}/runs", {"id": str(uuid.uuid4()), "recipe": "chronology"})[
-            0
-        ]
+        asha.call("POST", f"{AGENTS}/matters/{matter['id']}/runs", {"id": str(uuid.uuid4()), "recipe": "chronology"})[0]
         == 402,
     )
     check(
         "what is there can still be read",
-        asha.call("GET", f"{RESEARCH}/projects/{matter['id']}/threads")[0] == 200 and asha.call("GET", docs)[0] == 200,
+        asha.call("GET", f"{RESEARCH}/matters/{matter['id']}/threads")[0] == 200 and asha.call("GET", docs)[0] == 200,
     )
     t = wait("the running table", lambda: (t := asha.call("GET", running)[1]) and not t["working"] and t or None, 420)
     check(

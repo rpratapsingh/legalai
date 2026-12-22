@@ -1,4 +1,4 @@
-import { agents, type Note, type NoteList, type Project, read } from "@legalai/api-client";
+import { agents, type Note, type NoteList, type Matter, read } from "@legalai/api-client";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useRef, useState } from "react";
 import { canEdit } from "./data";
@@ -6,14 +6,14 @@ import { day } from "./format";
 import { Button, Eyebrow, Problem, Waiting } from "./ui";
 
 /** Short notes the agent keeps in mind for this matter, and for no other. */
-export function Memory({ project }: { project: Project }) {
+export function Memory({ matter }: { matter: Matter }) {
   const cache = useQueryClient();
-  const key = ["notes", project.id],
-    path = { projectId: project.id },
-    edit = canEdit(project);
+  const key = ["notes", matter.id],
+    path = { matterId: matter.id },
+    edit = canEdit(matter);
   const notes = useQuery<NoteList>({
     queryKey: key,
-    queryFn: () => read(agents.GET("/v1/projects/{projectId}/notes", { params: { path } })),
+    queryFn: () => read(agents.GET("/v1/matters/{matterId}/notes", { params: { path } })),
   });
   const [words, setWords] = useState("");
   const id = useRef(crypto.randomUUID()); // the same note, however often it is sent
@@ -21,7 +21,7 @@ export function Memory({ project }: { project: Project }) {
   const add = useMutation({
     mutationFn: () =>
       read(
-        agents.POST("/v1/projects/{projectId}/notes", {
+        agents.POST("/v1/matters/{matterId}/notes", {
           params: { path },
           body: { id: id.current, text: words.trim() },
         }),

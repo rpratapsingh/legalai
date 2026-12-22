@@ -14,7 +14,7 @@ const CHROME = process.env.CHROME ?? "/Applications/Google Chrome.app/Contents/M
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 mkdirSync(outDir, { recursive: true });
 
-const m = `/projects/${d.matter}`;
+const m = `/matters/${d.matter}`;
 // name, address, words that show the page is ready, then what to click (first match).
 const shots = [
   ["home", "/", "Example Textiles"],
@@ -31,7 +31,7 @@ const shots = [
   ["dates", `${m}/dates`, "2024"],
   ["findings", `${m}/findings`, null],
   ["table", `${m}/tables/${d.table}`, "amendment.docx", ["cell"]],
-  ["draft", `/projects/${d.lease}/drafts/${d.draft}`, "Parties"],
+  ["draft", `/matters/${d.lease}/drafts/${d.draft}`, "Parties"],
   ["contract", `${m}/contracts/${d.review}`, "Disputes"],
   ["memory", `${m}/memory`, "We act for the buyer"],
   ["people", `${m}/people`, "Arjun"],

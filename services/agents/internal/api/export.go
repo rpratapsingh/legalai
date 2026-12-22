@@ -18,7 +18,7 @@ import (
 )
 
 // file makes an export. If the activity log cannot be written, there is no file.
-func (s *server) file(ctx context.Context, project uuid.UUID, what string, item *uuid.UUID, as string, make func() (office.Report, error)) (io.Reader, int64, string, error) {
+func (s *server) file(ctx context.Context, matter uuid.UUID, what string, item *uuid.UUID, as string, make func() (office.Report, error)) (io.Reader, int64, string, error) {
 	if as != "excel" && as != "word" {
 		return nil, 0, "", errInvalid
 	}
@@ -34,12 +34,12 @@ func (s *server) file(ctx context.Context, project uuid.UUID, what string, item 
 	if err != nil {
 		return nil, 0, "", err
 	}
-	return s.logged(ctx, project, what, item, as, end, raw)
+	return s.logged(ctx, matter, what, item, as, end, raw)
 }
 
 // logged gives a finished file, but only once the activity log has it.
-func (s *server) logged(ctx context.Context, project uuid.UUID, what string, item *uuid.UUID, as, end string, raw []byte) (io.Reader, int64, string, error) {
-	in := &corepb.RecordExportRequest{ProjectId: project.String(), What: what, Format: as}
+func (s *server) logged(ctx context.Context, matter uuid.UUID, what string, item *uuid.UUID, as, end string, raw []byte) (io.Reader, int64, string, error) {
+	in := &corepb.RecordExportRequest{MatterId: matter.String(), What: what, Format: as}
 	if item != nil {
 		in.ItemId = item.String()
 	}
@@ -123,7 +123,7 @@ func (s *server) ExportTable(ctx context.Context, r ExportTableRequestObject) (E
 		return nil, err
 	}
 	t := Table(got.(GetTable200JSONResponse))
-	body, size, name, err := s.file(ctx, t.ProjectId, "table", &r.TableId, string(r.Params.As), func() (office.Report, error) {
+	body, size, name, err := s.file(ctx, t.MatterId, "table", &r.TableId, string(r.Params.As), func() (office.Report, error) {
 		places, err := s.places(ctx, r.TableId)
 		return tableReport(t, places, r.Params.As == "word"), err
 	})
@@ -245,11 +245,11 @@ func (l TimeLimit) endsOn() office.Cell {
 }
 
 func (s *server) ExportDates(ctx context.Context, r ExportDatesRequestObject) (ExportDatesResponseObject, error) {
-	got, err := s.ListDates(ctx, ListDatesRequestObject{ProjectId: r.ProjectId})
+	got, err := s.ListDates(ctx, ListDatesRequestObject{MatterId: r.MatterId})
 	if err != nil {
 		return nil, err
 	}
-	body, size, name, err := s.file(ctx, r.ProjectId, "chronology", nil, string(r.Params.As), func() (office.Report, error) {
+	body, size, name, err := s.file(ctx, r.MatterId, "chronology", nil, string(r.Params.As), func() (office.Report, error) {
 		g := office.Grid{Name: "Chronology", Head: []string{"Date", "What the document says", "Kind", "File", "Page", "Review"}, Widths: []int{22, 70, 20, 32, 8, 24}}
 		left := 0
 		for _, d := range got.(ListDates200JSONResponse).Dates {
@@ -279,11 +279,11 @@ func (s *server) ExportDates(ctx context.Context, r ExportDatesRequestObject) (E
 func itoa(n int) string { return strconv.Itoa(n) }
 
 func (s *server) ExportFindings(ctx context.Context, r ExportFindingsRequestObject) (ExportFindingsResponseObject, error) {
-	got, err := s.ListFindings(ctx, ListFindingsRequestObject{ProjectId: r.ProjectId})
+	got, err := s.ListFindings(ctx, ListFindingsRequestObject{MatterId: r.MatterId})
 	if err != nil {
 		return nil, err
 	}
-	body, size, name, err := s.file(ctx, r.ProjectId, "findings", nil, string(r.Params.As), func() (office.Report, error) {
+	body, size, name, err := s.file(ctx, r.MatterId, "findings", nil, string(r.Params.As), func() (office.Report, error) {
 		g := office.Grid{Name: "Findings", Head: []string{"Finding", "Date", "What the document says", "File", "Page", "Review"}, Widths: []int{24, 22, 70, 32, 8, 24}}
 		left := 0
 		for _, f := range got.(ListFindings200JSONResponse).Findings {
@@ -302,7 +302,7 @@ func (s *server) ExportFindings(ctx context.Context, r ExportFindingsRequestObje
 				g.Rows = append(g.Rows, []office.Cell{office.Text(findings[f.Kind]), ends, withWarning(f.Limit.Sentence, f.Limit.Warning), office.Text(f.Limit.DocumentName), office.Text(strconv.Itoa(f.Limit.Page)), office.Text(reviews[f.Review])})
 			}
 		}
-		more, err := s.ListIssues(ctx, ListIssuesRequestObject{ProjectId: r.ProjectId})
+		more, err := s.ListIssues(ctx, ListIssuesRequestObject{MatterId: r.MatterId})
 		if err != nil {
 			return office.Report{}, err
 		}

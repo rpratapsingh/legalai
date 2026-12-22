@@ -10,8 +10,9 @@ import sys
 
 root = pathlib.Path(__file__).resolve().parents[2]
 WHERE = ["services", "libs", "apps", "contracts", "infra", "recipes", "config", "evals", "Makefile", ".env.example"]
+# The SCIM package speaks the SCIM standard, whose resource is a User.
 SKIP = re.compile(
-    r"(/gen/|\.gen\.ts$|\.pb\.go$|/gen\.go$|node_modules|/\.venv/|/dist/|__pycache__|check_names\.py$|\.(webp|png|pdf|docx|lock|sum)$)"
+    r"(/scim/|\.terraform/|/gen/|\.gen\.ts$|\.pb\.go$|/gen\.go$|node_modules|/\.venv/|/dist/|__pycache__|check_names\.py$|\.(webp|png|pdf|docx|lock|sum)$)"
 )
 
 # Old name: what replaces it, the pattern, and lines where the old word is right,
@@ -20,12 +21,15 @@ OLD = {
     "project": (
         "matter",
         r"\b[Pp]roject(s|_id|Id|ID|IDs|_access|_members|_groups|Access|Members|Groups)?\b",
-        r"go\.mod|legalai\.local|module ",
+        r"go\.mod|legalai\.local|module |pyproject|\[project\]|no-install-project|vbaProject|opensearchproject",
     ),
     "user": (
         "person",
         r"\b([Uu]sers?|user_id|userId|UserID|user_ids)\b",
-        r"ROLE_USER|role.{0,4}user|\"user\"|scim|SCIM|userinfo|[Uu]ser-[Aa]gent|User:|Users,|app_|USER|getpass|aws",
+        # Standards keep their word: a model's user turn, SCIM and its "user sync" on
+        # screen, OpenID Connect, a PDF's user password, a server's login user.
+        r"ROLE_USER|role.{0,4}user|\"user\"|scim|SCIM|userName|userinfo|[Uu]ser-[Aa]gent|User:|Users,|app_|USER|getpass|aws"
+        r"|[Uu]ser sync|user turn|user-event|userEvent|user, owner|name: users|user=\$!|\$user|User clamav|user-data-dir|url\.UserPassword",
     ),
     "document": (
         "file",

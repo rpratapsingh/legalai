@@ -40,7 +40,7 @@ const detail = (over: Partial<PartDetail> = {}): PartDetail => ({
   id: "a",
   taskId: "t",
   threadId: "h",
-  projectId: "p",
+  matterId: "p",
   title: "a.pdf",
   covers: "What notice is needed?",
   current: "a",

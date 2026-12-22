@@ -1,5 +1,5 @@
 // Package runs carries out recipes. Temporal holds the order of steps and only
-// IDs; what was found is in our own database, behind the project's access rules.
+// IDs; what was found is in our own database, behind the matter's access rules.
 package runs
 
 import (

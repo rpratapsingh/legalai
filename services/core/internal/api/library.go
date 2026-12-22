@@ -138,7 +138,7 @@ func (s *server) ListLibrary(ctx context.Context, _ ListLibraryRequestObject) (L
 		return nil
 	}, `SELECT i.id, i.kind, v.title, v.about, i.live_version IS NOT NULL, CASE WHEN i.live_version IS NOT NULL THEN v.number END, i.retired_at IS NOT NULL, v.review_by, coalesce(nullif(u.name,''), u.email),
 			w.n, w.n > 0 AND w.mine
-		FROM core.library_items i JOIN core.users u ON u.firm_id=i.firm_id AND u.id=i.owner_id
+		FROM core.library_items i JOIN core.people u ON u.firm_id=i.firm_id AND u.id=i.owner_id
 		JOIN LATERAL (SELECT * FROM core.library_versions x WHERE x.item_id=i.id ORDER BY x.id=i.live_version DESC NULLS LAST, x.number DESC LIMIT 1) v ON true
 		CROSS JOIN LATERAL (SELECT count(*) AS n, coalesce(bool_and(x.made_by=core.me()), false) AS mine FROM core.library_versions x WHERE x.item_id=i.id AND x.state='suggested') w
 		WHERE i.live_version IS NOT NULL OR w.n > 0 OR v.made_by=core.me() ORDER BY i.retired_at IS NOT NULL, lower(v.title), i.id LIMIT 1000`)
@@ -155,12 +155,12 @@ func dayOf(t *time.Time) *openapi_types.Date {
 func (s *server) GetLibraryItem(ctx context.Context, r GetLibraryItemRequestObject) (GetLibraryItemResponseObject, error) {
 	out := LibraryItem{Id: r.ItemId}
 	err := s.db.Write(ctx, who(ctx), func(tx pgx.Tx) error {
-		if err := tx.QueryRow(ctx, `SELECT i.kind, i.owner_id, coalesce(nullif(u.name,''), u.email), i.live_version, i.retired_at IS NOT NULL FROM core.library_items i JOIN core.users u ON u.firm_id=i.firm_id AND u.id=i.owner_id WHERE i.id=$1`, r.ItemId).
+		if err := tx.QueryRow(ctx, `SELECT i.kind, i.owner_id, coalesce(nullif(u.name,''), u.email), i.live_version, i.retired_at IS NOT NULL FROM core.library_items i JOIN core.people u ON u.firm_id=i.firm_id AND u.id=i.owner_id WHERE i.id=$1`, r.ItemId).
 			Scan(&out.Kind, &out.OwnerId, &out.Owner, &out.LiveVersion, &out.Retired); err != nil {
 			return err
 		}
 		rows, err := tx.Query(ctx, `SELECT v.id, v.number, v.title, v.about, v.state, v.from_matter, coalesce(nullif(m.name,''), m.email), v.made_at, v.made_by=core.me(), coalesce(nullif(d.name,''), d.email), v.decided_at, v.note, v.review_by, v.body
-			FROM core.library_versions v JOIN core.users m ON m.firm_id=v.firm_id AND m.id=v.made_by LEFT JOIN core.users d ON d.firm_id=v.firm_id AND d.id=v.decided_by WHERE v.item_id=$1 ORDER BY v.number DESC LIMIT 200`, r.ItemId)
+			FROM core.library_versions v JOIN core.people m ON m.firm_id=v.firm_id AND m.id=v.made_by LEFT JOIN core.people d ON d.firm_id=v.firm_id AND d.id=v.decided_by WHERE v.item_id=$1 ORDER BY v.number DESC LIMIT 200`, r.ItemId)
 		if err != nil {
 			return err
 		}
@@ -199,9 +199,9 @@ func (s *server) RetireLibraryItem(ctx context.Context, r RetireLibraryItemReque
 }
 
 func (s *server) SetLibraryOwner(ctx context.Context, r SetLibraryOwnerRequestObject) (SetLibraryOwnerResponseObject, error) {
-	return SetLibraryOwner204Response{}, s.change(ctx, `SELECT core.library_owner($1,$2)`, r.ItemId, r.Body.UserId)
+	return SetLibraryOwner204Response{}, s.change(ctx, `SELECT core.library_owner($1,$2)`, r.ItemId, r.Body.PersonId)
 }
 
 func (s *server) SetLibraryApprover(ctx context.Context, r SetLibraryApproverRequestObject) (SetLibraryApproverResponseObject, error) {
-	return SetLibraryApprover204Response{}, s.change(ctx, `SELECT core.set_library_approver($1,$2)`, r.UserId, r.Body.Approver)
+	return SetLibraryApprover204Response{}, s.change(ctx, `SELECT core.set_library_approver($1,$2)`, r.PersonId, r.Body.Approver)
 }

@@ -34,14 +34,14 @@ func TestUsageIsCountedOncePerFirm(t *testing.T) {
 		sql  string
 		args []any
 	}{{"INSERT INTO core.firms VALUES ($1,'F'),($2,'G')", []any{firm, other}},
-		{"INSERT INTO core.users (id,firm_id,email) VALUES ($1,$3,'a@f.test'),($2,$4,'e@g.test')", []any{asha, eve, firm, other}}} {
+		{"INSERT INTO core.people (id,firm_id,email) VALUES ($1,$3,'a@f.test'),($2,$4,'e@g.test')", []any{asha, eve, firm, other}}} {
 		if _, err := admin.Exec(ctx, q.sql, q.args...); err != nil {
 			t.Fatal(err)
 		}
 	}
 	s := &Usage{DB: db}
 	used := func(f, p uuid.UUID, at time.Time, tokens int64) *pb.Used {
-		return &pb.Used{FirmId: f.String(), UserId: p.String(), ProjectId: matter.String(), Job: "drafting", Model: "m", At: at.Unix(), Calls: 1, InputTokens: tokens, OutputTokens: 1}
+		return &pb.Used{FirmId: f.String(), PersonId: p.String(), MatterId: matter.String(), Job: "drafting", Model: "m", At: at.Unix(), Calls: 1, InputTokens: tokens, OutputTokens: 1}
 	}
 	// 20:00 in London on 31 December is already January in India.
 	turn := time.Date(2026, 12, 31, 20, 0, 0, 0, time.UTC)

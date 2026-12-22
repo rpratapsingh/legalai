@@ -29,16 +29,16 @@ import (
 )
 
 type world struct {
-	t                        *testing.T
-	admin                    *pgx.Conn
-	a                        *Activities
-	key                      ed25519.PrivateKey
-	firm, asha, project, run uuid.UUID
-	ended, locked            bool
-	docs                     []*corepb.ReadyDocument
-	pages                    map[string][]string
-	reply                    func(n int) (string, error)
-	prompts                  []*mpb.GenerateRequest
+	t                       *testing.T
+	admin                   *pgx.Conn
+	a                       *Activities
+	key                     ed25519.PrivateKey
+	firm, asha, matter, run uuid.UUID
+	ended, locked           bool
+	docs                    []*corepb.ReadyDocument
+	pages                   map[string][]string
+	reply                   func(n int) (string, error)
+	prompts                 []*mpb.GenerateRequest
 }
 
 // The world stands in for the other services.
@@ -46,8 +46,8 @@ type work struct {
 	corepb.WorkServiceClient
 	*world
 }
-type projects struct {
-	corepb.ProjectServiceClient
+type matters struct {
+	corepb.MatterServiceClient
 	*world
 }
 type passages struct {
@@ -69,13 +69,13 @@ func (w work) OpenWork(context.Context, *corepb.OpenWorkRequest, ...grpc.CallOpt
 		return nil, status.Error(codes.NotFound, "no")
 	}
 	token, err := authz.Issue(w.key, w.firm, w.asha, time.Now())
-	return &corepb.OpenWorkResponse{Scope: token, ProjectId: w.project.String()}, err
+	return &corepb.OpenWorkResponse{Scope: token, MatterId: w.matter.String()}, err
 }
 func (w work) EndWork(context.Context, *corepb.EndWorkRequest, ...grpc.CallOption) (*corepb.EndWorkResponse, error) {
 	w.ended = true
 	return &corepb.EndWorkResponse{}, nil
 }
-func (w projects) ListReadyDocuments(context.Context, *corepb.ListReadyDocumentsRequest, ...grpc.CallOption) (*corepb.ListReadyDocumentsResponse, error) {
+func (w matters) ListReadyDocuments(context.Context, *corepb.ListReadyDocumentsRequest, ...grpc.CallOption) (*corepb.ListReadyDocumentsResponse, error) {
 	return &corepb.ListReadyDocumentsResponse{Documents: w.docs}, nil
 }
 func (w passages) ListPassages(_ context.Context, in *spb.ListPassagesRequest, _ ...grpc.CallOption) (*spb.ListPassagesResponse, error) {
@@ -108,17 +108,17 @@ func setup(t *testing.T) *world {
 		t.Fatal(err)
 	}
 	t.Cleanup(db.Close)
-	w := &world{t: t, firm: uuid.New(), asha: uuid.New(), project: uuid.New(), run: uuid.New(), pages: map[string][]string{}}
+	w := &world{t: t, firm: uuid.New(), asha: uuid.New(), matter: uuid.New(), run: uuid.New(), pages: map[string][]string{}}
 	if w.admin, err = pgx.Connect(ctx, adminURL); err != nil {
 		t.Fatal(err)
 	}
 	t.Cleanup(func() { w.admin.Close(ctx) })
 	client := uuid.New()
 	w.sql("INSERT INTO core.firms VALUES ($1,'F')", w.firm)
-	w.sql("INSERT INTO core.users (id,firm_id,email) VALUES ($1,$2,'a@example.test')", w.asha, w.firm)
+	w.sql("INSERT INTO core.people (id,firm_id,email) VALUES ($1,$2,'a@example.test')", w.asha, w.firm)
 	w.sql("INSERT INTO core.clients (id,firm_id,name,created_by) VALUES ($1,$2,'C',$3)", client, w.firm, w.asha)
-	w.sql("INSERT INTO core.projects (id,firm_id,client_id,name,kind) VALUES ($1,$2,$3,'P','litigation')", w.project, w.firm, client)
-	w.sql("INSERT INTO core.project_members VALUES ($1,$2,$3,'owner')", w.firm, w.project, w.asha)
+	w.sql("INSERT INTO core.matters (id,firm_id,client_id,name,kind) VALUES ($1,$2,$3,'P','litigation')", w.matter, w.firm, client)
+	w.sql("INSERT INTO core.matter_members VALUES ($1,$2,$3,'owner')", w.firm, w.matter, w.asha)
 	w.newRun(false)
 	known, err := recipes.Load()
 	if err != nil {
@@ -129,13 +129,13 @@ func setup(t *testing.T) *world {
 	w.reply = func(int) (string, error) {
 		return `{"dates":[{"id":"D1","kind":"event"},{"id":"D2","kind":"deadline"},{"id":"D3","kind":"reference"},{"id":"D99","kind":"event"}]}`, nil
 	}
-	w.a = &Activities{DB: db, Work: work{world: w}, Projects: projects{world: w}, Files: passages{world: w}, Models: model{world: w}, Recipes: known, Public: pub}
+	w.a = &Activities{DB: db, Work: work{world: w}, Matters: matters{world: w}, Files: passages{world: w}, Models: model{world: w}, Recipes: known, Public: pub}
 	return w
 }
 
 func (w *world) newRun(ask bool) {
 	w.run, w.ended = uuid.New(), false
-	w.sql("INSERT INTO agents.runs (id,firm_id,project_id,started_by,recipe,recipe_version,ask_first) VALUES ($1,$2,$3,$4,'chronology',1,$5)", w.run, w.firm, w.project, w.asha, ask)
+	w.sql("INSERT INTO agents.runs (id,firm_id,matter_id,started_by,recipe,recipe_version,ask_first) VALUES ($1,$2,$3,$4,'chronology',1,$5)", w.run, w.firm, w.matter, w.asha, ask)
 }
 func (w *world) document(pages ...string) string {
 	id := uuid.NewString()
@@ -244,7 +244,7 @@ func TestTheStartOfThePromptNeverChanges(t *testing.T) {
 func TestLimits(t *testing.T) {
 	w := setup(t)
 	if _, err := do[Plan](w, w.a.Plan, w.run.String()); err == nil || w.text("SELECT status||': '||problem FROM agents.runs") != "failed: There are no documents ready to read yet." {
-		t.Error("an empty project was planned")
+		t.Error("an empty matter was planned")
 	}
 	w.newRun(false)
 	w.document(strings.Split(strings.Repeat("On 1 May 2020 it rained.|", 201), "|")[:201]...)
@@ -340,8 +340,8 @@ func TestHindiDatesDoNotMoveOlderOnes(t *testing.T) {
 	doc := w.document("दिनांक १ मार्च २०२४ को सूचना। Served on 14 March 2024.")
 	passage := uuid.NewSHA1(namespace, fmt.Appendf(nil, "%s%d", doc, 0))
 	before := uuid.NewSHA1(namespace, fmt.Appendf(nil, "%s|0|14 March 2024", passage))
-	w.sql(`INSERT INTO agents.dates (id,firm_id,project_id,document_id,document_name,passage_id,page,position,day,no_year,written,sentence,review)
-		VALUES ($1,$2,$3,$4,'letter.pdf',$5,1,0,'2024-03-14',false,'14 March 2024','Served on 14 March 2024.','confirmed')`, before, w.firm, w.project, doc, passage)
+	w.sql(`INSERT INTO agents.dates (id,firm_id,matter_id,document_id,document_name,passage_id,page,position,day,no_year,written,sentence,review)
+		VALUES ($1,$2,$3,$4,'letter.pdf',$5,1,0,'2024-03-14',false,'14 March 2024','Served on 14 March 2024.','confirmed')`, before, w.firm, w.matter, doc, passage)
 	plan, err := do[Plan](w, w.a.Plan, w.run.String())
 	w.must(err)
 	_, err = do[any](w, w.a.FindDates, w.run.String(), plan.Parts[0])

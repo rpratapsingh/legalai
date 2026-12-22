@@ -1,4 +1,4 @@
-import { type Access, core, type Group, type PersonInfo, type Project, read, type Role } from "@legalai/api-client";
+import { type Access, core, type Group, type PersonInfo, type Matter, read, type Role } from "@legalai/api-client";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
 import { DeleteMatter } from "./deletions";
@@ -47,13 +47,13 @@ const RoleSelect = ({
 type Change = { kind: "person" | "group"; id: string; role: Role | null };
 
 /** Who is on a matter. Everyone on it sees this, and an owner decides. */
-export function MatterPeople({ project }: { project: Project }) {
+export function MatterPeople({ matter }: { matter: Matter }) {
   const cache = useQueryClient();
-  const owner = project.role === "owner",
-    projectId = project.id;
+  const owner = matter.role === "owner",
+    matterId = matter.id;
   const access = useQuery<Access>({
-    queryKey: ["access", projectId],
-    queryFn: () => read(core.GET("/v1/projects/{projectId}/access", { params: { path: { projectId } } })),
+    queryKey: ["access", matterId],
+    queryFn: () => read(core.GET("/v1/matters/{matterId}/access", { params: { path: { matterId } } })),
   });
   const colleagues = usePeople(),
     groups = useGroups();
@@ -61,20 +61,20 @@ export function MatterPeople({ project }: { project: Project }) {
   const [role, setRole] = useState<Role>("editor");
   const change = useMutation({
     mutationFn: async ({ kind, id, role: to }: Change) => {
-      const person = { params: { path: { projectId, userId: id } } },
-        group = { params: { path: { projectId, groupId: id } } };
+      const person = { params: { path: { matterId, personId: id } } },
+        group = { params: { path: { matterId, groupId: id } } };
       if (kind === "person")
         await (to
-          ? read(core.PUT("/v1/projects/{projectId}/members/{userId}", { ...person, body: { role: to } }))
-          : read(core.DELETE("/v1/projects/{projectId}/members/{userId}", person)));
+          ? read(core.PUT("/v1/matters/{matterId}/members/{personId}", { ...person, body: { role: to } }))
+          : read(core.DELETE("/v1/matters/{matterId}/members/{personId}", person)));
       else
         await (to
-          ? read(core.PUT("/v1/projects/{projectId}/groups/{groupId}", { ...group, body: { role: to } }))
-          : read(core.DELETE("/v1/projects/{projectId}/groups/{groupId}", group)));
+          ? read(core.PUT("/v1/matters/{matterId}/groups/{groupId}", { ...group, body: { role: to } }))
+          : read(core.DELETE("/v1/matters/{matterId}/groups/{groupId}", group)));
     },
     onSuccess: () => {
       setPick("");
-      return Promise.all(["access", "project", "projects"].map((k) => cache.invalidateQueries({ queryKey: [k] })));
+      return Promise.all(["access", "matter", "matters"].map((k) => cache.invalidateQueries({ queryKey: [k] })));
     },
   });
   const on = access.data;
@@ -195,7 +195,7 @@ export function MatterPeople({ project }: { project: Project }) {
           </ul>
         </section>
       )}
-      {owner && <DeleteMatter project={project} />}
+      {owner && <DeleteMatter matter={matter} />}
     </>
   );
 }

@@ -17,11 +17,11 @@ import (
 const mostPages = 200 // of answers, so a strange file cannot keep us asking
 
 // Read fetches every paragraph. An outcome other than "done" has no paragraphs.
-func Read(ctx context.Context, word ipb.WordServiceClient, project, document uuid.UUID) ([]*ipb.WordParagraph, ipb.WordOutcome, error) {
+func Read(ctx context.Context, word ipb.WordServiceClient, matter, document uuid.UUID) ([]*ipb.WordParagraph, ipb.WordOutcome, error) {
 	var out []*ipb.WordParagraph
 	from := int32(1)
 	for range mostPages {
-		r, err := word.ReadParagraphs(ctx, &ipb.ReadParagraphsRequest{ProjectId: project.String(), DocumentId: document.String(), From: from})
+		r, err := word.ReadParagraphs(ctx, &ipb.ReadParagraphsRequest{MatterId: matter.String(), DocumentId: document.String(), From: from})
 		if err != nil {
 			return nil, 0, err
 		}

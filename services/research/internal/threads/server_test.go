@@ -43,10 +43,10 @@ func TestTheThreadDoorKeepsTheSameRules(t *testing.T) {
 	firm, client, mine, other, thread, question := uuid.New(), uuid.New(), uuid.New(), uuid.New(), uuid.New(), uuid.New()
 	owner, viewer, stranger := uuid.New(), uuid.New(), uuid.New()
 	sql("INSERT INTO core.firms VALUES ($1,'F')", firm)
-	sql("INSERT INTO core.users (id,firm_id,email) VALUES ($1,$4,'o@example.test'),($2,$4,'v@example.test'),($3,$4,'s@example.test')", owner, viewer, stranger, firm)
+	sql("INSERT INTO core.people (id,firm_id,email) VALUES ($1,$4,'o@example.test'),($2,$4,'v@example.test'),($3,$4,'s@example.test')", owner, viewer, stranger, firm)
 	sql("INSERT INTO core.clients (id,firm_id,name,created_by) VALUES ($1,$2,'C',$3)", client, firm, owner)
-	sql("INSERT INTO core.projects (id,firm_id,client_id,name,kind) VALUES ($1,$3,$4,'P','litigation'),($2,$3,$4,'Q','litigation')", mine, other, firm, client)
-	sql("INSERT INTO core.project_members VALUES ($1,$2,$4,'owner'),($1,$3,$4,'owner'),($1,$2,$5,'viewer')", firm, mine, other, owner, viewer)
+	sql("INSERT INTO core.matters (id,firm_id,client_id,name,kind) VALUES ($1,$3,$4,'P','litigation'),($2,$3,$4,'Q','litigation')", mine, other, firm, client)
+	sql("INSERT INTO core.matter_members VALUES ($1,$2,$4,'owner'),($1,$3,$4,'owner'),($1,$2,$5,'viewer')", firm, mine, other, owner, viewer)
 	pub, key, _ := ed25519.GenerateKey(nil)
 	need, s := authz.RequireGRPC(pub), &Server{Threads: &Service{DB: db}}
 	as := func(who uuid.UUID, do func(context.Context) (any, error)) (any, error) {
@@ -57,9 +57,9 @@ func TestTheThreadDoorKeepsTheSameRules(t *testing.T) {
 		in := metadata.NewIncomingContext(ctx, metadata.Pairs("x-legalai-scope", token))
 		return need(in, nil, nil, func(c context.Context, _ any) (any, error) { return do(c) })
 	}
-	open := func(who, project uuid.UUID) codes.Code {
+	open := func(who, matter uuid.UUID) codes.Code {
 		_, err := as(who, func(c context.Context) (any, error) {
-			return s.OpenThread(c, &pb.OpenThreadRequest{ThreadId: thread.String(), ProjectId: project.String(), Title: "Notice"})
+			return s.OpenThread(c, &pb.OpenThreadRequest{ThreadId: thread.String(), MatterId: matter.String(), Title: "Notice"})
 		})
 		return status.Code(err)
 	}
@@ -70,16 +70,16 @@ func TestTheThreadDoorKeepsTheSameRules(t *testing.T) {
 		out, _ := r.(*pb.ReadThreadResponse)
 		return out, status.Code(err)
 	}
-	for name, c := range map[string]struct{ who, project uuid.UUID }{"viewer": {viewer, mine}, "stranger": {stranger, mine}} {
-		if got := open(c.who, c.project); got != codes.NotFound {
+	for name, c := range map[string]struct{ who, matter uuid.UUID }{"viewer": {viewer, mine}, "stranger": {stranger, mine}} {
+		if got := open(c.who, c.matter); got != codes.NotFound {
 			t.Errorf("%s started a thread: %v", name, got)
 		}
 	}
 	if a, b, c := open(owner, mine), open(owner, mine), open(owner, other); a != codes.OK || b != codes.OK || c != codes.NotFound {
-		t.Errorf("start %v, again %v, from another project %v", a, b, c)
+		t.Errorf("start %v, again %v, from another matter %v", a, b, c)
 	}
-	sql("INSERT INTO research.questions (id,firm_id,project_id,thread_id,asked_by,body,confirmed,status) VALUES ($1,$2,$3,$4,$5,'Is it valid?',false,'answered')", question, firm, mine, thread, owner)
-	sql(`INSERT INTO research.paragraphs (question_id,ordinal,firm_id,project_id,body,sources) VALUES ($1,2,$2,$3,'Second.','[{}]'),($1,1,$2,$3,'First.','[{}]')`, question, firm, mine)
+	sql("INSERT INTO research.questions (id,firm_id,matter_id,thread_id,asked_by,body,confirmed,status) VALUES ($1,$2,$3,$4,$5,'Is it valid?',false,'answered')", question, firm, mine, thread, owner)
+	sql(`INSERT INTO research.paragraphs (question_id,ordinal,firm_id,matter_id,body,sources) VALUES ($1,2,$2,$3,'Second.','[{}]'),($1,1,$2,$3,'First.','[{}]')`, question, firm, mine)
 	if r, got := read(owner); got != codes.OK || len(r.Exchanges) != 1 || r.Exchanges[0].Answer != "First.\nSecond." {
 		t.Errorf("read %v %v", r, got)
 	}

@@ -1,4 +1,4 @@
-import type { Draft, DraftBlock, DraftSection, Project } from "@legalai/api-client";
+import type { Draft, DraftBlock, DraftSection, Matter } from "@legalai/api-client";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { cleanup, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
@@ -15,7 +15,7 @@ afterEach(() => {
   vi.unstubAllGlobals();
   went.mockReset();
 });
-const project = (role: Project["role"] = "owner"): Project => ({
+const matter = (role: Matter["role"] = "owner"): Matter => ({
   id: "p",
   clientId: "c",
   clientName: "C",
@@ -60,7 +60,7 @@ const source = {
 };
 const draft = (over: Partial<Draft> = {}): Draft => ({
   id: "d",
-  projectId: "p",
+  matterId: "p",
   title: "Rent notice",
   template: "Notice",
   createdAt: "2026-12-20T00:00:00Z",
@@ -121,7 +121,7 @@ test("a new draft starts from an approved template only", async () => {
     ...over,
   });
   const sent = serve({
-    "/projects/p/drafts": { drafts: [] },
+    "/matters/p/drafts": { drafts: [] },
     "/library": {
       items: [
         line("good"),
@@ -130,9 +130,9 @@ test("a new draft starts from an approved template only", async () => {
         line("rule", { kind: "playbook" }),
       ],
     },
-    "/projects/p/documents": { documents: [{ id: "f", name: "lease.pdf", status: "ready", pages: 4 }] },
+    "/matters/p/documents": { documents: [{ id: "f", name: "lease.pdf", status: "ready", pages: 4 }] },
   });
-  show(<Drafts project={project()} />);
+  show(<Drafts matter={matter()} />);
   await userEvent.click(await screen.findByRole("button", { name: "New draft" }));
   await userEvent.click(await screen.findByLabelText(/T good/));
   for (const t of ["T old", "T new", "T rule"]) expect(screen.queryByText(t)).toBeNull();
@@ -140,14 +140,14 @@ test("a new draft starts from an approved template only", async () => {
   await userEvent.type(screen.getByLabelText("Name"), "Notice to the tenant");
   await userEvent.click(button("Show the outline"));
   await waitFor(() => expect(went).toHaveBeenCalled());
-  expect(sent[0]!.to).toBe("POST /projects/p/drafts");
+  expect(sent[0]!.to).toBe("POST /matters/p/drafts");
   expect(sent[0]!.body).toMatchObject({ title: "Notice to the tenant", templateId: "good" });
   expect(sent[0]!.body.documents).toBeUndefined(); // none chosen means all
 });
 
 test("each block says where it comes from, and what is open blocks ready", async () => {
   serve({ "/drafts/d": draft() });
-  show(<DraftView project={project()} draftId="d" />);
+  show(<DraftView matter={matter()} draftId="d" />);
   expect(await screen.findByText("2 places need you before this is ready.")).toBeTruthy();
   expect(button("Mark as ready").disabled).toBe(true);
   expect(
@@ -158,7 +158,7 @@ test("each block says where it comes from, and what is open blocks ready", async
 
 test("a gap is filled in, never confirmed", async () => {
   const sent = serve({ "/drafts/d": draft() });
-  show(<DraftView project={project()} draftId="d" />);
+  show(<DraftView matter={matter()} draftId="d" />);
   const [open, loose] = await screen.findAllByRole("group", { name: "Check this" });
   expect(within(open!).queryByRole("button", { name: "It is right" })).toBeNull();
   expect(within(open!).queryByRole("button", { name: "Find a source" })).toBeNull();
@@ -185,7 +185,7 @@ test("the outline can be changed before anything is written", async () => {
       ],
     }),
   });
-  show(<DraftView project={project()} draftId="d" />);
+  show(<DraftView matter={matter()} draftId="d" />);
   expect(await screen.findByRole("button", { name: "Write it" })).toBeTruthy();
   await userEvent.click(button("Change the outline"));
   await userEvent.click(button("Move section 2 up"));
@@ -200,7 +200,7 @@ test("the outline can be changed before anything is written", async () => {
 
 test("writing a section again asks first", async () => {
   const sent = serve({ "/drafts/d": draft() });
-  show(<DraftView project={project()} draftId="d" />);
+  show(<DraftView matter={matter()} draftId="d" />);
   const part = within(await screen.findByRole("region", { name: "Part a" }));
   await userEvent.click(part.getByRole("button", { name: "Write again…" }));
   expect(sent).toHaveLength(0);
@@ -210,7 +210,7 @@ test("writing a section again asks first", async () => {
 
 test("a viewer reads the draft and changes nothing", async () => {
   serve({ "/drafts/d": draft({ open: 0, ready: true }) });
-  show(<DraftView project={project("viewer")} draftId="d" />);
+  show(<DraftView matter={matter("viewer")} draftId="d" />);
   expect(await screen.findByText("Ready")).toBeTruthy();
   for (const name of [
     "Edit",
@@ -241,7 +241,7 @@ test("the Word file has its sources unless they are not wanted, and its name say
   vi.spyOn(HTMLAnchorElement.prototype, "click").mockImplementation(function (this: HTMLAnchorElement) {
     saved.push(this.download);
   });
-  show(<DraftView project={project("viewer")} draftId="d" />);
+  show(<DraftView matter={matter("viewer")} draftId="d" />);
   await userEvent.click(await screen.findByRole("button", { name: "Save as Word" }));
   await userEvent.click(screen.getByLabelText("With sources"));
   await userEvent.click(button("Save as Word"));

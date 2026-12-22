@@ -32,10 +32,10 @@ func (s *Server) open(ctx context.Context, document string) (uuid.UUID, authz.Ac
 	if err != nil {
 		return id, authz.AccessScope{}, nil, pgx.ErrNoRows
 	}
-	var firm, person, project uuid.UUID
+	var firm, person, matter uuid.UUID
 	out := &pb.OpenJobResponse{}
 	if err := s.DB.BeforeSignIn(ctx, func(tx pgx.Tx) error {
-		return tx.QueryRow(ctx, `SELECT firm, person, project, file_name, size FROM core.document_job($1)`, id).Scan(&firm, &person, &project, &out.Name, &out.Bytes)
+		return tx.QueryRow(ctx, `SELECT firm, person, matter, file_name, size FROM core.document_job($1)`, id).Scan(&firm, &person, &matter, &out.Name, &out.Bytes)
 	}); err != nil {
 		return id, authz.AccessScope{}, nil, err
 	}
@@ -47,11 +47,11 @@ func (s *Server) open(ctx context.Context, document string) (uuid.UUID, authz.Ac
 	if err != nil {
 		return id, who, nil, err
 	}
-	out.Scope, out.FirmId, out.ProjectId = token, firm.String(), project.String()
+	out.Scope, out.FirmId, out.MatterId = token, firm.String(), matter.String()
 	// The person may have been removed or walled off since the upload began.
 	return id, who, out, s.DB.Write(ctx, who, func(tx pgx.Tx) error {
 		var one int
-		return tx.QueryRow(ctx, `SELECT 1 WHERE core.can_edit($1)`, project).Scan(&one)
+		return tx.QueryRow(ctx, `SELECT 1 WHERE core.can_edit($1)`, matter).Scan(&one)
 	})
 }
 

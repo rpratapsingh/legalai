@@ -1137,10 +1137,10 @@ type ContractReview struct {
 	Document   string             `json:"document"`
 	DocumentId openapi_types.UUID `json:"documentId"`
 	Id         openapi_types.UUID `json:"id"`
+	MatterId   openapi_types.UUID `json:"matterId"`
 	Open       int                `json:"open"`
 	Pages      int                `json:"pages"`
 	Playbook   string             `json:"playbook"`
-	ProjectId  openapi_types.UUID `json:"projectId"`
 	Rules      []ContractRule     `json:"rules"`
 
 	// Unread Pages nobody could read.
@@ -1208,8 +1208,8 @@ type Draft struct {
 	CreatedAt time.Time          `json:"createdAt"`
 	Files     []DraftFile        `json:"files"`
 	Id        openapi_types.UUID `json:"id"`
+	MatterId  openapi_types.UUID `json:"matterId"`
 	Open      int                `json:"open"`
-	ProjectId openapi_types.UUID `json:"projectId"`
 	Ready     bool               `json:"ready"`
 
 	// Searching The block a source is being looked for.
@@ -1636,13 +1636,13 @@ type PartDetail struct {
 	Covers string `json:"covers"`
 
 	// Current The version in use.
-	Current   *openapi_types.UUID `json:"current,omitempty"`
-	Id        openapi_types.UUID  `json:"id"`
-	ProjectId openapi_types.UUID  `json:"projectId"`
-	TaskId    openapi_types.UUID  `json:"taskId"`
-	ThreadId  openapi_types.UUID  `json:"threadId"`
-	Title     string              `json:"title"`
-	Versions  []PartVersion       `json:"versions"`
+	Current  *openapi_types.UUID `json:"current,omitempty"`
+	Id       openapi_types.UUID  `json:"id"`
+	MatterId openapi_types.UUID  `json:"matterId"`
+	TaskId   openapi_types.UUID  `json:"taskId"`
+	ThreadId openapi_types.UUID  `json:"threadId"`
+	Title    string              `json:"title"`
+	Versions []PartVersion       `json:"versions"`
 }
 
 // PartPoint defines model for PartPoint.
@@ -1772,10 +1772,10 @@ type Run struct {
 	Files      int                `json:"files"`
 	FilesDone  int                `json:"filesDone"`
 	Id         openapi_types.UUID `json:"id"`
+	MatterId   openapi_types.UUID `json:"matterId"`
 	ModelCalls int                `json:"modelCalls"`
 	Pages      int                `json:"pages"`
 	Problem    string             `json:"problem"`
-	ProjectId  openapi_types.UUID `json:"projectId"`
 	Status     RunStatus          `json:"status"`
 	Title      string             `json:"title"`
 }
@@ -1833,7 +1833,7 @@ type Table struct {
 	Columns   []TableColumn      `json:"columns"`
 	CreatedAt time.Time          `json:"createdAt"`
 	Id        openapi_types.UUID `json:"id"`
-	ProjectId openapi_types.UUID `json:"projectId"`
+	MatterId  openapi_types.UUID `json:"matterId"`
 	Rows      []TableRow         `json:"rows"`
 	Title     string             `json:"title"`
 	Working   bool               `json:"working"`
@@ -2040,10 +2040,10 @@ type WaitingList struct {
 
 // WaitingTask defines model for WaitingTask.
 type WaitingTask struct {
-	Id        openapi_types.UUID `json:"id"`
-	ProjectId openapi_types.UUID `json:"projectId"`
-	Question  string             `json:"question"`
-	ThreadId  openapi_types.UUID `json:"threadId"`
+	Id       openapi_types.UUID `json:"id"`
+	MatterId openapi_types.UUID `json:"matterId"`
+	Question string             `json:"question"`
+	ThreadId openapi_types.UUID `json:"threadId"`
 }
 
 // WorkItem defines model for WorkItem.
@@ -2076,11 +2076,11 @@ type DraftId = openapi_types.UUID
 // ItemId defines model for ItemId.
 type ItemId = openapi_types.UUID
 
+// MatterId defines model for MatterId.
+type MatterId = openapi_types.UUID
+
 // PartId defines model for PartId.
 type PartId = openapi_types.UUID
-
-// ProjectId defines model for ProjectId.
-type ProjectId = openapi_types.UUID
 
 // ReviewId defines model for ReviewId.
 type ReviewId = openapi_types.UUID
@@ -2116,11 +2116,6 @@ type ReviewIssueJSONBody struct {
 	Review IssueReview `json:"review"`
 }
 
-// SaveNoteJSONBody defines body for SaveNote for application/json ContentType.
-type SaveNoteJSONBody struct {
-	Text string `json:"text"`
-}
-
 // ExportDatesParams defines parameters for ExportDates.
 type ExportDatesParams struct {
 	As As `form:"as" json:"as"`
@@ -2140,6 +2135,11 @@ type FindIssuesJSONBody struct {
 type AddNoteJSONBody struct {
 	Id   openapi_types.UUID `json:"id"`
 	Text string             `json:"text"`
+}
+
+// SaveNoteJSONBody defines body for SaveNote for application/json ContentType.
+type SaveNoteJSONBody struct {
+	Text string `json:"text"`
 }
 
 // ExportTableParams defines parameters for ExportTable.
@@ -2198,12 +2198,6 @@ type ReviewLimitJSONRequestBody = Decision
 // SetLimitStartJSONRequestBody defines body for SetLimitStart for application/json ContentType.
 type SetLimitStartJSONRequestBody = LimitStart
 
-// SaveNoteJSONRequestBody defines body for SaveNote for application/json ContentType.
-type SaveNoteJSONRequestBody SaveNoteJSONBody
-
-// AskPartJSONRequestBody defines body for AskPart for application/json ContentType.
-type AskPartJSONRequestBody = NewPartVersion
-
 // ReviewContractJSONRequestBody defines body for ReviewContract for application/json ContentType.
 type ReviewContractJSONRequestBody = NewContractReview
 
@@ -2224,6 +2218,12 @@ type CreateTableJSONRequestBody = NewTable
 
 // StartTaskJSONRequestBody defines body for StartTask for application/json ContentType.
 type StartTaskJSONRequestBody = NewTask
+
+// SaveNoteJSONRequestBody defines body for SaveNote for application/json ContentType.
+type SaveNoteJSONRequestBody SaveNoteJSONBody
+
+// AskPartJSONRequestBody defines body for AskPart for application/json ContentType.
+type AskPartJSONRequestBody = NewPartVersion
 
 // GrowTableJSONRequestBody defines body for GrowTable for application/json ContentType.
 type GrowTableJSONRequestBody = TableGrowth
@@ -2324,6 +2324,63 @@ type ServerInterface interface {
 	// (PUT /v1/limits/{itemId}/start)
 	SetLimitStart(w http.ResponseWriter, r *http.Request, itemId ItemId)
 
+	// (GET /v1/matters/{matterId}/contracts)
+	ListContractReviews(w http.ResponseWriter, r *http.Request, matterId MatterId)
+
+	// (POST /v1/matters/{matterId}/contracts)
+	ReviewContract(w http.ResponseWriter, r *http.Request, matterId MatterId)
+
+	// (GET /v1/matters/{matterId}/dates)
+	ListDates(w http.ResponseWriter, r *http.Request, matterId MatterId)
+
+	// (GET /v1/matters/{matterId}/dates/export)
+	ExportDates(w http.ResponseWriter, r *http.Request, matterId MatterId, params ExportDatesParams)
+
+	// (GET /v1/matters/{matterId}/drafts)
+	ListDrafts(w http.ResponseWriter, r *http.Request, matterId MatterId)
+
+	// (POST /v1/matters/{matterId}/drafts)
+	CreateDraft(w http.ResponseWriter, r *http.Request, matterId MatterId)
+
+	// (GET /v1/matters/{matterId}/findings)
+	ListFindings(w http.ResponseWriter, r *http.Request, matterId MatterId)
+
+	// (GET /v1/matters/{matterId}/findings/export)
+	ExportFindings(w http.ResponseWriter, r *http.Request, matterId MatterId, params ExportFindingsParams)
+
+	// (GET /v1/matters/{matterId}/issues)
+	ListIssues(w http.ResponseWriter, r *http.Request, matterId MatterId)
+
+	// (POST /v1/matters/{matterId}/issues)
+	FindIssues(w http.ResponseWriter, r *http.Request, matterId MatterId)
+
+	// (GET /v1/matters/{matterId}/notes)
+	ListNotes(w http.ResponseWriter, r *http.Request, matterId MatterId)
+
+	// (POST /v1/matters/{matterId}/notes)
+	AddNote(w http.ResponseWriter, r *http.Request, matterId MatterId)
+
+	// (GET /v1/matters/{matterId}/runs)
+	ListRuns(w http.ResponseWriter, r *http.Request, matterId MatterId)
+
+	// (POST /v1/matters/{matterId}/runs)
+	StartRun(w http.ResponseWriter, r *http.Request, matterId MatterId)
+
+	// (GET /v1/matters/{matterId}/tables)
+	ListTables(w http.ResponseWriter, r *http.Request, matterId MatterId)
+
+	// (POST /v1/matters/{matterId}/tables)
+	CreateTable(w http.ResponseWriter, r *http.Request, matterId MatterId)
+
+	// (POST /v1/matters/{matterId}/tasks)
+	StartTask(w http.ResponseWriter, r *http.Request, matterId MatterId)
+
+	// (GET /v1/matters/{matterId}/threads/{threadId}/tasks)
+	ListTasks(w http.ResponseWriter, r *http.Request, matterId MatterId, threadId openapi_types.UUID)
+
+	// (GET /v1/matters/{matterId}/work)
+	ListWork(w http.ResponseWriter, r *http.Request, matterId MatterId)
+
 	// (DELETE /v1/notes/{noteId})
 	DeleteNote(w http.ResponseWriter, r *http.Request, noteId openapi_types.UUID)
 
@@ -2335,63 +2392,6 @@ type ServerInterface interface {
 
 	// (POST /v1/parts/{partId}/versions)
 	AskPart(w http.ResponseWriter, r *http.Request, partId PartId)
-
-	// (GET /v1/projects/{projectId}/contracts)
-	ListContractReviews(w http.ResponseWriter, r *http.Request, projectId ProjectId)
-
-	// (POST /v1/projects/{projectId}/contracts)
-	ReviewContract(w http.ResponseWriter, r *http.Request, projectId ProjectId)
-
-	// (GET /v1/projects/{projectId}/dates)
-	ListDates(w http.ResponseWriter, r *http.Request, projectId ProjectId)
-
-	// (GET /v1/projects/{projectId}/dates/export)
-	ExportDates(w http.ResponseWriter, r *http.Request, projectId ProjectId, params ExportDatesParams)
-
-	// (GET /v1/projects/{projectId}/drafts)
-	ListDrafts(w http.ResponseWriter, r *http.Request, projectId ProjectId)
-
-	// (POST /v1/projects/{projectId}/drafts)
-	CreateDraft(w http.ResponseWriter, r *http.Request, projectId ProjectId)
-
-	// (GET /v1/projects/{projectId}/findings)
-	ListFindings(w http.ResponseWriter, r *http.Request, projectId ProjectId)
-
-	// (GET /v1/projects/{projectId}/findings/export)
-	ExportFindings(w http.ResponseWriter, r *http.Request, projectId ProjectId, params ExportFindingsParams)
-
-	// (GET /v1/projects/{projectId}/issues)
-	ListIssues(w http.ResponseWriter, r *http.Request, projectId ProjectId)
-
-	// (POST /v1/projects/{projectId}/issues)
-	FindIssues(w http.ResponseWriter, r *http.Request, projectId ProjectId)
-
-	// (GET /v1/projects/{projectId}/notes)
-	ListNotes(w http.ResponseWriter, r *http.Request, projectId ProjectId)
-
-	// (POST /v1/projects/{projectId}/notes)
-	AddNote(w http.ResponseWriter, r *http.Request, projectId ProjectId)
-
-	// (GET /v1/projects/{projectId}/runs)
-	ListRuns(w http.ResponseWriter, r *http.Request, projectId ProjectId)
-
-	// (POST /v1/projects/{projectId}/runs)
-	StartRun(w http.ResponseWriter, r *http.Request, projectId ProjectId)
-
-	// (GET /v1/projects/{projectId}/tables)
-	ListTables(w http.ResponseWriter, r *http.Request, projectId ProjectId)
-
-	// (POST /v1/projects/{projectId}/tables)
-	CreateTable(w http.ResponseWriter, r *http.Request, projectId ProjectId)
-
-	// (POST /v1/projects/{projectId}/tasks)
-	StartTask(w http.ResponseWriter, r *http.Request, projectId ProjectId)
-
-	// (GET /v1/projects/{projectId}/threads/{threadId}/tasks)
-	ListTasks(w http.ResponseWriter, r *http.Request, projectId ProjectId, threadId openapi_types.UUID)
-
-	// (GET /v1/projects/{projectId}/work)
-	ListWork(w http.ResponseWriter, r *http.Request, projectId ProjectId)
 
 	// (GET /v1/runs/{runId})
 	GetRun(w http.ResponseWriter, r *http.Request, runId RunId)
@@ -2581,6 +2581,101 @@ func (_ Unimplemented) SetLimitStart(w http.ResponseWriter, r *http.Request, ite
 	w.WriteHeader(http.StatusNotImplemented)
 }
 
+// (GET /v1/matters/{matterId}/contracts)
+func (_ Unimplemented) ListContractReviews(w http.ResponseWriter, r *http.Request, matterId MatterId) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// (POST /v1/matters/{matterId}/contracts)
+func (_ Unimplemented) ReviewContract(w http.ResponseWriter, r *http.Request, matterId MatterId) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// (GET /v1/matters/{matterId}/dates)
+func (_ Unimplemented) ListDates(w http.ResponseWriter, r *http.Request, matterId MatterId) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// (GET /v1/matters/{matterId}/dates/export)
+func (_ Unimplemented) ExportDates(w http.ResponseWriter, r *http.Request, matterId MatterId, params ExportDatesParams) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// (GET /v1/matters/{matterId}/drafts)
+func (_ Unimplemented) ListDrafts(w http.ResponseWriter, r *http.Request, matterId MatterId) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// (POST /v1/matters/{matterId}/drafts)
+func (_ Unimplemented) CreateDraft(w http.ResponseWriter, r *http.Request, matterId MatterId) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// (GET /v1/matters/{matterId}/findings)
+func (_ Unimplemented) ListFindings(w http.ResponseWriter, r *http.Request, matterId MatterId) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// (GET /v1/matters/{matterId}/findings/export)
+func (_ Unimplemented) ExportFindings(w http.ResponseWriter, r *http.Request, matterId MatterId, params ExportFindingsParams) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// (GET /v1/matters/{matterId}/issues)
+func (_ Unimplemented) ListIssues(w http.ResponseWriter, r *http.Request, matterId MatterId) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// (POST /v1/matters/{matterId}/issues)
+func (_ Unimplemented) FindIssues(w http.ResponseWriter, r *http.Request, matterId MatterId) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// (GET /v1/matters/{matterId}/notes)
+func (_ Unimplemented) ListNotes(w http.ResponseWriter, r *http.Request, matterId MatterId) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// (POST /v1/matters/{matterId}/notes)
+func (_ Unimplemented) AddNote(w http.ResponseWriter, r *http.Request, matterId MatterId) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// (GET /v1/matters/{matterId}/runs)
+func (_ Unimplemented) ListRuns(w http.ResponseWriter, r *http.Request, matterId MatterId) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// (POST /v1/matters/{matterId}/runs)
+func (_ Unimplemented) StartRun(w http.ResponseWriter, r *http.Request, matterId MatterId) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// (GET /v1/matters/{matterId}/tables)
+func (_ Unimplemented) ListTables(w http.ResponseWriter, r *http.Request, matterId MatterId) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// (POST /v1/matters/{matterId}/tables)
+func (_ Unimplemented) CreateTable(w http.ResponseWriter, r *http.Request, matterId MatterId) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// (POST /v1/matters/{matterId}/tasks)
+func (_ Unimplemented) StartTask(w http.ResponseWriter, r *http.Request, matterId MatterId) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// (GET /v1/matters/{matterId}/threads/{threadId}/tasks)
+func (_ Unimplemented) ListTasks(w http.ResponseWriter, r *http.Request, matterId MatterId, threadId openapi_types.UUID) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// (GET /v1/matters/{matterId}/work)
+func (_ Unimplemented) ListWork(w http.ResponseWriter, r *http.Request, matterId MatterId) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
 // (DELETE /v1/notes/{noteId})
 func (_ Unimplemented) DeleteNote(w http.ResponseWriter, r *http.Request, noteId openapi_types.UUID) {
 	w.WriteHeader(http.StatusNotImplemented)
@@ -2598,101 +2693,6 @@ func (_ Unimplemented) GetPart(w http.ResponseWriter, r *http.Request, partId Pa
 
 // (POST /v1/parts/{partId}/versions)
 func (_ Unimplemented) AskPart(w http.ResponseWriter, r *http.Request, partId PartId) {
-	w.WriteHeader(http.StatusNotImplemented)
-}
-
-// (GET /v1/projects/{projectId}/contracts)
-func (_ Unimplemented) ListContractReviews(w http.ResponseWriter, r *http.Request, projectId ProjectId) {
-	w.WriteHeader(http.StatusNotImplemented)
-}
-
-// (POST /v1/projects/{projectId}/contracts)
-func (_ Unimplemented) ReviewContract(w http.ResponseWriter, r *http.Request, projectId ProjectId) {
-	w.WriteHeader(http.StatusNotImplemented)
-}
-
-// (GET /v1/projects/{projectId}/dates)
-func (_ Unimplemented) ListDates(w http.ResponseWriter, r *http.Request, projectId ProjectId) {
-	w.WriteHeader(http.StatusNotImplemented)
-}
-
-// (GET /v1/projects/{projectId}/dates/export)
-func (_ Unimplemented) ExportDates(w http.ResponseWriter, r *http.Request, projectId ProjectId, params ExportDatesParams) {
-	w.WriteHeader(http.StatusNotImplemented)
-}
-
-// (GET /v1/projects/{projectId}/drafts)
-func (_ Unimplemented) ListDrafts(w http.ResponseWriter, r *http.Request, projectId ProjectId) {
-	w.WriteHeader(http.StatusNotImplemented)
-}
-
-// (POST /v1/projects/{projectId}/drafts)
-func (_ Unimplemented) CreateDraft(w http.ResponseWriter, r *http.Request, projectId ProjectId) {
-	w.WriteHeader(http.StatusNotImplemented)
-}
-
-// (GET /v1/projects/{projectId}/findings)
-func (_ Unimplemented) ListFindings(w http.ResponseWriter, r *http.Request, projectId ProjectId) {
-	w.WriteHeader(http.StatusNotImplemented)
-}
-
-// (GET /v1/projects/{projectId}/findings/export)
-func (_ Unimplemented) ExportFindings(w http.ResponseWriter, r *http.Request, projectId ProjectId, params ExportFindingsParams) {
-	w.WriteHeader(http.StatusNotImplemented)
-}
-
-// (GET /v1/projects/{projectId}/issues)
-func (_ Unimplemented) ListIssues(w http.ResponseWriter, r *http.Request, projectId ProjectId) {
-	w.WriteHeader(http.StatusNotImplemented)
-}
-
-// (POST /v1/projects/{projectId}/issues)
-func (_ Unimplemented) FindIssues(w http.ResponseWriter, r *http.Request, projectId ProjectId) {
-	w.WriteHeader(http.StatusNotImplemented)
-}
-
-// (GET /v1/projects/{projectId}/notes)
-func (_ Unimplemented) ListNotes(w http.ResponseWriter, r *http.Request, projectId ProjectId) {
-	w.WriteHeader(http.StatusNotImplemented)
-}
-
-// (POST /v1/projects/{projectId}/notes)
-func (_ Unimplemented) AddNote(w http.ResponseWriter, r *http.Request, projectId ProjectId) {
-	w.WriteHeader(http.StatusNotImplemented)
-}
-
-// (GET /v1/projects/{projectId}/runs)
-func (_ Unimplemented) ListRuns(w http.ResponseWriter, r *http.Request, projectId ProjectId) {
-	w.WriteHeader(http.StatusNotImplemented)
-}
-
-// (POST /v1/projects/{projectId}/runs)
-func (_ Unimplemented) StartRun(w http.ResponseWriter, r *http.Request, projectId ProjectId) {
-	w.WriteHeader(http.StatusNotImplemented)
-}
-
-// (GET /v1/projects/{projectId}/tables)
-func (_ Unimplemented) ListTables(w http.ResponseWriter, r *http.Request, projectId ProjectId) {
-	w.WriteHeader(http.StatusNotImplemented)
-}
-
-// (POST /v1/projects/{projectId}/tables)
-func (_ Unimplemented) CreateTable(w http.ResponseWriter, r *http.Request, projectId ProjectId) {
-	w.WriteHeader(http.StatusNotImplemented)
-}
-
-// (POST /v1/projects/{projectId}/tasks)
-func (_ Unimplemented) StartTask(w http.ResponseWriter, r *http.Request, projectId ProjectId) {
-	w.WriteHeader(http.StatusNotImplemented)
-}
-
-// (GET /v1/projects/{projectId}/threads/{threadId}/tasks)
-func (_ Unimplemented) ListTasks(w http.ResponseWriter, r *http.Request, projectId ProjectId, threadId openapi_types.UUID) {
-	w.WriteHeader(http.StatusNotImplemented)
-}
-
-// (GET /v1/projects/{projectId}/work)
-func (_ Unimplemented) ListWork(w http.ResponseWriter, r *http.Request, projectId ProjectId) {
 	w.WriteHeader(http.StatusNotImplemented)
 }
 
@@ -3556,6 +3556,541 @@ func (siw *ServerInterfaceWrapper) SetLimitStart(w http.ResponseWriter, r *http.
 	handler.ServeHTTP(w, r)
 }
 
+// ListContractReviews operation middleware
+func (siw *ServerInterfaceWrapper) ListContractReviews(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "matterId" -------------
+	var matterId MatterId
+
+	err = runtime.BindStyledParameterWithOptions("simple", "matterId", chi.URLParam(r, "matterId"), &matterId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "matterId", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ListContractReviews(w, r, matterId)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// ReviewContract operation middleware
+func (siw *ServerInterfaceWrapper) ReviewContract(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "matterId" -------------
+	var matterId MatterId
+
+	err = runtime.BindStyledParameterWithOptions("simple", "matterId", chi.URLParam(r, "matterId"), &matterId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "matterId", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ReviewContract(w, r, matterId)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// ListDates operation middleware
+func (siw *ServerInterfaceWrapper) ListDates(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "matterId" -------------
+	var matterId MatterId
+
+	err = runtime.BindStyledParameterWithOptions("simple", "matterId", chi.URLParam(r, "matterId"), &matterId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "matterId", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ListDates(w, r, matterId)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// ExportDates operation middleware
+func (siw *ServerInterfaceWrapper) ExportDates(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "matterId" -------------
+	var matterId MatterId
+
+	err = runtime.BindStyledParameterWithOptions("simple", "matterId", chi.URLParam(r, "matterId"), &matterId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "matterId", Err: err})
+		return
+	}
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params ExportDatesParams
+
+	// ------------- Required query parameter "as" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, true, "as", r.URL.Query(), &params.As, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "as"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "as", Err: err})
+		}
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ExportDates(w, r, matterId, params)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// ListDrafts operation middleware
+func (siw *ServerInterfaceWrapper) ListDrafts(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "matterId" -------------
+	var matterId MatterId
+
+	err = runtime.BindStyledParameterWithOptions("simple", "matterId", chi.URLParam(r, "matterId"), &matterId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "matterId", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ListDrafts(w, r, matterId)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// CreateDraft operation middleware
+func (siw *ServerInterfaceWrapper) CreateDraft(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "matterId" -------------
+	var matterId MatterId
+
+	err = runtime.BindStyledParameterWithOptions("simple", "matterId", chi.URLParam(r, "matterId"), &matterId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "matterId", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.CreateDraft(w, r, matterId)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// ListFindings operation middleware
+func (siw *ServerInterfaceWrapper) ListFindings(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "matterId" -------------
+	var matterId MatterId
+
+	err = runtime.BindStyledParameterWithOptions("simple", "matterId", chi.URLParam(r, "matterId"), &matterId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "matterId", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ListFindings(w, r, matterId)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// ExportFindings operation middleware
+func (siw *ServerInterfaceWrapper) ExportFindings(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "matterId" -------------
+	var matterId MatterId
+
+	err = runtime.BindStyledParameterWithOptions("simple", "matterId", chi.URLParam(r, "matterId"), &matterId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "matterId", Err: err})
+		return
+	}
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params ExportFindingsParams
+
+	// ------------- Required query parameter "as" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, true, "as", r.URL.Query(), &params.As, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "as"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "as", Err: err})
+		}
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ExportFindings(w, r, matterId, params)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// ListIssues operation middleware
+func (siw *ServerInterfaceWrapper) ListIssues(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "matterId" -------------
+	var matterId MatterId
+
+	err = runtime.BindStyledParameterWithOptions("simple", "matterId", chi.URLParam(r, "matterId"), &matterId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "matterId", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ListIssues(w, r, matterId)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// FindIssues operation middleware
+func (siw *ServerInterfaceWrapper) FindIssues(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "matterId" -------------
+	var matterId MatterId
+
+	err = runtime.BindStyledParameterWithOptions("simple", "matterId", chi.URLParam(r, "matterId"), &matterId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "matterId", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.FindIssues(w, r, matterId)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// ListNotes operation middleware
+func (siw *ServerInterfaceWrapper) ListNotes(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "matterId" -------------
+	var matterId MatterId
+
+	err = runtime.BindStyledParameterWithOptions("simple", "matterId", chi.URLParam(r, "matterId"), &matterId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "matterId", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ListNotes(w, r, matterId)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// AddNote operation middleware
+func (siw *ServerInterfaceWrapper) AddNote(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "matterId" -------------
+	var matterId MatterId
+
+	err = runtime.BindStyledParameterWithOptions("simple", "matterId", chi.URLParam(r, "matterId"), &matterId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "matterId", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.AddNote(w, r, matterId)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// ListRuns operation middleware
+func (siw *ServerInterfaceWrapper) ListRuns(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "matterId" -------------
+	var matterId MatterId
+
+	err = runtime.BindStyledParameterWithOptions("simple", "matterId", chi.URLParam(r, "matterId"), &matterId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "matterId", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ListRuns(w, r, matterId)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// StartRun operation middleware
+func (siw *ServerInterfaceWrapper) StartRun(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "matterId" -------------
+	var matterId MatterId
+
+	err = runtime.BindStyledParameterWithOptions("simple", "matterId", chi.URLParam(r, "matterId"), &matterId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "matterId", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.StartRun(w, r, matterId)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// ListTables operation middleware
+func (siw *ServerInterfaceWrapper) ListTables(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "matterId" -------------
+	var matterId MatterId
+
+	err = runtime.BindStyledParameterWithOptions("simple", "matterId", chi.URLParam(r, "matterId"), &matterId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "matterId", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ListTables(w, r, matterId)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// CreateTable operation middleware
+func (siw *ServerInterfaceWrapper) CreateTable(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "matterId" -------------
+	var matterId MatterId
+
+	err = runtime.BindStyledParameterWithOptions("simple", "matterId", chi.URLParam(r, "matterId"), &matterId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "matterId", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.CreateTable(w, r, matterId)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// StartTask operation middleware
+func (siw *ServerInterfaceWrapper) StartTask(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "matterId" -------------
+	var matterId MatterId
+
+	err = runtime.BindStyledParameterWithOptions("simple", "matterId", chi.URLParam(r, "matterId"), &matterId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "matterId", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.StartTask(w, r, matterId)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// ListTasks operation middleware
+func (siw *ServerInterfaceWrapper) ListTasks(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "matterId" -------------
+	var matterId MatterId
+
+	err = runtime.BindStyledParameterWithOptions("simple", "matterId", chi.URLParam(r, "matterId"), &matterId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "matterId", Err: err})
+		return
+	}
+
+	// ------------- Path parameter "threadId" -------------
+	var threadId openapi_types.UUID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "threadId", chi.URLParam(r, "threadId"), &threadId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "threadId", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ListTasks(w, r, matterId, threadId)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// ListWork operation middleware
+func (siw *ServerInterfaceWrapper) ListWork(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "matterId" -------------
+	var matterId MatterId
+
+	err = runtime.BindStyledParameterWithOptions("simple", "matterId", chi.URLParam(r, "matterId"), &matterId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "matterId", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ListWork(w, r, matterId)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
 // DeleteNote operation middleware
 func (siw *ServerInterfaceWrapper) DeleteNote(w http.ResponseWriter, r *http.Request) {
 
@@ -3651,541 +4186,6 @@ func (siw *ServerInterfaceWrapper) AskPart(w http.ResponseWriter, r *http.Reques
 
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		siw.Handler.AskPart(w, r, partId)
-	}))
-
-	for _, middleware := range siw.HandlerMiddlewares {
-		handler = middleware(handler)
-	}
-
-	handler.ServeHTTP(w, r)
-}
-
-// ListContractReviews operation middleware
-func (siw *ServerInterfaceWrapper) ListContractReviews(w http.ResponseWriter, r *http.Request) {
-
-	var err error
-	_ = err
-
-	// ------------- Path parameter "projectId" -------------
-	var projectId ProjectId
-
-	err = runtime.BindStyledParameterWithOptions("simple", "projectId", chi.URLParam(r, "projectId"), &projectId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: r.URL.RawPath == ""})
-	if err != nil {
-		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "projectId", Err: err})
-		return
-	}
-
-	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		siw.Handler.ListContractReviews(w, r, projectId)
-	}))
-
-	for _, middleware := range siw.HandlerMiddlewares {
-		handler = middleware(handler)
-	}
-
-	handler.ServeHTTP(w, r)
-}
-
-// ReviewContract operation middleware
-func (siw *ServerInterfaceWrapper) ReviewContract(w http.ResponseWriter, r *http.Request) {
-
-	var err error
-	_ = err
-
-	// ------------- Path parameter "projectId" -------------
-	var projectId ProjectId
-
-	err = runtime.BindStyledParameterWithOptions("simple", "projectId", chi.URLParam(r, "projectId"), &projectId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: r.URL.RawPath == ""})
-	if err != nil {
-		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "projectId", Err: err})
-		return
-	}
-
-	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		siw.Handler.ReviewContract(w, r, projectId)
-	}))
-
-	for _, middleware := range siw.HandlerMiddlewares {
-		handler = middleware(handler)
-	}
-
-	handler.ServeHTTP(w, r)
-}
-
-// ListDates operation middleware
-func (siw *ServerInterfaceWrapper) ListDates(w http.ResponseWriter, r *http.Request) {
-
-	var err error
-	_ = err
-
-	// ------------- Path parameter "projectId" -------------
-	var projectId ProjectId
-
-	err = runtime.BindStyledParameterWithOptions("simple", "projectId", chi.URLParam(r, "projectId"), &projectId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: r.URL.RawPath == ""})
-	if err != nil {
-		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "projectId", Err: err})
-		return
-	}
-
-	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		siw.Handler.ListDates(w, r, projectId)
-	}))
-
-	for _, middleware := range siw.HandlerMiddlewares {
-		handler = middleware(handler)
-	}
-
-	handler.ServeHTTP(w, r)
-}
-
-// ExportDates operation middleware
-func (siw *ServerInterfaceWrapper) ExportDates(w http.ResponseWriter, r *http.Request) {
-
-	var err error
-	_ = err
-
-	// ------------- Path parameter "projectId" -------------
-	var projectId ProjectId
-
-	err = runtime.BindStyledParameterWithOptions("simple", "projectId", chi.URLParam(r, "projectId"), &projectId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: r.URL.RawPath == ""})
-	if err != nil {
-		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "projectId", Err: err})
-		return
-	}
-
-	// Parameter object where we will unmarshal all parameters from the context
-	var params ExportDatesParams
-
-	// ------------- Required query parameter "as" -------------
-
-	err = runtime.BindQueryParameterWithOptions("form", true, true, "as", r.URL.Query(), &params.As, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
-	if err != nil {
-		var requiredError *runtime.RequiredParameterError
-		if errors.As(err, &requiredError) {
-			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "as"})
-		} else {
-			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "as", Err: err})
-		}
-		return
-	}
-
-	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		siw.Handler.ExportDates(w, r, projectId, params)
-	}))
-
-	for _, middleware := range siw.HandlerMiddlewares {
-		handler = middleware(handler)
-	}
-
-	handler.ServeHTTP(w, r)
-}
-
-// ListDrafts operation middleware
-func (siw *ServerInterfaceWrapper) ListDrafts(w http.ResponseWriter, r *http.Request) {
-
-	var err error
-	_ = err
-
-	// ------------- Path parameter "projectId" -------------
-	var projectId ProjectId
-
-	err = runtime.BindStyledParameterWithOptions("simple", "projectId", chi.URLParam(r, "projectId"), &projectId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: r.URL.RawPath == ""})
-	if err != nil {
-		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "projectId", Err: err})
-		return
-	}
-
-	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		siw.Handler.ListDrafts(w, r, projectId)
-	}))
-
-	for _, middleware := range siw.HandlerMiddlewares {
-		handler = middleware(handler)
-	}
-
-	handler.ServeHTTP(w, r)
-}
-
-// CreateDraft operation middleware
-func (siw *ServerInterfaceWrapper) CreateDraft(w http.ResponseWriter, r *http.Request) {
-
-	var err error
-	_ = err
-
-	// ------------- Path parameter "projectId" -------------
-	var projectId ProjectId
-
-	err = runtime.BindStyledParameterWithOptions("simple", "projectId", chi.URLParam(r, "projectId"), &projectId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: r.URL.RawPath == ""})
-	if err != nil {
-		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "projectId", Err: err})
-		return
-	}
-
-	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		siw.Handler.CreateDraft(w, r, projectId)
-	}))
-
-	for _, middleware := range siw.HandlerMiddlewares {
-		handler = middleware(handler)
-	}
-
-	handler.ServeHTTP(w, r)
-}
-
-// ListFindings operation middleware
-func (siw *ServerInterfaceWrapper) ListFindings(w http.ResponseWriter, r *http.Request) {
-
-	var err error
-	_ = err
-
-	// ------------- Path parameter "projectId" -------------
-	var projectId ProjectId
-
-	err = runtime.BindStyledParameterWithOptions("simple", "projectId", chi.URLParam(r, "projectId"), &projectId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: r.URL.RawPath == ""})
-	if err != nil {
-		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "projectId", Err: err})
-		return
-	}
-
-	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		siw.Handler.ListFindings(w, r, projectId)
-	}))
-
-	for _, middleware := range siw.HandlerMiddlewares {
-		handler = middleware(handler)
-	}
-
-	handler.ServeHTTP(w, r)
-}
-
-// ExportFindings operation middleware
-func (siw *ServerInterfaceWrapper) ExportFindings(w http.ResponseWriter, r *http.Request) {
-
-	var err error
-	_ = err
-
-	// ------------- Path parameter "projectId" -------------
-	var projectId ProjectId
-
-	err = runtime.BindStyledParameterWithOptions("simple", "projectId", chi.URLParam(r, "projectId"), &projectId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: r.URL.RawPath == ""})
-	if err != nil {
-		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "projectId", Err: err})
-		return
-	}
-
-	// Parameter object where we will unmarshal all parameters from the context
-	var params ExportFindingsParams
-
-	// ------------- Required query parameter "as" -------------
-
-	err = runtime.BindQueryParameterWithOptions("form", true, true, "as", r.URL.Query(), &params.As, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
-	if err != nil {
-		var requiredError *runtime.RequiredParameterError
-		if errors.As(err, &requiredError) {
-			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "as"})
-		} else {
-			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "as", Err: err})
-		}
-		return
-	}
-
-	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		siw.Handler.ExportFindings(w, r, projectId, params)
-	}))
-
-	for _, middleware := range siw.HandlerMiddlewares {
-		handler = middleware(handler)
-	}
-
-	handler.ServeHTTP(w, r)
-}
-
-// ListIssues operation middleware
-func (siw *ServerInterfaceWrapper) ListIssues(w http.ResponseWriter, r *http.Request) {
-
-	var err error
-	_ = err
-
-	// ------------- Path parameter "projectId" -------------
-	var projectId ProjectId
-
-	err = runtime.BindStyledParameterWithOptions("simple", "projectId", chi.URLParam(r, "projectId"), &projectId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: r.URL.RawPath == ""})
-	if err != nil {
-		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "projectId", Err: err})
-		return
-	}
-
-	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		siw.Handler.ListIssues(w, r, projectId)
-	}))
-
-	for _, middleware := range siw.HandlerMiddlewares {
-		handler = middleware(handler)
-	}
-
-	handler.ServeHTTP(w, r)
-}
-
-// FindIssues operation middleware
-func (siw *ServerInterfaceWrapper) FindIssues(w http.ResponseWriter, r *http.Request) {
-
-	var err error
-	_ = err
-
-	// ------------- Path parameter "projectId" -------------
-	var projectId ProjectId
-
-	err = runtime.BindStyledParameterWithOptions("simple", "projectId", chi.URLParam(r, "projectId"), &projectId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: r.URL.RawPath == ""})
-	if err != nil {
-		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "projectId", Err: err})
-		return
-	}
-
-	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		siw.Handler.FindIssues(w, r, projectId)
-	}))
-
-	for _, middleware := range siw.HandlerMiddlewares {
-		handler = middleware(handler)
-	}
-
-	handler.ServeHTTP(w, r)
-}
-
-// ListNotes operation middleware
-func (siw *ServerInterfaceWrapper) ListNotes(w http.ResponseWriter, r *http.Request) {
-
-	var err error
-	_ = err
-
-	// ------------- Path parameter "projectId" -------------
-	var projectId ProjectId
-
-	err = runtime.BindStyledParameterWithOptions("simple", "projectId", chi.URLParam(r, "projectId"), &projectId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: r.URL.RawPath == ""})
-	if err != nil {
-		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "projectId", Err: err})
-		return
-	}
-
-	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		siw.Handler.ListNotes(w, r, projectId)
-	}))
-
-	for _, middleware := range siw.HandlerMiddlewares {
-		handler = middleware(handler)
-	}
-
-	handler.ServeHTTP(w, r)
-}
-
-// AddNote operation middleware
-func (siw *ServerInterfaceWrapper) AddNote(w http.ResponseWriter, r *http.Request) {
-
-	var err error
-	_ = err
-
-	// ------------- Path parameter "projectId" -------------
-	var projectId ProjectId
-
-	err = runtime.BindStyledParameterWithOptions("simple", "projectId", chi.URLParam(r, "projectId"), &projectId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: r.URL.RawPath == ""})
-	if err != nil {
-		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "projectId", Err: err})
-		return
-	}
-
-	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		siw.Handler.AddNote(w, r, projectId)
-	}))
-
-	for _, middleware := range siw.HandlerMiddlewares {
-		handler = middleware(handler)
-	}
-
-	handler.ServeHTTP(w, r)
-}
-
-// ListRuns operation middleware
-func (siw *ServerInterfaceWrapper) ListRuns(w http.ResponseWriter, r *http.Request) {
-
-	var err error
-	_ = err
-
-	// ------------- Path parameter "projectId" -------------
-	var projectId ProjectId
-
-	err = runtime.BindStyledParameterWithOptions("simple", "projectId", chi.URLParam(r, "projectId"), &projectId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: r.URL.RawPath == ""})
-	if err != nil {
-		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "projectId", Err: err})
-		return
-	}
-
-	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		siw.Handler.ListRuns(w, r, projectId)
-	}))
-
-	for _, middleware := range siw.HandlerMiddlewares {
-		handler = middleware(handler)
-	}
-
-	handler.ServeHTTP(w, r)
-}
-
-// StartRun operation middleware
-func (siw *ServerInterfaceWrapper) StartRun(w http.ResponseWriter, r *http.Request) {
-
-	var err error
-	_ = err
-
-	// ------------- Path parameter "projectId" -------------
-	var projectId ProjectId
-
-	err = runtime.BindStyledParameterWithOptions("simple", "projectId", chi.URLParam(r, "projectId"), &projectId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: r.URL.RawPath == ""})
-	if err != nil {
-		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "projectId", Err: err})
-		return
-	}
-
-	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		siw.Handler.StartRun(w, r, projectId)
-	}))
-
-	for _, middleware := range siw.HandlerMiddlewares {
-		handler = middleware(handler)
-	}
-
-	handler.ServeHTTP(w, r)
-}
-
-// ListTables operation middleware
-func (siw *ServerInterfaceWrapper) ListTables(w http.ResponseWriter, r *http.Request) {
-
-	var err error
-	_ = err
-
-	// ------------- Path parameter "projectId" -------------
-	var projectId ProjectId
-
-	err = runtime.BindStyledParameterWithOptions("simple", "projectId", chi.URLParam(r, "projectId"), &projectId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: r.URL.RawPath == ""})
-	if err != nil {
-		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "projectId", Err: err})
-		return
-	}
-
-	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		siw.Handler.ListTables(w, r, projectId)
-	}))
-
-	for _, middleware := range siw.HandlerMiddlewares {
-		handler = middleware(handler)
-	}
-
-	handler.ServeHTTP(w, r)
-}
-
-// CreateTable operation middleware
-func (siw *ServerInterfaceWrapper) CreateTable(w http.ResponseWriter, r *http.Request) {
-
-	var err error
-	_ = err
-
-	// ------------- Path parameter "projectId" -------------
-	var projectId ProjectId
-
-	err = runtime.BindStyledParameterWithOptions("simple", "projectId", chi.URLParam(r, "projectId"), &projectId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: r.URL.RawPath == ""})
-	if err != nil {
-		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "projectId", Err: err})
-		return
-	}
-
-	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		siw.Handler.CreateTable(w, r, projectId)
-	}))
-
-	for _, middleware := range siw.HandlerMiddlewares {
-		handler = middleware(handler)
-	}
-
-	handler.ServeHTTP(w, r)
-}
-
-// StartTask operation middleware
-func (siw *ServerInterfaceWrapper) StartTask(w http.ResponseWriter, r *http.Request) {
-
-	var err error
-	_ = err
-
-	// ------------- Path parameter "projectId" -------------
-	var projectId ProjectId
-
-	err = runtime.BindStyledParameterWithOptions("simple", "projectId", chi.URLParam(r, "projectId"), &projectId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: r.URL.RawPath == ""})
-	if err != nil {
-		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "projectId", Err: err})
-		return
-	}
-
-	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		siw.Handler.StartTask(w, r, projectId)
-	}))
-
-	for _, middleware := range siw.HandlerMiddlewares {
-		handler = middleware(handler)
-	}
-
-	handler.ServeHTTP(w, r)
-}
-
-// ListTasks operation middleware
-func (siw *ServerInterfaceWrapper) ListTasks(w http.ResponseWriter, r *http.Request) {
-
-	var err error
-	_ = err
-
-	// ------------- Path parameter "projectId" -------------
-	var projectId ProjectId
-
-	err = runtime.BindStyledParameterWithOptions("simple", "projectId", chi.URLParam(r, "projectId"), &projectId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: r.URL.RawPath == ""})
-	if err != nil {
-		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "projectId", Err: err})
-		return
-	}
-
-	// ------------- Path parameter "threadId" -------------
-	var threadId openapi_types.UUID
-
-	err = runtime.BindStyledParameterWithOptions("simple", "threadId", chi.URLParam(r, "threadId"), &threadId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: r.URL.RawPath == ""})
-	if err != nil {
-		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "threadId", Err: err})
-		return
-	}
-
-	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		siw.Handler.ListTasks(w, r, projectId, threadId)
-	}))
-
-	for _, middleware := range siw.HandlerMiddlewares {
-		handler = middleware(handler)
-	}
-
-	handler.ServeHTTP(w, r)
-}
-
-// ListWork operation middleware
-func (siw *ServerInterfaceWrapper) ListWork(w http.ResponseWriter, r *http.Request) {
-
-	var err error
-	_ = err
-
-	// ------------- Path parameter "projectId" -------------
-	var projectId ProjectId
-
-	err = runtime.BindStyledParameterWithOptions("simple", "projectId", chi.URLParam(r, "projectId"), &projectId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: r.URL.RawPath == ""})
-	if err != nil {
-		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "projectId", Err: err})
-		return
-	}
-
-	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		siw.Handler.ListWork(w, r, projectId)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -4643,10 +4643,10 @@ func HandlerWithOptions(si ServerInterface, options ChiServerOptions) http.Handl
 		r.Get(options.BaseURL+"/v1/waiting", wrapper.ListWaiting)
 	})
 	r.Group(func(r chi.Router) {
-		r.Get(options.BaseURL+"/v1/projects/{projectId}/runs", wrapper.ListRuns)
+		r.Get(options.BaseURL+"/v1/matters/{matterId}/runs", wrapper.ListRuns)
 	})
 	r.Group(func(r chi.Router) {
-		r.Post(options.BaseURL+"/v1/projects/{projectId}/runs", wrapper.StartRun)
+		r.Post(options.BaseURL+"/v1/matters/{matterId}/runs", wrapper.StartRun)
 	})
 	r.Group(func(r chi.Router) {
 		r.Get(options.BaseURL+"/v1/runs/{runId}", wrapper.GetRun)
@@ -4658,7 +4658,7 @@ func HandlerWithOptions(si ServerInterface, options ChiServerOptions) http.Handl
 		r.Post(options.BaseURL+"/v1/runs/{runId}/stop", wrapper.StopRun)
 	})
 	r.Group(func(r chi.Router) {
-		r.Get(options.BaseURL+"/v1/projects/{projectId}/dates", wrapper.ListDates)
+		r.Get(options.BaseURL+"/v1/matters/{matterId}/dates", wrapper.ListDates)
 	})
 	r.Group(func(r chi.Router) {
 		r.Put(options.BaseURL+"/v1/dates/{itemId}/review", wrapper.ReviewDate)
@@ -4670,16 +4670,16 @@ func HandlerWithOptions(si ServerInterface, options ChiServerOptions) http.Handl
 		r.Put(options.BaseURL+"/v1/limits/{itemId}/review", wrapper.ReviewLimit)
 	})
 	r.Group(func(r chi.Router) {
-		r.Get(options.BaseURL+"/v1/projects/{projectId}/findings", wrapper.ListFindings)
+		r.Get(options.BaseURL+"/v1/matters/{matterId}/findings", wrapper.ListFindings)
 	})
 	r.Group(func(r chi.Router) {
 		r.Put(options.BaseURL+"/v1/findings/{itemId}/review", wrapper.ReviewFinding)
 	})
 	r.Group(func(r chi.Router) {
-		r.Post(options.BaseURL+"/v1/projects/{projectId}/tasks", wrapper.StartTask)
+		r.Post(options.BaseURL+"/v1/matters/{matterId}/tasks", wrapper.StartTask)
 	})
 	r.Group(func(r chi.Router) {
-		r.Get(options.BaseURL+"/v1/projects/{projectId}/work", wrapper.ListWork)
+		r.Get(options.BaseURL+"/v1/matters/{matterId}/work", wrapper.ListWork)
 	})
 	r.Group(func(r chi.Router) {
 		r.Get(options.BaseURL+"/v1/parts/{partId}", wrapper.GetPart)
@@ -4688,7 +4688,7 @@ func HandlerWithOptions(si ServerInterface, options ChiServerOptions) http.Handl
 		r.Post(options.BaseURL+"/v1/parts/{partId}/versions", wrapper.AskPart)
 	})
 	r.Group(func(r chi.Router) {
-		r.Get(options.BaseURL+"/v1/projects/{projectId}/threads/{threadId}/tasks", wrapper.ListTasks)
+		r.Get(options.BaseURL+"/v1/matters/{matterId}/threads/{threadId}/tasks", wrapper.ListTasks)
 	})
 	r.Group(func(r chi.Router) {
 		r.Post(options.BaseURL+"/v1/tasks/{taskId}/stop", wrapper.StopTask)
@@ -4706,10 +4706,10 @@ func HandlerWithOptions(si ServerInterface, options ChiServerOptions) http.Handl
 		r.Get(options.BaseURL+"/v1/table-suggestions", wrapper.SuggestColumns)
 	})
 	r.Group(func(r chi.Router) {
-		r.Get(options.BaseURL+"/v1/projects/{projectId}/tables", wrapper.ListTables)
+		r.Get(options.BaseURL+"/v1/matters/{matterId}/tables", wrapper.ListTables)
 	})
 	r.Group(func(r chi.Router) {
-		r.Post(options.BaseURL+"/v1/projects/{projectId}/tables", wrapper.CreateTable)
+		r.Post(options.BaseURL+"/v1/matters/{matterId}/tables", wrapper.CreateTable)
 	})
 	r.Group(func(r chi.Router) {
 		r.Get(options.BaseURL+"/v1/tables/{tableId}", wrapper.GetTable)
@@ -4730,10 +4730,10 @@ func HandlerWithOptions(si ServerInterface, options ChiServerOptions) http.Handl
 		r.Get(options.BaseURL+"/v1/tables/{tableId}/export", wrapper.ExportTable)
 	})
 	r.Group(func(r chi.Router) {
-		r.Get(options.BaseURL+"/v1/projects/{projectId}/drafts", wrapper.ListDrafts)
+		r.Get(options.BaseURL+"/v1/matters/{matterId}/drafts", wrapper.ListDrafts)
 	})
 	r.Group(func(r chi.Router) {
-		r.Post(options.BaseURL+"/v1/projects/{projectId}/drafts", wrapper.CreateDraft)
+		r.Post(options.BaseURL+"/v1/matters/{matterId}/drafts", wrapper.CreateDraft)
 	})
 	r.Group(func(r chi.Router) {
 		r.Get(options.BaseURL+"/v1/drafts/{draftId}", wrapper.GetDraft)
@@ -4772,10 +4772,10 @@ func HandlerWithOptions(si ServerInterface, options ChiServerOptions) http.Handl
 		r.Post(options.BaseURL+"/v1/draft-blocks/{blockId}/source", wrapper.FindDraftSource)
 	})
 	r.Group(func(r chi.Router) {
-		r.Get(options.BaseURL+"/v1/projects/{projectId}/contracts", wrapper.ListContractReviews)
+		r.Get(options.BaseURL+"/v1/matters/{matterId}/contracts", wrapper.ListContractReviews)
 	})
 	r.Group(func(r chi.Router) {
-		r.Post(options.BaseURL+"/v1/projects/{projectId}/contracts", wrapper.ReviewContract)
+		r.Post(options.BaseURL+"/v1/matters/{matterId}/contracts", wrapper.ReviewContract)
 	})
 	r.Group(func(r chi.Router) {
 		r.Get(options.BaseURL+"/v1/contracts/{reviewId}", wrapper.GetContractReview)
@@ -4805,16 +4805,16 @@ func HandlerWithOptions(si ServerInterface, options ChiServerOptions) http.Handl
 		r.Put(options.BaseURL+"/v1/contract-rules/{ruleId}/edit", wrapper.DecideContractEdit)
 	})
 	r.Group(func(r chi.Router) {
-		r.Get(options.BaseURL+"/v1/projects/{projectId}/dates/export", wrapper.ExportDates)
+		r.Get(options.BaseURL+"/v1/matters/{matterId}/dates/export", wrapper.ExportDates)
 	})
 	r.Group(func(r chi.Router) {
-		r.Get(options.BaseURL+"/v1/projects/{projectId}/findings/export", wrapper.ExportFindings)
+		r.Get(options.BaseURL+"/v1/matters/{matterId}/findings/export", wrapper.ExportFindings)
 	})
 	r.Group(func(r chi.Router) {
-		r.Get(options.BaseURL+"/v1/projects/{projectId}/issues", wrapper.ListIssues)
+		r.Get(options.BaseURL+"/v1/matters/{matterId}/issues", wrapper.ListIssues)
 	})
 	r.Group(func(r chi.Router) {
-		r.Post(options.BaseURL+"/v1/projects/{projectId}/issues", wrapper.FindIssues)
+		r.Post(options.BaseURL+"/v1/matters/{matterId}/issues", wrapper.FindIssues)
 	})
 	r.Group(func(r chi.Router) {
 		r.Post(options.BaseURL+"/v1/issue-runs/{runId}/stop", wrapper.StopIssues)
@@ -4823,10 +4823,10 @@ func HandlerWithOptions(si ServerInterface, options ChiServerOptions) http.Handl
 		r.Put(options.BaseURL+"/v1/issues/{itemId}/review", wrapper.ReviewIssue)
 	})
 	r.Group(func(r chi.Router) {
-		r.Get(options.BaseURL+"/v1/projects/{projectId}/notes", wrapper.ListNotes)
+		r.Get(options.BaseURL+"/v1/matters/{matterId}/notes", wrapper.ListNotes)
 	})
 	r.Group(func(r chi.Router) {
-		r.Post(options.BaseURL+"/v1/projects/{projectId}/notes", wrapper.AddNote)
+		r.Post(options.BaseURL+"/v1/matters/{matterId}/notes", wrapper.AddNote)
 	})
 	r.Group(func(r chi.Router) {
 		r.Delete(options.BaseURL+"/v1/notes/{noteId}", wrapper.DeleteNote)
@@ -5415,6 +5415,438 @@ func (response SetLimitStart204Response) VisitSetLimitStartResponse(w http.Respo
 	return nil
 }
 
+type ListContractReviewsRequestObject struct {
+	MatterId MatterId `json:"matterId"`
+}
+
+type ListContractReviewsResponseObject interface {
+	VisitListContractReviewsResponse(w http.ResponseWriter) error
+}
+
+type ListContractReviews200JSONResponse ContractReviewList
+
+func (response ListContractReviews200JSONResponse) VisitListContractReviewsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ReviewContractRequestObject struct {
+	MatterId MatterId `json:"matterId"`
+	Body     *ReviewContractJSONRequestBody
+}
+
+type ReviewContractResponseObject interface {
+	VisitReviewContractResponse(w http.ResponseWriter) error
+}
+
+type ReviewContract202Response struct {
+}
+
+func (response ReviewContract202Response) VisitReviewContractResponse(w http.ResponseWriter) error {
+	w.WriteHeader(202)
+	return nil
+}
+
+type ListDatesRequestObject struct {
+	MatterId MatterId `json:"matterId"`
+}
+
+type ListDatesResponseObject interface {
+	VisitListDatesResponse(w http.ResponseWriter) error
+}
+
+type ListDates200JSONResponse DateList
+
+func (response ListDates200JSONResponse) VisitListDatesResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ExportDatesRequestObject struct {
+	MatterId MatterId `json:"matterId"`
+	Params   ExportDatesParams
+}
+
+type ExportDatesResponseObject interface {
+	VisitExportDatesResponse(w http.ResponseWriter) error
+}
+
+type ExportDates200ResponseHeaders struct {
+	ContentDisposition *string
+}
+
+type ExportDates200ApplicationoctetStreamResponse struct {
+	Body          io.Reader
+	Headers       ExportDates200ResponseHeaders
+	ContentLength int64
+}
+
+func (response ExportDates200ApplicationoctetStreamResponse) VisitExportDatesResponse(w http.ResponseWriter) error {
+
+	w.Header().Set("Content-Type", "application/octet-stream")
+	if response.ContentLength != 0 {
+		w.Header().Set("Content-Length", fmt.Sprint(response.ContentLength))
+	}
+	if response.Headers.ContentDisposition != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "Content-Disposition", *response.Headers.ContentDisposition, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header Content-Disposition: %w", err)
+			}
+			w.Header().Set("Content-Disposition", v)
+		}
+	}
+	w.WriteHeader(200)
+
+	if closer, ok := response.Body.(io.ReadCloser); ok {
+		defer closer.Close()
+	}
+	_, err := io.Copy(w, response.Body)
+	return err
+}
+
+type ListDraftsRequestObject struct {
+	MatterId MatterId `json:"matterId"`
+}
+
+type ListDraftsResponseObject interface {
+	VisitListDraftsResponse(w http.ResponseWriter) error
+}
+
+type ListDrafts200JSONResponse DraftList
+
+func (response ListDrafts200JSONResponse) VisitListDraftsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type CreateDraftRequestObject struct {
+	MatterId MatterId `json:"matterId"`
+	Body     *CreateDraftJSONRequestBody
+}
+
+type CreateDraftResponseObject interface {
+	VisitCreateDraftResponse(w http.ResponseWriter) error
+}
+
+type CreateDraft204Response struct {
+}
+
+func (response CreateDraft204Response) VisitCreateDraftResponse(w http.ResponseWriter) error {
+	w.WriteHeader(204)
+	return nil
+}
+
+type ListFindingsRequestObject struct {
+	MatterId MatterId `json:"matterId"`
+}
+
+type ListFindingsResponseObject interface {
+	VisitListFindingsResponse(w http.ResponseWriter) error
+}
+
+type ListFindings200JSONResponse FindingList
+
+func (response ListFindings200JSONResponse) VisitListFindingsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ExportFindingsRequestObject struct {
+	MatterId MatterId `json:"matterId"`
+	Params   ExportFindingsParams
+}
+
+type ExportFindingsResponseObject interface {
+	VisitExportFindingsResponse(w http.ResponseWriter) error
+}
+
+type ExportFindings200ResponseHeaders struct {
+	ContentDisposition *string
+}
+
+type ExportFindings200ApplicationoctetStreamResponse struct {
+	Body          io.Reader
+	Headers       ExportFindings200ResponseHeaders
+	ContentLength int64
+}
+
+func (response ExportFindings200ApplicationoctetStreamResponse) VisitExportFindingsResponse(w http.ResponseWriter) error {
+
+	w.Header().Set("Content-Type", "application/octet-stream")
+	if response.ContentLength != 0 {
+		w.Header().Set("Content-Length", fmt.Sprint(response.ContentLength))
+	}
+	if response.Headers.ContentDisposition != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "Content-Disposition", *response.Headers.ContentDisposition, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header Content-Disposition: %w", err)
+			}
+			w.Header().Set("Content-Disposition", v)
+		}
+	}
+	w.WriteHeader(200)
+
+	if closer, ok := response.Body.(io.ReadCloser); ok {
+		defer closer.Close()
+	}
+	_, err := io.Copy(w, response.Body)
+	return err
+}
+
+type ListIssuesRequestObject struct {
+	MatterId MatterId `json:"matterId"`
+}
+
+type ListIssuesResponseObject interface {
+	VisitListIssuesResponse(w http.ResponseWriter) error
+}
+
+type ListIssues200JSONResponse IssueList
+
+func (response ListIssues200JSONResponse) VisitListIssuesResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type FindIssuesRequestObject struct {
+	MatterId MatterId `json:"matterId"`
+	Body     *FindIssuesJSONRequestBody
+}
+
+type FindIssuesResponseObject interface {
+	VisitFindIssuesResponse(w http.ResponseWriter) error
+}
+
+type FindIssues202Response struct {
+}
+
+func (response FindIssues202Response) VisitFindIssuesResponse(w http.ResponseWriter) error {
+	w.WriteHeader(202)
+	return nil
+}
+
+type ListNotesRequestObject struct {
+	MatterId MatterId `json:"matterId"`
+}
+
+type ListNotesResponseObject interface {
+	VisitListNotesResponse(w http.ResponseWriter) error
+}
+
+type ListNotes200JSONResponse NoteList
+
+func (response ListNotes200JSONResponse) VisitListNotesResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type AddNoteRequestObject struct {
+	MatterId MatterId `json:"matterId"`
+	Body     *AddNoteJSONRequestBody
+}
+
+type AddNoteResponseObject interface {
+	VisitAddNoteResponse(w http.ResponseWriter) error
+}
+
+type AddNote204Response struct {
+}
+
+func (response AddNote204Response) VisitAddNoteResponse(w http.ResponseWriter) error {
+	w.WriteHeader(204)
+	return nil
+}
+
+type ListRunsRequestObject struct {
+	MatterId MatterId `json:"matterId"`
+}
+
+type ListRunsResponseObject interface {
+	VisitListRunsResponse(w http.ResponseWriter) error
+}
+
+type ListRuns200JSONResponse RunList
+
+func (response ListRuns200JSONResponse) VisitListRunsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type StartRunRequestObject struct {
+	MatterId MatterId `json:"matterId"`
+	Body     *StartRunJSONRequestBody
+}
+
+type StartRunResponseObject interface {
+	VisitStartRunResponse(w http.ResponseWriter) error
+}
+
+type StartRun202Response struct {
+}
+
+func (response StartRun202Response) VisitStartRunResponse(w http.ResponseWriter) error {
+	w.WriteHeader(202)
+	return nil
+}
+
+type ListTablesRequestObject struct {
+	MatterId MatterId `json:"matterId"`
+}
+
+type ListTablesResponseObject interface {
+	VisitListTablesResponse(w http.ResponseWriter) error
+}
+
+type ListTables200JSONResponse TableList
+
+func (response ListTables200JSONResponse) VisitListTablesResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type CreateTableRequestObject struct {
+	MatterId MatterId `json:"matterId"`
+	Body     *CreateTableJSONRequestBody
+}
+
+type CreateTableResponseObject interface {
+	VisitCreateTableResponse(w http.ResponseWriter) error
+}
+
+type CreateTable202Response struct {
+}
+
+func (response CreateTable202Response) VisitCreateTableResponse(w http.ResponseWriter) error {
+	w.WriteHeader(202)
+	return nil
+}
+
+type StartTaskRequestObject struct {
+	MatterId MatterId `json:"matterId"`
+	Body     *StartTaskJSONRequestBody
+}
+
+type StartTaskResponseObject interface {
+	VisitStartTaskResponse(w http.ResponseWriter) error
+}
+
+type StartTask202JSONResponse StartedTask
+
+func (response StartTask202JSONResponse) VisitStartTaskResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(202)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListTasksRequestObject struct {
+	MatterId MatterId           `json:"matterId"`
+	ThreadId openapi_types.UUID `json:"threadId"`
+}
+
+type ListTasksResponseObject interface {
+	VisitListTasksResponse(w http.ResponseWriter) error
+}
+
+type ListTasks200JSONResponse TaskList
+
+func (response ListTasks200JSONResponse) VisitListTasksResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListWorkRequestObject struct {
+	MatterId MatterId `json:"matterId"`
+}
+
+type ListWorkResponseObject interface {
+	VisitListWorkResponse(w http.ResponseWriter) error
+}
+
+type ListWork200JSONResponse WorkList
+
+func (response ListWork200JSONResponse) VisitListWorkResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
 type DeleteNoteRequestObject struct {
 	NoteId openapi_types.UUID `json:"noteId"`
 }
@@ -5485,438 +5917,6 @@ type AskPart202Response struct {
 func (response AskPart202Response) VisitAskPartResponse(w http.ResponseWriter) error {
 	w.WriteHeader(202)
 	return nil
-}
-
-type ListContractReviewsRequestObject struct {
-	ProjectId ProjectId `json:"projectId"`
-}
-
-type ListContractReviewsResponseObject interface {
-	VisitListContractReviewsResponse(w http.ResponseWriter) error
-}
-
-type ListContractReviews200JSONResponse ContractReviewList
-
-func (response ListContractReviews200JSONResponse) VisitListContractReviewsResponse(w http.ResponseWriter) error {
-
-	var buf bytes.Buffer
-	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
-		return err
-	}
-	w.Header().Set("Content-Type", "application/json")
-	w.WriteHeader(200)
-	_, err := buf.WriteTo(w)
-	return err
-}
-
-type ReviewContractRequestObject struct {
-	ProjectId ProjectId `json:"projectId"`
-	Body      *ReviewContractJSONRequestBody
-}
-
-type ReviewContractResponseObject interface {
-	VisitReviewContractResponse(w http.ResponseWriter) error
-}
-
-type ReviewContract202Response struct {
-}
-
-func (response ReviewContract202Response) VisitReviewContractResponse(w http.ResponseWriter) error {
-	w.WriteHeader(202)
-	return nil
-}
-
-type ListDatesRequestObject struct {
-	ProjectId ProjectId `json:"projectId"`
-}
-
-type ListDatesResponseObject interface {
-	VisitListDatesResponse(w http.ResponseWriter) error
-}
-
-type ListDates200JSONResponse DateList
-
-func (response ListDates200JSONResponse) VisitListDatesResponse(w http.ResponseWriter) error {
-
-	var buf bytes.Buffer
-	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
-		return err
-	}
-	w.Header().Set("Content-Type", "application/json")
-	w.WriteHeader(200)
-	_, err := buf.WriteTo(w)
-	return err
-}
-
-type ExportDatesRequestObject struct {
-	ProjectId ProjectId `json:"projectId"`
-	Params    ExportDatesParams
-}
-
-type ExportDatesResponseObject interface {
-	VisitExportDatesResponse(w http.ResponseWriter) error
-}
-
-type ExportDates200ResponseHeaders struct {
-	ContentDisposition *string
-}
-
-type ExportDates200ApplicationoctetStreamResponse struct {
-	Body          io.Reader
-	Headers       ExportDates200ResponseHeaders
-	ContentLength int64
-}
-
-func (response ExportDates200ApplicationoctetStreamResponse) VisitExportDatesResponse(w http.ResponseWriter) error {
-
-	w.Header().Set("Content-Type", "application/octet-stream")
-	if response.ContentLength != 0 {
-		w.Header().Set("Content-Length", fmt.Sprint(response.ContentLength))
-	}
-	if response.Headers.ContentDisposition != nil {
-		{
-			v, err := runtime.StyleParamWithOptions("simple", false, "Content-Disposition", *response.Headers.ContentDisposition, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
-			if err != nil {
-				return fmt.Errorf("error styling response header Content-Disposition: %w", err)
-			}
-			w.Header().Set("Content-Disposition", v)
-		}
-	}
-	w.WriteHeader(200)
-
-	if closer, ok := response.Body.(io.ReadCloser); ok {
-		defer closer.Close()
-	}
-	_, err := io.Copy(w, response.Body)
-	return err
-}
-
-type ListDraftsRequestObject struct {
-	ProjectId ProjectId `json:"projectId"`
-}
-
-type ListDraftsResponseObject interface {
-	VisitListDraftsResponse(w http.ResponseWriter) error
-}
-
-type ListDrafts200JSONResponse DraftList
-
-func (response ListDrafts200JSONResponse) VisitListDraftsResponse(w http.ResponseWriter) error {
-
-	var buf bytes.Buffer
-	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
-		return err
-	}
-	w.Header().Set("Content-Type", "application/json")
-	w.WriteHeader(200)
-	_, err := buf.WriteTo(w)
-	return err
-}
-
-type CreateDraftRequestObject struct {
-	ProjectId ProjectId `json:"projectId"`
-	Body      *CreateDraftJSONRequestBody
-}
-
-type CreateDraftResponseObject interface {
-	VisitCreateDraftResponse(w http.ResponseWriter) error
-}
-
-type CreateDraft204Response struct {
-}
-
-func (response CreateDraft204Response) VisitCreateDraftResponse(w http.ResponseWriter) error {
-	w.WriteHeader(204)
-	return nil
-}
-
-type ListFindingsRequestObject struct {
-	ProjectId ProjectId `json:"projectId"`
-}
-
-type ListFindingsResponseObject interface {
-	VisitListFindingsResponse(w http.ResponseWriter) error
-}
-
-type ListFindings200JSONResponse FindingList
-
-func (response ListFindings200JSONResponse) VisitListFindingsResponse(w http.ResponseWriter) error {
-
-	var buf bytes.Buffer
-	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
-		return err
-	}
-	w.Header().Set("Content-Type", "application/json")
-	w.WriteHeader(200)
-	_, err := buf.WriteTo(w)
-	return err
-}
-
-type ExportFindingsRequestObject struct {
-	ProjectId ProjectId `json:"projectId"`
-	Params    ExportFindingsParams
-}
-
-type ExportFindingsResponseObject interface {
-	VisitExportFindingsResponse(w http.ResponseWriter) error
-}
-
-type ExportFindings200ResponseHeaders struct {
-	ContentDisposition *string
-}
-
-type ExportFindings200ApplicationoctetStreamResponse struct {
-	Body          io.Reader
-	Headers       ExportFindings200ResponseHeaders
-	ContentLength int64
-}
-
-func (response ExportFindings200ApplicationoctetStreamResponse) VisitExportFindingsResponse(w http.ResponseWriter) error {
-
-	w.Header().Set("Content-Type", "application/octet-stream")
-	if response.ContentLength != 0 {
-		w.Header().Set("Content-Length", fmt.Sprint(response.ContentLength))
-	}
-	if response.Headers.ContentDisposition != nil {
-		{
-			v, err := runtime.StyleParamWithOptions("simple", false, "Content-Disposition", *response.Headers.ContentDisposition, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
-			if err != nil {
-				return fmt.Errorf("error styling response header Content-Disposition: %w", err)
-			}
-			w.Header().Set("Content-Disposition", v)
-		}
-	}
-	w.WriteHeader(200)
-
-	if closer, ok := response.Body.(io.ReadCloser); ok {
-		defer closer.Close()
-	}
-	_, err := io.Copy(w, response.Body)
-	return err
-}
-
-type ListIssuesRequestObject struct {
-	ProjectId ProjectId `json:"projectId"`
-}
-
-type ListIssuesResponseObject interface {
-	VisitListIssuesResponse(w http.ResponseWriter) error
-}
-
-type ListIssues200JSONResponse IssueList
-
-func (response ListIssues200JSONResponse) VisitListIssuesResponse(w http.ResponseWriter) error {
-
-	var buf bytes.Buffer
-	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
-		return err
-	}
-	w.Header().Set("Content-Type", "application/json")
-	w.WriteHeader(200)
-	_, err := buf.WriteTo(w)
-	return err
-}
-
-type FindIssuesRequestObject struct {
-	ProjectId ProjectId `json:"projectId"`
-	Body      *FindIssuesJSONRequestBody
-}
-
-type FindIssuesResponseObject interface {
-	VisitFindIssuesResponse(w http.ResponseWriter) error
-}
-
-type FindIssues202Response struct {
-}
-
-func (response FindIssues202Response) VisitFindIssuesResponse(w http.ResponseWriter) error {
-	w.WriteHeader(202)
-	return nil
-}
-
-type ListNotesRequestObject struct {
-	ProjectId ProjectId `json:"projectId"`
-}
-
-type ListNotesResponseObject interface {
-	VisitListNotesResponse(w http.ResponseWriter) error
-}
-
-type ListNotes200JSONResponse NoteList
-
-func (response ListNotes200JSONResponse) VisitListNotesResponse(w http.ResponseWriter) error {
-
-	var buf bytes.Buffer
-	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
-		return err
-	}
-	w.Header().Set("Content-Type", "application/json")
-	w.WriteHeader(200)
-	_, err := buf.WriteTo(w)
-	return err
-}
-
-type AddNoteRequestObject struct {
-	ProjectId ProjectId `json:"projectId"`
-	Body      *AddNoteJSONRequestBody
-}
-
-type AddNoteResponseObject interface {
-	VisitAddNoteResponse(w http.ResponseWriter) error
-}
-
-type AddNote204Response struct {
-}
-
-func (response AddNote204Response) VisitAddNoteResponse(w http.ResponseWriter) error {
-	w.WriteHeader(204)
-	return nil
-}
-
-type ListRunsRequestObject struct {
-	ProjectId ProjectId `json:"projectId"`
-}
-
-type ListRunsResponseObject interface {
-	VisitListRunsResponse(w http.ResponseWriter) error
-}
-
-type ListRuns200JSONResponse RunList
-
-func (response ListRuns200JSONResponse) VisitListRunsResponse(w http.ResponseWriter) error {
-
-	var buf bytes.Buffer
-	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
-		return err
-	}
-	w.Header().Set("Content-Type", "application/json")
-	w.WriteHeader(200)
-	_, err := buf.WriteTo(w)
-	return err
-}
-
-type StartRunRequestObject struct {
-	ProjectId ProjectId `json:"projectId"`
-	Body      *StartRunJSONRequestBody
-}
-
-type StartRunResponseObject interface {
-	VisitStartRunResponse(w http.ResponseWriter) error
-}
-
-type StartRun202Response struct {
-}
-
-func (response StartRun202Response) VisitStartRunResponse(w http.ResponseWriter) error {
-	w.WriteHeader(202)
-	return nil
-}
-
-type ListTablesRequestObject struct {
-	ProjectId ProjectId `json:"projectId"`
-}
-
-type ListTablesResponseObject interface {
-	VisitListTablesResponse(w http.ResponseWriter) error
-}
-
-type ListTables200JSONResponse TableList
-
-func (response ListTables200JSONResponse) VisitListTablesResponse(w http.ResponseWriter) error {
-
-	var buf bytes.Buffer
-	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
-		return err
-	}
-	w.Header().Set("Content-Type", "application/json")
-	w.WriteHeader(200)
-	_, err := buf.WriteTo(w)
-	return err
-}
-
-type CreateTableRequestObject struct {
-	ProjectId ProjectId `json:"projectId"`
-	Body      *CreateTableJSONRequestBody
-}
-
-type CreateTableResponseObject interface {
-	VisitCreateTableResponse(w http.ResponseWriter) error
-}
-
-type CreateTable202Response struct {
-}
-
-func (response CreateTable202Response) VisitCreateTableResponse(w http.ResponseWriter) error {
-	w.WriteHeader(202)
-	return nil
-}
-
-type StartTaskRequestObject struct {
-	ProjectId ProjectId `json:"projectId"`
-	Body      *StartTaskJSONRequestBody
-}
-
-type StartTaskResponseObject interface {
-	VisitStartTaskResponse(w http.ResponseWriter) error
-}
-
-type StartTask202JSONResponse StartedTask
-
-func (response StartTask202JSONResponse) VisitStartTaskResponse(w http.ResponseWriter) error {
-
-	var buf bytes.Buffer
-	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
-		return err
-	}
-	w.Header().Set("Content-Type", "application/json")
-	w.WriteHeader(202)
-	_, err := buf.WriteTo(w)
-	return err
-}
-
-type ListTasksRequestObject struct {
-	ProjectId ProjectId          `json:"projectId"`
-	ThreadId  openapi_types.UUID `json:"threadId"`
-}
-
-type ListTasksResponseObject interface {
-	VisitListTasksResponse(w http.ResponseWriter) error
-}
-
-type ListTasks200JSONResponse TaskList
-
-func (response ListTasks200JSONResponse) VisitListTasksResponse(w http.ResponseWriter) error {
-
-	var buf bytes.Buffer
-	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
-		return err
-	}
-	w.Header().Set("Content-Type", "application/json")
-	w.WriteHeader(200)
-	_, err := buf.WriteTo(w)
-	return err
-}
-
-type ListWorkRequestObject struct {
-	ProjectId ProjectId `json:"projectId"`
-}
-
-type ListWorkResponseObject interface {
-	VisitListWorkResponse(w http.ResponseWriter) error
-}
-
-type ListWork200JSONResponse WorkList
-
-func (response ListWork200JSONResponse) VisitListWorkResponse(w http.ResponseWriter) error {
-
-	var buf bytes.Buffer
-	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
-		return err
-	}
-	w.Header().Set("Content-Type", "application/json")
-	w.WriteHeader(200)
-	_, err := buf.WriteTo(w)
-	return err
 }
 
 type GetRunRequestObject struct {
@@ -6275,6 +6275,63 @@ type StrictServerInterface interface {
 	// (PUT /v1/limits/{itemId}/start)
 	SetLimitStart(ctx context.Context, request SetLimitStartRequestObject) (SetLimitStartResponseObject, error)
 
+	// (GET /v1/matters/{matterId}/contracts)
+	ListContractReviews(ctx context.Context, request ListContractReviewsRequestObject) (ListContractReviewsResponseObject, error)
+
+	// (POST /v1/matters/{matterId}/contracts)
+	ReviewContract(ctx context.Context, request ReviewContractRequestObject) (ReviewContractResponseObject, error)
+
+	// (GET /v1/matters/{matterId}/dates)
+	ListDates(ctx context.Context, request ListDatesRequestObject) (ListDatesResponseObject, error)
+
+	// (GET /v1/matters/{matterId}/dates/export)
+	ExportDates(ctx context.Context, request ExportDatesRequestObject) (ExportDatesResponseObject, error)
+
+	// (GET /v1/matters/{matterId}/drafts)
+	ListDrafts(ctx context.Context, request ListDraftsRequestObject) (ListDraftsResponseObject, error)
+
+	// (POST /v1/matters/{matterId}/drafts)
+	CreateDraft(ctx context.Context, request CreateDraftRequestObject) (CreateDraftResponseObject, error)
+
+	// (GET /v1/matters/{matterId}/findings)
+	ListFindings(ctx context.Context, request ListFindingsRequestObject) (ListFindingsResponseObject, error)
+
+	// (GET /v1/matters/{matterId}/findings/export)
+	ExportFindings(ctx context.Context, request ExportFindingsRequestObject) (ExportFindingsResponseObject, error)
+
+	// (GET /v1/matters/{matterId}/issues)
+	ListIssues(ctx context.Context, request ListIssuesRequestObject) (ListIssuesResponseObject, error)
+
+	// (POST /v1/matters/{matterId}/issues)
+	FindIssues(ctx context.Context, request FindIssuesRequestObject) (FindIssuesResponseObject, error)
+
+	// (GET /v1/matters/{matterId}/notes)
+	ListNotes(ctx context.Context, request ListNotesRequestObject) (ListNotesResponseObject, error)
+
+	// (POST /v1/matters/{matterId}/notes)
+	AddNote(ctx context.Context, request AddNoteRequestObject) (AddNoteResponseObject, error)
+
+	// (GET /v1/matters/{matterId}/runs)
+	ListRuns(ctx context.Context, request ListRunsRequestObject) (ListRunsResponseObject, error)
+
+	// (POST /v1/matters/{matterId}/runs)
+	StartRun(ctx context.Context, request StartRunRequestObject) (StartRunResponseObject, error)
+
+	// (GET /v1/matters/{matterId}/tables)
+	ListTables(ctx context.Context, request ListTablesRequestObject) (ListTablesResponseObject, error)
+
+	// (POST /v1/matters/{matterId}/tables)
+	CreateTable(ctx context.Context, request CreateTableRequestObject) (CreateTableResponseObject, error)
+
+	// (POST /v1/matters/{matterId}/tasks)
+	StartTask(ctx context.Context, request StartTaskRequestObject) (StartTaskResponseObject, error)
+
+	// (GET /v1/matters/{matterId}/threads/{threadId}/tasks)
+	ListTasks(ctx context.Context, request ListTasksRequestObject) (ListTasksResponseObject, error)
+
+	// (GET /v1/matters/{matterId}/work)
+	ListWork(ctx context.Context, request ListWorkRequestObject) (ListWorkResponseObject, error)
+
 	// (DELETE /v1/notes/{noteId})
 	DeleteNote(ctx context.Context, request DeleteNoteRequestObject) (DeleteNoteResponseObject, error)
 
@@ -6286,63 +6343,6 @@ type StrictServerInterface interface {
 
 	// (POST /v1/parts/{partId}/versions)
 	AskPart(ctx context.Context, request AskPartRequestObject) (AskPartResponseObject, error)
-
-	// (GET /v1/projects/{projectId}/contracts)
-	ListContractReviews(ctx context.Context, request ListContractReviewsRequestObject) (ListContractReviewsResponseObject, error)
-
-	// (POST /v1/projects/{projectId}/contracts)
-	ReviewContract(ctx context.Context, request ReviewContractRequestObject) (ReviewContractResponseObject, error)
-
-	// (GET /v1/projects/{projectId}/dates)
-	ListDates(ctx context.Context, request ListDatesRequestObject) (ListDatesResponseObject, error)
-
-	// (GET /v1/projects/{projectId}/dates/export)
-	ExportDates(ctx context.Context, request ExportDatesRequestObject) (ExportDatesResponseObject, error)
-
-	// (GET /v1/projects/{projectId}/drafts)
-	ListDrafts(ctx context.Context, request ListDraftsRequestObject) (ListDraftsResponseObject, error)
-
-	// (POST /v1/projects/{projectId}/drafts)
-	CreateDraft(ctx context.Context, request CreateDraftRequestObject) (CreateDraftResponseObject, error)
-
-	// (GET /v1/projects/{projectId}/findings)
-	ListFindings(ctx context.Context, request ListFindingsRequestObject) (ListFindingsResponseObject, error)
-
-	// (GET /v1/projects/{projectId}/findings/export)
-	ExportFindings(ctx context.Context, request ExportFindingsRequestObject) (ExportFindingsResponseObject, error)
-
-	// (GET /v1/projects/{projectId}/issues)
-	ListIssues(ctx context.Context, request ListIssuesRequestObject) (ListIssuesResponseObject, error)
-
-	// (POST /v1/projects/{projectId}/issues)
-	FindIssues(ctx context.Context, request FindIssuesRequestObject) (FindIssuesResponseObject, error)
-
-	// (GET /v1/projects/{projectId}/notes)
-	ListNotes(ctx context.Context, request ListNotesRequestObject) (ListNotesResponseObject, error)
-
-	// (POST /v1/projects/{projectId}/notes)
-	AddNote(ctx context.Context, request AddNoteRequestObject) (AddNoteResponseObject, error)
-
-	// (GET /v1/projects/{projectId}/runs)
-	ListRuns(ctx context.Context, request ListRunsRequestObject) (ListRunsResponseObject, error)
-
-	// (POST /v1/projects/{projectId}/runs)
-	StartRun(ctx context.Context, request StartRunRequestObject) (StartRunResponseObject, error)
-
-	// (GET /v1/projects/{projectId}/tables)
-	ListTables(ctx context.Context, request ListTablesRequestObject) (ListTablesResponseObject, error)
-
-	// (POST /v1/projects/{projectId}/tables)
-	CreateTable(ctx context.Context, request CreateTableRequestObject) (CreateTableResponseObject, error)
-
-	// (POST /v1/projects/{projectId}/tasks)
-	StartTask(ctx context.Context, request StartTaskRequestObject) (StartTaskResponseObject, error)
-
-	// (GET /v1/projects/{projectId}/threads/{threadId}/tasks)
-	ListTasks(ctx context.Context, request ListTasksRequestObject) (ListTasksResponseObject, error)
-
-	// (GET /v1/projects/{projectId}/work)
-	ListWork(ctx context.Context, request ListWorkRequestObject) (ListWorkResponseObject, error)
 
 	// (GET /v1/runs/{runId})
 	GetRun(ctx context.Context, request GetRunRequestObject) (GetRunResponseObject, error)
@@ -7301,6 +7301,552 @@ func (sh *strictHandler) SetLimitStart(w http.ResponseWriter, r *http.Request, i
 	}
 }
 
+// ListContractReviews operation middleware
+func (sh *strictHandler) ListContractReviews(w http.ResponseWriter, r *http.Request, matterId MatterId) {
+	var request ListContractReviewsRequestObject
+
+	request.MatterId = matterId
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.ListContractReviews(ctx, request.(ListContractReviewsRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "ListContractReviews")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(ListContractReviewsResponseObject); ok {
+		if err := validResponse.VisitListContractReviewsResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// ReviewContract operation middleware
+func (sh *strictHandler) ReviewContract(w http.ResponseWriter, r *http.Request, matterId MatterId) {
+	var request ReviewContractRequestObject
+
+	request.MatterId = matterId
+
+	var body ReviewContractJSONRequestBody
+	if err := runtime.BindJSONBody(r, &body); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.ReviewContract(ctx, request.(ReviewContractRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "ReviewContract")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(ReviewContractResponseObject); ok {
+		if err := validResponse.VisitReviewContractResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// ListDates operation middleware
+func (sh *strictHandler) ListDates(w http.ResponseWriter, r *http.Request, matterId MatterId) {
+	var request ListDatesRequestObject
+
+	request.MatterId = matterId
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.ListDates(ctx, request.(ListDatesRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "ListDates")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(ListDatesResponseObject); ok {
+		if err := validResponse.VisitListDatesResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// ExportDates operation middleware
+func (sh *strictHandler) ExportDates(w http.ResponseWriter, r *http.Request, matterId MatterId, params ExportDatesParams) {
+	var request ExportDatesRequestObject
+
+	request.MatterId = matterId
+	request.Params = params
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.ExportDates(ctx, request.(ExportDatesRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "ExportDates")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(ExportDatesResponseObject); ok {
+		if err := validResponse.VisitExportDatesResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// ListDrafts operation middleware
+func (sh *strictHandler) ListDrafts(w http.ResponseWriter, r *http.Request, matterId MatterId) {
+	var request ListDraftsRequestObject
+
+	request.MatterId = matterId
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.ListDrafts(ctx, request.(ListDraftsRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "ListDrafts")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(ListDraftsResponseObject); ok {
+		if err := validResponse.VisitListDraftsResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// CreateDraft operation middleware
+func (sh *strictHandler) CreateDraft(w http.ResponseWriter, r *http.Request, matterId MatterId) {
+	var request CreateDraftRequestObject
+
+	request.MatterId = matterId
+
+	var body CreateDraftJSONRequestBody
+	if err := runtime.BindJSONBody(r, &body); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.CreateDraft(ctx, request.(CreateDraftRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "CreateDraft")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(CreateDraftResponseObject); ok {
+		if err := validResponse.VisitCreateDraftResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// ListFindings operation middleware
+func (sh *strictHandler) ListFindings(w http.ResponseWriter, r *http.Request, matterId MatterId) {
+	var request ListFindingsRequestObject
+
+	request.MatterId = matterId
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.ListFindings(ctx, request.(ListFindingsRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "ListFindings")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(ListFindingsResponseObject); ok {
+		if err := validResponse.VisitListFindingsResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// ExportFindings operation middleware
+func (sh *strictHandler) ExportFindings(w http.ResponseWriter, r *http.Request, matterId MatterId, params ExportFindingsParams) {
+	var request ExportFindingsRequestObject
+
+	request.MatterId = matterId
+	request.Params = params
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.ExportFindings(ctx, request.(ExportFindingsRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "ExportFindings")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(ExportFindingsResponseObject); ok {
+		if err := validResponse.VisitExportFindingsResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// ListIssues operation middleware
+func (sh *strictHandler) ListIssues(w http.ResponseWriter, r *http.Request, matterId MatterId) {
+	var request ListIssuesRequestObject
+
+	request.MatterId = matterId
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.ListIssues(ctx, request.(ListIssuesRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "ListIssues")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(ListIssuesResponseObject); ok {
+		if err := validResponse.VisitListIssuesResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// FindIssues operation middleware
+func (sh *strictHandler) FindIssues(w http.ResponseWriter, r *http.Request, matterId MatterId) {
+	var request FindIssuesRequestObject
+
+	request.MatterId = matterId
+
+	var body FindIssuesJSONRequestBody
+	if err := runtime.BindJSONBody(r, &body); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.FindIssues(ctx, request.(FindIssuesRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "FindIssues")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(FindIssuesResponseObject); ok {
+		if err := validResponse.VisitFindIssuesResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// ListNotes operation middleware
+func (sh *strictHandler) ListNotes(w http.ResponseWriter, r *http.Request, matterId MatterId) {
+	var request ListNotesRequestObject
+
+	request.MatterId = matterId
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.ListNotes(ctx, request.(ListNotesRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "ListNotes")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(ListNotesResponseObject); ok {
+		if err := validResponse.VisitListNotesResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// AddNote operation middleware
+func (sh *strictHandler) AddNote(w http.ResponseWriter, r *http.Request, matterId MatterId) {
+	var request AddNoteRequestObject
+
+	request.MatterId = matterId
+
+	var body AddNoteJSONRequestBody
+	if err := runtime.BindJSONBody(r, &body); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.AddNote(ctx, request.(AddNoteRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "AddNote")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(AddNoteResponseObject); ok {
+		if err := validResponse.VisitAddNoteResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// ListRuns operation middleware
+func (sh *strictHandler) ListRuns(w http.ResponseWriter, r *http.Request, matterId MatterId) {
+	var request ListRunsRequestObject
+
+	request.MatterId = matterId
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.ListRuns(ctx, request.(ListRunsRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "ListRuns")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(ListRunsResponseObject); ok {
+		if err := validResponse.VisitListRunsResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// StartRun operation middleware
+func (sh *strictHandler) StartRun(w http.ResponseWriter, r *http.Request, matterId MatterId) {
+	var request StartRunRequestObject
+
+	request.MatterId = matterId
+
+	var body StartRunJSONRequestBody
+	if err := runtime.BindJSONBody(r, &body); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.StartRun(ctx, request.(StartRunRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "StartRun")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(StartRunResponseObject); ok {
+		if err := validResponse.VisitStartRunResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// ListTables operation middleware
+func (sh *strictHandler) ListTables(w http.ResponseWriter, r *http.Request, matterId MatterId) {
+	var request ListTablesRequestObject
+
+	request.MatterId = matterId
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.ListTables(ctx, request.(ListTablesRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "ListTables")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(ListTablesResponseObject); ok {
+		if err := validResponse.VisitListTablesResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// CreateTable operation middleware
+func (sh *strictHandler) CreateTable(w http.ResponseWriter, r *http.Request, matterId MatterId) {
+	var request CreateTableRequestObject
+
+	request.MatterId = matterId
+
+	var body CreateTableJSONRequestBody
+	if err := runtime.BindJSONBody(r, &body); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.CreateTable(ctx, request.(CreateTableRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "CreateTable")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(CreateTableResponseObject); ok {
+		if err := validResponse.VisitCreateTableResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// StartTask operation middleware
+func (sh *strictHandler) StartTask(w http.ResponseWriter, r *http.Request, matterId MatterId) {
+	var request StartTaskRequestObject
+
+	request.MatterId = matterId
+
+	var body StartTaskJSONRequestBody
+	if err := runtime.BindJSONBody(r, &body); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.StartTask(ctx, request.(StartTaskRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "StartTask")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(StartTaskResponseObject); ok {
+		if err := validResponse.VisitStartTaskResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// ListTasks operation middleware
+func (sh *strictHandler) ListTasks(w http.ResponseWriter, r *http.Request, matterId MatterId, threadId openapi_types.UUID) {
+	var request ListTasksRequestObject
+
+	request.MatterId = matterId
+	request.ThreadId = threadId
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.ListTasks(ctx, request.(ListTasksRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "ListTasks")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(ListTasksResponseObject); ok {
+		if err := validResponse.VisitListTasksResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// ListWork operation middleware
+func (sh *strictHandler) ListWork(w http.ResponseWriter, r *http.Request, matterId MatterId) {
+	var request ListWorkRequestObject
+
+	request.MatterId = matterId
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.ListWork(ctx, request.(ListWorkRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "ListWork")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(ListWorkResponseObject); ok {
+		if err := validResponse.VisitListWorkResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
 // DeleteNote operation middleware
 func (sh *strictHandler) DeleteNote(w http.ResponseWriter, r *http.Request, noteId openapi_types.UUID) {
 	var request DeleteNoteRequestObject
@@ -7412,552 +7958,6 @@ func (sh *strictHandler) AskPart(w http.ResponseWriter, r *http.Request, partId 
 		sh.options.ResponseErrorHandlerFunc(w, r, err)
 	} else if validResponse, ok := response.(AskPartResponseObject); ok {
 		if err := validResponse.VisitAskPartResponse(w); err != nil {
-			sh.options.ResponseErrorHandlerFunc(w, r, err)
-		}
-	} else if response != nil {
-		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
-	}
-}
-
-// ListContractReviews operation middleware
-func (sh *strictHandler) ListContractReviews(w http.ResponseWriter, r *http.Request, projectId ProjectId) {
-	var request ListContractReviewsRequestObject
-
-	request.ProjectId = projectId
-
-	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
-		return sh.ssi.ListContractReviews(ctx, request.(ListContractReviewsRequestObject))
-	}
-	for _, middleware := range sh.middlewares {
-		handler = middleware(handler, "ListContractReviews")
-	}
-
-	response, err := handler(r.Context(), w, r, request)
-
-	if err != nil {
-		sh.options.ResponseErrorHandlerFunc(w, r, err)
-	} else if validResponse, ok := response.(ListContractReviewsResponseObject); ok {
-		if err := validResponse.VisitListContractReviewsResponse(w); err != nil {
-			sh.options.ResponseErrorHandlerFunc(w, r, err)
-		}
-	} else if response != nil {
-		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
-	}
-}
-
-// ReviewContract operation middleware
-func (sh *strictHandler) ReviewContract(w http.ResponseWriter, r *http.Request, projectId ProjectId) {
-	var request ReviewContractRequestObject
-
-	request.ProjectId = projectId
-
-	var body ReviewContractJSONRequestBody
-	if err := runtime.BindJSONBody(r, &body); err != nil {
-		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
-		return
-	}
-	request.Body = &body
-
-	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
-		return sh.ssi.ReviewContract(ctx, request.(ReviewContractRequestObject))
-	}
-	for _, middleware := range sh.middlewares {
-		handler = middleware(handler, "ReviewContract")
-	}
-
-	response, err := handler(r.Context(), w, r, request)
-
-	if err != nil {
-		sh.options.ResponseErrorHandlerFunc(w, r, err)
-	} else if validResponse, ok := response.(ReviewContractResponseObject); ok {
-		if err := validResponse.VisitReviewContractResponse(w); err != nil {
-			sh.options.ResponseErrorHandlerFunc(w, r, err)
-		}
-	} else if response != nil {
-		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
-	}
-}
-
-// ListDates operation middleware
-func (sh *strictHandler) ListDates(w http.ResponseWriter, r *http.Request, projectId ProjectId) {
-	var request ListDatesRequestObject
-
-	request.ProjectId = projectId
-
-	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
-		return sh.ssi.ListDates(ctx, request.(ListDatesRequestObject))
-	}
-	for _, middleware := range sh.middlewares {
-		handler = middleware(handler, "ListDates")
-	}
-
-	response, err := handler(r.Context(), w, r, request)
-
-	if err != nil {
-		sh.options.ResponseErrorHandlerFunc(w, r, err)
-	} else if validResponse, ok := response.(ListDatesResponseObject); ok {
-		if err := validResponse.VisitListDatesResponse(w); err != nil {
-			sh.options.ResponseErrorHandlerFunc(w, r, err)
-		}
-	} else if response != nil {
-		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
-	}
-}
-
-// ExportDates operation middleware
-func (sh *strictHandler) ExportDates(w http.ResponseWriter, r *http.Request, projectId ProjectId, params ExportDatesParams) {
-	var request ExportDatesRequestObject
-
-	request.ProjectId = projectId
-	request.Params = params
-
-	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
-		return sh.ssi.ExportDates(ctx, request.(ExportDatesRequestObject))
-	}
-	for _, middleware := range sh.middlewares {
-		handler = middleware(handler, "ExportDates")
-	}
-
-	response, err := handler(r.Context(), w, r, request)
-
-	if err != nil {
-		sh.options.ResponseErrorHandlerFunc(w, r, err)
-	} else if validResponse, ok := response.(ExportDatesResponseObject); ok {
-		if err := validResponse.VisitExportDatesResponse(w); err != nil {
-			sh.options.ResponseErrorHandlerFunc(w, r, err)
-		}
-	} else if response != nil {
-		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
-	}
-}
-
-// ListDrafts operation middleware
-func (sh *strictHandler) ListDrafts(w http.ResponseWriter, r *http.Request, projectId ProjectId) {
-	var request ListDraftsRequestObject
-
-	request.ProjectId = projectId
-
-	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
-		return sh.ssi.ListDrafts(ctx, request.(ListDraftsRequestObject))
-	}
-	for _, middleware := range sh.middlewares {
-		handler = middleware(handler, "ListDrafts")
-	}
-
-	response, err := handler(r.Context(), w, r, request)
-
-	if err != nil {
-		sh.options.ResponseErrorHandlerFunc(w, r, err)
-	} else if validResponse, ok := response.(ListDraftsResponseObject); ok {
-		if err := validResponse.VisitListDraftsResponse(w); err != nil {
-			sh.options.ResponseErrorHandlerFunc(w, r, err)
-		}
-	} else if response != nil {
-		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
-	}
-}
-
-// CreateDraft operation middleware
-func (sh *strictHandler) CreateDraft(w http.ResponseWriter, r *http.Request, projectId ProjectId) {
-	var request CreateDraftRequestObject
-
-	request.ProjectId = projectId
-
-	var body CreateDraftJSONRequestBody
-	if err := runtime.BindJSONBody(r, &body); err != nil {
-		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
-		return
-	}
-	request.Body = &body
-
-	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
-		return sh.ssi.CreateDraft(ctx, request.(CreateDraftRequestObject))
-	}
-	for _, middleware := range sh.middlewares {
-		handler = middleware(handler, "CreateDraft")
-	}
-
-	response, err := handler(r.Context(), w, r, request)
-
-	if err != nil {
-		sh.options.ResponseErrorHandlerFunc(w, r, err)
-	} else if validResponse, ok := response.(CreateDraftResponseObject); ok {
-		if err := validResponse.VisitCreateDraftResponse(w); err != nil {
-			sh.options.ResponseErrorHandlerFunc(w, r, err)
-		}
-	} else if response != nil {
-		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
-	}
-}
-
-// ListFindings operation middleware
-func (sh *strictHandler) ListFindings(w http.ResponseWriter, r *http.Request, projectId ProjectId) {
-	var request ListFindingsRequestObject
-
-	request.ProjectId = projectId
-
-	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
-		return sh.ssi.ListFindings(ctx, request.(ListFindingsRequestObject))
-	}
-	for _, middleware := range sh.middlewares {
-		handler = middleware(handler, "ListFindings")
-	}
-
-	response, err := handler(r.Context(), w, r, request)
-
-	if err != nil {
-		sh.options.ResponseErrorHandlerFunc(w, r, err)
-	} else if validResponse, ok := response.(ListFindingsResponseObject); ok {
-		if err := validResponse.VisitListFindingsResponse(w); err != nil {
-			sh.options.ResponseErrorHandlerFunc(w, r, err)
-		}
-	} else if response != nil {
-		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
-	}
-}
-
-// ExportFindings operation middleware
-func (sh *strictHandler) ExportFindings(w http.ResponseWriter, r *http.Request, projectId ProjectId, params ExportFindingsParams) {
-	var request ExportFindingsRequestObject
-
-	request.ProjectId = projectId
-	request.Params = params
-
-	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
-		return sh.ssi.ExportFindings(ctx, request.(ExportFindingsRequestObject))
-	}
-	for _, middleware := range sh.middlewares {
-		handler = middleware(handler, "ExportFindings")
-	}
-
-	response, err := handler(r.Context(), w, r, request)
-
-	if err != nil {
-		sh.options.ResponseErrorHandlerFunc(w, r, err)
-	} else if validResponse, ok := response.(ExportFindingsResponseObject); ok {
-		if err := validResponse.VisitExportFindingsResponse(w); err != nil {
-			sh.options.ResponseErrorHandlerFunc(w, r, err)
-		}
-	} else if response != nil {
-		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
-	}
-}
-
-// ListIssues operation middleware
-func (sh *strictHandler) ListIssues(w http.ResponseWriter, r *http.Request, projectId ProjectId) {
-	var request ListIssuesRequestObject
-
-	request.ProjectId = projectId
-
-	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
-		return sh.ssi.ListIssues(ctx, request.(ListIssuesRequestObject))
-	}
-	for _, middleware := range sh.middlewares {
-		handler = middleware(handler, "ListIssues")
-	}
-
-	response, err := handler(r.Context(), w, r, request)
-
-	if err != nil {
-		sh.options.ResponseErrorHandlerFunc(w, r, err)
-	} else if validResponse, ok := response.(ListIssuesResponseObject); ok {
-		if err := validResponse.VisitListIssuesResponse(w); err != nil {
-			sh.options.ResponseErrorHandlerFunc(w, r, err)
-		}
-	} else if response != nil {
-		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
-	}
-}
-
-// FindIssues operation middleware
-func (sh *strictHandler) FindIssues(w http.ResponseWriter, r *http.Request, projectId ProjectId) {
-	var request FindIssuesRequestObject
-
-	request.ProjectId = projectId
-
-	var body FindIssuesJSONRequestBody
-	if err := runtime.BindJSONBody(r, &body); err != nil {
-		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
-		return
-	}
-	request.Body = &body
-
-	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
-		return sh.ssi.FindIssues(ctx, request.(FindIssuesRequestObject))
-	}
-	for _, middleware := range sh.middlewares {
-		handler = middleware(handler, "FindIssues")
-	}
-
-	response, err := handler(r.Context(), w, r, request)
-
-	if err != nil {
-		sh.options.ResponseErrorHandlerFunc(w, r, err)
-	} else if validResponse, ok := response.(FindIssuesResponseObject); ok {
-		if err := validResponse.VisitFindIssuesResponse(w); err != nil {
-			sh.options.ResponseErrorHandlerFunc(w, r, err)
-		}
-	} else if response != nil {
-		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
-	}
-}
-
-// ListNotes operation middleware
-func (sh *strictHandler) ListNotes(w http.ResponseWriter, r *http.Request, projectId ProjectId) {
-	var request ListNotesRequestObject
-
-	request.ProjectId = projectId
-
-	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
-		return sh.ssi.ListNotes(ctx, request.(ListNotesRequestObject))
-	}
-	for _, middleware := range sh.middlewares {
-		handler = middleware(handler, "ListNotes")
-	}
-
-	response, err := handler(r.Context(), w, r, request)
-
-	if err != nil {
-		sh.options.ResponseErrorHandlerFunc(w, r, err)
-	} else if validResponse, ok := response.(ListNotesResponseObject); ok {
-		if err := validResponse.VisitListNotesResponse(w); err != nil {
-			sh.options.ResponseErrorHandlerFunc(w, r, err)
-		}
-	} else if response != nil {
-		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
-	}
-}
-
-// AddNote operation middleware
-func (sh *strictHandler) AddNote(w http.ResponseWriter, r *http.Request, projectId ProjectId) {
-	var request AddNoteRequestObject
-
-	request.ProjectId = projectId
-
-	var body AddNoteJSONRequestBody
-	if err := runtime.BindJSONBody(r, &body); err != nil {
-		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
-		return
-	}
-	request.Body = &body
-
-	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
-		return sh.ssi.AddNote(ctx, request.(AddNoteRequestObject))
-	}
-	for _, middleware := range sh.middlewares {
-		handler = middleware(handler, "AddNote")
-	}
-
-	response, err := handler(r.Context(), w, r, request)
-
-	if err != nil {
-		sh.options.ResponseErrorHandlerFunc(w, r, err)
-	} else if validResponse, ok := response.(AddNoteResponseObject); ok {
-		if err := validResponse.VisitAddNoteResponse(w); err != nil {
-			sh.options.ResponseErrorHandlerFunc(w, r, err)
-		}
-	} else if response != nil {
-		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
-	}
-}
-
-// ListRuns operation middleware
-func (sh *strictHandler) ListRuns(w http.ResponseWriter, r *http.Request, projectId ProjectId) {
-	var request ListRunsRequestObject
-
-	request.ProjectId = projectId
-
-	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
-		return sh.ssi.ListRuns(ctx, request.(ListRunsRequestObject))
-	}
-	for _, middleware := range sh.middlewares {
-		handler = middleware(handler, "ListRuns")
-	}
-
-	response, err := handler(r.Context(), w, r, request)
-
-	if err != nil {
-		sh.options.ResponseErrorHandlerFunc(w, r, err)
-	} else if validResponse, ok := response.(ListRunsResponseObject); ok {
-		if err := validResponse.VisitListRunsResponse(w); err != nil {
-			sh.options.ResponseErrorHandlerFunc(w, r, err)
-		}
-	} else if response != nil {
-		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
-	}
-}
-
-// StartRun operation middleware
-func (sh *strictHandler) StartRun(w http.ResponseWriter, r *http.Request, projectId ProjectId) {
-	var request StartRunRequestObject
-
-	request.ProjectId = projectId
-
-	var body StartRunJSONRequestBody
-	if err := runtime.BindJSONBody(r, &body); err != nil {
-		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
-		return
-	}
-	request.Body = &body
-
-	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
-		return sh.ssi.StartRun(ctx, request.(StartRunRequestObject))
-	}
-	for _, middleware := range sh.middlewares {
-		handler = middleware(handler, "StartRun")
-	}
-
-	response, err := handler(r.Context(), w, r, request)
-
-	if err != nil {
-		sh.options.ResponseErrorHandlerFunc(w, r, err)
-	} else if validResponse, ok := response.(StartRunResponseObject); ok {
-		if err := validResponse.VisitStartRunResponse(w); err != nil {
-			sh.options.ResponseErrorHandlerFunc(w, r, err)
-		}
-	} else if response != nil {
-		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
-	}
-}
-
-// ListTables operation middleware
-func (sh *strictHandler) ListTables(w http.ResponseWriter, r *http.Request, projectId ProjectId) {
-	var request ListTablesRequestObject
-
-	request.ProjectId = projectId
-
-	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
-		return sh.ssi.ListTables(ctx, request.(ListTablesRequestObject))
-	}
-	for _, middleware := range sh.middlewares {
-		handler = middleware(handler, "ListTables")
-	}
-
-	response, err := handler(r.Context(), w, r, request)
-
-	if err != nil {
-		sh.options.ResponseErrorHandlerFunc(w, r, err)
-	} else if validResponse, ok := response.(ListTablesResponseObject); ok {
-		if err := validResponse.VisitListTablesResponse(w); err != nil {
-			sh.options.ResponseErrorHandlerFunc(w, r, err)
-		}
-	} else if response != nil {
-		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
-	}
-}
-
-// CreateTable operation middleware
-func (sh *strictHandler) CreateTable(w http.ResponseWriter, r *http.Request, projectId ProjectId) {
-	var request CreateTableRequestObject
-
-	request.ProjectId = projectId
-
-	var body CreateTableJSONRequestBody
-	if err := runtime.BindJSONBody(r, &body); err != nil {
-		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
-		return
-	}
-	request.Body = &body
-
-	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
-		return sh.ssi.CreateTable(ctx, request.(CreateTableRequestObject))
-	}
-	for _, middleware := range sh.middlewares {
-		handler = middleware(handler, "CreateTable")
-	}
-
-	response, err := handler(r.Context(), w, r, request)
-
-	if err != nil {
-		sh.options.ResponseErrorHandlerFunc(w, r, err)
-	} else if validResponse, ok := response.(CreateTableResponseObject); ok {
-		if err := validResponse.VisitCreateTableResponse(w); err != nil {
-			sh.options.ResponseErrorHandlerFunc(w, r, err)
-		}
-	} else if response != nil {
-		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
-	}
-}
-
-// StartTask operation middleware
-func (sh *strictHandler) StartTask(w http.ResponseWriter, r *http.Request, projectId ProjectId) {
-	var request StartTaskRequestObject
-
-	request.ProjectId = projectId
-
-	var body StartTaskJSONRequestBody
-	if err := runtime.BindJSONBody(r, &body); err != nil {
-		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
-		return
-	}
-	request.Body = &body
-
-	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
-		return sh.ssi.StartTask(ctx, request.(StartTaskRequestObject))
-	}
-	for _, middleware := range sh.middlewares {
-		handler = middleware(handler, "StartTask")
-	}
-
-	response, err := handler(r.Context(), w, r, request)
-
-	if err != nil {
-		sh.options.ResponseErrorHandlerFunc(w, r, err)
-	} else if validResponse, ok := response.(StartTaskResponseObject); ok {
-		if err := validResponse.VisitStartTaskResponse(w); err != nil {
-			sh.options.ResponseErrorHandlerFunc(w, r, err)
-		}
-	} else if response != nil {
-		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
-	}
-}
-
-// ListTasks operation middleware
-func (sh *strictHandler) ListTasks(w http.ResponseWriter, r *http.Request, projectId ProjectId, threadId openapi_types.UUID) {
-	var request ListTasksRequestObject
-
-	request.ProjectId = projectId
-	request.ThreadId = threadId
-
-	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
-		return sh.ssi.ListTasks(ctx, request.(ListTasksRequestObject))
-	}
-	for _, middleware := range sh.middlewares {
-		handler = middleware(handler, "ListTasks")
-	}
-
-	response, err := handler(r.Context(), w, r, request)
-
-	if err != nil {
-		sh.options.ResponseErrorHandlerFunc(w, r, err)
-	} else if validResponse, ok := response.(ListTasksResponseObject); ok {
-		if err := validResponse.VisitListTasksResponse(w); err != nil {
-			sh.options.ResponseErrorHandlerFunc(w, r, err)
-		}
-	} else if response != nil {
-		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
-	}
-}
-
-// ListWork operation middleware
-func (sh *strictHandler) ListWork(w http.ResponseWriter, r *http.Request, projectId ProjectId) {
-	var request ListWorkRequestObject
-
-	request.ProjectId = projectId
-
-	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
-		return sh.ssi.ListWork(ctx, request.(ListWorkRequestObject))
-	}
-	for _, middleware := range sh.middlewares {
-		handler = middleware(handler, "ListWork")
-	}
-
-	response, err := handler(r.Context(), w, r, request)
-
-	if err != nil {
-		sh.options.ResponseErrorHandlerFunc(w, r, err)
-	} else if validResponse, ok := response.(ListWorkResponseObject); ok {
-		if err := validResponse.VisitListWorkResponse(w); err != nil {
 			sh.options.ResponseErrorHandlerFunc(w, r, err)
 		}
 	} else if response != nil {

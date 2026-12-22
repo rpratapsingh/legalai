@@ -15,8 +15,8 @@ import (
 const MostNotes = 50
 
 // kept gives the notes that people saved for this matter, for the model.
-func kept(ctx context.Context, tx pgx.Tx, project uuid.UUID) (string, error) {
-	rows, err := tx.Query(ctx, `SELECT text FROM agents.notes WHERE project_id=$1 AND state='saved' ORDER BY created_at, id LIMIT $2`, project, MostNotes)
+func kept(ctx context.Context, tx pgx.Tx, matter uuid.UUID) (string, error) {
+	rows, err := tx.Query(ctx, `SELECT text FROM agents.notes WHERE matter_id=$1 AND state='saved' ORDER BY created_at, id LIMIT $2`, matter, MostNotes)
 	if err != nil {
 		return "", err
 	}
@@ -42,7 +42,7 @@ func (a *Activities) proposeNote(ctx context.Context, c call) (outcome, error) {
 		}
 		var same bool
 		var waiting int
-		if err := tx.QueryRow(ctx, `SELECT coalesce(bool_or(lower(text)=lower($2)), false), count(*) FILTER (WHERE state='proposed') FROM agents.notes WHERE project_id=$1`, c.project, text).Scan(&same, &waiting); err != nil {
+		if err := tx.QueryRow(ctx, `SELECT coalesce(bool_or(lower(text)=lower($2)), false), count(*) FILTER (WHERE state='proposed') FROM agents.notes WHERE matter_id=$1`, c.matter, text).Scan(&same, &waiting); err != nil {
 			return err
 		}
 		if same {
@@ -51,7 +51,7 @@ func (a *Activities) proposeNote(ctx context.Context, c call) (outcome, error) {
 		if waiting >= 20 {
 			return wrong("Many notes already wait for the lawyer. Do not propose more.")
 		}
-		_, err = tx.Exec(ctx, `INSERT INTO agents.notes (id,firm_id,project_id,text,state,task_id) VALUES ($1,$2,$3,$4,'proposed',$5)`, uuid.Must(uuid.NewV7()), c.who.FirmID(), c.project, text, c.task)
+		_, err = tx.Exec(ctx, `INSERT INTO agents.notes (id,firm_id,matter_id,text,state,task_id) VALUES ($1,$2,$3,$4,'proposed',$5)`, uuid.Must(uuid.NewV7()), c.who.FirmID(), c.matter, text, c.task)
 		return err
 	})
 }

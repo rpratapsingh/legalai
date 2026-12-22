@@ -52,7 +52,7 @@ func (s *server) InvitePerson(ctx context.Context, r InvitePersonRequestObject) 
 	var email string
 	var code bool
 	if err := s.db.Write(ctx, who(ctx), func(tx pgx.Tx) error {
-		return tx.QueryRow(ctx, `SELECT address, code FROM core.invite($1)`, r.UserId).Scan(&email, &code)
+		return tx.QueryRow(ctx, `SELECT address, code FROM core.invite($1)`, r.PersonId).Scan(&email, &code)
 	}); err != nil {
 		return nil, err
 	}

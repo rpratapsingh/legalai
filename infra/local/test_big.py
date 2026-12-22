@@ -63,14 +63,14 @@ for f in range(1, FILES + 1):
     files[name] = pages
 asha = Person().sign_in("asha")
 _, client = asha.call("POST", "/api/core/v1/clients", {"name": "Big Test Client"})
-_, project = asha.call(
+_, matter = asha.call(
     "POST",
-    "/api/core/v1/projects",
+    "/api/core/v1/matters",
     {"clientId": client["id"], "name": f"Yards, {FILES * PAGES:,} pages", "kind": "due_diligence"},
 )
-docs, base = f"/api/core/v1/projects/{project['id']}/documents", f"/api/agents/v1/projects/{project['id']}"
+docs, base = f"/api/core/v1/matters/{matter['id']}/documents", f"/api/agents/v1/matters/{matter['id']}"
 took = lambda began: f"{time.time() - began:,.0f}s"
-print(f"        {FILES} files of {PAGES} pages; matter {project['id']}", flush=True)
+print(f"        {FILES} files of {PAGES} pages; matter {matter['id']}", flush=True)
 
 
 def get(path):
@@ -132,7 +132,7 @@ def misplaced(c):
     if len(d["points"]) != 1 or d["points"][0]["page"] != right[1]:
         return names[c["documentId"]], titles[c["columnId"]], right, d["points"]
     p = d["points"][0]
-    code, view = asha.call("GET", f"/api/research/v1/projects/{project['id']}/file-passages/{p['passageId']}")
+    code, view = asha.call("GET", f"/api/research/v1/matters/{matter['id']}/file-passages/{p['passageId']}")
     here = (
         code == 200
         and view["title"] == names[c["documentId"]]
@@ -178,5 +178,5 @@ began = time.time()
 get(path)
 opening = time.time() - began
 check("the table opens quickly", opening < 1, f"{opening:.2f}s")
-print(f"        the table opens in {opening * 1000:.0f} ms\n\n{len(failures)} failed; matter {project['id']}")
+print(f"        the table opens in {opening * 1000:.0f} ms\n\n{len(failures)} failed; matter {matter['id']}")
 sys.exit(1 if failures else 0)

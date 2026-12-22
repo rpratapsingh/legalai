@@ -20,10 +20,10 @@ import (
 )
 
 type directory struct {
-	t                               *testing.T
-	admin                           *pgx.Conn
-	h                               http.Handler
-	firm, other, boss, eve, project uuid.UUID
+	t                              *testing.T
+	admin                          *pgx.Conn
+	h                              http.Handler
+	firm, other, boss, eve, matter uuid.UUID
 }
 
 func setup(t *testing.T) *directory {
@@ -43,9 +43,9 @@ func setup(t *testing.T) *directory {
 	client := uuid.New()
 	d.sql("INSERT INTO core.firms VALUES ($1,'F'),($2,'G')", d.firm, d.other)
 	d.sql("INSERT INTO core.firm_logins VALUES ('f.test',$1,'main'),('g.test',$2,'north')", d.firm, d.other)
-	d.sql("INSERT INTO core.users (id,firm_id,email,name,is_admin) VALUES ($1,$3,'boss@f.test','Boss',true),($2,$4,'eve@g.test','Eve',true)", d.boss, d.eve, d.firm, d.other)
+	d.sql("INSERT INTO core.people (id,firm_id,email,name,is_admin) VALUES ($1,$3,'boss@f.test','Boss',true),($2,$4,'eve@g.test','Eve',true)", d.boss, d.eve, d.firm, d.other)
 	d.sql("INSERT INTO core.clients (id,firm_id,name,created_by) VALUES ($1,$2,'C',$3)", client, d.firm, d.boss)
-	d.sql("INSERT INTO core.projects (id,firm_id,client_id,name,kind) VALUES ($1,$2,$3,'P','contract')", d.project, d.firm, client)
+	d.sql("INSERT INTO core.matters (id,firm_id,client_id,name,kind) VALUES ($1,$2,$3,'P','contract')", d.matter, d.firm, client)
 	for key, who := range map[string][2]uuid.UUID{"ours": {d.firm, d.boss}, "theirs": {d.other, d.eve}} {
 		hash := sha256.Sum256([]byte(key))
 		d.sql("INSERT INTO core.sync_keys (id,firm_id,hash,created_by) VALUES ($1,$2,$3,$4)", uuid.New(), who[0], hash[:], who[1])
@@ -106,7 +106,7 @@ func TestPeopleComeAndGoWithTheDirectory(t *testing.T) {
 	if got := d.call(200, "ours", "GET", find("/Users", `externalId eq "x-1"`), ""); got["totalResults"] != 1.0 {
 		t.Errorf("by external ID: %v", got)
 	}
-	d.sql("INSERT INTO core.sessions (token_hash,firm_id,user_id) VALUES ('\\x01',$1,$2)", d.firm, made["id"])
+	d.sql("INSERT INTO core.sessions (token_hash,firm_id,person_id) VALUES ('\\x01',$1,$2)", d.firm, made["id"])
 	// As Entra ID sends it, with a text for false.
 	if got := d.call(200, "ours", "PATCH", at, `{"schemas":["urn:ietf:params:scim:api:messages:2.0:PatchOp"],"Operations":[{"op":"Replace","path":"active","value":"False"},{"op":"Add","path":"title","value":"Partner"}]}`); got["active"] != false || got["displayName"] != "Omar Khan" {
 		t.Errorf("after leaving: %v", got)
@@ -119,7 +119,7 @@ func TestPeopleComeAndGoWithTheDirectory(t *testing.T) {
 		t.Errorf("after coming back: %v", got)
 	}
 	d.call(204, "ours", "DELETE", at, "")
-	if d.number("SELECT count(*) FROM core.users WHERE id=$1 AND NOT active", made["id"]) != 1 {
+	if d.number("SELECT count(*) FROM core.people WHERE id=$1 AND NOT active", made["id"]) != 1 {
 		t.Error("a deleted person should stay, deactivated, because their work names them")
 	}
 	for body, why := range map[string]string{
@@ -134,7 +134,7 @@ func TestPeopleComeAndGoWithTheDirectory(t *testing.T) {
 	}
 	d.call(400, "ours", "GET", find("/Users", `userName sw "o"`), "")
 	d.call(400, "ours", "GET", find("/Users", `password eq "o"`), "")
-	if d.number("SELECT count(*) FROM core.users WHERE is_admin AND synced") != 0 {
+	if d.number("SELECT count(*) FROM core.people WHERE is_admin AND synced") != 0 {
 		t.Error("a directory made an admin")
 	}
 }
@@ -163,7 +163,7 @@ func TestAKeyReachesOneFirmOnly(t *testing.T) {
 	}
 	d.sql("UPDATE core.sync_keys SET revoked_at=now() WHERE firm_id=$1", d.firm)
 	d.call(401, "ours", "GET", "/Users", "")
-	if d.number("SELECT count(*) FROM core.users WHERE id=$1 AND active AND email='omar@f.test'", made["id"]) != 1 {
+	if d.number("SELECT count(*) FROM core.people WHERE id=$1 AND active AND email='omar@f.test'", made["id"]) != 1 {
 		t.Error("another firm's key changed him")
 	}
 }
@@ -178,10 +178,10 @@ func TestGroupsFollowTheDirectory(t *testing.T) {
 	d.call(404, "ours", "DELETE", "/Groups/"+manual.String(), "") // made in the app, so not the directory's
 	g := d.call(201, "ours", "POST", "/Groups", `{"displayName":"Tax","externalId":"g-1","members":[{"value":"`+a+`"}]}`)["id"].(string)
 	at := "/Groups/" + g
-	d.sql("INSERT INTO core.project_groups VALUES ($1,$2,$3,'editor')", d.firm, d.project, g)
+	d.sql("INSERT INTO core.matter_groups VALUES ($1,$2,$3,'editor')", d.firm, d.matter, g)
 	inside := func(want ...string) {
 		t.Helper()
-		if n := d.number("SELECT count(*) FROM core.project_access WHERE project_id=$1 AND user_id = ANY($2)", d.project, want); n != len(want) || d.number("SELECT count(*) FROM core.project_access WHERE project_id=$1", d.project) != len(want) {
+		if n := d.number("SELECT count(*) FROM core.matter_access WHERE matter_id=$1 AND person_id = ANY($2)", d.matter, want); n != len(want) || d.number("SELECT count(*) FROM core.matter_access WHERE matter_id=$1", d.matter) != len(want) {
 			t.Errorf("%d of %v can open the matter", n, want)
 		}
 	}
@@ -204,7 +204,7 @@ func TestGroupsFollowTheDirectory(t *testing.T) {
 			t.Errorf("allowed by hand: %s", q)
 		}
 	}
-	d.sql("INSERT INTO core.ethical_walls (firm_id,group_id,project_id,reason,created_by) VALUES ($1,$2,$3,'x',$4)", d.firm, g, d.project, d.boss)
+	d.sql("INSERT INTO core.ethical_walls (firm_id,group_id,matter_id,reason,created_by) VALUES ($1,$2,$3,'x',$4)", d.firm, g, d.matter, d.boss)
 	d.call(409, "ours", "DELETE", at, "")
 	d.sql("UPDATE core.ethical_walls SET lifted_at=now()")
 	d.call(204, "ours", "DELETE", at, "")
@@ -213,7 +213,7 @@ func TestGroupsFollowTheDirectory(t *testing.T) {
 
 func TestPagesOfPeople(t *testing.T) {
 	d := setup(t)
-	d.sql("INSERT INTO core.users (id,firm_id,email) SELECT gen_random_uuid(),$1,'p'||n||'@f.test' FROM generate_series(1,24) n", d.firm)
+	d.sql("INSERT INTO core.people (id,firm_id,email) SELECT gen_random_uuid(),$1,'p'||n||'@f.test' FROM generate_series(1,24) n", d.firm)
 	seen := map[string]bool{}
 	for from := 1; from <= 25; from += 10 {
 		got := d.call(200, "ours", "GET", fmt.Sprintf("/Users?startIndex=%d&count=10", from), "")
@@ -234,7 +234,7 @@ func TestALoginSpeaksForItsOwnFirmOnly(t *testing.T) {
 	d := setup(t)
 	old := uuid.New()
 	d.sql("INSERT INTO core.firms VALUES ($1,'Old')", old)
-	d.sql("INSERT INTO core.users (id,firm_id,email) VALUES ($1,$2,'olga@old.test'),($3,$4,'guest@elsewhere.test')", uuid.New(), old, uuid.New(), d.firm)
+	d.sql("INSERT INTO core.people (id,firm_id,email) VALUES ($1,$2,'olga@old.test'),($3,$4,'guest@elsewhere.test')", uuid.New(), old, uuid.New(), d.firm)
 	for i, c := range []struct {
 		email, provider string
 		want            bool

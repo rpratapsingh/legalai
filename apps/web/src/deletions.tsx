@@ -5,7 +5,7 @@ import {
   type DeletionList,
   type DeletionRecord,
   type Hold,
-  type Project,
+  type Matter,
   read,
   type TrashedFile,
   type TrashedMatter,
@@ -62,16 +62,14 @@ function Sure({
   );
 }
 
-export function TrashFile({ projectId, id, name }: { projectId: string; id: string; name: string }) {
+export function TrashFile({ matterId, id, name }: { matterId: string; id: string; name: string }) {
   const cache = useQueryClient();
   const [sure, setSure] = useState(false);
   const go = useMutation({
     mutationFn: () =>
-      read(
-        core.PUT("/v1/projects/{projectId}/trash/{documentId}", { params: { path: { projectId, documentId: id } } }),
-      ),
+      read(core.PUT("/v1/matters/{matterId}/trash/{documentId}", { params: { path: { matterId, documentId: id } } })),
     onSuccess: () =>
-      Promise.all(["documents", "file-trash"].map((k) => cache.invalidateQueries({ queryKey: [k, projectId] }))),
+      Promise.all(["documents", "file-trash"].map((k) => cache.invalidateQueries({ queryKey: [k, matterId] }))),
   });
   if (!sure)
     return (
@@ -99,18 +97,18 @@ export function TrashFile({ projectId, id, name }: { projectId: string; id: stri
   );
 }
 
-export function FilesInTrash({ projectId, canEdit }: { projectId: string; canEdit: boolean }) {
+export function FilesInTrash({ matterId, canEdit }: { matterId: string; canEdit: boolean }) {
   const cache = useQueryClient();
   const list = useQuery<TrashedFile[]>({
-    queryKey: ["file-trash", projectId],
+    queryKey: ["file-trash", matterId],
     queryFn: async () =>
-      (await read(core.GET("/v1/projects/{projectId}/trash", { params: { path: { projectId } } }))).files,
+      (await read(core.GET("/v1/matters/{matterId}/trash", { params: { path: { matterId } } }))).files,
   });
   const back = useMutation({
     mutationFn: (documentId: string) =>
-      read(core.DELETE("/v1/projects/{projectId}/trash/{documentId}", { params: { path: { projectId, documentId } } })),
+      read(core.DELETE("/v1/matters/{matterId}/trash/{documentId}", { params: { path: { matterId, documentId } } })),
     onSettled: () =>
-      Promise.all(["documents", "file-trash"].map((k) => cache.invalidateQueries({ queryKey: [k, projectId] }))),
+      Promise.all(["documents", "file-trash"].map((k) => cache.invalidateQueries({ queryKey: [k, matterId] }))),
   });
   if (!list.data?.length) return null;
   return (
@@ -144,24 +142,22 @@ export function FilesInTrash({ projectId, canEdit }: { projectId: string; canEdi
 }
 
 /** The owner asks here. A firm admin decides. */
-export function DeleteMatter({ project }: { project: Project }) {
+export function DeleteMatter({ matter }: { matter: Matter }) {
   const cache = useQueryClient();
   const [sure, setSure] = useState(false);
-  const path = { params: { path: { projectId: project.id } } };
+  const path = { params: { path: { matterId: matter.id } } };
   const now = useQuery<Deletion>({
-    queryKey: ["deletion", project.id],
-    queryFn: () => read(core.GET("/v1/projects/{projectId}/deletion", path)),
+    queryKey: ["deletion", matter.id],
+    queryFn: () => read(core.GET("/v1/matters/{matterId}/deletion", path)),
   });
   const ask = useMutation({
     mutationFn: (want: boolean) =>
       read(
-        want
-          ? core.PUT("/v1/projects/{projectId}/deletion", path)
-          : core.DELETE("/v1/projects/{projectId}/deletion", path),
+        want ? core.PUT("/v1/matters/{matterId}/deletion", path) : core.DELETE("/v1/matters/{matterId}/deletion", path),
       ),
     onSuccess: () => {
       setSure(false);
-      return cache.invalidateQueries({ queryKey: ["deletion", project.id] });
+      return cache.invalidateQueries({ queryKey: ["deletion", matter.id] });
     },
   });
   const d = now.data;
@@ -198,8 +194,8 @@ export function DeleteMatter({ project }: { project: Project }) {
               onYes={() => ask.mutate(true)}
               onNo={() => setSure(false)}
             >
-              After the time in the trash, all files, threads, tables, dates and notes of “{project.name}” are erased
-              for good.
+              After the time in the trash, all files, threads, tables, dates and notes of “{matter.name}” are erased for
+              good.
             </Sure>
           )}
         </>
@@ -217,9 +213,9 @@ export function MattersInTrash() {
     queryFn: async () => (await read(core.GET("/v1/trash"))).matters,
   });
   const back = useMutation({
-    mutationFn: (projectId: string) => read(core.DELETE("/v1/trash/{projectId}", { params: { path: { projectId } } })),
+    mutationFn: (matterId: string) => read(core.DELETE("/v1/trash/{matterId}", { params: { path: { matterId } } })),
     onSettled: () =>
-      Promise.all(["trash", "projects", "clients"].map((k) => cache.invalidateQueries({ queryKey: [k] }))),
+      Promise.all(["trash", "matters", "clients"].map((k) => cache.invalidateQueries({ queryKey: [k] }))),
   });
   if (!list.data?.length) return null;
   return (
@@ -429,7 +425,7 @@ export function Holds() {
         core.POST("/v1/holds", {
           body: {
             id: id.current,
-            ...(target?.projectId ? { projectId: target.projectId } : { clientId: target?.clientId }),
+            ...(target?.matterId ? { matterId: target.matterId } : { clientId: target?.clientId }),
             reason: reason.trim(),
           },
         }),

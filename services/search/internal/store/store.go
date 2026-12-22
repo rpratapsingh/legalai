@@ -1,5 +1,5 @@
 // Package store keeps passages from firm documents and searches them. The index
-// is filtered by firm and project, and the text is then read from Postgres,
+// is filtered by firm and matter, and the text is then read from Postgres,
 // where the row rules check access again.
 package store
 
@@ -53,7 +53,7 @@ func (s *Server) EnsureIndex(ctx context.Context) error {
 	return s.Search.Do(ctx, http.MethodPut, "/"+s.Index, map[string]any{
 		"settings": map[string]any{"index": map[string]any{"knn": true, "number_of_shards": 1, "number_of_replicas": 0}},
 		"mappings": map[string]any{"dynamic": "strict", "properties": map[string]any{
-			"firm_id": keyword, "project_id": keyword, "document_id": keyword, "sections": keyword,
+			"firm_id": keyword, "matter_id": keyword, "document_id": keyword, "sections": keyword,
 			"name":   map[string]any{"type": "text"},
 			"body":   map[string]any{"type": "text", "analyzer": "english", "fields": map[string]any{"hindi": map[string]any{"type": "text", "analyzer": "hindi"}}},
 			"vector": map[string]any{"type": "knn_vector", "dimension": vectorSize, "method": map[string]any{"name": "hnsw", "engine": "lucene", "space_type": "cosinesimil"}},
@@ -74,13 +74,13 @@ func hide(ctx context.Context, what string, err error) error {
 
 // PutPassages is safe to repeat: the same text in the same place keeps its ID.
 func (s *Server) PutPassages(ctx context.Context, in *pb.PutPassagesRequest) (*pb.PutPassagesResponse, error) {
-	project, e1 := uuid.Parse(in.ProjectId)
+	matter, e1 := uuid.Parse(in.MatterId)
 	document, e2 := uuid.Parse(in.DocumentId)
 	if errors.Join(e1, e2) != nil || in.DocumentName == "" || len(in.Passages) == 0 || len(in.Passages) > maxPut {
 		return nil, status.Error(codes.InvalidArgument, "send 1 to 200 passages of one document")
 	}
 	who := authz.From(ctx)
-	ctx = usage.Carry(usage.With(ctx, who, project))
+	ctx = usage.Carry(usage.With(ctx, who, matter))
 	ids := make([]uuid.UUID, len(in.Passages))
 	texts := make([]string, len(in.Passages))
 	batch := &pgx.Batch{}
@@ -89,8 +89,8 @@ func (s *Server) PutPassages(ctx context.Context, in *pb.PutPassagesRequest) (*p
 			return nil, status.Error(codes.InvalidArgument, "a passage has no text or page")
 		}
 		ids[i], texts[i] = uuid.NewSHA1(namespace, fmt.Appendf(nil, "%s|%d|%s", document, p.Ordinal, p.Text)), p.Text
-		batch.Queue(`INSERT INTO search.passages (id,firm_id,project_id,document_id,document_name,ordinal,page,body) VALUES ($1,$2,$3,$4,$5,$6,$7,$8) ON CONFLICT (id) DO NOTHING`,
-			ids[i], who.FirmID(), project, document, in.DocumentName, p.Ordinal, p.Page, p.Text)
+		batch.Queue(`INSERT INTO search.passages (id,firm_id,matter_id,document_id,document_name,ordinal,page,body) VALUES ($1,$2,$3,$4,$5,$6,$7,$8) ON CONFLICT (id) DO NOTHING`,
+			ids[i], who.FirmID(), matter, document, in.DocumentName, p.Ordinal, p.Page, p.Text)
 	}
 	if err := s.DB.Write(ctx, who, func(tx pgx.Tx) error { return tx.SendBatch(ctx, batch).Close() }); err != nil {
 		return nil, hide(ctx, "put", err)
@@ -105,7 +105,7 @@ func (s *Server) PutPassages(ctx context.Context, in *pb.PutPassagesRequest) (*p
 		e := json.NewEncoder(&b)
 		for i := from; i < to; i++ {
 			_ = e.Encode(map[string]any{"index": map[string]any{"_index": s.Index, "_id": ids[i]}})
-			if err := e.Encode(map[string]any{"firm_id": who.FirmID(), "project_id": project, "document_id": document, "name": in.DocumentName,
+			if err := e.Encode(map[string]any{"firm_id": who.FirmID(), "matter_id": matter, "document_id": document, "name": in.DocumentName,
 				"sections": citation.Sections(texts[i]), "body": texts[i], "vector": r.Vectors[i-from].Values}); err != nil {
 				return nil, hide(ctx, "index", err)
 			}
@@ -117,17 +117,17 @@ func (s *Server) PutPassages(ctx context.Context, in *pb.PutPassagesRequest) (*p
 	return &pb.PutPassagesResponse{}, s.Search.Do(ctx, http.MethodPost, "/"+s.Index+"/_refresh", nil, nil)
 }
 
-func (s *Server) SearchProject(ctx context.Context, in *pb.SearchProjectRequest) (*pb.SearchProjectResponse, error) {
-	project, err := uuid.Parse(in.ProjectId)
+func (s *Server) SearchMatter(ctx context.Context, in *pb.SearchMatterRequest) (*pb.SearchMatterResponse, error) {
+	matter, err := uuid.Parse(in.MatterId)
 	q := strings.TrimSpace(in.Query)
 	if err != nil || q == "" || utf8.RuneCountInString(q) > 2000 || in.Limit < 1 || in.Limit > candidates {
-		return nil, status.Error(codes.InvalidArgument, "send a project, a query and a limit of 1 to 50")
+		return nil, status.Error(codes.InvalidArgument, "send a matter, a query and a limit of 1 to 50")
 	}
 	who := authz.From(ctx)
-	ctx = usage.Carry(usage.With(ctx, who, project))
+	ctx = usage.Carry(usage.With(ctx, who, matter))
 	trashed := []uuid.UUID{}
 	if err := s.DB.Write(ctx, who, func(tx pgx.Tx) error {
-		return tx.QueryRow(ctx, `SELECT core.trashed_files() FROM core.project_access WHERE project_id=$1`, project).Scan(&trashed)
+		return tx.QueryRow(ctx, `SELECT core.trashed_files() FROM core.matter_access WHERE matter_id=$1`, matter).Scan(&trashed)
 	}); err != nil {
 		return nil, hide(ctx, "access", err)
 	}
@@ -137,8 +137,8 @@ func (s *Server) SearchProject(ctx context.Context, in *pb.SearchProjectRequest)
 			return nil, status.Error(codes.InvalidArgument, "send up to 1000 file IDs")
 		}
 	}
-	// Inside both searches, before ranking, so nothing about other projects shows.
-	only := []any{map[string]any{"term": map[string]any{"firm_id": who.FirmID()}}, map[string]any{"term": map[string]any{"project_id": project}}}
+	// Inside both searches, before ranking, so nothing about other matters shows.
+	only := []any{map[string]any{"term": map[string]any{"firm_id": who.FirmID()}}, map[string]any{"term": map[string]any{"matter_id": matter}}}
 	if len(files) > 0 {
 		only = append(only, map[string]any{"terms": map[string]any{"document_id": files}})
 	}
@@ -175,11 +175,11 @@ func (s *Server) SearchProject(ctx context.Context, in *pb.SearchProjectRequest)
 		return nil, hide(ctx, "search", err)
 	}
 	found, err := s.read(ctx, who, `SELECT p.id::text, p.document_id::text, p.document_name, p.page, p.body, p.ordinal FROM unnest($1::uuid[]) WITH ORDINALITY w(id,n)
-		JOIN search.passages p ON p.id=w.id AND p.project_id=$2 ORDER BY w.n`, osearch.Merge(int(in.Limit), words, meaning), project)
+		JOIN search.passages p ON p.id=w.id AND p.matter_id=$2 ORDER BY w.n`, osearch.Merge(int(in.Limit), words, meaning), matter)
 	if err != nil {
 		return nil, hide(ctx, "read", err)
 	}
-	out := &pb.SearchProjectResponse{Passages: found, KeywordOnly: keywordOnly}
+	out := &pb.SearchMatterResponse{Passages: found, KeywordOnly: keywordOnly}
 	if len(meaning) > 0 {
 		out.Closeness = meaning[0].Score
 	}

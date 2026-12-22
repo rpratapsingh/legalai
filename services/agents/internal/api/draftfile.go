@@ -18,7 +18,7 @@ func (s *server) ExportDraft(ctx context.Context, r ExportDraftRequestObject) (E
 	if err != nil {
 		return nil, err
 	}
-	body, size, name, err := s.logged(ctx, d.ProjectId, "draft", &r.DraftId, "word", "docx", raw)
+	body, size, name, err := s.logged(ctx, d.MatterId, "draft", &r.DraftId, "word", "docx", raw)
 	if err != nil {
 		return nil, err
 	}

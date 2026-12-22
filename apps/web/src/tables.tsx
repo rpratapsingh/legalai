@@ -4,7 +4,7 @@ import {
   type CellDetail,
   type ColumnQuestion,
   core,
-  type Project,
+  type Matter,
   type ProposedTable,
   read,
   type ReviewTable,
@@ -59,23 +59,22 @@ const states: Record<TableCell["status"], { text: string; look: Look }> = {
 const unfinished = (c: TableCell) => !c.confirmed && (c.status === "failed" || c.status === "stopped");
 export const toCheck = (c: TableCell) => !c.confirmed && (c.status === "check" || unfinished(c));
 
-export function Tables({ project }: { project: Project }) {
+export function Tables({ matter }: { matter: Matter }) {
   const [making, setMaking] = useState(false);
   const list = useQuery<TableSummary[]>({
-    queryKey: ["tables", project.id],
+    queryKey: ["tables", matter.id],
     queryFn: async () =>
-      (await read(agents.GET("/v1/projects/{projectId}/tables", { params: { path: { projectId: project.id } } })))
-        .tables,
+      (await read(agents.GET("/v1/matters/{matterId}/tables", { params: { path: { matterId: matter.id } } }))).tables,
     refetchInterval: (q) => (q.state.data?.some((t) => t.working) ? 3000 : false),
   });
-  if (making) return <NewTable project={project} onCancel={() => setMaking(false)} />;
+  if (making) return <NewTable matter={matter} onCancel={() => setMaking(false)} />;
   return (
     <>
       <div className="mb-4 flex items-start justify-between gap-4">
         <p className="m-0 text-soft">
           Ask the same questions of many files. Every answer opens at its place in the file.
         </p>
-        {canEdit(project) && <Button onClick={() => setMaking(true)}>New table</Button>}
+        {canEdit(matter) && <Button onClick={() => setMaking(true)}>New table</Button>}
       </div>
       {list.isPending && <Waiting>Loading tables…</Waiting>}
       {list.error && <Problem error={list.error} retry={() => void list.refetch()} />}
@@ -85,8 +84,8 @@ export function Tables({ project }: { project: Project }) {
           {list.data.map((t) => (
             <li key={t.id}>
               <Link
-                to="/projects/$projectId/tables/$tableId"
-                params={{ projectId: project.id, tableId: t.id }}
+                to="/matters/$matterId/tables/$tableId"
+                params={{ matterId: matter.id, tableId: t.id }}
                 className="flex items-center justify-between gap-4 border-t border-line px-2 py-2.5 text-ink no-underline hover:bg-side"
               >
                 <span className="min-w-0">
@@ -119,11 +118,11 @@ const useSuggestions = () =>
     staleTime: Infinity,
     queryFn: () => read(agents.GET("/v1/table-suggestions")),
   });
-const useFiles = (projectId: string) =>
+const useFiles = (matterId: string) =>
   useQuery({
-    queryKey: ["documents", projectId],
+    queryKey: ["documents", matterId],
     queryFn: async () =>
-      (await read(core.GET("/v1/projects/{projectId}/documents", { params: { path: { projectId } } }))).documents,
+      (await read(core.GET("/v1/matters/{matterId}/documents", { params: { path: { matterId } } }))).documents,
   });
 
 /** Writes a question of one's own. */
@@ -182,17 +181,17 @@ function OwnQuestion({ onAdd }: { onAdd: (q: ColumnQuestion) => void }) {
 }
 
 export function Files({
-  projectId,
+  matterId,
   without = [],
   chosen,
   onChange,
 }: {
-  projectId: string;
+  matterId: string;
   without?: string[];
   chosen: string[];
   onChange: (ids: string[]) => void;
 }) {
-  const files = useFiles(projectId);
+  const files = useFiles(matterId);
   const all = (files.data ?? []).filter((f) => f.status === "ready" && !without.includes(f.id));
   const left = (files.data ?? []).filter((f) => f.status !== "ready").length;
   if (files.isPending) return <Waiting>Loading files…</Waiting>;
@@ -253,7 +252,7 @@ export function readings(
   };
 }
 
-function NewTable({ project, onCancel }: { project: Project; onCancel: () => void }) {
+function NewTable({ matter, onCancel }: { matter: Matter; onCancel: () => void }) {
   const go = useNavigate();
   const cache = useQueryClient();
   const suggestions = useSuggestions();
@@ -261,21 +260,21 @@ function NewTable({ project, onCancel }: { project: Project; onCancel: () => voi
   const [title, setTitle] = useState("");
   const [picked, setPicked] = useState<ColumnQuestion[]>([]);
   const [files, setFiles] = useState<string[]>([]);
-  const offered = suggestions.data?.byKind[project.kind] ?? [];
+  const offered = suggestions.data?.byKind[matter.kind] ?? [];
   const has = (q: ColumnQuestion) => picked.some((p) => p.question === q.question);
   const toggle = (q: ColumnQuestion) =>
     setPicked(has(q) ? picked.filter((p) => p.question !== q.question) : [...picked, q]);
   const create = useMutation({
     mutationFn: () =>
       read(
-        agents.POST("/v1/projects/{projectId}/tables", {
-          params: { path: { projectId: project.id } },
+        agents.POST("/v1/matters/{matterId}/tables", {
+          params: { path: { matterId: matter.id } },
           body: { id, title: title.trim(), columns: picked, documents: files },
         }),
       ),
     onSuccess: () => {
-      void cache.invalidateQueries({ queryKey: ["tables", project.id] });
-      void go({ to: "/projects/$projectId/tables/$tableId", params: { projectId: project.id, tableId: id } });
+      void cache.invalidateQueries({ queryKey: ["tables", matter.id] });
+      void go({ to: "/matters/$matterId/tables/$tableId", params: { matterId: matter.id, tableId: id } });
     },
   });
   const size = readings(files.length, picked.length, suggestions.data);
@@ -337,7 +336,7 @@ function NewTable({ project, onCancel }: { project: Project; onCancel: () => voi
       <Eyebrow as="h3" className="mt-6 mb-2">
         Files
       </Eyebrow>
-      <Files projectId={project.id} chosen={files} onChange={setFiles} />
+      <Files matterId={matter.id} chosen={files} onChange={setFiles} />
       {create.error && <Problem error={create.error} />}
       <div className="mt-6 flex flex-wrap items-center gap-3">
         <Button
@@ -357,7 +356,7 @@ function NewTable({ project, onCancel }: { project: Project; onCancel: () => voi
   );
 }
 
-export function TableView({ project, tableId }: { project: Project; tableId: string }) {
+export function TableView({ matter, tableId }: { matter: Matter; tableId: string }) {
   const cache = useQueryClient();
   const params = { path: { tableId } };
   const key = ["table", tableId];
@@ -399,7 +398,7 @@ export function TableView({ project, tableId }: { project: Project; tableId: str
       </div>
     );
   const t = table.data,
-    edit = canEdit(project);
+    edit = canEdit(matter);
   const at = new Map(t.cells.map((c) => [c.documentId + c.columnId, c]));
   const done = t.cells.filter((c) => c.status !== "queued" && c.status !== "reading").length;
   const doubt = t.cells.filter(toCheck).length,
@@ -468,12 +467,7 @@ export function TableView({ project, tableId }: { project: Project; tableId: str
         )}
         {adding === "files" && (
           <div className="pb-4">
-            <Files
-              projectId={project.id}
-              without={t.rows.map((r) => r.documentId)}
-              chosen={files}
-              onChange={setFiles}
-            />
+            <Files matterId={matter.id} without={t.rows.map((r) => r.documentId)} chosen={files} onChange={setFiles} />
             <div className="mt-2 flex items-center gap-3">
               <Button disabled={!files.length || grow.isPending} onClick={() => grow.mutate({ documents: files })}>
                 Read these files
@@ -541,7 +535,7 @@ export function TableView({ project, tableId }: { project: Project; tableId: str
         </div>
       </main>
       {source ? (
-        <SourcePanel projectId={project.id} source={source} onClose={() => setSource(undefined)} />
+        <SourcePanel matterId={matter.id} source={source} onClose={() => setSource(undefined)} />
       ) : (
         open && (
           <CellPanel
@@ -773,11 +767,11 @@ function CellPanel({
 
 /** A table the agent suggests in a thread. Nothing is read until a lawyer makes it. */
 export function ProposedTableCard({
-  projectId,
+  matterId,
   table,
   canEdit: edit,
 }: {
-  projectId: string;
+  matterId: string;
   table: ProposedTable;
   canEdit: boolean;
 }) {
@@ -799,14 +793,14 @@ export function ProposedTableCard({
   const create = useMutation({
     mutationFn: () =>
       read(
-        agents.POST("/v1/projects/{projectId}/tables", {
-          params: { path: { projectId } },
+        agents.POST("/v1/matters/{matterId}/tables", {
+          params: { path: { matterId } },
           body: { id: table.id, title: table.title, columns: table.columns, documents: table.files.map((f) => f.id) },
         }),
       ),
     onSuccess: async () => {
       cache.setQueryData([...key, "made"], true);
-      await cache.invalidateQueries({ queryKey: ["tables", projectId] });
+      await cache.invalidateQueries({ queryKey: ["tables", matterId] });
     },
   });
   return (
@@ -837,8 +831,8 @@ export function ProposedTableCard({
       <div className="mt-2 flex flex-wrap items-center gap-3 text-[13px]">
         {made.data ? (
           <Link
-            to="/projects/$projectId/tables/$tableId"
-            params={{ projectId, tableId: table.id }}
+            to="/matters/$matterId/tables/$tableId"
+            params={{ matterId, tableId: table.id }}
             className="font-medium text-ink"
           >
             Open the table

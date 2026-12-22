@@ -70,15 +70,15 @@ func (s *server) StartTask(ctx context.Context, r StartTaskRequestObject) (Start
 		thread = *r.Body.ThreadId
 	}
 	// Each step is safe to repeat, so a person who tries again completes the start.
-	if _, err := s.Threads.OpenThread(authz.Pass(ctx, who), &rpb.OpenThreadRequest{ThreadId: thread.String(), ProjectId: r.ProjectId.String(), Title: asked}); err != nil {
+	if _, err := s.Threads.OpenThread(authz.Pass(ctx, who), &rpb.OpenThreadRequest{ThreadId: thread.String(), MatterId: r.MatterId.String(), Title: asked}); err != nil {
 		return nil, err
 	}
-	if _, err := s.Core.StartWork(authz.Pass(ctx, who), &corepb.StartWorkRequest{WorkId: id.String(), ProjectId: r.ProjectId.String(), Kind: "task"}); err != nil {
+	if _, err := s.Core.StartWork(authz.Pass(ctx, who), &corepb.StartWorkRequest{WorkId: id.String(), MatterId: r.MatterId.String(), Kind: "task"}); err != nil {
 		return nil, err
 	}
 	if err := s.DB.Write(ctx, who, func(tx pgx.Tx) error {
-		_, err := tx.Exec(ctx, `INSERT INTO agents.tasks (id,firm_id,project_id,thread_id,started_by,body,confirmed,recipe,recipe_version) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9) ON CONFLICT (id) DO NOTHING`,
-			id, who.FirmID(), r.ProjectId, thread, who.UserID(), asked, r.Body.Confirmed != nil && *r.Body.Confirmed, recipe.Name, recipe.Version)
+		_, err := tx.Exec(ctx, `INSERT INTO agents.tasks (id,firm_id,matter_id,thread_id,started_by,body,confirmed,recipe,recipe_version) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9) ON CONFLICT (id) DO NOTHING`,
+			id, who.FirmID(), r.MatterId, thread, who.PersonID(), asked, r.Body.Confirmed != nil && *r.Body.Confirmed, recipe.Name, recipe.Version)
 		return err
 	}); err != nil {
 		return nil, err
@@ -165,10 +165,10 @@ func (s *server) ListTasks(ctx context.Context, r ListTasksRequestObject) (ListT
 	out := TaskList{Tasks: []Task{}}
 	var saved [][]seen
 	err := s.DB.Write(ctx, authz.From(ctx), func(tx pgx.Tx) error {
-		if err := visible(ctx, tx, r.ProjectId); err != nil {
+		if err := visible(ctx, tx, r.MatterId); err != nil {
 			return err
 		}
-		rows, err := tx.Query(ctx, `SELECT id, body, created_at, `+taskState+`WHERE t.project_id=$1 AND t.thread_id=$2 ORDER BY created_at LIMIT 100`, r.ProjectId, r.ThreadId)
+		rows, err := tx.Query(ctx, `SELECT id, body, created_at, `+taskState+`WHERE t.matter_id=$1 AND t.thread_id=$2 ORDER BY created_at LIMIT 100`, r.MatterId, r.ThreadId)
 		if err != nil {
 			return err
 		}
@@ -276,7 +276,7 @@ func (s *server) stream(w http.ResponseWriter, r *http.Request) {
 func (s *server) StopTask(ctx context.Context, r StopTaskRequestObject) (StopTaskResponseObject, error) {
 	if err := s.DB.Write(ctx, authz.From(ctx), func(tx pgx.Tx) error {
 		var one int
-		return tx.QueryRow(ctx, `SELECT 1 FROM agents.tasks WHERE id=$1 AND status IN ('working','waiting') AND core.can_edit(project_id)`, r.TaskId).Scan(&one)
+		return tx.QueryRow(ctx, `SELECT 1 FROM agents.tasks WHERE id=$1 AND status IN ('working','waiting') AND core.can_edit(matter_id)`, r.TaskId).Scan(&one)
 	}); err != nil {
 		return nil, err
 	}
@@ -290,11 +290,11 @@ func (s *server) AddMessage(ctx context.Context, r AddMessageRequestObject) (Add
 	}
 	who := authz.From(ctx)
 	return AddMessage202Response{}, s.DB.Write(ctx, who, func(tx pgx.Tx) error {
-		var project uuid.UUID
-		if err := tx.QueryRow(ctx, `SELECT project_id FROM agents.tasks WHERE id=$1 AND status='working' AND core.can_edit(project_id) FOR UPDATE`, r.TaskId).Scan(&project); err != nil {
+		var matter uuid.UUID
+		if err := tx.QueryRow(ctx, `SELECT matter_id FROM agents.tasks WHERE id=$1 AND status='working' AND core.can_edit(matter_id) FOR UPDATE`, r.TaskId).Scan(&matter); err != nil {
 			return err
 		}
-		_, err := tasks.Show(ctx, tx, who.FirmID(), project, r.TaskId.String(), "message:"+r.Body.Id.String(), "message", map[string]any{"text": said})
+		_, err := tasks.Show(ctx, tx, who.FirmID(), matter, r.TaskId.String(), "message:"+r.Body.Id.String(), "message", map[string]any{"text": said})
 		return err
 	})
 }
@@ -306,15 +306,15 @@ func (s *server) ReplyToTask(ctx context.Context, r ReplyToTaskRequestObject) (R
 	}
 	who := authz.From(ctx)
 	if err := s.DB.Write(ctx, who, func(tx pgx.Tx) error {
-		var project uuid.UUID
+		var matter uuid.UUID
 		// The step takes one reply only, so two people cannot both answer.
-		if err := tx.QueryRow(ctx, `UPDATE agents.steps SET status='done', result=$3 WHERE id=$1 AND task_id=$2 AND status='waiting' RETURNING project_id`, r.Body.QuestionId, r.TaskId, "The lawyer answered: "+said).Scan(&project); err != nil {
+		if err := tx.QueryRow(ctx, `UPDATE agents.steps SET status='done', result=$3 WHERE id=$1 AND task_id=$2 AND status='waiting' RETURNING matter_id`, r.Body.QuestionId, r.TaskId, "The lawyer answered: "+said).Scan(&matter); err != nil {
 			return err
 		}
 		if _, err := tx.Exec(ctx, `UPDATE agents.tasks SET status='working' WHERE id=$1 AND status='waiting' AND NOT EXISTS (SELECT 1 FROM agents.steps WHERE task_id=$1 AND status='waiting')`, r.TaskId); err != nil {
 			return err
 		}
-		_, err := tasks.Show(ctx, tx, who.FirmID(), project, r.TaskId.String(), "reply:"+r.Body.QuestionId.String(), "reply", map[string]any{"text": said})
+		_, err := tasks.Show(ctx, tx, who.FirmID(), matter, r.TaskId.String(), "reply:"+r.Body.QuestionId.String(), "reply", map[string]any{"text": said})
 		return err
 	}); err != nil {
 		return nil, err
@@ -345,12 +345,12 @@ func (s *server) GetStep(ctx context.Context, r GetStepRequestObject) (GetStepRe
 }
 
 func waitingTasks(ctx context.Context, tx pgx.Tx) ([]WaitingTask, error) {
-	rows, err := tx.Query(ctx, `SELECT t.id, t.project_id, t.thread_id, (SELECT e.data->'question'->>'text' FROM agents.events e WHERE e.task_id=t.id AND e.kind='question' ORDER BY e.number DESC LIMIT 1)
-		FROM agents.tasks t WHERE t.status='waiting' AND core.can_edit(t.project_id) ORDER BY t.created_at LIMIT 50`)
+	rows, err := tx.Query(ctx, `SELECT t.id, t.matter_id, t.thread_id, (SELECT e.data->'question'->>'text' FROM agents.events e WHERE e.task_id=t.id AND e.kind='question' ORDER BY e.number DESC LIMIT 1)
+		FROM agents.tasks t WHERE t.status='waiting' AND core.can_edit(t.matter_id) ORDER BY t.created_at LIMIT 50`)
 	if err != nil {
 		return nil, err
 	}
 	return pgx.CollectRows(rows, func(row pgx.CollectableRow) (t WaitingTask, err error) {
-		return t, row.Scan(&t.Id, &t.ProjectId, &t.ThreadId, &t.Question)
+		return t, row.Scan(&t.Id, &t.MatterId, &t.ThreadId, &t.Question)
 	})
 }

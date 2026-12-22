@@ -24,13 +24,13 @@ function keep(file: Blob, name: string) {
 
 /** Saves a file of the matter as it is. The link lasts a minute, so it is used at once and without our cookies. */
 export function SaveFile({
-  projectId,
+  matterId,
   id,
   name,
   label = "Save",
   quiet = true,
 }: {
-  projectId: string;
+  matterId: string;
   id: string;
   name: string;
   label?: string;
@@ -39,8 +39,8 @@ export function SaveFile({
   const save = useMutation({
     mutationFn: async () => {
       const link = await read(
-        core.POST("/v1/projects/{projectId}/documents/{documentId}/link", {
-          params: { path: { projectId, documentId: id }, query: { save: true } },
+        core.POST("/v1/matters/{matterId}/documents/{documentId}/link", {
+          params: { path: { matterId, documentId: id }, query: { save: true } },
         }),
       );
       const got = await fetch(link.url, { credentials: "omit", referrerPolicy: "no-referrer", cache: "no-store" });

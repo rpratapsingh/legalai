@@ -19,10 +19,10 @@ import (
 const _ = grpc.SupportPackageIsVersion9
 
 const (
-	SearchService_PutPassages_FullMethodName   = "/legalai.search.v1.SearchService/PutPassages"
-	SearchService_SearchProject_FullMethodName = "/legalai.search.v1.SearchService/SearchProject"
-	SearchService_GetContext_FullMethodName    = "/legalai.search.v1.SearchService/GetContext"
-	SearchService_ListPassages_FullMethodName  = "/legalai.search.v1.SearchService/ListPassages"
+	SearchService_PutPassages_FullMethodName  = "/legalai.search.v1.SearchService/PutPassages"
+	SearchService_SearchMatter_FullMethodName = "/legalai.search.v1.SearchService/SearchMatter"
+	SearchService_GetContext_FullMethodName   = "/legalai.search.v1.SearchService/GetContext"
+	SearchService_ListPassages_FullMethodName = "/legalai.search.v1.SearchService/ListPassages"
 )
 
 // SearchServiceClient is the client API for SearchService service.
@@ -30,10 +30,10 @@ const (
 // For semantics around ctx use and closing/ending streaming RPCs, please refer to https://pkg.go.dev/google.golang.org/grpc/?tab=doc#ClientConn.NewStream.
 //
 // Passages from a firm's own documents. Every call carries a signed identity
-// and reaches one project only.
+// and reaches one matter only.
 type SearchServiceClient interface {
 	PutPassages(ctx context.Context, in *PutPassagesRequest, opts ...grpc.CallOption) (*PutPassagesResponse, error)
-	SearchProject(ctx context.Context, in *SearchProjectRequest, opts ...grpc.CallOption) (*SearchProjectResponse, error)
+	SearchMatter(ctx context.Context, in *SearchMatterRequest, opts ...grpc.CallOption) (*SearchMatterResponse, error)
 	// The passage with the ones just before and after it.
 	GetContext(ctx context.Context, in *GetContextRequest, opts ...grpc.CallOption) (*GetContextResponse, error)
 	// One document's passages in reading order, a page of results at a time.
@@ -58,10 +58,10 @@ func (c *searchServiceClient) PutPassages(ctx context.Context, in *PutPassagesRe
 	return out, nil
 }
 
-func (c *searchServiceClient) SearchProject(ctx context.Context, in *SearchProjectRequest, opts ...grpc.CallOption) (*SearchProjectResponse, error) {
+func (c *searchServiceClient) SearchMatter(ctx context.Context, in *SearchMatterRequest, opts ...grpc.CallOption) (*SearchMatterResponse, error) {
 	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
-	out := new(SearchProjectResponse)
-	err := c.cc.Invoke(ctx, SearchService_SearchProject_FullMethodName, in, out, cOpts...)
+	out := new(SearchMatterResponse)
+	err := c.cc.Invoke(ctx, SearchService_SearchMatter_FullMethodName, in, out, cOpts...)
 	if err != nil {
 		return nil, err
 	}
@@ -93,10 +93,10 @@ func (c *searchServiceClient) ListPassages(ctx context.Context, in *ListPassages
 // for forward compatibility.
 //
 // Passages from a firm's own documents. Every call carries a signed identity
-// and reaches one project only.
+// and reaches one matter only.
 type SearchServiceServer interface {
 	PutPassages(context.Context, *PutPassagesRequest) (*PutPassagesResponse, error)
-	SearchProject(context.Context, *SearchProjectRequest) (*SearchProjectResponse, error)
+	SearchMatter(context.Context, *SearchMatterRequest) (*SearchMatterResponse, error)
 	// The passage with the ones just before and after it.
 	GetContext(context.Context, *GetContextRequest) (*GetContextResponse, error)
 	// One document's passages in reading order, a page of results at a time.
@@ -114,8 +114,8 @@ type UnimplementedSearchServiceServer struct{}
 func (UnimplementedSearchServiceServer) PutPassages(context.Context, *PutPassagesRequest) (*PutPassagesResponse, error) {
 	return nil, status.Error(codes.Unimplemented, "method PutPassages not implemented")
 }
-func (UnimplementedSearchServiceServer) SearchProject(context.Context, *SearchProjectRequest) (*SearchProjectResponse, error) {
-	return nil, status.Error(codes.Unimplemented, "method SearchProject not implemented")
+func (UnimplementedSearchServiceServer) SearchMatter(context.Context, *SearchMatterRequest) (*SearchMatterResponse, error) {
+	return nil, status.Error(codes.Unimplemented, "method SearchMatter not implemented")
 }
 func (UnimplementedSearchServiceServer) GetContext(context.Context, *GetContextRequest) (*GetContextResponse, error) {
 	return nil, status.Error(codes.Unimplemented, "method GetContext not implemented")
@@ -162,20 +162,20 @@ func _SearchService_PutPassages_Handler(srv interface{}, ctx context.Context, de
 	return interceptor(ctx, in, info, handler)
 }
 
-func _SearchService_SearchProject_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
-	in := new(SearchProjectRequest)
+func _SearchService_SearchMatter_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(SearchMatterRequest)
 	if err := dec(in); err != nil {
 		return nil, err
 	}
 	if interceptor == nil {
-		return srv.(SearchServiceServer).SearchProject(ctx, in)
+		return srv.(SearchServiceServer).SearchMatter(ctx, in)
 	}
 	info := &grpc.UnaryServerInfo{
 		Server:     srv,
-		FullMethod: SearchService_SearchProject_FullMethodName,
+		FullMethod: SearchService_SearchMatter_FullMethodName,
 	}
 	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
-		return srv.(SearchServiceServer).SearchProject(ctx, req.(*SearchProjectRequest))
+		return srv.(SearchServiceServer).SearchMatter(ctx, req.(*SearchMatterRequest))
 	}
 	return interceptor(ctx, in, info, handler)
 }
@@ -228,8 +228,8 @@ var SearchService_ServiceDesc = grpc.ServiceDesc{
 			Handler:    _SearchService_PutPassages_Handler,
 		},
 		{
-			MethodName: "SearchProject",
-			Handler:    _SearchService_SearchProject_Handler,
+			MethodName: "SearchMatter",
+			Handler:    _SearchService_SearchMatter_Handler,
 		},
 		{
 			MethodName: "GetContext",

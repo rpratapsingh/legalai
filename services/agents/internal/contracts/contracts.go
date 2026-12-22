@@ -107,7 +107,7 @@ func (a *Activities) begin(ctx context.Context, who authz.AccessScope, run, id s
 // it got, so a crash costs one batch. Then it judges what was found.
 func (a *Activities) Do(ctx context.Context, run, id string) error {
 	defer temporalx.KeepAlive(ctx)()
-	who, project, err := a.Base.Open(ctx, run)
+	who, matter, err := a.Base.Open(ctx, run)
 	if err != nil {
 		return err
 	}
@@ -139,8 +139,8 @@ func (a *Activities) Do(ctx context.Context, run, id string) error {
 		}
 		if err := a.Base.Save(ctx, who, "saving what the contract says", func(tx pgx.Tx) error {
 			for i, p := range places {
-				if _, err := tx.Exec(ctx, `INSERT INTO agents.contract_quotes (rule_id,number,firm_id,project_id,review_id,quote,passage_id,page) VALUES ($1,$2,$3,$4,$5,$6,$7,$8) ON CONFLICT DO NOTHING`,
-					id, from*100+i+1, who.FirmID(), project, r.review, p.quote, p.passage.Id, p.passage.Page); err != nil {
+				if _, err := tx.Exec(ctx, `INSERT INTO agents.contract_quotes (rule_id,number,firm_id,matter_id,review_id,quote,passage_id,page) VALUES ($1,$2,$3,$4,$5,$6,$7,$8) ON CONFLICT DO NOTHING`,
+					id, from*100+i+1, who.FirmID(), matter, r.review, p.quote, p.passage.Id, p.passage.Page); err != nil {
 					return err
 				}
 			}
@@ -153,7 +153,7 @@ func (a *Activities) Do(ctx context.Context, run, id string) error {
 			break
 		}
 	}
-	return a.judge(ctx, run, project, r)
+	return a.judge(ctx, run, matter, r)
 }
 
 type place struct {
@@ -217,7 +217,7 @@ type result struct {
 	old, new             string // a proposed edit, when new is set
 }
 
-func (a *Activities) judge(ctx context.Context, run string, project uuid.UUID, r rule) error {
+func (a *Activities) judge(ctx context.Context, run string, matter uuid.UUID, r rule) error {
 	who, _, err := a.Base.Open(ctx, run)
 	if err != nil {
 		return err
@@ -296,8 +296,8 @@ func (a *Activities) judge(ctx context.Context, run string, project uuid.UUID, r
 			}
 		}
 		if out.quote != "" {
-			if _, err := tx.Exec(ctx, `INSERT INTO agents.contract_quotes (rule_id,number,firm_id,project_id,review_id,quote,passage_id,page,decides) VALUES ($1,0,$2,$3,$4,$5,$6,$7,true) ON CONFLICT DO NOTHING`,
-				r.id, who.FirmID(), project, r.review, out.quote, out.passage.Id, out.passage.Page); err != nil {
+			if _, err := tx.Exec(ctx, `INSERT INTO agents.contract_quotes (rule_id,number,firm_id,matter_id,review_id,quote,passage_id,page,decides) VALUES ($1,0,$2,$3,$4,$5,$6,$7,true) ON CONFLICT DO NOTHING`,
+				r.id, who.FirmID(), matter, r.review, out.quote, out.passage.Id, out.passage.Page); err != nil {
 				return err
 			}
 		}
@@ -309,8 +309,8 @@ func (a *Activities) judge(ctx context.Context, run string, project uuid.UUID, r
 		if out.old != "" {
 			at, page = &out.passage.Id, &out.passage.Page
 		}
-		_, err = tx.Exec(ctx, `INSERT INTO agents.contract_edits (id,firm_id,project_id,review_id,rule_id,old_text,new_text,passage_id,page) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9) ON CONFLICT (rule_id) DO NOTHING`,
-			uuid.New(), who.FirmID(), project, r.review, r.id, out.old, out.new, at, page)
+		_, err = tx.Exec(ctx, `INSERT INTO agents.contract_edits (id,firm_id,matter_id,review_id,rule_id,old_text,new_text,passage_id,page) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9) ON CONFLICT (rule_id) DO NOTHING`,
+			uuid.New(), who.FirmID(), matter, r.review, r.id, out.old, out.new, at, page)
 		return err
 	})
 }

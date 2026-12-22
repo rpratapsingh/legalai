@@ -31,7 +31,7 @@ func (f *fakes) ReadDocument(_ context.Context, id uuid.UUID) error {
 	return nil
 }
 
-func TestProjectsOverHTTP(t *testing.T) {
+func TestMattersOverHTTP(t *testing.T) {
 	ctx := context.Background()
 	adminURL, appURL := testdb.New(t, "app_core", migrations.FS)
 	db, err := tenantdb.Open(ctx, appURL, "")
@@ -48,17 +48,17 @@ func TestProjectsOverHTTP(t *testing.T) {
 	if _, err := conn.Exec(ctx, "INSERT INTO core.firms VALUES ($1,'F')", firm); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := conn.Exec(ctx, "INSERT INTO core.users (id,firm_id,email) VALUES ($1,$3,'a@example.test'),($2,$3,'b@example.test')", asha, bilal, firm); err != nil {
+	if _, err := conn.Exec(ctx, "INSERT INTO core.people (id,firm_id,email) VALUES ($1,$3,'a@example.test'),($2,$3,'b@example.test')", asha, bilal, firm); err != nil {
 		t.Fatal(err)
 	}
 	pub, key, _ := ed25519.GenerateKey(nil)
 	store := &fakes{}
 	h := New(db, store, store, nil, nil, nil, nil, pub)
-	call := func(user uuid.UUID, method, path, body string) (int, string) {
+	call := func(person uuid.UUID, method, path, body string) (int, string) {
 		r := httptest.NewRequest(method, path, strings.NewReader(body))
 		r.Header.Set("Content-Type", "application/json")
-		if user != uuid.Nil {
-			token, _ := authz.Issue(key, firm, user, time.Now())
+		if person != uuid.Nil {
+			token, _ := authz.Issue(key, firm, person, time.Now())
 			r.Header.Set(authz.Header, token)
 		}
 		w := httptest.NewRecorder()
@@ -72,46 +72,46 @@ func TestProjectsOverHTTP(t *testing.T) {
 		}
 		return body
 	}
-	ok := func(code int, user uuid.UUID, method, path, body string) string {
+	ok := func(code int, person uuid.UUID, method, path, body string) string {
 		t.Helper()
-		c, b := call(user, method, path, body)
+		c, b := call(person, method, path, body)
 		return want(code, c, b)
 	}
-	client := func(user uuid.UUID, name string) string {
+	client := func(person uuid.UUID, name string) string {
 		var c Client
-		_ = json.Unmarshal([]byte(ok(201, user, "POST", "/v1/clients", `{"name":"`+name+`"}`)), &c)
+		_ = json.Unmarshal([]byte(ok(201, person, "POST", "/v1/clients", `{"name":"`+name+`"}`)), &c)
 		return c.Id.String()
 	}
-	project := func(user uuid.UUID, clientID, opposing string) (p CreatedProject) {
-		_ = json.Unmarshal([]byte(ok(201, user, "POST", "/v1/projects", `{"clientId":"`+clientID+`","name":"Dispute","kind":"litigation","opposingParty":"`+opposing+`"}`)), &p)
+	matter := func(person uuid.UUID, clientID, opposing string) (p CreatedMatter) {
+		_ = json.Unmarshal([]byte(ok(201, person, "POST", "/v1/matters", `{"clientId":"`+clientID+`","name":"Dispute","kind":"litigation","opposingParty":"`+opposing+`"}`)), &p)
 		return p
 	}
-	ok(401, uuid.Nil, "GET", "/v1/projects", "")
+	ok(401, uuid.Nil, "GET", "/v1/matters", "")
 	c1 := client(asha, "Sample Client Ltd")
 	client(bilal, "Example Traders Pvt. Ltd.")
-	p := project(asha, c1, "EXAMPLE TRADERS")
+	p := matter(asha, c1, "EXAMPLE TRADERS")
 	if !p.PossibleConflict {
 		t.Error("an opposing party who is a client was not flagged")
 	}
-	if project(asha, c1, "Someone Else").PossibleConflict || project(asha, c1, "").PossibleConflict {
+	if matter(asha, c1, "Someone Else").PossibleConflict || matter(asha, c1, "").PossibleConflict {
 		t.Error("conflict flagged without a reason")
 	}
-	path := "/v1/projects/" + p.Id.String()
+	path := "/v1/matters/" + p.Id.String()
 	if b := ok(200, asha, "GET", path, ""); !strings.Contains(b, "Sample Client Ltd") || !strings.Contains(b, `"role":"owner"`) {
-		t.Errorf("project is missing its client or role: %s", b)
+		t.Errorf("matter is missing its client or role: %s", b)
 	}
-	hidden, missing := ok(404, bilal, "GET", path, ""), ok(404, bilal, "GET", "/v1/projects/"+uuid.NewString(), "")
+	hidden, missing := ok(404, bilal, "GET", path, ""), ok(404, bilal, "GET", "/v1/matters/"+uuid.NewString(), "")
 	if hidden != missing {
-		t.Error("a hidden project can be told apart from one that does not exist")
+		t.Error("a hidden matter can be told apart from one that does not exist")
 	}
-	ok(404, bilal, "POST", "/v1/projects", `{"clientId":"`+c1+`","name":"x","kind":"litigation"}`)
+	ok(404, bilal, "POST", "/v1/matters", `{"clientId":"`+c1+`","name":"x","kind":"litigation"}`)
 	ok(404, bilal, "PUT", path+"/members/"+bilal.String(), `{"role":"owner"}`)
 	if b := ok(200, bilal, "GET", "/v1/clients", ""); strings.Contains(b, "Sample Client") {
 		t.Errorf("another team's client is listed: %s", b)
 	}
 	ok(204, asha, "PUT", path+"/members/"+bilal.String(), `{"role":"viewer"}`)
-	if b := ok(200, bilal, "GET", "/v1/clients", ""); !strings.Contains(b, `"name":"Sample Client Ltd","projectCount":1}`) {
-		t.Errorf("project count must include only what this person can open: %s", b)
+	if b := ok(200, bilal, "GET", "/v1/clients", ""); !strings.Contains(b, `"matterCount":1,"name":"Sample Client Ltd"}`) {
+		t.Errorf("matter count must include only what this person can open: %s", b)
 	}
 	ok(204, asha, "DELETE", path+"/members/"+bilal.String(), "")
 	ok(404, bilal, "GET", path, "")
@@ -145,6 +145,6 @@ func TestProjectsOverHTTP(t *testing.T) {
 	for _, body := range []string{`{"name":""}`, `{"name":"   "}`, `{`, `{"name":"` + strings.Repeat("x", 201) + `"}`} {
 		ok(400, asha, "POST", "/v1/clients", body)
 	}
-	ok(400, asha, "POST", "/v1/projects", `{"clientId":"`+c1+`","name":"x","kind":"nonsense"}`)
+	ok(400, asha, "POST", "/v1/matters", `{"clientId":"`+c1+`","name":"x","kind":"nonsense"}`)
 	ok(400, asha, "DELETE", path+"/members/"+asha.String(), "")
 }

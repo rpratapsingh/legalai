@@ -3,20 +3,20 @@ package legalai.search.v1;
 option go_package = "legalai.local/legalai/contracts/gen/go/searchv1;searchv1";
 
 // Passages from a firm's own documents. Every call carries a signed identity
-// and reaches one project only.
+// and reaches one matter only.
 service SearchService {
   rpc PutPassages(PutPassagesRequest) returns (PutPassagesResponse);
-  rpc SearchProject(SearchProjectRequest) returns (SearchProjectResponse);
+  rpc SearchMatter(SearchMatterRequest) returns (SearchMatterResponse);
   // The passage with the ones just before and after it.
   rpc GetContext(GetContextRequest) returns (GetContextResponse);
   // One document's passages in reading order, a page of results at a time.
   rpc ListPassages(ListPassagesRequest) returns (ListPassagesResponse);
 }
 message NewPassage { int32 ordinal = 1; int32 page = 2; string text = 3; }
-message PutPassagesRequest { string project_id = 1; string document_id = 2; string document_name = 3; repeated NewPassage passages = 4; }
+message PutPassagesRequest { string matter_id = 1; string document_id = 2; string document_name = 3; repeated NewPassage passages = 4; }
 message PutPassagesResponse {}
-message SearchProjectRequest { string project_id = 1; string query = 2; int32 limit = 3; repeated string document_ids = 4; /* only these files; empty for all */ }
-message SearchProjectResponse {
+message SearchMatterRequest { string matter_id = 1; string query = 2; int32 limit = 3; repeated string document_ids = 4; /* only these files; empty for all */ }
+message SearchMatterResponse {
   repeated Passage passages = 1;
   bool keyword_only = 2;
   // How close the nearest passage is in meaning, 0 to 1. Comparable with the

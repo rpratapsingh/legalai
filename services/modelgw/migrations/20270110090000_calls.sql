@@ -5,7 +5,7 @@
 CREATE TABLE modelgw.calls (
   id uuid PRIMARY KEY,
   firm_id uuid NOT NULL,
-  project_id uuid NOT NULL,
+  matter_id uuid NOT NULL,
   person_id uuid NOT NULL,
   at timestamptz NOT NULL DEFAULT clock_timestamp(),
   kind text NOT NULL CHECK (kind IN ('generate', 'embed')),
@@ -31,8 +31,8 @@ CREATE TABLE modelgw.calls (
   outcome text NOT NULL DEFAULT 'running' CHECK (outcome IN ('running', 'ok', 'failed', 'declined', 'cut_short')),
   erased boolean NOT NULL DEFAULT false
 );
-CREATE INDEX ON modelgw.calls (firm_id, project_id, id DESC);
-CREATE INDEX ON modelgw.calls (firm_id, project_id, work, id DESC);
+CREATE INDEX ON modelgw.calls (firm_id, matter_id, id DESC);
+CREATE INDEX ON modelgw.calls (firm_id, matter_id, work, id DESC);
 CREATE INDEX ON modelgw.calls USING gin (passages);
 
 -- The sources, one row each, so erasing a file can find its words.
@@ -40,35 +40,35 @@ CREATE TABLE modelgw.call_sources (
   call_id uuid NOT NULL REFERENCES modelgw.calls ON DELETE CASCADE,
   ordinal int NOT NULL,
   firm_id uuid NOT NULL,
-  project_id uuid NOT NULL,
+  matter_id uuid NOT NULL,
   label text NOT NULL,
   passage_id text,
   text text NOT NULL,
   erased boolean NOT NULL DEFAULT false,
   PRIMARY KEY (call_id, ordinal)
 );
-CREATE INDEX ON modelgw.call_sources (firm_id, project_id, passage_id) WHERE passage_id IS NOT NULL;
+CREATE INDEX ON modelgw.call_sources (firm_id, matter_id, passage_id) WHERE passage_id IS NOT NULL;
 
--- Only the matter's owners and editors read it, walls included: core.project_access
+-- Only the matter's owners and editors read it, walls included: core.matter_access
 -- already leaves out anyone a wall keeps away. A firm admin who is not on the
 -- matter sees nothing.
 ALTER TABLE modelgw.calls ENABLE ROW LEVEL SECURITY;
 ALTER TABLE modelgw.call_sources ENABLE ROW LEVEL SECURITY;
 CREATE POLICY readers ON modelgw.calls FOR SELECT USING (firm_id = (SELECT core.my_firm()) AND EXISTS
-  (SELECT 1 FROM core.project_access a WHERE a.firm_id = calls.firm_id AND a.user_id = (SELECT core.me()) AND a.project_id = calls.project_id AND a.role IN ('owner', 'editor')));
+  (SELECT 1 FROM core.matter_access a WHERE a.firm_id = calls.firm_id AND a.person_id = (SELECT core.me()) AND a.matter_id = calls.matter_id AND a.role IN ('owner', 'editor')));
 CREATE POLICY readers ON modelgw.call_sources FOR SELECT USING (firm_id = (SELECT core.my_firm()) AND EXISTS
-  (SELECT 1 FROM core.project_access a WHERE a.firm_id = call_sources.firm_id AND a.user_id = (SELECT core.me()) AND a.project_id = call_sources.project_id AND a.role IN ('owner', 'editor')));
+  (SELECT 1 FROM core.matter_access a WHERE a.firm_id = call_sources.firm_id AND a.person_id = (SELECT core.me()) AND a.matter_id = call_sources.matter_id AND a.role IN ('owner', 'editor')));
 GRANT SELECT ON modelgw.calls, modelgw.call_sources TO app_modelgw;
 
 -- Starts the record before the model is asked: no record, no call.
 -- +goose StatementBegin
-CREATE FUNCTION modelgw.start_call(p_id uuid, p_firm uuid, p_project uuid, p_person uuid, p_kind text, p_work text, p_reference text, p_job text,
+CREATE FUNCTION modelgw.start_call(p_id uuid, p_firm uuid, p_matter uuid, p_person uuid, p_kind text, p_work text, p_reference text, p_job text,
   p_provider text, p_model text, p_settings jsonb, p_instructions text, p_tools jsonb, p_schema text, p_turns jsonb, p_sources jsonb, p_passages text[], p_sha text) RETURNS void
 LANGUAGE sql SECURITY DEFINER SET search_path = pg_catalog, modelgw AS $$
-  INSERT INTO modelgw.calls (id, firm_id, project_id, person_id, kind, work, reference, job, provider, model, settings, instructions, tools, json_schema, turns, passages, prompt_sha256)
-  VALUES (p_id, p_firm, p_project, p_person, p_kind, p_work, p_reference, p_job, p_provider, p_model, p_settings, p_instructions, p_tools, p_schema, p_turns, p_passages, p_sha);
-  INSERT INTO modelgw.call_sources (call_id, ordinal, firm_id, project_id, label, passage_id, text)
-  SELECT p_id, n, p_firm, p_project, s->>'id', nullif(s->>'passageId', ''), coalesce(s->>'text', '')
+  INSERT INTO modelgw.calls (id, firm_id, matter_id, person_id, kind, work, reference, job, provider, model, settings, instructions, tools, json_schema, turns, passages, prompt_sha256)
+  VALUES (p_id, p_firm, p_matter, p_person, p_kind, p_work, p_reference, p_job, p_provider, p_model, p_settings, p_instructions, p_tools, p_schema, p_turns, p_passages, p_sha);
+  INSERT INTO modelgw.call_sources (call_id, ordinal, firm_id, matter_id, label, passage_id, text)
+  SELECT p_id, n, p_firm, p_matter, s->>'id', nullif(s->>'passageId', ''), coalesce(s->>'text', '')
   FROM jsonb_array_elements(p_sources) WITH ORDINALITY x(s, n);
 $$;
 -- +goose StatementEnd
@@ -96,16 +96,16 @@ BEGIN
   SELECT * INTO e FROM core.erasing(p_deletion);
   IF NOT FOUND THEN RETURN 0; END IF;
   IF e.document IS NULL THEN
-    SELECT count(*) INTO n FROM modelgw.calls WHERE firm_id = e.firm AND project_id = e.project;
-    IF NOT p_count_only THEN DELETE FROM modelgw.calls WHERE firm_id = e.firm AND project_id = e.project; END IF;
+    SELECT count(*) INTO n FROM modelgw.calls WHERE firm_id = e.firm AND matter_id = e.matter;
+    IF NOT p_count_only THEN DELETE FROM modelgw.calls WHERE firm_id = e.firm AND matter_id = e.matter; END IF;
     RETURN n;
   END IF;
-  SELECT count(*) INTO n FROM modelgw.calls c WHERE c.firm_id = e.firm AND c.project_id = e.project AND c.passages && p_passages
+  SELECT count(*) INTO n FROM modelgw.calls c WHERE c.firm_id = e.firm AND c.matter_id = e.matter AND c.passages && p_passages
     AND (c.reply <> '' OR c.turns <> '[]' OR c.reply_calls <> '[]' OR EXISTS (SELECT 1 FROM modelgw.call_sources s WHERE s.call_id = c.id AND s.passage_id = ANY (p_passages) AND s.text <> ''));
   IF NOT p_count_only THEN
-    UPDATE modelgw.call_sources SET text = '', erased = true WHERE firm_id = e.firm AND project_id = e.project AND passage_id = ANY (p_passages) AND text <> '';
+    UPDATE modelgw.call_sources SET text = '', erased = true WHERE firm_id = e.firm AND matter_id = e.matter AND passage_id = ANY (p_passages) AND text <> '';
     UPDATE modelgw.calls SET reply = '', turns = '[]', reply_calls = '[]', erased = true
-    WHERE firm_id = e.firm AND project_id = e.project AND passages && p_passages AND (reply <> '' OR turns <> '[]' OR reply_calls <> '[]' OR NOT erased);
+    WHERE firm_id = e.firm AND matter_id = e.matter AND passages && p_passages AND (reply <> '' OR turns <> '[]' OR reply_calls <> '[]' OR NOT erased);
   END IF;
   RETURN n;
 END $$;

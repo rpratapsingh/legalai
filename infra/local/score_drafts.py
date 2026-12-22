@@ -39,15 +39,15 @@ template = next(
 _, client = asha.call("POST", "/api/core/v1/clients", {"name": "Draft Score Client"})
 work = []
 for c in SET["cases"]:
-    _, project = asha.call(
+    _, matter = asha.call(
         "POST",
-        "/api/core/v1/projects",
+        "/api/core/v1/matters",
         {"clientId": client["id"], "name": c["name"].capitalize(), "kind": "litigation"},
     )
-    docs = f"/api/core/v1/projects/{project['id']}/documents"
+    docs = f"/api/core/v1/matters/{matter['id']}/documents"
     for name, lines in c["files"].items():
         add(asha, docs, name, word([line if isinstance(line, str) else str(line) for line in lines]))
-    work.append((c, project["id"], docs))
+    work.append((c, matter["id"], docs))
 if not SET["reviewed"]:
     print("This set has not been reviewed by a lawyer. Use the scores to compare versions only.\n")
 score = {
@@ -66,13 +66,13 @@ score = {
         "background_right",
     )
 }
-for c, project, docs in work:
+for c, matter, docs in work:
     wait("the files", lambda: all(d["status"] == "ready" for d in asha.call("GET", docs)[1]["documents"]) or None)
     draft = str(uuid.uuid4())
     path = f"/api/agents/v1/drafts/{draft}"
     code, _ = asha.call(
         "POST",
-        f"/api/agents/v1/projects/{project}/drafts",
+        f"/api/agents/v1/matters/{matter}/drafts",
         {"id": draft, "title": "Notice", "templateId": SET["template"]},
     )
     assert code == 204, code

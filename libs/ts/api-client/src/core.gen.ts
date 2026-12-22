@@ -36,32 +36,32 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/v1/projects": {
+    "/v1/matters": {
         parameters: {
             query?: never;
             header?: never;
             path?: never;
             cookie?: never;
         };
-        get: operations["listProjects"];
+        get: operations["listMatters"];
         put?: never;
-        post: operations["createProject"];
+        post: operations["createMatter"];
         delete?: never;
         options?: never;
         head?: never;
         patch?: never;
         trace?: never;
     };
-    "/v1/projects/{projectId}": {
+    "/v1/matters/{matterId}": {
         parameters: {
             query?: never;
             header?: never;
             path: {
-                projectId: components["parameters"]["ProjectId"];
+                matterId: components["parameters"]["MatterId"];
             };
             cookie?: never;
         };
-        get: operations["getProject"];
+        get: operations["getMatter"];
         put?: never;
         post?: never;
         delete?: never;
@@ -70,13 +70,13 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/v1/projects/{projectId}/members/{userId}": {
+    "/v1/matters/{matterId}/members/{personId}": {
         parameters: {
             query?: never;
             header?: never;
             path: {
-                projectId: components["parameters"]["ProjectId"];
-                userId: string;
+                matterId: components["parameters"]["MatterId"];
+                personId: string;
             };
             cookie?: never;
         };
@@ -89,12 +89,12 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/v1/projects/{projectId}/access": {
+    "/v1/matters/{matterId}/access": {
         parameters: {
             query?: never;
             header?: never;
             path: {
-                projectId: components["parameters"]["ProjectId"];
+                matterId: components["parameters"]["MatterId"];
             };
             cookie?: never;
         };
@@ -108,12 +108,12 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/v1/projects/{projectId}/groups/{groupId}": {
+    "/v1/matters/{matterId}/groups/{groupId}": {
         parameters: {
             query?: never;
             header?: never;
             path: {
-                projectId: components["parameters"]["ProjectId"];
+                matterId: components["parameters"]["MatterId"];
                 groupId: string;
             };
             cookie?: never;
@@ -145,12 +145,12 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/v1/people/{userId}": {
+    "/v1/people/{personId}": {
         parameters: {
             query?: never;
             header?: never;
             path: {
-                userId: string;
+                personId: string;
             };
             cookie?: never;
         };
@@ -200,13 +200,13 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/v1/groups/{groupId}/members/{userId}": {
+    "/v1/groups/{groupId}/members/{personId}": {
         parameters: {
             query?: never;
             header?: never;
             path: {
                 groupId: string;
-                userId: string;
+                personId: string;
             };
             cookie?: never;
         };
@@ -236,12 +236,12 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/v1/matters-without-owner/{projectId}": {
+    "/v1/matters-without-owner/{matterId}": {
         parameters: {
             query?: never;
             header?: never;
             path: {
-                projectId: components["parameters"]["ProjectId"];
+                matterId: components["parameters"]["MatterId"];
             };
             cookie?: never;
         };
@@ -343,12 +343,12 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/v1/projects/{projectId}/log": {
+    "/v1/matters/{matterId}/log": {
         parameters: {
             query?: never;
             header?: never;
             path: {
-                projectId: components["parameters"]["ProjectId"];
+                matterId: components["parameters"]["MatterId"];
             };
             cookie?: never;
         };
@@ -362,12 +362,12 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/v1/projects/{projectId}/log/export": {
+    "/v1/matters/{matterId}/log/export": {
         parameters: {
             query?: never;
             header?: never;
             path: {
-                projectId: components["parameters"]["ProjectId"];
+                matterId: components["parameters"]["MatterId"];
             };
             cookie?: never;
         };
@@ -380,12 +380,12 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/v1/projects/{projectId}/deletion": {
+    "/v1/matters/{matterId}/deletion": {
         parameters: {
             query?: never;
             header?: never;
             path: {
-                projectId: components["parameters"]["ProjectId"];
+                matterId: components["parameters"]["MatterId"];
             };
             cookie?: never;
         };
@@ -400,12 +400,12 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/v1/projects/{projectId}/trash": {
+    "/v1/matters/{matterId}/trash": {
         parameters: {
             query?: never;
             header?: never;
             path: {
-                projectId: components["parameters"]["ProjectId"];
+                matterId: components["parameters"]["MatterId"];
             };
             cookie?: never;
         };
@@ -418,12 +418,12 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/v1/projects/{projectId}/trash/{documentId}": {
+    "/v1/matters/{matterId}/trash/{documentId}": {
         parameters: {
             query?: never;
             header?: never;
             path: {
-                projectId: components["parameters"]["ProjectId"];
+                matterId: components["parameters"]["MatterId"];
                 documentId: components["parameters"]["DocumentId"];
             };
             cookie?: never;
@@ -455,12 +455,12 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/v1/trash/{projectId}": {
+    "/v1/trash/{matterId}": {
         parameters: {
             query?: never;
             header?: never;
             path: {
-                projectId: components["parameters"]["ProjectId"];
+                matterId: components["parameters"]["MatterId"];
             };
             cookie?: never;
         };
@@ -614,12 +614,12 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/v1/people/{userId}/invitation": {
+    "/v1/people/{personId}/invitation": {
         parameters: {
             query?: never;
             header?: never;
             path: {
-                userId: string;
+                personId: string;
             };
             cookie?: never;
         };
@@ -816,12 +816,12 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/v1/people/{userId}/approver": {
+    "/v1/people/{personId}/approver": {
         parameters: {
             query?: never;
             header?: never;
             path: {
-                userId: string;
+                personId: string;
             };
             cookie?: never;
         };
@@ -835,12 +835,12 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/v1/projects/{projectId}/documents": {
+    "/v1/matters/{matterId}/documents": {
         parameters: {
             query?: never;
             header?: never;
             path: {
-                projectId: components["parameters"]["ProjectId"];
+                matterId: components["parameters"]["MatterId"];
             };
             cookie?: never;
         };
@@ -854,12 +854,12 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/v1/projects/{projectId}/documents/{documentId}/uploaded": {
+    "/v1/matters/{matterId}/documents/{documentId}/uploaded": {
         parameters: {
             query?: never;
             header?: never;
             path: {
-                projectId: components["parameters"]["ProjectId"];
+                matterId: components["parameters"]["MatterId"];
                 documentId: components["parameters"]["DocumentId"];
             };
             cookie?: never;
@@ -874,12 +874,12 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/v1/projects/{projectId}/documents/{documentId}/unlock": {
+    "/v1/matters/{matterId}/documents/{documentId}/unlock": {
         parameters: {
             query?: never;
             header?: never;
             path: {
-                projectId: components["parameters"]["ProjectId"];
+                matterId: components["parameters"]["MatterId"];
                 documentId: components["parameters"]["DocumentId"];
             };
             cookie?: never;
@@ -894,12 +894,12 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/v1/projects/{projectId}/documents/{documentId}/link": {
+    "/v1/matters/{matterId}/documents/{documentId}/link": {
         parameters: {
             query?: never;
             header?: never;
             path: {
-                projectId: components["parameters"]["ProjectId"];
+                matterId: components["parameters"]["MatterId"];
                 documentId: components["parameters"]["DocumentId"];
             };
             cookie?: never;
@@ -914,12 +914,12 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/v1/projects/{projectId}/documents/{documentId}/template": {
+    "/v1/matters/{matterId}/documents/{documentId}/template": {
         parameters: {
             query?: never;
             header?: never;
             path: {
-                projectId: components["parameters"]["ProjectId"];
+                matterId: components["parameters"]["MatterId"];
                 documentId: components["parameters"]["DocumentId"];
             };
             cookie?: never;
@@ -934,12 +934,12 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/v1/projects/{projectId}/documents/move": {
+    "/v1/matters/{matterId}/documents/move": {
         parameters: {
             query?: never;
             header?: never;
             path: {
-                projectId: components["parameters"]["ProjectId"];
+                matterId: components["parameters"]["MatterId"];
             };
             cookie?: never;
         };
@@ -953,12 +953,12 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/v1/projects/{projectId}/documents/search": {
+    "/v1/matters/{matterId}/documents/search": {
         parameters: {
             query?: never;
             header?: never;
             path: {
-                projectId: components["parameters"]["ProjectId"];
+                matterId: components["parameters"]["MatterId"];
             };
             cookie?: never;
         };
@@ -972,12 +972,12 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/v1/projects/{projectId}/passages/{passageId}": {
+    "/v1/matters/{matterId}/passages/{passageId}": {
         parameters: {
             query?: never;
             header?: never;
             path: {
-                projectId: components["parameters"]["ProjectId"];
+                matterId: components["parameters"]["MatterId"];
                 passageId: string;
             };
             cookie?: never;
@@ -992,12 +992,12 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/v1/projects/{projectId}/folders": {
+    "/v1/matters/{matterId}/folders": {
         parameters: {
             query?: never;
             header?: never;
             path: {
-                projectId: components["parameters"]["ProjectId"];
+                matterId: components["parameters"]["MatterId"];
             };
             cookie?: never;
         };
@@ -1010,12 +1010,12 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/v1/projects/{projectId}/folders/{folderId}": {
+    "/v1/matters/{matterId}/folders/{folderId}": {
         parameters: {
             query?: never;
             header?: never;
             path: {
-                projectId: components["parameters"]["ProjectId"];
+                matterId: components["parameters"]["MatterId"];
                 folderId: string;
             };
             cookie?: never;
@@ -1054,13 +1054,13 @@ export interface components {
             /** Format: uuid */
             id: string;
             name: string;
-            /** @description Only projects this person can open. */
-            projectCount: number;
+            /** @description Only matters this person can open. */
+            matterCount: number;
         };
         ClientList: {
             clients: components["schemas"]["Client"][];
         };
-        NewProject: {
+        NewMatter: {
             /** Format: uuid */
             clientId: string;
             name: string;
@@ -1069,13 +1069,13 @@ export interface components {
             court?: string;
             caseNumber?: string;
         };
-        CreatedProject: {
+        CreatedMatter: {
             /** Format: uuid */
             id: string;
             /** @description The opposing party may already be a client. Never says which one. */
             possibleConflict: boolean;
         };
-        Project: {
+        Matter: {
             /** Format: uuid */
             id: string;
             /** Format: uuid */
@@ -1177,8 +1177,8 @@ export interface components {
         DocumentList: {
             documents: components["schemas"]["Document"][];
         };
-        ProjectList: {
-            projects: components["schemas"]["Project"][];
+        MatterList: {
+            matters: components["schemas"]["Matter"][];
         };
         PersonInfo: {
             isLibraryApprover: boolean;
@@ -1252,27 +1252,27 @@ export interface components {
             /** Format: uuid */
             id: string;
             /** Format: uuid */
-            userId?: string;
+            personId?: string;
             /** Format: uuid */
             groupId?: string;
             /** Format: uuid */
             clientId?: string;
             /** Format: uuid */
-            projectId?: string;
+            matterId?: string;
             reason: string;
         };
         Wall: {
             /** Format: uuid */
             id: string;
             /** Format: uuid */
-            userId?: string;
+            personId?: string;
             /** Format: uuid */
             groupId?: string;
             who: string;
             /** Format: uuid */
             clientId?: string;
             /** Format: uuid */
-            projectId?: string;
+            matterId?: string;
             target: string;
             clientName: string;
             reason: string;
@@ -1287,7 +1287,7 @@ export interface components {
             /** Format: uuid */
             clientId?: string;
             /** Format: uuid */
-            projectId?: string;
+            matterId?: string;
             name: string;
             clientName: string;
         };
@@ -1380,7 +1380,7 @@ export interface components {
             /** Format: uuid */
             clientId?: string;
             /** Format: uuid */
-            projectId?: string;
+            matterId?: string;
             reason: string;
         };
         Hold: {
@@ -1389,7 +1389,7 @@ export interface components {
             /** Format: uuid */
             clientId?: string;
             /** Format: uuid */
-            projectId?: string;
+            matterId?: string;
             name: string;
             clientName: string;
             reason: string;
@@ -1577,7 +1577,7 @@ export interface components {
     responses: never;
     parameters: {
         Person: string;
-        Matter: string;
+        MatterFilter: string;
         LogKind: components["schemas"]["LogKind"];
         /** @description The first day, in India. */
         From: string;
@@ -1585,7 +1585,7 @@ export interface components {
         To: string;
         /** @description Entries older than this one. */
         Before: number;
-        ProjectId: string;
+        MatterId: string;
         DocumentId: string;
     };
     requestBodies: never;
@@ -1658,7 +1658,7 @@ export interface operations {
             };
         };
     };
-    listProjects: {
+    listMatters: {
         parameters: {
             query?: never;
             header?: never;
@@ -1673,12 +1673,12 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["ProjectList"];
+                    "application/json": components["schemas"]["MatterList"];
                 };
             };
         };
     };
-    createProject: {
+    createMatter: {
         parameters: {
             query?: never;
             header?: never;
@@ -1687,7 +1687,7 @@ export interface operations {
         };
         requestBody: {
             content: {
-                "application/json": components["schemas"]["NewProject"];
+                "application/json": components["schemas"]["NewMatter"];
             };
         };
         responses: {
@@ -1697,17 +1697,17 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["CreatedProject"];
+                    "application/json": components["schemas"]["CreatedMatter"];
                 };
             };
         };
     };
-    getProject: {
+    getMatter: {
         parameters: {
             query?: never;
             header?: never;
             path: {
-                projectId: components["parameters"]["ProjectId"];
+                matterId: components["parameters"]["MatterId"];
             };
             cookie?: never;
         };
@@ -1719,7 +1719,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["Project"];
+                    "application/json": components["schemas"]["Matter"];
                 };
             };
         };
@@ -1729,8 +1729,8 @@ export interface operations {
             query?: never;
             header?: never;
             path: {
-                projectId: components["parameters"]["ProjectId"];
-                userId: string;
+                matterId: components["parameters"]["MatterId"];
+                personId: string;
             };
             cookie?: never;
         };
@@ -1756,8 +1756,8 @@ export interface operations {
             query?: never;
             header?: never;
             path: {
-                projectId: components["parameters"]["ProjectId"];
-                userId: string;
+                matterId: components["parameters"]["MatterId"];
+                personId: string;
             };
             cookie?: never;
         };
@@ -1777,7 +1777,7 @@ export interface operations {
             query?: never;
             header?: never;
             path: {
-                projectId: components["parameters"]["ProjectId"];
+                matterId: components["parameters"]["MatterId"];
             };
             cookie?: never;
         };
@@ -1799,7 +1799,7 @@ export interface operations {
             query?: never;
             header?: never;
             path: {
-                projectId: components["parameters"]["ProjectId"];
+                matterId: components["parameters"]["MatterId"];
                 groupId: string;
             };
             cookie?: never;
@@ -1826,7 +1826,7 @@ export interface operations {
             query?: never;
             header?: never;
             path: {
-                projectId: components["parameters"]["ProjectId"];
+                matterId: components["parameters"]["MatterId"];
                 groupId: string;
             };
             cookie?: never;
@@ -1889,7 +1889,7 @@ export interface operations {
             query?: never;
             header?: never;
             path: {
-                userId: string;
+                personId: string;
             };
             cookie?: never;
         };
@@ -1980,7 +1980,7 @@ export interface operations {
             header?: never;
             path: {
                 groupId: string;
-                userId: string;
+                personId: string;
             };
             cookie?: never;
         };
@@ -2001,7 +2001,7 @@ export interface operations {
             header?: never;
             path: {
                 groupId: string;
-                userId: string;
+                personId: string;
             };
             cookie?: never;
         };
@@ -2041,7 +2041,7 @@ export interface operations {
             query?: never;
             header?: never;
             path: {
-                projectId: components["parameters"]["ProjectId"];
+                matterId: components["parameters"]["MatterId"];
             };
             cookie?: never;
         };
@@ -2049,7 +2049,7 @@ export interface operations {
             content: {
                 "application/json": {
                     /** Format: uuid */
-                    userId: string;
+                    personId: string;
                 };
             };
         };
@@ -2158,7 +2158,7 @@ export interface operations {
                 to?: components["parameters"]["To"];
                 /** @description Entries older than this one. */
                 before?: components["parameters"]["Before"];
-                matter?: components["parameters"]["Matter"];
+                matter?: components["parameters"]["MatterFilter"];
             };
             header?: never;
             path?: never;
@@ -2186,7 +2186,7 @@ export interface operations {
                 from?: components["parameters"]["From"];
                 /** @description The last day, in India. */
                 to?: components["parameters"]["To"];
-                matter?: components["parameters"]["Matter"];
+                matter?: components["parameters"]["MatterFilter"];
             };
             header?: never;
             path?: never;
@@ -2220,7 +2220,7 @@ export interface operations {
             };
             header?: never;
             path: {
-                projectId: components["parameters"]["ProjectId"];
+                matterId: components["parameters"]["MatterId"];
             };
             cookie?: never;
         };
@@ -2249,7 +2249,7 @@ export interface operations {
             };
             header?: never;
             path: {
-                projectId: components["parameters"]["ProjectId"];
+                matterId: components["parameters"]["MatterId"];
             };
             cookie?: never;
         };
@@ -2272,7 +2272,7 @@ export interface operations {
             query?: never;
             header?: never;
             path: {
-                projectId: components["parameters"]["ProjectId"];
+                matterId: components["parameters"]["MatterId"];
             };
             cookie?: never;
         };
@@ -2294,7 +2294,7 @@ export interface operations {
             query?: never;
             header?: never;
             path: {
-                projectId: components["parameters"]["ProjectId"];
+                matterId: components["parameters"]["MatterId"];
             };
             cookie?: never;
         };
@@ -2314,7 +2314,7 @@ export interface operations {
             query?: never;
             header?: never;
             path: {
-                projectId: components["parameters"]["ProjectId"];
+                matterId: components["parameters"]["MatterId"];
             };
             cookie?: never;
         };
@@ -2334,7 +2334,7 @@ export interface operations {
             query?: never;
             header?: never;
             path: {
-                projectId: components["parameters"]["ProjectId"];
+                matterId: components["parameters"]["MatterId"];
             };
             cookie?: never;
         };
@@ -2356,7 +2356,7 @@ export interface operations {
             query?: never;
             header?: never;
             path: {
-                projectId: components["parameters"]["ProjectId"];
+                matterId: components["parameters"]["MatterId"];
                 documentId: components["parameters"]["DocumentId"];
             };
             cookie?: never;
@@ -2377,7 +2377,7 @@ export interface operations {
             query?: never;
             header?: never;
             path: {
-                projectId: components["parameters"]["ProjectId"];
+                matterId: components["parameters"]["MatterId"];
                 documentId: components["parameters"]["DocumentId"];
             };
             cookie?: never;
@@ -2418,7 +2418,7 @@ export interface operations {
             query?: never;
             header?: never;
             path: {
-                projectId: components["parameters"]["ProjectId"];
+                matterId: components["parameters"]["MatterId"];
             };
             cookie?: never;
         };
@@ -2645,7 +2645,7 @@ export interface operations {
             query?: never;
             header?: never;
             path: {
-                userId: string;
+                personId: string;
             };
             cookie?: never;
         };
@@ -2860,7 +2860,7 @@ export interface operations {
             content: {
                 "application/json": {
                     /** Format: uuid */
-                    userId: string;
+                    personId: string;
                 };
             };
         };
@@ -2923,7 +2923,7 @@ export interface operations {
             query?: never;
             header?: never;
             path: {
-                userId: string;
+                personId: string;
             };
             cookie?: never;
         };
@@ -2949,7 +2949,7 @@ export interface operations {
             query?: never;
             header?: never;
             path: {
-                projectId: components["parameters"]["ProjectId"];
+                matterId: components["parameters"]["MatterId"];
             };
             cookie?: never;
         };
@@ -2971,7 +2971,7 @@ export interface operations {
             query?: never;
             header?: never;
             path: {
-                projectId: components["parameters"]["ProjectId"];
+                matterId: components["parameters"]["MatterId"];
             };
             cookie?: never;
         };
@@ -2997,7 +2997,7 @@ export interface operations {
             query?: never;
             header?: never;
             path: {
-                projectId: components["parameters"]["ProjectId"];
+                matterId: components["parameters"]["MatterId"];
                 documentId: components["parameters"]["DocumentId"];
             };
             cookie?: never;
@@ -3018,7 +3018,7 @@ export interface operations {
             query?: never;
             header?: never;
             path: {
-                projectId: components["parameters"]["ProjectId"];
+                matterId: components["parameters"]["MatterId"];
                 documentId: components["parameters"]["DocumentId"];
             };
             cookie?: never;
@@ -3063,7 +3063,7 @@ export interface operations {
             };
             header?: never;
             path: {
-                projectId: components["parameters"]["ProjectId"];
+                matterId: components["parameters"]["MatterId"];
                 documentId: components["parameters"]["DocumentId"];
             };
             cookie?: never;
@@ -3086,7 +3086,7 @@ export interface operations {
             query?: never;
             header?: never;
             path: {
-                projectId: components["parameters"]["ProjectId"];
+                matterId: components["parameters"]["MatterId"];
                 documentId: components["parameters"]["DocumentId"];
             };
             cookie?: never;
@@ -3118,7 +3118,7 @@ export interface operations {
             query?: never;
             header?: never;
             path: {
-                projectId: components["parameters"]["ProjectId"];
+                matterId: components["parameters"]["MatterId"];
             };
             cookie?: never;
         };
@@ -3142,7 +3142,7 @@ export interface operations {
             query?: never;
             header?: never;
             path: {
-                projectId: components["parameters"]["ProjectId"];
+                matterId: components["parameters"]["MatterId"];
             };
             cookie?: never;
         };
@@ -3170,7 +3170,7 @@ export interface operations {
             query?: never;
             header?: never;
             path: {
-                projectId: components["parameters"]["ProjectId"];
+                matterId: components["parameters"]["MatterId"];
                 passageId: string;
             };
             cookie?: never;
@@ -3193,7 +3193,7 @@ export interface operations {
             query?: never;
             header?: never;
             path: {
-                projectId: components["parameters"]["ProjectId"];
+                matterId: components["parameters"]["MatterId"];
             };
             cookie?: never;
         };
@@ -3215,7 +3215,7 @@ export interface operations {
             query?: never;
             header?: never;
             path: {
-                projectId: components["parameters"]["ProjectId"];
+                matterId: components["parameters"]["MatterId"];
             };
             cookie?: never;
         };
@@ -3248,7 +3248,7 @@ export interface operations {
             query?: never;
             header?: never;
             path: {
-                projectId: components["parameters"]["ProjectId"];
+                matterId: components["parameters"]["MatterId"];
                 folderId: string;
             };
             cookie?: never;
@@ -3280,7 +3280,7 @@ export interface operations {
             query?: never;
             header?: never;
             path: {
-                projectId: components["parameters"]["ProjectId"];
+                matterId: components["parameters"]["MatterId"];
                 folderId: string;
             };
             cookie?: never;

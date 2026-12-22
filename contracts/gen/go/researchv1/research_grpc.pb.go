@@ -30,7 +30,7 @@ const (
 // For the agents service, whose tasks appear in the same threads as quick
 // answers. Every call carries a signed identity and a hidden thread is not found.
 type ThreadServiceClient interface {
-	// Starts a thread with this ID, or checks that it belongs to this project.
+	// Starts a thread with this ID, or checks that it belongs to this matter.
 	OpenThread(ctx context.Context, in *OpenThreadRequest, opts ...grpc.CallOption) (*OpenThreadResponse, error)
 	// The latest finished questions and their checked answers, oldest first.
 	ReadThread(ctx context.Context, in *ReadThreadRequest, opts ...grpc.CallOption) (*ReadThreadResponse, error)
@@ -71,7 +71,7 @@ func (c *threadServiceClient) ReadThread(ctx context.Context, in *ReadThreadRequ
 // For the agents service, whose tasks appear in the same threads as quick
 // answers. Every call carries a signed identity and a hidden thread is not found.
 type ThreadServiceServer interface {
-	// Starts a thread with this ID, or checks that it belongs to this project.
+	// Starts a thread with this ID, or checks that it belongs to this matter.
 	OpenThread(context.Context, *OpenThreadRequest) (*OpenThreadResponse, error)
 	// The latest finished questions and their checked answers, oldest first.
 	ReadThread(context.Context, *ReadThreadRequest) (*ReadThreadResponse, error)

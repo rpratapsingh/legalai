@@ -17,14 +17,14 @@ type world struct {
 	t                                                  *testing.T
 	admin, app                                         *pgx.Conn
 	firm, other, owner, editor, viewer, boss, stranger uuid.UUID
-	project, elsewhere, client                         uuid.UUID
+	matter, elsewhere, client                          uuid.UUID
 }
 
 func setup(t *testing.T) *world {
 	t.Helper()
 	ctx := context.Background()
 	a, b := testdb.NewWith(t, "app_modelgw", testdb.Set{Schema: "core", Files: coredb.FS}, testdb.Set{Schema: "modelgw", Files: migrations.FS})
-	w := &world{t: t, firm: uuid.New(), other: uuid.New(), owner: uuid.New(), editor: uuid.New(), viewer: uuid.New(), boss: uuid.New(), stranger: uuid.New(), project: uuid.New(), elsewhere: uuid.New(), client: uuid.New()}
+	w := &world{t: t, firm: uuid.New(), other: uuid.New(), owner: uuid.New(), editor: uuid.New(), viewer: uuid.New(), boss: uuid.New(), stranger: uuid.New(), matter: uuid.New(), elsewhere: uuid.New(), client: uuid.New()}
 	var err error
 	if w.admin, err = pgx.Connect(ctx, a); err != nil {
 		t.Fatal(err)
@@ -35,13 +35,13 @@ func setup(t *testing.T) *world {
 	t.Cleanup(func() { w.admin.Close(ctx); w.app.Close(ctx) })
 	w.sql("INSERT INTO core.firms VALUES ($1,'F'),($2,'G')", w.firm, w.other)
 	for i, p := range []uuid.UUID{w.owner, w.editor, w.viewer, w.boss} {
-		w.sql("INSERT INTO core.users (id,firm_id,email,is_admin) VALUES ($1,$2,$3,$4)", p, w.firm, p.String()+"@f.test", i == 3)
+		w.sql("INSERT INTO core.people (id,firm_id,email,is_admin) VALUES ($1,$2,$3,$4)", p, w.firm, p.String()+"@f.test", i == 3)
 	}
-	w.sql("INSERT INTO core.users (id,firm_id,email) VALUES ($1,$2,'s@g.test')", w.stranger, w.other)
+	w.sql("INSERT INTO core.people (id,firm_id,email) VALUES ($1,$2,'s@g.test')", w.stranger, w.other)
 	w.sql("INSERT INTO core.clients (id,firm_id,name,created_by) VALUES ($1,$2,'C',$3)", w.client, w.firm, w.owner)
-	w.sql("INSERT INTO core.projects (id,firm_id,client_id,name,kind) VALUES ($1,$3,$4,'P','contract'),($2,$3,$4,'O','contract')", w.project, w.elsewhere, w.firm, w.client)
+	w.sql("INSERT INTO core.matters (id,firm_id,client_id,name,kind) VALUES ($1,$3,$4,'P','contract'),($2,$3,$4,'O','contract')", w.matter, w.elsewhere, w.firm, w.client)
 	for p, role := range map[uuid.UUID]string{w.owner: "owner", w.editor: "editor", w.viewer: "viewer"} {
-		w.sql("INSERT INTO core.project_access (firm_id,user_id,project_id,role) VALUES ($1,$2,$3,$4)", w.firm, p, w.project, role)
+		w.sql("INSERT INTO core.matter_access (firm_id,person_id,matter_id,role) VALUES ($1,$2,$3,$4)", w.firm, p, w.matter, role)
 	}
 	return w
 }
@@ -62,12 +62,12 @@ func (w *world) number(q string, a ...any) (n int) {
 }
 
 // record writes a call the way the gateway does, as app_modelgw.
-func (w *world) record(project uuid.UUID, passage string, reply string) uuid.UUID {
+func (w *world) record(matter uuid.UUID, passage string, reply string) uuid.UUID {
 	w.t.Helper()
 	id, ctx := uuid.New(), context.Background()
 	sources := `[{"id":"S1","text":"` + reply + `","passageId":"` + passage + `"},{"id":"S2","text":"A judgment of the court."}]`
 	if _, err := w.app.Exec(ctx, `SELECT modelgw.start_call($1,$2,$3,$4,'generate','question:`+uuid.NewString()+`','','research_answer','ollama','qwen3:1.7b','{}','Answer from the sources.','[]','','[{"role":"user","text":"What stopped?"}]',$5,$6,'abc')`,
-		id, w.firm, project, w.owner, sources, []string{passage}); err != nil {
+		id, w.firm, matter, w.owner, sources, []string{passage}); err != nil {
 		w.t.Fatal(err)
 	}
 	if _, err := w.app.Exec(ctx, `SELECT modelgw.finish_call($1,'',$2,'[]',10,5,0,120,1,'ok')`, id, reply); err != nil {
@@ -81,7 +81,7 @@ func (w *world) as(firm, person uuid.UUID, q string, a ...any) (n int) {
 	w.t.Helper()
 	ctx := context.Background()
 	err := pgx.BeginFunc(ctx, w.app, func(tx pgx.Tx) error {
-		if _, err := tx.Exec(ctx, `SELECT set_config('app.firm_id',$1,true), set_config('app.user_id',$2,true)`, firm.String(), person.String()); err != nil {
+		if _, err := tx.Exec(ctx, `SELECT set_config('app.firm_id',$1,true), set_config('app.person_id',$2,true)`, firm.String(), person.String()); err != nil {
 			return err
 		}
 		return tx.QueryRow(ctx, q, a...).Scan(&n)
@@ -94,7 +94,7 @@ func (w *world) as(firm, person uuid.UUID, q string, a ...any) (n int) {
 
 func TestOnlyOwnersAndEditorsReadARecord(t *testing.T) {
 	w := setup(t)
-	w.record(w.project, "p1", "It stopped.")
+	w.record(w.matter, "p1", "It stopped.")
 	for who, want := range map[uuid.UUID]int{w.owner: 1, w.editor: 1, w.viewer: 0, w.boss: 0} {
 		if got := w.as(w.firm, who, "SELECT count(*) FROM modelgw.calls") + w.as(w.firm, who, "SELECT count(*) FROM modelgw.call_sources")/2; got != 2*want {
 			t.Errorf("%v sees %d", who, got)
@@ -107,9 +107,9 @@ func TestOnlyOwnersAndEditorsReadARecord(t *testing.T) {
 
 func TestARecordCannotBeChanged(t *testing.T) {
 	w := setup(t)
-	id := w.record(w.project, "p1", "It stopped.")
+	id := w.record(w.matter, "p1", "It stopped.")
 	ctx := context.Background()
-	for _, q := range []string{"UPDATE modelgw.calls SET reply='Something else'", "DELETE FROM modelgw.calls", "INSERT INTO modelgw.call_sources (call_id,ordinal,firm_id,project_id,label,text) SELECT id,9,firm_id,project_id,'S9','x' FROM modelgw.calls"} {
+	for _, q := range []string{"UPDATE modelgw.calls SET reply='Something else'", "DELETE FROM modelgw.calls", "INSERT INTO modelgw.call_sources (call_id,ordinal,firm_id,matter_id,label,text) SELECT id,9,firm_id,matter_id,'S9','x' FROM modelgw.calls"} {
 		if _, err := w.app.Exec(ctx, q); err == nil || !strings.Contains(err.Error(), "permission denied") {
 			t.Errorf("%s: %v", q, err)
 		}
@@ -123,20 +123,20 @@ func TestARecordCannotBeChanged(t *testing.T) {
 }
 
 func (w *world) deletion(document *uuid.UUID) uuid.UUID {
-	return w.deletionOf(w.project, document, "erasing")
+	return w.deletionOf(w.matter, document, "erasing")
 }
 
-func (w *world) deletionOf(project uuid.UUID, document *uuid.UUID, state string) uuid.UUID {
+func (w *world) deletionOf(matter uuid.UUID, document *uuid.UUID, state string) uuid.UUID {
 	id := uuid.New()
-	w.sql("INSERT INTO core.deletions (id,firm_id,project_id,client_id,document_id,matter,client,state,asked_by,decided_by,erase_after) VALUES ($1,$2,$3,$4,$5,'P','C',$6,$7,$8,now())",
-		id, w.firm, project, w.client, document, state, w.owner, uuid.New())
+	w.sql("INSERT INTO core.deletions (id,firm_id,matter_id,client_id,document_id,matter,client,state,asked_by,decided_by,erase_after) VALUES ($1,$2,$3,$4,$5,'P','C',$6,$7,$8,now())",
+		id, w.firm, matter, w.client, document, state, w.owner, uuid.New())
 	return id
 }
 
 func TestErasingAFileTakesItsWordsOutOfEveryCall(t *testing.T) {
 	w := setup(t)
-	read := w.record(w.project, "p1", "The loom zanzibar stopped.")
-	other := w.record(w.project, "p2", "Another file.")
+	read := w.record(w.matter, "p1", "The loom zanzibar stopped.")
+	other := w.record(w.matter, "p2", "Another file.")
 	there := w.record(w.elsewhere, "p1", "The loom zanzibar stopped.")
 	doc := uuid.New()
 	id := w.deletion(&doc)
@@ -144,7 +144,7 @@ func TestErasingAFileTakesItsWordsOutOfEveryCall(t *testing.T) {
 	if a, b, c := erase(true), erase(false), erase(true); a != 1 || b != 1 || c != 0 {
 		t.Errorf("counted %d, erased %d, left %d", a, b, c)
 	}
-	if w.number("SELECT count(*) FROM modelgw.call_sources s JOIN modelgw.calls c ON c.id=s.call_id WHERE c.project_id=$1 AND (s.text LIKE '%zanzibar%' OR c.reply LIKE '%zanzibar%')", w.project)+
+	if w.number("SELECT count(*) FROM modelgw.call_sources s JOIN modelgw.calls c ON c.id=s.call_id WHERE c.matter_id=$1 AND (s.text LIKE '%zanzibar%' OR c.reply LIKE '%zanzibar%')", w.matter)+
 		w.number("SELECT count(*) FROM modelgw.calls WHERE id=$1 AND turns::text LIKE '%stopped%'", read) != 0 {
 		t.Error("the file's words are still in a record")
 	}
@@ -161,8 +161,8 @@ func TestErasingAFileTakesItsWordsOutOfEveryCall(t *testing.T) {
 
 func TestErasingAMatterTakesEveryCall(t *testing.T) {
 	w := setup(t)
-	w.record(w.project, "p1", "a")
-	w.record(w.project, "p2", "b")
+	w.record(w.matter, "p1", "a")
+	w.record(w.matter, "p2", "b")
 	w.record(w.elsewhere, "p3", "c")
 	id := w.deletion(nil)
 	if n := w.number("SELECT modelgw.erase($1,'{}',false)", id); n != 2 {
@@ -176,7 +176,7 @@ func TestErasingAMatterTakesEveryCall(t *testing.T) {
 	}
 }
 
-// A new table with a project_id that the erase function does not name would
+// A new table with a matter_id that the erase function does not name would
 // survive the deletion of its matter.
 func TestEveryTableOfAMatterIsErased(t *testing.T) {
 	w := setup(t)
@@ -184,7 +184,7 @@ func TestEveryTableOfAMatterIsErased(t *testing.T) {
 	if err := w.admin.QueryRow(context.Background(), "SELECT prosrc FROM pg_proc WHERE oid='modelgw.erase(uuid,text[],boolean)'::regprocedure").Scan(&body); err != nil {
 		t.Fatal(err)
 	}
-	rows, err := w.admin.Query(context.Background(), "SELECT table_name FROM information_schema.columns WHERE table_schema='modelgw' AND column_name='project_id'")
+	rows, err := w.admin.Query(context.Background(), "SELECT table_name FROM information_schema.columns WHERE table_schema='modelgw' AND column_name='matter_id'")
 	if err != nil {
 		t.Fatal(err)
 	}

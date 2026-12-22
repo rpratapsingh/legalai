@@ -43,13 +43,13 @@ func TestTasksAreSeenOnlyByTheirMatter(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
-	firm, client, project, task, step := uuid.New(), uuid.New(), uuid.New(), uuid.New(), uuid.New()
+	firm, client, matter, task, step := uuid.New(), uuid.New(), uuid.New(), uuid.New(), uuid.New()
 	owner, viewer, stranger := uuid.New(), uuid.New(), uuid.New()
 	sql("INSERT INTO core.firms VALUES ($1,'F')", firm)
-	sql("INSERT INTO core.users (id,firm_id,email) VALUES ($1,$4,'o@example.test'),($2,$4,'v@example.test'),($3,$4,'s@example.test')", owner, viewer, stranger, firm)
+	sql("INSERT INTO core.people (id,firm_id,email) VALUES ($1,$4,'o@example.test'),($2,$4,'v@example.test'),($3,$4,'s@example.test')", owner, viewer, stranger, firm)
 	sql("INSERT INTO core.clients (id,firm_id,name,created_by) VALUES ($1,$2,'C',$3)", client, firm, owner)
-	sql("INSERT INTO core.projects (id,firm_id,client_id,name,kind) VALUES ($1,$2,$3,'P','litigation')", project, firm, client)
-	sql("INSERT INTO core.project_members VALUES ($1,$2,$3,'owner'),($1,$2,$4,'viewer')", firm, project, owner, viewer)
+	sql("INSERT INTO core.matters (id,firm_id,client_id,name,kind) VALUES ($1,$2,$3,'P','litigation')", matter, firm, client)
+	sql("INSERT INTO core.matter_members VALUES ($1,$2,$3,'owner'),($1,$2,$4,'viewer')", firm, matter, owner, viewer)
 	agents, err := recipes.LoadAgents()
 	if err != nil {
 		t.Fatal(err)
@@ -84,7 +84,7 @@ func TestTasksAreSeenOnlyByTheirMatter(t *testing.T) {
 		return string(b)
 	}
 
-	base, one := "/projects/"+project.String(), "/tasks/"+task.String()
+	base, one := "/matters/"+matter.String(), "/tasks/"+task.String()
 	start := `{"id":"` + task.String() + `","text":"Is the notice valid?"}`
 	call(stranger, 404, "POST", base+"/tasks", start)
 	call(viewer, 404, "POST", base+"/tasks", start)
@@ -99,15 +99,15 @@ func TestTasksAreSeenOnlyByTheirMatter(t *testing.T) {
 	}
 
 	say := func(number int, kind, data string) {
-		sql("INSERT INTO agents.events (task_id,number,firm_id,project_id,key,kind,data) VALUES ($1,$2,$3,$4,$5,$6,$7)", task, number, firm, project, kind+data, kind, data)
+		sql("INSERT INTO agents.events (task_id,number,firm_id,matter_id,key,kind,data) VALUES ($1,$2,$3,$4,$5,$6,$7)", task, number, firm, matter, kind+data, kind, data)
 		sql("UPDATE agents.tasks SET events=$1", number)
 	}
 	say(1, "note", `{"text":"Looking."}`)
 	say(2, "paragraph", `{"text":"It is.","sources":[{"kind":"law","passageId":"p1","title":"A versus B","citations":["INSC:2020:1"],"decided":"2020-01-01","paragraph":1,"page":1}]}`)
-	if _, err := admin.Exec(ctx, "INSERT INTO agents.events (task_id,number,firm_id,project_id,key,kind,data) VALUES ($1,9,$2,$3,'x','paragraph','{\"text\":\"No source.\",\"sources\":[]}')", task, firm, project); err == nil {
+	if _, err := admin.Exec(ctx, "INSERT INTO agents.events (task_id,number,firm_id,matter_id,key,kind,data) VALUES ($1,9,$2,$3,'x','paragraph','{\"text\":\"No source.\",\"sources\":[]}')", task, firm, matter); err == nil {
 		t.Error("an answer without a source was stored")
 	}
-	sql("INSERT INTO agents.steps (id,firm_id,project_id,task_id,turn,position,call_id,tool,input,status) VALUES ($1,$2,$3,$4,0,0,'c','ask_lawyer','{}','waiting')", step, firm, project, task)
+	sql("INSERT INTO agents.steps (id,firm_id,matter_id,task_id,turn,position,call_id,tool,input,status) VALUES ($1,$2,$3,$4,0,0,'c','ask_lawyer','{}','waiting')", step, firm, matter, task)
 	say(3, "question", `{"question":{"id":"`+step.String()+`","text":"By post?","choices":[]}}`)
 	sql("UPDATE agents.tasks SET status='waiting'")
 
@@ -141,9 +141,9 @@ func TestTasksAreSeenOnlyByTheirMatter(t *testing.T) {
 	}
 
 	part := uuid.New()
-	sql("INSERT INTO agents.task_parts (id,firm_id,project_id,task_id,step_id,position,document_id,title,covers,current) VALUES ($1,$2,$3,$4,$5,0,$1,'notice.pdf','What is due?',$1)", part, firm, project, task, step)
-	sql("INSERT INTO agents.part_versions (id,firm_id,project_id,part_id,kind,status) VALUES ($1,$2,$3,$1,'first','reported')", part, firm, project)
-	sql(`INSERT INTO agents.part_points (version_id,number,firm_id,project_id,body,sources) VALUES ($1,1,$2,$3,'Fifteen days.','[{"kind":"file","passageId":"p","title":"notice.pdf","citations":[],"decided":"","paragraph":0,"page":1}]')`, part, firm, project)
+	sql("INSERT INTO agents.task_parts (id,firm_id,matter_id,task_id,step_id,position,document_id,title,covers,current) VALUES ($1,$2,$3,$4,$5,0,$1,'notice.pdf','What is due?',$1)", part, firm, matter, task, step)
+	sql("INSERT INTO agents.part_versions (id,firm_id,matter_id,part_id,kind,status) VALUES ($1,$2,$3,$1,'first','reported')", part, firm, matter)
+	sql(`INSERT INTO agents.part_points (version_id,number,firm_id,matter_id,body,sources) VALUES ($1,1,$2,$3,'Fifteen days.','[{"kind":"file","passageId":"p","title":"notice.pdf","citations":[],"decided":"","paragraph":0,"page":1}]')`, part, firm, matter)
 	at, work := "/parts/"+part.String(), base+"/work"
 	for _, who := range []uuid.UUID{owner, viewer} {
 		if got := call(who, 200, "GET", at, ""); !strings.Contains(got, "Fifteen days.") || !strings.Contains(got, `"current":"`+part.String()) {

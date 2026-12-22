@@ -18,7 +18,7 @@ BEGIN
   -- One for each open document is plenty; the oldest go.
   DELETE FROM core.addin_keys WHERE token_hash = p_session AND key_hash NOT IN
     (SELECT key_hash FROM core.addin_keys WHERE token_hash = p_session ORDER BY created_at DESC LIMIT 20);
-  INSERT INTO core.audit_events (firm_id, user_id, action) VALUES (f, p, 'session.addin');
+  INSERT INTO core.audit_events (firm_id, person_id, action) VALUES (f, p, 'session.addin');
   RETURN true;
 END $$;
 -- +goose StatementEnd

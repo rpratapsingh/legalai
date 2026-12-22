@@ -3,7 +3,7 @@ import {
   type Client,
   core,
   type Me,
-  type Project,
+  type Matter,
   read,
   research,
   type Task,
@@ -16,41 +16,41 @@ import { useQuery } from "@tanstack/react-query";
 export const useMe = () => useQuery<Me>({ queryKey: ["me"], queryFn: () => read(core.GET("/v1/me")) });
 export const useClients = () =>
   useQuery<Client[]>({ queryKey: ["clients"], queryFn: async () => (await read(core.GET("/v1/clients"))).clients });
-export const useProjects = () =>
-  useQuery<Project[]>({ queryKey: ["projects"], queryFn: async () => (await read(core.GET("/v1/projects"))).projects });
-export const useThreads = (projectId: string) =>
+export const useMatters = () =>
+  useQuery<Matter[]>({ queryKey: ["matters"], queryFn: async () => (await read(core.GET("/v1/matters"))).matters });
+export const useThreads = (matterId: string) =>
   useQuery<ThreadSummary[]>({
-    queryKey: ["threads", projectId],
+    queryKey: ["threads", matterId],
     queryFn: async () =>
-      (await read(research.GET("/v1/projects/{projectId}/threads", { params: { path: { projectId } } }))).threads,
+      (await read(research.GET("/v1/matters/{matterId}/threads", { params: { path: { matterId } } }))).threads,
   });
 /** Plans and questions that need this person, in any matter. */
 export const useWaiting = () =>
   useQuery<WaitingList>({ queryKey: ["waiting"], queryFn: () => read(agents.GET("/v1/waiting")) });
-export const waitsIn = (w: WaitingList | undefined, projectId: string) => ({
-  dates: w?.runs?.some((r) => r.projectId === projectId) ?? false,
-  threads: w?.tasks?.some((t) => t.projectId === projectId) ?? false,
+export const waitsIn = (w: WaitingList | undefined, matterId: string) => ({
+  dates: w?.runs?.some((r) => r.matterId === matterId) ?? false,
+  threads: w?.tasks?.some((t) => t.matterId === matterId) ?? false,
 });
-export const useWork = (projectId: string) =>
+export const useWork = (matterId: string) =>
   useQuery<WorkItem[]>({
-    queryKey: ["work", projectId],
+    queryKey: ["work", matterId],
     queryFn: async () =>
-      (await read(agents.GET("/v1/projects/{projectId}/work", { params: { path: { projectId } } }))).work,
+      (await read(agents.GET("/v1/matters/{matterId}/work", { params: { path: { matterId } } }))).work,
     refetchInterval: (q) => (q.state.data?.some((w) => w.status === "working") ? 3000 : false),
   });
-export const useTasks = (projectId: string, threadId: string) =>
+export const useTasks = (matterId: string, threadId: string) =>
   useQuery<Task[]>({
     queryKey: ["tasks", threadId],
     queryFn: async () =>
       (
         await read(
-          agents.GET("/v1/projects/{projectId}/threads/{threadId}/tasks", {
-            params: { path: { projectId, threadId } },
+          agents.GET("/v1/matters/{matterId}/threads/{threadId}/tasks", {
+            params: { path: { matterId, threadId } },
           }),
         )
       ).tasks,
   });
-export const canEdit = (p: Project) => p.role !== "viewer" && p.status === "active";
+export const canEdit = (p: Matter) => p.role !== "viewer" && p.status === "active";
 
 /** The newest, and always the open one. IDs start with the time they were made, so
  *  they sort by age. */

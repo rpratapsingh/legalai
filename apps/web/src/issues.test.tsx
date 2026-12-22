@@ -1,4 +1,4 @@
-import type { Issue, IssueList, Project } from "@legalai/api-client";
+import type { Issue, IssueList, Matter } from "@legalai/api-client";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { cleanup, render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
@@ -9,7 +9,7 @@ afterEach(() => {
   cleanup();
   vi.unstubAllGlobals();
 });
-const project = (role: Project["role"] = "owner"): Project => ({
+const matter = (role: Matter["role"] = "owner"): Matter => ({
   id: "p",
   clientId: "c",
   clientName: "C",
@@ -43,7 +43,7 @@ const run = (over: Partial<NonNullable<IssueList["run"]>> = {}): IssueList["run"
   notRead: [],
   ...over,
 });
-function show(list: IssueList, role?: Project["role"]) {
+function show(list: IssueList, role?: Matter["role"]) {
   const sent: string[] = [];
   vi.stubGlobal(
     "fetch",
@@ -57,7 +57,7 @@ function show(list: IssueList, role?: Project["role"]) {
   );
   render(
     <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
-      <Issues project={project(role)} />
+      <Issues matter={matter(role)} />
     </QueryClientProvider>,
   );
   return sent;

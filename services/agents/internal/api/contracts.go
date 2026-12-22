@@ -21,12 +21,12 @@ func (s *server) ListContractReviews(ctx context.Context, r ListContractReviewsR
 	out := ContractReviewList{}
 	err := s.DB.Write(ctx, authz.From(ctx), func(tx pgx.Tx) error {
 		var one int
-		if err := tx.QueryRow(ctx, `SELECT 1 FROM core.project_access WHERE project_id=$1 AND user_id=core.me()`, r.ProjectId).Scan(&one); err != nil {
+		if err := tx.QueryRow(ctx, `SELECT 1 FROM core.matter_access WHERE matter_id=$1 AND person_id=core.me()`, r.MatterId).Scan(&one); err != nil {
 			return err
 		}
 		rows, err := tx.Query(ctx, `SELECT c.id, c.document_name, c.playbook, c.created_at, count(*), count(*) FILTER (WHERE r.status NOT IN ('queued','reading')), count(*) FILTER (WHERE `+needsYou+`),
 			EXISTS (SELECT 1 FROM agents.contract_runs WHERE review_id=c.id AND status='working')
-			FROM agents.contract_reviews c JOIN agents.contract_rules r ON r.review_id=c.id LEFT JOIN agents.contract_edits e ON e.rule_id=r.id WHERE c.project_id=$1 GROUP BY c.id ORDER BY c.created_at DESC LIMIT 200`, r.ProjectId)
+			FROM agents.contract_reviews c JOIN agents.contract_rules r ON r.review_id=c.id LEFT JOIN agents.contract_edits e ON e.rule_id=r.id WHERE c.matter_id=$1 GROUP BY c.id ORDER BY c.created_at DESC LIMIT 200`, r.MatterId)
 		if err != nil {
 			return err
 		}
@@ -43,7 +43,7 @@ func (s *server) ReviewContract(ctx context.Context, r ReviewContractRequestObje
 	// First of all: a matter this person cannot edit is "not found".
 	if err := s.DB.Write(ctx, who, func(tx pgx.Tx) error {
 		var one int
-		return tx.QueryRow(ctx, `SELECT 1 WHERE core.can_edit($1)`, r.ProjectId).Scan(&one)
+		return tx.QueryRow(ctx, `SELECT 1 WHERE core.can_edit($1)`, r.MatterId).Scan(&one)
 	}); err != nil {
 		return nil, err
 	}
@@ -57,11 +57,11 @@ func (s *server) ReviewContract(ctx context.Context, r ReviewContractRequestObje
 	if p.Item.Kind != "playbook" || len(p.Rules) == 0 {
 		return nil, errInvalid
 	}
-	files, err := s.files(ctx, r.ProjectId, &[]uuid.UUID{r.Body.DocumentId}, false)
+	files, err := s.files(ctx, r.MatterId, &[]uuid.UUID{r.Body.DocumentId}, false)
 	if err != nil || len(files) != 1 {
 		return nil, firstErr(err, errGone)
 	}
-	if _, err := s.Core.StartWork(authz.Pass(ctx, who), &corepb.StartWorkRequest{WorkId: id.String(), ProjectId: r.ProjectId.String(), Kind: "contract"}); err != nil {
+	if _, err := s.Core.StartWork(authz.Pass(ctx, who), &corepb.StartWorkRequest{WorkId: id.String(), MatterId: r.MatterId.String(), Kind: "contract"}); err != nil {
 		return nil, err
 	}
 	f, unread := files[0], []string{}
@@ -69,21 +69,21 @@ func (s *server) ReviewContract(ctx context.Context, r ReviewContractRequestObje
 		unread = append(unread, fmt.Sprint(n))
 	}
 	if err := s.DB.Write(ctx, who, func(tx pgx.Tx) error {
-		made, err := tx.Exec(ctx, `INSERT INTO agents.contract_reviews (id,firm_id,project_id,document_id,document_name,pages,unread,item_id,version_id,playbook,recipe_version,started_by) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12) ON CONFLICT (id) DO NOTHING`,
-			id, who.FirmID(), r.ProjectId, f.Id, f.Name, f.Pages, strings.Join(unread, ", "), p.Item.Id, p.Item.VersionId, p.Item.Title, s.Contract.Version, who.UserID())
+		made, err := tx.Exec(ctx, `INSERT INTO agents.contract_reviews (id,firm_id,matter_id,document_id,document_name,pages,unread,item_id,version_id,playbook,recipe_version,started_by) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12) ON CONFLICT (id) DO NOTHING`,
+			id, who.FirmID(), r.MatterId, f.Id, f.Name, f.Pages, strings.Join(unread, ", "), p.Item.Id, p.Item.VersionId, p.Item.Title, s.Contract.Version, who.PersonID())
 		if err != nil {
 			return err
 		}
 		if made.RowsAffected() == 0 { // the same request again, or an ID that is taken
 			var one int
-			return tx.QueryRow(ctx, `SELECT 1 FROM agents.contract_reviews WHERE id=$1 AND project_id=$2`, id, r.ProjectId).Scan(&one)
+			return tx.QueryRow(ctx, `SELECT 1 FROM agents.contract_reviews WHERE id=$1 AND matter_id=$2`, id, r.MatterId).Scan(&one)
 		}
-		if _, err := tx.Exec(ctx, `INSERT INTO agents.contract_runs (id,firm_id,project_id,review_id,started_by) VALUES ($1,$2,$3,$1,$4)`, id, who.FirmID(), r.ProjectId, who.UserID()); err != nil {
+		if _, err := tx.Exec(ctx, `INSERT INTO agents.contract_runs (id,firm_id,matter_id,review_id,started_by) VALUES ($1,$2,$3,$1,$4)`, id, who.FirmID(), r.MatterId, who.PersonID()); err != nil {
 			return err
 		}
 		for i, x := range p.Rules {
-			if _, err := tx.Exec(ctx, `INSERT INTO agents.contract_rules (id,firm_id,project_id,review_id,position,topic,want,fallback,never,clause,required,run_id) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$4)`,
-				uuid.New(), who.FirmID(), r.ProjectId, id, i+1, x.Topic, x.Position, x.Fallback, x.Never, x.Clause, x.Required); err != nil {
+			if _, err := tx.Exec(ctx, `INSERT INTO agents.contract_rules (id,firm_id,matter_id,review_id,position,topic,want,fallback,never,clause,required,run_id) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$4)`,
+				uuid.New(), who.FirmID(), r.MatterId, id, i+1, x.Topic, x.Position, x.Fallback, x.Never, x.Clause, x.Required); err != nil {
 				return err
 			}
 		}
@@ -98,8 +98,8 @@ func (s *server) GetContractReview(ctx context.Context, r GetContractReviewReque
 	out := ContractReview{Id: r.ReviewId}
 	who := authz.From(ctx)
 	err := s.DB.Write(ctx, who, func(tx pgx.Tx) error {
-		if err := tx.QueryRow(ctx, `SELECT project_id, document_id, document_name, pages, unread, playbook, created_at, EXISTS (SELECT 1 FROM agents.contract_runs WHERE review_id=c.id AND status='working') FROM agents.contract_reviews c WHERE id=$1`, r.ReviewId).
-			Scan(&out.ProjectId, &out.DocumentId, &out.Document, &out.Pages, &out.Unread, &out.Playbook, &out.CreatedAt, &out.Working); err != nil {
+		if err := tx.QueryRow(ctx, `SELECT matter_id, document_id, document_name, pages, unread, playbook, created_at, EXISTS (SELECT 1 FROM agents.contract_runs WHERE review_id=c.id AND status='working') FROM agents.contract_reviews c WHERE id=$1`, r.ReviewId).
+			Scan(&out.MatterId, &out.DocumentId, &out.Document, &out.Pages, &out.Unread, &out.Playbook, &out.CreatedAt, &out.Working); err != nil {
 			return err
 		}
 		rows, err := tx.Query(ctx, `SELECT r.id, r.topic, r.want, r.fallback, r.never, r.clause, r.required, r.status, r.within_fallback, r.reason, r.note, r.left_out, r.settled_by IS NOT NULL, `+needsYou+`,
@@ -138,7 +138,7 @@ func (s *server) GetContractReview(ctx context.Context, r GetContractReviewReque
 		}); err != nil {
 			return err
 		}
-		if rows, err = tx.Query(ctx, `SELECT rule_id, action, text, made_by=$2, made_at FROM agents.contract_decisions WHERE review_id=$1 ORDER BY id DESC`, r.ReviewId, who.UserID()); err != nil {
+		if rows, err = tx.Query(ctx, `SELECT rule_id, action, text, made_by=$2, made_at FROM agents.contract_decisions WHERE review_id=$1 ORDER BY id DESC`, r.ReviewId, who.PersonID()); err != nil {
 			return err
 		}
 		var d RuleDecision
@@ -150,20 +150,20 @@ func (s *server) GetContractReview(ctx context.Context, r GetContractReviewReque
 
 func (s *server) ContinueContractReview(ctx context.Context, r ContinueContractReviewRequestObject) (ContinueContractReviewResponseObject, error) {
 	who, run := authz.From(ctx), r.Body.Id
-	var project uuid.UUID
+	var matter uuid.UUID
 	if err := s.DB.Write(ctx, who, func(tx pgx.Tx) error {
-		return tx.QueryRow(ctx, `SELECT project_id FROM agents.contract_reviews WHERE id=$1 AND core.can_edit(project_id)`, r.ReviewId).Scan(&project)
+		return tx.QueryRow(ctx, `SELECT matter_id FROM agents.contract_reviews WHERE id=$1 AND core.can_edit(matter_id)`, r.ReviewId).Scan(&matter)
 	}); err != nil {
 		return nil, err
 	}
 	if run == uuid.Nil || run == r.ReviewId {
 		return nil, errInvalid
 	}
-	if _, err := s.Core.StartWork(authz.Pass(ctx, who), &corepb.StartWorkRequest{WorkId: run.String(), ProjectId: project.String(), Kind: "contract"}); err != nil {
+	if _, err := s.Core.StartWork(authz.Pass(ctx, who), &corepb.StartWorkRequest{WorkId: run.String(), MatterId: matter.String(), Kind: "contract"}); err != nil {
 		return nil, err
 	}
 	if err := s.DB.Write(ctx, who, func(tx pgx.Tx) error {
-		new, err := tx.Exec(ctx, `INSERT INTO agents.contract_runs (id,firm_id,project_id,review_id,started_by) VALUES ($1,$2,$3,$4,$5) ON CONFLICT (id) DO NOTHING`, run, who.FirmID(), project, r.ReviewId, who.UserID())
+		new, err := tx.Exec(ctx, `INSERT INTO agents.contract_runs (id,firm_id,matter_id,review_id,started_by) VALUES ($1,$2,$3,$4,$5) ON CONFLICT (id) DO NOTHING`, run, who.FirmID(), matter, r.ReviewId, who.PersonID())
 		if err != nil {
 			return err
 		}
@@ -186,7 +186,7 @@ func (s *server) StopContractReview(ctx context.Context, r StopContractReviewReq
 	var working []uuid.UUID
 	if err := s.DB.Write(ctx, authz.From(ctx), func(tx pgx.Tx) error {
 		var one int
-		if err := tx.QueryRow(ctx, `SELECT 1 FROM agents.contract_reviews WHERE id=$1 AND core.can_edit(project_id)`, r.ReviewId).Scan(&one); err != nil {
+		if err := tx.QueryRow(ctx, `SELECT 1 FROM agents.contract_reviews WHERE id=$1 AND core.can_edit(matter_id)`, r.ReviewId).Scan(&one); err != nil {
 			return err
 		}
 		rows, err := tx.Query(ctx, `SELECT id FROM agents.contract_runs WHERE review_id=$1 AND status='working'`, r.ReviewId)
@@ -210,23 +210,23 @@ func (s *server) StopContractReview(ctx context.Context, r StopContractReviewReq
 func (s *server) rule(ctx context.Context, id uuid.UUID, do func(tx pgx.Tx, busy, settled bool) (action, words string, err error)) error {
 	who := authz.From(ctx)
 	return s.DB.Write(ctx, who, func(tx pgx.Tx) error {
-		var project, review uuid.UUID
+		var matter, review uuid.UUID
 		var busy, settled bool
-		if err := tx.QueryRow(ctx, `SELECT project_id, review_id, status IN ('queued','reading'), settled_by IS NOT NULL FROM agents.contract_rules WHERE id=$1 AND core.can_edit(project_id) FOR UPDATE`, id).Scan(&project, &review, &busy, &settled); err != nil {
+		if err := tx.QueryRow(ctx, `SELECT matter_id, review_id, status IN ('queued','reading'), settled_by IS NOT NULL FROM agents.contract_rules WHERE id=$1 AND core.can_edit(matter_id) FOR UPDATE`, id).Scan(&matter, &review, &busy, &settled); err != nil {
 			return err
 		}
 		action, words, err := do(tx, busy, settled)
 		if err != nil || action == "" {
 			return err
 		}
-		if _, err = tx.Exec(ctx, `INSERT INTO agents.contract_decisions (firm_id,project_id,review_id,rule_id,action,text,made_by) VALUES ($1,$2,$3,$4,$5,$6,$7)`, who.FirmID(), project, review, id, action, words, who.UserID()); err != nil {
+		if _, err = tx.Exec(ctx, `INSERT INTO agents.contract_decisions (firm_id,matter_id,review_id,rule_id,action,text,made_by) VALUES ($1,$2,$3,$4,$5,$6,$7)`, who.FirmID(), matter, review, id, action, words, who.PersonID()); err != nil {
 			return err
 		}
 		on := "edit"
 		if action == "settled" || action == "unsettled" {
 			on = "rule"
 		}
-		return decided(ctx, tx, project, on, id, action, &review)
+		return decided(ctx, tx, matter, on, id, action, &review)
 	})
 }
 
@@ -239,7 +239,7 @@ func (s *server) SettleContractRule(ctx context.Context, r SettleContractRuleReq
 			return "", "", nil
 		}
 		if r.Body.Settled {
-			_, err := tx.Exec(ctx, `UPDATE agents.contract_rules SET settled_by=$2, settled_at=now() WHERE id=$1`, r.RuleId, authz.From(ctx).UserID())
+			_, err := tx.Exec(ctx, `UPDATE agents.contract_rules SET settled_by=$2, settled_at=now() WHERE id=$1`, r.RuleId, authz.From(ctx).PersonID())
 			return "settled", "", err
 		}
 		_, err := tx.Exec(ctx, `UPDATE agents.contract_rules SET settled_by=NULL, settled_at=NULL WHERE id=$1`, r.RuleId)
@@ -274,7 +274,7 @@ func (s *server) DecideContractEdit(ctx context.Context, r DecideContractEditReq
 		default:
 			return "", "", errInvalid
 		}
-		_, err := tx.Exec(ctx, `UPDATE agents.contract_edits SET decision=$2, own_text=$3, decided_by=$4, decided_at=now() WHERE rule_id=$1`, r.RuleId, decision, own, authz.From(ctx).UserID())
+		_, err := tx.Exec(ctx, `UPDATE agents.contract_edits SET decision=$2, own_text=$3, decided_by=$4, decided_at=now() WHERE rule_id=$1`, r.RuleId, decision, own, authz.From(ctx).PersonID())
 		return string(r.Body.Action), words, err
 	})
 }
@@ -287,7 +287,7 @@ func (s *server) ExportContractReview(ctx context.Context, r ExportContractRevie
 		return nil, err
 	}
 	c := ContractReview(got.(GetContractReview200JSONResponse))
-	body, size, name, err := s.file(ctx, c.ProjectId, "contract", &r.ReviewId, string(r.Params.As), func() (office.Report, error) { return contractReport(c), nil })
+	body, size, name, err := s.file(ctx, c.MatterId, "contract", &r.ReviewId, string(r.Params.As), func() (office.Report, error) { return contractReport(c), nil })
 	if err != nil {
 		return nil, err
 	}

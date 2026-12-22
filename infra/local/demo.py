@@ -65,10 +65,10 @@ subprocess.run(
 items = {i["kind"]: i["id"] for i in nina.call("GET", CORE + "/library")[1]["items"]}
 
 there = {c["name"]: c["id"] for c in nina.call("GET", CORE + "/clients")[1]["clients"]}
-matters = {p["name"]: p["id"] for p in nina.call("GET", CORE + "/projects")[1]["projects"]}
+matters = {p["name"]: p["id"] for p in nina.call("GET", CORE + "/matters")[1]["matters"]}
 client = lambda name: there.get(name) or post(CORE + "/clients", {"name": name})["id"]
 matter = lambda client, name, kind: (
-    matters.get(name) or post(CORE + "/projects", {"clientId": client, "name": name, "kind": kind})["id"]
+    matters.get(name) or post(CORE + "/matters", {"clientId": client, "name": name, "kind": kind})["id"]
 )
 mills, other = client("Example Textiles"), client("Farah Example")
 filled = "Lease of 21 River Street" in matters
@@ -77,7 +77,7 @@ lease = matter(other, "Lease of 21 River Street", "contract")
 name = "".join(sys.argv[1:]) or "Loom supply dispute"
 assert name not in matters, "this matter is there already; give another name"
 m = matter(mills, name, "litigation")
-docs, base = f"{CORE}/projects/{m}/documents", f"{AGENTS}/projects/{m}"
+docs, base = f"{CORE}/matters/{m}/documents", f"{AGENTS}/matters/{m}"
 FILES = {
     "supply agreement.docx": word(
         [
@@ -134,11 +134,11 @@ LEASE = {
     ),
 }
 for name, data in () if filled else LEASE.items():
-    add(nina, f"{CORE}/projects/{lease}/documents", name, data)
-for at in (docs, f"{CORE}/projects/{lease}/documents"):
+    add(nina, f"{CORE}/matters/{lease}/documents", name, data)
+for at in (docs, f"{CORE}/matters/{lease}/documents"):
     wait("the files", lambda: all(d["status"] == "ready" for d in nina.call("GET", at)[1]["documents"]) or None)
 for mail, role in (("arjun@north.test", "editor"), ("kavya@north.test", "viewer")):
-    nina.call("PUT", f"{CORE}/projects/{m}/members/{have[mail]}", {"role": role})
+    nina.call("PUT", f"{CORE}/matters/{m}/members/{have[mail]}", {"role": role})
 teams = {g["name"]: g["id"] for g in nina.call("GET", CORE + "/groups")[1]["groups"]}
 team = teams.get("Disputes team") or new()
 nina.call("PUT", f"{CORE}/groups/{team}", {"name": "Disputes team"})
@@ -148,7 +148,7 @@ if not filled:
         CORE + "/walls",
         {
             "id": new(),
-            "userId": have["devika@north.test"],
+            "personId": have["devika@north.test"],
             "clientId": mills,
             "reason": "acted for the supplier before joining",
         },
@@ -171,7 +171,7 @@ out = {
 def ask(name, look, *texts):
     """The small local model finds nothing at times, so there are other ways to ask."""
     for text in texts:
-        s = post(f"{RESEARCH}/projects/{m}/questions", {"id": new(), "text": text, "lookIn": look, "confirmed": True})
+        s = post(f"{RESEARCH}/matters/{m}/questions", {"id": new(), "text": text, "lookIn": look, "confirmed": True})
         list(nina.stream(f"{RESEARCH}/questions/{s['questionId']}/events"))
         q = nina.call("GET", f"{RESEARCH}/threads/{s['threadId']}")[1]["questions"][-1]
         out["threads"][name] = s["threadId"]
@@ -236,7 +236,7 @@ post(
     {"id": out["review"], "documentId": ids["supply agreement.docx"], "playbookId": items["playbook"]},
 )
 post(
-    f"{AGENTS}/projects/{lease}/drafts",
+    f"{AGENTS}/matters/{lease}/drafts",
     {"id": out["draft"], "title": "Notice to Dev Sample", "templateId": items["template"]},
 )
 post(f"{AGENTS}/drafts/{out['draft']}/write", {"id": new()})

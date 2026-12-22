@@ -11,5 +11,5 @@ try temporal   $C exec -T temporal temporal operator cluster health
 try signin     curl -fsS http://127.0.0.1:5556/dex/.well-known/openid-configuration
 code=$(curl -s -o /dev/null -w '%{http_code}' http://127.0.0.1:8333/); [[ $code =~ ^(200|403)$ ]] && echo "ok    s3" || { echo "FAIL  s3: HTTP $code"; fail=1; }
 # With no valid session (or core not running) the gateway must refuse, never allow.
-code=$(curl -s -o /dev/null -w '%{http_code}' http://127.0.0.1:8080/api/core/v1/projects); [[ $code =~ ^(401|403)$ ]] && echo "ok    gateway refuses without a session" || { echo "FAIL  gateway: HTTP $code"; fail=1; }
+code=$(curl -s -o /dev/null -w '%{http_code}' http://127.0.0.1:8080/api/core/v1/matters); [[ $code =~ ^(401|403)$ ]] && echo "ok    gateway refuses without a session" || { echo "FAIL  gateway: HTTP $code"; fail=1; }
 exit $fail

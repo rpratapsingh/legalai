@@ -1,4 +1,4 @@
-// Command core runs sign-in, clients, projects and permissions.
+// Command core runs sign-in, clients, matters and permissions.
 // `core public-key` prints the key other services check identities with.
 // `core migrate` updates the database; `core seed-local` adds sample people.
 package main
@@ -150,7 +150,7 @@ func serve(ctx context.Context) error {
 	background := rpc.NewServer(grpc.UnaryInterceptor(work.Guard(key.Public().(ed25519.PublicKey)))) // reachable only inside the cluster
 	tasks := &work.Server{DB: db, Key: key, Word: ingestpb.NewWordServiceClient(ingest), Reader: jobs.Starter{Temporal: temporal}}
 	corepb.RegisterWorkServiceServer(background, tasks)
-	corepb.RegisterProjectServiceServer(background, tasks)
+	corepb.RegisterMatterServiceServer(background, tasks)
 	corepb.RegisterLibraryServiceServer(background, &work.Library{DB: db})
 	corepb.RegisterDeletionServiceServer(background, &work.Eraser{DB: db})
 	corepb.RegisterUsageServiceServer(background, &work.Usage{DB: db})
@@ -222,7 +222,7 @@ func seedLocal(ctx context.Context) error {
 	}
 	defer db.Close()
 	_, err = db.ExecContext(ctx, `WITH f AS (INSERT INTO core.firms VALUES ('00000000-0000-4000-8000-000000000001','Sample Law Firm') ON CONFLICT DO NOTHING)
-		INSERT INTO core.users (id, firm_id, email, is_admin) VALUES
+		INSERT INTO core.people (id, firm_id, email, is_admin) VALUES
 		('11111111-1111-4111-8111-111111111111','00000000-0000-4000-8000-000000000001','asha@example.test',false),
 		('22222222-2222-4222-8222-222222222222','00000000-0000-4000-8000-000000000001','bilal@example.test',false),
 		('33333333-3333-4333-8333-333333333333','00000000-0000-4000-8000-000000000001','admin@example.test',true) ON CONFLICT DO NOTHING`)
@@ -231,7 +231,7 @@ func seedLocal(ctx context.Context) error {
 	}
 	// A second firm with a login of its own, to test that the two never mix.
 	if _, err = db.ExecContext(ctx, `INSERT INTO core.firms VALUES ('00000000-0000-4000-8000-000000000002','North Law Firm') ON CONFLICT DO NOTHING`); err == nil {
-		_, err = db.ExecContext(ctx, `INSERT INTO core.users (id, firm_id, email, is_admin) VALUES
+		_, err = db.ExecContext(ctx, `INSERT INTO core.people (id, firm_id, email, is_admin) VALUES
 			('44444444-4444-4444-8444-444444444444','00000000-0000-4000-8000-000000000002','nina@north.test',true) ON CONFLICT DO NOTHING`)
 	}
 	if err == nil {
@@ -244,7 +244,7 @@ func seedLocal(ctx context.Context) error {
 		return err
 	}
 	// Asha and Bilal approve library items. The samples are suggested by one and approved by the other.
-	if _, err := db.ExecContext(ctx, `UPDATE core.users SET is_library_approver=true WHERE id IN ('11111111-1111-4111-8111-111111111111','22222222-2222-4222-8222-222222222222')`); err != nil {
+	if _, err := db.ExecContext(ctx, `UPDATE core.people SET is_library_approver=true WHERE id IN ('11111111-1111-4111-8111-111111111111','22222222-2222-4222-8222-222222222222')`); err != nil {
 		return err
 	}
 	samples, err := api.LibrarySamples()
@@ -262,7 +262,7 @@ func seedLocal(ctx context.Context) error {
 		}
 	}
 	_, err = db.ExecContext(ctx, `WITH f AS (INSERT INTO core.firms VALUES ('00000000-0000-4000-8000-000000000009','legalAI law review') ON CONFLICT DO NOTHING)
-		INSERT INTO core.users (id, firm_id, email, is_reviewer) VALUES ('99999999-9999-4999-8999-999999999999','00000000-0000-4000-8000-000000000009','reviewer@example.test',true) ON CONFLICT DO NOTHING`)
+		INSERT INTO core.people (id, firm_id, email, is_reviewer) VALUES ('99999999-9999-4999-8999-999999999999','00000000-0000-4000-8000-000000000009','reviewer@example.test',true) ON CONFLICT DO NOTHING`)
 	return err
 }
 
@@ -358,7 +358,7 @@ func addAdmin(ctx context.Context) error {
 	if err != nil {
 		return err
 	}
-	return asOwner(ctx, `WITH u AS (INSERT INTO core.users (id, firm_id, email, is_admin) VALUES (gen_random_uuid(),$1,lower($2),true)
-			ON CONFLICT (email) DO UPDATE SET is_admin=true, active=true WHERE users.firm_id=EXCLUDED.firm_id AND NOT users.is_reviewer RETURNING firm_id, id)
-		INSERT INTO core.audit_events (firm_id, user_id, action, detail) SELECT firm_id, id, 'person.added', jsonb_build_object('user', id, 'admin', true) FROM u`, *o["firm"], *o["email"])
+	return asOwner(ctx, `WITH u AS (INSERT INTO core.people (id, firm_id, email, is_admin) VALUES (gen_random_uuid(),$1,lower($2),true)
+			ON CONFLICT (email) DO UPDATE SET is_admin=true, active=true WHERE people.firm_id=EXCLUDED.firm_id AND NOT people.is_reviewer RETURNING firm_id, id)
+		INSERT INTO core.audit_events (firm_id, person_id, action, detail) SELECT firm_id, id, 'person.added', jsonb_build_object('person', id, 'admin', true) FROM u`, *o["firm"], *o["email"])
 }

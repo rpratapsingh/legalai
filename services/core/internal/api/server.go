@@ -120,7 +120,7 @@ func clean(s *string, limit int, required bool) (string, error) {
 func (s *server) GetMe(ctx context.Context, _ GetMeRequestObject) (GetMeResponseObject, error) {
 	var m Me
 	err := s.db.Write(ctx, who(ctx), func(tx pgx.Tx) error {
-		return tx.QueryRow(ctx, `SELECT u.id, u.email, u.is_admin, u.is_reviewer, u.is_library_approver, f.name FROM core.users u JOIN core.firms f ON f.id=u.firm_id WHERE u.id=core.me()`).
+		return tx.QueryRow(ctx, `SELECT u.id, u.email, u.is_admin, u.is_reviewer, u.is_library_approver, f.name FROM core.people u JOIN core.firms f ON f.id=u.firm_id WHERE u.id=core.me()`).
 			Scan(&m.Id, &m.Email, &m.IsAdmin, &m.IsReviewer, &m.IsLibraryApprover, &m.Firm)
 	})
 	return GetMe200JSONResponse(m), err
@@ -130,11 +130,14 @@ func (s *server) GetMe(ctx context.Context, _ GetMeRequestObject) (GetMeResponse
 func (s *server) ListClients(ctx context.Context, _ ListClientsRequestObject) (ListClientsResponseObject, error) {
 	var out []Client
 	err := s.db.Write(ctx, who(ctx), func(tx pgx.Tx) error {
-		rows, err := tx.Query(ctx, `SELECT c.id, c.name, (SELECT count(*) FROM core.projects p WHERE p.client_id=c.id) FROM core.clients c ORDER BY lower(c.name), c.id`)
+		// Each field by name: the generated struct keeps its fields in alphabetical order.
+		rows, err := tx.Query(ctx, `SELECT c.id, c.name, (SELECT count(*) FROM core.matters m WHERE m.client_id=c.id) FROM core.clients c ORDER BY lower(c.name), c.id`)
 		if err != nil {
 			return err
 		}
-		out, err = pgx.CollectRows(rows, pgx.RowToStructByPos[Client])
+		out, err = pgx.CollectRows(rows, func(row pgx.CollectableRow) (c Client, err error) {
+			return c, row.Scan(&c.Id, &c.Name, &c.MatterCount)
+		})
 		return err
 	})
 	return ListClients200JSONResponse{Clients: out}, err
@@ -148,54 +151,54 @@ func (s *server) CreateClient(ctx context.Context, r CreateClientRequestObject) 
 	c := Client{Id: uuid.Must(uuid.NewV7()), Name: name}
 	me := who(ctx)
 	err = s.db.Write(ctx, me, func(tx pgx.Tx) error {
-		if _, err := tx.Exec(ctx, `INSERT INTO core.clients (id,firm_id,name,created_by) VALUES ($1,$2,$3,$4)`, c.Id, me.FirmID(), name, me.UserID()); err != nil {
+		if _, err := tx.Exec(ctx, `INSERT INTO core.clients (id,firm_id,name,created_by) VALUES ($1,$2,$3,$4)`, c.Id, me.FirmID(), name, me.PersonID()); err != nil {
 			return err
 		}
-		_, err := tx.Exec(ctx, `INSERT INTO core.audit_events (firm_id,user_id,action,detail) VALUES ($1,$2,'client.created',jsonb_build_object('client',$3::uuid))`, me.FirmID(), me.UserID(), c.Id)
+		_, err := tx.Exec(ctx, `INSERT INTO core.audit_events (firm_id,person_id,action,detail) VALUES ($1,$2,'client.created',jsonb_build_object('client',$3::uuid))`, me.FirmID(), me.PersonID(), c.Id)
 		return err
 	})
 	return CreateClient201JSONResponse(c), err
 }
 
-const projectColumns = `SELECT p.id, p.client_id, c.name, p.name, p.kind, p.status, a.role, p.opposing_party, p.court, p.case_number
-	FROM core.projects p JOIN core.clients c ON c.firm_id=p.firm_id AND c.id=p.client_id
-	JOIN core.project_access a ON a.firm_id=p.firm_id AND a.project_id=p.id AND a.user_id=core.me()`
+const matterColumns = `SELECT p.id, p.client_id, c.name, p.name, p.kind, p.status, a.role, p.opposing_party, p.court, p.case_number
+	FROM core.matters p JOIN core.clients c ON c.firm_id=p.firm_id AND c.id=p.client_id
+	JOIN core.matter_access a ON a.firm_id=p.firm_id AND a.matter_id=p.id AND a.person_id=core.me()`
 
-func scanProject(row pgx.CollectableRow) (p Project, err error) {
+func scanMatter(row pgx.CollectableRow) (p Matter, err error) {
 	err = row.Scan(&p.Id, &p.ClientId, &p.ClientName, &p.Name, &p.Kind, &p.Status, &p.Role, &p.OpposingParty, &p.Court, &p.CaseNumber)
 	return p, err
 }
 
-func (s *server) ListProjects(ctx context.Context, _ ListProjectsRequestObject) (ListProjectsResponseObject, error) {
-	var out []Project
+func (s *server) ListMatters(ctx context.Context, _ ListMattersRequestObject) (ListMattersResponseObject, error) {
+	var out []Matter
 	err := s.db.Write(ctx, who(ctx), func(tx pgx.Tx) error {
-		rows, err := tx.Query(ctx, projectColumns+` ORDER BY lower(c.name), c.id, p.created_at DESC, p.id`)
+		rows, err := tx.Query(ctx, matterColumns+` ORDER BY lower(c.name), c.id, p.created_at DESC, p.id`)
 		if err != nil {
 			return err
 		}
-		out, err = pgx.CollectRows(rows, scanProject)
+		out, err = pgx.CollectRows(rows, scanMatter)
 		return err
 	})
-	return ListProjects200JSONResponse{Projects: out}, err
+	return ListMatters200JSONResponse{Matters: out}, err
 }
 
-func (s *server) GetProject(ctx context.Context, r GetProjectRequestObject) (GetProjectResponseObject, error) {
-	var out Project
+func (s *server) GetMatter(ctx context.Context, r GetMatterRequestObject) (GetMatterResponseObject, error) {
+	var out Matter
 	err := s.db.Write(ctx, who(ctx), func(tx pgx.Tx) error {
-		rows, err := tx.Query(ctx, projectColumns+` WHERE p.id=$1`, r.ProjectId)
+		rows, err := tx.Query(ctx, matterColumns+` WHERE p.id=$1`, r.MatterId)
 		if err != nil {
 			return err
 		}
-		if out, err = pgx.CollectExactlyOneRow(rows, scanProject); err != nil {
+		if out, err = pgx.CollectExactlyOneRow(rows, scanMatter); err != nil {
 			return err
 		}
-		_, err = tx.Exec(ctx, `SELECT core.log_use($1,'matter.opened',NULL)`, r.ProjectId)
+		_, err = tx.Exec(ctx, `SELECT core.log_use($1,'matter.opened',NULL)`, r.MatterId)
 		return err
 	})
-	return GetProject200JSONResponse(out), err
+	return GetMatter200JSONResponse(out), err
 }
 
-func (s *server) CreateProject(ctx context.Context, r CreateProjectRequestObject) (CreateProjectResponseObject, error) {
+func (s *server) CreateMatter(ctx context.Context, r CreateMatterRequestObject) (CreateMatterResponseObject, error) {
 	b := r.Body
 	name, e1 := clean(&b.Name, 200, true)
 	opposing, e2 := clean(b.OpposingParty, 200, false)
@@ -204,27 +207,27 @@ func (s *server) CreateProject(ctx context.Context, r CreateProjectRequestObject
 	if err := errors.Join(e1, e2, e3, e4); err != nil {
 		return nil, err
 	}
-	out := CreatedProject{Id: uuid.Must(uuid.NewV7())}
+	out := CreatedMatter{Id: uuid.Must(uuid.NewV7())}
 	err := s.db.Write(ctx, who(ctx), func(tx pgx.Tx) error {
-		return tx.QueryRow(ctx, `SELECT core.create_project($1,$2,$3,$4,$5,$6,$7)`, out.Id, b.ClientId, name, string(b.Kind), opposing, court, number).Scan(&out.PossibleConflict)
+		return tx.QueryRow(ctx, `SELECT core.create_matter($1,$2,$3,$4,$5,$6,$7)`, out.Id, b.ClientId, name, string(b.Kind), opposing, court, number).Scan(&out.PossibleConflict)
 	})
-	return CreateProject201JSONResponse(out), err
+	return CreateMatter201JSONResponse(out), err
 }
 
-func (s *server) member(ctx context.Context, project, user uuid.UUID, role *string) error {
+func (s *server) member(ctx context.Context, matter, person uuid.UUID, role *string) error {
 	return s.db.Write(ctx, who(ctx), func(tx pgx.Tx) error {
-		_, err := tx.Exec(ctx, `SELECT core.set_member($1,$2,$3)`, project, user, role)
+		_, err := tx.Exec(ctx, `SELECT core.set_member($1,$2,$3)`, matter, person, role)
 		return err
 	})
 }
 
 func (s *server) SetMember(ctx context.Context, r SetMemberRequestObject) (SetMemberResponseObject, error) {
 	role := string(r.Body.Role)
-	return SetMember204Response{}, s.member(ctx, r.ProjectId, r.UserId, &role)
+	return SetMember204Response{}, s.member(ctx, r.MatterId, r.PersonId, &role)
 }
 
 func (s *server) RemoveMember(ctx context.Context, r RemoveMemberRequestObject) (RemoveMemberResponseObject, error) {
-	return RemoveMember204Response{}, s.member(ctx, r.ProjectId, r.UserId, nil)
+	return RemoveMember204Response{}, s.member(ctx, r.MatterId, r.PersonId, nil)
 }
 
 const maxUpload = 200 << 20
@@ -233,11 +236,11 @@ func (s *server) ListDocuments(ctx context.Context, r ListDocumentsRequestObject
 	var out []Document
 	err := s.db.Write(ctx, who(ctx), func(tx pgx.Tx) error {
 		var one int
-		if err := tx.QueryRow(ctx, `SELECT 1 FROM core.projects WHERE id=$1`, r.ProjectId).Scan(&one); err != nil {
+		if err := tx.QueryRow(ctx, `SELECT 1 FROM core.matters WHERE id=$1`, r.MatterId).Scan(&one); err != nil {
 			return err
 		}
 		rows, err := tx.Query(ctx, `SELECT id, name, bytes, CASE WHEN late THEN 'failed' ELSE status END, CASE WHEN late THEN 'The upload didn''t finish. Upload the file again.' ELSE problem END, pages, warnings, created_at, folder_id
-			FROM (SELECT *, status='uploading' AND created_at < now() - interval '1 hour' AS late FROM core.documents WHERE project_id=$1) d ORDER BY created_at DESC, id`, r.ProjectId)
+			FROM (SELECT *, status='uploading' AND created_at < now() - interval '1 hour' AS late FROM core.documents WHERE matter_id=$1) d ORDER BY created_at DESC, id`, r.MatterId)
 		if err != nil {
 			return err
 		}
@@ -256,25 +259,25 @@ func (s *server) CreateDocument(ctx context.Context, r CreateDocumentRequestObje
 	}
 	id, me := uuid.Must(uuid.NewV7()), who(ctx)
 	if err := s.db.Write(ctx, me, func(tx pgx.Tx) error {
-		if err := inMatter(ctx, tx, r.ProjectId, r.Body.FolderId); err != nil {
+		if err := inMatter(ctx, tx, r.MatterId, r.Body.FolderId); err != nil {
 			return err
 		}
-		_, err := tx.Exec(ctx, `INSERT INTO core.documents (id,firm_id,project_id,name,bytes,uploaded_by,folder_id) VALUES ($1,$2,$3,$4,$5,$6,$7)`, id, me.FirmID(), r.ProjectId, name, r.Body.Bytes, me.UserID(), r.Body.FolderId)
+		_, err := tx.Exec(ctx, `INSERT INTO core.documents (id,firm_id,matter_id,name,bytes,uploaded_by,folder_id) VALUES ($1,$2,$3,$4,$5,$6,$7)`, id, me.FirmID(), r.MatterId, name, r.Body.Bytes, me.PersonID(), r.Body.FolderId)
 		if err == nil {
-			_, err = tx.Exec(ctx, `INSERT INTO core.audit_events (firm_id,user_id,project_id,action,detail) VALUES ($1,$2,$3,'document.added',jsonb_build_object('document',$4::uuid))`, me.FirmID(), me.UserID(), r.ProjectId, id)
+			_, err = tx.Exec(ctx, `INSERT INTO core.audit_events (firm_id,person_id,matter_id,action,detail) VALUES ($1,$2,$3,'document.added',jsonb_build_object('document',$4::uuid))`, me.FirmID(), me.PersonID(), r.MatterId, id)
 		}
 		return err
 	}); err != nil {
 		return nil, err
 	}
-	url, err := s.files.UploadURL(ctx, files.Key(me.FirmID(), r.ProjectId, id, "original"), r.Body.Bytes)
+	url, err := s.files.UploadURL(ctx, files.Key(me.FirmID(), r.MatterId, id, "original"), r.Body.Bytes)
 	return CreateDocument201JSONResponse{Id: id, UploadUrl: url}, err
 }
 
 func (s *server) DocumentUploaded(ctx context.Context, r DocumentUploadedRequestObject) (DocumentUploadedResponseObject, error) {
 	if err := s.db.Write(ctx, who(ctx), func(tx pgx.Tx) error {
 		var one int
-		return tx.QueryRow(ctx, `SELECT 1 FROM core.documents WHERE id=$1 AND project_id=$2 AND core.can_edit(project_id)`, r.DocumentId, r.ProjectId).Scan(&one)
+		return tx.QueryRow(ctx, `SELECT 1 FROM core.documents WHERE id=$1 AND matter_id=$2 AND core.can_edit(matter_id)`, r.DocumentId, r.MatterId).Scan(&one)
 	}); err != nil {
 		return nil, err
 	}

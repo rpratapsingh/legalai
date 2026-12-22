@@ -41,16 +41,16 @@ const (
 // Activities are the steps of a task. Temporal takes every public method here as a step, so the helpers are private
 // and Base is a field, not embedded.
 type Activities struct {
-	Base     job.Base
-	Projects corepb.ProjectServiceClient
-	Files    spb.SearchServiceClient
-	Law      cpb.CorpusServiceClient
-	Threads  rpb.ThreadServiceClient
-	Models   mpb.ModelGatewayServiceClient
-	Recipes  map[string]recipes.Agent
-	Sources  int           // 0 means 16. Small models do better with fewer.
-	Table    recipes.Table // the limits of a table it may propose
-	Library  corepb.LibraryServiceClient
+	Base    job.Base
+	Matters corepb.MatterServiceClient
+	Files   spb.SearchServiceClient
+	Law     cpb.CorpusServiceClient
+	Threads rpb.ThreadServiceClient
+	Models  mpb.ModelGatewayServiceClient
+	Recipes map[string]recipes.Agent
+	Sources int           // 0 means 16. Small models do better with fewer.
+	Table   recipes.Table // the limits of a table it may propose
+	Library corepb.LibraryServiceClient
 }
 
 func (a *Activities) open(ctx context.Context, id string) (authz.AccessScope, uuid.UUID, error) {
@@ -65,7 +65,7 @@ func (a *Activities) save(ctx context.Context, who authz.AccessScope, what strin
 type task struct {
 	id                        string
 	who                       authz.AccessScope
-	project, thread           uuid.UUID
+	matter, thread            uuid.UUID
 	body                      string
 	confirmed, full, reminded bool
 	turns, calls, heard       int
@@ -77,7 +77,7 @@ type task struct {
 
 func (a *Activities) load(ctx context.Context, id string) (t task, err error) {
 	t.id = id
-	if t.who, t.project, err = a.open(ctx, id); err != nil {
+	if t.who, t.matter, err = a.open(ctx, id); err != nil {
 		return t, err
 	}
 	var recipe string
@@ -96,7 +96,7 @@ func (a *Activities) load(ctx context.Context, id string) (t task, err error) {
 
 // Show adds one thing to what the lawyer sees. The key makes it safe to repeat.
 // Updating the task's count first puts events in the order they are committed.
-func Show(ctx context.Context, tx pgx.Tx, firm, project uuid.UUID, task, key, kind string, data any) (int, error) {
+func Show(ctx context.Context, tx pgx.Tx, firm, matter uuid.UUID, task, key, kind string, data any) (int, error) {
 	raw, err := json.Marshal(data)
 	if err != nil {
 		return 0, err
@@ -105,12 +105,12 @@ func Show(ctx context.Context, tx pgx.Tx, firm, project uuid.UUID, task, key, ki
 	if err := tx.QueryRow(ctx, `UPDATE agents.tasks SET events=events+1 WHERE id=$1 RETURNING events`, task).Scan(&n); err != nil {
 		return 0, err
 	}
-	_, err = tx.Exec(ctx, `INSERT INTO agents.events (task_id,number,firm_id,project_id,key,kind,data) VALUES ($1,$2,$3,$4,$5,$6,$7) ON CONFLICT (task_id,key) DO NOTHING`, task, n, firm, project, key, kind, raw)
+	_, err = tx.Exec(ctx, `INSERT INTO agents.events (task_id,number,firm_id,matter_id,key,kind,data) VALUES ($1,$2,$3,$4,$5,$6,$7) ON CONFLICT (task_id,key) DO NOTHING`, task, n, firm, matter, key, kind, raw)
 	return n, err
 }
 
 func (t task) show(ctx context.Context, tx pgx.Tx, key, kind string, data any) error {
-	_, err := Show(ctx, tx, t.who.FirmID(), t.project, t.id, key, kind, data)
+	_, err := Show(ctx, tx, t.who.FirmID(), t.matter, t.id, key, kind, data)
 	return err
 }
 
@@ -267,7 +267,7 @@ func addTurn(ctx context.Context, tx pgx.Tx, t task, number int, turn *mpb.Turn)
 	if err != nil {
 		return err
 	}
-	_, err = tx.Exec(ctx, `INSERT INTO agents.turns (task_id,number,firm_id,project_id,content) VALUES ($1,$2,$3,$4,$5)`, t.id, number, t.who.FirmID(), t.project, raw)
+	_, err = tx.Exec(ctx, `INSERT INTO agents.turns (task_id,number,firm_id,matter_id,content) VALUES ($1,$2,$3,$4,$5)`, t.id, number, t.who.FirmID(), t.matter, raw)
 	return err
 }
 
@@ -365,7 +365,7 @@ func (a *Activities) earlier(ctx context.Context, t task) (string, error) {
 		add(e.Question, e.Answer)
 	}
 	err = a.save(ctx, t.who, "reading the thread", func(tx pgx.Tx) (err error) {
-		if notes, err = kept(ctx, tx, t.project); err != nil {
+		if notes, err = kept(ctx, tx, t.matter); err != nil {
 			return err
 		}
 		rows, err := tx.Query(ctx, `SELECT body, answer FROM (SELECT t.body, t.created_at, string_agg(e.data->>'text', E'\n' ORDER BY e.number) AS answer FROM agents.tasks t
@@ -458,8 +458,8 @@ func (a *Activities) saveTurn(ctx context.Context, t task, n int, said *mpb.Turn
 			}
 		}
 		for i, c := range calls {
-			if _, err := tx.Exec(ctx, `INSERT INTO agents.steps (id,firm_id,project_id,task_id,turn,position,call_id,tool,input) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9)`,
-				uuid.Must(uuid.NewV7()), t.who.FirmID(), t.project, t.id, n, i, c.Id, c.Name, c.Input); err != nil {
+			if _, err := tx.Exec(ctx, `INSERT INTO agents.steps (id,firm_id,matter_id,task_id,turn,position,call_id,tool,input) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9)`,
+				uuid.Must(uuid.NewV7()), t.who.FirmID(), t.matter, t.id, n, i, c.Id, c.Name, c.Input); err != nil {
 				return err
 			}
 		}
@@ -522,7 +522,7 @@ func (a *Activities) UseTool(ctx context.Context, id, step string) (Used, error)
 	}); err != nil || state == "done" || state == "failed" || state == "waiting" {
 		return Used{Waits: state == "waiting"}, err
 	}
-	c := call{task: id, project: t.project, who: t.who}
+	c := call{task: id, matter: t.matter, who: t.who}
 	tl, known := tools[name]
 	c.input, err = parse(raw)
 	switch {
@@ -615,9 +615,9 @@ func (a *Activities) finishStep(ctx context.Context, t task, step, state string,
 				break
 			}
 			var label int
-			if err := tx.QueryRow(ctx, `INSERT INTO agents.task_passages (task_id,label,firm_id,project_id,kind,passage_id,title,body,citations,decided,paragraph,page,rank)
+			if err := tx.QueryRow(ctx, `INSERT INTO agents.task_passages (task_id,label,firm_id,matter_id,kind,passage_id,title,body,citations,decided,paragraph,page,rank)
 				SELECT $1, coalesce(max(label),0)+1, $2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12 FROM agents.task_passages WHERE task_id=$1
-				ON CONFLICT (task_id,passage_id) DO NOTHING RETURNING label`, t.id, t.who.FirmID(), t.project, p.Kind, p.ID, p.Title, p.Text, append([]string{}, p.Citations...), p.Decided, p.Paragraph, p.Page, rank).Scan(&label); errors.Is(err, pgx.ErrNoRows) {
+				ON CONFLICT (task_id,passage_id) DO NOTHING RETURNING label`, t.id, t.who.FirmID(), t.matter, p.Kind, p.ID, p.Title, p.Text, append([]string{}, p.Citations...), p.Decided, p.Paragraph, p.Page, rank).Scan(&label); errors.Is(err, pgx.ErrNoRows) {
 				err = tx.QueryRow(ctx, `SELECT label FROM agents.task_passages WHERE task_id=$1 AND passage_id=$2`, t.id, p.ID).Scan(&label)
 				if err != nil {
 					return err
@@ -728,7 +728,7 @@ func (a *Activities) Write(ctx context.Context, id string) (string, error) {
 		if err != nil {
 			return err
 		}
-		notes, err := kept(ctx, tx, t.project)
+		notes, err := kept(ctx, tx, t.matter)
 		if err != nil {
 			return err
 		}

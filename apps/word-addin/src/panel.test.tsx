@@ -35,8 +35,8 @@ beforeEach(() => {
   closed = 0;
   install(w);
   answers = {
-    "/projects": { projects: [{ id: "p", clientName: "C", name: "Looms" }] },
-    "/projects/p/contracts": {
+    "/matters": { matters: [{ id: "p", clientName: "C", name: "Looms" }] },
+    "/matters/p/contracts": {
       reviews: [
         { id: "r1", document: "other.docx", playbook: "Buyer" },
         { id: "r", document: "supply agreement.docx", playbook: "Buyer" },
@@ -114,7 +114,7 @@ test("only our own sign-in window can hand over a key, and it is sent without co
   hear.message!({ message: JSON.stringify({ key: KEY }), origin: location.origin });
   await screen.findByRole("option", { name: "C: Looms" });
   expect(closed).toBe(1);
-  expect(asked[0]).toEqual({ to: "GET /projects", key: `Bearer ${KEY}`, cookies: "omit" });
+  expect(asked[0]).toEqual({ to: "GET /matters", key: `Bearer ${KEY}`, cookies: "omit" });
   expect([localStorage.length, sessionStorage.length]).toEqual([0, 0]);
 });
 

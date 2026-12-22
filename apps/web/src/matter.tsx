@@ -1,4 +1,4 @@
-import type { Project, WorkItem } from "@legalai/api-client";
+import type { Matter, WorkItem } from "@legalai/api-client";
 import { useQuery } from "@tanstack/react-query";
 import { useState } from "react";
 import { Link, Outlet, useNavigate, useParams, useSearch } from "@tanstack/react-router";
@@ -16,47 +16,47 @@ import { Memory } from "./memory";
 import { Page } from "./shell";
 import { Tables, TableView } from "./tables";
 import { took } from "./task";
-import { AskBox, projectQuery, ThreadView, useAsk } from "./thread";
+import { AskBox, matterQuery, ThreadView, useAsk } from "./thread";
 import { Dot, Label, type Look, Problem, SquarePen, Waiting } from "./ui";
 
-const useProjectId = () => useParams({ strict: false }).projectId ?? "";
-const about = (p: Project) =>
+const useMatterId = () => useParams({ strict: false }).matterId ?? "";
+const about = (p: Matter) =>
   [kinds[p.kind], p.opposingParty && `against ${p.opposingParty}`, p.court, p.caseNumber].filter(Boolean).join(" · ");
 
 /** A matter's title and tabs. An open thread has a header of its own. */
 export function MatterLayout() {
-  const projectId = useProjectId();
+  const matterId = useMatterId();
   const { threadId } = useParams({ strict: false });
-  const project = useQuery(projectQuery(projectId));
+  const matter = useQuery(matterQuery(matterId));
   const waiting = useWaiting();
-  if (project.isPending)
+  if (matter.isPending)
     return (
       <Page>
         <Waiting>Opening the matter…</Waiting>
       </Page>
     );
-  if (project.error)
+  if (matter.error)
     return (
       <Page>
-        <Problem error={project.error} />
+        <Problem error={matter.error} />
       </Page>
     );
   if (threadId) return <Outlet />;
-  const p = project.data;
-  const waits = waitsIn(waiting.data, projectId);
+  const p = matter.data;
+  const waits = waitsIn(waiting.data, matterId);
   const tabs = [
-    ["/projects/$projectId", "Threads"],
-    ["/projects/$projectId/work", "Work"],
-    ["/projects/$projectId/tables", "Tables"],
-    ["/projects/$projectId/drafts", "Drafts"],
-    ["/projects/$projectId/contracts", "Contracts"],
-    ["/projects/$projectId/findings", "Findings"],
-    ["/projects/$projectId/documents", "Documents"],
-    ["/projects/$projectId/dates", "Dates"],
-    ["/projects/$projectId/memory", "Memory"],
-    ["/projects/$projectId/people", "People"],
-    ...(p.role === "owner" ? ([["/projects/$projectId/activity", "Activity"]] as const) : []),
-    ...(mayReadRecord(p) ? ([["/projects/$projectId/record", "AI record"]] as const) : []),
+    ["/matters/$matterId", "Threads"],
+    ["/matters/$matterId/work", "Work"],
+    ["/matters/$matterId/tables", "Tables"],
+    ["/matters/$matterId/drafts", "Drafts"],
+    ["/matters/$matterId/contracts", "Contracts"],
+    ["/matters/$matterId/findings", "Findings"],
+    ["/matters/$matterId/documents", "Documents"],
+    ["/matters/$matterId/dates", "Dates"],
+    ["/matters/$matterId/memory", "Memory"],
+    ["/matters/$matterId/people", "People"],
+    ...(p.role === "owner" ? ([["/matters/$matterId/activity", "Activity"]] as const) : []),
+    ...(mayReadRecord(p) ? ([["/matters/$matterId/record", "AI record"]] as const) : []),
   ] as const;
   return (
     <>
@@ -95,8 +95,8 @@ export function MatterLayout() {
               <Link
                 key={to}
                 to={to}
-                params={{ projectId }}
-                activeOptions={{ exact: to === "/projects/$projectId" }}
+                params={{ matterId }}
+                activeOptions={{ exact: to === "/matters/$matterId" }}
                 className="-mb-px flex shrink-0 items-center gap-1.5 border-b-2 border-transparent pb-2 text-soft no-underline hover:text-ink"
                 activeProps={{ className: "border-b-accent! font-medium text-ink!" }}
               >
@@ -113,65 +113,65 @@ export function MatterLayout() {
 }
 
 export function DocumentsTab() {
-  const project = useQuery(projectQuery(useProjectId()));
-  return <Page>{project.data && <Documents project={project.data} />}</Page>;
+  const matter = useQuery(matterQuery(useMatterId()));
+  return <Page>{matter.data && <Documents matter={matter.data} />}</Page>;
 }
 export function DatesTab() {
-  const project = useQuery(projectQuery(useProjectId()));
-  return project.data ? <Dates key={project.data.id} project={project.data} /> : null;
+  const matter = useQuery(matterQuery(useMatterId()));
+  return matter.data ? <Dates key={matter.data.id} matter={matter.data} /> : null;
 }
 export function RecordTab() {
-  const project = useQuery(projectQuery(useProjectId()));
+  const matter = useQuery(matterQuery(useMatterId()));
   const { work } = useSearch({ strict: false }) as { work?: string };
   return (
     <Page>
-      {project.data && <ModelRecord key={`${project.data.id} ${work ?? ""}`} project={project.data} work={work} />}
+      {matter.data && <ModelRecord key={`${matter.data.id} ${work ?? ""}`} matter={matter.data} work={work} />}
     </Page>
   );
 }
 export function ActivityTab() {
-  const project = useQuery(projectQuery(useProjectId()));
-  return <Page>{project.data && <ActivityLog key={project.data.id} project={project.data} />}</Page>;
+  const matter = useQuery(matterQuery(useMatterId()));
+  return <Page>{matter.data && <ActivityLog key={matter.data.id} matter={matter.data} />}</Page>;
 }
 export function PeopleTab() {
-  const project = useQuery(projectQuery(useProjectId()));
-  return <Page>{project.data && <MatterPeople key={project.data.id} project={project.data} />}</Page>;
+  const matter = useQuery(matterQuery(useMatterId()));
+  return <Page>{matter.data && <MatterPeople key={matter.data.id} matter={matter.data} />}</Page>;
 }
 export function MemoryTab() {
-  const project = useQuery(projectQuery(useProjectId()));
-  return <Page>{project.data && <Memory key={project.data.id} project={project.data} />}</Page>;
+  const matter = useQuery(matterQuery(useMatterId()));
+  return <Page>{matter.data && <Memory key={matter.data.id} matter={matter.data} />}</Page>;
 }
 export function TablesTab() {
-  const project = useQuery(projectQuery(useProjectId()));
-  return <Page>{project.data && <Tables key={project.data.id} project={project.data} />}</Page>;
+  const matter = useQuery(matterQuery(useMatterId()));
+  return <Page>{matter.data && <Tables key={matter.data.id} matter={matter.data} />}</Page>;
 }
 export function TablePage() {
   const { tableId } = useParams({ strict: false });
-  const project = useQuery(projectQuery(useProjectId()));
-  return project.data && tableId ? <TableView key={tableId} project={project.data} tableId={tableId} /> : null;
+  const matter = useQuery(matterQuery(useMatterId()));
+  return matter.data && tableId ? <TableView key={tableId} matter={matter.data} tableId={tableId} /> : null;
 }
 export function DraftsTab() {
-  const project = useQuery(projectQuery(useProjectId()));
-  return <Page>{project.data && <Drafts key={project.data.id} project={project.data} />}</Page>;
+  const matter = useQuery(matterQuery(useMatterId()));
+  return <Page>{matter.data && <Drafts key={matter.data.id} matter={matter.data} />}</Page>;
 }
 export function DraftPage() {
   const { draftId } = useParams({ strict: false });
-  const project = useQuery(projectQuery(useProjectId()));
-  return project.data && draftId ? <DraftView key={draftId} project={project.data} draftId={draftId} /> : null;
+  const matter = useQuery(matterQuery(useMatterId()));
+  return matter.data && draftId ? <DraftView key={draftId} matter={matter.data} draftId={draftId} /> : null;
 }
 export function ContractsTab() {
-  const project = useQuery(projectQuery(useProjectId()));
-  return <Page>{project.data && <Contracts key={project.data.id} project={project.data} />}</Page>;
+  const matter = useQuery(matterQuery(useMatterId()));
+  return <Page>{matter.data && <Contracts key={matter.data.id} matter={matter.data} />}</Page>;
 }
 export function ContractPage() {
   const { reviewId } = useParams({ strict: false });
-  const project = useQuery(projectQuery(useProjectId()));
-  return project.data && reviewId ? <ContractView key={reviewId} project={project.data} reviewId={reviewId} /> : null;
+  const matter = useQuery(matterQuery(useMatterId()));
+  return matter.data && reviewId ? <ContractView key={reviewId} matter={matter.data} reviewId={reviewId} /> : null;
 }
 export function FindingsTab() {
-  const project = useQuery(projectQuery(useProjectId()));
+  const matter = useQuery(matterQuery(useMatterId()));
   const [dates, setDates] = useState(false);
-  if (!project.data) return null;
+  if (!matter.data) return null;
   const switcher = (
     <div role="group" aria-label="What to show" className="mb-5 flex gap-1">
       {[false, true].map((d) => (
@@ -192,10 +192,10 @@ export function FindingsTab() {
       <div className="px-5 pt-7 md:px-9">
         <div className="mx-auto max-w-[960px]">{switcher}</div>
       </div>
-      <Findings key={project.data.id} project={project.data} />
+      <Findings key={matter.data.id} matter={matter.data} />
     </div>
   ) : (
-    <Issues key={project.data.id} project={project.data} switcher={switcher} />
+    <Issues key={matter.data.id} matter={matter.data} switcher={switcher} />
   );
 }
 
@@ -212,8 +212,8 @@ const ended: Record<WorkItem["status"], { text: string; look: Look }> = {
 
 /** Everything the agent has worked through in this matter. */
 export function WorkTab() {
-  const projectId = useProjectId();
-  const work = useWork(projectId);
+  const matterId = useMatterId();
+  const work = useWork(matterId);
   return (
     <Page>
       <h2 className="sr-only">Work</h2>
@@ -229,8 +229,8 @@ export function WorkTab() {
           {work.data.map((w) => (
             <li key={w.id}>
               <Link
-                to="/projects/$projectId/threads/$threadId"
-                params={{ projectId, threadId: w.threadId }}
+                to="/matters/$matterId/threads/$threadId"
+                params={{ matterId, threadId: w.threadId }}
                 className="flex items-start justify-between gap-4 border-t border-line px-2 py-2.5 text-ink no-underline hover:bg-side"
               >
                 <span className="min-w-0">
@@ -251,22 +251,22 @@ export function WorkTab() {
 }
 
 export function ThreadsTab() {
-  const projectId = useProjectId();
+  const matterId = useMatterId();
   const go = useNavigate();
-  const project = useQuery(projectQuery(projectId));
-  const threads = useThreads(projectId);
+  const matter = useQuery(matterQuery(matterId));
+  const threads = useThreads(matterId);
   const ask = useAsk(
-    projectId,
+    matterId,
     undefined,
-    (threadId) => void go({ to: "/projects/$projectId/threads/$threadId", params: { projectId, threadId } }),
+    (threadId) => void go({ to: "/matters/$matterId/threads/$threadId", params: { matterId, threadId } }),
   );
-  const p = project.data;
+  const p = matter.data;
   return (
     <Page>
       {p && canEdit(p) && (
         <div className="mb-7">
           <AskBox
-            project={p}
+            matter={p}
             label={`Ask about ${p.name}`}
             busy={ask.isPending}
             error={ask.error}
@@ -282,8 +282,8 @@ export function ThreadsTab() {
           {threads.data.map((t) => (
             <li key={t.id}>
               <Link
-                to="/projects/$projectId/threads/$threadId"
-                params={{ projectId, threadId: t.id }}
+                to="/matters/$matterId/threads/$threadId"
+                params={{ matterId, threadId: t.id }}
                 className="flex justify-between gap-4 border-t border-line px-2 py-2.5 text-ink no-underline hover:bg-side"
               >
                 <span className="truncate">{t.title}</span>
@@ -299,6 +299,6 @@ export function ThreadsTab() {
 
 export function ThreadPage() {
   const { threadId } = useParams({ strict: false });
-  const project = useQuery(projectQuery(useProjectId()));
-  return project.data && threadId ? <ThreadView key={threadId} project={project.data} threadId={threadId} /> : null;
+  const matter = useQuery(matterQuery(useMatterId()));
+  return matter.data && threadId ? <ThreadView key={threadId} matter={matter.data} threadId={threadId} /> : null;
 }

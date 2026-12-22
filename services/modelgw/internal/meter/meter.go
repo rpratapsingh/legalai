@@ -60,7 +60,7 @@ func (m *Meter) Add(who usage.For, job, model string, input, output, cached int6
 			slog.Error("usage is lost, because core does not take it")
 			return
 		}
-		u = &corepb.Used{FirmId: who.Firm.String(), UserId: who.Person.String(), ProjectId: who.Matter.String(), Job: job, Model: model, At: now.Unix()}
+		u = &corepb.Used{FirmId: who.Firm.String(), PersonId: who.Person.String(), MatterId: who.Matter.String(), Job: job, Model: model, At: now.Unix()}
 		m.waiting[k] = u
 	}
 	u.Calls++

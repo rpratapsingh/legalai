@@ -255,7 +255,7 @@ func serve(ctx context.Context, web, work bool) error {
 		defer c.Close()
 		links[name] = c
 	}
-	core, law, threads := corepb.NewProjectServiceClient(links["CORE_GRPC_ADDR"]), cpb.NewCorpusServiceClient(links["CORPUS_ADDR"]), rpb.NewThreadServiceClient(links["RESEARCH_GRPC_ADDR"])
+	core, law, threads := corepb.NewMatterServiceClient(links["CORE_GRPC_ADDR"]), cpb.NewCorpusServiceClient(links["CORPUS_ADDR"]), rpb.NewThreadServiceClient(links["RESEARCH_GRPC_ADDR"])
 	t, err := temporalx.Connect(ctx, os.Getenv("TEMPORAL_ADDR"))
 	if err != nil {
 		return err
@@ -265,13 +265,13 @@ func serve(ctx context.Context, web, work bool) error {
 		w := worker.New(t, runs.Queue, worker.Options{MaxConcurrentActivityExecutionSize: 8, WorkerStopTimeout: 20 * time.Second, Interceptors: []interceptor.WorkerInterceptor{&job.Counted{}, &temporalx.Measured{}}})
 		w.RegisterWorkflowWithOptions(runs.RunRecipe, workflow.RegisterOptions{Name: runs.WorkflowName})
 		w.RegisterWorkflowWithOptions(runs.RunPart, workflow.RegisterOptions{Name: runs.PartName})
-		w.RegisterActivity(&runs.Activities{DB: db, Work: corepb.NewWorkServiceClient(links["CORE_GRPC_ADDR"]), Projects: core, Files: spb.NewSearchServiceClient(links["SEARCH_ADDR"]),
+		w.RegisterActivity(&runs.Activities{DB: db, Work: corepb.NewWorkServiceClient(links["CORE_GRPC_ADDR"]), Matters: core, Files: spb.NewSearchServiceClient(links["SEARCH_ADDR"]),
 			Models: mpb.NewModelGatewayServiceClient(links["MODELGW_ADDR"]), Recipes: known, Public: key})
 		sources, _ := strconv.Atoi(os.Getenv("TASK_SOURCES"))
 		w.RegisterWorkflowWithOptions(tasks.RunTask, workflow.RegisterOptions{Name: tasks.WorkflowName})
 		w.RegisterWorkflowWithOptions(tasks.RunPartTalk, workflow.RegisterOptions{Name: tasks.TalkName})
 		// Named apart from the recipe steps, because both have a Finish and a Plan.
-		w.RegisterActivityWithOptions(&tasks.Activities{Base: job.Base{DB: db, Work: corepb.NewWorkServiceClient(links["CORE_GRPC_ADDR"]), Public: key}, Projects: core, Files: spb.NewSearchServiceClient(links["SEARCH_ADDR"]),
+		w.RegisterActivityWithOptions(&tasks.Activities{Base: job.Base{DB: db, Work: corepb.NewWorkServiceClient(links["CORE_GRPC_ADDR"]), Public: key}, Matters: core, Files: spb.NewSearchServiceClient(links["SEARCH_ADDR"]),
 			Law: law, Threads: threads, Models: mpb.NewModelGatewayServiceClient(links["MODELGW_ADDR"]), Recipes: agents, Table: table, Library: corepb.NewLibraryServiceClient(links["CORE_GRPC_ADDR"]), Sources: sources}, activity.RegisterOptions{Name: tasks.Prefix})
 		w.RegisterWorkflowWithOptions(tables.FillTable, workflow.RegisterOptions{Name: tables.WorkflowName})
 		w.RegisterActivityWithOptions(&tables.Activities{Base: job.Base{DB: db, Work: corepb.NewWorkServiceClient(links["CORE_GRPC_ADDR"]), Public: key}, Files: spb.NewSearchServiceClient(links["SEARCH_ADDR"]),
@@ -283,7 +283,7 @@ func serve(ctx context.Context, web, work bool) error {
 		w.RegisterActivityWithOptions(&contracts.Activities{Base: job.Base{DB: db, Work: corepb.NewWorkServiceClient(links["CORE_GRPC_ADDR"]), Public: key}, Files: spb.NewSearchServiceClient(links["SEARCH_ADDR"]),
 			Models: mpb.NewModelGatewayServiceClient(links["MODELGW_ADDR"]), Recipe: contract, Batch: sources}, activity.RegisterOptions{Name: contracts.Prefix})
 		w.RegisterWorkflowWithOptions(issues.FindIssues, workflow.RegisterOptions{Name: issues.WorkflowName})
-		w.RegisterActivityWithOptions(&issues.Activities{Base: job.Base{DB: db, Work: corepb.NewWorkServiceClient(links["CORE_GRPC_ADDR"]), Public: key}, Projects: core, Files: spb.NewSearchServiceClient(links["SEARCH_ADDR"]),
+		w.RegisterActivityWithOptions(&issues.Activities{Base: job.Base{DB: db, Work: corepb.NewWorkServiceClient(links["CORE_GRPC_ADDR"]), Public: key}, Matters: core, Files: spb.NewSearchServiceClient(links["SEARCH_ADDR"]),
 			Models: mpb.NewModelGatewayServiceClient(links["MODELGW_ADDR"]), Recipe: problems, Batch: sources}, activity.RegisterOptions{Name: issues.Prefix})
 		w.RegisterActivityWithOptions((&erasing.Eraser{DB: db, Files: spb.NewSearchEraseServiceClient(links["SEARCH_ADDR"]), Threads: rpb.NewThreadEraseServiceClient(links["RESEARCH_GRPC_ADDR"]), Records: mpb.NewRecordEraseServiceClient(links["MODELGW_ADDR"])}).EraseWork, activity.RegisterOptions{Name: erasing.Name})
 		if err := w.Start(); err != nil {

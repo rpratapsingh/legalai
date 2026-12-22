@@ -84,7 +84,7 @@ func (a *Activities) proposal(ctx context.Context, t task, step string, in input
 		c.Choices = choices
 		columns = append(columns, c)
 	}
-	docs, err := a.ready(ctx, call{project: t.project, who: t.who})
+	docs, err := a.ready(ctx, call{matter: t.matter, who: t.who})
 	if err != nil {
 		return "", nil, err
 	}

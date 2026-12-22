@@ -5,7 +5,7 @@ import { Button, Field } from "./ui";
 
 /** Asks for a locked file's password. The password stays in the box until it is
  *  sent, and is then cleared. It never goes into the app's own state or cache. */
-export function Unlock({ projectId, d }: { projectId: string; d: Document }) {
+export function Unlock({ matterId, d }: { matterId: string; d: Document }) {
   const cache = useQueryClient();
   const box = useRef<HTMLInputElement>(null);
   const [asking, setAsking] = useState(false);
@@ -18,14 +18,14 @@ export function Unlock({ projectId, d }: { projectId: string; d: Document }) {
     setBusy(true);
     setProblem("");
     try {
-      const sent = core.POST("/v1/projects/{projectId}/documents/{documentId}/unlock", {
-        params: { path: { projectId, documentId: d.id } },
+      const sent = core.POST("/v1/matters/{matterId}/documents/{documentId}/unlock", {
+        params: { path: { matterId, documentId: d.id } },
         body: { password: typed.value },
       });
       typed.value = "";
       const { error, response } = await sent;
       if (response.ok || response.status === 404)
-        await cache.invalidateQueries({ queryKey: ["documents", projectId] }); // a colleague may have been first
+        await cache.invalidateQueries({ queryKey: ["documents", matterId] }); // a colleague may have been first
       else setProblem(explain(error));
     } catch {
       setProblem(explain(undefined));

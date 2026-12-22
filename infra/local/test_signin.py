@@ -19,7 +19,7 @@ code, me = asha.call("GET", "/api/core/v1/me")
 check("sign-in gives the right person", code == 200 and me["email"] == "asha@example.test", (code, me))
 wrong = Person().sign_in("asha", "wrong-password")
 check("a wrong password gives no session", wrong.call("GET", "/api/core/v1/me")[0] == 401)
-check("no session is refused", stranger.call("GET", "/api/core/v1/projects")[0] == 401)
+check("no session is refused", stranger.call("GET", "/api/core/v1/matters")[0] == 401)
 
 fake = {"X-LegalAI-Scope": "made-up"}
 check("a made-up identity header is ignored", stranger.call("GET", "/api/core/v1/me", headers=fake)[0] == 401)
@@ -38,9 +38,9 @@ for path in (
 code, client = asha.call("POST", "/api/core/v1/clients", {"name": "Sample Client Ltd"})
 check("create a client", code == 201, (code, client))
 new = {"clientId": client["id"], "name": "Gratuity dispute", "kind": "litigation"}
-code, project = asha.call("POST", "/api/core/v1/projects", new)
-check("create a project", code == 201, (code, project))
-path = "/api/core/v1/projects/" + project["id"]
+code, matter = asha.call("POST", "/api/core/v1/matters", new)
+check("create a matter", code == 201, (code, matter))
+path = "/api/core/v1/matters/" + matter["id"]
 check("the owner can open it", asha.call("GET", path)[0] == 200)
 check("a colleague cannot see it", bilal.call("GET", path)[0] == 404)
 
@@ -48,9 +48,9 @@ check("a colleague cannot see it", bilal.call("GET", path)[0] == 404)
 reviewer = Person().sign_in("reviewer")
 code, me = reviewer.call("GET", "/api/core/v1/me")
 check("a reviewer is known as one", code == 200 and me["isReviewer"] and not me["isAdmin"], (code, me))
-for path_ in ("/api/core/v1/clients", "/api/core/v1/projects", path, "/api/agents/v1/waiting"):
+for path_ in ("/api/core/v1/clients", "/api/core/v1/matters", path, "/api/agents/v1/waiting"):
     code, body = reviewer.call("GET", path_)
-    check(f"a reviewer finds nothing at {path_.replace(project['id'], '{id}')}", code == 404, (code, body))
+    check(f"a reviewer finds nothing at {path_.replace(matter['id'], '{id}')}", code == 404, (code, body))
 code, queue = reviewer.call("GET", "/api/corpus/v1/review")
 check("a reviewer can open the review queue", code == 200 and queue["open"] >= len(queue["items"]), (code, queue))
 for who, person, want in (

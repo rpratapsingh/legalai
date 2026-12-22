@@ -21,9 +21,9 @@ const (
 	openLife = time.Minute      // for opening one
 )
 
-// Key is where a document lives. Every path starts with the firm and project.
-func Key(firm, project, document uuid.UUID, part string) string {
-	return fmt.Sprintf("%s/%s/%s/%s", firm, project, document, part)
+// Key is where a document lives. Every path starts with the firm and matter.
+func Key(firm, matter, document uuid.UUID, part string) string {
+	return fmt.Sprintf("%s/%s/%s/%s", firm, matter, document, part)
 }
 
 type Store struct {
@@ -98,11 +98,11 @@ func (s *Store) Delete(ctx context.Context, bucket, key string) error {
 // Erase removes everything under a prefix in both buckets, with every older
 // version, and says how many it found. With countOnly nothing is removed. The
 // prefix must name a firm and a matter, so a mistake cannot empty a bucket.
-func (s *Store) Erase(ctx context.Context, firm, project uuid.UUID, document *uuid.UUID, countOnly bool) (found int64, err error) {
-	if firm == uuid.Nil || project == uuid.Nil || document != nil && *document == uuid.Nil {
+func (s *Store) Erase(ctx context.Context, firm, matter uuid.UUID, document *uuid.UUID, countOnly bool) (found int64, err error) {
+	if firm == uuid.Nil || matter == uuid.Nil || document != nil && *document == uuid.Nil {
 		return 0, errors.New("files: say which firm and matter")
 	}
-	prefix := fmt.Sprintf("%s/%s/", firm, project)
+	prefix := fmt.Sprintf("%s/%s/", firm, matter)
 	if document != nil {
 		prefix += document.String() + "/"
 	}

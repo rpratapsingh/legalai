@@ -16,11 +16,11 @@ ODD = "Quillmere" + uuid.uuid4().hex[:6]
 asha, bilal, admin = (Person().sign_in(n) for n in ("asha", "bilal", "admin"))
 ids = {p["email"].split("@")[0]: p["id"] for p in admin.call("GET", CORE + "/people")[1]["people"]}
 _, client = asha.call("POST", CORE + "/clients", {"name": "Records Client"})
-_, project = asha.call(
-    "POST", CORE + "/projects", {"clientId": client["id"], "name": "Records test", "kind": "litigation"}
+_, matter = asha.call(
+    "POST", CORE + "/matters", {"clientId": client["id"], "name": "Records test", "kind": "litigation"}
 )
-m = project["id"]
-docs, calls = f"{CORE}/projects/{m}/documents", f"{RESEARCH}/projects/{m}/model-calls"
+m = matter["id"]
+docs, calls = f"{CORE}/matters/{m}/documents", f"{RESEARCH}/matters/{m}/model-calls"
 add(
     asha,
     docs,
@@ -34,7 +34,7 @@ wait("the file", lambda: all(d["status"] == "ready" for d in asha.call("GET", do
 question = str(uuid.uuid4())
 code, started = asha.call(
     "POST",
-    f"{RESEARCH}/projects/{m}/questions",
+    f"{RESEARCH}/matters/{m}/questions",
     {"id": question, "text": "When did the loom on line three stop?", "lookIn": "files", "confirmed": True},
 )
 list(asha.stream(f"{RESEARCH}/questions/{started['questionId']}/events"))
@@ -78,14 +78,14 @@ check(
     bilal.call("GET", calls)[0] == 404 and bilal.call("GET", f"{calls}/{answer['id']}")[0] == 404,
 )
 check("a firm admin who is not on the matter gets not found", admin.call("GET", f"{calls}/{answer['id']}")[0] == 404)
-asha.call("PUT", f"{CORE}/projects/{m}/members/{ids['bilal']}", {"role": "viewer"})
+asha.call("PUT", f"{CORE}/matters/{m}/members/{ids['bilal']}", {"role": "viewer"})
 check(
     "a viewer gets not found too",
     bilal.call("GET", calls)[0] == 404 and bilal.call("GET", f"{calls}/{answer['id']}")[0] == 404,
 )
-asha.call("PUT", f"{CORE}/projects/{m}/members/{ids['bilal']}", {"role": "editor"})
+asha.call("PUT", f"{CORE}/matters/{m}/members/{ids['bilal']}", {"role": "editor"})
 check("an editor reads them", bilal.call("GET", f"{calls}/{answer['id']}")[0] == 200)
-log = asha.call("GET", f"{CORE}/projects/{m}/log")[1]
+log = asha.call("GET", f"{CORE}/matters/{m}/log")[1]
 check(
     "opening a record is in the matter's activity, without its words",
     "Opened the record of a model call" in str(log) and ODD not in str(log),
@@ -94,12 +94,12 @@ check(
 
 # Longer work is labelled by its task, table or draft.
 task = str(uuid.uuid4())
-asha.call("POST", f"{AGENTS}/projects/{m}/tasks", {"id": task, "text": "What happened to the loom?", "confirmed": True})
+asha.call("POST", f"{AGENTS}/matters/{m}/tasks", {"id": task, "text": "What happened to the loom?", "confirmed": True})
 wait("the task's calls", lambda: asha.call("GET", f"{calls}?work=task:{task}")[1]["calls"] or None, 180)
 table = str(uuid.uuid4())
 asha.call(
     "POST",
-    f"{AGENTS}/projects/{m}/tables",
+    f"{AGENTS}/matters/{m}/tables",
     {
         "id": table,
         "title": "Papers",
@@ -131,15 +131,15 @@ def sql(q):
 if "KUBERNETES_SERVICE_HOST" not in os.environ:
     held = lambda: int(
         sql(
-            f"SELECT count(*) FROM modelgw.calls c WHERE c.project_id = '{m}' AND (c::text ILIKE '%{ODD}%' OR EXISTS (SELECT 1 FROM modelgw.call_sources s WHERE s.call_id = c.id AND s.text ILIKE '%{ODD}%'))"
+            f"SELECT count(*) FROM modelgw.calls c WHERE c.matter_id = '{m}' AND (c::text ILIKE '%{ODD}%' OR EXISTS (SELECT 1 FROM modelgw.call_sources s WHERE s.call_id = c.id AND s.text ILIKE '%{ODD}%'))"
         )
     )
     before = held()
     check("the file's words are in records to begin with", before >= 2, before)
     letter = asha.call("GET", docs)[1]["documents"][0]["id"]
-    asha.call("PUT", f"{CORE}/projects/{m}/trash/{letter}")
+    asha.call("PUT", f"{CORE}/matters/{m}/trash/{letter}")
     sql(
-        f"UPDATE core.deletions SET erase_after = now() WHERE project_id = '{m}' AND state = 'trash' AND document_id = '{letter}'"
+        f"UPDATE core.deletions SET erase_after = now() WHERE matter_id = '{m}' AND state = 'trash' AND document_id = '{letter}'"
     )
     subprocess.run(
         ["sh", "-c", "set -a; . ./.env; set +a; exec ./bin/ingest erase-due"],
@@ -150,7 +150,7 @@ if "KUBERNETES_SERVICE_HOST" not in os.environ:
     wait(
         "the file to be erased",
         lambda: (
-            sql(f"SELECT state FROM core.deletions WHERE project_id = '{m}' AND document_id = '{letter}'") == "erased"
+            sql(f"SELECT state FROM core.deletions WHERE matter_id = '{m}' AND document_id = '{letter}'") == "erased"
             or None
         ),
         300,

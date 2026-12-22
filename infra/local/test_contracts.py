@@ -26,10 +26,10 @@ CONTRACT = [
 new = lambda: str(uuid.uuid4())
 asha, bilal = Person().sign_in("asha"), Person().sign_in("bilal")
 _, client = asha.call("POST", "/api/core/v1/clients", {"name": "Contract Test Client"})
-_, project = asha.call(
-    "POST", "/api/core/v1/projects", {"clientId": client["id"], "name": "Loom supply", "kind": "contract"}
+_, matter = asha.call(
+    "POST", "/api/core/v1/matters", {"clientId": client["id"], "name": "Loom supply", "kind": "contract"}
 )
-docs, base = f"/api/core/v1/projects/{project['id']}/documents", f"/api/agents/v1/projects/{project['id']}/contracts"
+docs, base = f"/api/core/v1/matters/{matter['id']}/documents", f"/api/agents/v1/matters/{matter['id']}/contracts"
 add(asha, docs, "supply agreement.docx", word(CONTRACT))
 wait("the file", lambda: all(d["status"] == "ready" for d in asha.call("GET", docs)[1]["documents"]) or None)
 file = asha.call("GET", docs)[1]["documents"][0]["id"]
@@ -71,7 +71,7 @@ for x in r["rules"]:
     if e and e["old"] and whole.count(e["old"]) != 1 or e and not e["old"] and e["new"] != x["clause"]:
         bad.append(("the edit", x))
     for p in x["places"]:
-        code, seen = asha.call("GET", f"/api/research/v1/projects/{project['id']}/file-passages/{p['passageId']}")
+        code, seen = asha.call("GET", f"/api/research/v1/matters/{matter['id']}/file-passages/{p['passageId']}")
         if code != 200 or squash(p["quote"]) not in squash(" ".join(s["text"] for s in seen["passages"])):
             bad.append((p, code))
 check("every result opens at its words, and every edit fits the contract", not bad, bad[:2])
@@ -85,9 +85,7 @@ for x in r["rules"]:
         )
     elif x["needsYou"]:
         check(f"{x['topic']} is dealt with", asha.call("PUT", rule, {"settled": True})[0] == 204)
-decided = [
-    e["what"] for e in asha.call("GET", f"/api/core/v1/projects/{project['id']}/log?kind=decisions")[1]["entries"]
-]
+decided = [e["what"] for e in asha.call("GET", f"/api/core/v1/matters/{matter['id']}/log?kind=decisions")[1]["entries"]]
 check(
     "each decision is in the activity log, without the new words",
     any("with other words" in d or "dealt with" in d for d in decided) and "Settled by a lawyer" not in str(decided),

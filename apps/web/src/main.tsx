@@ -90,7 +90,7 @@ const library = createRoute({ getParentRoute: () => root, path: "/library", comp
 const libraryItem = createRoute({ getParentRoute: () => root, path: "/library/$itemId", component: LibraryItemPage });
 const control = createRoute({ getParentRoute: () => root, path: "/control", component: ControlCenter });
 const client = createRoute({ getParentRoute: () => root, path: "/clients/$clientId", component: ClientPage });
-const matter = createRoute({ getParentRoute: () => root, path: "/projects/$projectId", component: MatterLayout });
+const matter = createRoute({ getParentRoute: () => root, path: "/matters/$matterId", component: MatterLayout });
 const threads = createRoute({ getParentRoute: () => matter, path: "/", component: ThreadsTab });
 const documents = createRoute({ getParentRoute: () => matter, path: "/documents", component: DocumentsTab });
 const dates = createRoute({ getParentRoute: () => matter, path: "/dates", component: DatesTab });
@@ -115,7 +115,7 @@ const work = createRoute({ getParentRoute: () => matter, path: "/work", componen
 const thread = createRoute({ getParentRoute: () => matter, path: "/threads/$threadId", component: ThreadPage });
 const file = createRoute({
   getParentRoute: () => root,
-  path: "/projects/$projectId/file",
+  path: "/matters/$matterId/file",
   component: FilePage,
   validateSearch: placeFrom,
 });

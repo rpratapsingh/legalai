@@ -37,11 +37,11 @@ func (s *server) ListDrafts(ctx context.Context, r ListDraftsRequestObject) (Lis
 	out := DraftList{}
 	err := s.DB.Write(ctx, authz.From(ctx), func(tx pgx.Tx) error {
 		var one int
-		if err := tx.QueryRow(ctx, `SELECT 1 FROM core.project_access WHERE project_id=$1 AND user_id=core.me()`, r.ProjectId).Scan(&one); err != nil {
+		if err := tx.QueryRow(ctx, `SELECT 1 FROM core.matter_access WHERE matter_id=$1 AND person_id=core.me()`, r.MatterId).Scan(&one); err != nil {
 			return err
 		}
 		rows, err := tx.Query(ctx, `SELECT d.id, d.title, d.template, d.created_at, agents.draft_open(d.id), EXISTS (SELECT 1 FROM agents.draft_runs WHERE draft_id=d.id AND status='working'), d.ready_at IS NOT NULL,
-			EXISTS (SELECT 1 FROM agents.draft_sections WHERE draft_id=d.id AND version>0) FROM agents.drafts d WHERE d.project_id=$1 ORDER BY d.created_at DESC LIMIT 200`, r.ProjectId)
+			EXISTS (SELECT 1 FROM agents.draft_sections WHERE draft_id=d.id AND version>0) FROM agents.drafts d WHERE d.matter_id=$1 ORDER BY d.created_at DESC LIMIT 200`, r.MatterId)
 		if err != nil {
 			return err
 		}
@@ -58,7 +58,7 @@ func (s *server) CreateDraft(ctx context.Context, r CreateDraftRequestObject) (C
 	// First of all: a matter this person cannot edit is "not found".
 	if err := s.DB.Write(ctx, who, func(tx pgx.Tx) error {
 		var one int
-		return tx.QueryRow(ctx, `SELECT 1 WHERE core.can_edit($1)`, r.ProjectId).Scan(&one)
+		return tx.QueryRow(ctx, `SELECT 1 WHERE core.can_edit($1)`, r.MatterId).Scan(&one)
 	}); err != nil {
 		return nil, err
 	}
@@ -73,27 +73,27 @@ func (s *server) CreateDraft(ctx context.Context, r CreateDraftRequestObject) (C
 	if t.Item.Kind != "template" || len(t.Sections) > s.Draft.Limits.Sections {
 		return nil, errInvalid
 	}
-	files, err := s.files(ctx, r.ProjectId, r.Body.Documents, false)
+	files, err := s.files(ctx, r.MatterId, r.Body.Documents, false)
 	if err != nil || len(files) > s.Draft.Limits.Files {
 		return nil, firstErr(err, errInvalid)
 	}
 	return CreateDraft204Response{}, s.DB.Write(ctx, who, func(tx pgx.Tx) error {
-		made, err := tx.Exec(ctx, `INSERT INTO agents.drafts (id,firm_id,project_id,title,item_id,version_id,template,recipe_version,started_by) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9) ON CONFLICT (id) DO NOTHING`,
-			r.Body.Id, who.FirmID(), r.ProjectId, title, t.Item.Id, t.Item.VersionId, t.Item.Title, s.Draft.Version, who.UserID())
+		made, err := tx.Exec(ctx, `INSERT INTO agents.drafts (id,firm_id,matter_id,title,item_id,version_id,template,recipe_version,started_by) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9) ON CONFLICT (id) DO NOTHING`,
+			r.Body.Id, who.FirmID(), r.MatterId, title, t.Item.Id, t.Item.VersionId, t.Item.Title, s.Draft.Version, who.PersonID())
 		if err != nil {
 			return err
 		}
 		if made.RowsAffected() == 0 { // the same request again, or an ID that is taken
 			var one int
-			return tx.QueryRow(ctx, `SELECT 1 FROM agents.drafts WHERE id=$1 AND project_id=$2`, r.Body.Id, r.ProjectId).Scan(&one)
+			return tx.QueryRow(ctx, `SELECT 1 FROM agents.drafts WHERE id=$1 AND matter_id=$2`, r.Body.Id, r.MatterId).Scan(&one)
 		}
 		for i, x := range t.Sections {
-			if _, err := tx.Exec(ctx, `INSERT INTO agents.draft_sections (id,firm_id,project_id,draft_id,position,heading,template) VALUES ($1,$2,$3,$4,$5,$6,$7)`, uuid.New(), who.FirmID(), r.ProjectId, r.Body.Id, i+1, x.Heading, x.Text); err != nil {
+			if _, err := tx.Exec(ctx, `INSERT INTO agents.draft_sections (id,firm_id,matter_id,draft_id,position,heading,template) VALUES ($1,$2,$3,$4,$5,$6,$7)`, uuid.New(), who.FirmID(), r.MatterId, r.Body.Id, i+1, x.Heading, x.Text); err != nil {
 				return err
 			}
 		}
 		for _, f := range files {
-			if _, err := tx.Exec(ctx, `INSERT INTO agents.draft_files VALUES ($1,$2,$3,$4,$5)`, r.Body.Id, who.FirmID(), r.ProjectId, f.Id, f.Name); err != nil {
+			if _, err := tx.Exec(ctx, `INSERT INTO agents.draft_files VALUES ($1,$2,$3,$4,$5)`, r.Body.Id, who.FirmID(), r.MatterId, f.Id, f.Name); err != nil {
 				return err
 			}
 		}
@@ -126,9 +126,9 @@ func scanBlock(row pgx.CollectableRow) (b placed, err error) {
 func (s *server) GetDraft(ctx context.Context, r GetDraftRequestObject) (GetDraftResponseObject, error) {
 	out := Draft{Id: r.DraftId}
 	err := s.DB.Write(ctx, authz.From(ctx), func(tx pgx.Tx) error {
-		if err := tx.QueryRow(ctx, `SELECT project_id, title, template, created_at, ready_at IS NOT NULL, agents.draft_open(id), EXISTS (SELECT 1 FROM agents.draft_runs WHERE draft_id=d.id AND status='working'),
+		if err := tx.QueryRow(ctx, `SELECT matter_id, title, template, created_at, ready_at IS NOT NULL, agents.draft_open(id), EXISTS (SELECT 1 FROM agents.draft_runs WHERE draft_id=d.id AND status='working'),
 			(SELECT block_id FROM agents.draft_runs WHERE draft_id=d.id AND status='working' AND block_id IS NOT NULL ORDER BY created_at DESC LIMIT 1) FROM agents.drafts d WHERE id=$1`, r.DraftId).
-			Scan(&out.ProjectId, &out.Title, &out.Template, &out.CreatedAt, &out.Ready, &out.Open, &out.Working, &out.Searching); err != nil {
+			Scan(&out.MatterId, &out.Title, &out.Template, &out.CreatedAt, &out.Ready, &out.Open, &out.Working, &out.Searching); err != nil {
 			return err
 		}
 		rows, err := tx.Query(ctx, `SELECT document_id, name FROM agents.draft_files WHERE draft_id=$1 ORDER BY lower(name), document_id`, r.DraftId)
@@ -166,19 +166,19 @@ func (s *server) GetDraft(ctx context.Context, r GetDraftRequestObject) (GetDraf
 
 // edit opens a draft this person can change. Only one change of a draft happens
 // at a time.
-func (s *server) edit(ctx context.Context, draft uuid.UUID, do func(tx pgx.Tx, project uuid.UUID) error) error {
+func (s *server) edit(ctx context.Context, draft uuid.UUID, do func(tx pgx.Tx, matter uuid.UUID) error) error {
 	return s.DB.Write(ctx, authz.From(ctx), func(tx pgx.Tx) error {
-		var project uuid.UUID
-		if err := tx.QueryRow(ctx, `SELECT project_id FROM agents.drafts WHERE id=$1 AND core.can_edit(project_id) FOR UPDATE`, draft).Scan(&project); err != nil {
+		var matter uuid.UUID
+		if err := tx.QueryRow(ctx, `SELECT matter_id FROM agents.drafts WHERE id=$1 AND core.can_edit(matter_id) FOR UPDATE`, draft).Scan(&matter); err != nil {
 			return err
 		}
-		return do(tx, project)
+		return do(tx, matter)
 	})
 }
 
-func note(ctx context.Context, tx pgx.Tx, project, draft uuid.UUID, section, block *uuid.UUID, action, before string) error {
+func note(ctx context.Context, tx pgx.Tx, matter, draft uuid.UUID, section, block *uuid.UUID, action, before string) error {
 	who := authz.From(ctx)
-	if _, err := tx.Exec(ctx, `INSERT INTO agents.draft_edits (firm_id,project_id,draft_id,section_id,block_id,action,before,made_by) VALUES ($1,$2,$3,$4,$5,$6,$7,$8)`, who.FirmID(), project, draft, section, block, action, before, who.UserID()); err != nil {
+	if _, err := tx.Exec(ctx, `INSERT INTO agents.draft_edits (firm_id,matter_id,draft_id,section_id,block_id,action,before,made_by) VALUES ($1,$2,$3,$4,$5,$6,$7,$8)`, who.FirmID(), matter, draft, section, block, action, before, who.PersonID()); err != nil {
 		return err
 	}
 	on, item := "draft", draft
@@ -188,11 +188,11 @@ func note(ctx context.Context, tx pgx.Tx, project, draft uuid.UUID, section, blo
 	case section != nil:
 		on, item = "section", *section
 	}
-	return decided(ctx, tx, project, on, item, action, &draft)
+	return decided(ctx, tx, matter, on, item, action, &draft)
 }
 
 func (s *server) SetDraftOutline(ctx context.Context, r SetDraftOutlineRequestObject) (SetDraftOutlineResponseObject, error) {
-	return SetDraftOutline204Response{}, s.edit(ctx, r.DraftId, func(tx pgx.Tx, project uuid.UUID) error {
+	return SetDraftOutline204Response{}, s.edit(ctx, r.DraftId, func(tx pgx.Tx, matter uuid.UUID) error {
 		in := r.Body.Sections
 		if len(in) == 0 || len(in) > s.Draft.Limits.Sections {
 			return errInvalid
@@ -227,7 +227,7 @@ func (s *server) SetDraftOutline(ctx context.Context, r SetDraftOutlineRequestOb
 				delete(left, x.Id)
 				_, err = tx.Exec(ctx, `UPDATE agents.draft_sections SET position=$2, heading=$3, ask=$4, removed=false WHERE id=$1 AND (position,heading,ask,removed) IS DISTINCT FROM ($2,$3,$4,false)`, x.Id, i+1, heading, ask)
 			} else {
-				_, err = tx.Exec(ctx, `INSERT INTO agents.draft_sections (id,firm_id,project_id,draft_id,position,heading,ask) VALUES ($1,$2,$3,$4,$5,$6,$7)`, x.Id, authz.From(ctx).FirmID(), project, r.DraftId, i+1, heading, ask)
+				_, err = tx.Exec(ctx, `INSERT INTO agents.draft_sections (id,firm_id,matter_id,draft_id,position,heading,ask) VALUES ($1,$2,$3,$4,$5,$6,$7)`, x.Id, authz.From(ctx).FirmID(), matter, r.DraftId, i+1, heading, ask)
 			}
 			if err != nil {
 				return err
@@ -241,7 +241,7 @@ func (s *server) SetDraftOutline(ctx context.Context, r SetDraftOutlineRequestOb
 				return err
 			}
 		}
-		return note(ctx, tx, project, r.DraftId, nil, nil, "outline", "")
+		return note(ctx, tx, matter, r.DraftId, nil, nil, "outline", "")
 	})
 }
 
@@ -251,15 +251,15 @@ func (s *server) work(ctx context.Context, draft, run uuid.UUID, block *uuid.UUI
 		return errInvalid
 	}
 	who := authz.From(ctx)
-	var project uuid.UUID
-	if err := s.edit(ctx, draft, func(_ pgx.Tx, p uuid.UUID) error { project = p; return nil }); err != nil {
+	var matter uuid.UUID
+	if err := s.edit(ctx, draft, func(_ pgx.Tx, p uuid.UUID) error { matter = p; return nil }); err != nil {
 		return err
 	}
-	if _, err := s.Core.StartWork(authz.Pass(ctx, who), &corepb.StartWorkRequest{WorkId: run.String(), ProjectId: project.String(), Kind: "draft"}); err != nil {
+	if _, err := s.Core.StartWork(authz.Pass(ctx, who), &corepb.StartWorkRequest{WorkId: run.String(), MatterId: matter.String(), Kind: "draft"}); err != nil {
 		return err
 	}
 	if err := s.edit(ctx, draft, func(tx pgx.Tx, _ uuid.UUID) error {
-		new, err := tx.Exec(ctx, `INSERT INTO agents.draft_runs (id,firm_id,project_id,draft_id,started_by,block_id) VALUES ($1,$2,$3,$4,$5,$6) ON CONFLICT (id) DO NOTHING`, run, who.FirmID(), project, draft, who.UserID(), block)
+		new, err := tx.Exec(ctx, `INSERT INTO agents.draft_runs (id,firm_id,matter_id,draft_id,started_by,block_id) VALUES ($1,$2,$3,$4,$5,$6) ON CONFLICT (id) DO NOTHING`, run, who.FirmID(), matter, draft, who.PersonID(), block)
 		if err != nil {
 			return err
 		}
@@ -309,30 +309,30 @@ func (s *server) StopDraft(ctx context.Context, r StopDraftRequestObject) (StopD
 }
 
 func (s *server) SetDraftReady(ctx context.Context, r SetDraftReadyRequestObject) (SetDraftReadyResponseObject, error) {
-	return SetDraftReady204Response{}, s.edit(ctx, r.DraftId, func(tx pgx.Tx, project uuid.UUID) error {
+	return SetDraftReady204Response{}, s.edit(ctx, r.DraftId, func(tx pgx.Tx, matter uuid.UUID) error {
 		// The database refuses "ready" while something is open, whoever asks.
 		q, action := `UPDATE agents.drafts SET ready_by=NULL, ready_at=NULL WHERE id=$1 AND ready_at IS NOT NULL`, "not_ready"
 		args := []any{r.DraftId}
 		if r.Body.Ready {
-			q, action, args = `UPDATE agents.drafts SET ready_by=$2, ready_at=now() WHERE id=$1 AND ready_at IS NULL`, "ready", append(args, authz.From(ctx).UserID())
+			q, action, args = `UPDATE agents.drafts SET ready_by=$2, ready_at=now() WHERE id=$1 AND ready_at IS NULL`, "ready", append(args, authz.From(ctx).PersonID())
 		}
 		n, err := tx.Exec(ctx, q, args...)
 		if err != nil || n.RowsAffected() == 0 {
 			return err
 		}
-		return note(ctx, tx, project, r.DraftId, nil, nil, action, "")
+		return note(ctx, tx, matter, r.DraftId, nil, nil, action, "")
 	})
 }
 
 // settled opens a section that is in the draft and is not being written.
-func (s *server) settled(ctx context.Context, section uuid.UUID, do func(tx pgx.Tx, draft, project uuid.UUID, version int) error) error {
+func (s *server) settled(ctx context.Context, section uuid.UUID, do func(tx pgx.Tx, draft, matter uuid.UUID, version int) error) error {
 	var draft uuid.UUID
 	if err := s.DB.Write(ctx, authz.From(ctx), func(tx pgx.Tx) error {
 		return tx.QueryRow(ctx, `SELECT draft_id FROM agents.draft_sections WHERE id=$1 AND NOT removed`, section).Scan(&draft)
 	}); err != nil {
 		return err
 	}
-	return s.edit(ctx, draft, func(tx pgx.Tx, project uuid.UUID) error {
+	return s.edit(ctx, draft, func(tx pgx.Tx, matter uuid.UUID) error {
 		var version int
 		var busy bool
 		if err := tx.QueryRow(ctx, `SELECT version, status IN ('queued','writing') FROM agents.draft_sections WHERE id=$1 AND NOT removed FOR UPDATE`, section).Scan(&version, &busy); err != nil {
@@ -341,7 +341,7 @@ func (s *server) settled(ctx context.Context, section uuid.UUID, do func(tx pgx.
 		if busy {
 			return errInvalid
 		}
-		return do(tx, draft, project, version)
+		return do(tx, draft, matter, version)
 	})
 }
 
@@ -372,7 +372,7 @@ func (s *server) ListSectionVersions(ctx context.Context, r ListSectionVersionsR
 }
 
 func (s *server) UseSectionVersion(ctx context.Context, r UseSectionVersionRequestObject) (UseSectionVersionResponseObject, error) {
-	return UseSectionVersion204Response{}, s.settled(ctx, r.SectionId, func(tx pgx.Tx, draft, project uuid.UUID, _ int) error {
+	return UseSectionVersion204Response{}, s.settled(ctx, r.SectionId, func(tx pgx.Tx, draft, matter uuid.UUID, _ int) error {
 		n, err := tx.Exec(ctx, `UPDATE agents.draft_sections s SET version=$2, status='written', note='' WHERE id=$1 AND EXISTS (SELECT 1 FROM agents.draft_blocks WHERE section_id=s.id AND version=$2)`, r.SectionId, r.Body.Version)
 		if err != nil {
 			return err
@@ -380,7 +380,7 @@ func (s *server) UseSectionVersion(ctx context.Context, r UseSectionVersionReque
 		if n.RowsAffected() == 0 {
 			return errGone
 		}
-		return note(ctx, tx, project, draft, &r.SectionId, nil, "version", "")
+		return note(ctx, tx, matter, draft, &r.SectionId, nil, "version", "")
 	})
 }
 
@@ -393,7 +393,7 @@ func kindOf(words string) (kind, why string) {
 }
 
 func (s *server) AddDraftBlock(ctx context.Context, r AddDraftBlockRequestObject) (AddDraftBlockResponseObject, error) {
-	return AddDraftBlock204Response{}, s.settled(ctx, r.SectionId, func(tx pgx.Tx, draft, project uuid.UUID, version int) error {
+	return AddDraftBlock204Response{}, s.settled(ctx, r.SectionId, func(tx pgx.Tx, draft, matter uuid.UUID, version int) error {
 		words, err := prose(r.Body.Text, mostWords)
 		if err != nil || r.Body.Id == uuid.Nil {
 			return errInvalid
@@ -418,35 +418,35 @@ func (s *server) AddDraftBlock(ctx context.Context, r AddDraftBlockRequestObject
 			}
 		}
 		kind, why := kindOf(words)
-		if _, err := tx.Exec(ctx, `INSERT INTO agents.draft_blocks (id,firm_id,project_id,section_id,version,position,kind,text,note)
+		if _, err := tx.Exec(ctx, `INSERT INTO agents.draft_blocks (id,firm_id,matter_id,section_id,version,position,kind,text,note)
 			SELECT $1,$2,$3,$4,$5,($6+coalesce((SELECT min(position) FROM agents.draft_blocks WHERE section_id=$4 AND version=$5 AND position>$6),$6+2))/2,$7,$8,$9`,
-			r.Body.Id, authz.From(ctx).FirmID(), project, r.SectionId, version, after, kind, words, why); err != nil {
+			r.Body.Id, authz.From(ctx).FirmID(), matter, r.SectionId, version, after, kind, words, why); err != nil {
 			return err
 		}
-		return note(ctx, tx, project, draft, &r.SectionId, &r.Body.Id, "added", "")
+		return note(ctx, tx, matter, draft, &r.SectionId, &r.Body.Id, "added", "")
 	})
 }
 
 // block opens a block that is in use.
-func (s *server) block(ctx context.Context, id uuid.UUID, do func(tx pgx.Tx, draft, project, section uuid.UUID, kind, words string, confirmed bool) error) error {
+func (s *server) block(ctx context.Context, id uuid.UUID, do func(tx pgx.Tx, draft, matter, section uuid.UUID, kind, words string, confirmed bool) error) error {
 	var section uuid.UUID
 	if err := s.DB.Write(ctx, authz.From(ctx), func(tx pgx.Tx) error {
 		return tx.QueryRow(ctx, `SELECT section_id FROM agents.draft_blocks WHERE id=$1`, id).Scan(&section)
 	}); err != nil {
 		return err
 	}
-	return s.settled(ctx, section, func(tx pgx.Tx, draft, project uuid.UUID, version int) error {
+	return s.settled(ctx, section, func(tx pgx.Tx, draft, matter uuid.UUID, version int) error {
 		var kind, words string
 		var confirmed bool
 		if err := tx.QueryRow(ctx, `SELECT kind, text, confirmed_by IS NOT NULL FROM agents.draft_blocks WHERE id=$1 AND version=$2 AND NOT removed FOR UPDATE`, id, version).Scan(&kind, &words, &confirmed); err != nil {
 			return err
 		}
-		return do(tx, draft, project, section, kind, words, confirmed)
+		return do(tx, draft, matter, section, kind, words, confirmed)
 	})
 }
 
 func (s *server) ChangeDraftBlock(ctx context.Context, r ChangeDraftBlockRequestObject) (ChangeDraftBlockResponseObject, error) {
-	return ChangeDraftBlock204Response{}, s.block(ctx, r.BlockId, func(tx pgx.Tx, draft, project, section uuid.UUID, kind, words string, confirmed bool) error {
+	return ChangeDraftBlock204Response{}, s.block(ctx, r.BlockId, func(tx pgx.Tx, draft, matter, section uuid.UUID, kind, words string, confirmed bool) error {
 		var err error
 		before := ""
 		switch r.Body.Action {
@@ -472,7 +472,7 @@ func (s *server) ChangeDraftBlock(ctx context.Context, r ChangeDraftBlockRequest
 			if confirmed {
 				return nil
 			}
-			_, err = tx.Exec(ctx, `UPDATE agents.draft_blocks SET confirmed_by=$2, confirmed_at=now() WHERE id=$1`, r.BlockId, authz.From(ctx).UserID())
+			_, err = tx.Exec(ctx, `UPDATE agents.draft_blocks SET confirmed_by=$2, confirmed_at=now() WHERE id=$1`, r.BlockId, authz.From(ctx).PersonID())
 		case "reopened":
 			if !confirmed {
 				return nil
@@ -487,7 +487,7 @@ func (s *server) ChangeDraftBlock(ctx context.Context, r ChangeDraftBlockRequest
 		if err != nil {
 			return err
 		}
-		return note(ctx, tx, project, draft, &section, &r.BlockId, string(r.Body.Action), before)
+		return note(ctx, tx, matter, draft, &section, &r.BlockId, string(r.Body.Action), before)
 	})
 }
 
@@ -499,7 +499,7 @@ func (s *server) GetDraftBlock(ctx context.Context, r GetDraftBlockRequestObject
 		if err := tx.QueryRow(ctx, `SELECT 1 FROM agents.draft_blocks WHERE id=$1`, r.BlockId).Scan(&one); err != nil {
 			return err
 		}
-		rows, err := tx.Query(ctx, `SELECT action, before, made_by=$2, made_at FROM agents.draft_edits WHERE block_id=$1 ORDER BY id DESC LIMIT 50`, r.BlockId, who.UserID())
+		rows, err := tx.Query(ctx, `SELECT action, before, made_by=$2, made_at FROM agents.draft_edits WHERE block_id=$1 ORDER BY id DESC LIMIT 50`, r.BlockId, who.PersonID())
 		if err != nil {
 			return err
 		}

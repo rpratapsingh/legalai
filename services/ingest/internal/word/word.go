@@ -40,13 +40,13 @@ type Server struct {
 func New(f *files.Store) *Server { return &Server{files: f} }
 
 func (s *Server) ReadParagraphs(ctx context.Context, in *pb.ReadParagraphsRequest) (*pb.ReadParagraphsResponse, error) {
-	project, e1 := uuid.Parse(in.ProjectId)
+	matter, e1 := uuid.Parse(in.MatterId)
 	document, e2 := uuid.Parse(in.DocumentId)
 	if errors.Join(e1, e2) != nil || in.From < 0 {
-		return nil, status.Error(codes.InvalidArgument, "send a project, a document and where to start")
+		return nil, status.Error(codes.InvalidArgument, "send a matter, a document and where to start")
 	}
 	out := &pb.ReadParagraphsResponse{}
-	_, code, err := s.open(ctx, project, document, readOne, in, out)
+	_, code, err := s.open(ctx, matter, document, readOne, in, out)
 	if err != nil {
 		return nil, err
 	}
@@ -57,19 +57,19 @@ func (s *Server) ReadParagraphs(ctx context.Context, in *pb.ReadParagraphsReques
 }
 
 func (s *Server) MakeEditedCopy(ctx context.Context, in *pb.MakeEditedCopyRequest) (*pb.MakeEditedCopyResponse, error) {
-	project, e1 := uuid.Parse(in.ProjectId)
+	matter, e1 := uuid.Parse(in.MatterId)
 	document, e2 := uuid.Parse(in.DocumentId)
 	fresh, e3 := uuid.Parse(in.NewDocumentId)
 	if errors.Join(e1, e2, e3) != nil || fresh == uuid.Nil || fresh == document || in.Author == "" || in.At <= 0 || len(in.Edits) == 0 || len(in.Edits) > docx.MaxEdits {
-		return nil, status.Error(codes.InvalidArgument, "send a project, a document, a new document, an author, a time and the edits")
+		return nil, status.Error(codes.InvalidArgument, "send a matter, a document, a new document, an author, a time and the edits")
 	}
-	to := files.Key(authz.From(ctx).FirmID(), project, fresh, "original")
+	to := files.Key(authz.From(ctx).FirmID(), matter, fresh, "original")
 	// A copy must never take the place of a file that is already there.
 	if _, err := s.files.Get(ctx, s.files.Documents, to, 0); err == nil || errors.Is(err, files.ErrTooLarge) {
 		return nil, status.Error(codes.AlreadyExists, "the new document already has a file")
 	}
 	out := &pb.MakeEditedCopyResponse{}
-	edited, code, err := s.open(ctx, project, document, editOne, in, out)
+	edited, code, err := s.open(ctx, matter, document, editOne, in, out)
 	if err != nil {
 		return nil, err
 	}
@@ -104,14 +104,14 @@ var outcomes = map[int]pb.WordOutcome{done: pb.WordOutcome_WORD_OUTCOME_DONE, un
 
 // open fetches a checked file and hands it to a child with the request. It returns
 // the copy that the child made, if any, and fills in the answer.
-func (s *Server) open(ctx context.Context, project, document uuid.UUID, what byte, ask, answer proto.Message) ([]byte, int, error) {
+func (s *Server) open(ctx context.Context, matter, document uuid.UUID, what byte, ask, answer proto.Message) ([]byte, int, error) {
 	end, err := child.Turn(ctx)
 	if err != nil {
 		return nil, broken, status.FromContextError(err).Err()
 	}
 	defer end()
 	// The firm comes from the signed identity, so no call can reach another firm's file.
-	data, err := s.files.Get(ctx, s.files.Documents, files.Key(authz.From(ctx).FirmID(), project, document, "original"), docx.MaxFile)
+	data, err := s.files.Get(ctx, s.files.Documents, files.Key(authz.From(ctx).FirmID(), matter, document, "original"), docx.MaxFile)
 	if errors.Is(err, files.ErrTooLarge) {
 		return nil, tooBig, nil
 	}

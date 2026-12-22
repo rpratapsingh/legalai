@@ -1,5 +1,5 @@
 // Package tenantdb is the only way into Postgres for application code. Each call
-// runs in a transaction that tells the row rules which firm and user is asking.
+// runs in a transaction that tells the row rules which firm and person is asking.
 package tenantdb
 
 import (
@@ -63,8 +63,8 @@ func run(ctx context.Context, p *pgxpool.Pool, s authz.AccessScope, o pgx.TxOpti
 	}
 	return pgx.BeginTxFunc(ctx, p, o, func(tx pgx.Tx) error {
 		// true = only for this transaction, so it cannot reach the next request.
-		if _, err := tx.Exec(ctx, `SELECT set_config('app.firm_id',$1,true), set_config('app.user_id',$2,true)`,
-			s.FirmID().String(), s.UserID().String()); err != nil {
+		if _, err := tx.Exec(ctx, `SELECT set_config('app.firm_id',$1,true), set_config('app.person_id',$2,true)`,
+			s.FirmID().String(), s.PersonID().String()); err != nil {
 			return fmt.Errorf("tenantdb: set scope: %w", err)
 		}
 		return fn(tx)

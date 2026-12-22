@@ -36,13 +36,13 @@ var notes = map[string]string{
 }
 
 type Activities struct {
-	DB       *tenantdb.DB
-	Work     corepb.WorkServiceClient
-	Projects corepb.ProjectServiceClient
-	Files    spb.SearchServiceClient
-	Models   mpb.ModelGatewayServiceClient
-	Recipes  map[string]recipes.Recipe
-	Public   ed25519.PublicKey
+	DB      *tenantdb.DB
+	Work    corepb.WorkServiceClient
+	Matters corepb.MatterServiceClient
+	Files   spb.SearchServiceClient
+	Models  mpb.ModelGatewayServiceClient
+	Recipes map[string]recipes.Recipe
+	Public  ed25519.PublicKey
 }
 
 var plain = job.Plain
@@ -59,11 +59,11 @@ func (a *Activities) save(ctx context.Context, who authz.AccessScope, what strin
 
 func (a *Activities) Plan(ctx context.Context, run string) (Plan, error) {
 	defer temporalx.KeepAlive(ctx)()
-	who, project, err := a.open(ctx, run)
+	who, matter, err := a.open(ctx, run)
 	if err != nil {
 		return Plan{}, err
 	}
-	found, err := a.Projects.ListReadyDocuments(authz.Pass(ctx, who), &corepb.ListReadyDocumentsRequest{ProjectId: project.String()})
+	found, err := a.Matters.ListReadyDocuments(authz.Pass(ctx, who), &corepb.ListReadyDocumentsRequest{MatterId: matter.String()})
 	if err != nil {
 		return Plan{}, plain("listing the documents", err)
 	}
@@ -82,7 +82,7 @@ func (a *Activities) Plan(ctx context.Context, run string) (Plan, error) {
 	case len(found.Documents) == 0:
 		problem = "There are no documents ready to read yet."
 	case len(found.Documents) > recipe.Limits.Files:
-		problem = fmt.Sprintf("This project has %d documents. One task can read up to %d.", len(found.Documents), recipe.Limits.Files)
+		problem = fmt.Sprintf("This matter has %d documents. One task can read up to %d.", len(found.Documents), recipe.Limits.Files)
 	}
 	if problem != "" {
 		if err := a.save(ctx, who, "saving the plan", func(tx pgx.Tx) error {
@@ -110,8 +110,8 @@ func (a *Activities) Plan(ctx context.Context, run string) (Plan, error) {
 		for i, d := range found.Documents {
 			id := uuid.NewSHA1(namespace, []byte(run+"|"+d.Id))
 			plan.Parts = append(plan.Parts, id.String())
-			if _, err := tx.Exec(ctx, `INSERT INTO agents.parts (id,firm_id,project_id,run_id,position,document_id,document_name,pages) VALUES ($1,$2,$3,$4,$5,$6,$7,$8) ON CONFLICT (id) DO NOTHING`,
-				id, who.FirmID(), project, run, i, d.Id, d.Name, d.Pages); err != nil {
+			if _, err := tx.Exec(ctx, `INSERT INTO agents.parts (id,firm_id,matter_id,run_id,position,document_id,document_name,pages) VALUES ($1,$2,$3,$4,$5,$6,$7,$8) ON CONFLICT (id) DO NOTHING`,
+				id, who.FirmID(), matter, run, i, d.Id, d.Name, d.Pages); err != nil {
 				return err
 			}
 		}
@@ -133,13 +133,13 @@ func (a *Activities) Working(ctx context.Context, run string) error {
 }
 
 type part struct {
-	project, document uuid.UUID
-	recipe            string
-	who               authz.AccessScope
+	matter, document uuid.UUID
+	recipe           string
+	who              authz.AccessScope
 }
 
 func (a *Activities) openPart(ctx context.Context, run, id string) (p part, err error) {
-	if p.who, p.project, err = a.open(ctx, run); err != nil {
+	if p.who, p.matter, err = a.open(ctx, run); err != nil {
 		return p, err
 	}
 	return p, a.save(ctx, p.who, "opening the part", func(tx pgx.Tx) error {
@@ -189,9 +189,9 @@ func (a *Activities) FindDates(ctx context.Context, run, id string) error {
 				} else {
 					english++
 				}
-				batch.Queue(`INSERT INTO agents.dates (id,firm_id,project_id,document_id,document_name,passage_id,page,position,day,no_year,written,sentence)
+				batch.Queue(`INSERT INTO agents.dates (id,firm_id,matter_id,document_id,document_name,passage_id,page,position,day,no_year,written,sentence)
 					VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12) ON CONFLICT (id) DO NOTHING`,
-					uuid.NewSHA1(namespace, []byte(id)), p.who.FirmID(), p.project, p.document, t.DocumentName, t.Id, t.Page, position, d.Day, d.NoYear, d.Written, d.Sentence)
+					uuid.NewSHA1(namespace, []byte(id)), p.who.FirmID(), p.matter, p.document, t.DocumentName, t.Id, t.Page, position, d.Day, d.NoYear, d.Written, d.Sentence)
 			}
 			for i, l := range dates.FindLimits(t.Text) {
 				var ends *time.Time
@@ -200,9 +200,9 @@ func (a *Activities) FindDates(ctx context.Context, run, id string) error {
 						ends = &end
 					}
 				}
-				batch.Queue(`INSERT INTO agents.limits (id,firm_id,project_id,document_id,document_name,passage_id,page,position,written,sentence,amount,unit,backwards,cannot,start_day,start_written,ends)
+				batch.Queue(`INSERT INTO agents.limits (id,firm_id,matter_id,document_id,document_name,passage_id,page,position,written,sentence,amount,unit,backwards,cannot,start_day,start_written,ends)
 					VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17) ON CONFLICT (id) DO NOTHING`,
-					uuid.NewSHA1(namespace, fmt.Appendf(nil, "%s|limit|%d|%s", t.Id, i, l.Written)), p.who.FirmID(), p.project, p.document, t.DocumentName, t.Id, t.Page, int(t.Ordinal)*1000+i,
+					uuid.NewSHA1(namespace, fmt.Appendf(nil, "%s|limit|%d|%s", t.Id, i, l.Written)), p.who.FirmID(), p.matter, p.document, t.DocumentName, t.Id, t.Page, int(t.Ordinal)*1000+i,
 					l.Written, l.Sentence, l.Count, l.Unit, l.Before, l.Cannot, l.Start, l.StartWritten, ends)
 			}
 		}
@@ -353,7 +353,7 @@ func (a *Activities) ClosePart(ctx context.Context, run, id, state, note string)
 // Finish records how the run ended and lists what a lawyer should look at.
 func (a *Activities) Finish(ctx context.Context, run, state string) error {
 	defer temporalx.KeepAlive(ctx)()
-	who, project, err := a.open(ctx, run)
+	who, matter, err := a.open(ctx, run)
 	if err != nil {
 		return err
 	}
@@ -378,7 +378,7 @@ func (a *Activities) Finish(ctx context.Context, run, state string) error {
 		for _, f := range flags {
 			for kind, yes := range map[string]bool{"possible_deadline": f.Deadline, "year_missing": f.NoYear} {
 				if yes {
-					b.Queue(`INSERT INTO agents.findings (id,firm_id,project_id,date_id,kind) VALUES ($1,$2,$3,$4,$5) ON CONFLICT (id) DO NOTHING`, uuid.NewSHA1(namespace, []byte(f.ID.String()+kind)), who.FirmID(), project, f.ID, kind)
+					b.Queue(`INSERT INTO agents.findings (id,firm_id,matter_id,date_id,kind) VALUES ($1,$2,$3,$4,$5) ON CONFLICT (id) DO NOTHING`, uuid.NewSHA1(namespace, []byte(f.ID.String()+kind)), who.FirmID(), matter, f.ID, kind)
 				}
 			}
 		}
@@ -395,7 +395,7 @@ func (a *Activities) Finish(ctx context.Context, run, state string) error {
 		}
 		b = &pgx.Batch{}
 		for _, id := range limits {
-			b.Queue(`INSERT INTO agents.findings (id,firm_id,project_id,limit_id,kind) VALUES ($1,$2,$3,$4,'time_limit') ON CONFLICT (id) DO NOTHING`, uuid.NewSHA1(namespace, []byte(id.String()+"time_limit")), who.FirmID(), project, id)
+			b.Queue(`INSERT INTO agents.findings (id,firm_id,matter_id,limit_id,kind) VALUES ($1,$2,$3,$4,'time_limit') ON CONFLICT (id) DO NOTHING`, uuid.NewSHA1(namespace, []byte(id.String()+"time_limit")), who.FirmID(), matter, id)
 		}
 		if err := tx.SendBatch(ctx, b).Close(); err != nil {
 			return err

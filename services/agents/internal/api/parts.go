@@ -14,8 +14,8 @@ import (
 func (s *server) GetPart(ctx context.Context, r GetPartRequestObject) (GetPartResponseObject, error) {
 	out := PartDetail{Id: r.PartId, Versions: []PartVersion{}}
 	err := s.DB.Write(ctx, authz.From(ctx), func(tx pgx.Tx) error {
-		if err := tx.QueryRow(ctx, `SELECT p.task_id, t.thread_id, p.project_id, p.title, p.covers, p.current FROM agents.task_parts p JOIN agents.tasks t ON t.id=p.task_id WHERE p.id=$1`, r.PartId).
-			Scan(&out.TaskId, &out.ThreadId, &out.ProjectId, &out.Title, &out.Covers, &out.Current); err != nil {
+		if err := tx.QueryRow(ctx, `SELECT p.task_id, t.thread_id, p.matter_id, p.title, p.covers, p.current FROM agents.task_parts p JOIN agents.tasks t ON t.id=p.task_id WHERE p.id=$1`, r.PartId).
+			Scan(&out.TaskId, &out.ThreadId, &out.MatterId, &out.Title, &out.Covers, &out.Current); err != nil {
 			return err
 		}
 		// A question that never reached Temporal must not look busy for ever.
@@ -43,22 +43,22 @@ func (s *server) AskPart(ctx context.Context, r AskPartRequestObject) (AskPartRe
 		return nil, errInvalid
 	}
 	who := authz.From(ctx)
-	var project uuid.UUID
+	var matter uuid.UUID
 	busy := false
 	if err := s.DB.Write(ctx, who, func(tx pgx.Tx) error {
-		return tx.QueryRow(ctx, `SELECT p.project_id, EXISTS (SELECT 1 FROM agents.part_versions v WHERE v.part_id=p.id AND v.id<>$2 AND v.status IN ('queued','working') AND v.created_at > now()-interval '30 minutes')
-			FROM agents.task_parts p WHERE p.id=$1 AND core.can_edit(p.project_id)`, r.PartId, r.Body.Id).Scan(&project, &busy)
+		return tx.QueryRow(ctx, `SELECT p.matter_id, EXISTS (SELECT 1 FROM agents.part_versions v WHERE v.part_id=p.id AND v.id<>$2 AND v.status IN ('queued','working') AND v.created_at > now()-interval '30 minutes')
+			FROM agents.task_parts p WHERE p.id=$1 AND core.can_edit(p.matter_id)`, r.PartId, r.Body.Id).Scan(&matter, &busy)
 	}); err != nil {
 		return nil, err
 	}
 	if busy {
 		return nil, errInvalid
 	}
-	if _, err := s.Core.StartWork(authz.Pass(ctx, who), &corepb.StartWorkRequest{WorkId: r.Body.Id.String(), ProjectId: project.String(), Kind: "part"}); err != nil {
+	if _, err := s.Core.StartWork(authz.Pass(ctx, who), &corepb.StartWorkRequest{WorkId: r.Body.Id.String(), MatterId: matter.String(), Kind: "part"}); err != nil {
 		return nil, err
 	}
 	if err := s.DB.Write(ctx, who, func(tx pgx.Tx) error {
-		_, err := tx.Exec(ctx, `INSERT INTO agents.part_versions (id,firm_id,project_id,part_id,kind,asked,asked_by) VALUES ($1,$2,$3,$4,$5,$6,$7) ON CONFLICT (id) DO NOTHING`, r.Body.Id, who.FirmID(), project, r.PartId, r.Body.Kind, asked, who.UserID())
+		_, err := tx.Exec(ctx, `INSERT INTO agents.part_versions (id,firm_id,matter_id,part_id,kind,asked,asked_by) VALUES ($1,$2,$3,$4,$5,$6,$7) ON CONFLICT (id) DO NOTHING`, r.Body.Id, who.FirmID(), matter, r.PartId, r.Body.Kind, asked, who.PersonID())
 		return err
 	}); err != nil {
 		return nil, err
@@ -69,14 +69,14 @@ func (s *server) AskPart(ctx context.Context, r AskPartRequestObject) (AskPartRe
 func (s *server) ListWork(ctx context.Context, r ListWorkRequestObject) (ListWorkResponseObject, error) {
 	out := WorkList{Work: []WorkItem{}}
 	err := s.DB.Write(ctx, authz.From(ctx), func(tx pgx.Tx) error {
-		if err := visible(ctx, tx, r.ProjectId); err != nil {
+		if err := visible(ctx, tx, r.MatterId); err != nil {
 			return err
 		}
 		rows, err := tx.Query(ctx, `SELECT t.id, t.thread_id, t.body, t.created_at, t.status, extract(epoch FROM coalesce(t.finished_at, clock_timestamp())-t.created_at)::int,
 			(SELECT count(*) FROM agents.steps s WHERE s.task_id=t.id AND s.tool NOT IN ('update_plan','ask_lawyer','propose_table','propose_draft','propose_contract_review')),
 			(SELECT count(*) FROM agents.task_parts p WHERE p.task_id=t.id),
 			(SELECT count(*) FROM agents.task_parts p JOIN agents.part_versions v ON v.id=p.id WHERE p.task_id=t.id AND v.status NOT IN ('queued','working'))
-			FROM agents.tasks t WHERE t.project_id=$1 ORDER BY t.created_at DESC LIMIT 50`, r.ProjectId)
+			FROM agents.tasks t WHERE t.matter_id=$1 ORDER BY t.created_at DESC LIMIT 50`, r.MatterId)
 		if err != nil {
 			return err
 		}

@@ -30,7 +30,7 @@ type copier struct {
 	core   shelf
 	asked  *corepb.CopyWithChangesRequest
 	refuse bool
-	corepb.ProjectServiceClient
+	corepb.MatterServiceClient
 }
 
 func (c *copier) RecordExport(ctx context.Context, in *corepb.RecordExportRequest, o ...grpc.CallOption) (*corepb.RecordExportResponse, error) {
@@ -84,13 +84,13 @@ func TestWhoCanReviewAContract(t *testing.T) {
 		}
 		return n
 	}
-	firm, other, client, project, review := uuid.New(), uuid.New(), uuid.New(), uuid.New(), uuid.New()
+	firm, other, client, matter, review := uuid.New(), uuid.New(), uuid.New(), uuid.New(), uuid.New()
 	owner, viewer, stranger, abroad := uuid.New(), uuid.New(), uuid.New(), uuid.New()
 	sql("INSERT INTO core.firms VALUES ($1,'F'),($2,'G')", firm, other)
-	sql("INSERT INTO core.users (id,firm_id,email) VALUES ($1,$4,'o@example.test'),($2,$4,'v@example.test'),($3,$4,'s@example.test'),($5,$6,'n@north.test')", owner, viewer, stranger, firm, abroad, other)
+	sql("INSERT INTO core.people (id,firm_id,email) VALUES ($1,$4,'o@example.test'),($2,$4,'v@example.test'),($3,$4,'s@example.test'),($5,$6,'n@north.test')", owner, viewer, stranger, firm, abroad, other)
 	sql("INSERT INTO core.clients (id,firm_id,name,created_by) VALUES ($1,$2,'C',$3)", client, firm, owner)
-	sql("INSERT INTO core.projects (id,firm_id,client_id,name,kind) VALUES ($1,$2,$3,'P','contract')", project, firm, client)
-	sql("INSERT INTO core.project_members VALUES ($1,$2,$3,'owner'),($1,$2,$4,'viewer')", firm, project, owner, viewer)
+	sql("INSERT INTO core.matters (id,firm_id,client_id,name,kind) VALUES ($1,$2,$3,'P','contract')", matter, firm, client)
+	sql("INSERT INTO core.matter_members VALUES ($1,$2,$3,'owner'),($1,$2,$4,'viewer')", firm, matter, owner, viewer)
 	recipe, err := recipes.LoadContract()
 	if err != nil {
 		t.Fatal(err)
@@ -126,7 +126,7 @@ func TestWhoCanReviewAContract(t *testing.T) {
 		}
 		return string(b)
 	}
-	base, one := "/projects/"+project.String()+"/contracts", "/contracts/"+review.String()
+	base, one := "/matters/"+matter.String()+"/contracts", "/contracts/"+review.String()
 	new := func(file string, book uuid.UUID) string {
 		return fmt.Sprintf(`{"id":%q,"documentId":%q,"playbookId":%q}`, review, file, book)
 	}
@@ -163,8 +163,8 @@ func TestWhoCanReviewAContract(t *testing.T) {
 	place := uuid.New()
 	sql("UPDATE agents.contract_runs SET status='done'")
 	sql("UPDATE agents.contract_rules SET status=CASE id WHEN $1 THEN 'differs' ELSE 'missing' END", liability)
-	sql("INSERT INTO agents.contract_quotes (rule_id,number,firm_id,project_id,review_id,quote,passage_id,page,decides) VALUES ($1,0,$2,$3,$4,'capped at Rs. 5,000',$5,3,true)", liability, firm, project, review, place)
-	sql("INSERT INTO agents.contract_edits (id,firm_id,project_id,review_id,rule_id,old_text,new_text,passage_id,page) VALUES (gen_random_uuid(),$1,$2,$3,$4,'Rs. 5,000','Rs. 9,000',$6,3),(gen_random_uuid(),$1,$2,$3,$5,'','One arbitrator.',NULL,NULL)", firm, project, review, liability, disputes, place)
+	sql("INSERT INTO agents.contract_quotes (rule_id,number,firm_id,matter_id,review_id,quote,passage_id,page,decides) VALUES ($1,0,$2,$3,$4,'capped at Rs. 5,000',$5,3,true)", liability, firm, matter, review, place)
+	sql("INSERT INTO agents.contract_edits (id,firm_id,matter_id,review_id,rule_id,old_text,new_text,passage_id,page) VALUES (gen_random_uuid(),$1,$2,$3,$4,'Rs. 5,000','Rs. 9,000',$6,3),(gen_random_uuid(),$1,$2,$3,$5,'','One arbitrator.',NULL,NULL)", firm, matter, review, liability, disputes, place)
 	if c = look(); c.Open != 2 || c.Rules[2].NeedsYou || !c.Rules[1].Edit.FromPlaybook || c.Rules[0].Edit.FromPlaybook || c.Rules[0].Places[0].Page != 3 {
 		t.Errorf("open %d: %+v", c.Open, c.Rules) // insurance is only nice to have
 	}

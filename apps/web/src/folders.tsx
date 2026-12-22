@@ -1,4 +1,4 @@
-import { ApiError, core, type Document, type Folder, type Kind, type Project, read } from "@legalai/api-client";
+import { ApiError, core, type Document, type Folder, type Kind, type Matter, read } from "@legalai/api-client";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { type FormEvent, useState } from "react";
 import { Button, Field, Problem } from "./ui";
@@ -16,11 +16,11 @@ const usual: Record<Kind, string[]> = {
 export const suggested = (kind: Kind, have: Folder[]) =>
   usual[kind].filter((n) => !have.some((f) => f.name.toLowerCase() === n.toLowerCase()));
 
-export const useFolders = (projectId: string) =>
+export const useFolders = (matterId: string) =>
   useQuery<Folder[]>({
-    queryKey: ["folders", projectId],
+    queryKey: ["folders", matterId],
     queryFn: async () =>
-      (await read(core.GET("/v1/projects/{projectId}/folders", { params: { path: { projectId } } }))).folders,
+      (await read(core.GET("/v1/matters/{matterId}/folders", { params: { path: { matterId } } }))).folders,
   });
 
 export const inside = (docs: Document[], shelf: Shelf) =>
@@ -74,14 +74,14 @@ const row =
   "flex w-full cursor-pointer items-center justify-between gap-2 border-0 border-l-2 bg-transparent py-1.5 pr-2 pl-3 text-left text-[13px] text-ink hover:bg-side";
 
 export function Folders({
-  project,
+  matter,
   docs,
   folders,
   canEdit,
   shelf,
   onShelf,
 }: {
-  project: Project;
+  matter: Matter;
   docs: Document[];
   folders: Folder[];
   canEdit: boolean;
@@ -89,18 +89,18 @@ export function Folders({
   onShelf: (s: Shelf) => void;
 }) {
   const cache = useQueryClient();
-  const projectId = project.id;
+  const matterId = matter.id;
   const [adding, setAdding] = useState(false);
-  const changed = () => cache.invalidateQueries({ queryKey: ["folders", projectId] });
+  const changed = () => cache.invalidateQueries({ queryKey: ["folders", matterId] });
   const add = useMutation({
     mutationFn: async (names: string[]) => {
       for (const name of names)
-        await read(core.POST("/v1/projects/{projectId}/folders", { params: { path: { projectId } }, body: { name } }));
+        await read(core.POST("/v1/matters/{matterId}/folders", { params: { path: { matterId } }, body: { name } }));
     },
     onSuccess: () => setAdding(false),
     onSettled: changed,
   });
-  const ideas = canEdit ? suggested(project.kind, folders) : [];
+  const ideas = canEdit ? suggested(matter.kind, folders) : [];
   const shelves: [Shelf, string][] = [
     ["all", "All files"],
     ...folders.map((f): [Shelf, string] => [f.id, f.name]),
@@ -190,13 +190,13 @@ export function Folders({
 
 /** The open folder's name, with what can be done to it. Only an empty one can be deleted. */
 export function FolderHead({
-  projectId,
+  matterId,
   folder,
   files,
   canEdit,
   onGone,
 }: {
-  projectId: string;
+  matterId: string;
   folder: Folder;
   files: number;
   canEdit: boolean;
@@ -204,19 +204,19 @@ export function FolderHead({
 }) {
   const cache = useQueryClient();
   const [renaming, setRenaming] = useState(false);
-  const params = { path: { projectId, folderId: folder.id } };
+  const params = { path: { matterId, folderId: folder.id } };
   const done = () =>
-    Promise.all(["folders", "documents"].map((k) => cache.invalidateQueries({ queryKey: [k, projectId] })));
+    Promise.all(["folders", "documents"].map((k) => cache.invalidateQueries({ queryKey: [k, matterId] })));
   const rename = useMutation({
     mutationFn: (name: string) =>
-      read(core.PUT("/v1/projects/{projectId}/folders/{folderId}", { params, body: { name } })),
+      read(core.PUT("/v1/matters/{matterId}/folders/{folderId}", { params, body: { name } })),
     onSuccess: async () => {
       await done();
       setRenaming(false);
     },
   });
   const remove = useMutation({
-    mutationFn: () => read(core.DELETE("/v1/projects/{projectId}/folders/{folderId}", { params })),
+    mutationFn: () => read(core.DELETE("/v1/matters/{matterId}/folders/{folderId}", { params })),
     onSuccess: async () => {
       onGone();
       await done();
@@ -268,12 +268,12 @@ export function FolderHead({
 
 /** Shown while files are ticked. */
 export function MoveBar({
-  projectId,
+  matterId,
   ids,
   folders,
   onDone,
 }: {
-  projectId: string;
+  matterId: string;
   ids: string[];
   folders: Folder[];
   onDone: () => void;
@@ -283,13 +283,13 @@ export function MoveBar({
   const move = useMutation({
     mutationFn: () =>
       read(
-        core.POST("/v1/projects/{projectId}/documents/move", {
-          params: { path: { projectId } },
+        core.POST("/v1/matters/{matterId}/documents/move", {
+          params: { path: { matterId } },
           body: { documentIds: ids, ...(to ? { folderId: to } : {}) },
         }),
       ),
     onSuccess: async () => {
-      await cache.invalidateQueries({ queryKey: ["documents", projectId] });
+      await cache.invalidateQueries({ queryKey: ["documents", matterId] });
       onDone();
     },
   });

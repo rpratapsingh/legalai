@@ -1,4 +1,4 @@
-import type { Access, Group, PersonInfo, Project } from "@legalai/api-client";
+import type { Access, Group, PersonInfo, Matter } from "@legalai/api-client";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { cleanup, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
@@ -56,7 +56,7 @@ const firm = (isAdmin = true) => ({
   "/groups": { groups: [tax] },
   "/deletions": { trashDays: 30, deletions: [] },
   "/usage": { month: "2026-12", tokens: 0, thisMonth: 0, jobs: [], people: [], matters: [] },
-  "/projects/p/deletion": { held: false, trashDays: 30 },
+  "/matters/p/deletion": { held: false, trashDays: 30 },
   "/matters-without-owner": { matters: [{ id: "m", name: "Mill dispute", clientName: "Example" }] },
 });
 
@@ -100,10 +100,10 @@ test("a matter without an owner gets one, and never the admin", async () => {
     ).toEqual(["Choose an owner…", "omar@f.test"]),
   );
   await userEvent.selectOptions(choose, "o");
-  await waitFor(() => expect(sent).toEqual(['POST /matters-without-owner/m {"userId":"o"}']));
+  await waitFor(() => expect(sent).toEqual(['POST /matters-without-owner/m {"personId":"o"}']));
 });
 
-const matter = (role: Project["role"]): Project => ({
+const matter = (role: Matter["role"]): Matter => ({
   id: "p",
   clientId: "c",
   clientName: "C",
@@ -121,19 +121,19 @@ const access: Access = {
 };
 
 test("an owner puts a group on a matter", async () => {
-  const sent = serve({ ...firm(), "/projects/p/access": access });
-  show(<MatterPeople project={matter("owner")} />);
+  const sent = serve({ ...firm(), "/matters/p/access": access });
+  show(<MatterPeople matter={matter("owner")} />);
   const pick = await screen.findByLabelText(/Add a colleague or a group/);
   await waitFor(() => expect(within(pick).getByText("Tax, 1 person")).toBeTruthy());
   await userEvent.selectOptions(pick, "group:g");
   await userEvent.selectOptions(screen.getByLabelText("Role"), "viewer");
   await userEvent.click(screen.getByRole("button", { name: "Add" }));
-  await waitFor(() => expect(sent).toEqual(['PUT /projects/p/groups/g {"role":"viewer"}']));
+  await waitFor(() => expect(sent).toEqual(['PUT /matters/p/groups/g {"role":"viewer"}']));
 });
 
 test("others on the matter see who is there and change nothing", async () => {
-  serve({ ...firm(), "/projects/p/access": access });
-  show(<MatterPeople project={matter("editor")} />);
+  serve({ ...firm(), "/matters/p/access": access });
+  show(<MatterPeople matter={matter("editor")} />);
   expect(await screen.findByText("Boss")).toBeTruthy();
   expect(screen.getByText("Owner")).toBeTruthy();
   expect(screen.queryByRole("button")).toBeNull();
@@ -147,7 +147,7 @@ test("a wall is put between a person and a matter found by name", async () => {
     "/wall-targets": {
       targets: [
         { clientId: "c", name: "Mills", clientName: "Mills" },
-        { projectId: "m", name: "Mill dispute", clientName: "Mills" },
+        { matterId: "m", name: "Mill dispute", clientName: "Mills" },
       ],
     },
   });
@@ -165,7 +165,7 @@ test("a wall is put between a person and a matter found by name", async () => {
   await userEvent.click(add);
   await waitFor(() => expect(sent).toHaveLength(1));
   expect(sent[0]).toMatch(
-    /^POST \/walls \{"id":"[0-9a-f-]+","userId":"o","projectId":"m","reason":"acted for the other side"\}$/,
+    /^POST \/walls \{"id":"[0-9a-f-]+","personId":"o","matterId":"m","reason":"acted for the other side"\}$/,
   );
 });
 
@@ -199,7 +199,7 @@ test("lifting a wall asks first", async () => {
 test("an owner is told who still cannot open the matter", async () => {
   serve({
     ...firm(),
-    "/projects/p/access": {
+    "/matters/p/access": {
       people: [
         { ...access.people[0], keptOut: false },
         { id: "o", name: "Omar", email: "omar@f.test", role: "viewer", keptOut: true },
@@ -207,7 +207,7 @@ test("an owner is told who still cannot open the matter", async () => {
       groups: [],
     },
   });
-  show(<MatterPeople project={matter("owner")} />);
+  show(<MatterPeople matter={matter("owner")} />);
   expect(await screen.findAllByText(/Cannot open this matter/)).toHaveLength(1);
 });
 

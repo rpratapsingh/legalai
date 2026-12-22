@@ -16,10 +16,10 @@ from samples import add, word
 SET = yaml.safe_load((pathlib.Path(__file__).parents[2] / "evals/contracts.yaml").read_text())
 asha = Person().sign_in("asha")
 _, client = asha.call("POST", "/api/core/v1/clients", {"name": "Contract Score Client"})
-_, project = asha.call(
-    "POST", "/api/core/v1/projects", {"clientId": client["id"], "name": "Scored contracts", "kind": "contract"}
+_, matter = asha.call(
+    "POST", "/api/core/v1/matters", {"clientId": client["id"], "name": "Scored contracts", "kind": "contract"}
 )
-docs, base = f"/api/core/v1/projects/{project['id']}/documents", f"/api/agents/v1/projects/{project['id']}/contracts"
+docs, base = f"/api/core/v1/matters/{matter['id']}/documents", f"/api/agents/v1/matters/{matter['id']}/contracts"
 for c in SET["contracts"]:
     add(asha, docs, c["name"] + ".docx", word([line if isinstance(line, str) else str(line) for line in c["text"]]))
 wait("the files", lambda: all(d["status"] == "ready" for d in asha.call("GET", docs)[1]["documents"]) or None)

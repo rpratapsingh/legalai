@@ -2,7 +2,7 @@ import {
   type ModelCall,
   type ModelCallList,
   type ModelCallSummary,
-  type Project,
+  type Matter,
   read,
   research,
 } from "@legalai/api-client";
@@ -14,7 +14,7 @@ import { jobName } from "./usage";
 import { Button, Eyebrow, Label, type Look, Problem, Waiting } from "./ui";
 
 /** Who may read the record of model calls: the matter's owners and editors. */
-export const mayReadRecord = (p: Project) => p.role === "owner" || p.role === "editor";
+export const mayReadRecord = (p: Matter) => p.role === "owner" || p.role === "editor";
 
 const works: Record<string, string> = {
   document: "Reading a file",
@@ -47,12 +47,12 @@ const when = new Intl.DateTimeFormat("en-IN", {
 const kinds = Object.keys(works);
 
 /** A link from a piece of work to the record of its model calls. */
-export function RecordLink({ project, work }: { project: Project; work: string }) {
-  if (!mayReadRecord(project)) return null;
+export function RecordLink({ matter, work }: { matter: Matter; work: string }) {
+  if (!mayReadRecord(matter)) return null;
   return (
     <Link
-      to="/projects/$projectId/record"
-      params={{ projectId: project.id }}
+      to="/matters/$matterId/record"
+      params={{ matterId: matter.id }}
       search={{ work }}
       className="text-[13px] text-soft underline decoration-line underline-offset-2 hover:text-ink"
     >
@@ -62,19 +62,19 @@ export function RecordLink({ project, work }: { project: Project; work: string }
 }
 
 /** Every model call made for this matter, with exactly what was sent and what came back. */
-export function ModelRecord({ project, work }: { project: Project; work?: string }) {
+export function ModelRecord({ matter, work }: { matter: Matter; work?: string }) {
   const people = usePeople();
   const [kind, setKind] = useState("");
   const [open, setOpen] = useState<string>();
   const only = work;
   const list = useInfiniteQuery<ModelCallList, Error, { pages: ModelCallList[] }, unknown[], string | undefined>({
-    queryKey: ["model-calls", project.id, only],
+    queryKey: ["model-calls", matter.id, only],
     initialPageParam: undefined,
     placeholderData: keepPreviousData,
     queryFn: ({ pageParam: before }) =>
       read(
-        research.GET("/v1/projects/{projectId}/model-calls", {
-          params: { path: { projectId: project.id }, query: { work: only, before } },
+        research.GET("/v1/matters/{matterId}/model-calls", {
+          params: { path: { matterId: matter.id }, query: { work: only, before } },
         }),
       ),
     getNextPageParam: (last) => (last.calls.length === 50 ? last.calls.at(-1)?.id : undefined),
@@ -84,7 +84,7 @@ export function ModelRecord({ project, work }: { project: Project; work?: string
     const p = people.data?.find((x) => x.id === id);
     return p ? called(p) : "Someone";
   };
-  if (open) return <CallView project={project} id={open} who={who} onBack={() => setOpen(undefined)} />;
+  if (open) return <CallView matter={matter} id={open} who={who} onBack={() => setOpen(undefined)} />;
   return (
     <>
       <p className="mt-0 mb-4 max-w-[680px] text-soft">
@@ -95,7 +95,7 @@ export function ModelRecord({ project, work }: { project: Project; work?: string
         {work ? (
           <p className="m-0 text-[13px]">
             Only: <Label>{workName(work)}</Label>{" "}
-            <Link to="/projects/$projectId/record" params={{ projectId: project.id }} className="ml-2 text-soft">
+            <Link to="/matters/$matterId/record" params={{ matterId: matter.id }} className="ml-2 text-soft">
               Show every call
             </Link>
           </p>
@@ -193,12 +193,12 @@ const Text = ({ children }: { children: string }) => (
 
 /** One call: everything that went in, in the order it was sent, then what came back. */
 function CallView({
-  project,
+  matter,
   id,
   who,
   onBack,
 }: {
-  project: Project;
+  matter: Matter;
   id: string;
   who: (id: string) => string;
   onBack: () => void;
@@ -207,8 +207,8 @@ function CallView({
     queryKey: ["model-call", id],
     queryFn: () =>
       read(
-        research.GET("/v1/projects/{projectId}/model-calls/{callId}", {
-          params: { path: { projectId: project.id, callId: id } },
+        research.GET("/v1/matters/{matterId}/model-calls/{callId}", {
+          params: { path: { matterId: matter.id, callId: id } },
         }),
       ),
   });
@@ -216,7 +216,7 @@ function CallView({
     const blob = new Blob([JSON.stringify(call.data, null, 2)], { type: "application/json" });
     const a = Object.assign(document.createElement("a"), {
       href: URL.createObjectURL(blob),
-      download: `${project.name}, model call ${id}.json`,
+      download: `${matter.name}, model call ${id}.json`,
     });
     a.click();
     URL.revokeObjectURL(a.href);

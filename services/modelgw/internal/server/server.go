@@ -160,12 +160,12 @@ func message(t *pb.Turn, model string, waiting map[string]string) (m provider.Me
 		}
 		blocks = []*pb.Block{{Kind: &pb.Block_Text{Text: t.Text}}}
 	}
-	user := t.Role == pb.Turn_ROLE_USER
+	fromUser := t.Role == pb.Turn_ROLE_USER
 	m.Role = map[pb.Turn_Role]string{pb.Turn_ROLE_USER: "user", pb.Turn_ROLE_ASSISTANT: "assistant"}[t.Role]
 	if m.Role == "" || len(blocks) == 0 {
 		return m, 0, errors.New("a turn has no role or text")
 	}
-	if !user && len(waiting) > 0 {
+	if !fromUser && len(waiting) > 0 {
 		return m, 0, errors.New("a tool call has no result")
 	}
 	for _, b := range blocks {
@@ -177,7 +177,7 @@ func message(t *pb.Turn, model string, waiting map[string]string) (m provider.Me
 			size += len(k.Text)
 			m.Blocks = append(m.Blocks, provider.Block{Text: k.Text})
 		case *pb.Block_Call:
-			if c := k.Call; user || c.Id == "" || waiting[c.Id] != "" || !toolName.MatchString(c.Name) || !object(c.Input) {
+			if c := k.Call; fromUser || c.Id == "" || waiting[c.Id] != "" || !toolName.MatchString(c.Name) || !object(c.Input) {
 				return m, 0, errors.New("a tool call is not valid")
 			}
 			waiting[k.Call.Id] = k.Call.Name
@@ -185,7 +185,7 @@ func message(t *pb.Turn, model string, waiting map[string]string) (m provider.Me
 			m.Blocks = append(m.Blocks, provider.Block{Call: &provider.Call{ID: k.Call.Id, Name: k.Call.Name, Input: json.RawMessage(k.Call.Input)}})
 		case *pb.Block_Result:
 			name := waiting[k.Result.CallId]
-			if !user || name == "" {
+			if !fromUser || name == "" {
 				return m, 0, errors.New("a tool result has no call")
 			}
 			delete(waiting, k.Result.CallId)
@@ -197,7 +197,7 @@ func message(t *pb.Turn, model string, waiting map[string]string) (m provider.Me
 			size += b.Len()
 			m.Blocks = append(m.Blocks, provider.Block{Result: &provider.Result{CallID: k.Result.CallId, Name: name, Text: strings.TrimSpace(b.String()), Failed: k.Result.Failed}})
 		case *pb.Block_State:
-			if user {
+			if fromUser {
 				return m, 0, errors.New("only a model's own turn can hold its state")
 			}
 			if size += len(k.State.Data); k.State.Model == model {
@@ -207,7 +207,7 @@ func message(t *pb.Turn, model string, waiting map[string]string) (m provider.Me
 			return m, 0, errors.New("a block is empty")
 		}
 	}
-	if user && len(waiting) > 0 {
+	if fromUser && len(waiting) > 0 {
 		return m, 0, errors.New("a tool call has no result")
 	}
 	if len(m.Blocks) == 0 {
@@ -386,7 +386,7 @@ func (s *Server) Embed(ctx context.Context, in *pb.EmbedRequest) (*pb.EmbedRespo
 	return out, nil
 }
 
-// retry tries up to three times, but only while nothing has reached the user.
+// retry tries up to three times, but only while nothing has reached the person who asked.
 func (s *Server) retry(ctx context.Context, r routes.Route, call func(context.Context) (provider.Usage, error), clean func() bool) (u provider.Usage, err error) {
 	for try := range 3 {
 		if try > 0 {

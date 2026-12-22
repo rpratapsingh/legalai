@@ -91,9 +91,9 @@ type world struct {
 }
 
 func newWorld(t *testing.T, data []byte, place string) *world {
-	firm, project, doc := uuid.New(), uuid.New(), uuid.New()
-	w := &world{t: t, store: &storage{now: map[string][]byte{}}, scanner: scantest.New(t), doc: doc.String(), at: files.Key(firm, project, doc, ""),
-		core: &keeper{job: &corepb.OpenJobResponse{FirmId: firm.String(), ProjectId: project.String(), Name: "agreement.pdf", Bytes: int64(len(data))}}}
+	firm, matter, doc := uuid.New(), uuid.New(), uuid.New()
+	w := &world{t: t, store: &storage{now: map[string][]byte{}}, scanner: scantest.New(t), doc: doc.String(), at: files.Key(firm, matter, doc, ""),
+		core: &keeper{job: &corepb.OpenJobResponse{FirmId: firm.String(), MatterId: matter.String(), Name: "agreement.pdf", Bytes: int64(len(data))}}}
 	w.store.now[w.path(place)] = data
 	web := httptest.NewServer(w.store)
 	t.Cleanup(web.Close)

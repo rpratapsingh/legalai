@@ -16,11 +16,11 @@ import (
 func (s *server) ListIssues(ctx context.Context, r ListIssuesRequestObject) (ListIssuesResponseObject, error) {
 	out := IssueList{Issues: []Issue{}}
 	err := s.DB.Write(ctx, authz.From(ctx), func(tx pgx.Tx) error {
-		if err := visible(ctx, tx, r.ProjectId); err != nil {
+		if err := visible(ctx, tx, r.MatterId); err != nil {
 			return err
 		}
-		rows, err := tx.Query(ctx, `SELECT id, kind, serious, title, sources, found_by, review FROM agents.issues WHERE project_id=$1
-			ORDER BY CASE serious WHEN 'high' THEN 0 WHEN 'medium' THEN 1 ELSE 2 END, kind, created_at, id LIMIT 500`, r.ProjectId)
+		rows, err := tx.Query(ctx, `SELECT id, kind, serious, title, sources, found_by, review FROM agents.issues WHERE matter_id=$1
+			ORDER BY CASE serious WHEN 'high' THEN 0 WHEN 'medium' THEN 1 ELSE 2 END, kind, created_at, id LIMIT 500`, r.MatterId)
 		if err != nil {
 			return err
 		}
@@ -38,7 +38,7 @@ func (s *server) ListIssues(ctx context.Context, r ListIssuesRequestObject) (Lis
 			(SELECT count(*) FROM agents.issue_files f WHERE f.run_id=r.id), (SELECT count(*) FROM agents.issue_files f WHERE f.run_id=r.id AND f.status IN ('done','failed')),
 			ARRAY(SELECT f.name FROM agents.issue_files f WHERE f.run_id=r.id AND f.status='failed' ORDER BY f.position)
 			FROM (SELECT *, status='working' AND created_at < now()-interval '15 minutes' AND NOT EXISTS (SELECT 1 FROM agents.issue_files f WHERE f.run_id=issue_runs.id) AS late FROM agents.issue_runs) r
-			WHERE r.project_id=$1 ORDER BY r.created_at DESC LIMIT 1`, r.ProjectId).Scan(&run.Id, &run.Status, &run.Problem, &run.LeftOut, &run.CreatedAt, &run.Files, &run.FilesDone, &run.NotRead)
+			WHERE r.matter_id=$1 ORDER BY r.created_at DESC LIMIT 1`, r.MatterId).Scan(&run.Id, &run.Status, &run.Problem, &run.LeftOut, &run.CreatedAt, &run.Files, &run.FilesDone, &run.NotRead)
 		if errors.Is(err, pgx.ErrNoRows) {
 			return nil
 		}
@@ -54,18 +54,18 @@ func (s *server) FindIssues(ctx context.Context, r FindIssuesRequestObject) (Fin
 	}
 	who, busy := authz.From(ctx), false
 	if err := s.DB.Write(ctx, who, func(tx pgx.Tx) error {
-		return tx.QueryRow(ctx, `SELECT EXISTS (SELECT 1 FROM agents.issue_runs WHERE project_id=$1 AND status='working' AND id<>$2 AND created_at > now()-interval '15 minutes') WHERE core.can_edit($1)`, r.ProjectId, r.Body.Id).Scan(&busy)
+		return tx.QueryRow(ctx, `SELECT EXISTS (SELECT 1 FROM agents.issue_runs WHERE matter_id=$1 AND status='working' AND id<>$2 AND created_at > now()-interval '15 minutes') WHERE core.can_edit($1)`, r.MatterId, r.Body.Id).Scan(&busy)
 	}); err != nil {
 		return nil, err
 	}
 	if busy {
 		return nil, errInvalid
 	}
-	if _, err := s.Core.StartWork(authz.Pass(ctx, who), &corepb.StartWorkRequest{WorkId: r.Body.Id.String(), ProjectId: r.ProjectId.String(), Kind: "problems"}); err != nil {
+	if _, err := s.Core.StartWork(authz.Pass(ctx, who), &corepb.StartWorkRequest{WorkId: r.Body.Id.String(), MatterId: r.MatterId.String(), Kind: "problems"}); err != nil {
 		return nil, err
 	}
 	if err := s.DB.Write(ctx, who, func(tx pgx.Tx) error {
-		_, err := tx.Exec(ctx, `INSERT INTO agents.issue_runs (id,firm_id,project_id,started_by,recipe_version) VALUES ($1,$2,$3,$4,$5) ON CONFLICT (id) DO NOTHING`, r.Body.Id, who.FirmID(), r.ProjectId, who.UserID(), s.Issues.Version)
+		_, err := tx.Exec(ctx, `INSERT INTO agents.issue_runs (id,firm_id,matter_id,started_by,recipe_version) VALUES ($1,$2,$3,$4,$5) ON CONFLICT (id) DO NOTHING`, r.Body.Id, who.FirmID(), r.MatterId, who.PersonID(), s.Issues.Version)
 		return err
 	}); err != nil {
 		return nil, err
@@ -76,7 +76,7 @@ func (s *server) FindIssues(ctx context.Context, r FindIssuesRequestObject) (Fin
 func (s *server) StopIssues(ctx context.Context, r StopIssuesRequestObject) (StopIssuesResponseObject, error) {
 	if err := s.DB.Write(ctx, authz.From(ctx), func(tx pgx.Tx) error {
 		var one int
-		return tx.QueryRow(ctx, `SELECT 1 FROM agents.issue_runs WHERE id=$1 AND core.can_edit(project_id)`, r.RunId).Scan(&one)
+		return tx.QueryRow(ctx, `SELECT 1 FROM agents.issue_runs WHERE id=$1 AND core.can_edit(matter_id)`, r.RunId).Scan(&one)
 	}); err != nil {
 		return nil, err
 	}
@@ -90,11 +90,11 @@ func (s *server) ReviewIssue(ctx context.Context, r ReviewIssueRequestObject) (R
 	}
 	who := authz.From(ctx)
 	return ReviewIssue204Response{}, s.DB.Write(ctx, who, func(tx pgx.Tx) error {
-		var project uuid.UUID
-		if err := tx.QueryRow(ctx, `UPDATE agents.issues SET review=$2, reviewed_by=CASE WHEN $2='open' THEN NULL ELSE $3::uuid END, reviewed_at=CASE WHEN $2='open' THEN NULL ELSE now() END WHERE id=$1 RETURNING project_id`, r.ItemId, to, who.UserID()).Scan(&project); err != nil {
+		var matter uuid.UUID
+		if err := tx.QueryRow(ctx, `UPDATE agents.issues SET review=$2, reviewed_by=CASE WHEN $2='open' THEN NULL ELSE $3::uuid END, reviewed_at=CASE WHEN $2='open' THEN NULL ELSE now() END WHERE id=$1 RETURNING matter_id`, r.ItemId, to, who.PersonID()).Scan(&matter); err != nil {
 			return err
 		}
-		return decided(ctx, tx, project, "problem", r.ItemId, again(string(to)), nil)
+		return decided(ctx, tx, matter, "problem", r.ItemId, again(string(to)), nil)
 	})
 }
 

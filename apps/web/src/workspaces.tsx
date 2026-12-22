@@ -1,9 +1,9 @@
-import { ApiError, type Client, core, type Kind, type Project, read } from "@legalai/api-client";
+import { ApiError, type Client, core, type Kind, type Matter, read } from "@legalai/api-client";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { Link, useNavigate, useParams, useSearch } from "@tanstack/react-router";
 import { type FormEvent, useState } from "react";
 import { MattersInTrash } from "./deletions";
-import { canEdit, recent, useClients, useProjects, useWaiting } from "./data";
+import { canEdit, recent, useClients, useMatters, useWaiting } from "./data";
 import { kinds } from "./format";
 import { Page } from "./shell";
 import { AskBox, useAsk } from "./thread";
@@ -12,10 +12,10 @@ import { Button, Dot, Eyebrow, Field, Label, Problem, Waiting } from "./ui";
 const line =
   "flex items-center justify-between gap-4 border-t border-line px-2 py-2.5 text-ink no-underline hover:bg-side";
 
-function MatterRow({ p }: { p: Project }) {
+function MatterRow({ p }: { p: Matter }) {
   return (
     <li>
-      <Link to="/projects/$projectId" params={{ projectId: p.id }} className={line}>
+      <Link to="/matters/$matterId" params={{ matterId: p.id }} className={line}>
         <span>{p.name}</span>
         <span className="flex items-center gap-2">
           {p.status !== "active" && <Label>Closed</Label>}
@@ -29,9 +29,9 @@ function MatterRow({ p }: { p: Project }) {
 /** Clients, each with its matters. */
 export function Workspaces() {
   const clients = useClients();
-  const projects = useProjects();
+  const matters = useMatters();
   const [adding, setAdding] = useState(false);
-  const error = clients.error ?? projects.error;
+  const error = clients.error ?? matters.error;
   return (
     <Page>
       <div className="flex items-center justify-between gap-4">
@@ -40,20 +40,20 @@ export function Workspaces() {
       </div>
       <p className="mt-1 mb-6 text-soft">Your clients and their matters.</p>
       {adding && <NewClient onDone={() => setAdding(false)} />}
-      <WaitingForYou projects={projects.data ?? []} />
+      <WaitingForYou matters={matters.data ?? []} />
       {error && (
         <Problem
           error={error}
           retry={() => {
             void clients.refetch();
-            void projects.refetch();
+            void matters.refetch();
           }}
         />
       )}
-      {!error && (clients.isPending || projects.isPending) && <Waiting>Loading your clients…</Waiting>}
+      {!error && (clients.isPending || matters.isPending) && <Waiting>Loading your clients…</Waiting>}
       {clients.data?.length === 0 && !adding && <p className="text-soft">Add a client to start your first matter.</p>}
       <MattersInTrash />
-      {projects.data &&
+      {matters.data &&
         clients.data?.map((c) => (
           <section key={c.id} className="mb-7">
             <h2 className="m-0 mb-2 text-[15px] font-semibold">
@@ -65,11 +65,11 @@ export function Workspaces() {
                 {c.name}
               </Link>{" "}
               <span className="ml-1 text-[13px] font-normal text-soft">
-                {c.projectCount} {c.projectCount === 1 ? "matter" : "matters"}
+                {c.matterCount} {c.matterCount === 1 ? "matter" : "matters"}
               </span>
             </h2>
             <ul className="m-0 list-none border-b border-line p-0">
-              {projects.data
+              {matters.data
                 .filter((p) => p.clientId === c.id)
                 .map((p) => (
                   <MatterRow key={p.id} p={p} />
@@ -81,7 +81,7 @@ export function Workspaces() {
   );
 }
 
-function WaitingForYou({ projects }: { projects: Project[] }) {
+function WaitingForYou({ matters }: { matters: Matter[] }) {
   const plans = useWaiting();
   if (plans.error) return <Problem error={plans.error} retry={() => void plans.refetch()} />;
   return (
@@ -91,29 +91,27 @@ function WaitingForYou({ projects }: { projects: Project[] }) {
         <ul className="m-0 list-none border-b border-line p-0">
           {plans.data.runs.map((r) => (
             <li key={r.id}>
-              <Link to="/projects/$projectId/dates" params={{ projectId: r.projectId }} className={line}>
+              <Link to="/matters/$matterId/dates" params={{ matterId: r.matterId }} className={line}>
                 <span className="flex items-center gap-2.5">
                   <Dot>Waiting for you</Dot>Agree the plan: {r.title.toLowerCase()} from {r.files}{" "}
                   {r.files === 1 ? "document" : "documents"}
                 </span>
-                <span className="text-[13px] text-soft">{projects.find((p) => p.id === r.projectId)?.name}</span>
+                <span className="text-[13px] text-soft">{matters.find((p) => p.id === r.matterId)?.name}</span>
               </Link>
             </li>
           ))}
           {plans.data.tasks.map((t) => (
             <li key={t.id}>
               <Link
-                to="/projects/$projectId/threads/$threadId"
-                params={{ projectId: t.projectId, threadId: t.threadId }}
+                to="/matters/$matterId/threads/$threadId"
+                params={{ matterId: t.matterId, threadId: t.threadId }}
                 className={line}
               >
                 <span className="flex min-w-0 items-center gap-2.5">
                   <Dot>Waiting for you</Dot>
                   <span className="truncate">{t.question}</span>
                 </span>
-                <span className="shrink-0 text-[13px] text-soft">
-                  {projects.find((p) => p.id === t.projectId)?.name}
-                </span>
+                <span className="shrink-0 text-[13px] text-soft">{matters.find((p) => p.id === t.matterId)?.name}</span>
               </Link>
             </li>
           ))}
@@ -169,17 +167,17 @@ function NewClient({ onDone }: { onDone: () => void }) {
 export function ClientPage() {
   const { clientId } = useParams({ strict: false });
   const clients = useClients();
-  const projects = useProjects();
+  const matters = useMatters();
   const [creating, setCreating] = useState(false);
   const client = clients.data?.find((c) => c.id === clientId);
-  const error = clients.error ?? projects.error;
+  const error = clients.error ?? matters.error;
   if (error)
     return (
       <Page>
         <Problem error={error} />
       </Page>
     );
-  if (clients.isPending || projects.isPending)
+  if (clients.isPending || matters.isPending)
     return (
       <Page>
         <Waiting>Opening the client…</Waiting>
@@ -191,7 +189,7 @@ export function ClientPage() {
         <Problem error={new ApiError(404)} />
       </Page>
     );
-  const mine = (projects.data ?? []).filter((p) => p.clientId === clientId);
+  const mine = (matters.data ?? []).filter((p) => p.clientId === clientId);
   return (
     <Page>
       <p className="m-0 text-[13px] text-soft">
@@ -223,12 +221,12 @@ function NewMatter({ client, onCancel }: { client: Client; onCancel: () => void 
   const cache = useQueryClient();
   const [kind, setKind] = useState<Kind>("litigation");
   const [made, setMade] = useState<string>();
-  const open = (projectId: string) => go({ to: "/projects/$projectId", params: { projectId } });
+  const open = (matterId: string) => go({ to: "/matters/$matterId", params: { matterId } });
   const create = useMutation({
     mutationFn: (f: FormData) => {
       const v = (n: string) => String(f.get(n) ?? "");
       return read(
-        core.POST("/v1/projects", {
+        core.POST("/v1/matters", {
           body: {
             clientId: client.id,
             kind,
@@ -242,7 +240,7 @@ function NewMatter({ client, onCancel }: { client: Client; onCancel: () => void 
     },
     onSuccess: async (r) => {
       await Promise.all([
-        cache.invalidateQueries({ queryKey: ["projects"] }),
+        cache.invalidateQueries({ queryKey: ["matters"] }),
         cache.invalidateQueries({ queryKey: ["clients"] }),
       ]);
       if (r.possibleConflict) setMade(r.id);
@@ -310,23 +308,22 @@ function NewMatter({ client, onCancel }: { client: Client; onCancel: () => void 
 /** A thread always belongs to a matter, so the matter is chosen first. */
 export function NewThread() {
   const { matter } = useSearch({ strict: false });
-  const projects = useProjects();
+  const matters = useMatters();
   const go = useNavigate();
-  const choices = recent(projects.data ?? [], matter, Infinity).filter(canEdit);
+  const choices = recent(matters.data ?? [], matter, Infinity).filter(canEdit);
   const chosen = choices.find((p) => p.id === matter) ?? choices[0];
   const ask = useAsk(
     chosen?.id ?? "",
     undefined,
-    (threadId) =>
-      void go({ to: "/projects/$projectId/threads/$threadId", params: { projectId: chosen!.id, threadId } }),
+    (threadId) => void go({ to: "/matters/$matterId/threads/$threadId", params: { matterId: chosen!.id, threadId } }),
   );
   return (
     <Page>
       <div className="mx-auto mt-[12vh] max-w-[680px]">
         <h1 className="mb-5 text-2xl font-semibold tracking-tight">New thread</h1>
-        {projects.isPending && <Waiting>Loading your matters…</Waiting>}
-        {projects.error && <Problem error={projects.error} retry={() => void projects.refetch()} />}
-        {projects.data && !chosen && (
+        {matters.isPending && <Waiting>Loading your matters…</Waiting>}
+        {matters.error && <Problem error={matters.error} retry={() => void matters.refetch()} />}
+        {matters.data && !chosen && (
           <p className="text-soft">
             You have no matter to ask in yet.{" "}
             <Link to="/" className="text-ink">
@@ -353,7 +350,7 @@ export function NewThread() {
             </label>
             <AskBox
               key={chosen.id}
-              project={chosen}
+              matter={chosen}
               label={`Ask about ${chosen.name}`}
               busy={ask.isPending}
               error={ask.error}

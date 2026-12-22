@@ -1,4 +1,4 @@
-import type { ModelCall, ModelCallSummary, Project } from "@legalai/api-client";
+import type { ModelCall, ModelCallSummary, Matter } from "@legalai/api-client";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { cleanup, render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
@@ -9,7 +9,7 @@ afterEach(() => {
   cleanup();
   vi.unstubAllGlobals();
 });
-const project = (role: Project["role"]): Project => ({
+const matter = (role: Matter["role"]): Matter => ({
   id: "p",
   clientId: "c",
   clientName: "C",
@@ -73,16 +73,18 @@ function show(calls: ModelCallSummary[]) {
   );
   render(
     <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
-      <ModelRecord project={project("owner")} />
+      <ModelRecord matter={matter("owner")} />
     </QueryClientProvider>,
   );
   return asked;
 }
 
 test("only owners and editors are offered the record", () => {
-  expect([mayReadRecord(project("owner")), mayReadRecord(project("editor")), mayReadRecord(project("viewer"))]).toEqual(
-    [true, true, false],
-  );
+  expect([mayReadRecord(matter("owner")), mayReadRecord(matter("editor")), mayReadRecord(matter("viewer"))]).toEqual([
+    true,
+    true,
+    false,
+  ]);
 });
 
 test("each call says who, for what, which model, how much and how it ended", async () => {
@@ -104,5 +106,5 @@ test("a call shows exactly what was sent and what came back", async () => {
   expect(screen.getByText('{"paragraphs":[]}')).toBeTruthy();
   expect(screen.getByText("ab".repeat(32))).toBeTruthy();
   expect(screen.getByRole("button", { name: "Save this record" })).toBeTruthy();
-  expect(asked.some((p) => p.endsWith("/projects/p/model-calls/c1"))).toBe(true);
+  expect(asked.some((p) => p.endsWith("/matters/p/model-calls/c1"))).toBe(true);
 });

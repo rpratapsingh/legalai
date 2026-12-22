@@ -1,4 +1,4 @@
-import type { Project } from "@legalai/api-client";
+import type { Matter } from "@legalai/api-client";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import {
   createMemoryHistory,
@@ -13,7 +13,7 @@ import { afterEach, beforeEach, expect, test, vi } from "vitest";
 import { recent } from "./data";
 import { Sidebar } from "./shell";
 
-const project = (n: number, clientName = "Example Client"): Project => ({
+const matter = (n: number, clientName = "Example Client"): Matter => ({
   id: `0${n}`,
   clientId: "c",
   clientName,
@@ -64,8 +64,8 @@ function show(path: string, answers: Record<string, unknown>) {
     routeTree: root.addChildren([
       at("/"),
       at("/new"),
-      at("/projects/$projectId"),
-      at("/projects/$projectId/threads/$threadId"),
+      at("/matters/$matterId"),
+      at("/matters/$matterId/threads/$threadId"),
     ]),
     history: createMemoryHistory({ initialEntries: [path] }),
   });
@@ -77,7 +77,7 @@ function show(path: string, answers: Record<string, unknown>) {
 }
 
 test("recent matters are the newest, and the open one is never missing", () => {
-  const all = [1, 2, 3, 4, 5, 6, 7, 8].map((n) => project(n));
+  const all = [1, 2, 3, 4, 5, 6, 7, 8].map((n) => matter(n));
   expect(recent(all).map((p) => p.name)).toEqual([8, 7, 6, 5, 4, 3].map((n) => `Matter ${n}`));
   expect(recent(all, "01").map((p) => p.name)).toEqual([1, 8, 7, 6, 5, 4].map((n) => `Matter ${n}`));
   expect(recent(all, "08")).toHaveLength(6);
@@ -85,9 +85,9 @@ test("recent matters are the newest, and the open one is never missing", () => {
 
 test("each matter carries its client, and one that waits says so in words", async () => {
   show("/", {
-    "/api/core/v1/clients": { clients: [{ id: "c", name: "Example Client", projectCount: 2 }] },
-    "/api/core/v1/projects": { projects: [project(1), project(2, "Other Client")] },
-    "/api/agents/v1/waiting": { runs: [], tasks: [{ projectId: "02" }] },
+    "/api/core/v1/clients": { clients: [{ id: "c", name: "Example Client", matterCount: 2 }] },
+    "/api/core/v1/matters": { matters: [matter(1), matter(2, "Other Client")] },
+    "/api/agents/v1/waiting": { runs: [], tasks: [{ matterId: "02" }] },
   });
   const two = (await screen.findByText("Matter 2")).closest("a")!,
     one = screen.getByText("Matter 1").closest("a")!;
@@ -97,9 +97,9 @@ test("each matter carries its client, and one that waits says so in words", asyn
 });
 
 test("the open thread is marked as the current page, under its matter", async () => {
-  show("/projects/01/threads/t1", {
-    "/api/core/v1/projects": { projects: [project(1), project(2)] },
-    "/api/research/v1/projects/01/threads": {
+  show("/matters/01/threads/t1", {
+    "/api/core/v1/matters": { matters: [matter(1), matter(2)] },
+    "/api/research/v1/matters/01/threads": {
       threads: [
         { id: "t1", title: "Notice period", createdAt: "2026-12-20T00:00:00Z" },
         { id: "t2", title: "Costs", createdAt: "2026-12-20T00:00:00Z" },
