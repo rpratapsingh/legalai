@@ -69,14 +69,21 @@ export function place(doc: Para[], edits: EditForWord[]): Map<string, Placed> {
     const hits = paras.flatMap((p, i) => (known.has(p.before) && known.has(p.now) ? [i] : []));
     const at = hits.length === 1 ? hits[0]! : -1,
       lost: State = hits.length ? "twice" : "changed";
+    // New clauses go straight after the paragraph, so the same words elsewhere in
+    // the document do not count: only the stretch its own clauses take up.
+    const lines = (e: EditForWord) => e.new.split("\n").map(flat).filter(Boolean);
+    const room = group.filter((e) => !e.old).reduce((n, e) => n + lines(e).length, 0);
     for (const e of group) {
       if (!e.old) {
-        const lines = e.new.split("\n").map(flat).filter(Boolean);
-        const there = paras.findIndex((_, i) => lines.every((l, n) => paras[i + n]?.now === l));
-        out.set(
-          e.ruleId,
-          there >= 0 ? { state: "in", at: there } : at < 0 ? { state: lost, at } : { state: "open", at },
-        );
+        const mine = lines(e);
+        if (!mine.length) out.set(e.ruleId, { state: "problem", at: -1 });
+        else if (at < 0) out.set(e.ruleId, { state: lost, at });
+        else {
+          const there = Array.from({ length: room - mine.length + 1 }, (_, k) => at + 1 + k).some((start) =>
+            mine.every((l, n) => paras[start + n]?.now === l),
+          );
+          out.set(e.ruleId, { state: there ? "in" : "open", at });
+        }
       } else if (e.new.includes("\n")) out.set(e.ruleId, { state: "lines", at });
       else if (at < 0) out.set(e.ruleId, { state: lost, at });
       else {

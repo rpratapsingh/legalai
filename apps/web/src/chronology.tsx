@@ -16,6 +16,7 @@ import { useState } from "react";
 import { ExportButtons } from "./export";
 import { day } from "./format";
 import { SourcePanel, Warning } from "./thread";
+import { gone } from "./data";
 import { ArrowUpDown, Button, Eyebrow, Flag, Label, ErrorNote, Search, Waiting } from "./ui";
 
 const active = (r?: ChronologyRun) => r !== undefined && ["planning", "waiting", "working"].includes(r.status);
@@ -194,7 +195,7 @@ export function RunCard({ run, canEdit }: { run: ChronologyRun; canEdit: boolean
   const detail = useQuery<ChronologyRunDetail>({
     queryKey: ["run", run.id, run.status],
     queryFn: () => read(agents.GET("/v1/chronology-runs/{runId}", { params })),
-    refetchInterval: active(run) ? 1500 : false,
+    refetchInterval: (q) => (!gone(q.state.error) && active(run) ? 1500 : false),
   });
   const settle = () =>
     Promise.all([
@@ -300,7 +301,7 @@ export function Dates({ matter }: { matter: Matter }) {
     queryKey: ["runs", matter.id],
     queryFn: async () =>
       (await read(agents.GET("/v1/matters/{matterId}/chronology-runs", { params: { path } }))).chronologyRuns,
-    refetchInterval: (q) => (active(q.state.data?.[0]) ? 1500 : false),
+    refetchInterval: (q) => (!gone(q.state.error) && active(q.state.data?.[0]) ? 1500 : false),
   });
   const last = runs.data?.[0];
   // A new status or a finished document means new dates to show.

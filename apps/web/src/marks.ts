@@ -30,10 +30,16 @@ export function findCited(page: string, cited: string): [number, number] | undef
     const last = p.at[to - 1]!;
     return [p.at[from]!, last + String.fromCodePoint(page.codePointAt(last)!).length];
   };
+  // Words that stand on the page twice cannot be placed: which one was cited?
+  const twice = (words: string) => {
+    const i = p.text.indexOf(words);
+    return i >= 0 && p.text.indexOf(words, i + 1) >= 0;
+  };
   const whole = p.text.indexOf(c.text);
-  if (whole >= 0) return span(whole, whole + c.text.length);
+  if (whole >= 0) return twice(c.text) ? undefined : span(whole, whole + c.text.length);
   if (c.text.length < ANCHOR * 3) return undefined;
   // Something in the middle was read differently. Both ends must still agree, about as far apart.
+  if (twice(c.text.slice(0, ANCHOR)) || twice(c.text.slice(-ANCHOR))) return undefined;
   const from = p.text.indexOf(c.text.slice(0, ANCHOR)),
     end = c.text.slice(-ANCHOR);
   const to = from < 0 ? -1 : p.text.indexOf(end, from + ANCHOR);

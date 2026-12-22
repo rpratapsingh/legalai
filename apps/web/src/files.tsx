@@ -6,6 +6,7 @@ import { FolderHead, Folders, inside, MoveBar, type Shelf, useFolders } from "./
 import { FilesInTrash, TrashFile } from "./deletions";
 import { SaveFile } from "./export";
 import { Unlock } from "./unlock";
+import { gone } from "./data";
 import { Button, Label, Paperclip, ErrorNote, Search, Waiting } from "./ui";
 
 const LIMIT = 200 * 1024 * 1024;
@@ -136,7 +137,7 @@ export function MatterFiles({ matter }: { matter: Matter }) {
     queryFn: async () =>
       (await read(core.GET("/v1/matters/{matterId}/files", { params: { path: { matterId: matter.id } } }))).files,
     // Ask again only while something is still being read.
-    refetchInterval: (q) => (q.state.data?.some((d) => d.status in busy) ? 1500 : false),
+    refetchInterval: (q) => (!gone(q.state.error) && q.state.data?.some((d) => d.status in busy) ? 1500 : false),
   });
   const [sending, setSending] = useState<Sending[]>([]);
   const [over, setOver] = useState(false);

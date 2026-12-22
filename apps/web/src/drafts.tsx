@@ -16,7 +16,7 @@ import {
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Link, useNavigate } from "@tanstack/react-router";
 import { useState } from "react";
-import { canEdit } from "./data";
+import { canEdit, gone } from "./data";
 import { ExportButtons } from "./export";
 import { day } from "./format";
 import { Wording } from "./library";
@@ -36,7 +36,7 @@ export function Drafts({ matter }: { matter: Matter }) {
     queryKey: ["drafts", matter.id],
     queryFn: async () =>
       (await read(agents.GET("/v1/matters/{matterId}/drafts", { params: { path: { matterId: matter.id } } }))).drafts,
-    refetchInterval: (q) => (q.state.data?.some((d) => d.working) ? 3000 : false),
+    refetchInterval: (q) => (!gone(q.state.error) && q.state.data?.some((d) => d.working) ? 3000 : false),
   });
   if (making) return <NewDraft matter={matter} onCancel={() => setMaking(false)} />;
   return (
@@ -198,7 +198,7 @@ export function DraftView({ matter, draftId }: { matter: Matter; draftId: string
   const draft = useQuery<Draft>({
     queryKey: key,
     queryFn: () => read(agents.GET("/v1/drafts/{draftId}", { params })),
-    refetchInterval: (q) => (q.state.data?.working ? 2000 : false),
+    refetchInterval: (q) => (!gone(q.state.error) && q.state.data?.working ? 2000 : false),
   });
   const [source, setSource] = useState<DraftSource>();
   const [planning, setPlanning] = useState(false);

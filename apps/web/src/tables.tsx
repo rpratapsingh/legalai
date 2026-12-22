@@ -16,7 +16,7 @@ import {
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Link, useNavigate } from "@tanstack/react-router";
 import { type ReactNode, useState } from "react";
-import { canEdit } from "./data";
+import { canEdit, gone } from "./data";
 import { ExportButtons } from "./export";
 import { day } from "./format";
 import { SourcePanel } from "./thread";
@@ -65,7 +65,7 @@ export function Tables({ matter }: { matter: Matter }) {
     queryKey: ["tables", matter.id],
     queryFn: async () =>
       (await read(agents.GET("/v1/matters/{matterId}/tables", { params: { path: { matterId: matter.id } } }))).tables,
-    refetchInterval: (q) => (q.state.data?.some((t) => t.working) ? 3000 : false),
+    refetchInterval: (q) => (!gone(q.state.error) && q.state.data?.some((t) => t.working) ? 3000 : false),
   });
   if (making) return <NewTable matter={matter} onCancel={() => setMaking(false)} />;
   return (
@@ -363,7 +363,7 @@ export function TableView({ matter, tableId }: { matter: Matter; tableId: string
   const table = useQuery<ReviewTable>({
     queryKey: key,
     queryFn: () => read(agents.GET("/v1/tables/{tableId}", { params })),
-    refetchInterval: (q) => (q.state.data?.working ? 2000 : false),
+    refetchInterval: (q) => (!gone(q.state.error) && q.state.data?.working ? 2000 : false),
   });
   const suggestions = useSuggestions();
   const [openId, setOpenId] = useState<string>();

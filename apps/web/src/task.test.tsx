@@ -63,11 +63,13 @@ const task = (over: Partial<Task> = {}): Task => ({
   ...over,
 });
 
+let streamReply = 200; // what the server says when a dropped stream asks why
 function show(t: Task, over: Partial<Parameters<typeof TaskBlock>[0]> = {}) {
   const sent: string[] = [];
   vi.stubGlobal(
     "fetch",
-    vi.fn(async (r: Request) => {
+    vi.fn(async (r: Request | string) => {
+      if (typeof r === "string") return new Response(null, { status: streamReply });
       const path = new URL(r.url).pathname.replace("/api/agents/v1", "");
       if (r.method === "POST") {
         sent.push(`${path} ${await r.text()}`.trim());
@@ -182,13 +184,28 @@ test("the agent's own words are marked as not checked, and run as text only", ()
   expect(screen.getByLabelText("Doing now")).toBeTruthy();
 });
 
-test("losing access leaves nothing spinning", () => {
+test("losing access leaves nothing spinning", async () => {
+  streamReply = 404;
   show(task({ events: [answer] }));
   const s = Stream.all[0]!;
   s.readyState = Stream.CLOSED;
   act(() => s.onerror?.());
-  expect(screen.getByText(/connection to this work was closed/)).toBeTruthy();
+  expect(await screen.findByText(/connection to this work was closed/)).toBeTruthy();
   expect(screen.queryByText("Stop")).toBeNull();
+  streamReply = 200;
+});
+
+test("a dropped stream opens again from the last event it had", async () => {
+  streamReply = 503;
+  show(task({ events: [step(1, "a", "done", "3 passages")] }));
+  const s = Stream.all[0]!;
+  s.send("change", step(4, "b", "running"));
+  s.readyState = Stream.CLOSED;
+  act(() => s.onerror?.());
+  await waitFor(() => expect(Stream.all).toHaveLength(2), { timeout: 3000 });
+  expect(Stream.all[1]!.url).toBe("/api/agents/v1/tasks/t/events?after=4");
+  expect(screen.queryByText(/connection to this work was closed/)).toBeNull();
+  streamReply = 200;
 });
 
 test("time is short to read", () => expect([0, 59, 60, 125].map(took)).toEqual(["0s", "59s", "1m 0s", "2m 5s"]));
