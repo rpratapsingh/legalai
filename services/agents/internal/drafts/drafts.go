@@ -340,7 +340,7 @@ func label(found []writer.Source) (given map[string]string, sources []*mpb.Sourc
 			what = "Judgment of the Supreme Court"
 		}
 		given[l], at[l] = p.Text, p
-		sources = append(sources, &mpb.Source{Id: l, Text: "(" + what + ")\n" + p.Text})
+		sources = append(sources, &mpb.Source{Id: l, Text: "(" + what + ")\n" + p.Text, PassageId: writer.FileID(p)})
 	}
 	return given, sources, at
 }

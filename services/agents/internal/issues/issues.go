@@ -252,7 +252,7 @@ func (a *Activities) read(ctx context.Context, document, name string, names []st
 	for i, p := range passages {
 		l := fmt.Sprintf("S%d", i+1)
 		given[l], at[l] = p.Text, p
-		sources = append(sources, &mpb.Source{Id: l, Text: "(Document from the case)\n" + p.Text})
+		sources = append(sources, &mpb.Source{Id: l, Text: "(Document from the case)\n" + p.Text, PassageId: p.Id})
 	}
 	raw, err := writer.Ask(ctx, a.Models, a.Recipe.Job, a.Recipe.Read, sources, "Report the issues and the statements in these sources.", readSchema)
 	if err != nil {
@@ -435,7 +435,7 @@ func (a *Activities) disagree(ctx context.Context, these []Place) (out []found, 
 	for i, p := range these {
 		l := fmt.Sprintf("S%d", i+1)
 		given[l], at[l] = p.Quote, p
-		sources = append(sources, &mpb.Source{Id: l, Text: "(From the document " + p.File + ")\n" + p.Quote})
+		sources = append(sources, &mpb.Source{Id: l, Text: "(From the document " + p.File + ")\n" + p.Quote, PassageId: p.Passage})
 	}
 	raw, err := writer.Ask(ctx, a.Models, a.Recipe.Job, a.Recipe.Compare, sources, "Which of these statements cannot both be true?", compareSchema)
 	if err != nil {

@@ -242,9 +242,9 @@ func (a *Activities) SortDates(ctx context.Context, run, id string) (string, err
 		return "not_sorted", nil
 	}
 	type row struct {
-		ID                uuid.UUID
-		Position          int
-		Written, Sentence string
+		ID                         uuid.UUID
+		Position                   int
+		Written, Sentence, Passage string
 	}
 	note := ""
 	for after, first := -1, true; ; first = false {
@@ -256,7 +256,7 @@ func (a *Activities) SortDates(ctx context.Context, run, id string) (string, err
 		var rows []row
 		allowed := true
 		if err := a.save(ctx, p.who, "reading dates", func(tx pgx.Tx) error {
-			q, err := tx.Query(ctx, `SELECT id, position, written, sentence FROM agents.dates WHERE document_id=$1 AND kind='unsorted' AND position>$2 ORDER BY position LIMIT $3`, p.document, after, recipe.Limits.Batch)
+			q, err := tx.Query(ctx, `SELECT id, position, written, sentence, coalesce(passage_id::text, '') FROM agents.dates WHERE document_id=$1 AND kind='unsorted' AND position>$2 ORDER BY position LIMIT $3`, p.document, after, recipe.Limits.Batch)
 			if err != nil {
 				return err
 			}
@@ -279,7 +279,7 @@ func (a *Activities) SortDates(ctx context.Context, run, id string) (string, err
 		after = rows[len(rows)-1].Position
 		in := &mpb.GenerateRequest{Job: recipe.Job, Rules: rules, Recipe: recipe.Rules, JsonSchema: schema, Turns: []*mpb.Turn{{Role: mpb.Turn_ROLE_USER, Text: "Sort every source."}}}
 		for i, r := range rows {
-			in.Sources = append(in.Sources, &mpb.Source{Id: fmt.Sprintf("D%d", i+1), Text: "Date: " + r.Written + "\nSentence: " + r.Sentence})
+			in.Sources = append(in.Sources, &mpb.Source{Id: fmt.Sprintf("D%d", i+1), Text: "Date: " + r.Written + "\nSentence: " + r.Sentence, PassageId: r.Passage})
 		}
 		kinds, err := a.sort(ctx, in)
 		if err != nil {

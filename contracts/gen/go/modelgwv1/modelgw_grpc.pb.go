@@ -165,3 +165,257 @@ var ModelGatewayService_ServiceDesc = grpc.ServiceDesc{
 	},
 	Metadata: "legalai/modelgw/v1/modelgw.proto",
 }
+
+const (
+	RecordService_ListCalls_FullMethodName = "/legalai.modelgw.v1.RecordService/ListCalls"
+	RecordService_GetCall_FullMethodName   = "/legalai.modelgw.v1.RecordService/GetCall"
+)
+
+// RecordServiceClient is the client API for RecordService service.
+//
+// For semantics around ctx use and closing/ending streaming RPCs, please refer to https://pkg.go.dev/google.golang.org/grpc/?tab=doc#ClientConn.NewStream.
+//
+// What the gateway keeps of each model call made for a matter: exactly what went
+// to the model and what came back. Only the matter's owners and editors can read
+// it, with their own identity in x-legalai-scope. Firm admins cannot.
+type RecordServiceClient interface {
+	ListCalls(ctx context.Context, in *ListCallsRequest, opts ...grpc.CallOption) (*ListCallsResponse, error)
+	GetCall(ctx context.Context, in *GetCallRequest, opts ...grpc.CallOption) (*GetCallResponse, error)
+}
+
+type recordServiceClient struct {
+	cc grpc.ClientConnInterface
+}
+
+func NewRecordServiceClient(cc grpc.ClientConnInterface) RecordServiceClient {
+	return &recordServiceClient{cc}
+}
+
+func (c *recordServiceClient) ListCalls(ctx context.Context, in *ListCallsRequest, opts ...grpc.CallOption) (*ListCallsResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(ListCallsResponse)
+	err := c.cc.Invoke(ctx, RecordService_ListCalls_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *recordServiceClient) GetCall(ctx context.Context, in *GetCallRequest, opts ...grpc.CallOption) (*GetCallResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(GetCallResponse)
+	err := c.cc.Invoke(ctx, RecordService_GetCall_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+// RecordServiceServer is the server API for RecordService service.
+// All implementations must embed UnimplementedRecordServiceServer
+// for forward compatibility.
+//
+// What the gateway keeps of each model call made for a matter: exactly what went
+// to the model and what came back. Only the matter's owners and editors can read
+// it, with their own identity in x-legalai-scope. Firm admins cannot.
+type RecordServiceServer interface {
+	ListCalls(context.Context, *ListCallsRequest) (*ListCallsResponse, error)
+	GetCall(context.Context, *GetCallRequest) (*GetCallResponse, error)
+	mustEmbedUnimplementedRecordServiceServer()
+}
+
+// UnimplementedRecordServiceServer must be embedded to have
+// forward compatible implementations.
+//
+// NOTE: this should be embedded by value instead of pointer to avoid a nil
+// pointer dereference when methods are called.
+type UnimplementedRecordServiceServer struct{}
+
+func (UnimplementedRecordServiceServer) ListCalls(context.Context, *ListCallsRequest) (*ListCallsResponse, error) {
+	return nil, status.Error(codes.Unimplemented, "method ListCalls not implemented")
+}
+func (UnimplementedRecordServiceServer) GetCall(context.Context, *GetCallRequest) (*GetCallResponse, error) {
+	return nil, status.Error(codes.Unimplemented, "method GetCall not implemented")
+}
+func (UnimplementedRecordServiceServer) mustEmbedUnimplementedRecordServiceServer() {}
+func (UnimplementedRecordServiceServer) testEmbeddedByValue()                       {}
+
+// UnsafeRecordServiceServer may be embedded to opt out of forward compatibility for this service.
+// Use of this interface is not recommended, as added methods to RecordServiceServer will
+// result in compilation errors.
+type UnsafeRecordServiceServer interface {
+	mustEmbedUnimplementedRecordServiceServer()
+}
+
+func RegisterRecordServiceServer(s grpc.ServiceRegistrar, srv RecordServiceServer) {
+	// If the following call panics, it indicates UnimplementedRecordServiceServer was
+	// embedded by pointer and is nil.  This will cause panics if an
+	// unimplemented method is ever invoked, so we test this at initialization
+	// time to prevent it from happening at runtime later due to I/O.
+	if t, ok := srv.(interface{ testEmbeddedByValue() }); ok {
+		t.testEmbeddedByValue()
+	}
+	s.RegisterService(&RecordService_ServiceDesc, srv)
+}
+
+func _RecordService_ListCalls_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(ListCallsRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(RecordServiceServer).ListCalls(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: RecordService_ListCalls_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(RecordServiceServer).ListCalls(ctx, req.(*ListCallsRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _RecordService_GetCall_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(GetCallRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(RecordServiceServer).GetCall(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: RecordService_GetCall_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(RecordServiceServer).GetCall(ctx, req.(*GetCallRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+// RecordService_ServiceDesc is the grpc.ServiceDesc for RecordService service.
+// It's only intended for direct use with grpc.RegisterService,
+// and not to be introspected or modified (even as a copy)
+var RecordService_ServiceDesc = grpc.ServiceDesc{
+	ServiceName: "legalai.modelgw.v1.RecordService",
+	HandlerType: (*RecordServiceServer)(nil),
+	Methods: []grpc.MethodDesc{
+		{
+			MethodName: "ListCalls",
+			Handler:    _RecordService_ListCalls_Handler,
+		},
+		{
+			MethodName: "GetCall",
+			Handler:    _RecordService_GetCall_Handler,
+		},
+	},
+	Streams:  []grpc.StreamDesc{},
+	Metadata: "legalai/modelgw/v1/modelgw.proto",
+}
+
+const (
+	RecordEraseService_EraseRecords_FullMethodName = "/legalai.modelgw.v1.RecordEraseService/EraseRecords"
+)
+
+// RecordEraseServiceClient is the client API for RecordEraseService service.
+//
+// For semantics around ctx use and closing/ending streaming RPCs, please refer to https://pkg.go.dev/google.golang.org/grpc/?tab=doc#ClientConn.NewStream.
+//
+// Erasing follows a deletion that core allows, like every other service.
+type RecordEraseServiceClient interface {
+	EraseRecords(ctx context.Context, in *EraseRecordsRequest, opts ...grpc.CallOption) (*EraseRecordsResponse, error)
+}
+
+type recordEraseServiceClient struct {
+	cc grpc.ClientConnInterface
+}
+
+func NewRecordEraseServiceClient(cc grpc.ClientConnInterface) RecordEraseServiceClient {
+	return &recordEraseServiceClient{cc}
+}
+
+func (c *recordEraseServiceClient) EraseRecords(ctx context.Context, in *EraseRecordsRequest, opts ...grpc.CallOption) (*EraseRecordsResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(EraseRecordsResponse)
+	err := c.cc.Invoke(ctx, RecordEraseService_EraseRecords_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+// RecordEraseServiceServer is the server API for RecordEraseService service.
+// All implementations must embed UnimplementedRecordEraseServiceServer
+// for forward compatibility.
+//
+// Erasing follows a deletion that core allows, like every other service.
+type RecordEraseServiceServer interface {
+	EraseRecords(context.Context, *EraseRecordsRequest) (*EraseRecordsResponse, error)
+	mustEmbedUnimplementedRecordEraseServiceServer()
+}
+
+// UnimplementedRecordEraseServiceServer must be embedded to have
+// forward compatible implementations.
+//
+// NOTE: this should be embedded by value instead of pointer to avoid a nil
+// pointer dereference when methods are called.
+type UnimplementedRecordEraseServiceServer struct{}
+
+func (UnimplementedRecordEraseServiceServer) EraseRecords(context.Context, *EraseRecordsRequest) (*EraseRecordsResponse, error) {
+	return nil, status.Error(codes.Unimplemented, "method EraseRecords not implemented")
+}
+func (UnimplementedRecordEraseServiceServer) mustEmbedUnimplementedRecordEraseServiceServer() {}
+func (UnimplementedRecordEraseServiceServer) testEmbeddedByValue()                            {}
+
+// UnsafeRecordEraseServiceServer may be embedded to opt out of forward compatibility for this service.
+// Use of this interface is not recommended, as added methods to RecordEraseServiceServer will
+// result in compilation errors.
+type UnsafeRecordEraseServiceServer interface {
+	mustEmbedUnimplementedRecordEraseServiceServer()
+}
+
+func RegisterRecordEraseServiceServer(s grpc.ServiceRegistrar, srv RecordEraseServiceServer) {
+	// If the following call panics, it indicates UnimplementedRecordEraseServiceServer was
+	// embedded by pointer and is nil.  This will cause panics if an
+	// unimplemented method is ever invoked, so we test this at initialization
+	// time to prevent it from happening at runtime later due to I/O.
+	if t, ok := srv.(interface{ testEmbeddedByValue() }); ok {
+		t.testEmbeddedByValue()
+	}
+	s.RegisterService(&RecordEraseService_ServiceDesc, srv)
+}
+
+func _RecordEraseService_EraseRecords_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(EraseRecordsRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(RecordEraseServiceServer).EraseRecords(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: RecordEraseService_EraseRecords_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(RecordEraseServiceServer).EraseRecords(ctx, req.(*EraseRecordsRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+// RecordEraseService_ServiceDesc is the grpc.ServiceDesc for RecordEraseService service.
+// It's only intended for direct use with grpc.RegisterService,
+// and not to be introspected or modified (even as a copy)
+var RecordEraseService_ServiceDesc = grpc.ServiceDesc{
+	ServiceName: "legalai.modelgw.v1.RecordEraseService",
+	HandlerType: (*RecordEraseServiceServer)(nil),
+	Methods: []grpc.MethodDesc{
+		{
+			MethodName: "EraseRecords",
+			Handler:    _RecordEraseService_EraseRecords_Handler,
+		},
+	},
+	Streams:  []grpc.StreamDesc{},
+	Metadata: "legalai/modelgw/v1/modelgw.proto",
+}

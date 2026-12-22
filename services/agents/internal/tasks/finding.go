@@ -55,7 +55,7 @@ func (a *Activities) proposeFinding(ctx context.Context, c call) (outcome, error
 		}
 		labels = append(labels, label)
 		given[label] = body
-		sources = append(sources, &mpb.Source{Id: label, Text: "(Document from the case)\n" + body})
+		sources = append(sources, &mpb.Source{Id: label, Text: "(Document from the case)\n" + body, PassageId: id})
 		places = append(places, issues.Place{Passage: id, File: file, Page: page, Quote: strings.TrimSpace(e.Quote)})
 	}
 	title := strings.TrimSpace(verifier.WithoutLabels(in.Title, given))

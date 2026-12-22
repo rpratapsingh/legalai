@@ -19,6 +19,7 @@ import (
 	"github.com/jackc/pgx/v5/pgconn"
 
 	cpb "legalai.local/legalai/contracts/gen/go/corpusv1"
+	mpb "legalai.local/legalai/contracts/gen/go/modelgwv1"
 	spb "legalai.local/legalai/contracts/gen/go/searchv1"
 	"legalai.local/legalai/libs/go/authz"
 	"legalai.local/legalai/libs/go/later"
@@ -29,6 +30,7 @@ import (
 type server struct {
 	law     cpb.CorpusServiceClient
 	files   spb.SearchServiceClient
+	records mpb.RecordServiceClient
 	threads *threads.Service
 	poll    time.Duration
 }
@@ -42,8 +44,8 @@ const (
 
 var errInvalid = errors.New("invalid input")
 
-func New(t *threads.Service, law cpb.CorpusServiceClient, files spb.SearchServiceClient, key ed25519.PublicKey) http.Handler {
-	s := &server{law: law, files: files, threads: t, poll: 300 * time.Millisecond}
+func New(t *threads.Service, law cpb.CorpusServiceClient, files spb.SearchServiceClient, records mpb.RecordServiceClient, key ed25519.PublicKey) http.Handler {
+	s := &server{law: law, files: files, records: records, threads: t, poll: 300 * time.Millisecond}
 	r := chi.NewRouter()
 	r.Use(telemetry.HTTP)
 	r.Use(http.NewCrossOriginProtection().Handler, authz.Require(key))

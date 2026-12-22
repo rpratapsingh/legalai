@@ -1,6 +1,6 @@
 # Tables change before the new version starts. Core goes first, because the
 # others read its access view. Every change also works with the old version.
-{{- $order := list "core" "corpus" "research" "search" "agents" }}
+{{- $order := list "core" "corpus" "research" "search" "agents" "modelgw" }}
 apiVersion: batch/v1
 kind: Job
 metadata:

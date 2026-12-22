@@ -62,7 +62,7 @@ def listening(address):
 busy = [name for name, (_, address) in SERVICES.items() if address and listening(address)]
 if busy:
     sys.exit(f"already running: {', '.join(busy)}. Stop them first.")
-MIGRATES = ("core", "corpus", "research", "search", "agents")
+MIGRATES = ("core", "corpus", "research", "search", "agents", "modelgw")
 
 
 def build(names):
@@ -70,7 +70,7 @@ def build(names):
 
 
 build(GO)
-for step in (["bin/core", "migrate"], ["bin/core", "seed-local"], ["bin/corpus", "migrate"], ["bin/research", "migrate"], ["bin/search", "migrate"], ["bin/agents", "migrate"],
+for step in (["bin/core", "migrate"], ["bin/core", "seed-local"], ["bin/corpus", "migrate"], ["bin/research", "migrate"], ["bin/search", "migrate"], ["bin/agents", "migrate"], ["bin/modelgw", "migrate"],
              ["services/docproc/.venv/bin/python", "infra/local/buckets.py"]):
     subprocess.run(step, env=env, check=True)
 key = subprocess.run(["bin/core", "public-key"], env=env, check=True, capture_output=True, text=True)

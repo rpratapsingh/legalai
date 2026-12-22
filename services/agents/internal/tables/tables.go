@@ -358,7 +358,7 @@ func (a *Activities) ask(ctx context.Context, c cell, passages []*spb.Passage) (
 	for i, p := range passages {
 		label := fmt.Sprintf("S%d", i+1)
 		given[label], at[label] = p.Text, p
-		sources = append(sources, &mpb.Source{Id: label, Text: "(Document from the case)\n" + p.Text})
+		sources = append(sources, &mpb.Source{Id: label, Text: "(Document from the case)\n" + p.Text, PassageId: p.Id})
 	}
 	user := "Question:\n" + c.question + "\n" + c.hint()
 	raw, err := writer.Ask(ctx, a.Models, a.Recipe.Job, a.Recipe.Rules, sources, user, schema)

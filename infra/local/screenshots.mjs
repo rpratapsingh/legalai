@@ -36,6 +36,8 @@ const shots = [
   ["memory", `${m}/memory`, "We act for the buyer"],
   ["people", `${m}/people`, "Arjun"],
   ["activity", `${m}/activity`, null],
+  ["record", `${m}/record`, "Answers"],
+  ["record-call", `${m}/record`, "Answers", ["answer-call"]],
   ["library", "/library", "sample"],
   ["playbook", `/library/${d.playbook}`, "Limit of liability"],
   ["admin-people", "/control", "Arjun", []],
@@ -80,6 +82,7 @@ const settled = "!/(Loading|Opening|Checking the next point)…?/.test(document.
 const finders = {
   source: `[...document.querySelectorAll("article ul button")].at(0)`,
   cell: `[...document.querySelectorAll("table td button")].find((b) => /2024|Rs|INR/.test(b.innerText))`,
+  "answer-call": `[...document.querySelectorAll("table tr")].find((r) => /Answers/.test(r.innerText))?.querySelector("button")`,
 };
 const finder = (what) => {
   if (!what.startsWith("text:")) return finders[what];

@@ -3,6 +3,10 @@ package main
 
 import (
 	"context"
+	"crypto/ed25519"
+	"database/sql"
+	"encoding/base64"
+	"errors"
 	"fmt"
 	"log/slog"
 	"net"
@@ -12,6 +16,9 @@ import (
 	"syscall"
 
 	"github.com/aws/aws-sdk-go-v2/config"
+	"github.com/jackc/pgx/v5/pgxpool"
+	_ "github.com/jackc/pgx/v5/stdlib"
+	"github.com/pressly/goose/v3"
 	"google.golang.org/grpc"
 
 	corepb "legalai.local/legalai/contracts/gen/go/corev1"
@@ -19,18 +26,39 @@ import (
 	"legalai.local/legalai/libs/go/health"
 	"legalai.local/legalai/libs/go/rpc"
 	"legalai.local/legalai/libs/go/telemetry"
+	"legalai.local/legalai/libs/go/tenantdb"
 	"legalai.local/legalai/services/modelgw/internal/meter"
 	"legalai.local/legalai/services/modelgw/internal/provider"
+	"legalai.local/legalai/services/modelgw/internal/records"
 	"legalai.local/legalai/services/modelgw/internal/routes"
 	"legalai.local/legalai/services/modelgw/internal/server"
+	"legalai.local/legalai/services/modelgw/migrations"
 )
 
 func main() {
 	defer telemetry.Start(context.Background(), "modelgw")()
-	if err := run(); err != nil {
+	do := run
+	if len(os.Args) > 1 && os.Args[1] == "migrate" {
+		do = migrate
+	}
+	if err := do(); err != nil {
 		slog.Error("stopped", "error", err.Error())
 		os.Exit(1)
 	}
+}
+
+func migrate() error {
+	db, err := sql.Open("pgx", os.Getenv("DB_MIGRATE_URL"))
+	if err != nil {
+		return err
+	}
+	defer db.Close()
+	p, err := goose.NewProvider(goose.DialectPostgres, db, migrations.FS, goose.WithTableName("modelgw.migrations"), goose.WithAllowOutofOrder(true))
+	if err != nil {
+		return err
+	}
+	_, err = p.Up(context.Background())
+	return err
 }
 
 func run() error {
@@ -60,10 +88,31 @@ func run() error {
 		return err
 	}
 	defer core.Close()
+	// Every model call for a matter is recorded. Without the database nothing runs,
+	// so a call can never be made that cannot be shown later.
+	write, err := pgxpool.New(ctx, os.Getenv("MODELGW_DB_WRITE_URL"))
+	if err != nil {
+		return err
+	}
+	defer write.Close()
+	read, err := tenantdb.Open(ctx, os.Getenv("MODELGW_DB_WRITE_URL"), os.Getenv("MODELGW_DB_READ_URL"))
+	if err != nil {
+		return err
+	}
+	defer read.Close()
+	key, err := base64.StdEncoding.DecodeString(os.Getenv("SCOPE_PUBLIC_KEY"))
+	if err != nil || len(key) != ed25519.PublicKeySize {
+		return errors.New("SCOPE_PUBLIC_KEY is not a public key")
+	}
+	store := &records.Store{Write: write, Read: read}
 	s := server.New(t, providers)
 	s.Meter = meter.New(corepb.NewUsageServiceClient(core))
 	defer s.Meter.Close()
+	s.Records = store
 	pb.RegisterModelGatewayServiceServer(g, s)
+	kept := &records.Server{Store: store, Key: ed25519.PublicKey(key)}
+	pb.RegisterRecordServiceServer(g, kept)
+	pb.RegisterRecordEraseServiceServer(g, kept)
 	go func() { <-ctx.Done(); g.GracefulStop() }()
 	health.Ready(ctx)
 	slog.Info("ready", "profile", profile, "jobs", len(t.Routes))

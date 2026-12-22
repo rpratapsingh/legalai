@@ -49,7 +49,7 @@ if ! kubectl -n legalai get secret legalai >/dev/null 2>&1; then
         --from-literal=SIGNIN_PROVIDERS='[{"name":"north","issuer":"http://signin-north.deps:5556/dex","clientId":"legalai-north","clientSecret":"local-only"}]'
         --from-literal=S3_ACCESS_KEY=local --from-literal=S3_SECRET_KEY=local-only
         --from-literal=DB_MIGRATE_URL="$(db migrator)" --from-literal=DB_WRITE_URL="$(db app_core)" --from-literal=DB_READ_URL="$(db app_core)" --from-literal=CORPUS_DB_URL="$(db app_corpus)")
-  for s in research agents search; do
+  for s in research agents search modelgw; do
     S=$(echo $s | tr a-z A-Z)
     args+=(--from-literal="${S}_DB_WRITE_URL=$(db app_$s)" --from-literal="${S}_DB_READ_URL=$(db app_$s)")
   done

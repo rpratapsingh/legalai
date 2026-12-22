@@ -11,6 +11,7 @@ import { PartPanel, partsDone } from "./parts";
 import { TaskBlock, useTell } from "./task";
 import { view } from "./useTask";
 import { Button, Label, Mark, Panel, Problem, Send, TriangleAlert, Waiting } from "./ui";
+import { RecordLink } from "./records";
 import { useAnswer } from "./useAnswer";
 
 type Asked = { text: string; confirmed?: boolean; lookIn?: LookIn; work?: boolean };
@@ -220,8 +221,8 @@ export function ThreadView({ project, threadId }: { project: Project; threadId: 
           {thread.error && <Problem error={thread.error} retry={() => void thread.refetch()} />}
           {stop.error && <Problem error={stop.error} />}
           {tasks.error && <Problem error={tasks.error} retry={() => void tasks.refetch()} />}
-          {turns.map(({ q, task }) => q ? <QuestionBlock key={q.id} question={q} onSource={setSource} onEnd={refresh} onStop={() => stop.mutate(q.id)} onConfirm={() => ask.mutate({ text: q.text, confirmed: true })} />
-            : <TaskBlock projectId={project.id} key={task.id} task={task} canEdit={canEdit(project)} onSource={setSource} onEnd={refresh} onAsks={setAsks} onPart={openPart} onConfirm={() => ask.mutate({ text: task.text, confirmed: true, work: true })} />)}
+          {turns.map(({ q, task }) => q ? <div key={q.id}><QuestionBlock question={q} onSource={setSource} onEnd={refresh} onStop={() => stop.mutate(q.id)} onConfirm={() => ask.mutate({ text: q.text, confirmed: true })} />{q.status !== "running" && <div className="-mt-3 mb-6 pl-8"><RecordLink project={project} work={`question:${q.id}`} /></div>}</div>
+            : <div key={task.id}><TaskBlock projectId={project.id} task={task} canEdit={canEdit(project)} onSource={setSource} onEnd={refresh} onAsks={setAsks} onPart={openPart} onConfirm={() => ask.mutate({ text: task.text, confirmed: true, work: true })} />{task.status !== "working" && task.status !== "waiting" && <div className="-mt-3 mb-6 pl-8"><RecordLink project={project} work={`task:${task.id}`} /></div>}</div>)}
         </div></div>
         {thread.data && canEdit(project) && <div className="px-5 pb-5 md:px-8"><div className="mx-auto max-w-[760px]">{active
           ? <AskBox key="tell" plain project={project} label={asks ? "Answer the question above" : "Add something while it works"} busy={tell.isPending} error={tell.error} onAsk={(text) => tell.mutateAsync({ text, questionId: asks })} />

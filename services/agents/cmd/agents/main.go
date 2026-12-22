@@ -245,6 +245,9 @@ func serve(ctx context.Context, web, work bool) error {
 		if name == "MODELGW_ADDR" {
 			options = append(options, usage.Dial()...)
 		}
+		if name == "SEARCH_ADDR" {
+			options = append(options, usage.DialWork()...) // search's own model calls keep the work's name
+		}
 		c, err := rpc.Dial(os.Getenv(name), options...)
 		if err != nil {
 			return err
@@ -282,7 +285,7 @@ func serve(ctx context.Context, web, work bool) error {
 		w.RegisterWorkflowWithOptions(issues.FindIssues, workflow.RegisterOptions{Name: issues.WorkflowName})
 		w.RegisterActivityWithOptions(&issues.Activities{Base: job.Base{DB: db, Work: corepb.NewWorkServiceClient(links["CORE_GRPC_ADDR"]), Public: key}, Projects: core, Files: spb.NewSearchServiceClient(links["SEARCH_ADDR"]),
 			Models: mpb.NewModelGatewayServiceClient(links["MODELGW_ADDR"]), Recipe: problems, Batch: sources}, activity.RegisterOptions{Name: issues.Prefix})
-		w.RegisterActivityWithOptions((&erasing.Eraser{DB: db, Files: spb.NewSearchEraseServiceClient(links["SEARCH_ADDR"]), Threads: rpb.NewThreadEraseServiceClient(links["RESEARCH_GRPC_ADDR"])}).EraseWork, activity.RegisterOptions{Name: erasing.Name})
+		w.RegisterActivityWithOptions((&erasing.Eraser{DB: db, Files: spb.NewSearchEraseServiceClient(links["SEARCH_ADDR"]), Threads: rpb.NewThreadEraseServiceClient(links["RESEARCH_GRPC_ADDR"]), Records: mpb.NewRecordEraseServiceClient(links["MODELGW_ADDR"])}).EraseWork, activity.RegisterOptions{Name: erasing.Name})
 		if err := w.Start(); err != nil {
 			return err
 		}

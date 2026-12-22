@@ -28,6 +28,7 @@ import (
 	"legalai.local/legalai/libs/go/rpc"
 	"legalai.local/legalai/libs/go/telemetry"
 	"legalai.local/legalai/libs/go/temporalx"
+	"legalai.local/legalai/libs/go/usage"
 	"legalai.local/legalai/services/ingest/internal/child"
 	"legalai.local/legalai/services/ingest/internal/erasing"
 	"legalai.local/legalai/services/ingest/internal/reading"
@@ -91,7 +92,7 @@ func run(ctx context.Context) error {
 		return err
 	}
 	defer core.Close()
-	search, err := dial("SEARCH_ADDR")
+	search, err := rpc.Dial(os.Getenv("SEARCH_ADDR"), usage.DialWork()...) // its model calls say which file they read
 	if err != nil {
 		return err
 	}

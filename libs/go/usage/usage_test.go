@@ -46,3 +46,24 @@ func TestACallSaysWhomItIsFor(t *testing.T) {
 		}
 	}
 }
+
+func TestAWorkKeepsItsNameAcrossServices(t *testing.T) {
+	id := uuid.New()
+	arrive := func(ctx context.Context) context.Context {
+		md, _ := metadata.FromOutgoingContext(pass(ctx))
+		return metadata.NewIncomingContext(context.Background(), md)
+	}
+	at := arrive(Work(context.Background(), "table", id, "date"))
+	if got := WorkFrom(at); got != "table:"+id.String()+"/date" {
+		t.Errorf("the gateway read %q", got)
+	}
+	// Search carries it on to its own model calls.
+	if got := WorkFrom(arrive(Carry(at))); got != "table:"+id.String()+"/date" {
+		t.Errorf("after search: %q", got)
+	}
+	for _, bad := range []string{"table:not-an-id", "DROP:" + id.String(), "table:" + id.String() + "/" + string(make([]byte, 50))} {
+		if WorkFrom(metadata.NewIncomingContext(context.Background(), metadata.Pairs(workHeader, bad))) != "" {
+			t.Errorf("%q was taken", bad)
+		}
+	}
+}

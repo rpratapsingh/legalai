@@ -39,6 +39,17 @@ type Source struct {
 	SourceID        string // the judgment's name in the open dataset, for evaluations
 }
 
+// FileID is the passage's ID when it comes from a file of the matter, so the record
+// of a model call can lose its words when the file is erased. Public law needs none.
+func FileID(p Source) string {
+	if p.Kind == File {
+		return p.ID
+	}
+	return ""
+}
+
+var fileID = FileID
+
 // Show receives each paragraph that passed every check, in order.
 // Warning says why a lawyer should look at it first; it is empty when plain code
 // found no reason.
@@ -107,7 +118,7 @@ func (w Writer) once(ctx context.Context, question string, passages []Source, sh
 		label := fmt.Sprintf("S%d", i+1)
 		given[label], byLabel[label] = p.Text, p
 		what := map[Kind]string{Law: "Judgment of the Supreme Court", File: "Document from the case", Act: "Section of an Act, as it stood on " + p.Decided}[p.Kind]
-		sources = append(sources, &mpb.Source{Id: label, Text: "(" + what + ")\n" + p.Text})
+		sources = append(sources, &mpb.Source{Id: label, Text: "(" + what + ")\n" + p.Text, PassageId: fileID(p)})
 	}
 	support := Support(w.Models, question, sources)
 

@@ -81,7 +81,7 @@ func setup(t *testing.T) *world {
 	w.svc.Beat = 20 * time.Millisecond
 	pub, key, _ := ed25519.GenerateKey(nil)
 	w.key = key
-	srv := httptest.NewServer(New(w.svc, w.law, nil, pub))
+	srv := httptest.NewServer(New(w.svc, w.law, nil, nil, pub))
 	t.Cleanup(srv.Close)
 	t.Cleanup(func() { c, cancel := context.WithCancel(ctx); cancel(); w.svc.Close(c) })
 	w.url = srv.URL

@@ -97,6 +97,9 @@ export type TableCell = Agents["schemas"]["Cell"];
 export type CellDetail = Agents["schemas"]["CellDetail"];
 export type Review = Agents["schemas"]["Review"];
 export type PassageView = Research["schemas"]["PassageView"];
+export type ModelCall = Research["schemas"]["ModelCall"];
+export type ModelCallList = Research["schemas"]["ModelCallList"];
+export type ModelCallSummary = Research["schemas"]["ModelCallSummary"];
 
 export type ReviewQueue = Corpus["schemas"]["Queue"];
 export type ReviewItem = Corpus["schemas"]["Item"];

@@ -166,7 +166,7 @@ func label(passages []*spb.Passage) (given map[string]string, sources []*mpb.Sou
 	for i, p := range passages {
 		l := fmt.Sprintf("S%d", i+1)
 		given[l], at[l] = p.Text, p
-		sources = append(sources, &mpb.Source{Id: l, Text: "(Document from the case)\n" + p.Text})
+		sources = append(sources, &mpb.Source{Id: l, Text: "(Document from the case)\n" + p.Text, PassageId: p.Id})
 	}
 	return given, sources, at
 }
@@ -394,7 +394,7 @@ func (a *Activities) compare(ctx context.Context, r rule, passages []*spb.Passag
 		if demand == "" {
 			return unproved, nil
 		}
-		v, err := writer.Support(a.Models, "Does this clause give what is demanded: "+r.topic+"?", []*mpb.Source{{Id: source, Text: "(Document from the case)\n" + out.quote}})(ctx, demand, map[string]string{source: out.quote})
+		v, err := writer.Support(a.Models, "Does this clause give what is demanded: "+r.topic+"?", []*mpb.Source{{Id: source, Text: "(Document from the case)\n" + out.quote, PassageId: out.passage.Id}})(ctx, demand, map[string]string{source: out.quote})
 		if ctx.Err() != nil {
 			return result{}, ctx.Err()
 		}

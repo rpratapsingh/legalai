@@ -6,6 +6,7 @@ package api
 import (
 	"bytes"
 	"context"
+	"errors"
 	"fmt"
 	"net/http"
 	"time"
@@ -78,6 +79,51 @@ func (e LaterKind) Valid() bool {
 	}
 }
 
+// Defines values for ModelCallSummaryKind.
+const (
+	Embed    ModelCallSummaryKind = "embed"
+	Generate ModelCallSummaryKind = "generate"
+)
+
+// Valid indicates whether the value is a known member of the ModelCallSummaryKind enum.
+func (e ModelCallSummaryKind) Valid() bool {
+	switch e {
+	case Embed:
+		return true
+	case Generate:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for ModelCallSummaryOutcome.
+const (
+	ModelCallSummaryOutcomeCutShort ModelCallSummaryOutcome = "cut_short"
+	ModelCallSummaryOutcomeDeclined ModelCallSummaryOutcome = "declined"
+	ModelCallSummaryOutcomeFailed   ModelCallSummaryOutcome = "failed"
+	ModelCallSummaryOutcomeOk       ModelCallSummaryOutcome = "ok"
+	ModelCallSummaryOutcomeRunning  ModelCallSummaryOutcome = "running"
+)
+
+// Valid indicates whether the value is a known member of the ModelCallSummaryOutcome enum.
+func (e ModelCallSummaryOutcome) Valid() bool {
+	switch e {
+	case ModelCallSummaryOutcomeCutShort:
+		return true
+	case ModelCallSummaryOutcomeDeclined:
+		return true
+	case ModelCallSummaryOutcomeFailed:
+		return true
+	case ModelCallSummaryOutcomeOk:
+		return true
+	case ModelCallSummaryOutcomeRunning:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for NewQuestionLookIn.
 const (
 	NewQuestionLookInBoth  NewQuestionLookIn = "both"
@@ -122,31 +168,31 @@ func (e SourceKind) Valid() bool {
 
 // Defines values for Status.
 const (
-	Answered          Status = "answered"
-	Failed            Status = "failed"
-	NeedsConfirmation Status = "needs_confirmation"
-	NothingFound      Status = "nothing_found"
-	Refused           Status = "refused"
-	Running           Status = "running"
-	Stopped           Status = "stopped"
+	StatusAnswered          Status = "answered"
+	StatusFailed            Status = "failed"
+	StatusNeedsConfirmation Status = "needs_confirmation"
+	StatusNothingFound      Status = "nothing_found"
+	StatusRefused           Status = "refused"
+	StatusRunning           Status = "running"
+	StatusStopped           Status = "stopped"
 )
 
 // Valid indicates whether the value is a known member of the Status enum.
 func (e Status) Valid() bool {
 	switch e {
-	case Answered:
+	case StatusAnswered:
 		return true
-	case Failed:
+	case StatusFailed:
 		return true
-	case NeedsConfirmation:
+	case StatusNeedsConfirmation:
 		return true
-	case NothingFound:
+	case StatusNothingFound:
 		return true
-	case Refused:
+	case StatusRefused:
 		return true
-	case Running:
+	case StatusRunning:
 		return true
-	case Stopped:
+	case StatusStopped:
 		return true
 	default:
 		return false
@@ -243,6 +289,77 @@ type LaterTreatment struct {
 	FollowedBy       int          `json:"followedBy"`
 	JudgmentsChecked int          `json:"judgmentsChecked"`
 }
+
+// ModelCall defines model for ModelCall.
+type ModelCall struct {
+	// Instructions The rules and the recipe, as sent.
+	Instructions string `json:"instructions"`
+	JsonSchema   string `json:"jsonSchema"`
+
+	// PromptSha256 Of the prompt exactly as the model's provider got it.
+	PromptSha256 string `json:"promptSha256"`
+	Reply        string `json:"reply"`
+
+	// ReplyCalls Tools the model asked for.
+	ReplyCalls []map[string]any `json:"replyCalls"`
+
+	// Settings The route: provider, model and limits.
+	Settings map[string]any `json:"settings"`
+
+	// Sources Sent after the instructions, each inside a source tag.
+	Sources []ModelCallSource `json:"sources"`
+	Summary ModelCallSummary  `json:"summary"`
+	Tools   []map[string]any  `json:"tools"`
+
+	// Turns The conversation
+	Turns []map[string]any `json:"turns"`
+}
+
+// ModelCallList defines model for ModelCallList.
+type ModelCallList struct {
+	Calls []ModelCallSummary `json:"calls"`
+}
+
+// ModelCallSource defines model for ModelCallSource.
+type ModelCallSource struct {
+	Label string `json:"label"`
+
+	// PassageId Set when the text came from a file of the matter.
+	PassageId string `json:"passageId"`
+	Text      string `json:"text"`
+}
+
+// ModelCallSummary defines model for ModelCallSummary.
+type ModelCallSummary struct {
+	At           time.Time `json:"at"`
+	Attempts     int       `json:"attempts"`
+	CachedTokens int64     `json:"cachedTokens"`
+
+	// Erased A file this call read was erased
+	Erased       bool                    `json:"erased"`
+	Id           openapi_types.UUID      `json:"id"`
+	InputTokens  int64                   `json:"inputTokens"`
+	Job          string                  `json:"job"`
+	Kind         ModelCallSummaryKind    `json:"kind"`
+	Model        string                  `json:"model"`
+	Ms           int64                   `json:"ms"`
+	Outcome      ModelCallSummaryOutcome `json:"outcome"`
+	OutputTokens int64                   `json:"outputTokens"`
+	PersonId     openapi_types.UUID      `json:"personId"`
+	Provider     string                  `json:"provider"`
+
+	// Reference The reference of the request
+	Reference string `json:"reference"`
+
+	// Work What the call was for, such as question:<id>.
+	Work string `json:"work"`
+}
+
+// ModelCallSummaryKind defines model for ModelCallSummary.Kind.
+type ModelCallSummaryKind string
+
+// ModelCallSummaryOutcome defines model for ModelCallSummary.Outcome.
+type ModelCallSummaryOutcome string
 
 // NewQuestion defines model for NewQuestion.
 type NewQuestion struct {
@@ -391,6 +508,15 @@ type ProjectId = openapi_types.UUID
 // QuestionId defines model for QuestionId.
 type QuestionId = openapi_types.UUID
 
+// ListModelCallsParams defines parameters for ListModelCalls.
+type ListModelCallsParams struct {
+	// Work Only the calls for one piece of work, such as question:<id> or table:<id>.
+	Work *string `form:"work,omitempty" json:"work,omitempty"`
+
+	// Before The last call already shown
+	Before *openapi_types.UUID `form:"before,omitempty" json:"before,omitempty"`
+}
+
 // SectionNotesJSONBody defines body for SectionNotes for application/json ContentType.
 type SectionNotesJSONBody struct {
 	Text string `json:"text"`
@@ -413,6 +539,12 @@ type ServerInterface interface {
 
 	// (GET /v1/projects/{projectId}/file-passages/{passageId})
 	GetFilePassage(w http.ResponseWriter, r *http.Request, projectId ProjectId, passageId openapi_types.UUID)
+
+	// (GET /v1/projects/{projectId}/model-calls)
+	ListModelCalls(w http.ResponseWriter, r *http.Request, projectId ProjectId, params ListModelCallsParams)
+
+	// (GET /v1/projects/{projectId}/model-calls/{callId})
+	GetModelCall(w http.ResponseWriter, r *http.Request, projectId ProjectId, callId openapi_types.UUID)
 
 	// (POST /v1/projects/{projectId}/questions)
 	Ask(w http.ResponseWriter, r *http.Request, projectId ProjectId)
@@ -445,6 +577,16 @@ func (_ Unimplemented) GetPassage(w http.ResponseWriter, r *http.Request, passag
 
 // (GET /v1/projects/{projectId}/file-passages/{passageId})
 func (_ Unimplemented) GetFilePassage(w http.ResponseWriter, r *http.Request, projectId ProjectId, passageId openapi_types.UUID) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// (GET /v1/projects/{projectId}/model-calls)
+func (_ Unimplemented) ListModelCalls(w http.ResponseWriter, r *http.Request, projectId ProjectId, params ListModelCallsParams) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// (GET /v1/projects/{projectId}/model-calls/{callId})
+func (_ Unimplemented) GetModelCall(w http.ResponseWriter, r *http.Request, projectId ProjectId, callId openapi_types.UUID) {
 	w.WriteHeader(http.StatusNotImplemented)
 }
 
@@ -560,6 +702,96 @@ func (siw *ServerInterfaceWrapper) GetFilePassage(w http.ResponseWriter, r *http
 
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		siw.Handler.GetFilePassage(w, r, projectId, passageId)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// ListModelCalls operation middleware
+func (siw *ServerInterfaceWrapper) ListModelCalls(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "projectId" -------------
+	var projectId ProjectId
+
+	err = runtime.BindStyledParameterWithOptions("simple", "projectId", chi.URLParam(r, "projectId"), &projectId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "projectId", Err: err})
+		return
+	}
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params ListModelCallsParams
+
+	// ------------- Optional query parameter "work" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "work", r.URL.Query(), &params.Work, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "work"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "work", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "before" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "before", r.URL.Query(), &params.Before, runtime.BindQueryParameterOptions{Type: "string", Format: "uuid"})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "before"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "before", Err: err})
+		}
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ListModelCalls(w, r, projectId, params)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// GetModelCall operation middleware
+func (siw *ServerInterfaceWrapper) GetModelCall(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "projectId" -------------
+	var projectId ProjectId
+
+	err = runtime.BindStyledParameterWithOptions("simple", "projectId", chi.URLParam(r, "projectId"), &projectId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "projectId", Err: err})
+		return
+	}
+
+	// ------------- Path parameter "callId" -------------
+	var callId openapi_types.UUID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "callId", chi.URLParam(r, "callId"), &callId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "callId", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.GetModelCall(w, r, projectId, callId)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -820,6 +1052,12 @@ func HandlerWithOptions(si ServerInterface, options ChiServerOptions) http.Handl
 		r.Get(options.BaseURL+"/v1/projects/{projectId}/file-passages/{passageId}", wrapper.GetFilePassage)
 	})
 	r.Group(func(r chi.Router) {
+		r.Get(options.BaseURL+"/v1/projects/{projectId}/model-calls", wrapper.ListModelCalls)
+	})
+	r.Group(func(r chi.Router) {
+		r.Get(options.BaseURL+"/v1/projects/{projectId}/model-calls/{callId}", wrapper.GetModelCall)
+	})
+	r.Group(func(r chi.Router) {
 		r.Get(options.BaseURL+"/v1/act-sections/{versionId}", wrapper.GetActSection)
 	})
 	r.Group(func(r chi.Router) {
@@ -885,6 +1123,52 @@ type GetFilePassageResponseObject interface {
 type GetFilePassage200JSONResponse PassageView
 
 func (response GetFilePassage200JSONResponse) VisitGetFilePassageResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListModelCallsRequestObject struct {
+	ProjectId ProjectId `json:"projectId"`
+	Params    ListModelCallsParams
+}
+
+type ListModelCallsResponseObject interface {
+	VisitListModelCallsResponse(w http.ResponseWriter) error
+}
+
+type ListModelCalls200JSONResponse ModelCallList
+
+func (response ListModelCalls200JSONResponse) VisitListModelCallsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetModelCallRequestObject struct {
+	ProjectId ProjectId          `json:"projectId"`
+	CallId    openapi_types.UUID `json:"callId"`
+}
+
+type GetModelCallResponseObject interface {
+	VisitGetModelCallResponse(w http.ResponseWriter) error
+}
+
+type GetModelCall200JSONResponse ModelCall
+
+func (response GetModelCall200JSONResponse) VisitGetModelCallResponse(w http.ResponseWriter) error {
 
 	var buf bytes.Buffer
 	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
@@ -1012,6 +1296,12 @@ type StrictServerInterface interface {
 
 	// (GET /v1/projects/{projectId}/file-passages/{passageId})
 	GetFilePassage(ctx context.Context, request GetFilePassageRequestObject) (GetFilePassageResponseObject, error)
+
+	// (GET /v1/projects/{projectId}/model-calls)
+	ListModelCalls(ctx context.Context, request ListModelCallsRequestObject) (ListModelCallsResponseObject, error)
+
+	// (GET /v1/projects/{projectId}/model-calls/{callId})
+	GetModelCall(ctx context.Context, request GetModelCallRequestObject) (GetModelCallResponseObject, error)
 
 	// (POST /v1/projects/{projectId}/questions)
 	Ask(ctx context.Context, request AskRequestObject) (AskResponseObject, error)
@@ -1143,6 +1433,60 @@ func (sh *strictHandler) GetFilePassage(w http.ResponseWriter, r *http.Request, 
 		sh.options.ResponseErrorHandlerFunc(w, r, err)
 	} else if validResponse, ok := response.(GetFilePassageResponseObject); ok {
 		if err := validResponse.VisitGetFilePassageResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// ListModelCalls operation middleware
+func (sh *strictHandler) ListModelCalls(w http.ResponseWriter, r *http.Request, projectId ProjectId, params ListModelCallsParams) {
+	var request ListModelCallsRequestObject
+
+	request.ProjectId = projectId
+	request.Params = params
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.ListModelCalls(ctx, request.(ListModelCallsRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "ListModelCalls")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(ListModelCallsResponseObject); ok {
+		if err := validResponse.VisitListModelCallsResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// GetModelCall operation middleware
+func (sh *strictHandler) GetModelCall(w http.ResponseWriter, r *http.Request, projectId ProjectId, callId openapi_types.UUID) {
+	var request GetModelCallRequestObject
+
+	request.ProjectId = projectId
+	request.CallId = callId
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.GetModelCall(ctx, request.(GetModelCallRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "GetModelCall")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(GetModelCallResponseObject); ok {
+		if err := validResponse.VisitGetModelCallResponse(w); err != nil {
 			sh.options.ResponseErrorHandlerFunc(w, r, err)
 		}
 	} else if response != nil {
