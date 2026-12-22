@@ -44,7 +44,7 @@ func (b Bedrock) Generate(ctx context.Context, r routes.Route, p Prompt, emit Em
 		return Usage{}, err
 	}
 	s := b.messages.NewStreaming(ctx, in)
-	defer s.Close()
+	defer func() { _ = s.Close() }() // the reply was read to its end or abandoned
 	var all anthropic.Message
 	input := map[int64]string{} // each call's own words; the SDK tidies a broken one
 	for s.Next() {

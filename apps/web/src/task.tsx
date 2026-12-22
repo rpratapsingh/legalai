@@ -18,7 +18,8 @@ export function useTell(taskId: string) {
   return useMutation({
     mutationFn: async ({ text, questionId }: { text: string; questionId?: string }) => {
       const params = { path: { taskId } };
-      if (questionId) return void await read(agents.POST("/v1/tasks/{taskId}/replies", { params, body: { questionId, text } }));
+      if (questionId)
+        return void (await read(agents.POST("/v1/tasks/{taskId}/replies", { params, body: { questionId, text } })));
       if (attempt.current?.key !== taskId + text) attempt.current = { key: taskId + text, id: crypto.randomUUID() };
       await read(agents.POST("/v1/tasks/{taskId}/messages", { params, body: { id: attempt.current.id, text } }));
       attempt.current = undefined;
@@ -33,30 +34,91 @@ const steps = (n: number) => `${n} ${n === 1 ? "step" : "steps"}`;
 function Step({ step, onSource }: { step: TaskStep; onSource: (s: Source) => void }) {
   const [open, setOpen] = useState(false);
   const over = step.status !== "running";
-  const detail = useQuery<StepDetail>({ queryKey: ["step", step.id], enabled: open && over, staleTime: Infinity, queryFn: () => read(agents.GET("/v1/steps/{stepId}", { params: { path: { stepId: step.id } } })) });
-  const icon = step.status === "running" ? <LoaderCircle size={14} className="animate-spin motion-reduce:animate-none" aria-label="Working" /> : step.status === "failed" ? <TriangleAlert size={14} className="text-warn" aria-label="Didn't work" /> : <Check size={14} className="text-ok" aria-label="Done" />;
-  const line = <><span className="mt-[3px] shrink-0">{icon}</span><span className="min-w-0 flex-1 wrap-anywhere">{over ? step.done : `${step.now}…`}{step.about && <span className="ml-1">: {caseTitle(step.about)}</span>}{step.summary && <span className="ml-2 text-soft">{step.summary}</span>}</span></>;
+  const detail = useQuery<StepDetail>({
+    queryKey: ["step", step.id],
+    enabled: open && over,
+    staleTime: Infinity,
+    queryFn: () => read(agents.GET("/v1/steps/{stepId}", { params: { path: { stepId: step.id } } })),
+  });
+  const icon =
+    step.status === "running" ? (
+      <LoaderCircle size={14} className="animate-spin motion-reduce:animate-none" aria-label="Working" />
+    ) : step.status === "failed" ? (
+      <TriangleAlert size={14} className="text-warn" aria-label="Didn't work" />
+    ) : (
+      <Check size={14} className="text-ok" aria-label="Done" />
+    );
+  const line = (
+    <>
+      <span className="mt-[3px] shrink-0">{icon}</span>
+      <span className="min-w-0 flex-1 wrap-anywhere">
+        {over ? step.done : `${step.now}…`}
+        {step.about && <span className="ml-1">: {caseTitle(step.about)}</span>}
+        {step.summary && <span className="ml-2 text-soft">{step.summary}</span>}
+      </span>
+    </>
+  );
   if (!over) return <div className="flex gap-2 py-1">{line}</div>;
   return (
     <details onToggle={(e) => setOpen(e.currentTarget.open)} className="group/step">
-      <summary className="flex cursor-pointer list-none gap-2 rounded py-1 hover:bg-side [&::-webkit-details-marker]:hidden">{line}<ChevronRight size={13} aria-hidden className="mt-1 shrink-0 text-soft group-open/step:rotate-90" /></summary>
+      <summary className="flex cursor-pointer list-none gap-2 rounded py-1 hover:bg-side [&::-webkit-details-marker]:hidden">
+        {line}
+        <ChevronRight size={13} aria-hidden className="mt-1 shrink-0 text-soft group-open/step:rotate-90" />
+      </summary>
       <div className="mb-2 ml-[22px] border-l border-line pl-3">
         {detail.isPending && <p className="m-0 text-soft">Opening…</p>}
         {detail.error && <Problem error={detail.error} retry={() => void detail.refetch()} />}
-        {detail.data && <><p className="m-0 whitespace-pre-wrap text-soft wrap-anywhere">{detail.data.text}</p>
-          {detail.data.sources.length > 0 && <ul className="mt-1.5 flex list-none flex-wrap gap-1.5 p-0">{detail.data.sources.map((s) => <li key={s.passageId}><SourceButton s={s} onOpen={onSource} /></li>)}</ul>}</>}
+        {detail.data && (
+          <>
+            <p className="m-0 whitespace-pre-wrap text-soft wrap-anywhere">{detail.data.text}</p>
+            {detail.data.sources.length > 0 && (
+              <ul className="mt-1.5 flex list-none flex-wrap gap-1.5 p-0">
+                {detail.data.sources.map((s) => (
+                  <li key={s.passageId}>
+                    <SourceButton s={s} onOpen={onSource} />
+                  </li>
+                ))}
+              </ul>
+            )}
+          </>
+        )}
       </div>
     </details>
   );
 }
 
-const planIcon = { done: <Check size={13} className="text-ok" aria-label="Done" />, doing: <CircleDot size={13} aria-label="Doing now" />, todo: <Circle size={13} className="text-soft" aria-label="To do" /> };
+const planIcon = {
+  done: <Check size={13} className="text-ok" aria-label="Done" />,
+  doing: <CircleDot size={13} aria-label="Doing now" />,
+  todo: <Circle size={13} className="text-soft" aria-label="To do" />,
+};
 
 /** A request the agent works through. Step titles come from our own code, made
  *  from the real tool call, so they cannot claim work that was not done. */
-export function TaskBlock({ projectId, task, canEdit, onSource, onConfirm, onEnd, onAsks, onPart }: { projectId: string; task: Task; canEdit: boolean; onSource: (s: Source) => void; onConfirm: () => void; onEnd: () => void; onAsks: (questionId?: string) => void; onPart: (partId: string) => void }) {
+export function TaskBlock({
+  projectId,
+  task,
+  canEdit,
+  onSource,
+  onConfirm,
+  onEnd,
+  onAsks,
+  onPart,
+}: {
+  projectId: string;
+  task: Task;
+  canEdit: boolean;
+  onSource: (s: Source) => void;
+  onConfirm: () => void;
+  onEnd: () => void;
+  onAsks: (questionId?: string) => void;
+  onPart: (partId: string) => void;
+}) {
   const queries = useQueryClient();
-  const a = useTask(task, () => { void queries.invalidateQueries({ queryKey: ["waiting"] }); onEnd(); });
+  const a = useTask(task, () => {
+    void queries.invalidateQueries({ queryKey: ["waiting"] });
+    onEnd();
+  });
   const v = view(a.events);
   const open = isOpen(a.status);
   const asked = open ? v.items.findLast((x) => x.kind === "question" && x.open) : undefined;
@@ -67,35 +129,123 @@ export function TaskBlock({ projectId, task, canEdit, onSource, onConfirm, onEnd
     if (askedId) void queries.invalidateQueries({ queryKey: ["waiting"] });
     return () => onAsks(undefined);
   }, [open, askedId]);
-  const stop = useMutation({ mutationFn: () => read(agents.POST("/v1/tasks/{taskId}/stop", { params: { path: { taskId: task.id } } })) });
+  const stop = useMutation({
+    mutationFn: () => read(agents.POST("/v1/tasks/{taskId}/stop", { params: { path: { taskId: task.id } } })),
+  });
   const tell = useTell(task.id);
   const items = (
     <div className="text-[13px]">
-      {v.plan.length > 0 && <ol aria-label="Plan" className="mb-2 list-none rounded border border-line p-3">{v.plan.map((p, i) => <li key={i} className="flex items-start gap-2 py-0.5"><span className="mt-1">{planIcon[p.state]}</span><span className={p.state === "doing" ? "font-medium" : p.state === "done" ? "text-soft" : ""}>{p.text}</span></li>)}</ol>}
-      {v.items.map((x) => x.kind === "step" ? <Step key={x.step.id} step={x.step} onSource={onSource} />
-        : x.kind === "note" ? <p key={x.number} className="my-1.5 text-soft italic">{x.text}</p>
-        : x.kind === "question" ? <p key={x.number} className="my-2 font-medium">{x.text}</p>
-        : <p key={x.number} className="my-2 ml-auto w-fit max-w-[85%] whitespace-pre-wrap rounded bg-side px-3 py-2 text-sm">{x.text}</p>)}
-      {v.items.some((x) => x.kind === "note") && <p className="mt-1.5 mb-0 text-xs text-soft">Notes in italics are the agent's own words and were not checked against a source.</p>}
+      {v.plan.length > 0 && (
+        <ol aria-label="Plan" className="mb-2 list-none rounded border border-line p-3">
+          {v.plan.map((p, i) => (
+            <li key={i} className="flex items-start gap-2 py-0.5">
+              <span className="mt-1">{planIcon[p.state]}</span>
+              <span className={p.state === "doing" ? "font-medium" : p.state === "done" ? "text-soft" : ""}>
+                {p.text}
+              </span>
+            </li>
+          ))}
+        </ol>
+      )}
+      {v.items.map((x) =>
+        x.kind === "step" ? (
+          <Step key={x.step.id} step={x.step} onSource={onSource} />
+        ) : x.kind === "note" ? (
+          <p key={x.number} className="my-1.5 text-soft italic">
+            {x.text}
+          </p>
+        ) : x.kind === "question" ? (
+          <p key={x.number} className="my-2 font-medium">
+            {x.text}
+          </p>
+        ) : (
+          <p
+            key={x.number}
+            className="my-2 ml-auto w-fit max-w-[85%] whitespace-pre-wrap rounded bg-side px-3 py-2 text-sm"
+          >
+            {x.text}
+          </p>
+        ),
+      )}
+      {v.items.some((x) => x.kind === "note") && (
+        <p className="mt-1.5 mb-0 text-xs text-soft">
+          Notes in italics are the agent's own words and were not checked against a source.
+        </p>
+      )}
     </div>
   );
-  const heading = a.status === "waiting" ? "Waiting for your answer" : v.steps ? `Working · ${steps(v.steps)}` : "Getting started";
+  const heading =
+    a.status === "waiting" ? "Waiting for your answer" : v.steps ? `Working · ${steps(v.steps)}` : "Getting started";
   return (
     <Turn asked={task.text}>
-      {open && !a.lost && <div className="mb-2 flex items-center justify-between gap-3 text-[13px]"><p className="m-0"><span role="status" className="font-medium">{heading}</span><span className="ml-1.5 text-soft">{took(a.seconds)}</span></p>{canEdit && <Button quiet disabled={stop.isPending || stop.isSuccess} onClick={() => stop.mutate()}>{stop.isSuccess ? "Stopping…" : "Stop"}</Button>}</div>}
+      {open && !a.lost && (
+        <div className="mb-2 flex items-center justify-between gap-3 text-[13px]">
+          <p className="m-0">
+            <span role="status" className="font-medium">
+              {heading}
+            </span>
+            <span className="ml-1.5 text-soft">{took(a.seconds)}</span>
+          </p>
+          {canEdit && (
+            <Button quiet disabled={stop.isPending || stop.isSuccess} onClick={() => stop.mutate()}>
+              {stop.isSuccess ? "Stopping…" : "Stop"}
+            </Button>
+          )}
+        </div>
+      )}
       {(stop.error ?? tell.error) && <Problem error={stop.error ?? tell.error} />}
-      {open ? items : v.items.length > 0 && <details className="mb-3 text-[13px]"><summary className="cursor-pointer text-soft">Worked through {steps(v.steps)} in {took(a.seconds)}</summary><div className="mt-2">{items}</div></details>}
-      {asked?.kind === "question" && canEdit && asked.choices.length > 0 && <div className="my-2 flex flex-wrap gap-2">{asked.choices.map((c, i) => <Button key={c} quiet={i > 0} disabled={tell.isPending || tell.isSuccess} onClick={() => tell.mutate({ text: c, questionId: asked.id })}>{c}</Button>)}</div>}
+      {open
+        ? items
+        : v.items.length > 0 && (
+            <details className="mb-3 text-[13px]">
+              <summary className="cursor-pointer text-soft">
+                Worked through {steps(v.steps)} in {took(a.seconds)}
+              </summary>
+              <div className="mt-2">{items}</div>
+            </details>
+          )}
+      {asked?.kind === "question" && canEdit && asked.choices.length > 0 && (
+        <div className="my-2 flex flex-wrap gap-2">
+          {asked.choices.map((c, i) => (
+            <Button
+              key={c}
+              quiet={i > 0}
+              disabled={tell.isPending || tell.isSuccess}
+              onClick={() => tell.mutate({ text: c, questionId: asked.id })}
+            >
+              {c}
+            </Button>
+          ))}
+        </div>
+      )}
       {v.parts.length > 0 && <PartList parts={v.parts} onOpen={onPart} />}
-      {v.tables.map((t) => <ProposedTableCard key={t.id} projectId={projectId} table={t} canEdit={canEdit} />)}
-      {v.drafts.map((d) => <ProposedDraftCard key={d.id} projectId={projectId} draft={d} canEdit={canEdit} />)}
-      {v.reviews.map((r) => <ProposedReviewCard key={r.id} projectId={projectId} review={r} canEdit={canEdit} />)}
-      {v.paragraphs.length > 0 && <div className="mt-3"><Paragraphs all={v.paragraphs} onSource={onSource} /></div>}
-      {a.status === "answered" && <SectionNotesView text={[task.text, ...v.paragraphs.map((p) => p.text)].join("\n")} />}
+      {v.tables.map((t) => (
+        <ProposedTableCard key={t.id} projectId={projectId} table={t} canEdit={canEdit} />
+      ))}
+      {v.drafts.map((d) => (
+        <ProposedDraftCard key={d.id} projectId={projectId} draft={d} canEdit={canEdit} />
+      ))}
+      {v.reviews.map((r) => (
+        <ProposedReviewCard key={r.id} projectId={projectId} review={r} canEdit={canEdit} />
+      ))}
+      {v.paragraphs.length > 0 && (
+        <div className="mt-3">
+          <Paragraphs all={v.paragraphs} onSource={onSource} />
+        </div>
+      )}
+      {a.status === "answered" && (
+        <SectionNotesView text={[task.text, ...v.paragraphs.map((p) => p.text)].join("\n")} />
+      )}
       <div role="status" className="text-sm text-soft">
         {a.lost && <p>The connection to this work was closed. Reload the page to check your access.</p>}
-        {a.status === "working" && !a.lost && v.paragraphs.length > 0 && <p>Checking the next point against its source…</p>}
-        {a.problem ? <p>{a.problem}</p> : <Outcome status={a.status} removed={open ? 0 : a.removed} onConfirm={onConfirm} />}
+        {a.status === "working" && !a.lost && v.paragraphs.length > 0 && (
+          <p>Checking the next point against its source…</p>
+        )}
+        {a.problem ? (
+          <p>{a.problem}</p>
+        ) : (
+          <Outcome status={a.status} removed={open ? 0 : a.removed} onConfirm={onConfirm} />
+        )}
       </div>
     </Turn>
   );

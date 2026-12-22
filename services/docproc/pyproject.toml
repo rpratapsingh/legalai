@@ -16,6 +16,7 @@ dependencies = [
 [dependency-groups]
 dev = [
     "pytest>=9.2.0",
+    "ruff>=0.17.8",
 ]
 
 [tool.pytest.ini_options]
@@ -32,3 +33,19 @@ explicit = true
 [tool.uv.sources]
 torch = [{ index = "pytorch-cpu", marker = "sys_platform == 'linux'" }]
 torchvision = [{ index = "pytorch-cpu", marker = "sys_platform == 'linux'" }]
+
+# make lint checks the document reader and the local scripts in infra/local.
+[tool.ruff]
+line-length = 120
+target-version = "py312"
+
+[tool.ruff.lint]
+select = ["E", "F", "W", "N", "B", "UP"] # style, mistakes, naming, likely bugs, old syntax
+ignore = [
+  "E501", # long lines are left to the formatter
+  "E731", # a short lambda with a name reads well in the test scripts
+]
+
+[tool.ruff.lint.per-file-ignores]
+# The scripts wait on a lambda right away, inside the same pass of the loop.
+"../../infra/local/*.py" = ["B023"]

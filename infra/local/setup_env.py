@@ -2,6 +2,7 @@
 
 Values already in .env are never changed. The signing seed is random per computer.
 """
+
 import base64
 import os
 import pathlib

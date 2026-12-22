@@ -11,34 +11,104 @@ class Stream extends EventTarget {
   static all: Stream[] = [];
   readyState = 1;
   onerror?: () => void;
-  constructor(readonly url: string) { super(); Stream.all.push(this); }
-  close() { this.readyState = Stream.CLOSED; }
-  send(event: string, data: unknown) { act(() => void this.dispatchEvent(new MessageEvent(event, { data: JSON.stringify(data) }))); }
+  constructor(readonly url: string) {
+    super();
+    Stream.all.push(this);
+  }
+  close() {
+    this.readyState = Stream.CLOSED;
+  }
+  send(event: string, data: unknown) {
+    act(() => void this.dispatchEvent(new MessageEvent(event, { data: JSON.stringify(data) })));
+  }
 }
-beforeEach(() => { Stream.all = []; vi.stubGlobal("EventSource", Stream); });
-afterEach(() => { cleanup(); vi.unstubAllGlobals(); });
+beforeEach(() => {
+  Stream.all = [];
+  vi.stubGlobal("EventSource", Stream);
+});
+afterEach(() => {
+  cleanup();
+  vi.unstubAllGlobals();
+});
 
-const step = (number: number, id: string, status: "running" | "done" | "failed", summary?: string): TaskEvent => ({ number, kind: "step", step: { id, tool: "search_files", now: `Searching ${id}`, done: `Searched ${id}`, status, summary } });
-const source = { kind: "file" as const, passageId: "p1", title: "notice.pdf", citations: [], decided: "", paragraph: 0, page: 1 };
+const step = (number: number, id: string, status: "running" | "done" | "failed", summary?: string): TaskEvent => ({
+  number,
+  kind: "step",
+  step: { id, tool: "search_files", now: `Searching ${id}`, done: `Searched ${id}`, status, summary },
+});
+const source = {
+  kind: "file" as const,
+  passageId: "p1",
+  title: "notice.pdf",
+  citations: [],
+  decided: "",
+  paragraph: 0,
+  page: 1,
+};
 const answer: TaskEvent = { number: 9, kind: "paragraph", text: "Fifteen days.", sources: [source] };
-const question: TaskEvent = { number: 5, kind: "question", question: { id: "q", text: "Was it sent by post?", choices: ["Yes", "No"] } };
-const task = (over: Partial<Task> = {}): Task => ({ id: "t", text: "Is the notice valid?", status: "working", problem: "", removed: 0, createdAt: "2026-12-20T00:00:00Z", seconds: 3, events: [], ...over });
+const question: TaskEvent = {
+  number: 5,
+  kind: "question",
+  question: { id: "q", text: "Was it sent by post?", choices: ["Yes", "No"] },
+};
+const task = (over: Partial<Task> = {}): Task => ({
+  id: "t",
+  text: "Is the notice valid?",
+  status: "working",
+  problem: "",
+  removed: 0,
+  createdAt: "2026-12-20T00:00:00Z",
+  seconds: 3,
+  events: [],
+  ...over,
+});
 
 function show(t: Task, over: Partial<Parameters<typeof TaskBlock>[0]> = {}) {
   const sent: string[] = [];
-  vi.stubGlobal("fetch", vi.fn(async (r: Request) => {
-    const path = new URL(r.url).pathname.replace("/api/agents/v1", "");
-    if (r.method === "POST") { sent.push(`${path} ${await r.text()}`.trim()); return new Response(null, { status: 202 }); }
-    return new Response(JSON.stringify({ id: "a", text: "1 passage.", sources: [source] }), { headers: { "Content-Type": "application/json" } });
-  }));
-  const props = { projectId: "p", task: t, canEdit: true, onSource: vi.fn(), onConfirm: vi.fn(), onEnd: vi.fn(), onAsks: vi.fn(), onPart: vi.fn(), ...over };
-  render(<QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}><TaskBlock {...props} /></QueryClientProvider>);
+  vi.stubGlobal(
+    "fetch",
+    vi.fn(async (r: Request) => {
+      const path = new URL(r.url).pathname.replace("/api/agents/v1", "");
+      if (r.method === "POST") {
+        sent.push(`${path} ${await r.text()}`.trim());
+        return new Response(null, { status: 202 });
+      }
+      return new Response(JSON.stringify({ id: "a", text: "1 passage.", sources: [source] }), {
+        headers: { "Content-Type": "application/json" },
+      });
+    }),
+  );
+  const props = {
+    projectId: "p",
+    task: t,
+    canEdit: true,
+    onSource: vi.fn(),
+    onConfirm: vi.fn(),
+    onEnd: vi.fn(),
+    onAsks: vi.fn(),
+    onPart: vi.fn(),
+    ...over,
+  };
+  render(
+    <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
+      <TaskBlock {...props} />
+    </QueryClientProvider>,
+  );
   return { sent, ...props };
 }
 
 test("a step keeps its place when it ends, however late that is", () => {
-  const v = view([step(1, "a", "running"), step(2, "b", "running"), step(4, "a", "done", "3 passages"), { number: 3, kind: "note", text: "Next." }]);
-  expect(v.items.map((x) => (x.kind === "step" ? `${x.step.id} ${x.step.status}` : x.kind))).toEqual(["a done", "b running", "note"]);
+  const v = view([
+    step(1, "a", "running"),
+    step(2, "b", "running"),
+    step(4, "a", "done", "3 passages"),
+    { number: 3, kind: "note", text: "Next." },
+  ]);
+  expect(v.items.map((x) => (x.kind === "step" ? `${x.step.id} ${x.step.status}` : x.kind))).toEqual([
+    "a done",
+    "b running",
+    "note",
+  ]);
   expect(v.steps).toBe(2);
 });
 
@@ -99,7 +169,14 @@ test("stopping is asked for once and then said", async () => {
 
 test("the agent's own words are marked as not checked, and run as text only", () => {
   const { container } = { container: document.body };
-  show(task({ events: [{ number: 1, kind: "note", text: '<img src="https://evil.example/leak">' }, { number: 2, kind: "plan", plan: [{ text: "Read the notice", state: "doing" }] }] }));
+  show(
+    task({
+      events: [
+        { number: 1, kind: "note", text: '<img src="https://evil.example/leak">' },
+        { number: 2, kind: "plan", plan: [{ text: "Read the notice", state: "doing" }] },
+      ],
+    }),
+  );
   expect(container.querySelector("img")).toBeNull();
   expect(screen.getByText(/were not checked against a source/)).toBeTruthy();
   expect(screen.getByLabelText("Doing now")).toBeTruthy();

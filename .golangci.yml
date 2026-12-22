@@ -1,0 +1,33 @@
+# make lint runs these, and CI fails on any finding.
+# Naming is checked separately, in .golangci-names.yml, while the renames are under way.
+version: "2"
+run:
+  timeout: 10m
+linters:
+  default: standard # errcheck, govet, ineffassign, staticcheck, unused
+  settings:
+    staticcheck:
+      # "Apply De Morgan's law" makes the conditions here harder to read, not easier.
+      checks: ["all", "-QF1001", "-ST1000", "-ST1003"]
+    errcheck:
+      # Closing what was only read, or a connection at shutdown, cannot lose data,
+      # and a browser that left a stream is not an error. A file written to is
+      # still checked.
+      exclude-functions:
+        - (io.ReadCloser).Close
+        - (io.Closer).Close
+        - (*database/sql.DB).Close
+        - (*google.golang.org/grpc.ClientConn).Close
+        - (net.Conn).Close
+        - (*github.com/jackc/pgx/v5.Conn).Close
+        - (*github.com/xuri/excelize/v2.File).Close
+        - (*archive/zip.Reader).Close
+        - fmt.Fprint
+        - fmt.Fprintf
+        - io.WriteString
+  exclusions:
+    rules:
+      - path: _test\.go
+        linters: [errcheck]
+formatters:
+  enable: [gofmt]

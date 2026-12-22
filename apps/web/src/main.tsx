@@ -4,7 +4,25 @@ import { createRootRoute, createRoute, createRouter, Outlet, RouterProvider } fr
 import { StrictMode } from "react";
 import { createRoot } from "react-dom/client";
 import { useMe } from "./data";
-import { DatesTab, DocumentsTab, FindingsTab, MatterLayout, ActivityTab, RecordTab, MemoryTab, PeopleTab, ContractPage, ContractsTab, DraftPage, DraftsTab, TablePage, TablesTab, ThreadPage, ThreadsTab, WorkTab } from "./matter";
+import {
+  DatesTab,
+  DocumentsTab,
+  FindingsTab,
+  MatterLayout,
+  ActivityTab,
+  RecordTab,
+  MemoryTab,
+  PeopleTab,
+  ContractPage,
+  ContractsTab,
+  DraftPage,
+  DraftsTab,
+  TablePage,
+  TablesTab,
+  ThreadPage,
+  ThreadsTab,
+  WorkTab,
+} from "./matter";
 import { Review } from "./review";
 import { Page, Shell } from "./shell";
 import "./styles.css";
@@ -18,24 +36,56 @@ import { ClientPage, NewThread, Workspaces } from "./workspaces";
 
 const queries = new QueryClient({
   // A session that has ended takes the person back to sign-in, wherever they are.
-  queryCache: new QueryCache({ onError: (e, q) => { if (e instanceof ApiError && e.status === 401 && q.queryKey[0] !== "me") void queries.invalidateQueries({ queryKey: ["me"] }); } }),
+  queryCache: new QueryCache({
+    onError: (e, q) => {
+      if (e instanceof ApiError && e.status === 401 && q.queryKey[0] !== "me")
+        void queries.invalidateQueries({ queryKey: ["me"] });
+    },
+  }),
   defaultOptions: { queries: { retry: (n, e) => n < 2 && !(e instanceof ApiError && e.status < 500) } },
 });
 
 function App() {
   const me = useMe();
-  if (me.isPending) return <main className="p-10"><Waiting>Opening legalAI…</Waiting></main>;
+  if (me.isPending)
+    return (
+      <main className="p-10">
+        <Waiting>Opening legalAI…</Waiting>
+      </main>
+    );
   if (me.error instanceof ApiError && me.error.status === 401) {
     return <SignInPage />;
   }
-  if (!me.data) return <main className="p-10"><Problem error={me.error} retry={() => void me.refetch()} /></main>;
+  if (!me.data)
+    return (
+      <main className="p-10">
+        <Problem error={me.error} retry={() => void me.refetch()} />
+      </main>
+    );
   if (me.data.isReviewer) return <Review me={me.data} />; // our own lawyers see no firm's work
-  return <Shell me={me.data}><Outlet /></Shell>;
+  return (
+    <Shell me={me.data}>
+      <Outlet />
+    </Shell>
+  );
 }
 
-const root = createRootRoute({ component: App, notFoundComponent: () => <Page><Problem error={new ApiError(404)} /></Page> });
+const root = createRootRoute({
+  component: App,
+  notFoundComponent: () => (
+    <Page>
+      <Problem error={new ApiError(404)} />
+    </Page>
+  ),
+});
 const home = createRoute({ getParentRoute: () => root, path: "/", component: Workspaces });
-const start = createRoute({ getParentRoute: () => root, path: "/new", component: NewThread, validateSearch: (s: Record<string, unknown>): { matter?: string } => (typeof s.matter === "string" ? { matter: s.matter } : {}) });
+const start = createRoute({
+  getParentRoute: () => root,
+  path: "/new",
+  component: NewThread,
+  validateSearch: (s: Record<string, unknown>): { matter?: string } =>
+    typeof s.matter === "string" ? { matter: s.matter } : {},
+});
 const library = createRoute({ getParentRoute: () => root, path: "/library", component: Library });
 const libraryItem = createRoute({ getParentRoute: () => root, path: "/library/$itemId", component: LibraryItemPage });
 const control = createRoute({ getParentRoute: () => root, path: "/control", component: ControlCenter });
@@ -52,14 +102,63 @@ const draft = createRoute({ getParentRoute: () => matter, path: "/drafts/$draftI
 const contracts = createRoute({ getParentRoute: () => matter, path: "/contracts", component: ContractsTab });
 const contract = createRoute({ getParentRoute: () => matter, path: "/contracts/$reviewId", component: ContractPage });
 const activity = createRoute({ getParentRoute: () => matter, path: "/activity", component: ActivityTab });
-const record = createRoute({ getParentRoute: () => matter, path: "/record", component: RecordTab, validateSearch: (s: Record<string, unknown>): { work?: string } => (typeof s.work === "string" && /^[a-z_]{1,20}:[0-9a-f-]{36}$/.test(s.work) ? { work: s.work } : {}) });
+const record = createRoute({
+  getParentRoute: () => matter,
+  path: "/record",
+  component: RecordTab,
+  validateSearch: (s: Record<string, unknown>): { work?: string } =>
+    typeof s.work === "string" && /^[a-z_]{1,20}:[0-9a-f-]{36}$/.test(s.work) ? { work: s.work } : {},
+});
 const people = createRoute({ getParentRoute: () => matter, path: "/people", component: PeopleTab });
 const memory = createRoute({ getParentRoute: () => matter, path: "/memory", component: MemoryTab });
 const work = createRoute({ getParentRoute: () => matter, path: "/work", component: WorkTab });
 const thread = createRoute({ getParentRoute: () => matter, path: "/threads/$threadId", component: ThreadPage });
-const file = createRoute({ getParentRoute: () => root, path: "/projects/$projectId/file", component: FilePage, validateSearch: placeFrom });
-const router = createRouter({ routeTree: root.addChildren([home, start, library, libraryItem, control, client, file, matter.addChildren([threads, work, tables, table, drafts, draft, contracts, contract, documents, dates, findings, memory, people, activity, record, thread])]) });
-declare module "@tanstack/react-router" { interface Register { router: typeof router } }
+const file = createRoute({
+  getParentRoute: () => root,
+  path: "/projects/$projectId/file",
+  component: FilePage,
+  validateSearch: placeFrom,
+});
+const router = createRouter({
+  routeTree: root.addChildren([
+    home,
+    start,
+    library,
+    libraryItem,
+    control,
+    client,
+    file,
+    matter.addChildren([
+      threads,
+      work,
+      tables,
+      table,
+      drafts,
+      draft,
+      contracts,
+      contract,
+      documents,
+      dates,
+      findings,
+      memory,
+      people,
+      activity,
+      record,
+      thread,
+    ]),
+  ]),
+});
+declare module "@tanstack/react-router" {
+  interface Register {
+    router: typeof router;
+  }
+}
 
 applyTheme(savedTheme());
-createRoot(document.getElementById("root")!).render(<StrictMode><QueryClientProvider client={queries}><RouterProvider router={router} /></QueryClientProvider></StrictMode>);
+createRoot(document.getElementById("root")!).render(
+  <StrictMode>
+    <QueryClientProvider client={queries}>
+      <RouterProvider router={router} />
+    </QueryClientProvider>
+  </StrictMode>,
+);

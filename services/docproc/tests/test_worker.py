@@ -47,7 +47,10 @@ def test_the_reference_comes_from_the_task_and_reaches_each_line(capsys):
 
     carry = worker.Carry().intercept_activity(Step())
     headers = {"legalai-trace": PayloadConverter.default.to_payload(parent)}
-    assert asyncio.run(carry.execute_activity(ExecuteActivityInput(fn=None, args=[], executor=None, headers=headers))) == "done"
+    assert (
+        asyncio.run(carry.execute_activity(ExecuteActivityInput(fn=None, args=[], executor=None, headers=headers)))
+        == "done"
+    )
     line = json.loads(capsys.readouterr().out)
     assert line["trace"] == "4bf92f3577b34da6a3ce929d0e0e4736" and line["service"] == "docproc"
     worker.log("INFO", "after")

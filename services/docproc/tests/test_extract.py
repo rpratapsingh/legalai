@@ -16,8 +16,12 @@ def test_empty_and_garbled_pages_go_to_ocr():
 
 def engine(english: Reading, hindi: Reading) -> EnglishAndHindi:
     class Says:
-        def __init__(self, r): self.r = r
-        def read(self, _): return self.r
+        def __init__(self, r):
+            self.r = r
+
+        def read(self, _):
+            return self.r
+
     e = EnglishAndHindi.__new__(EnglishAndHindi)
     e._english, e._hindi = Says(english), Says(hindi)
     return e

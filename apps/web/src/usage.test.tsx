@@ -5,19 +5,41 @@ import userEvent from "@testing-library/user-event";
 import { afterEach, expect, test, vi } from "vitest";
 import { jobName, ModelUsage, UsageWarning } from "./usage";
 
-afterEach(() => { cleanup(); vi.unstubAllGlobals(); });
+afterEach(() => {
+  cleanup();
+  vi.unstubAllGlobals();
+});
 const line = (name: string, tokens: number, client = "") => ({ name, client, restricted: false, calls: 1, tokens });
-const usage = (to: Partial<Usage> = {}): Usage => ({ month: "2026-12", tokens: 1234567, thisMonth: 1234567, jobs: [line("research_answer", 1234560), line("brand_new_job", 7)], people: [line("Asha", 1234567)], matters: [line("Mill dispute", 1234567, "Mills")], ...to });
+const usage = (to: Partial<Usage> = {}): Usage => ({
+  month: "2026-12",
+  tokens: 1234567,
+  thisMonth: 1234567,
+  jobs: [line("research_answer", 1234560), line("brand_new_job", 7)],
+  people: [line("Asha", 1234567)],
+  matters: [line("Mill dispute", 1234567, "Mills")],
+  ...to,
+});
 function serve(answer: Usage) {
   const sent: string[] = [];
-  vi.stubGlobal("fetch", vi.fn(async (r: Request) => {
-    if (r.method !== "GET") { sent.push(await r.text()); return new Response(null, { status: 204 }); }
-    sent.push(new URL(r.url).search);
-    return new Response(JSON.stringify(answer), { headers: { "Content-Type": "application/json" } });
-  }));
+  vi.stubGlobal(
+    "fetch",
+    vi.fn(async (r: Request) => {
+      if (r.method !== "GET") {
+        sent.push(await r.text());
+        return new Response(null, { status: 204 });
+      }
+      sent.push(new URL(r.url).search);
+      return new Response(JSON.stringify(answer), { headers: { "Content-Type": "application/json" } });
+    }),
+  );
   return sent;
 }
-const show = (what: React.ReactNode) => render(<QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>{what}</QueryClientProvider>);
+const show = (what: React.ReactNode) =>
+  render(
+    <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
+      {what}
+    </QueryClientProvider>,
+  );
 
 test("usage is added up in plain words, and a limit can be set and removed", async () => {
   const sent = serve(usage());
@@ -36,11 +58,18 @@ test("usage is added up in plain words, and a limit can be set and removed", asy
 });
 
 test("the warning starts at 80% and says what happens at 100%", async () => {
-  for (const [used, words] of [[79, null], [80, /80% of its limit/], [100, /New questions and tasks are refused/]] as const) {
+  for (const [used, words] of [
+    [79, null],
+    [80, /80% of its limit/],
+    [100, /New questions and tasks are refused/],
+  ] as const) {
     serve(usage({ thisMonth: used, limit: 100 }));
     const { container } = show(<UsageWarning onOpen={() => {}} />);
     if (words) expect(await screen.findByText(words)).toBeTruthy();
-    else { await waitFor(() => expect(fetch).toHaveBeenCalled()); expect(container.textContent).toBe(""); }
+    else {
+      await waitFor(() => expect(fetch).toHaveBeenCalled());
+      expect(container.textContent).toBe("");
+    }
     cleanup();
   }
 });

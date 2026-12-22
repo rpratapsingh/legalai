@@ -4,7 +4,7 @@
 2. `make load-sample` fetches about 1,000 public Supreme Court judgments. It needs `make dev` running, and indexing takes about 40 minutes on an M3. `make index-law` then adds the 10,000 most-cited judgments after `make load-all`; it can be stopped and run again.
 3. `make dev`, then open http://127.0.0.1:8080. Sign in as `asha@example.test` with the password `local-only`.
 4. `make evals-agent` scores the agent on invented files, after any change to its rules, tools or model.
-5. `make test` runs every test. `make test-flow` uses the product through the real gateway, and kills services on the way.
+5. `make lint` checks Go, TypeScript and Python as CI does; `make format` fixes the format. `make test` runs every test. `make test-flow` uses the product through the real gateway, and kills services on the way.
 
 Changing the chart or Terraform? `make infra-check` takes seconds. `make images cluster-up cluster-test` runs the product on a throwaway cluster, and `make cluster-down` deletes it. Image builds fill the container engine's disk over time; `docker-buildx prune` frees it.
 

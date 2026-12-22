@@ -111,18 +111,24 @@ export type ReviewDecision = Corpus["schemas"]["Decision"];
 
 export class ApiError extends Error {
   /** reference is the request's ID in every service's log, for support to find it. */
-  constructor(readonly status: number, readonly reference = "") {
+  constructor(
+    readonly status: number,
+    readonly reference = "",
+  ) {
     super(`request failed (${status})`);
   }
 }
 
 /** The ID the services gave this request, or "" when there is none. */
-export const referenceOf = (r: Response) => /^[0-9a-f]{32}$/.test(r.headers.get("X-Reference") ?? "") ? r.headers.get("X-Reference")! : "";
+export const referenceOf = (r: Response) =>
+  /^[0-9a-f]{32}$/.test(r.headers.get("X-Reference") ?? "") ? r.headers.get("X-Reference")! : "";
 
 const origin = globalThis.location?.origin ?? "";
 let key: string | undefined;
 /** The Word add-in sends a key of its own, because Word may hold cookies back. */
-export const sendKey = (k: string | undefined) => { key = k; };
+export const sendKey = (k: string | undefined) => {
+  key = k;
+};
 function send(r: Request): Promise<Response> {
   if (!key) return globalThis.fetch(r);
   const mine = new Request(r, { credentials: "omit" });

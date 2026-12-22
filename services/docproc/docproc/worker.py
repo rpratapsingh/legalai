@@ -1,5 +1,6 @@
 """Takes reading jobs from Temporal. It knows where a file is, and nothing about
 whose it is. It can reach only Temporal and file storage."""
+
 import asyncio
 import contextvars
 import json
@@ -9,7 +10,7 @@ import sys
 import tempfile
 import time
 from dataclasses import dataclass
-from datetime import datetime, timezone
+from datetime import datetime, UTC
 from pathlib import Path
 
 import boto3
@@ -34,7 +35,7 @@ REFERENCE: contextvars.ContextVar[str] = contextvars.ContextVar("reference", def
 
 def log(level: str, msg: str, **fields) -> None:
     """One JSON line, shaped like the Go services' lines. Never a file's name or text."""
-    line = {"time": datetime.now(timezone.utc).isoformat(), "level": level, "msg": msg, "service": "docproc", **fields}
+    line = {"time": datetime.now(UTC).isoformat(), "level": level, "msg": msg, "service": "docproc", **fields}
     if reference := REFERENCE.get():
         line["trace"] = reference
     print(json.dumps(line), flush=True)
@@ -43,7 +44,12 @@ def log(level: str, msg: str, **fields) -> None:
 def reference(traceparent: str) -> str:
     """The trace's ID from a W3C traceparent such as 00-<32 hex>-<16 hex>-01."""
     parts = traceparent.split("-")
-    ok = len(parts) == 4 and len(parts[1]) == 32 and all(c in "0123456789abcdef" for c in parts[1]) and parts[1] != "0" * 32
+    ok = (
+        len(parts) == 4
+        and len(parts[1]) == 32
+        and all(c in "0123456789abcdef" for c in parts[1])
+        and parts[1] != "0" * 32
+    )
     return parts[1] if ok else ""
 
 
@@ -86,7 +92,13 @@ def storage():
     if os.environ.get("S3_ACCESS_KEY"):
         keys = {"aws_access_key_id": os.environ["S3_ACCESS_KEY"], "aws_secret_access_key": os.environ["S3_SECRET_KEY"]}
     path_style = Config(s3={"addressing_style": "path"}) if os.environ.get("S3_ENDPOINT") else None
-    return boto3.client("s3", endpoint_url=os.environ.get("S3_ENDPOINT") or None, region_name=os.environ["S3_REGION"], config=path_style, **keys)
+    return boto3.client(
+        "s3",
+        endpoint_url=os.environ.get("S3_ENDPOINT") or None,
+        region_name=os.environ["S3_REGION"],
+        config=path_style,
+        **keys,
+    )
 
 
 class Reader:
@@ -107,25 +119,38 @@ class Reader:
             raise
         finally:
             COUNTS[outcome] += 1
-            log("INFO" if outcome == "ok" else "WARN", "file read", outcome=outcome, pages=pages, ms=int((time.monotonic() - began) * 1000))
+            log(
+                "INFO" if outcome == "ok" else "WARN",
+                "file read",
+                outcome=outcome,
+                pages=pages,
+                ms=int((time.monotonic() - began) * 1000),
+            )
 
     async def read(self, prefix: str) -> Extracted:
         with tempfile.TemporaryDirectory(prefix="docproc-") as folder:
             source, target = Path(folder, "in"), Path(folder, "out.json")
             await asyncio.to_thread(self.s3.download_file, self.bucket, prefix + "original", str(source))
             child = await asyncio.create_subprocess_exec(
-                sys.executable, "-m", "docproc.one", str(source), str(target),
+                sys.executable,
+                "-m",
+                "docproc.one",
+                str(source),
+                str(target),
                 # No storage keys or settings reach the process that opens the file.
                 env={k: v for k, v in os.environ.items() if k in ("PATH", "HOME", "OCR_ENGINE", "LANG", "TMPDIR")},
                 cwd=Path(__file__).resolve().parents[1],
-                stdout=asyncio.subprocess.DEVNULL, stderr=asyncio.subprocess.DEVNULL, start_new_session=True)
+                stdout=asyncio.subprocess.DEVNULL,
+                stderr=asyncio.subprocess.DEVNULL,
+                start_new_session=True,
+            )
             try:
                 while True:
                     activity.heartbeat()
                     try:
                         code = await asyncio.wait_for(asyncio.shield(child.wait()), timeout=5)
                         break
-                    except asyncio.TimeoutError:
+                    except TimeoutError:
                         continue
             finally:
                 if child.returncode is None:
@@ -152,7 +177,10 @@ async def health(stop: asyncio.Event) -> None:
         bad = stop.is_set() and b"/readyz" in line
         writer.write(b"HTTP/1.1 503 Stopping\r\n" if bad else b"HTTP/1.1 200 OK\r\n")
         body = metrics() if b" /metrics " in line else b""
-        writer.write(b"Content-Type: text/plain; version=0.0.4\r\nContent-Length: %d\r\nConnection: close\r\n\r\n%s" % (len(body), body))
+        writer.write(
+            b"Content-Type: text/plain; version=0.0.4\r\nContent-Length: %d\r\nConnection: close\r\n\r\n%s"
+            % (len(body), body)
+        )
         await writer.drain()
         writer.close()
 
@@ -180,7 +208,13 @@ async def main() -> None:
     stop = asyncio.Event()
     for s in (signal.SIGTERM, signal.SIGINT):
         asyncio.get_running_loop().add_signal_handler(s, stop.set)
-    async with Worker(client, task_queue=QUEUE, activities=[Reader().extract], interceptors=[Carry()], max_concurrent_activities=int(os.environ.get("DOCPROC_PARALLEL", "2"))):
+    async with Worker(
+        client,
+        task_queue=QUEUE,
+        activities=[Reader().extract],
+        interceptors=[Carry()],
+        max_concurrent_activities=int(os.environ.get("DOCPROC_PARALLEL", "2")),
+    ):
         await health(stop)
         log("INFO", "ready")
         await stop.wait()

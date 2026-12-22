@@ -1,4 +1,5 @@
 """An admin runs the firm's people and groups, and never gets to see a matter."""
+
 import sys
 import uuid
 
@@ -18,7 +19,9 @@ def change(who, name, **to):
 
 
 code, client = asha.call("POST", CORE + "/clients", {"name": "People Test Client"})
-code, matter = asha.call("POST", CORE + "/projects", {"clientId": client["id"], "name": "Mill lease", "kind": "contract"})
+code, matter = asha.call(
+    "POST", CORE + "/projects", {"clientId": client["id"], "name": "Mill lease", "kind": "contract"}
+)
 at = f"{CORE}/projects/{matter['id']}"
 group = f"{CORE}/groups/{uuid.uuid4()}"
 member = f"{group}/members/{ids['bilal']['id']}"
@@ -32,7 +35,10 @@ try:
     check("the owner can", asha.call("PUT", on_matter, {"role": "editor"})[0] == 204)
     check("and the group's people get in at once", bilal.call("GET", at)[0] == 200)
     check("other services follow", bilal.call("GET", f"/api/agents/v1/projects/{matter['id']}/tables")[0] == 200)
-    check("the admin still cannot open it", admin.call("GET", at)[0] == 404 and admin.call("GET", at + "/access")[0] == 404)
+    check(
+        "the admin still cannot open it",
+        admin.call("GET", at)[0] == 404 and admin.call("GET", at + "/access")[0] == 404,
+    )
 
     check("a lawyer cannot deactivate anyone", change(asha, "bilal", active=False) == 404)
     check("an admin deactivates a colleague", change(admin, "bilal", active=False) == 204)

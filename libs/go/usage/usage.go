@@ -43,7 +43,7 @@ func With(ctx context.Context, who authz.AccessScope, matter uuid.UUID) context.
 
 type workKey struct{}
 
-// For names the piece of work a model call belongs to, such as "question:<id>" or
+// Work names the piece of work a model call belongs to, such as "question:<id>" or
 // "table:<id>/<column>", so that the record of the call can be found from it.
 func Work(ctx context.Context, kind string, id uuid.UUID, part ...string) context.Context {
 	w := kind + ":" + id.String()

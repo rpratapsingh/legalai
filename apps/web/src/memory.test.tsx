@@ -5,21 +5,57 @@ import userEvent from "@testing-library/user-event";
 import { afterEach, expect, test, vi } from "vitest";
 import { Memory } from "./memory";
 
-afterEach(() => { cleanup(); vi.unstubAllGlobals(); });
-const note = (over: Partial<Note> = {}): Note => ({ id: "n", text: "We act for the buyer.", state: "saved", fromAgent: false, mine: true, changedAt: "2026-12-20T00:00:00Z", ...over });
+afterEach(() => {
+  cleanup();
+  vi.unstubAllGlobals();
+});
+const note = (over: Partial<Note> = {}): Note => ({
+  id: "n",
+  text: "We act for the buyer.",
+  state: "saved",
+  fromAgent: false,
+  mine: true,
+  changedAt: "2026-12-20T00:00:00Z",
+  ...over,
+});
 function show(notes: Note[], role: Project["role"] = "owner", most = 50) {
   const sent: string[] = [];
-  vi.stubGlobal("fetch", vi.fn(async (r: Request) => {
-    if (r.method !== "GET") { const body = await r.text(); sent.push(`${r.method} ${new URL(r.url).pathname.split("/v1")[1]}${body ? ` ${JSON.parse(body).text}` : ""}`); return new Response(null, { status: 204 }); }
-    return new Response(JSON.stringify({ notes, most }), { headers: { "Content-Type": "application/json" } });
-  }));
-  const project: Project = { id: "p", clientId: "c", clientName: "C", name: "P", kind: "contract", status: "active", role, opposingParty: "", court: "", caseNumber: "" };
-  render(<QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}><Memory project={project} /></QueryClientProvider>);
+  vi.stubGlobal(
+    "fetch",
+    vi.fn(async (r: Request) => {
+      if (r.method !== "GET") {
+        const body = await r.text();
+        sent.push(`${r.method} ${new URL(r.url).pathname.split("/v1")[1]}${body ? ` ${JSON.parse(body).text}` : ""}`);
+        return new Response(null, { status: 204 });
+      }
+      return new Response(JSON.stringify({ notes, most }), { headers: { "Content-Type": "application/json" } });
+    }),
+  );
+  const project: Project = {
+    id: "p",
+    clientId: "c",
+    clientName: "C",
+    name: "P",
+    kind: "contract",
+    status: "active",
+    role,
+    opposingParty: "",
+    court: "",
+    caseNumber: "",
+  };
+  render(
+    <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
+      <Memory project={project} />
+    </QueryClientProvider>,
+  );
   return sent;
 }
 
 test("a note the agent proposed is kept only when a person saves it", async () => {
-  const sent = show([note({ id: "a", text: "Letters go to Jaipur.", state: "proposed", fromAgent: true, mine: false }), note()]);
+  const sent = show([
+    note({ id: "a", text: "Letters go to Jaipur.", state: "proposed", fromAgent: true, mine: false }),
+    note(),
+  ]);
   const line = within((await screen.findByText("Letters go to Jaipur.")).closest("li")!);
   expect(screen.getByText("Not used until someone saves them.")).toBeTruthy();
   await userEvent.click(line.getByRole("button", { name: "Save" }));

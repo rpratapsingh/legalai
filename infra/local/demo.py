@@ -4,6 +4,7 @@ Everything goes through the real gateway, search and model, so a picture shows w
 the app really gives. Only the approved library items are put in directly, because
 approving needs a second person who can sign in. Prints the addresses to visit.
 """
+
 import json
 import subprocess
 import sys
@@ -26,7 +27,11 @@ def post(path, body, *ok):
 
 
 have = {p["email"]: p["id"] for p in nina.call("GET", CORE + "/people")[1]["people"]}
-for mail, name in (("arjun@north.test", "Arjun Example"), ("kavya@north.test", "Kavya Example"), ("devika@north.test", "Devika Example")):
+for mail, name in (
+    ("arjun@north.test", "Arjun Example"),
+    ("kavya@north.test", "Kavya Example"),
+    ("devika@north.test", "Devika Example"),
+):
     if mail not in have:
         have[mail] = new()
         post(CORE + "/people", {"id": have[mail], "email": mail, "name": name, "isAdmin": False})
@@ -37,13 +42,34 @@ copy = f"""WITH src AS (SELECT i.kind, v.title, v.about, v.body, gen_random_uuid
  b AS (INSERT INTO core.library_versions (id,firm_id,item_id,number,title,about,body,state,made_by,decided_by,decided_at,review_by) SELECT ver,'{FIRM}',item,1,title,about,body,'approved','{NINA}','{have["arjun@north.test"]}',now(),(now()+interval '1 year')::date FROM src RETURNING item_id, id)
  SELECT count(*) FROM b;
  UPDATE core.library_items i SET live_version=v.id FROM core.library_versions v WHERE v.item_id=i.id AND i.firm_id='{FIRM}' AND i.live_version IS NULL AND v.state='approved';"""
-subprocess.run(["docker", "exec", "-i", "legalai-postgres-1", "psql", "-U", "postgres", "-d", "legalai", "-v", "ON_ERROR_STOP=1", "-q"], input="SET CONSTRAINTS ALL DEFERRED;" + copy, text=True, check=True, stdout=subprocess.DEVNULL)
+subprocess.run(
+    [
+        "docker",
+        "exec",
+        "-i",
+        "legalai-postgres-1",
+        "psql",
+        "-U",
+        "postgres",
+        "-d",
+        "legalai",
+        "-v",
+        "ON_ERROR_STOP=1",
+        "-q",
+    ],
+    input="SET CONSTRAINTS ALL DEFERRED;" + copy,
+    text=True,
+    check=True,
+    stdout=subprocess.DEVNULL,
+)
 items = {i["kind"]: i["id"] for i in nina.call("GET", CORE + "/library")[1]["items"]}
 
 there = {c["name"]: c["id"] for c in nina.call("GET", CORE + "/clients")[1]["clients"]}
 matters = {p["name"]: p["id"] for p in nina.call("GET", CORE + "/projects")[1]["projects"]}
 client = lambda name: there.get(name) or post(CORE + "/clients", {"name": name})["id"]
-matter = lambda client, name, kind: matters.get(name) or post(CORE + "/projects", {"clientId": client, "name": name, "kind": kind})["id"]
+matter = lambda client, name, kind: (
+    matters.get(name) or post(CORE + "/projects", {"clientId": client, "name": name, "kind": kind})["id"]
+)
 mills, other = client("Example Textiles"), client("Farah Example")
 filled = "Lease of 21 River Street" in matters
 matter(mills, "Purchase of the Jaipur mill", "due_diligence")
@@ -53,25 +79,59 @@ assert name not in matters, "this matter is there already; give another name"
 m = matter(mills, name, "litigation")
 docs, base = f"{CORE}/projects/{m}/documents", f"{AGENTS}/projects/{m}"
 FILES = {
-    "supply agreement.docx": word([
-        "Invented supply agreement of 9 January 2024 between Example Textiles (buyer) and Sample Looms (supplier).",
-        "1. The supplier delivers six looms to the buyer's mill in Jaipur on or before 1 March 2024.",
-        "2. The buyer pays Rs. 12,00,000 within forty five days of delivery.",
-        "3. The supplier's liability under this agreement is not limited in any way other than by law.",
-        "4. Either side may end this agreement on sixty days' written notice.",
-        "5. Disputes go to a sole arbitrator sitting in Jaipur."]),
-    "amendment.docx": word(["Invented amendment of 20 February 2024 to the supply agreement between Example Textiles and Sample Looms.",
-        "The buyer pays Rs. 10,50,000 in place of Rs. 12,00,000. Nothing else changes."]),
-    "delivery record.docx": word(["Invented delivery record of the Jaipur mill.", "Six looms arrived on 18 April 2024. The loom on line three stopped on 2 May 2024 and was never repaired."]),
-    "letter from the supplier.docx": word(["Invented letter of Sample Looms to Example Textiles, dated 6 May 2024.", "All six looms were delivered on 1 March 2024 and work without fault.", "The buyer must pay within fifteen days of receipt of this letter."]),
-    "notice scan.pdf": scanned_pdf(["Invented legal notice dated 14 June 2024.", "The cheque for four lakh fifty thousand rupees was returned unpaid.",
-        "The bank gave the reason as insufficient funds.", "Pay the full amount within fifteen days of this notice."]),
+    "supply agreement.docx": word(
+        [
+            "Invented supply agreement of 9 January 2024 between Example Textiles (buyer) and Sample Looms (supplier).",
+            "1. The supplier delivers six looms to the buyer's mill in Jaipur on or before 1 March 2024.",
+            "2. The buyer pays Rs. 12,00,000 within forty five days of delivery.",
+            "3. The supplier's liability under this agreement is not limited in any way other than by law.",
+            "4. Either side may end this agreement on sixty days' written notice.",
+            "5. Disputes go to a sole arbitrator sitting in Jaipur.",
+        ]
+    ),
+    "amendment.docx": word(
+        [
+            "Invented amendment of 20 February 2024 to the supply agreement between Example Textiles and Sample Looms.",
+            "The buyer pays Rs. 10,50,000 in place of Rs. 12,00,000. Nothing else changes.",
+        ]
+    ),
+    "delivery record.docx": word(
+        [
+            "Invented delivery record of the Jaipur mill.",
+            "Six looms arrived on 18 April 2024. The loom on line three stopped on 2 May 2024 and was never repaired.",
+        ]
+    ),
+    "letter from the supplier.docx": word(
+        [
+            "Invented letter of Sample Looms to Example Textiles, dated 6 May 2024.",
+            "All six looms were delivered on 1 March 2024 and work without fault.",
+            "The buyer must pay within fifteen days of receipt of this letter.",
+        ]
+    ),
+    "notice scan.pdf": scanned_pdf(
+        [
+            "Invented legal notice dated 14 June 2024.",
+            "The cheque for four lakh fifty thousand rupees was returned unpaid.",
+            "The bank gave the reason as insufficient funds.",
+            "Pay the full amount within fifteen days of this notice.",
+        ]
+    ),
 }
 ids = {name: add(nina, docs, name, data) for name, data in FILES.items()}
 LEASE = {
-    "lease.docx": word(["Invented lease between Farah Example, 7 Hill Road, Pune (landlord) and Dev Sample, 21 River Street, Pune (tenant), dated 9 January 2022.",
-        "1. It covers the first floor of 21 River Street, Pune.", "2. Dev Sample pays a monthly rent of Rs. 30,000."]),
-    "rent record.docx": word(["Invented rent record of Farah Example, made on 1 August 2026.", "Dev Sample has not paid the rent for June and July 2026. The total sum owed is Rs. 60,000."]),
+    "lease.docx": word(
+        [
+            "Invented lease between Farah Example, 7 Hill Road, Pune (landlord) and Dev Sample, 21 River Street, Pune (tenant), dated 9 January 2022.",
+            "1. It covers the first floor of 21 River Street, Pune.",
+            "2. Dev Sample pays a monthly rent of Rs. 30,000.",
+        ]
+    ),
+    "rent record.docx": word(
+        [
+            "Invented rent record of Farah Example, made on 1 August 2026.",
+            "Dev Sample has not paid the rent for June and July 2026. The total sum owed is Rs. 60,000.",
+        ]
+    ),
 }
 for name, data in () if filled else LEASE.items():
     add(nina, f"{CORE}/projects/{lease}/documents", name, data)
@@ -84,12 +144,28 @@ team = teams.get("Disputes team") or new()
 nina.call("PUT", f"{CORE}/groups/{team}", {"name": "Disputes team"})
 nina.call("PUT", f"{CORE}/groups/{team}/members/{have['arjun@north.test']}")
 if not filled:
-    post(CORE + "/walls", {"id": new(), "userId": have["devika@north.test"], "clientId": mills, "reason": "acted for the supplier before joining"})
+    post(
+        CORE + "/walls",
+        {
+            "id": new(),
+            "userId": have["devika@north.test"],
+            "clientId": mills,
+            "reason": "acted for the supplier before joining",
+        },
+    )
     post(CORE + "/holds", {"id": new(), "clientId": other, "reason": "a court ordered the papers to be kept"})
 post(base + "/notes", {"id": new(), "text": "We act for the buyer, Example Textiles."})
 post(base + "/notes", {"id": new(), "text": "Write short answers and name the file each time."})
 
-out = {"client": mills, "matter": m, "lease": lease, "files": ids, "playbook": items["playbook"], "template": items["template"], "threads": {}}
+out = {
+    "client": mills,
+    "matter": m,
+    "lease": lease,
+    "files": ids,
+    "playbook": items["playbook"],
+    "template": items["template"],
+    "threads": {},
+}
 
 
 def ask(name, look, *texts):
@@ -99,30 +175,81 @@ def ask(name, look, *texts):
         list(nina.stream(f"{RESEARCH}/questions/{s['questionId']}/events"))
         q = nina.call("GET", f"{RESEARCH}/threads/{s['threadId']}")[1]["questions"][-1]
         out["threads"][name] = s["threadId"]
-        print(f"{name}: {q['status']} " + " | ".join(p["text"][:120] + (" (!)" if p.get("warning") else "") for p in q["paragraphs"]), file=sys.stderr)
+        print(
+            f"{name}: {q['status']} "
+            + " | ".join(p["text"][:120] + (" (!)" if p.get("warning") else "") for p in q["paragraphs"]),
+            file=sys.stderr,
+        )
         if q["status"] == "answered":
             return
 
 
-ask("files", "files", "How many days' notice are needed to end the agreement?", "Where do disputes under the supply agreement go?", "What happened to the loom on line three?")
-ask("law", "law", "Can an employer withhold gratuity without an order?", "When may a court quash criminal proceedings?", "Is a confession made to a police officer admissible?")
-ask("warning", "files", "What sum does the buyer pay for the six looms?", "How much does the buyer pay under the supply agreement?")
-t = post(base + "/tasks", {"id": new(), "text": "When were the looms delivered, and when must the buyer pay?", "confirmed": True})
+ask(
+    "files",
+    "files",
+    "How many days' notice are needed to end the agreement?",
+    "Where do disputes under the supply agreement go?",
+    "What happened to the loom on line three?",
+)
+ask(
+    "law",
+    "law",
+    "Can an employer withhold gratuity without an order?",
+    "When may a court quash criminal proceedings?",
+    "Is a confession made to a police officer admissible?",
+)
+ask(
+    "warning",
+    "files",
+    "What sum does the buyer pay for the six looms?",
+    "How much does the buyer pay under the supply agreement?",
+)
+t = post(
+    base + "/tasks",
+    {"id": new(), "text": "When were the looms delivered, and when must the buyer pay?", "confirmed": True},
+)
 out["threads"]["agent"] = t["threadId"]
 out["run"], out["table"], out["draft"], out["review"] = new(), new(), new(), new()
 post(base + "/runs", {"id": out["run"], "recipe": "chronology"})
-wait("the chronology", lambda: nina.call("GET", f"{AGENTS}/runs/{out['run']}")[1]["run"]["status"] in ("finished", "failed", "stopped") or None)
+wait(
+    "the chronology",
+    lambda: (
+        nina.call("GET", f"{AGENTS}/runs/{out['run']}")[1]["run"]["status"] in ("finished", "failed", "stopped") or None
+    ),
+)
 post(base + "/issues", {"id": new()})
-post(base + "/tables", {"id": out["table"], "title": "Terms in the papers", "columns": [
-    {"title": "Date", "question": "What is the date of this document?", "kind": "date"},
-    {"title": "Sum", "question": "What sum must the buyer pay?", "kind": "amount"},
-    {"title": "Delivery", "question": "When were the looms delivered?", "kind": "date"},
-    {"title": "Time to pay", "question": "Within how many days must the buyer pay?", "kind": "text"}]})
-post(base + "/contracts", {"id": out["review"], "documentId": ids["supply agreement.docx"], "playbookId": items["playbook"]})
-post(f"{AGENTS}/projects/{lease}/drafts", {"id": out["draft"], "title": "Notice to Dev Sample", "templateId": items["template"]})
+post(
+    base + "/tables",
+    {
+        "id": out["table"],
+        "title": "Terms in the papers",
+        "columns": [
+            {"title": "Date", "question": "What is the date of this document?", "kind": "date"},
+            {"title": "Sum", "question": "What sum must the buyer pay?", "kind": "amount"},
+            {"title": "Delivery", "question": "When were the looms delivered?", "kind": "date"},
+            {"title": "Time to pay", "question": "Within how many days must the buyer pay?", "kind": "text"},
+        ],
+    },
+)
+post(
+    base + "/contracts",
+    {"id": out["review"], "documentId": ids["supply agreement.docx"], "playbookId": items["playbook"]},
+)
+post(
+    f"{AGENTS}/projects/{lease}/drafts",
+    {"id": out["draft"], "title": "Notice to Dev Sample", "templateId": items["template"]},
+)
 post(f"{AGENTS}/drafts/{out['draft']}/write", {"id": new()})
 quiet = lambda path: wait(path, lambda: (x := nina.call("GET", path)[1]) and not x["working"] and x or None, 600)
-quiet(f"{AGENTS}/tables/{out['table']}"), quiet(f"{AGENTS}/contracts/{out['review']}"), quiet(f"{AGENTS}/drafts/{out['draft']}")
+(
+    quiet(f"{AGENTS}/tables/{out['table']}"),
+    quiet(f"{AGENTS}/contracts/{out['review']}"),
+    quiet(f"{AGENTS}/drafts/{out['draft']}"),
+)
 wait("the findings", lambda: nina.call("GET", base + "/issues")[1]["run"]["status"] != "working" or None, 600)
-wait("the agent", lambda: all(w["status"] not in ("queued", "working") for w in nina.call("GET", base + "/work")[1]["work"]) or None, 600)
+wait(
+    "the agent",
+    lambda: all(w["status"] not in ("queued", "working") for w in nina.call("GET", base + "/work")[1]["work"]) or None,
+    600,
+)
 print(json.dumps(out, indent=1))

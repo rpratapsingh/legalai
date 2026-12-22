@@ -51,17 +51,42 @@ const shots = [
 ];
 
 const profile = mkdtempSync(join(tmpdir(), "legalai-shots-"));
-const chrome = spawn(CHROME, ["--headless=new", "--remote-debugging-port=0", `--user-data-dir=${profile}`, "--no-first-run", "--hide-scrollbars", "about:blank"], { stdio: ["ignore", "ignore", "pipe"] });
+const chrome = spawn(
+  CHROME,
+  [
+    "--headless=new",
+    "--remote-debugging-port=0",
+    `--user-data-dir=${profile}`,
+    "--no-first-run",
+    "--hide-scrollbars",
+    "about:blank",
+  ],
+  { stdio: ["ignore", "ignore", "pipe"] },
+);
 const ws = await new Promise((ok, no) => {
   let seen = "";
-  chrome.stderr.on("data", (b) => { const at = (seen += b).match(/ws:\/\/\S+/); if (at) ok(new WebSocket(at[0])); });
+  chrome.stderr.on("data", (b) => {
+    seen += b;
+    const at = seen.match(/ws:\/\/\S+/);
+    if (at) ok(new WebSocket(at[0]));
+  });
   chrome.on("exit", () => no(new Error("Chrome did not start")));
 });
 await new Promise((ok) => ws.addEventListener("open", ok, { once: true }));
 let n = 0;
 const waiting = new Map();
-ws.addEventListener("message", (e) => { const r = JSON.parse(e.data); if (r.id) { waiting.get(r.id)?.(r); waiting.delete(r.id); } });
-const send = (method, params = {}, sessionId) => new Promise((ok, no) => { waiting.set(++n, (r) => r.error ? no(new Error(`${method}: ${r.error.message}`)) : ok(r.result)); ws.send(JSON.stringify({ id: n, method, params, sessionId })); });
+ws.addEventListener("message", (e) => {
+  const r = JSON.parse(e.data);
+  if (r.id) {
+    waiting.get(r.id)?.(r);
+    waiting.delete(r.id);
+  }
+});
+const send = (method, params = {}, sessionId) =>
+  new Promise((ok, no) => {
+    waiting.set(++n, (r) => (r.error ? no(new Error(`${method}: ${r.error.message}`)) : ok(r.result)));
+    ws.send(JSON.stringify({ id: n, method, params, sessionId }));
+  });
 
 /** A page in a room of its own, so two people can be signed in side by side. */
 async function open(width = 1360, height = 850) {
@@ -72,10 +97,28 @@ async function open(width = 1360, height = 850) {
   await to("Page.enable");
   await to("Emulation.setDeviceMetricsOverride", { width, height, deviceScaleFactor: 1.5, mobile: false });
   await to("Emulation.setEmulatedMedia", { features: [{ name: "prefers-color-scheme", value: "light" }] });
-  const js = async (expression) => { const r = await to("Runtime.evaluate", { expression, awaitPromise: true, returnByValue: true }); if (r.exceptionDetails) throw new Error(expression.slice(0, 80)); return r.result.value; };
-  const until = async (expression, what) => { for (let i = 0; i < 60; i++) { if (await js(expression).catch(() => false)) return; await sleep(250); } console.error(`  still waiting for ${what}`); };
-  const go = async (path) => { await to("Page.navigate", { url: path.startsWith("http") ? path : BASE + path }); await sleep(400); await until("document.readyState === 'complete' && document.body.innerText.trim().length > 40", path); };
-  const picture = async (name) => { const { data } = await to("Page.captureScreenshot", { format: "webp", quality: 82 }); writeFileSync(join(outDir, `${name}.webp`), Buffer.from(data, "base64")); console.log(name, Math.round(data.length * 0.75 / 1024), "KB"); };
+  const js = async (expression) => {
+    const r = await to("Runtime.evaluate", { expression, awaitPromise: true, returnByValue: true });
+    if (r.exceptionDetails) throw new Error(expression.slice(0, 80));
+    return r.result.value;
+  };
+  const until = async (expression, what) => {
+    for (let i = 0; i < 60; i++) {
+      if (await js(expression).catch(() => false)) return;
+      await sleep(250);
+    }
+    console.error(`  still waiting for ${what}`);
+  };
+  const go = async (path) => {
+    await to("Page.navigate", { url: path.startsWith("http") ? path : BASE + path });
+    await sleep(400);
+    await until("document.readyState === 'complete' && document.body.innerText.trim().length > 40", path);
+  };
+  const picture = async (name) => {
+    const { data } = await to("Page.captureScreenshot", { format: "webp", quality: 82 });
+    writeFileSync(join(outDir, `${name}.webp`), Buffer.from(data, "base64"));
+    console.log(name, Math.round((data.length * 0.75) / 1024), "KB");
+  };
   return { js, until, go, picture };
 }
 const settled = "!/(Loading|Opening|Checking the next point)…?/.test(document.body.innerText)";
@@ -94,9 +137,13 @@ const finder = (what) => {
 async function signIn(page, email, name) {
   await page.go("/");
   if (name) await page.picture(name);
-  await page.js(`(() => { const f = document.createElement("form"); f.method = "post"; f.action = "/api/core/v1/auth/login"; const i = document.createElement("input"); i.name = "email"; i.value = ${JSON.stringify(email)}; f.append(i); document.body.append(f); f.submit(); })()`);
+  await page.js(
+    `(() => { const f = document.createElement("form"); f.method = "post"; f.action = "/api/core/v1/auth/login"; const i = document.createElement("input"); i.name = "email"; i.value = ${JSON.stringify(email)}; f.append(i); document.body.append(f); f.submit(); })()`,
+  );
   await page.until(`!!document.querySelector("input[type=password]")`, "the login page");
-  await page.js(`(() => { document.querySelector("input[name=login]").value = ${JSON.stringify(email)}; document.querySelector("input[type=password]").value = "local-only"; document.querySelector("form").submit(); })()`);
+  await page.js(
+    `(() => { document.querySelector("input[name=login]").value = ${JSON.stringify(email)}; document.querySelector("input[type=password]").value = "local-only"; document.querySelector("form").submit(); })()`,
+  );
   await page.until(`location.origin === ${JSON.stringify(BASE)} && document.body.innerText.length > 60`, "the app");
 }
 
@@ -118,7 +165,8 @@ try {
     await sleep(500);
     await page.picture(name);
   }
-  if (d.panel && wanted("word")) { // a review whose edits fit the text in our stand-in for Word
+  if (d.panel && wanted("word")) {
+    // a review whose edits fit the text in our stand-in for Word
     const author = await open();
     await signIn(author, d.panel.email);
     await author.go("/word-addin/index.html");
@@ -127,7 +175,9 @@ try {
     for (const [i, id] of [d.panel.matter, d.panel.review].entries()) {
       const box = `document.querySelectorAll("select")[${i}]`;
       await author.until(`!!${box}?.querySelector('option[value="${id}"]')`, "the panel's list");
-      await author.js(`(() => { const s = ${box}; Object.getOwnPropertyDescriptor(HTMLSelectElement.prototype, "value").set.call(s, "${id}"); s.dispatchEvent(new Event("change", { bubbles: true })); })()`);
+      await author.js(
+        `(() => { const s = ${box}; Object.getOwnPropertyDescriptor(HTMLSelectElement.prototype, "value").set.call(s, "${id}"); s.dispatchEvent(new Event("change", { bubbles: true })); })()`,
+      );
     }
     await sleep(2000);
     await author.picture("word");

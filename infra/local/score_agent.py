@@ -3,6 +3,7 @@
 `score_agent.py -accept` stores the scores as the accepted ones. Without it, a
 clear drop, or an answer where there is none, ends with an error.
 """
+
 import json
 import os
 import pathlib
@@ -16,12 +17,21 @@ from samples import add, word
 
 root = pathlib.Path(__file__).resolve().parents[2]
 wanted = yaml.safe_load((root / "evals/agent.yaml").read_text())
-profile = next((l.split("=")[1].split("#")[0].strip() for l in (root / ".env").read_text().splitlines() if l.startswith("MODEL_PROFILE=")), "local")
+profile = next(
+    (
+        setting.split("=")[1].split("#")[0].strip()
+        for setting in (root / ".env").read_text().splitlines()
+        if setting.startswith("MODEL_PROFILE=")
+    ),
+    "local",
+)
 saved = root / f"evals/baseline.agent.{profile}.json"
 
 asha = Person().sign_in("asha")
 _, client = asha.call("POST", "/api/core/v1/clients", {"name": "Agent Score Client"})
-_, project = asha.call("POST", "/api/core/v1/projects", {"clientId": client["id"], "name": "Scored matter", "kind": "litigation"})
+_, project = asha.call(
+    "POST", "/api/core/v1/projects", {"clientId": client["id"], "name": "Scored matter", "kind": "litigation"}
+)
 docs, base = f"/api/core/v1/projects/{project['id']}/documents", f"/api/agents/v1/projects/{project['id']}"
 for name, lines in wanted["files"].items():
     add(asha, docs, name, word(lines))
@@ -29,7 +39,16 @@ wait("the files", lambda: all(d["status"] == "ready" for d in asha.call("GET", d
 if not wanted["reviewed"]:
     print("This set has not been reviewed by a lawyer. Use the scores to compare versions only.\n")
 
-score = {"answerable": 0, "right_source": 0, "wrong_source": 0, "no_answer": 0, "unanswerable": 0, "answered_anyway": 0, "unfinished": 0, "steps": 0}
+score = {
+    "answerable": 0,
+    "right_source": 0,
+    "wrong_source": 0,
+    "no_answer": 0,
+    "unanswerable": 0,
+    "answered_anyway": 0,
+    "unfinished": 0,
+    "steps": 0,
+}
 for t in wanted["tasks"]:
     code, made = asha.call("POST", base + "/tasks", {"id": str(uuid.uuid4()), "text": t["ask"], "confirmed": True})
     assert code == 202, (code, made)
@@ -57,7 +76,9 @@ for t in wanted["tasks"]:
         key = "right_source" if good else "wrong_source" if cited else "no_answer"
         score[key] += 1
         result = key.replace("_", " ")
-    print(f"{result:22} {end['seconds']:>4}s  {t['ask']}\n{'':29}{' > '.join(tools)}  cites {sorted(cited)}", flush=True)
+    print(
+        f"{result:22} {end['seconds']:>4}s  {t['ask']}\n{'':29}{' > '.join(tools)}  cites {sorted(cited)}", flush=True
+    )
 
 print("\n" + ", ".join(f"{k.replace('_', ' ')} {v}" for k, v in score.items()))
 if "-accept" in sys.argv:
@@ -66,7 +87,14 @@ if "-accept" in sys.argv:
 if saved.exists():
     old = json.loads(saved.read_text())
     # One or two of a set this small can change by chance.
-    blocked = [n for n, bad in {"fewer answers rest on the right source": score["right_source"] < old["right_source"] - 2,
-                                "more questions without an answer were answered": score["answered_anyway"] > old["answered_anyway"], "a task did not finish": score["unfinished"] > 0}.items() if bad]
+    blocked = [
+        n
+        for n, bad in {
+            "fewer answers rest on the right source": score["right_source"] < old["right_source"] - 2,
+            "more questions without an answer were answered": score["answered_anyway"] > old["answered_anyway"],
+            "a task did not finish": score["unfinished"] > 0,
+        }.items()
+        if bad
+    ]
     print("\nBLOCKED: " + "; ".join(blocked) if blocked else "\nNothing blocks this change.")
     sys.exit(1 if blocked else 0)

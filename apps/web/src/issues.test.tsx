@@ -5,18 +5,61 @@ import userEvent from "@testing-library/user-event";
 import { afterEach, expect, test, vi } from "vitest";
 import { choose, Issues } from "./issues";
 
-afterEach(() => { cleanup(); vi.unstubAllGlobals(); });
-const project = (role: Project["role"] = "owner"): Project => ({ id: "p", clientId: "c", clientName: "C", name: "P", kind: "litigation", status: "active", role, opposingParty: "", court: "", caseNumber: "" });
+afterEach(() => {
+  cleanup();
+  vi.unstubAllGlobals();
+});
+const project = (role: Project["role"] = "owner"): Project => ({
+  id: "p",
+  clientId: "c",
+  clientName: "C",
+  name: "P",
+  kind: "litigation",
+  status: "active",
+  role,
+  opposingParty: "",
+  court: "",
+  caseNumber: "",
+});
 const place = (title: string, quote: string) => ({ passageId: title, title, page: 1, quote });
-const issue = (over: Partial<Issue> = {}): Issue => ({ id: "i", kind: "contradiction", serious: "high", title: "They disagree on the payment.", foundBy: "run", review: "open", sources: [place("receipt.pdf", "paid on 3 May"), place("reply.docx", "no payment came")], ...over });
-const run = (over: Partial<NonNullable<IssueList["run"]>> = {}): IssueList["run"] => ({ id: "r", status: "done", problem: "", leftOut: 0, createdAt: "2026-12-20T00:00:00Z", files: 2, filesDone: 2, notRead: [], ...over });
+const issue = (over: Partial<Issue> = {}): Issue => ({
+  id: "i",
+  kind: "contradiction",
+  serious: "high",
+  title: "They disagree on the payment.",
+  foundBy: "run",
+  review: "open",
+  sources: [place("receipt.pdf", "paid on 3 May"), place("reply.docx", "no payment came")],
+  ...over,
+});
+const run = (over: Partial<NonNullable<IssueList["run"]>> = {}): IssueList["run"] => ({
+  id: "r",
+  status: "done",
+  problem: "",
+  leftOut: 0,
+  createdAt: "2026-12-20T00:00:00Z",
+  files: 2,
+  filesDone: 2,
+  notRead: [],
+  ...over,
+});
 function show(list: IssueList, role?: Project["role"]) {
   const sent: string[] = [];
-  vi.stubGlobal("fetch", vi.fn(async (r: Request) => {
-    if (r.method !== "GET") { sent.push(`${r.method} ${new URL(r.url).pathname.split("/v1")[1]} ${await r.text()}`.trim()); return new Response(null, { status: r.method === "PUT" ? 204 : 202 }); }
-    return new Response(JSON.stringify(list), { headers: { "Content-Type": "application/json" } });
-  }));
-  render(<QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}><Issues project={project(role)} /></QueryClientProvider>);
+  vi.stubGlobal(
+    "fetch",
+    vi.fn(async (r: Request) => {
+      if (r.method !== "GET") {
+        sent.push(`${r.method} ${new URL(r.url).pathname.split("/v1")[1]} ${await r.text()}`.trim());
+        return new Response(null, { status: r.method === "PUT" ? 204 : 202 });
+      }
+      return new Response(JSON.stringify(list), { headers: { "Content-Type": "application/json" } });
+    }),
+  );
+  render(
+    <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
+      <Issues project={project(role)} />
+    </QueryClientProvider>,
+  );
   return sent;
 }
 
@@ -48,7 +91,10 @@ test("the progress is said, and only an editor can start or stop it", async () =
 });
 
 test("a search looks in the quotes too", () => {
-  const all = [issue(), issue({ id: "j", title: "A late fee.", review: "dismissed", sources: [place("lease.pdf", "two percent a day")] })];
+  const all = [
+    issue(),
+    issue({ id: "j", title: "A late fee.", review: "dismissed", sources: [place("lease.pdf", "two percent a day")] }),
+  ];
   expect(choose(all, "two percent", false).map((i) => i.id)).toEqual(["j"]);
   expect(choose(all, "", true).map((i) => i.id)).toEqual(["i"]);
 });

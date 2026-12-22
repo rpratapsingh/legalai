@@ -10,17 +10,52 @@ class Stream extends EventTarget {
   static all: Stream[] = [];
   readyState = 1;
   onerror?: () => void;
-  constructor(readonly url: string) { super(); Stream.all.push(this); }
-  close() { this.readyState = Stream.CLOSED; }
-  send(event: string, data: unknown) { act(() => void this.dispatchEvent(new MessageEvent(event, { data: JSON.stringify(data) }))); }
+  constructor(readonly url: string) {
+    super();
+    Stream.all.push(this);
+  }
+  close() {
+    this.readyState = Stream.CLOSED;
+  }
+  send(event: string, data: unknown) {
+    act(() => void this.dispatchEvent(new MessageEvent(event, { data: JSON.stringify(data) })));
+  }
 }
-beforeEach(() => { Stream.all = []; vi.stubGlobal("EventSource", Stream); });
-afterEach(() => { cleanup(); vi.unstubAllGlobals(); });
+beforeEach(() => {
+  Stream.all = [];
+  vi.stubGlobal("EventSource", Stream);
+});
+afterEach(() => {
+  cleanup();
+  vi.unstubAllGlobals();
+});
 
-const source = { kind: "law" as const, passageId: "p1", title: "A versus B", citations: ["INSC:2022:1212"], decided: "2022-11-18", paragraph: 22, page: 118 };
+const source = {
+  kind: "law" as const,
+  passageId: "p1",
+  title: "A versus B",
+  citations: ["INSC:2022:1212"],
+  decided: "2022-11-18",
+  paragraph: 22,
+  page: 118,
+};
 const para = (number: number, text: string) => ({ number, text, sources: [source] });
-const question = (over: Partial<Question> = {}): Question => ({ id: "q1", text: "What is the law?", askedAt: "2026-12-20T00:00:00Z", status: "running", removed: 0, keywordOnly: false, paragraphs: [], ...over });
-const show = (q: Question, over = {}) => render(<QueryClientProvider client={new QueryClient()}><QuestionBlock question={q} onSource={vi.fn()} onConfirm={vi.fn()} onEnd={vi.fn()} onStop={vi.fn()} {...over} /></QueryClientProvider>);
+const question = (over: Partial<Question> = {}): Question => ({
+  id: "q1",
+  text: "What is the law?",
+  askedAt: "2026-12-20T00:00:00Z",
+  status: "running",
+  removed: 0,
+  keywordOnly: false,
+  paragraphs: [],
+  ...over,
+});
+const show = (q: Question, over = {}) =>
+  render(
+    <QueryClientProvider client={new QueryClient()}>
+      <QuestionBlock question={q} onSource={vi.fn()} onConfirm={vi.fn()} onEnd={vi.fn()} onStop={vi.fn()} {...over} />
+    </QueryClientProvider>,
+  );
 
 test("paragraphs appear as they arrive, once each and in order", () => {
   const onEnd = vi.fn();
@@ -46,7 +81,18 @@ test("a source opens from its citation", async () => {
 });
 
 test("a case file is named as a file, never as a judgment", () => {
-  show(question({ status: "answered", paragraphs: [{ number: 1, text: "Sixty days.", sources: [{ ...source, kind: "file", title: "Supply AGREEMENT.pdf", citations: [], paragraph: 0, page: 3 }] }] }));
+  show(
+    question({
+      status: "answered",
+      paragraphs: [
+        {
+          number: 1,
+          text: "Sixty days.",
+          sources: [{ ...source, kind: "file", title: "Supply AGREEMENT.pdf", citations: [], paragraph: 0, page: 3 }],
+        },
+      ],
+    }),
+  );
   expect(screen.getByRole("button", { name: "Supply AGREEMENT.pdf, page 3" })).toBeTruthy();
 });
 
@@ -59,12 +105,19 @@ test("the question says where to look", async () => {
 });
 
 test("text from a document is shown as text, never run as a page", () => {
-  const { container } = show(question({ status: "answered", paragraphs: [para(1, '<img src="https://evil.example/leak">')] }));
+  const { container } = show(
+    question({ status: "answered", paragraphs: [para(1, '<img src="https://evil.example/leak">')] }),
+  );
   expect(container.querySelector("img")).toBeNull();
   expect(screen.getByText(/evil\.example/)).toBeTruthy();
 });
 
-test.each([["refused", /isn't something legalAI does/], ["nothing_found", /could support with a source/], ["failed", /couldn't be finished/], ["stopped", /Stopped/]] as const)("%s is explained", (status, text) => {
+test.each([
+  ["refused", /isn't something legalAI does/],
+  ["nothing_found", /could support with a source/],
+  ["failed", /couldn't be finished/],
+  ["stopped", /Stopped/],
+] as const)("%s is explained", (status, text) => {
   show(question({ status }));
   expect(screen.getByText(text)).toBeTruthy();
 });
@@ -87,12 +140,17 @@ test("a failed question keeps its text", async () => {
 test("trying again after a failure reuses the same question id", async () => {
   const ids: string[] = [];
   let fail = true;
-  vi.stubGlobal("fetch", vi.fn(async (r: Request) => {
-    ids.push((await r.json()).id);
-    const body = fail ? "{}" : JSON.stringify({ questionId: ids.at(-1), threadId: "t1" });
-    return new Response(body, { status: fail ? 500 : 202, headers: { "Content-Type": "application/json" } });
-  }));
-  const { result } = renderHook(() => useAsk("p", "t1", vi.fn()), { wrapper: ({ children }) => <QueryClientProvider client={new QueryClient()}>{children}</QueryClientProvider> });
+  vi.stubGlobal(
+    "fetch",
+    vi.fn(async (r: Request) => {
+      ids.push((await r.json()).id);
+      const body = fail ? "{}" : JSON.stringify({ questionId: ids.at(-1), threadId: "t1" });
+      return new Response(body, { status: fail ? 500 : 202, headers: { "Content-Type": "application/json" } });
+    }),
+  );
+  const { result } = renderHook(() => useAsk("p", "t1", vi.fn()), {
+    wrapper: ({ children }) => <QueryClientProvider client={new QueryClient()}>{children}</QueryClientProvider>,
+  });
   await act(() => result.current.mutateAsync({ text: "same" }).catch(() => undefined));
   fail = false;
   await act(() => result.current.mutateAsync({ text: "same" }));
@@ -104,15 +162,32 @@ test("trying again after a failure reuses the same question id", async () => {
 
 const negative = { kind: "overruled" as const, confirmed: false };
 test("an unreviewed overruling is only called possible", () => {
-  show(question({ status: "answered", paragraphs: [{ number: 1, text: "First.", sources: [{ ...source, later: { checked: true, ...negative } }] }] }));
+  show(
+    question({
+      status: "answered",
+      paragraphs: [{ number: 1, text: "First.", sources: [{ ...source, later: { checked: true, ...negative } }] }],
+    }),
+  );
   expect(screen.getByText(/Possibly overruled, not yet reviewed/)).toBeTruthy();
   cleanup();
-  show(question({ status: "answered", paragraphs: [{ number: 1, text: "First.", sources: [{ ...source, later: { checked: true, ...negative, confirmed: true } }] }] }));
+  show(
+    question({
+      status: "answered",
+      paragraphs: [
+        { number: 1, text: "First.", sources: [{ ...source, later: { checked: true, ...negative, confirmed: true } }] },
+      ],
+    }),
+  );
   expect(screen.getByText("Overruled")).toBeTruthy();
 });
 
 test("a check that could not be made is never shown as a clean result", () => {
-  show(question({ status: "answered", paragraphs: [{ number: 1, text: "First.", sources: [{ ...source, later: { checked: false } }] }] }));
+  show(
+    question({
+      status: "answered",
+      paragraphs: [{ number: 1, text: "First.", sources: [{ ...source, later: { checked: false } }] }],
+    }),
+  );
   expect(screen.getByText("Later treatment not checked")).toBeTruthy();
   cleanup();
   render(<Later later={{ judgmentsChecked: 0, checkedUntil: "", events: [], followedBy: 0, distinguishedBy: 0 }} />);
@@ -122,7 +197,24 @@ test("a check that could not be made is never shown as a clean result", () => {
 
 test("the panel says who did it, in whose words, and how much was read", () => {
   const by = { title: "C versus D", citations: ["INSC:2012:1"], decided: "2012-04-27", benchSize: 2 };
-  const later = { judgmentsChecked: 42000, checkedUntil: "2025-01-10", followedBy: 3, distinguishedBy: 1, events: [{ ...negative, smallerBench: true, by, foundIn: by, passageId: "x", paragraph: 5, page: 9, sentence: "It is overruled." }] };
+  const later = {
+    judgmentsChecked: 42000,
+    checkedUntil: "2025-01-10",
+    followedBy: 3,
+    distinguishedBy: 1,
+    events: [
+      {
+        ...negative,
+        smallerBench: true,
+        by,
+        foundIn: by,
+        passageId: "x",
+        paragraph: 5,
+        page: 9,
+        sentence: "It is overruled.",
+      },
+    ],
+  };
   render(<Later later={later} />);
   expect(screen.getByText("By C v. D, 2012 INSC 1 (27 Apr 2012)")).toBeTruthy();
   expect(screen.getByText(/It is overruled\./)).toBeTruthy();
@@ -135,6 +227,14 @@ test("the panel says who did it, in whose words, and how much was read", () => {
 });
 
 test("a reason for doubt stands with its paragraph, and only there", () => {
-  show(question({ status: "answered", paragraphs: [{ ...para(1, "The rent is Rs. 30,000."), warning: "The file gives another figure for this as well." }, para(2, "The lease is from 2022.")] }));
+  show(
+    question({
+      status: "answered",
+      paragraphs: [
+        { ...para(1, "The rent is Rs. 30,000."), warning: "The file gives another figure for this as well." },
+        para(2, "The lease is from 2022."),
+      ],
+    }),
+  );
   expect(screen.getAllByText(/another figure/)).toHaveLength(1);
 });

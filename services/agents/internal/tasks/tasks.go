@@ -38,7 +38,7 @@ const (
 	tries          = 5  // as set in the workflow for UseTool
 )
 
-// Temporal takes every public method here as a step, so the helpers are private
+// Activities are the steps of a task. Temporal takes every public method here as a step, so the helpers are private
 // and Base is a field, not embedded.
 type Activities struct {
 	Base     job.Base

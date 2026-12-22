@@ -239,9 +239,7 @@ func (a *Activities) fill(ctx context.Context, run string, project uuid.UUID, s 
 	filled := map[string]filling{}
 	if len(names) > 0 {
 		queries := make([]string, len(names))
-		for i, n := range names {
-			queries[i] = n
-		}
+		copy(queries, names)
 		found, err := a.search(ctx, run, project, s.files, queries, false)
 		if err != nil {
 			return nil, 0, err
