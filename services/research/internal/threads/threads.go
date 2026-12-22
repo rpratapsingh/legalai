@@ -139,6 +139,7 @@ func (s *Service) run(from trace.SpanContext, who authz.AccessScope, a Ask) {
 	ctx, cancel := context.WithTimeout(trace.ContextWithRemoteSpanContext(s.quit, from), s.Limit)
 	defer cancel()
 	ctx = usage.With(ctx, who, a.Project)
+	ctx = usage.Work(ctx, "question", a.ID)
 	go s.watch(ctx, cancel, who, a.ID)
 	n := 0
 	began := time.Now()

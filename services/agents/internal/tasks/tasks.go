@@ -396,18 +396,19 @@ func sources(ctx context.Context, tx pgx.Tx, task string, labels []int) ([]*mpb.
 	if len(labels) == 0 {
 		return nil, nil
 	}
-	rows, err := tx.Query(ctx, `SELECT p.label, p.kind, p.title, p.page, p.body FROM unnest($2::int[]) WITH ORDINALITY w(label,n) JOIN agents.task_passages p ON p.task_id=$1 AND p.label=w.label ORDER BY w.n`, task, labels)
+	rows, err := tx.Query(ctx, `SELECT p.label, p.kind, p.title, p.page, p.body, coalesce(p.passage_id::text, '') FROM unnest($2::int[]) WITH ORDINALITY w(label,n) JOIN agents.task_passages p ON p.task_id=$1 AND p.label=w.label ORDER BY w.n`, task, labels)
 	if err != nil {
 		return nil, err
 	}
 	return pgx.CollectRows(rows, func(row pgx.CollectableRow) (*mpb.Source, error) {
 		var label, page int
-		var kind, title, body string
-		err := row.Scan(&label, &kind, &title, &page, &body)
+		var kind, title, body, passage string
+		err := row.Scan(&label, &kind, &title, &page, &body, &passage)
 		what := "Judgment: "
 		switch writer.Kind(kind) {
 		case writer.File:
-			what = "File: "
+			// Labelled, so erasing the file takes its words out of the record of this call.
+			return &mpb.Source{Id: fmt.Sprintf("S%d", label), Text: fmt.Sprintf("File: %s, page %d\n%s", title, page, body), PassageId: passage}, err
 		case writer.Act: // a section has no page here; its dates are in the text
 			return &mpb.Source{Id: fmt.Sprintf("S%d", label), Text: title + "\n" + body}, err
 		}

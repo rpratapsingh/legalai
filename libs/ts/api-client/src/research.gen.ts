@@ -135,6 +135,45 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/projects/{projectId}/model-calls": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                projectId: components["parameters"]["ProjectId"];
+            };
+            cookie?: never;
+        };
+        /** @description The record of each model call made for this matter, newest first. Only the matter's owners and editors can read it; anyone else gets not found. */
+        get: operations["listModelCalls"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/projects/{projectId}/model-calls/{callId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                projectId: components["parameters"]["ProjectId"];
+                callId: string;
+            };
+            cookie?: never;
+        };
+        /** @description Exactly what one model call sent and got back. Opening it is written to the activity log. */
+        get: operations["getModelCall"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/act-sections/{versionId}": {
         parameters: {
             query?: never;
@@ -177,6 +216,71 @@ export interface components {
     schemas: {
         /** @enum {string} */
         Status: "running" | "answered" | "nothing_found" | "refused" | "needs_confirmation" | "stopped" | "failed";
+        ModelCallSummary: {
+            /** Format: uuid */
+            id: string;
+            /** Format: date-time */
+            at: string;
+            /** Format: uuid */
+            personId: string;
+            /** @description What the call was for, such as question:<id>. */
+            work: string;
+            /** @description The reference of the request */
+            reference: string;
+            /** @enum {string} */
+            kind: "generate" | "embed";
+            job: string;
+            provider: string;
+            model: string;
+            /** Format: int64 */
+            inputTokens: number;
+            /** Format: int64 */
+            outputTokens: number;
+            /** Format: int64 */
+            cachedTokens: number;
+            /** Format: int64 */
+            ms: number;
+            attempts: number;
+            /** @enum {string} */
+            outcome: "running" | "ok" | "failed" | "declined" | "cut_short";
+            /** @description A file this call read was erased */
+            erased: boolean;
+        };
+        ModelCallList: {
+            calls: components["schemas"]["ModelCallSummary"][];
+        };
+        ModelCallSource: {
+            label: string;
+            /** @description Set when the text came from a file of the matter. */
+            passageId: string;
+            text: string;
+        };
+        ModelCall: {
+            summary: components["schemas"]["ModelCallSummary"];
+            /** @description The rules and the recipe, as sent. */
+            instructions: string;
+            /** @description Sent after the instructions, each inside a source tag. */
+            sources: components["schemas"]["ModelCallSource"][];
+            /** @description The conversation */
+            turns: {
+                [key: string]: unknown;
+            }[];
+            tools: {
+                [key: string]: unknown;
+            }[];
+            jsonSchema: string;
+            reply: string;
+            /** @description Tools the model asked for. */
+            replyCalls: {
+                [key: string]: unknown;
+            }[];
+            /** @description Of the prompt exactly as the model's provider got it. */
+            promptSha256: string;
+            /** @description The route: provider, model and limits. */
+            settings: {
+                [key: string]: unknown;
+            };
+        };
         NewQuestion: {
             /** Format: uuid */
             id: string;
@@ -527,6 +631,56 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["PassageView"];
+                };
+            };
+        };
+    };
+    listModelCalls: {
+        parameters: {
+            query?: {
+                /** @description Only the calls for one piece of work, such as question:<id> or table:<id>. */
+                work?: string;
+                /** @description The last call already shown */
+                before?: string;
+            };
+            header?: never;
+            path: {
+                projectId: components["parameters"]["ProjectId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description ok */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ModelCallList"];
+                };
+            };
+        };
+    };
+    getModelCall: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                projectId: components["parameters"]["ProjectId"];
+                callId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description ok */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ModelCall"];
                 };
             };
         };

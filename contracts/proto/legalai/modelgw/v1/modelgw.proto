@@ -21,7 +21,9 @@ message GenerateRequest {
 }
 // The gateway only passes a request for a tool back to the caller. It runs nothing.
 message Tool { string name = 1; string description = 2; string input_schema = 3; }
-message Source { string id = 1; string text = 2; }
+// passage_id is set when the text comes from a file of the matter, so that
+// erasing that file also takes its words out of the record of the call.
+message Source { string id = 1; string text = 2; string passage_id = 3; }
 message Turn {
   enum Role { ROLE_UNSPECIFIED = 0; ROLE_USER = 1; ROLE_ASSISTANT = 2; }
   Role role = 1;
@@ -51,3 +53,55 @@ message EmbedRequest {
 }
 message EmbedResponse { string model = 1; repeated Vector vectors = 2; }
 message Vector { repeated float values = 1; }
+
+// What the gateway keeps of each model call made for a matter: exactly what went
+// to the model and what came back. Only the matter's owners and editors can read
+// it, with their own identity in x-legalai-scope. Firm admins cannot.
+service RecordService {
+  rpc ListCalls(ListCallsRequest) returns (ListCallsResponse);
+  rpc GetCall(GetCallRequest) returns (GetCallResponse);
+}
+// Erasing follows a deletion that core allows, like every other service.
+service RecordEraseService {
+  rpc EraseRecords(EraseRecordsRequest) returns (EraseRecordsResponse);
+}
+message ListCallsRequest {
+  string project_id = 1;
+  string work = 2;      // "question:<id>" and the like; empty for the whole matter
+  string before = 3;    // a call's ID, to read further back
+  int32 limit = 4;      // 1 to 200
+}
+message ListCallsResponse { repeated CallSummary calls = 1; }
+message CallSummary {
+  string id = 1;
+  int64 at = 2;          // Unix milliseconds
+  string person_id = 3;
+  string work = 4;       // what the call was for, as the caller said
+  string reference = 5;  // the request's reference, as in the logs
+  string job = 6;
+  string provider = 7;
+  string model = 8;
+  int64 input_tokens = 9;
+  int64 output_tokens = 10;
+  int64 cached_tokens = 11;
+  int64 ms = 12;
+  int32 attempts = 13;
+  string outcome = 14;   // ok, failed, declined, cut_short or running
+  bool erased = 15;      // a file it read was erased, and with it these words
+  string kind = 16;      // generate or embed
+}
+message GetCallRequest { string id = 1; string project_id = 2; }
+message GetCallResponse {
+  CallSummary summary = 1;
+  string instructions = 2;        // the rules, the evidence rule and the recipe, as sent
+  repeated Source sources = 3;    // as sent, inside <source> tags after the instructions
+  string turns_json = 4;          // the conversation, as the caller gave it
+  string tools_json = 5;
+  string json_schema = 6;
+  string reply = 7;               // the text that came back
+  string reply_calls_json = 8;    // tools the model asked for
+  string prompt_sha256 = 9;       // of the prompt exactly as the provider got it
+  string settings_json = 10;      // the route: provider, model and limits
+}
+message EraseRecordsRequest { string deletion_id = 1; bool count_only = 2; repeated string passages = 3; /* of the file, from search */ }
+message EraseRecordsResponse { int64 found = 1; }

@@ -20,13 +20,15 @@ import (
 	"legalai.local/legalai/libs/go/usage"
 	"legalai.local/legalai/services/modelgw/internal/meter"
 	"legalai.local/legalai/services/modelgw/internal/provider"
+	"legalai.local/legalai/services/modelgw/internal/records"
 	"legalai.local/legalai/services/modelgw/internal/routes"
 )
 
 const maxTexts, maxPrompt = 128, 400_000
 
 type Server struct {
-	Meter *meter.Meter // nil counts nothing
+	Meter   *meter.Meter   // nil counts nothing
+	Records *records.Store // nil keeps no record; production always has one
 	pb.UnimplementedModelGatewayServiceServer
 	table     *routes.Table
 	providers map[string]provider.Provider
@@ -35,6 +37,7 @@ type Server struct {
 }
 
 func New(t *routes.Table, p map[string]provider.Provider) *Server {
+	records.Evidence = evidenceRule
 	n := t.Defaults.MaxParallel
 	// Bulk work can never take the last place, so a waiting lawyer goes first.
 	return &Server{table: t, providers: p, all: make(chan struct{}, n), bulk: make(chan struct{}, max(1, n-1)), wait: 250 * time.Millisecond}
@@ -233,18 +236,26 @@ func (s *Server) Generate(in *pb.GenerateRequest, out pb.ModelGatewayService_Gen
 		return status.FromContextError(err).Err()
 	}
 	defer leave()
+	// No record, no call: a matter's model call is never made unless it can be shown later.
+	rec, err := s.Records.Start(out.Context(), "generate", in.Job, r.Provider, r.Model, r, in, prompt)
+	if err != nil {
+		slog.ErrorContext(out.Context(), "a model call was refused, because it could not be recorded", "job", in.Job)
+		return status.Error(codes.Unavailable, "try again")
+	}
 	began, sent := time.Now(), false
 	emit := func(e provider.Event) error {
 		sent = true
 		switch {
 		case e.Call != nil:
+			rec.Asked(e.Call.ID, e.Call.Name, string(e.Call.Input))
 			return out.Send(&pb.GenerateResponse{Event: &pb.GenerateResponse_Call{Call: &pb.ToolCall{Id: e.Call.ID, Name: e.Call.Name, Input: string(e.Call.Input)}}})
 		case e.State != nil:
 			return out.Send(&pb.GenerateResponse{Event: &pb.GenerateResponse_State{State: &pb.ModelState{Model: r.Model, Data: e.State}}})
 		}
+		rec.Text(e.Text)
 		return out.Send(&pb.GenerateResponse{Event: &pb.GenerateResponse_Delta{Delta: e.Text}})
 	}
-	use, err := s.retry(out.Context(), r, func(ctx context.Context) (provider.Usage, error) { return p.Generate(ctx, r, prompt, emit) }, func() bool { return !sent })
+	use, err := s.retry(out.Context(), r, func(ctx context.Context) (provider.Usage, error) { rec.Try(); return p.Generate(ctx, r, prompt, emit) }, func() bool { return !sent })
 	if err != nil && !sent && r.Fallback != "" && errors.Is(err, provider.ErrBusy) {
 		if fr, fp, ferr := s.route(r.Fallback); ferr == nil {
 			slog.WarnContext(out.Context(), "using the fallback model", "job", in.Job)
@@ -252,11 +263,17 @@ func (s *Server) Generate(in *pb.GenerateRequest, out pb.ModelGatewayService_Gen
 			if prompt, err = Build(in, fr.Model); err != nil {
 				return status.Error(codes.InvalidArgument, err.Error())
 			}
-			use, err = s.retry(out.Context(), fr, func(ctx context.Context) (provider.Usage, error) { return fp.Generate(ctx, fr, prompt, emit) }, func() bool { return !sent })
+			use, err = s.retry(out.Context(), fr, func(ctx context.Context) (provider.Usage, error) {
+				rec.Try()
+				return fp.Generate(ctx, fr, prompt, emit)
+			}, func() bool { return !sent })
 		}
 	}
 	measure(in.Job, r.Model, use, err, began)
 	s.count(out.Context(), in.Job, r.Model, use) // a call that failed halfway was paid for too
+	if ferr := rec.Finish(r.Model, use.Input, use.Output, use.Cached, ending(err, use)); ferr != nil {
+		slog.ErrorContext(out.Context(), "the end of a model call could not be recorded", "job", in.Job)
+	}
 	// Never log the prompt or the answer.
 	line := []any{"job", in.Job, "model", r.Model, "input", use.Input, "output", use.Output, "cached", use.Cached, "ms", time.Since(began).Milliseconds(), "ok", err == nil}
 	if who, ok := usage.From(out.Context()); ok { // IDs only, so a call can be found by its matter
@@ -267,6 +284,19 @@ func (s *Server) Generate(in *pb.GenerateRequest, out pb.ModelGatewayService_Gen
 		return grpcError(err)
 	}
 	return out.Send(&pb.GenerateResponse{Event: &pb.GenerateResponse_Done{Done: &pb.Usage{Model: r.Model, InputTokens: use.Input, OutputTokens: use.Output, CachedTokens: use.Cached, CutShort: use.CutShort, Declined: use.Declined, ContextTokens: int64(r.ContextTokens)}}})
+}
+
+// ending is how a call ended, for its record.
+func ending(err error, u provider.Usage) string {
+	switch {
+	case err != nil:
+		return "failed"
+	case u.Declined:
+		return "declined"
+	case u.CutShort:
+		return "cut_short"
+	}
+	return "ok"
 }
 
 // measure counts for the dashboards. The job and the model come from our routes.
@@ -317,12 +347,23 @@ func (s *Server) Embed(ctx context.Context, in *pb.EmbedRequest) (*pb.EmbedRespo
 	}
 	defer leave()
 	var vectors [][]float32
+	// The record of an embedding call keeps no text: only that it happened, for what,
+	// and how much. Its texts are passages of files or the lawyer's own question.
+	rec, err := s.Records.Start(ctx, "embed", in.Job, r.Provider, r.Model, r, nil, nil)
+	if err != nil {
+		slog.ErrorContext(ctx, "a model call was refused, because it could not be recorded", "job", in.Job)
+		return nil, status.Error(codes.Unavailable, "try again")
+	}
 	began := time.Now()
 	use, err := s.retry(ctx, r, func(ctx context.Context) (u provider.Usage, err error) {
+		rec.Try()
 		vectors, u.Input, err = p.Embed(ctx, r, texts)
 		return u, err
 	}, func() bool { return true })
 	measure(in.Job, r.Model, use, err, began)
+	if ferr := rec.Finish(r.Model, use.Input, 0, 0, ending(err, use)); ferr != nil {
+		slog.ErrorContext(ctx, "the end of a model call could not be recorded", "job", in.Job)
+	}
 	// A line for a firm's work only: loading public law makes thousands of these.
 	if who, ok := usage.From(ctx); ok {
 		slog.InfoContext(ctx, "model call", "job", in.Job, "model", r.Model, "texts", len(texts), "input", use.Input, "ms", time.Since(began).Milliseconds(), "ok", err == nil,

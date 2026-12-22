@@ -104,8 +104,11 @@ services:
     ports: { grpc: 9086 }
     listen: { MODELGW_ADDR: grpc }
     callers: { grpc: [research, agents-worker, search, corpus] }
-    settings: [OLLAMA_URL, CORE_GRPC_ADDR]
-    reaches: [models, core]
+    settings: [OLLAMA_URL, CORE_GRPC_ADDR, SCOPE_PUBLIC_KEY]
+    # The record of each model call for a matter: no record, no call.
+    secrets: [MODELGW_DB_WRITE_URL, MODELGW_DB_READ_URL]
+    reaches: [models, core, postgres]
+    migrate: true
   corpus:
     replicas: 2
     args: [serve]

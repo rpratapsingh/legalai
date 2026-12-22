@@ -1,0 +1,201 @@
+package migrations_test
+
+import (
+	"context"
+	"strings"
+	"testing"
+
+	"github.com/google/uuid"
+	"github.com/jackc/pgx/v5"
+
+	"legalai.local/legalai/libs/go/testdb"
+	coredb "legalai.local/legalai/services/core/migrations"
+	"legalai.local/legalai/services/modelgw/migrations"
+)
+
+type world struct {
+	t                                                  *testing.T
+	admin, app                                         *pgx.Conn
+	firm, other, owner, editor, viewer, boss, stranger uuid.UUID
+	project, elsewhere, client                         uuid.UUID
+}
+
+func setup(t *testing.T) *world {
+	t.Helper()
+	ctx := context.Background()
+	a, b := testdb.NewWith(t, "app_modelgw", testdb.Set{Schema: "core", Files: coredb.FS}, testdb.Set{Schema: "modelgw", Files: migrations.FS})
+	w := &world{t: t, firm: uuid.New(), other: uuid.New(), owner: uuid.New(), editor: uuid.New(), viewer: uuid.New(), boss: uuid.New(), stranger: uuid.New(), project: uuid.New(), elsewhere: uuid.New(), client: uuid.New()}
+	var err error
+	if w.admin, err = pgx.Connect(ctx, a); err != nil {
+		t.Fatal(err)
+	}
+	if w.app, err = pgx.Connect(ctx, b); err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { w.admin.Close(ctx); w.app.Close(ctx) })
+	w.sql("INSERT INTO core.firms VALUES ($1,'F'),($2,'G')", w.firm, w.other)
+	for i, p := range []uuid.UUID{w.owner, w.editor, w.viewer, w.boss} {
+		w.sql("INSERT INTO core.users (id,firm_id,email,is_admin) VALUES ($1,$2,$3,$4)", p, w.firm, p.String()+"@f.test", i == 3)
+	}
+	w.sql("INSERT INTO core.users (id,firm_id,email) VALUES ($1,$2,'s@g.test')", w.stranger, w.other)
+	w.sql("INSERT INTO core.clients (id,firm_id,name,created_by) VALUES ($1,$2,'C',$3)", w.client, w.firm, w.owner)
+	w.sql("INSERT INTO core.projects (id,firm_id,client_id,name,kind) VALUES ($1,$3,$4,'P','contract'),($2,$3,$4,'O','contract')", w.project, w.elsewhere, w.firm, w.client)
+	for p, role := range map[uuid.UUID]string{w.owner: "owner", w.editor: "editor", w.viewer: "viewer"} {
+		w.sql("INSERT INTO core.project_access (firm_id,user_id,project_id,role) VALUES ($1,$2,$3,$4)", w.firm, p, w.project, role)
+	}
+	return w
+}
+
+func (w *world) sql(q string, a ...any) {
+	w.t.Helper()
+	if _, err := w.admin.Exec(context.Background(), q, a...); err != nil {
+		w.t.Fatal(err)
+	}
+}
+
+func (w *world) number(q string, a ...any) (n int) {
+	w.t.Helper()
+	if err := w.admin.QueryRow(context.Background(), q, a...).Scan(&n); err != nil {
+		w.t.Fatal(err)
+	}
+	return n
+}
+
+// record writes a call the way the gateway does, as app_modelgw.
+func (w *world) record(project uuid.UUID, passage string, reply string) uuid.UUID {
+	w.t.Helper()
+	id, ctx := uuid.New(), context.Background()
+	sources := `[{"id":"S1","text":"` + reply + `","passageId":"` + passage + `"},{"id":"S2","text":"A judgment of the court."}]`
+	if _, err := w.app.Exec(ctx, `SELECT modelgw.start_call($1,$2,$3,$4,'generate','question:`+uuid.NewString()+`','','research_answer','ollama','qwen3:1.7b','{}','Answer from the sources.','[]','','[{"role":"user","text":"What stopped?"}]',$5,$6,'abc')`,
+		id, w.firm, project, w.owner, sources, []string{passage}); err != nil {
+		w.t.Fatal(err)
+	}
+	if _, err := w.app.Exec(ctx, `SELECT modelgw.finish_call($1,'',$2,'[]',10,5,0,120,1,'ok')`, id, reply); err != nil {
+		w.t.Fatal(err)
+	}
+	return id
+}
+
+// as reads with one person's identity, as tenantdb does.
+func (w *world) as(firm, person uuid.UUID, q string, a ...any) (n int) {
+	w.t.Helper()
+	ctx := context.Background()
+	err := pgx.BeginFunc(ctx, w.app, func(tx pgx.Tx) error {
+		if _, err := tx.Exec(ctx, `SELECT set_config('app.firm_id',$1,true), set_config('app.user_id',$2,true)`, firm.String(), person.String()); err != nil {
+			return err
+		}
+		return tx.QueryRow(ctx, q, a...).Scan(&n)
+	})
+	if err != nil {
+		w.t.Fatal(err)
+	}
+	return n
+}
+
+func TestOnlyOwnersAndEditorsReadARecord(t *testing.T) {
+	w := setup(t)
+	w.record(w.project, "p1", "It stopped.")
+	for who, want := range map[uuid.UUID]int{w.owner: 1, w.editor: 1, w.viewer: 0, w.boss: 0} {
+		if got := w.as(w.firm, who, "SELECT count(*) FROM modelgw.calls") + w.as(w.firm, who, "SELECT count(*) FROM modelgw.call_sources")/2; got != 2*want {
+			t.Errorf("%v sees %d", who, got)
+		}
+	}
+	if n := w.as(w.other, w.stranger, "SELECT count(*) FROM modelgw.calls"); n != 0 {
+		t.Error("another firm sees a record")
+	}
+}
+
+func TestARecordCannotBeChanged(t *testing.T) {
+	w := setup(t)
+	id := w.record(w.project, "p1", "It stopped.")
+	ctx := context.Background()
+	for _, q := range []string{"UPDATE modelgw.calls SET reply='Something else'", "DELETE FROM modelgw.calls", "INSERT INTO modelgw.call_sources (call_id,ordinal,firm_id,project_id,label,text) SELECT id,9,firm_id,project_id,'S9','x' FROM modelgw.calls"} {
+		if _, err := w.app.Exec(ctx, q); err == nil || !strings.Contains(err.Error(), "permission denied") {
+			t.Errorf("%s: %v", q, err)
+		}
+	}
+	if _, err := w.app.Exec(ctx, `SELECT modelgw.finish_call($1,'','Something else','[]',1,1,0,1,1,'ok')`, id); err != nil {
+		t.Fatal(err)
+	}
+	if w.number("SELECT count(*) FROM modelgw.calls WHERE reply='It stopped.' AND outcome='ok'") != 1 {
+		t.Error("a finished call was written again")
+	}
+}
+
+func (w *world) deletion(document *uuid.UUID) uuid.UUID {
+	return w.deletionOf(w.project, document, "erasing")
+}
+
+func (w *world) deletionOf(project uuid.UUID, document *uuid.UUID, state string) uuid.UUID {
+	id := uuid.New()
+	w.sql("INSERT INTO core.deletions (id,firm_id,project_id,client_id,document_id,matter,client,state,asked_by,decided_by,erase_after) VALUES ($1,$2,$3,$4,$5,'P','C',$6,$7,$8,now())",
+		id, w.firm, project, w.client, document, state, w.owner, uuid.New())
+	return id
+}
+
+func TestErasingAFileTakesItsWordsOutOfEveryCall(t *testing.T) {
+	w := setup(t)
+	read := w.record(w.project, "p1", "The loom zanzibar stopped.")
+	other := w.record(w.project, "p2", "Another file.")
+	there := w.record(w.elsewhere, "p1", "The loom zanzibar stopped.")
+	doc := uuid.New()
+	id := w.deletion(&doc)
+	erase := func(count bool) int { return w.number("SELECT modelgw.erase($1,$2,$3)", id, []string{"p1"}, count) }
+	if a, b, c := erase(true), erase(false), erase(true); a != 1 || b != 1 || c != 0 {
+		t.Errorf("counted %d, erased %d, left %d", a, b, c)
+	}
+	if w.number("SELECT count(*) FROM modelgw.call_sources s JOIN modelgw.calls c ON c.id=s.call_id WHERE c.project_id=$1 AND (s.text LIKE '%zanzibar%' OR c.reply LIKE '%zanzibar%')", w.project)+
+		w.number("SELECT count(*) FROM modelgw.calls WHERE id=$1 AND turns::text LIKE '%stopped%'", read) != 0 {
+		t.Error("the file's words are still in a record")
+	}
+	if w.number("SELECT count(*) FROM modelgw.calls WHERE id=$1 AND erased AND instructions <> '' AND job='research_answer'", read) != 1 {
+		t.Error("the call itself should stay, marked as erased")
+	}
+	if w.number("SELECT count(*) FROM modelgw.call_sources WHERE call_id=$1 AND label='S2' AND text <> ''", read) != 1 {
+		t.Error("the judgment beside it should stay")
+	}
+	if w.number("SELECT count(*) FROM modelgw.calls WHERE id IN ($1,$2) AND NOT erased AND reply <> ''", other, there) != 2 {
+		t.Error("a call that did not read the file, or another matter, was touched")
+	}
+}
+
+func TestErasingAMatterTakesEveryCall(t *testing.T) {
+	w := setup(t)
+	w.record(w.project, "p1", "a")
+	w.record(w.project, "p2", "b")
+	w.record(w.elsewhere, "p3", "c")
+	id := w.deletion(nil)
+	if n := w.number("SELECT modelgw.erase($1,'{}',false)", id); n != 2 {
+		t.Errorf("erased %d", n)
+	}
+	if w.number("SELECT count(*) FROM modelgw.calls")+w.number("SELECT count(*) FROM modelgw.call_sources") != 1+2 {
+		t.Error("the matter's calls or another matter's were wrong")
+	}
+	if w.number("SELECT modelgw.erase($1,'{}',false)", w.deletionOf(w.elsewhere, nil, "trash")) != 0 {
+		t.Error("erased without core's leave")
+	}
+}
+
+// A new table with a project_id that the erase function does not name would
+// survive the deletion of its matter.
+func TestEveryTableOfAMatterIsErased(t *testing.T) {
+	w := setup(t)
+	var body string
+	if err := w.admin.QueryRow(context.Background(), "SELECT prosrc FROM pg_proc WHERE oid='modelgw.erase(uuid,text[],boolean)'::regprocedure").Scan(&body); err != nil {
+		t.Fatal(err)
+	}
+	rows, err := w.admin.Query(context.Background(), "SELECT table_name FROM information_schema.columns WHERE table_schema='modelgw' AND column_name='project_id'")
+	if err != nil {
+		t.Fatal(err)
+	}
+	names, err := pgx.CollectRows(rows, pgx.RowTo[string])
+	if err != nil || len(names) != 2 {
+		t.Fatalf("found %v, %v", names, err)
+	}
+	for _, n := range names {
+		// call_sources goes with its call, or is blanked by its passage.
+		if !strings.Contains(body, "modelgw."+n) {
+			t.Errorf("modelgw.%s is not erased with its matter", n)
+		}
+	}
+}

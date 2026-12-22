@@ -24,7 +24,7 @@ const (
 
 var logKinds = map[LogKind][]string{
 	LogSignin:    {"session"},
-	LogUse:       {"matter", "question", "source", "files", "work"},
+	LogUse:       {"matter", "question", "source", "files", "work", "record"},
 	LogFiles:     {"document", "folder"},
 	LogAccess:    {"project", "client", "member", "group", "owner", "wall", "person", "sync", "usage"},
 	LogDeletions: {"deletion", "hold"},
@@ -251,6 +251,8 @@ func said(action, about string, d logDetail) string {
 		return "Asked a question"
 	case "source.opened":
 		return "Opened a source in a file"
+	case "record.opened":
+		return "Opened the record of a model call"
 	case "files.searched":
 		return "Searched the files"
 	case "work.started":

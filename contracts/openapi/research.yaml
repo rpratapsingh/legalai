@@ -35,6 +35,21 @@ paths:
       operationId: getFilePassage
       description: A cited passage from this project's documents, with the passages just before and after it.
       responses: { "200": { description: ok, content: { application/json: { schema: { $ref: "#/components/schemas/PassageView" } } } } }
+  /v1/projects/{projectId}/model-calls:
+    parameters: [{ $ref: "#/components/parameters/ProjectId" }]
+    get:
+      operationId: listModelCalls
+      description: "The record of each model call made for this matter, newest first. Only the matter's owners and editors can read it; anyone else gets not found."
+      parameters:
+        - { name: work, in: query, description: "Only the calls for one piece of work, such as question:<id> or table:<id>.", schema: { type: string, maxLength: 100, pattern: "^[a-z_]{1,20}:[0-9a-f-]{36}$" } }
+        - { name: before, in: query, description: The last call already shown, to read further back., schema: { type: string, format: uuid } }
+      responses: { "200": { description: ok, content: { application/json: { schema: { $ref: "#/components/schemas/ModelCallList" } } } } }
+  /v1/projects/{projectId}/model-calls/{callId}:
+    parameters: [{ $ref: "#/components/parameters/ProjectId" }, { name: callId, in: path, required: true, schema: { type: string, format: uuid } }]
+    get:
+      operationId: getModelCall
+      description: "Exactly what one model call sent and got back. Opening it is written to the activity log."
+      responses: { "200": { description: ok, content: { application/json: { schema: { $ref: "#/components/schemas/ModelCall" } } } } }
   /v1/act-sections/{versionId}:
     parameters: [{ name: versionId, in: path, required: true, schema: { type: string, format: uuid } }]
     get:
@@ -53,6 +68,42 @@ components:
     QuestionId: { name: questionId, in: path, required: true, schema: { type: string, format: uuid } }
   schemas:
     Status: { type: string, enum: [running, answered, nothing_found, refused, needs_confirmation, stopped, failed] }
+    ModelCallSummary:
+      type: object
+      required: [id, at, personId, work, reference, kind, job, provider, model, inputTokens, outputTokens, cachedTokens, ms, attempts, outcome, erased]
+      properties:
+        id: { type: string, format: uuid }
+        at: { type: string, format: date-time }
+        personId: { type: string, format: uuid }
+        work: { type: string, description: "What the call was for, such as question:<id>." }
+        reference: { type: string, description: The reference of the request, as in the logs. }
+        kind: { type: string, enum: [generate, embed] }
+        job: { type: string }
+        provider: { type: string }
+        model: { type: string }
+        inputTokens: { type: integer, format: int64 }
+        outputTokens: { type: integer, format: int64 }
+        cachedTokens: { type: integer, format: int64 }
+        ms: { type: integer, format: int64 }
+        attempts: { type: integer }
+        outcome: { type: string, enum: [running, ok, failed, declined, cut_short] }
+        erased: { type: boolean, description: A file this call read was erased, and with it the file's words and the reply. }
+    ModelCallList: { type: object, required: [calls], properties: { calls: { type: array, items: { $ref: "#/components/schemas/ModelCallSummary" } } } }
+    ModelCallSource: { type: object, required: [label, passageId, text], properties: { label: { type: string }, passageId: { type: string, description: Set when the text came from a file of the matter. }, text: { type: string } } }
+    ModelCall:
+      type: object
+      required: [summary, instructions, sources, turns, tools, jsonSchema, reply, replyCalls, promptSha256, settings]
+      properties:
+        summary: { $ref: "#/components/schemas/ModelCallSummary" }
+        instructions: { type: string, description: "The rules and the recipe, as sent." }
+        sources: { type: array, items: { $ref: "#/components/schemas/ModelCallSource" }, description: "Sent after the instructions, each inside a source tag." }
+        turns: { type: array, items: { type: object, additionalProperties: true }, description: The conversation, as the caller gave it. }
+        tools: { type: array, items: { type: object, additionalProperties: true } }
+        jsonSchema: { type: string }
+        reply: { type: string }
+        replyCalls: { type: array, items: { type: object, additionalProperties: true }, description: Tools the model asked for. }
+        promptSha256: { type: string, description: Of the prompt exactly as the model's provider got it. }
+        settings: { type: object, additionalProperties: true, description: "The route: provider, model and limits." }
     NewQuestion:
       type: object
       required: [id, text]

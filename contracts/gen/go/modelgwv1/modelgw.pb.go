@@ -225,10 +225,13 @@ func (x *Tool) GetInputSchema() string {
 	return ""
 }
 
+// passage_id is set when the text comes from a file of the matter, so that
+// erasing that file also takes its words out of the record of the call.
 type Source struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
 	Id            string                 `protobuf:"bytes,1,opt,name=id,proto3" json:"id,omitempty"`
 	Text          string                 `protobuf:"bytes,2,opt,name=text,proto3" json:"text,omitempty"`
+	PassageId     string                 `protobuf:"bytes,3,opt,name=passage_id,json=passageId,proto3" json:"passage_id,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -273,6 +276,13 @@ func (x *Source) GetId() string {
 func (x *Source) GetText() string {
 	if x != nil {
 		return x.Text
+	}
+	return ""
+}
+
+func (x *Source) GetPassageId() string {
+	if x != nil {
+		return x.PassageId
 	}
 	return ""
 }
@@ -1005,6 +1015,554 @@ func (x *Vector) GetValues() []float32 {
 	return nil
 }
 
+type ListCallsRequest struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	ProjectId     string                 `protobuf:"bytes,1,opt,name=project_id,json=projectId,proto3" json:"project_id,omitempty"`
+	Work          string                 `protobuf:"bytes,2,opt,name=work,proto3" json:"work,omitempty"`     // "question:<id>" and the like; empty for the whole matter
+	Before        string                 `protobuf:"bytes,3,opt,name=before,proto3" json:"before,omitempty"` // a call's ID, to read further back
+	Limit         int32                  `protobuf:"varint,4,opt,name=limit,proto3" json:"limit,omitempty"`  // 1 to 200
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *ListCallsRequest) Reset() {
+	*x = ListCallsRequest{}
+	mi := &file_legalai_modelgw_v1_modelgw_proto_msgTypes[13]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ListCallsRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ListCallsRequest) ProtoMessage() {}
+
+func (x *ListCallsRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_legalai_modelgw_v1_modelgw_proto_msgTypes[13]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ListCallsRequest.ProtoReflect.Descriptor instead.
+func (*ListCallsRequest) Descriptor() ([]byte, []int) {
+	return file_legalai_modelgw_v1_modelgw_proto_rawDescGZIP(), []int{13}
+}
+
+func (x *ListCallsRequest) GetProjectId() string {
+	if x != nil {
+		return x.ProjectId
+	}
+	return ""
+}
+
+func (x *ListCallsRequest) GetWork() string {
+	if x != nil {
+		return x.Work
+	}
+	return ""
+}
+
+func (x *ListCallsRequest) GetBefore() string {
+	if x != nil {
+		return x.Before
+	}
+	return ""
+}
+
+func (x *ListCallsRequest) GetLimit() int32 {
+	if x != nil {
+		return x.Limit
+	}
+	return 0
+}
+
+type ListCallsResponse struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Calls         []*CallSummary         `protobuf:"bytes,1,rep,name=calls,proto3" json:"calls,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *ListCallsResponse) Reset() {
+	*x = ListCallsResponse{}
+	mi := &file_legalai_modelgw_v1_modelgw_proto_msgTypes[14]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ListCallsResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ListCallsResponse) ProtoMessage() {}
+
+func (x *ListCallsResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_legalai_modelgw_v1_modelgw_proto_msgTypes[14]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ListCallsResponse.ProtoReflect.Descriptor instead.
+func (*ListCallsResponse) Descriptor() ([]byte, []int) {
+	return file_legalai_modelgw_v1_modelgw_proto_rawDescGZIP(), []int{14}
+}
+
+func (x *ListCallsResponse) GetCalls() []*CallSummary {
+	if x != nil {
+		return x.Calls
+	}
+	return nil
+}
+
+type CallSummary struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Id            string                 `protobuf:"bytes,1,opt,name=id,proto3" json:"id,omitempty"`
+	At            int64                  `protobuf:"varint,2,opt,name=at,proto3" json:"at,omitempty"` // Unix milliseconds
+	PersonId      string                 `protobuf:"bytes,3,opt,name=person_id,json=personId,proto3" json:"person_id,omitempty"`
+	Work          string                 `protobuf:"bytes,4,opt,name=work,proto3" json:"work,omitempty"`           // what the call was for, as the caller said
+	Reference     string                 `protobuf:"bytes,5,opt,name=reference,proto3" json:"reference,omitempty"` // the request's reference, as in the logs
+	Job           string                 `protobuf:"bytes,6,opt,name=job,proto3" json:"job,omitempty"`
+	Provider      string                 `protobuf:"bytes,7,opt,name=provider,proto3" json:"provider,omitempty"`
+	Model         string                 `protobuf:"bytes,8,opt,name=model,proto3" json:"model,omitempty"`
+	InputTokens   int64                  `protobuf:"varint,9,opt,name=input_tokens,json=inputTokens,proto3" json:"input_tokens,omitempty"`
+	OutputTokens  int64                  `protobuf:"varint,10,opt,name=output_tokens,json=outputTokens,proto3" json:"output_tokens,omitempty"`
+	CachedTokens  int64                  `protobuf:"varint,11,opt,name=cached_tokens,json=cachedTokens,proto3" json:"cached_tokens,omitempty"`
+	Ms            int64                  `protobuf:"varint,12,opt,name=ms,proto3" json:"ms,omitempty"`
+	Attempts      int32                  `protobuf:"varint,13,opt,name=attempts,proto3" json:"attempts,omitempty"`
+	Outcome       string                 `protobuf:"bytes,14,opt,name=outcome,proto3" json:"outcome,omitempty"` // ok, failed, declined, cut_short or running
+	Erased        bool                   `protobuf:"varint,15,opt,name=erased,proto3" json:"erased,omitempty"`  // a file it read was erased, and with it these words
+	Kind          string                 `protobuf:"bytes,16,opt,name=kind,proto3" json:"kind,omitempty"`       // generate or embed
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *CallSummary) Reset() {
+	*x = CallSummary{}
+	mi := &file_legalai_modelgw_v1_modelgw_proto_msgTypes[15]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *CallSummary) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*CallSummary) ProtoMessage() {}
+
+func (x *CallSummary) ProtoReflect() protoreflect.Message {
+	mi := &file_legalai_modelgw_v1_modelgw_proto_msgTypes[15]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use CallSummary.ProtoReflect.Descriptor instead.
+func (*CallSummary) Descriptor() ([]byte, []int) {
+	return file_legalai_modelgw_v1_modelgw_proto_rawDescGZIP(), []int{15}
+}
+
+func (x *CallSummary) GetId() string {
+	if x != nil {
+		return x.Id
+	}
+	return ""
+}
+
+func (x *CallSummary) GetAt() int64 {
+	if x != nil {
+		return x.At
+	}
+	return 0
+}
+
+func (x *CallSummary) GetPersonId() string {
+	if x != nil {
+		return x.PersonId
+	}
+	return ""
+}
+
+func (x *CallSummary) GetWork() string {
+	if x != nil {
+		return x.Work
+	}
+	return ""
+}
+
+func (x *CallSummary) GetReference() string {
+	if x != nil {
+		return x.Reference
+	}
+	return ""
+}
+
+func (x *CallSummary) GetJob() string {
+	if x != nil {
+		return x.Job
+	}
+	return ""
+}
+
+func (x *CallSummary) GetProvider() string {
+	if x != nil {
+		return x.Provider
+	}
+	return ""
+}
+
+func (x *CallSummary) GetModel() string {
+	if x != nil {
+		return x.Model
+	}
+	return ""
+}
+
+func (x *CallSummary) GetInputTokens() int64 {
+	if x != nil {
+		return x.InputTokens
+	}
+	return 0
+}
+
+func (x *CallSummary) GetOutputTokens() int64 {
+	if x != nil {
+		return x.OutputTokens
+	}
+	return 0
+}
+
+func (x *CallSummary) GetCachedTokens() int64 {
+	if x != nil {
+		return x.CachedTokens
+	}
+	return 0
+}
+
+func (x *CallSummary) GetMs() int64 {
+	if x != nil {
+		return x.Ms
+	}
+	return 0
+}
+
+func (x *CallSummary) GetAttempts() int32 {
+	if x != nil {
+		return x.Attempts
+	}
+	return 0
+}
+
+func (x *CallSummary) GetOutcome() string {
+	if x != nil {
+		return x.Outcome
+	}
+	return ""
+}
+
+func (x *CallSummary) GetErased() bool {
+	if x != nil {
+		return x.Erased
+	}
+	return false
+}
+
+func (x *CallSummary) GetKind() string {
+	if x != nil {
+		return x.Kind
+	}
+	return ""
+}
+
+type GetCallRequest struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Id            string                 `protobuf:"bytes,1,opt,name=id,proto3" json:"id,omitempty"`
+	ProjectId     string                 `protobuf:"bytes,2,opt,name=project_id,json=projectId,proto3" json:"project_id,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *GetCallRequest) Reset() {
+	*x = GetCallRequest{}
+	mi := &file_legalai_modelgw_v1_modelgw_proto_msgTypes[16]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *GetCallRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*GetCallRequest) ProtoMessage() {}
+
+func (x *GetCallRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_legalai_modelgw_v1_modelgw_proto_msgTypes[16]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use GetCallRequest.ProtoReflect.Descriptor instead.
+func (*GetCallRequest) Descriptor() ([]byte, []int) {
+	return file_legalai_modelgw_v1_modelgw_proto_rawDescGZIP(), []int{16}
+}
+
+func (x *GetCallRequest) GetId() string {
+	if x != nil {
+		return x.Id
+	}
+	return ""
+}
+
+func (x *GetCallRequest) GetProjectId() string {
+	if x != nil {
+		return x.ProjectId
+	}
+	return ""
+}
+
+type GetCallResponse struct {
+	state          protoimpl.MessageState `protogen:"open.v1"`
+	Summary        *CallSummary           `protobuf:"bytes,1,opt,name=summary,proto3" json:"summary,omitempty"`
+	Instructions   string                 `protobuf:"bytes,2,opt,name=instructions,proto3" json:"instructions,omitempty"`            // the rules, the evidence rule and the recipe, as sent
+	Sources        []*Source              `protobuf:"bytes,3,rep,name=sources,proto3" json:"sources,omitempty"`                      // as sent, inside <source> tags after the instructions
+	TurnsJson      string                 `protobuf:"bytes,4,opt,name=turns_json,json=turnsJson,proto3" json:"turns_json,omitempty"` // the conversation, as the caller gave it
+	ToolsJson      string                 `protobuf:"bytes,5,opt,name=tools_json,json=toolsJson,proto3" json:"tools_json,omitempty"`
+	JsonSchema     string                 `protobuf:"bytes,6,opt,name=json_schema,json=jsonSchema,proto3" json:"json_schema,omitempty"`
+	Reply          string                 `protobuf:"bytes,7,opt,name=reply,proto3" json:"reply,omitempty"`                                           // the text that came back
+	ReplyCallsJson string                 `protobuf:"bytes,8,opt,name=reply_calls_json,json=replyCallsJson,proto3" json:"reply_calls_json,omitempty"` // tools the model asked for
+	PromptSha256   string                 `protobuf:"bytes,9,opt,name=prompt_sha256,json=promptSha256,proto3" json:"prompt_sha256,omitempty"`         // of the prompt exactly as the provider got it
+	SettingsJson   string                 `protobuf:"bytes,10,opt,name=settings_json,json=settingsJson,proto3" json:"settings_json,omitempty"`        // the route: provider, model and limits
+	unknownFields  protoimpl.UnknownFields
+	sizeCache      protoimpl.SizeCache
+}
+
+func (x *GetCallResponse) Reset() {
+	*x = GetCallResponse{}
+	mi := &file_legalai_modelgw_v1_modelgw_proto_msgTypes[17]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *GetCallResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*GetCallResponse) ProtoMessage() {}
+
+func (x *GetCallResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_legalai_modelgw_v1_modelgw_proto_msgTypes[17]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use GetCallResponse.ProtoReflect.Descriptor instead.
+func (*GetCallResponse) Descriptor() ([]byte, []int) {
+	return file_legalai_modelgw_v1_modelgw_proto_rawDescGZIP(), []int{17}
+}
+
+func (x *GetCallResponse) GetSummary() *CallSummary {
+	if x != nil {
+		return x.Summary
+	}
+	return nil
+}
+
+func (x *GetCallResponse) GetInstructions() string {
+	if x != nil {
+		return x.Instructions
+	}
+	return ""
+}
+
+func (x *GetCallResponse) GetSources() []*Source {
+	if x != nil {
+		return x.Sources
+	}
+	return nil
+}
+
+func (x *GetCallResponse) GetTurnsJson() string {
+	if x != nil {
+		return x.TurnsJson
+	}
+	return ""
+}
+
+func (x *GetCallResponse) GetToolsJson() string {
+	if x != nil {
+		return x.ToolsJson
+	}
+	return ""
+}
+
+func (x *GetCallResponse) GetJsonSchema() string {
+	if x != nil {
+		return x.JsonSchema
+	}
+	return ""
+}
+
+func (x *GetCallResponse) GetReply() string {
+	if x != nil {
+		return x.Reply
+	}
+	return ""
+}
+
+func (x *GetCallResponse) GetReplyCallsJson() string {
+	if x != nil {
+		return x.ReplyCallsJson
+	}
+	return ""
+}
+
+func (x *GetCallResponse) GetPromptSha256() string {
+	if x != nil {
+		return x.PromptSha256
+	}
+	return ""
+}
+
+func (x *GetCallResponse) GetSettingsJson() string {
+	if x != nil {
+		return x.SettingsJson
+	}
+	return ""
+}
+
+type EraseRecordsRequest struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	DeletionId    string                 `protobuf:"bytes,1,opt,name=deletion_id,json=deletionId,proto3" json:"deletion_id,omitempty"`
+	CountOnly     bool                   `protobuf:"varint,2,opt,name=count_only,json=countOnly,proto3" json:"count_only,omitempty"`
+	Passages      []string               `protobuf:"bytes,3,rep,name=passages,proto3" json:"passages,omitempty"` // of the file, from search
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *EraseRecordsRequest) Reset() {
+	*x = EraseRecordsRequest{}
+	mi := &file_legalai_modelgw_v1_modelgw_proto_msgTypes[18]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *EraseRecordsRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*EraseRecordsRequest) ProtoMessage() {}
+
+func (x *EraseRecordsRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_legalai_modelgw_v1_modelgw_proto_msgTypes[18]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use EraseRecordsRequest.ProtoReflect.Descriptor instead.
+func (*EraseRecordsRequest) Descriptor() ([]byte, []int) {
+	return file_legalai_modelgw_v1_modelgw_proto_rawDescGZIP(), []int{18}
+}
+
+func (x *EraseRecordsRequest) GetDeletionId() string {
+	if x != nil {
+		return x.DeletionId
+	}
+	return ""
+}
+
+func (x *EraseRecordsRequest) GetCountOnly() bool {
+	if x != nil {
+		return x.CountOnly
+	}
+	return false
+}
+
+func (x *EraseRecordsRequest) GetPassages() []string {
+	if x != nil {
+		return x.Passages
+	}
+	return nil
+}
+
+type EraseRecordsResponse struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Found         int64                  `protobuf:"varint,1,opt,name=found,proto3" json:"found,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *EraseRecordsResponse) Reset() {
+	*x = EraseRecordsResponse{}
+	mi := &file_legalai_modelgw_v1_modelgw_proto_msgTypes[19]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *EraseRecordsResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*EraseRecordsResponse) ProtoMessage() {}
+
+func (x *EraseRecordsResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_legalai_modelgw_v1_modelgw_proto_msgTypes[19]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use EraseRecordsResponse.ProtoReflect.Descriptor instead.
+func (*EraseRecordsResponse) Descriptor() ([]byte, []int) {
+	return file_legalai_modelgw_v1_modelgw_proto_rawDescGZIP(), []int{19}
+}
+
+func (x *EraseRecordsResponse) GetFound() int64 {
+	if x != nil {
+		return x.Found
+	}
+	return 0
+}
+
 var File_legalai_modelgw_v1_modelgw_proto protoreflect.FileDescriptor
 
 const file_legalai_modelgw_v1_modelgw_proto_rawDesc = "" +
@@ -1022,10 +1580,12 @@ const file_legalai_modelgw_v1_modelgw_proto_rawDesc = "" +
 	"\x04Tool\x12\x12\n" +
 	"\x04name\x18\x01 \x01(\tR\x04name\x12 \n" +
 	"\vdescription\x18\x02 \x01(\tR\vdescription\x12!\n" +
-	"\finput_schema\x18\x03 \x01(\tR\vinputSchema\",\n" +
+	"\finput_schema\x18\x03 \x01(\tR\vinputSchema\"K\n" +
 	"\x06Source\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\x12\x12\n" +
-	"\x04text\x18\x02 \x01(\tR\x04text\"\xc1\x01\n" +
+	"\x04text\x18\x02 \x01(\tR\x04text\x12\x1d\n" +
+	"\n" +
+	"passage_id\x18\x03 \x01(\tR\tpassageId\"\xc1\x01\n" +
 	"\x04Turn\x121\n" +
 	"\x04role\x18\x01 \x01(\x0e2\x1d.legalai.modelgw.v1.Turn.RoleR\x04role\x12\x12\n" +
 	"\x04text\x18\x02 \x01(\tR\x04text\x121\n" +
@@ -1077,10 +1637,68 @@ const file_legalai_modelgw_v1_modelgw_proto_rawDesc = "" +
 	"\x05model\x18\x01 \x01(\tR\x05model\x124\n" +
 	"\avectors\x18\x02 \x03(\v2\x1a.legalai.modelgw.v1.VectorR\avectors\" \n" +
 	"\x06Vector\x12\x16\n" +
-	"\x06values\x18\x01 \x03(\x02R\x06values2\xbc\x01\n" +
+	"\x06values\x18\x01 \x03(\x02R\x06values\"s\n" +
+	"\x10ListCallsRequest\x12\x1d\n" +
+	"\n" +
+	"project_id\x18\x01 \x01(\tR\tprojectId\x12\x12\n" +
+	"\x04work\x18\x02 \x01(\tR\x04work\x12\x16\n" +
+	"\x06before\x18\x03 \x01(\tR\x06before\x12\x14\n" +
+	"\x05limit\x18\x04 \x01(\x05R\x05limit\"J\n" +
+	"\x11ListCallsResponse\x125\n" +
+	"\x05calls\x18\x01 \x03(\v2\x1f.legalai.modelgw.v1.CallSummaryR\x05calls\"\x9f\x03\n" +
+	"\vCallSummary\x12\x0e\n" +
+	"\x02id\x18\x01 \x01(\tR\x02id\x12\x0e\n" +
+	"\x02at\x18\x02 \x01(\x03R\x02at\x12\x1b\n" +
+	"\tperson_id\x18\x03 \x01(\tR\bpersonId\x12\x12\n" +
+	"\x04work\x18\x04 \x01(\tR\x04work\x12\x1c\n" +
+	"\treference\x18\x05 \x01(\tR\treference\x12\x10\n" +
+	"\x03job\x18\x06 \x01(\tR\x03job\x12\x1a\n" +
+	"\bprovider\x18\a \x01(\tR\bprovider\x12\x14\n" +
+	"\x05model\x18\b \x01(\tR\x05model\x12!\n" +
+	"\finput_tokens\x18\t \x01(\x03R\vinputTokens\x12#\n" +
+	"\routput_tokens\x18\n" +
+	" \x01(\x03R\foutputTokens\x12#\n" +
+	"\rcached_tokens\x18\v \x01(\x03R\fcachedTokens\x12\x0e\n" +
+	"\x02ms\x18\f \x01(\x03R\x02ms\x12\x1a\n" +
+	"\battempts\x18\r \x01(\x05R\battempts\x12\x18\n" +
+	"\aoutcome\x18\x0e \x01(\tR\aoutcome\x12\x16\n" +
+	"\x06erased\x18\x0f \x01(\bR\x06erased\x12\x12\n" +
+	"\x04kind\x18\x10 \x01(\tR\x04kind\"?\n" +
+	"\x0eGetCallRequest\x12\x0e\n" +
+	"\x02id\x18\x01 \x01(\tR\x02id\x12\x1d\n" +
+	"\n" +
+	"project_id\x18\x02 \x01(\tR\tprojectId\"\x8f\x03\n" +
+	"\x0fGetCallResponse\x129\n" +
+	"\asummary\x18\x01 \x01(\v2\x1f.legalai.modelgw.v1.CallSummaryR\asummary\x12\"\n" +
+	"\finstructions\x18\x02 \x01(\tR\finstructions\x124\n" +
+	"\asources\x18\x03 \x03(\v2\x1a.legalai.modelgw.v1.SourceR\asources\x12\x1d\n" +
+	"\n" +
+	"turns_json\x18\x04 \x01(\tR\tturnsJson\x12\x1d\n" +
+	"\n" +
+	"tools_json\x18\x05 \x01(\tR\ttoolsJson\x12\x1f\n" +
+	"\vjson_schema\x18\x06 \x01(\tR\n" +
+	"jsonSchema\x12\x14\n" +
+	"\x05reply\x18\a \x01(\tR\x05reply\x12(\n" +
+	"\x10reply_calls_json\x18\b \x01(\tR\x0ereplyCallsJson\x12#\n" +
+	"\rprompt_sha256\x18\t \x01(\tR\fpromptSha256\x12#\n" +
+	"\rsettings_json\x18\n" +
+	" \x01(\tR\fsettingsJson\"q\n" +
+	"\x13EraseRecordsRequest\x12\x1f\n" +
+	"\vdeletion_id\x18\x01 \x01(\tR\n" +
+	"deletionId\x12\x1d\n" +
+	"\n" +
+	"count_only\x18\x02 \x01(\bR\tcountOnly\x12\x1a\n" +
+	"\bpassages\x18\x03 \x03(\tR\bpassages\",\n" +
+	"\x14EraseRecordsResponse\x12\x14\n" +
+	"\x05found\x18\x01 \x01(\x03R\x05found2\xbc\x01\n" +
 	"\x13ModelGatewayService\x12W\n" +
 	"\bGenerate\x12#.legalai.modelgw.v1.GenerateRequest\x1a$.legalai.modelgw.v1.GenerateResponse0\x01\x12L\n" +
-	"\x05Embed\x12 .legalai.modelgw.v1.EmbedRequest\x1a!.legalai.modelgw.v1.EmbedResponseB<Z:legalai.local/legalai/contracts/gen/go/modelgwv1;modelgwv1b\x06proto3"
+	"\x05Embed\x12 .legalai.modelgw.v1.EmbedRequest\x1a!.legalai.modelgw.v1.EmbedResponse2\xbd\x01\n" +
+	"\rRecordService\x12X\n" +
+	"\tListCalls\x12$.legalai.modelgw.v1.ListCallsRequest\x1a%.legalai.modelgw.v1.ListCallsResponse\x12R\n" +
+	"\aGetCall\x12\".legalai.modelgw.v1.GetCallRequest\x1a#.legalai.modelgw.v1.GetCallResponse2w\n" +
+	"\x12RecordEraseService\x12a\n" +
+	"\fEraseRecords\x12'.legalai.modelgw.v1.EraseRecordsRequest\x1a(.legalai.modelgw.v1.EraseRecordsResponseB<Z:legalai.local/legalai/contracts/gen/go/modelgwv1;modelgwv1b\x06proto3"
 
 var (
 	file_legalai_modelgw_v1_modelgw_proto_rawDescOnce sync.Once
@@ -1095,22 +1713,29 @@ func file_legalai_modelgw_v1_modelgw_proto_rawDescGZIP() []byte {
 }
 
 var file_legalai_modelgw_v1_modelgw_proto_enumTypes = make([]protoimpl.EnumInfo, 1)
-var file_legalai_modelgw_v1_modelgw_proto_msgTypes = make([]protoimpl.MessageInfo, 13)
+var file_legalai_modelgw_v1_modelgw_proto_msgTypes = make([]protoimpl.MessageInfo, 20)
 var file_legalai_modelgw_v1_modelgw_proto_goTypes = []any{
-	(Turn_Role)(0),           // 0: legalai.modelgw.v1.Turn.Role
-	(*GenerateRequest)(nil),  // 1: legalai.modelgw.v1.GenerateRequest
-	(*Tool)(nil),             // 2: legalai.modelgw.v1.Tool
-	(*Source)(nil),           // 3: legalai.modelgw.v1.Source
-	(*Turn)(nil),             // 4: legalai.modelgw.v1.Turn
-	(*Block)(nil),            // 5: legalai.modelgw.v1.Block
-	(*ToolCall)(nil),         // 6: legalai.modelgw.v1.ToolCall
-	(*ToolResult)(nil),       // 7: legalai.modelgw.v1.ToolResult
-	(*ModelState)(nil),       // 8: legalai.modelgw.v1.ModelState
-	(*GenerateResponse)(nil), // 9: legalai.modelgw.v1.GenerateResponse
-	(*Usage)(nil),            // 10: legalai.modelgw.v1.Usage
-	(*EmbedRequest)(nil),     // 11: legalai.modelgw.v1.EmbedRequest
-	(*EmbedResponse)(nil),    // 12: legalai.modelgw.v1.EmbedResponse
-	(*Vector)(nil),           // 13: legalai.modelgw.v1.Vector
+	(Turn_Role)(0),               // 0: legalai.modelgw.v1.Turn.Role
+	(*GenerateRequest)(nil),      // 1: legalai.modelgw.v1.GenerateRequest
+	(*Tool)(nil),                 // 2: legalai.modelgw.v1.Tool
+	(*Source)(nil),               // 3: legalai.modelgw.v1.Source
+	(*Turn)(nil),                 // 4: legalai.modelgw.v1.Turn
+	(*Block)(nil),                // 5: legalai.modelgw.v1.Block
+	(*ToolCall)(nil),             // 6: legalai.modelgw.v1.ToolCall
+	(*ToolResult)(nil),           // 7: legalai.modelgw.v1.ToolResult
+	(*ModelState)(nil),           // 8: legalai.modelgw.v1.ModelState
+	(*GenerateResponse)(nil),     // 9: legalai.modelgw.v1.GenerateResponse
+	(*Usage)(nil),                // 10: legalai.modelgw.v1.Usage
+	(*EmbedRequest)(nil),         // 11: legalai.modelgw.v1.EmbedRequest
+	(*EmbedResponse)(nil),        // 12: legalai.modelgw.v1.EmbedResponse
+	(*Vector)(nil),               // 13: legalai.modelgw.v1.Vector
+	(*ListCallsRequest)(nil),     // 14: legalai.modelgw.v1.ListCallsRequest
+	(*ListCallsResponse)(nil),    // 15: legalai.modelgw.v1.ListCallsResponse
+	(*CallSummary)(nil),          // 16: legalai.modelgw.v1.CallSummary
+	(*GetCallRequest)(nil),       // 17: legalai.modelgw.v1.GetCallRequest
+	(*GetCallResponse)(nil),      // 18: legalai.modelgw.v1.GetCallResponse
+	(*EraseRecordsRequest)(nil),  // 19: legalai.modelgw.v1.EraseRecordsRequest
+	(*EraseRecordsResponse)(nil), // 20: legalai.modelgw.v1.EraseRecordsResponse
 }
 var file_legalai_modelgw_v1_modelgw_proto_depIdxs = []int32{
 	3,  // 0: legalai.modelgw.v1.GenerateRequest.sources:type_name -> legalai.modelgw.v1.Source
@@ -1126,15 +1751,24 @@ var file_legalai_modelgw_v1_modelgw_proto_depIdxs = []int32{
 	6,  // 10: legalai.modelgw.v1.GenerateResponse.call:type_name -> legalai.modelgw.v1.ToolCall
 	8,  // 11: legalai.modelgw.v1.GenerateResponse.state:type_name -> legalai.modelgw.v1.ModelState
 	13, // 12: legalai.modelgw.v1.EmbedResponse.vectors:type_name -> legalai.modelgw.v1.Vector
-	1,  // 13: legalai.modelgw.v1.ModelGatewayService.Generate:input_type -> legalai.modelgw.v1.GenerateRequest
-	11, // 14: legalai.modelgw.v1.ModelGatewayService.Embed:input_type -> legalai.modelgw.v1.EmbedRequest
-	9,  // 15: legalai.modelgw.v1.ModelGatewayService.Generate:output_type -> legalai.modelgw.v1.GenerateResponse
-	12, // 16: legalai.modelgw.v1.ModelGatewayService.Embed:output_type -> legalai.modelgw.v1.EmbedResponse
-	15, // [15:17] is the sub-list for method output_type
-	13, // [13:15] is the sub-list for method input_type
-	13, // [13:13] is the sub-list for extension type_name
-	13, // [13:13] is the sub-list for extension extendee
-	0,  // [0:13] is the sub-list for field type_name
+	16, // 13: legalai.modelgw.v1.ListCallsResponse.calls:type_name -> legalai.modelgw.v1.CallSummary
+	16, // 14: legalai.modelgw.v1.GetCallResponse.summary:type_name -> legalai.modelgw.v1.CallSummary
+	3,  // 15: legalai.modelgw.v1.GetCallResponse.sources:type_name -> legalai.modelgw.v1.Source
+	1,  // 16: legalai.modelgw.v1.ModelGatewayService.Generate:input_type -> legalai.modelgw.v1.GenerateRequest
+	11, // 17: legalai.modelgw.v1.ModelGatewayService.Embed:input_type -> legalai.modelgw.v1.EmbedRequest
+	14, // 18: legalai.modelgw.v1.RecordService.ListCalls:input_type -> legalai.modelgw.v1.ListCallsRequest
+	17, // 19: legalai.modelgw.v1.RecordService.GetCall:input_type -> legalai.modelgw.v1.GetCallRequest
+	19, // 20: legalai.modelgw.v1.RecordEraseService.EraseRecords:input_type -> legalai.modelgw.v1.EraseRecordsRequest
+	9,  // 21: legalai.modelgw.v1.ModelGatewayService.Generate:output_type -> legalai.modelgw.v1.GenerateResponse
+	12, // 22: legalai.modelgw.v1.ModelGatewayService.Embed:output_type -> legalai.modelgw.v1.EmbedResponse
+	15, // 23: legalai.modelgw.v1.RecordService.ListCalls:output_type -> legalai.modelgw.v1.ListCallsResponse
+	18, // 24: legalai.modelgw.v1.RecordService.GetCall:output_type -> legalai.modelgw.v1.GetCallResponse
+	20, // 25: legalai.modelgw.v1.RecordEraseService.EraseRecords:output_type -> legalai.modelgw.v1.EraseRecordsResponse
+	21, // [21:26] is the sub-list for method output_type
+	16, // [16:21] is the sub-list for method input_type
+	16, // [16:16] is the sub-list for extension type_name
+	16, // [16:16] is the sub-list for extension extendee
+	0,  // [0:16] is the sub-list for field type_name
 }
 
 func init() { file_legalai_modelgw_v1_modelgw_proto_init() }
@@ -1160,9 +1794,9 @@ func file_legalai_modelgw_v1_modelgw_proto_init() {
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_legalai_modelgw_v1_modelgw_proto_rawDesc), len(file_legalai_modelgw_v1_modelgw_proto_rawDesc)),
 			NumEnums:      1,
-			NumMessages:   13,
+			NumMessages:   20,
 			NumExtensions: 0,
-			NumServices:   1,
+			NumServices:   3,
 		},
 		GoTypes:           file_legalai_modelgw_v1_modelgw_proto_goTypes,
 		DependencyIndexes: file_legalai_modelgw_v1_modelgw_proto_depIdxs,

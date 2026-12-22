@@ -97,7 +97,7 @@ def erase_now(what):
 
 def traces(word):
     """Every table that holds the word, in any column."""
-    tables = sql("SELECT string_agg(format('%I.%I', table_schema, table_name), ' ') FROM information_schema.tables WHERE table_schema IN ('core','research','agents','search') AND table_type='BASE TABLE'").split()
+    tables = sql("SELECT string_agg(format('%I.%I', table_schema, table_name), ' ') FROM information_schema.tables WHERE table_schema IN ('core','research','agents','search','modelgw') AND table_type='BASE TABLE'").split()
     return {t: n for t in tables if (n := int(sql(f"SELECT count(*) FROM {t} x WHERE x::text ILIKE '%{word}%'")))}
 
 

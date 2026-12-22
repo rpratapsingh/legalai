@@ -25,6 +25,7 @@ import (
 	"legalai.local/legalai/libs/go/authz"
 	"legalai.local/legalai/libs/go/files"
 	"legalai.local/legalai/libs/go/temporalx"
+	"legalai.local/legalai/libs/go/usage"
 	"legalai.local/legalai/services/ingest/internal/scan"
 	"legalai.local/legalai/services/ingest/internal/split"
 	"legalai.local/legalai/services/ingest/internal/unlock"
@@ -216,6 +217,14 @@ func (a *Activities) Check(ctx context.Context, document string) error {
 	return nil
 }
 
+// labelled names the file a model call reads, for the record of that call.
+func labelled(ctx context.Context, document string) context.Context {
+	if id, err := uuid.Parse(document); err == nil {
+		return usage.Work(ctx, "document", id)
+	}
+	return ctx
+}
+
 // waits ends this try. The workflow tries again for as long as it takes.
 func waits(ctx context.Context, document string, err error) error {
 	slog.WarnContext(ctx, "a file is waiting for the malware scanner", "document", document, "error", err.Error())
@@ -336,7 +345,7 @@ func (a *Activities) Store(ctx context.Context, document string) error {
 		if err != nil {
 			return errors.New("the identity was not accepted")
 		}
-		if _, err := a.Search.PutPassages(authz.Pass(ctx, who), &searchpb.PutPassagesRequest{ProjectId: job.ProjectId, DocumentId: document, DocumentName: job.Name, Passages: all[from:min(from+batch, len(all))]}); err != nil {
+		if _, err := a.Search.PutPassages(authz.Pass(labelled(ctx, document), who), &searchpb.PutPassagesRequest{ProjectId: job.ProjectId, DocumentId: document, DocumentName: job.Name, Passages: all[from:min(from+batch, len(all))]}); err != nil {
 			return stop(err)
 		}
 	}

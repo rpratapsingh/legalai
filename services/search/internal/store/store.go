@@ -80,7 +80,7 @@ func (s *Server) PutPassages(ctx context.Context, in *pb.PutPassagesRequest) (*p
 		return nil, status.Error(codes.InvalidArgument, "send 1 to 200 passages of one document")
 	}
 	who := authz.From(ctx)
-	ctx = usage.With(ctx, who, project)
+	ctx = usage.Carry(usage.With(ctx, who, project))
 	ids := make([]uuid.UUID, len(in.Passages))
 	texts := make([]string, len(in.Passages))
 	batch := &pgx.Batch{}
@@ -124,7 +124,7 @@ func (s *Server) SearchProject(ctx context.Context, in *pb.SearchProjectRequest)
 		return nil, status.Error(codes.InvalidArgument, "send a project, a query and a limit of 1 to 50")
 	}
 	who := authz.From(ctx)
-	ctx = usage.With(ctx, who, project)
+	ctx = usage.Carry(usage.With(ctx, who, project))
 	trashed := []uuid.UUID{}
 	if err := s.DB.Write(ctx, who, func(tx pgx.Tx) error {
 		return tx.QueryRow(ctx, `SELECT core.trashed_files() FROM core.project_access WHERE project_id=$1`, project).Scan(&trashed)

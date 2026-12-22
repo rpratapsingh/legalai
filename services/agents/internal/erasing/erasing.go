@@ -10,6 +10,7 @@ import (
 	"github.com/jackc/pgx/v5"
 	"go.temporal.io/sdk/temporal"
 
+	mpb "legalai.local/legalai/contracts/gen/go/modelgwv1"
 	rpb "legalai.local/legalai/contracts/gen/go/researchv1"
 	spb "legalai.local/legalai/contracts/gen/go/searchv1"
 	"legalai.local/legalai/libs/go/erase"
@@ -24,6 +25,7 @@ type Eraser struct {
 	DB      *tenantdb.DB
 	Files   spb.SearchEraseServiceClient
 	Threads rpb.ThreadEraseServiceClient
+	Records mpb.RecordEraseServiceClient // what was sent to the models and came back
 }
 
 // EraseWork is safe to repeat. It says how many rows it found. Errors name the
@@ -47,5 +49,9 @@ func (e *Eraser) EraseWork(ctx context.Context, deletion string, countOnly bool)
 	if err != nil {
 		return 0, errors.New("erasing the threads failed")
 	}
-	return found + threads.Found, nil
+	records, err := e.Records.EraseRecords(ctx, &mpb.EraseRecordsRequest{DeletionId: deletion, CountOnly: countOnly, Passages: passages})
+	if err != nil {
+		return 0, errors.New("erasing the records of model calls failed")
+	}
+	return found + threads.Found + records.Found, nil
 }
