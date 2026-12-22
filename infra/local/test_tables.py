@@ -74,6 +74,8 @@ check("a colleague cannot correct a cell", bilal.call("PUT", f"/api/agents/v1/ce
 check("a lawyer corrects a cell", asha.call("PUT", f"/api/agents/v1/cells/{one}", {"action": "corrected", "text": "Not dated"})[0] == 204)
 after = next(c for c in look()["cells"] if c["id"] == one)
 check("what was found is kept beside the correction", after["edited"] == "Not dated" and after["answer"] == t["cells"][0]["answer"] and after["confirmed"], after)
+decided = [e["what"] for e in asha.call("GET", f"/api/core/v1/projects/{project['id']}/log?kind=decisions")[1]["entries"]]
+check("the correction is in the activity log, without its words", decided[:1] == ["Corrected a cell of a table"] and "Not dated" not in str(decided), decided)
 
 def export(person, kind):
     request = urllib.request.Request(f"{BASE}{path}/export?as={kind}")

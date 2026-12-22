@@ -91,6 +91,7 @@ findings = asha.call("GET", base + "/findings")[1]["findings"]
 check("the date without a year is raised", any(f["kind"] == "year_missing" and f["date"]["written"] == "2 February" for f in findings) or any(d["noYear"] and d["kind"] == "reference" for d in dates), findings)
 
 check("a lawyer confirms a date", asha.call("PUT", f"/api/agents/v1/dates/{dates[0]['id']}/review", {"review": "confirmed"})[0] == 204)
+check("the confirmation is in the activity log", [e["what"] for e in asha.call("GET", f"/api/core/v1/projects/{project['id']}/log?kind=decisions")[1]["entries"]][:1] == ["Confirmed a date the AI found"])
 again = finished(start())
 after = asha.call("GET", base + "/dates")[1]["dates"]
 check("building it again adds nothing and keeps the review", again["run"]["status"] == "finished" and len(after) == len(dates) and next(d for d in after if d["id"] == dates[0]["id"])["review"] == "confirmed", len(after))

@@ -61,6 +61,7 @@ if found["issues"]:
     one = found["issues"][0]["id"]
     check("a colleague cannot decide", bilal.call("PUT", f"/api/agents/v1/issues/{one}/review", {"review": "accepted"})[0] == 404)
     check("a lawyer dismisses one", asha.call("PUT", f"/api/agents/v1/issues/{one}/review", {"review": "dismissed"})[0] == 204)
+    check("the dismissal is in the activity log", [e["what"] for e in asha.call("GET", f"/api/core/v1/projects/{project['id']}/log?kind=decisions")[1]["entries"]][:1] == ["Dismissed a problem the AI found"])
     start()
     again = over()
     check("looking again keeps the decision", next(i for i in again["issues"] if i["id"] == one)["review"] == "dismissed")

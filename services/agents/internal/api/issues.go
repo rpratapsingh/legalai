@@ -90,11 +90,11 @@ func (s *server) ReviewIssue(ctx context.Context, r ReviewIssueRequestObject) (R
 	}
 	who := authz.From(ctx)
 	return ReviewIssue204Response{}, s.DB.Write(ctx, who, func(tx pgx.Tx) error {
-		done, err := tx.Exec(ctx, `UPDATE agents.issues SET review=$2, reviewed_by=CASE WHEN $2='open' THEN NULL ELSE $3::uuid END, reviewed_at=CASE WHEN $2='open' THEN NULL ELSE now() END WHERE id=$1`, r.ItemId, to, who.UserID())
-		if err == nil && done.RowsAffected() == 0 {
-			return pgx.ErrNoRows
+		var project uuid.UUID
+		if err := tx.QueryRow(ctx, `UPDATE agents.issues SET review=$2, reviewed_by=CASE WHEN $2='open' THEN NULL ELSE $3::uuid END, reviewed_at=CASE WHEN $2='open' THEN NULL ELSE now() END WHERE id=$1 RETURNING project_id`, r.ItemId, to, who.UserID()).Scan(&project); err != nil {
+			return err
 		}
-		return err
+		return decided(ctx, tx, project, "problem", r.ItemId, again(string(to)), nil)
 	})
 }
 

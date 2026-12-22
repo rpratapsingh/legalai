@@ -336,11 +336,14 @@ func (s *server) SetLimitStart(ctx context.Context, r SetLimitStartRequestObject
 		if !ok {
 			return errInvalid
 		}
-		if _, err := tx.Exec(ctx, `UPDATE agents.limits SET start_day=$2, start_written='', start_by=$3, start_at=now(), ends=$4, review='open', reviewed_by=NULL, reviewed_at=NULL WHERE id=$1`, r.ItemId, start, who.UserID(), ends); err != nil {
+		var project uuid.UUID
+		if err := tx.QueryRow(ctx, `UPDATE agents.limits SET start_day=$2, start_written='', start_by=$3, start_at=now(), ends=$4, review='open', reviewed_by=NULL, reviewed_at=NULL WHERE id=$1 RETURNING project_id`, r.ItemId, start, who.UserID(), ends).Scan(&project); err != nil {
 			return err
 		}
-		_, err := tx.Exec(ctx, `UPDATE agents.findings SET review='open', reviewed_by=NULL, reviewed_at=NULL WHERE limit_id=$1`, r.ItemId)
-		return err
+		if _, err := tx.Exec(ctx, `UPDATE agents.findings SET review='open', reviewed_by=NULL, reviewed_at=NULL WHERE limit_id=$1`, r.ItemId); err != nil {
+			return err
+		}
+		return decided(ctx, tx, project, "limit", r.ItemId, "start_given", nil)
 	})
 }
 
@@ -365,8 +368,11 @@ func (s *server) review(ctx context.Context, table string, id uuid.UUID, d Decis
 				return errInvalid
 			}
 		}
-		var one int
-		return tx.QueryRow(ctx, `UPDATE agents.`+table+` SET review=$2, reviewed_by=$3, reviewed_at=now() WHERE id=$1 RETURNING 1`, id, d.Review, who.UserID()).Scan(&one)
+		var project uuid.UUID
+		if err := tx.QueryRow(ctx, `UPDATE agents.`+table+` SET review=$2, reviewed_by=$3, reviewed_at=now() WHERE id=$1 RETURNING project_id`, id, d.Review, who.UserID()).Scan(&project); err != nil {
+			return err
+		}
+		return decided(ctx, tx, project, map[string]string{"dates": "date", "limits": "limit", "findings": "finding"}[table], id, again(string(d.Review)), nil)
 	})
 }
 

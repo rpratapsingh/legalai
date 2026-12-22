@@ -365,7 +365,7 @@ components:
     WallList: { type: object, required: [walls], properties: { walls: { type: array, items: { $ref: "#/components/schemas/Wall" } } } }
     WallTarget: { type: object, required: [name, clientName], properties: { clientId: { type: string, format: uuid }, projectId: { type: string, format: uuid }, name: { type: string }, clientName: { type: string } } }
     WallTargetList: { type: object, required: [targets], properties: { targets: { type: array, items: { $ref: "#/components/schemas/WallTarget" } } } }
-    LogKind: { type: string, enum: [signin, use, files, access, deletions, exports, library], x-enum-varnames: [LogSignin, LogUse, LogFiles, LogAccess, LogDeletions, LogExports, LogLibrary] }
+    LogKind: { type: string, enum: [signin, use, files, access, deletions, exports, library, decisions], x-enum-varnames: [LogSignin, LogUse, LogFiles, LogAccess, LogDeletions, LogExports, LogLibrary, LogDecisions] }
     LogEntry: { type: object, required: [id, at, who, what, matter, client, restricted], properties: { id: { type: integer, format: int64 }, at: { type: string, format: date-time }, who: { type: string }, what: { type: string }, matter: { type: string }, client: { type: string }, restricted: { type: boolean, description: A matter that is closed to the person who asks. } } }
     Log: { type: object, required: [entries, more], properties: { entries: { type: array, items: { $ref: "#/components/schemas/LogEntry" } }, more: { type: boolean } } }
     Deletion: { type: object, required: [held, trashDays], properties: { held: { type: boolean, description: A legal hold applies. }, trashDays: { type: integer }, askedBy: { type: string }, askedAt: { type: string, format: date-time } } }

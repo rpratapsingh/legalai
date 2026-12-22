@@ -219,8 +219,14 @@ func (s *server) rule(ctx context.Context, id uuid.UUID, do func(tx pgx.Tx, busy
 		if err != nil || action == "" {
 			return err
 		}
-		_, err = tx.Exec(ctx, `INSERT INTO agents.contract_decisions (firm_id,project_id,review_id,rule_id,action,text,made_by) VALUES ($1,$2,$3,$4,$5,$6,$7)`, who.FirmID(), project, review, id, action, words, who.UserID())
-		return err
+		if _, err = tx.Exec(ctx, `INSERT INTO agents.contract_decisions (firm_id,project_id,review_id,rule_id,action,text,made_by) VALUES ($1,$2,$3,$4,$5,$6,$7)`, who.FirmID(), project, review, id, action, words, who.UserID()); err != nil {
+			return err
+		}
+		on := "edit"
+		if action == "settled" || action == "unsettled" {
+			on = "rule"
+		}
+		return decided(ctx, tx, project, on, id, action, &review)
 	})
 }
 
