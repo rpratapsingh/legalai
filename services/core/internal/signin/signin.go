@@ -11,6 +11,7 @@ import (
 	"encoding/base64"
 	"encoding/json"
 	"errors"
+	"legalai.local/legalai/libs/go/rpcerr"
 	"log/slog"
 	"net/http"
 	"strings"
@@ -270,6 +271,13 @@ func (h *Handler) Check(w http.ResponseWriter, r *http.Request) {
 	err := h.db.BeforeSignIn(r.Context(), func(tx pgx.Tx) error {
 		return tx.QueryRow(r.Context(), question, digest(args)).Scan(&firm, &person, &reviewer)
 	})
+	if err != nil && !errors.Is(err, pgx.ErrNoRows) {
+		// Our fault, not the person's: signing everyone out during a short
+		// database outage would lose their work. The gateway passes 503 on.
+		slog.ErrorContext(r.Context(), "session check failed", "pg_code", rpcerr.Code(err))
+		w.WriteHeader(http.StatusServiceUnavailable)
+		return
+	}
 	if err == nil && !h.pace.Allow(person, time.Now()) {
 		w.WriteHeader(http.StatusTooManyRequests)
 		return
@@ -279,11 +287,14 @@ func (h *Handler) Check(w http.ResponseWriter, r *http.Request) {
 		if reviewer {
 			sign = authz.IssueReviewer
 		}
-		if token, err = sign(h.key, firm, person, time.Now()); err == nil {
-			w.Header().Set(authz.Header, token)
-			w.WriteHeader(http.StatusOK)
+		if token, err = sign(h.key, firm, person, time.Now()); err != nil {
+			slog.ErrorContext(r.Context(), "session check could not sign")
+			w.WriteHeader(http.StatusServiceUnavailable)
 			return
 		}
+		w.Header().Set(authz.Header, token)
+		w.WriteHeader(http.StatusOK)
+		return
 	}
 	w.WriteHeader(http.StatusUnauthorized)
 }

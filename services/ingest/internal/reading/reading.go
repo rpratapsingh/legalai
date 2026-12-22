@@ -268,10 +268,13 @@ func (a *Activities) Remove(ctx context.Context, document string) error {
 const maxUnpacked, maxEntries, maxRatio = 1 << 30, 10_000, 200
 
 func inspect(data []byte) (problem string) {
-	if i := bytes.Index(data[:min(len(data), 1024)], []byte("%PDF-")); i >= 0 {
-		return ""
-	}
+	// docproc opens anything that starts as a zip as a Word file, so a zip is
+	// always checked as one, whatever text it holds. Only then may a PDF's
+	// header sit a little way into the file, as readers allow.
 	if !bytes.HasPrefix(data, []byte("PK\x03\x04")) {
+		if bytes.Contains(data[:min(len(data), 1024)], []byte("%PDF-")) {
+			return ""
+		}
 		return "type"
 	}
 	z, err := zip.NewReader(bytes.NewReader(data), int64(len(data)))
