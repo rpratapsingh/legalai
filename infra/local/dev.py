@@ -4,6 +4,7 @@
 `dev.py crash docproc` kills one without warning and starts it again, to test recovery.
 """
 
+import hashlib
 import json
 import os
 import pathlib
@@ -172,6 +173,29 @@ def restart(*_):
     wish.unlink(missing_ok=True)
 
 
+def reload_gateway():
+    """Envoy reads its config only when it starts, so a pulled change waits for a restart.
+
+    The hash of the config the gateway was last started with is kept in data/logs.
+    """
+    config = root / "infra/local/envoy/envoy.yaml"
+    seen = logs / "gateway-config.sha256"
+    now = hashlib.sha256(config.read_bytes()).hexdigest()
+    if seen.exists() and seen.read_text() == now:
+        return
+    compose = ["docker-compose", "-f", "infra/local/compose.yaml"]
+    try:
+        up = subprocess.run([*compose, "ps", "-q", "gateway"], capture_output=True, text=True)
+    except FileNotFoundError:
+        return  # no docker-compose here
+    if up.returncode != 0 or not up.stdout.strip():
+        return  # not running: `make up` starts it with this config
+    subprocess.run([*compose, "restart", "gateway"], check=True, capture_output=True)
+    seen.write_text(now)
+    print("gateway restarted with its new config", flush=True)
+
+
+reload_gateway()
 own_pid.write_text(str(os.getpid()))
 wish.unlink(missing_ok=True)
 signal.signal(signal.SIGHUP, restart)
