@@ -41,18 +41,22 @@ const Crashed = -1
 
 // Run starts the child and returns what it wrote and how it ended. What the child
 // says about its errors is dropped, because it could quote the file. An error means
-// that nothing was learned about the file.
+// that nothing was learned about the file, such as a child that could not start.
 func Run(ctx context.Context, arg string, in io.Reader, most int) ([]byte, int, error) {
 	self, err := os.Executable()
 	if err != nil {
 		return nil, Crashed, err
 	}
-	c := exec.CommandContext(ctx, self, arg)
+	return run(ctx, self, arg, in, most)
+}
+
+func run(ctx context.Context, program, arg string, in io.Reader, most int) ([]byte, int, error) {
+	c := exec.CommandContext(ctx, program, arg)
 	c.Env = []string{}
 	c.Stdin = in
 	out := &capped{left: most}
 	c.Stdout = out
-	err = c.Run()
+	err := c.Run()
 	var exit *exec.ExitError
 	switch {
 	case ctx.Err() != nil:
@@ -61,13 +65,19 @@ func Run(ctx context.Context, arg string, in io.Reader, most int) ([]byte, int, 
 		return out.Bytes(), 0, nil
 	case errors.As(err, &exit):
 		return nil, exit.ExitCode(), nil
+	case errors.Is(err, files.ErrTooLarge):
+		return nil, Crashed, nil // the file unpacked into too much: that is the file's doing
 	}
-	return nil, Crashed, nil
+	// It never ran, for a reason of this machine's such as no memory to start it.
+	// That says nothing about the file, so the caller must try again.
+	return nil, Crashed, err
 }
 
-// capped stops a small file from unpacking into an endless one.
+// capped stops a small file from unpacking into an endless one. The buffer is a
+// field, not embedded: embedded, its ReadFrom would let io.Copy go around Write
+// and so around the cap.
 type capped struct {
-	bytes.Buffer
+	buf  bytes.Buffer
 	left int
 }
 
@@ -76,5 +86,7 @@ func (c *capped) Write(p []byte) (int, error) {
 		return 0, files.ErrTooLarge
 	}
 	c.left -= len(p)
-	return c.Buffer.Write(p)
+	return c.buf.Write(p)
 }
+
+func (c *capped) Bytes() []byte { return c.buf.Bytes() }

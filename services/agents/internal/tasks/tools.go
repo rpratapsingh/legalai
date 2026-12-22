@@ -119,7 +119,7 @@ var tools = map[string]tool{
 	"list_files":   {"List the files in this matter that can be read, with their length.", none, still("Listing the case files", "Listed the case files"), (*Activities).listFiles},
 	"search_files": {"Find passages in this matter's files.", one("query", "A few plain words about one point."), asked("Searching the case files", "Searched the case files"), (*Activities).searchFiles},
 	"read_file": {"Read a file in order, starting at a page. Use it when a passage is cut off or a whole file matters.",
-		`{"type":"object","properties":{"file":{"type":"string","description":"The file's name as listed."},"from_page":{"type":"integer","minimum":1,"description":"Where to start. The first page when left out."}},"required":["document"],"additionalProperties":false}`,
+		`{"type":"object","properties":{"file":{"type":"string","description":"The file's name as listed."},"from_page":{"type":"integer","minimum":1,"description":"Where to start. The first page when left out."}},"required":["file"],"additionalProperties":false}`,
 		func(in input) (string, string) {
 			at := fmt.Sprintf("“%s” from page %d", in.File, max(in.FromPage, 1))
 			return "Reading " + at, "Read " + at
@@ -188,7 +188,7 @@ var tools = map[string]tool{
 	"propose_draft": {"Propose a draft from one of the firm's templates. The lawyer decides whether to make it. Use it when the lawyer wants a notice, a letter, an agreement or another document written.",
 		`{"type":"object","properties":{"title":{"type":"string","description":"What the draft is, in a few words."},"item":{"type":"string","description":"The template's title, exactly as listed by search_library."},"files":{"type":"array","items":{"type":"string"},"description":"File names to draw on, as listed. Every file when left out."}},"required":["title","item"],"additionalProperties":false}`, nil, nil},
 	"propose_contract_review": {"Propose holding one contract against one of the firm's playbooks. The lawyer decides whether to start it. Use it when the lawyer wants a contract checked or marked up.",
-		`{"type":"object","properties":{"file":{"type":"string","description":"The contract's file name, as listed."},"item":{"type":"string","description":"The playbook's title, exactly as listed by search_library."}},"required":["document","item"],"additionalProperties":false}`, nil, nil},
+		`{"type":"object","properties":{"file":{"type":"string","description":"The contract's file name, as listed."},"item":{"type":"string","description":"The playbook's title, exactly as listed by search_library."}},"required":["file","item"],"additionalProperties":false}`, nil, nil},
 	"ask_lawyer": {"Ask the lawyer one question and wait for the reply. Only when the work cannot go on without it.",
 		`{"type":"object","properties":{"question":{"type":"string"},"choices":{"type":"array","maxItems":4,"items":{"type":"string"}}},"required":["question"],"additionalProperties":false}`, nil, nil},
 }

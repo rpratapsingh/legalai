@@ -70,7 +70,10 @@ func TestFilesAreInspectedNotTrusted(t *testing.T) {
 		"other zip":    {pack(map[string]string{"run.sh": "echo"}), "type"},
 		"archive bomb": {pack(map[string]string{"word/document.xml": strings.Repeat("0", 64<<20)}), "too_big"},
 		"half a zip":   {[]byte("PK\x03\x04 and nothing else"), "damaged"},
-		"empty":        {nil, "type"},
+		// A zip that says %PDF- near its start must not skip the zip checks.
+		"zip posing as a pdf":  {pack(map[string]string{"%PDF-1.7": strings.Repeat("0", 64<<20)}), "too_big"},
+		"pdf after some bytes": {[]byte("\x00\x01junk %PDF-1.4 ..."), ""},
+		"empty":                {nil, "type"},
 	} {
 		if got := inspect(c.data); got != c.want {
 			t.Errorf("%s: got %q, want %q", name, got, c.want)
