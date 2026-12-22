@@ -71,9 +71,9 @@ jobs:
     timeout-minutes: 30
     steps:
       - uses: actions/checkout@v7
-      - run: docker compose -f infra/local/compose.yaml up -d --wait opensearch
-      - run: make images
-      - run: infra/kind/up.sh
+      # The images build while the cluster starts. GO_JOBS uses every core.
+      - run: infra/kind/start.sh
+        env: { GO_JOBS: "4" }
       - run: infra/kind/test.sh
 
   docproc:

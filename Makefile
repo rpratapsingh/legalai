@@ -1,5 +1,5 @@
 # Homebrew installs buildx as its own program; Docker Desktop and CI have it as a plugin.
-BUILDX := $(shell command -v docker-buildx || echo docker buildx) build --load
+BAKE := $(shell command -v docker-buildx || echo docker buildx) bake --load
 SHELL := /bin/bash
 export PATH := /opt/homebrew/bin:$(PATH)
 COMPOSE := docker-compose -f infra/local/compose.yaml
@@ -40,8 +40,7 @@ word-manifest: ## Write the file that adds the panel to Word: make word-manifest
 	@test -n "$(HOST)" || { echo "say HOST=..., without https://"; exit 1; }
 	@mkdir -p data && sed 's/ADDIN-HOST/$(HOST)/g' apps/word-addin/manifest.xml > data/legalai-word.xml && echo "data/legalai-word.xml"
 images:      ## Build a container image for every service
-	for s in agents core corpus ingest modelgw research search; do $(BUILDX) -f infra/docker/go.Dockerfile --build-arg SERVICE=$$s -t legalai/$$s:dev . || exit 1; done
-	$(BUILDX) -f infra/docker/docproc.Dockerfile -t legalai/docproc:dev .
+	$(BAKE) -f infra/docker/bake.hcl
 cluster-up:  ## Install the chart on a throwaway local cluster (needs `make up` and `make images`)
 	infra/kind/up.sh
 cluster-test: ## Run the flows, network, crash and live update checks in that cluster

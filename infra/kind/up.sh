@@ -1,24 +1,23 @@
 #!/usr/bin/env bash
 # Installs the chart on a throwaway cluster. Needs `make up` and `make images`.
 # It keeps its own kubeconfig, so your other clusters are never touched.
+# UP_PART=base makes only the cluster and its helpers, which need no image of
+# ours, so CI runs it while the images build. UP_PART=rest does the remainder.
 set -euo pipefail
 cd "$(dirname "$0")/../.."
 mkdir -p data/kind
 export KUBECONFIG=$PWD/data/kind/kubeconfig
 # A full disk turns the local search index read-only, so stop before that.
 free=$(docker run --rm --entrypoint df temporalio/temporal:1.11.0 -Pk / | awk 'NR==2{print int($4/1048576)}')
-if [ "$free" -lt 12 ]; then echo "only ${free} GB is free in the container engine, and this needs 12"; exit 1; fi
-
+part=${UP_PART:-all}
 SERVICES="agents core corpus ingest modelgw research search docproc"
+
+if [ "$part" != rest ]; then
+if [ "$free" -lt 12 ]; then echo "only ${free} GB is free in the container engine, and this needs 12"; exit 1; fi
 
 if ! kind get clusters 2>/dev/null | grep -qx legalai; then
   kind create cluster --name legalai --kubeconfig "$KUBECONFIG" --wait 120s
 fi
-for s in $SERVICES; do kind load docker-image "legalai/$s:dev" --name legalai; done
-# Only OpenSearch is shared with the local stack, under its own index names.
-docker network connect legalai_default legalai-control-plane 2>/dev/null || true
-search=$(docker inspect -f '{{(index .NetworkSettings.Networks "legalai_default").IPAddress}}' "$(docker ps -qf name=opensearch)")
-
 helm upgrade --install gateway oci://docker.io/envoyproxy/gateway-helm --version v1.10.1 -n envoy-gateway-system --create-namespace --wait --timeout 5m >/dev/null
 for ns in legalai deps; do kubectl create namespace $ns --dry-run=client -o yaml | kubectl apply -f - >/dev/null; done
 config() { kubectl create configmap "$@" -n deps --dry-run=client -o yaml | kubectl apply -f - >/dev/null; }
@@ -38,9 +37,9 @@ if [ "$(docker info -f '{{.MemTotal}}')" -lt 10000000000 ]; then
   echo "44d88612fea8a8f36de82e1278abb02f:68:Eicar-Test" > data/kind/eicar.hdb
   config scanner --from-file=data/kind/clamd.conf --from-file=data/kind/eicar.hdb
 fi
-kubectl apply -f infra/kind/deps.yaml >/dev/null
+# Everything but the person pod, which needs one of our images.
+kubectl apply -f infra/kind/deps.yaml -l 'image!=ours' >/dev/null
 kubectl -n deps wait --for=condition=Available deployment --all --timeout=300s >/dev/null
-kubectl -n deps wait --for=condition=Ready pod/person --timeout=120s >/dev/null
 
 # The signing seed is made here and lives only in this cluster.
 if ! kubectl -n legalai get secret legalai >/dev/null 2>&1; then
@@ -55,15 +54,29 @@ if ! kubectl -n legalai get secret legalai >/dev/null 2>&1; then
   done
   kubectl -n legalai create secret generic legalai "${args[@]}" >/dev/null
 fi
+fi
+[ "$part" = base ] && exit 0
+
+# All images load at once; each waits only for its own copy into the node.
+loads=()
+for s in $SERVICES; do kind load docker-image "legalai/$s:dev" --name legalai >/dev/null & loads+=($!); done
+for p in "${loads[@]}"; do wait "$p"; done
+kubectl apply -f infra/kind/deps.yaml >/dev/null
+kubectl -n deps wait --for=condition=Ready pod/person --timeout=120s >/dev/null
+# Only OpenSearch is shared with the local stack, under its own index names.
+docker network connect legalai_default legalai-control-plane 2>/dev/null || true
+search=$(docker inspect -f '{{(index .NetworkSettings.Networks "legalai_default").IPAddress}}' "$(docker ps -qf name=opensearch)")
 seed=$(kubectl -n legalai get secret legalai -o jsonpath='{.data.SCOPE_SIGNING_SEED}' | base64 -d)
 public=$(docker run --rm -e SCOPE_SIGNING_SEED="$seed" legalai/core:dev public-key)
 
+fresh=0; helm status legalai -n legalai >/dev/null 2>&1 || fresh=1
 helm upgrade --install legalai infra/helm/legalai -n legalai -f infra/kind/values.yaml --timeout 5m --wait \
   --set-string settings.SCOPE_PUBLIC_KEY="$public" --set settings.OPENSEARCH_URL="http://$search:9200" --set "outside.opensearch.cidrs={$search/32}" "$@" >/dev/null
 kubectl -n deps exec person -- python buckets.py
 kubectl -n legalai run seed --rm -i --quiet --restart=Never --image=legalai/core:dev --image-pull-policy=Never --overrides='{"spec":{"containers":[{"name":"seed","image":"legalai/core:dev","imagePullPolicy":"Never","args":["seed-local"],"env":[{"name":"LEGALAI_ENV","value":"local"},{"name":"DB_MIGRATE_URL","valueFrom":{"secretKeyRef":{"name":"legalai","key":"DB_MIGRATE_URL"}}}]}]}}'
-# The tag never changes here, so running copies must be told to take the new image.
-kubectl -n legalai rollout restart deployment >/dev/null
+# The tag never changes here, so copies from an earlier install must be told to
+# take the new image. A first install already runs it.
+[ "$fresh" = 1 ] || kubectl -n legalai rollout restart deployment >/dev/null
 for d in $(kubectl -n legalai get deploy -o name); do kubectl -n legalai rollout status "$d" --timeout=180s >/dev/null; done
 kubectl -n legalai wait --for=condition=Available deployment --all --timeout=180s >/dev/null
 kubectl wait -n legalai --for=condition=Programmed gateway/legalai --timeout=60s >/dev/null || true
