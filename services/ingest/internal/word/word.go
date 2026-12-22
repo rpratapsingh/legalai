@@ -82,7 +82,7 @@ func (s *Server) MakeEditedCopy(ctx context.Context, in *pb.MakeEditedCopyReques
 		return out, nil
 	}
 	if err := s.files.Put(ctx, s.files.Quarantine, to, bytes.NewReader(edited)); err != nil {
-		return nil, failed("store")
+		return nil, failed(ctx, "store")
 	}
 	out.Bytes = int64(len(edited))
 	return out, nil
@@ -116,11 +116,11 @@ func (s *Server) open(ctx context.Context, project, document uuid.UUID, what byt
 		return nil, tooBig, nil
 	}
 	if err != nil {
-		return nil, broken, failed("read")
+		return nil, broken, failed(ctx, "read")
 	}
 	sent, err := proto.Marshal(ask)
 	if err != nil {
-		return nil, broken, failed("ask")
+		return nil, broken, failed(ctx, "ask")
 	}
 	ctx, cancel := context.WithTimeout(ctx, wholeTime)
 	defer cancel()
@@ -130,7 +130,7 @@ func (s *Server) open(ctx context.Context, project, document uuid.UUID, what byt
 	case errors.Is(err, context.DeadlineExceeded):
 		return nil, unreadable, nil // it would take as long the next time
 	case err != nil || code == broken:
-		return nil, broken, failed("open")
+		return nil, broken, failed(ctx, "open")
 	case outcomes[code] == 0:
 		return nil, unreadable, nil // it crashed or used up its limits
 	case code != done:
@@ -141,13 +141,13 @@ func (s *Server) open(ctx context.Context, project, document uuid.UUID, what byt
 		size = int(binary.BigEndian.Uint32(out))
 	}
 	if len(out) < 4 || size > len(out)-4 || proto.Unmarshal(out[4:4+size], answer) != nil {
-		return nil, broken, failed("understand")
+		return nil, broken, failed(ctx, "understand")
 	}
 	return out[4+size:], done, nil
 }
 
 // failed names the step and nothing else.
-func failed(step string) error {
-	slog.Error("a Word file could not be handled", "step", step)
+func failed(ctx context.Context, step string) error {
+	slog.ErrorContext(ctx, "a Word file could not be handled", "step", step)
 	return status.Error(codes.Unavailable, "try again")
 }

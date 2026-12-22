@@ -36,6 +36,7 @@ import (
 	"legalai.local/legalai/libs/go/health"
 	"legalai.local/legalai/libs/go/rpc"
 	"legalai.local/legalai/libs/go/telemetry"
+	"legalai.local/legalai/libs/go/temporalx"
 	"legalai.local/legalai/libs/go/tenantdb"
 	"legalai.local/legalai/services/core/internal/api"
 	"legalai.local/legalai/services/core/internal/documents"
@@ -90,7 +91,7 @@ func serve(ctx context.Context) error {
 	}
 	store := files.New(awsConfig, files.Config{Endpoint: os.Getenv("S3_ENDPOINT"), Region: env("S3_REGION"), AccessKey: os.Getenv("S3_ACCESS_KEY"), SecretKey: os.Getenv("S3_SECRET_KEY"),
 		Quarantine: env("S3_QUARANTINE_BUCKET"), Documents: env("S3_DOCUMENTS_BUCKET")})
-	temporal, err := client.NewLazyClient(client.Options{HostPort: env("TEMPORAL_ADDR"), Logger: slog.Default()})
+	temporal, err := client.NewLazyClient(client.Options{HostPort: env("TEMPORAL_ADDR"), Logger: slog.Default(), ContextPropagators: temporalx.Propagators()})
 	if err != nil {
 		return err
 	}

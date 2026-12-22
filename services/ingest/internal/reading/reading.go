@@ -177,7 +177,7 @@ func (a *Activities) Check(ctx context.Context, document string) error {
 		return err
 	}
 	if err := a.Scanner.Ready(ctx); err != nil {
-		return waits(document, err)
+		return waits(ctx, document, err)
 	}
 	// The file is fetched once, and those bytes are what is scanned and kept. The
 	// upload link still works for some minutes, so the stored copy can change.
@@ -187,18 +187,18 @@ func (a *Activities) Check(ctx context.Context, document string) error {
 	}
 	found, err := a.Scanner.Scan(ctx, scan.File{Bucket: from.bucket, Key: from.key, Data: data})
 	if err != nil {
-		return waits(document, err)
+		return waits(ctx, document, err)
 	}
 	switch found.State {
 	case scan.Clean:
 	case scan.Infected:
-		slog.Warn("malware stopped", "document", document, "malware", found.Name)
+		slog.WarnContext(ctx, "malware stopped", "document", document, "malware", found.Name)
 		return bad(malware)
 	case scan.TooBig:
-		slog.Warn("a file is beyond the scanner's limits", "document", document, "limit", found.Name)
+		slog.WarnContext(ctx, "a file is beyond the scanner's limits", "document", document, "limit", found.Name)
 		return bad("unscanned")
 	default:
-		return waits(document, errors.New("the malware scanner gave no result"))
+		return waits(ctx, document, errors.New("the malware scanner gave no result"))
 	}
 	if code := inspect(data); code != "" {
 		return bad(code)
@@ -217,8 +217,8 @@ func (a *Activities) Check(ctx context.Context, document string) error {
 }
 
 // waits ends this try. The workflow tries again for as long as it takes.
-func waits(document string, err error) error {
-	slog.Warn("a file is waiting for the malware scanner", "document", document, "error", err.Error())
+func waits(ctx context.Context, document string, err error) error {
+	slog.WarnContext(ctx, "a file is waiting for the malware scanner", "document", document, "error", err.Error())
 	return temporal.NewNonRetryableApplicationError("the malware scanner gave no answer", notYet, nil)
 }
 

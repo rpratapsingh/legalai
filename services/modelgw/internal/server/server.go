@@ -258,7 +258,11 @@ func (s *Server) Generate(in *pb.GenerateRequest, out pb.ModelGatewayService_Gen
 	measure(in.Job, r.Model, use, err, began)
 	s.count(out.Context(), in.Job, r.Model, use) // a call that failed halfway was paid for too
 	// Never log the prompt or the answer.
-	slog.InfoContext(out.Context(), "model call", "job", in.Job, "model", r.Model, "input", use.Input, "output", use.Output, "cached", use.Cached, "ms", time.Since(began).Milliseconds(), "ok", err == nil)
+	line := []any{"job", in.Job, "model", r.Model, "input", use.Input, "output", use.Output, "cached", use.Cached, "ms", time.Since(began).Milliseconds(), "ok", err == nil}
+	if who, ok := usage.From(out.Context()); ok { // IDs only, so a call can be found by its matter
+		line = append(line, "firm", who.Firm.String(), "matter", who.Matter.String(), "person", who.Person.String())
+	}
+	slog.InfoContext(out.Context(), "model call", line...)
 	if err != nil {
 		return grpcError(err)
 	}
@@ -319,6 +323,11 @@ func (s *Server) Embed(ctx context.Context, in *pb.EmbedRequest) (*pb.EmbedRespo
 		return u, err
 	}, func() bool { return true })
 	measure(in.Job, r.Model, use, err, began)
+	// A line for a firm's work only: loading public law makes thousands of these.
+	if who, ok := usage.From(ctx); ok {
+		slog.InfoContext(ctx, "model call", "job", in.Job, "model", r.Model, "texts", len(texts), "input", use.Input, "ms", time.Since(began).Milliseconds(), "ok", err == nil,
+			"firm", who.Firm.String(), "matter", who.Matter.String(), "person", who.Person.String())
+	}
 	if err != nil {
 		return nil, grpcError(err)
 	}

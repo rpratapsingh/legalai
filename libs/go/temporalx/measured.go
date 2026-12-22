@@ -3,6 +3,7 @@ package temporalx
 import (
 	"context"
 	"errors"
+	"log/slog"
 	"time"
 
 	"go.temporal.io/sdk/activity"
@@ -28,7 +29,14 @@ type measured struct {
 func (m *measured) ExecuteActivity(ctx context.Context, in *interceptor.ExecuteActivityInput) (any, error) {
 	began := time.Now()
 	out, err := m.Next.ExecuteActivity(ctx, in)
-	telemetry.Step(activity.GetInfo(ctx).ActivityType.Name, outcome(err), time.Since(began))
+	info, how := activity.GetInfo(ctx), outcome(err)
+	telemetry.Step(info.ActivityType.Name, how, time.Since(began))
+	// The task's ID is ours, such as task-<uuid>. An error's text is left out: it can quote a file.
+	level := slog.LevelInfo
+	if how != "ok" {
+		level = slog.LevelWarn
+	}
+	slog.Log(ctx, level, "step", "step", info.ActivityType.Name, "task", info.WorkflowExecution.ID, "attempt", info.Attempt, "outcome", how, "ms", time.Since(began).Milliseconds())
 	return out, err
 }
 

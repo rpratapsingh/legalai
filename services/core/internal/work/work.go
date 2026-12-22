@@ -46,7 +46,7 @@ func Guard(key ed25519.PublicKey) grpc.UnaryServerInterceptor {
 	}
 }
 
-func hide(err error) error {
+func hide(ctx context.Context, err error) error {
 	var pg *pgconn.PgError
 	if errors.Is(err, pgx.ErrNoRows) || errors.As(err, &pg) && pg.Code == "42501" {
 		return status.Error(codes.NotFound, "not found")
@@ -54,7 +54,7 @@ func hide(err error) error {
 	if pg != nil && pg.Code == "53400" {
 		return status.Error(codes.ResourceExhausted, "the monthly limit is used up")
 	}
-	slog.Error("work call failed")
+	slog.ErrorContext(ctx, "work call failed")
 	return status.Error(codes.Unavailable, "try again")
 }
 
@@ -84,7 +84,7 @@ func (s *Server) StartWork(ctx context.Context, in *pb.StartWorkRequest) (*pb.St
 		var one int
 		return tx.QueryRow(ctx, `SELECT 1 FROM core.work WHERE id=$1 AND project_id=$2`, id, project).Scan(&one)
 	}); err != nil {
-		return nil, hide(err)
+		return nil, hide(ctx, err)
 	}
 	return &pb.StartWorkResponse{}, nil
 }
@@ -107,7 +107,7 @@ func (s *Server) ListReadyDocuments(ctx context.Context, in *pb.ListReadyDocumen
 		})
 		return err
 	}); err != nil {
-		return nil, hide(err)
+		return nil, hide(ctx, err)
 	}
 	return out, nil
 }
@@ -129,7 +129,7 @@ func (s *Server) RecordExport(ctx context.Context, in *pb.RecordExportRequest) (
 			who.FirmID(), who.UserID(), project, in.What, strings.ToLower(in.ItemId), in.Format)
 		return err
 	}); err != nil {
-		return nil, hide(err)
+		return nil, hide(ctx, err)
 	}
 	return &pb.RecordExportResponse{}, nil
 }
@@ -162,7 +162,7 @@ func (s *Server) open(ctx context.Context, work string) (uuid.UUID, authz.Access
 func (s *Server) OpenWork(ctx context.Context, in *pb.OpenWorkRequest) (*pb.OpenWorkResponse, error) {
 	_, _, out, err := s.open(ctx, in.WorkId)
 	if err != nil {
-		return nil, hide(err)
+		return nil, hide(ctx, err)
 	}
 	return out, nil
 }
@@ -180,7 +180,7 @@ func (s *Server) EndWork(ctx context.Context, in *pb.EndWorkRequest) (*pb.EndWor
 		})
 	}
 	if err != nil {
-		return nil, hide(err)
+		return nil, hide(ctx, err)
 	}
 	return &pb.EndWorkResponse{}, nil
 }

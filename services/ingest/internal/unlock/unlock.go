@@ -62,7 +62,7 @@ func (s *Server) Unlock(ctx context.Context, in *pb.UnlockRequest) (*pb.UnlockRe
 	kept := err == nil
 	if !kept {
 		if data, err = s.files.Get(ctx, s.files.Documents, at+"original", maxFile); err != nil {
-			return nil, failed("read")
+			return nil, failed(ctx, "read")
 		}
 	}
 	open, code := run(ctx, data, in.Password)
@@ -73,22 +73,22 @@ func (s *Server) Unlock(ctx context.Context, in *pb.UnlockRequest) (*pb.UnlockRe
 	case unreadable:
 		return &pb.UnlockResponse{Outcome: pb.Outcome_OUTCOME_UNREADABLE}, nil
 	default:
-		return nil, failed("open")
+		return nil, failed(ctx, "open")
 	}
 	if !kept {
 		if err := s.files.Put(ctx, s.files.Documents, at+"locked", bytes.NewReader(data)); err != nil {
-			return nil, failed("keep")
+			return nil, failed(ctx, "keep")
 		}
 	}
 	if err := s.files.Put(ctx, s.files.Documents, at+Unchecked, bytes.NewReader(open)); err != nil {
-		return nil, failed("store")
+		return nil, failed(ctx, "store")
 	}
 	return &pb.UnlockResponse{Outcome: pb.Outcome_OUTCOME_UNLOCKED, Bytes: int64(len(open))}, nil
 }
 
 // failed names the step and nothing else.
-func failed(step string) error {
-	slog.Error("unlock failed", "step", step)
+func failed(ctx context.Context, step string) error {
+	slog.ErrorContext(ctx, "unlock failed", "step", step)
 	return status.Error(codes.Unavailable, "try again")
 }
 

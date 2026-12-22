@@ -29,12 +29,12 @@ func title(text string) string {
 	return string(t)
 }
 
-func hide(err error) error {
+func hide(ctx context.Context, err error) error {
 	var pg *pgconn.PgError
 	if errors.Is(err, pgx.ErrNoRows) || errors.As(err, &pg) && pg.Code == "42501" {
 		return status.Error(codes.NotFound, "not found")
 	}
-	slog.Error("a thread call failed")
+	slog.ErrorContext(ctx, "a thread call failed")
 	return status.Error(codes.Unavailable, "try again")
 }
 
@@ -52,7 +52,7 @@ func (s *Server) OpenThread(ctx context.Context, in *pb.OpenThreadRequest) (*pb.
 		var one int
 		return tx.QueryRow(ctx, `SELECT 1 FROM research.threads WHERE id=$1 AND project_id=$2`, id, project).Scan(&one)
 	}); err != nil {
-		return nil, hide(err)
+		return nil, hide(ctx, err)
 	}
 	return &pb.OpenThreadResponse{}, nil
 }
@@ -79,7 +79,7 @@ func (s *Server) ReadThread(ctx context.Context, in *pb.ReadThreadRequest) (*pb.
 		})
 		return err
 	}); err != nil {
-		return nil, hide(err)
+		return nil, hide(ctx, err)
 	}
 	return out, nil
 }
