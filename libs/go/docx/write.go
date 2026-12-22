@@ -227,17 +227,17 @@ func (p *pen) set(state int) {
 }
 
 // run writes one run anew: what stays, what is deleted, and what is new.
-func (w *writer) run(x *para, r *run, at int, ops []*op) string {
-	p := &pen{writer: w, head: string(w.raw[r.from:r.open]) + w.bytes(r.look)}
-	for _, a := range r.atoms {
-		if a.text == "" {
-			if a.kind == remark && p.state == deletes || p.state == nothing {
-				p.set(keeps)
+func (w *writer) run(paragraph *para, r *run, at int, ops []*op) string {
+	printer := &pen{writer: w, head: string(w.raw[r.from:r.open]) + w.bytes(r.look)}
+	for _, atom := range r.atoms {
+		if atom.text == "" {
+			if atom.kind == remark && printer.state == deletes || printer.state == nothing {
+				printer.set(keeps)
 			}
-			p.WriteString(w.bytes(a.span))
+			printer.WriteString(w.bytes(atom.span))
 			continue
 		}
-		for rest := a.text; rest != ""; {
+		for rest := atom.text; rest != ""; {
 			// The next piece ends where the atom does, or where an edit starts or ends.
 			end, gone := at+len(rest), false
 			for _, o := range ops {
@@ -250,11 +250,11 @@ func (w *writer) run(x *para, r *run, at int, ops []*op) string {
 			for _, o := range ops {
 				gone = gone || o.from <= at && at < o.to
 				if o.from == at && (o.from < o.to || o.before) {
-					p.set(nothing)
+					printer.set(nothing)
 					open, shut := w.comment(o)
-					p.WriteString(open)
+					printer.WriteString(open)
 					if o.before {
-						p.WriteString(w.inserted(x, o) + shut)
+						printer.WriteString(w.inserted(paragraph, o) + shut)
 					} else {
 						w.notes.waiting[o] = shut
 					}
@@ -262,35 +262,35 @@ func (w *writer) run(x *para, r *run, at int, ops []*op) string {
 			}
 			piece := rest[:end-at]
 			if rest = rest[end-at:]; gone {
-				p.set(deletes)
+				printer.set(deletes)
 			} else {
-				p.set(keeps)
+				printer.set(keeps)
 			}
 			switch {
-			case a.kind == letters && gone:
-				p.WriteString(w.letters("delText", piece))
-			case a.kind == letters && len(piece) < len(a.text):
-				p.WriteString(w.letters("t", piece))
+			case atom.kind == letters && gone:
+				printer.WriteString(w.letters("delText", piece))
+			case atom.kind == letters && len(piece) < len(atom.text):
+				printer.WriteString(w.letters("t", piece))
 			default:
-				p.WriteString(w.bytes(a.span))
+				printer.WriteString(w.bytes(atom.span))
 			}
 			at = end
 			for _, o := range ops {
 				if o.to != at || o.before {
 					continue
 				}
-				p.set(nothing)
+				printer.set(nothing)
 				if o.from == o.to {
 					open, shut := w.comment(o)
-					p.WriteString(open + w.inserted(x, o) + shut)
+					printer.WriteString(open + w.inserted(paragraph, o) + shut)
 				} else {
-					p.WriteString(w.inserted(x, o) + w.notes.waiting[o])
+					printer.WriteString(w.inserted(paragraph, o) + w.notes.waiting[o])
 				}
 			}
 		}
 	}
-	p.set(nothing)
-	return p.String()
+	printer.set(nothing)
+	return printer.String()
 }
 
 // inserted writes the new words with the look of the first words they replace, or

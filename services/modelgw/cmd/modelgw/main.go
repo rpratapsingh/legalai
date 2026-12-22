@@ -65,18 +65,18 @@ func run() error {
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	defer stop()
 	profile := os.Getenv("MODEL_PROFILE")
-	t, err := routes.Load(fmt.Sprintf("config/models.%s.yaml", profile))
+	table, err := routes.Load(fmt.Sprintf("config/models.%s.yaml", profile))
 	if err != nil {
 		return err
 	}
-	l, err := net.Listen("tcp", os.Getenv("MODELGW_ADDR"))
+	listener, err := net.Listen("tcp", os.Getenv("MODELGW_ADDR"))
 	if err != nil {
 		return err
 	}
 	providers := map[string]provider.Provider{"fake": provider.Fake{}, "ollama": provider.Ollama{URL: os.Getenv("OLLAMA_URL"), HTTP: &http.Client{}}}
-	if t.Defaults.Provider == "bedrock" {
+	if table.Defaults.Provider == "bedrock" {
 		// The pod's own AWS role signs each call. There is no key to keep.
-		aws, err := config.LoadDefaultConfig(ctx, config.WithRegion(t.Defaults.Region))
+		aws, err := config.LoadDefaultConfig(ctx, config.WithRegion(table.Defaults.Region))
 		if err != nil {
 			return err
 		}
@@ -105,7 +105,7 @@ func run() error {
 		return errors.New("SCOPE_PUBLIC_KEY is not a public key")
 	}
 	store := &modelcalls.Store{Write: write, Read: read}
-	s := server.New(t, providers)
+	s := server.New(table, providers)
 	s.Meter = meter.New(corepb.NewUsageServiceClient(core))
 	defer s.Meter.Close()
 	s.Records = store
@@ -115,6 +115,6 @@ func run() error {
 	pb.RegisterRecordEraseServiceServer(g, kept)
 	go func() { <-ctx.Done(); g.GracefulStop() }()
 	health.Ready(ctx)
-	slog.Info("ready", "profile", profile, "jobs", len(t.Routes))
-	return g.Serve(l)
+	slog.Info("ready", "profile", profile, "jobs", len(table.Routes))
+	return g.Serve(listener)
 }

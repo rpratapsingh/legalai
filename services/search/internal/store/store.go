@@ -104,10 +104,10 @@ func (s *Server) PutPassages(ctx context.Context, in *pb.PutPassagesRequest) (*p
 	return &pb.PutPassagesResponse{}, s.Search.Do(ctx, http.MethodPost, "/"+s.Index+"/_refresh", nil, nil)
 }
 
-func (s *Server) SearchMatter(ctx context.Context, in *pb.SearchMatterRequest) (*pb.SearchMatterResponse, error) {
-	matter, err := uuid.Parse(in.MatterId)
-	q := strings.TrimSpace(in.Query)
-	if err != nil || q == "" || utf8.RuneCountInString(q) > 2000 || in.Limit < 1 || in.Limit > candidates {
+func (s *Server) SearchMatter(ctx context.Context, request *pb.SearchMatterRequest) (*pb.SearchMatterResponse, error) {
+	matter, err := uuid.Parse(request.MatterId)
+	query := strings.TrimSpace(request.Query)
+	if err != nil || query == "" || utf8.RuneCountInString(query) > 2000 || request.Limit < 1 || request.Limit > candidates {
 		return nil, status.Error(codes.InvalidArgument, "send a matter, a query and a limit of 1 to 50")
 	}
 	who := authz.From(ctx)
@@ -118,8 +118,8 @@ func (s *Server) SearchMatter(ctx context.Context, in *pb.SearchMatterRequest) (
 	}); err != nil {
 		return nil, rpcerr.Status(ctx, "access", err)
 	}
-	files := make([]uuid.UUID, len(in.FileIds))
-	for i, d := range in.FileIds {
+	files := make([]uuid.UUID, len(request.FileIds))
+	for i, d := range request.FileIds {
 		if files[i], err = uuid.Parse(d); err != nil || len(files) > 1000 {
 			return nil, status.Error(codes.InvalidArgument, "send up to 1000 file IDs")
 		}
@@ -133,10 +133,10 @@ func (s *Server) SearchMatter(ctx context.Context, in *pb.SearchMatterRequest) (
 		only = append(only, map[string]any{"bool": map[string]any{"must_not": map[string]any{"terms": map[string]any{"file_id": trashed}}}})
 	}
 	should := []any{
-		map[string]any{"multi_match": map[string]any{"query": q, "fields": []string{"body", "body.hindi", "name^0.5"}}},
-		map[string]any{"match_phrase": map[string]any{"body": map[string]any{"query": q, "slop": 3, "boost": 2}}},
+		map[string]any{"multi_match": map[string]any{"query": query, "fields": []string{"body", "body.hindi", "name^0.5"}}},
+		map[string]any{"match_phrase": map[string]any{"body": map[string]any{"query": query, "slop": 3, "boost": 2}}},
 	}
-	if sec := citation.Sections(q); len(sec) > 0 {
+	if sec := citation.Sections(query); len(sec) > 0 {
 		should = append(should, map[string]any{"constant_score": map[string]any{"filter": map[string]any{"terms": map[string]any{"sections": sec}}, "boost": 6}})
 	}
 	var words, meaning []osearch.Hit
@@ -149,7 +149,7 @@ func (s *Server) SearchMatter(ctx context.Context, in *pb.SearchMatterRequest) (
 	g.Go(func() error {
 		c, cancel := context.WithTimeout(gctx, 8*time.Second)
 		defer cancel()
-		r, err := s.Models.Embed(c, &mpb.EmbedRequest{Job: "embedding", Texts: []string{q}, Query: true})
+		r, err := s.Models.Embed(c, &mpb.EmbedRequest{Job: "embedding", Texts: []string{query}, Query: true})
 		if err != nil || len(r.Vectors) != 1 {
 			keywordOnly = true
 			return gctx.Err()
@@ -162,7 +162,7 @@ func (s *Server) SearchMatter(ctx context.Context, in *pb.SearchMatterRequest) (
 		return nil, rpcerr.Status(ctx, "search", err)
 	}
 	found, err := s.read(ctx, who, `SELECT p.id::text, p.file_id::text, p.file_name, p.page, p.body, p.ordinal FROM unnest($1::uuid[]) WITH ORDINALITY w(id,n)
-		JOIN search.passages p ON p.id=w.id AND p.matter_id=$2 ORDER BY w.n`, osearch.Merge(int(in.Limit), words, meaning), matter)
+		JOIN search.passages p ON p.id=w.id AND p.matter_id=$2 ORDER BY w.n`, osearch.Merge(int(request.Limit), words, meaning), matter)
 	if err != nil {
 		return nil, rpcerr.Status(ctx, "read", err)
 	}

@@ -94,13 +94,13 @@ func (s *Server) Up() {
 	}()
 }
 
-func (s *Server) serve(c net.Conn) {
-	defer func() { _ = c.Close(); s.set(func() { delete(s.open, c) }) }()
+func (s *Server) serve(conn net.Conn) {
+	defer func() { _ = conn.Close(); s.set(func() { delete(s.open, conn) }) }()
 	var hangs bool
 	var limit int
 	var says string
 	s.set(func() { hangs, limit, says = s.hangs, s.limit, s.says })
-	r := bufio.NewReader(c)
+	r := bufio.NewReader(conn)
 	command, err := r.ReadString(0)
 	if err != nil {
 		return
@@ -110,7 +110,7 @@ func (s *Server) serve(c net.Conn) {
 		return
 	}
 	if command == "zPING\x00" {
-		_, _ = io.WriteString(c, "PONG\x00")
+		_, _ = io.WriteString(conn, "PONG\x00")
 		return
 	}
 	var file []byte
@@ -123,7 +123,7 @@ func (s *Server) serve(c net.Conn) {
 			break
 		}
 		if len(file)+int(n) > limit {
-			_, _ = io.WriteString(c, "INSTREAM size limit exceeded. ERROR\x00")
+			_, _ = io.WriteString(conn, "INSTREAM size limit exceeded. ERROR\x00")
 			_, _ = io.Copy(io.Discard, r)
 			return
 		}
@@ -140,7 +140,7 @@ func (s *Server) serve(c net.Conn) {
 			says = "stream: Eicar-Test-Signature FOUND"
 		}
 	}
-	_, _ = io.WriteString(c, says+"\x00")
+	_, _ = io.WriteString(conn, says+"\x00")
 }
 
 func infected(file []byte) bool {

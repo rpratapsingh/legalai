@@ -323,16 +323,16 @@ func (s *server) GetCell(ctx context.Context, r GetCellRequestObject) (GetCellRe
 	return GetCell200JSONResponse(out), err
 }
 
-func (s *server) ReviewCell(ctx context.Context, r ReviewCellRequestObject) (ReviewCellResponseObject, error) {
+func (s *server) ReviewCell(ctx context.Context, request ReviewCellRequestObject) (ReviewCellResponseObject, error) {
 	var edited *string
 	words := ""
-	switch r.Body.Action {
+	switch request.Body.Action {
 	case "confirmed", "reopened":
 	case "corrected":
-		if r.Body.Text == nil {
+		if request.Body.Text == nil {
 			return nil, errInvalid
 		}
-		w, err := text(*r.Body.Text, 2000)
+		w, err := text(*request.Body.Text, 2000)
 		if err != nil {
 			return nil, err
 		}
@@ -344,28 +344,28 @@ func (s *server) ReviewCell(ctx context.Context, r ReviewCellRequestObject) (Rev
 	return ReviewCell204Response{}, s.DB.Write(ctx, who, func(tx pgx.Tx) error {
 		var matter uuid.UUID
 		var state string
-		if err := tx.QueryRow(ctx, `SELECT matter_id, status FROM agents.table_cells WHERE id=$1 AND core.can_edit(matter_id) FOR UPDATE`, r.CellId).Scan(&matter, &state); err != nil {
+		if err := tx.QueryRow(ctx, `SELECT matter_id, status FROM agents.table_cells WHERE id=$1 AND core.can_edit(matter_id) FOR UPDATE`, request.CellId).Scan(&matter, &state); err != nil {
 			return err
 		}
 		// A cell that is being read, or that was not read, has nothing to confirm.
 		// A lawyer may always write the answer.
-		if state == "queued" || state == "reading" || r.Body.Action == "confirmed" && (state == "failed" || state == "stopped") {
+		if state == "queued" || state == "reading" || request.Body.Action == "confirmed" && (state == "failed" || state == "stopped") {
 			return errInvalid
 		}
-		q, args := `UPDATE agents.table_cells SET review='confirmed', reviewed_by=$2, reviewed_at=now(), edited=coalesce($3,edited) WHERE id=$1`, []any{r.CellId, who.PersonID(), edited}
-		if r.Body.Action == "reopened" {
+		q, args := `UPDATE agents.table_cells SET review='confirmed', reviewed_by=$2, reviewed_at=now(), edited=coalesce($3,edited) WHERE id=$1`, []any{request.CellId, who.PersonID(), edited}
+		if request.Body.Action == "reopened" {
 			q, args = `UPDATE agents.table_cells SET review='open', reviewed_by=NULL, reviewed_at=NULL, edited=NULL WHERE id=$1`, args[:1]
 		}
 		if _, err := tx.Exec(ctx, q, args...); err != nil {
 			return err
 		}
-		if _, err := tx.Exec(ctx, `INSERT INTO agents.cell_edits (cell_id,firm_id,matter_id,action,text,made_by) VALUES ($1,$2,$3,$4,$5,$6)`, r.CellId, who.FirmID(), matter, r.Body.Action, words, who.PersonID()); err != nil {
+		if _, err := tx.Exec(ctx, `INSERT INTO agents.cell_edits (cell_id,firm_id,matter_id,action,text,made_by) VALUES ($1,$2,$3,$4,$5,$6)`, request.CellId, who.FirmID(), matter, request.Body.Action, words, who.PersonID()); err != nil {
 			return err
 		}
 		var table uuid.UUID
-		if err := tx.QueryRow(ctx, `SELECT table_id FROM agents.table_cells WHERE id=$1`, r.CellId).Scan(&table); err != nil {
+		if err := tx.QueryRow(ctx, `SELECT table_id FROM agents.table_cells WHERE id=$1`, request.CellId).Scan(&table); err != nil {
 			return err
 		}
-		return decided(ctx, tx, matter, "cell", r.CellId, string(r.Body.Action), &table)
+		return decided(ctx, tx, matter, "cell", request.CellId, string(request.Body.Action), &table)
 	})
 }

@@ -33,54 +33,54 @@ func Word(r Report) ([]byte, error) {
 	return docx.Build(b.String(), styles)
 }
 
-func table(b *strings.Builder, g Grid) {
-	n := max(len(g.Head), 1)
+func table(out *strings.Builder, grid Grid) {
+	n := max(len(grid.Head), 1)
 	widths, all := make([]int, n), 0
 	for i := range widths {
 		widths[i] = 1
-		if len(g.Widths) == n {
-			widths[i] = g.Widths[i]
+		if len(grid.Widths) == n {
+			widths[i] = grid.Widths[i]
 		}
 		all += widths[i]
 	}
-	b.WriteString(`<w:tbl><w:tblPr><w:tblW w:w="` + fmt.Sprint(pageWidth) + `" w:type="dxa"/><w:tblBorders>`)
+	out.WriteString(`<w:tbl><w:tblPr><w:tblW w:w="` + fmt.Sprint(pageWidth) + `" w:type="dxa"/><w:tblBorders>`)
 	for _, side := range []string{"top", "left", "bottom", "right", "insideH", "insideV"} {
-		b.WriteString(`<w:` + side + ` w:val="single" w:sz="4" w:space="0" w:color="BBBBBB"/>`)
+		out.WriteString(`<w:` + side + ` w:val="single" w:sz="4" w:space="0" w:color="BBBBBB"/>`)
 	}
-	b.WriteString(`</w:tblBorders><w:tblLayout w:type="fixed"/><w:tblCellMar><w:left w:w="90" w:type="dxa"/><w:right w:w="90" w:type="dxa"/></w:tblCellMar></w:tblPr><w:tblGrid>`)
+	out.WriteString(`</w:tblBorders><w:tblLayout w:type="fixed"/><w:tblCellMar><w:left w:w="90" w:type="dxa"/><w:right w:w="90" w:type="dxa"/></w:tblCellMar></w:tblPr><w:tblGrid>`)
 	for i := range widths {
 		widths[i] = widths[i] * pageWidth / all
-		fmt.Fprintf(b, `<w:gridCol w:w="%d"/>`, widths[i])
+		fmt.Fprintf(out, `<w:gridCol w:w="%d"/>`, widths[i])
 	}
-	b.WriteString(`</w:tblGrid>`)
+	out.WriteString(`</w:tblGrid>`)
 	row := func(cells []Cell, head bool) {
-		b.WriteString(`<w:tr><w:trPr><w:cantSplit/>`)
+		out.WriteString(`<w:tr><w:trPr><w:cantSplit/>`)
 		if head {
-			b.WriteString(`<w:tblHeader/>`)
+			out.WriteString(`<w:tblHeader/>`)
 		}
-		b.WriteString(`</w:trPr>`)
+		out.WriteString(`</w:trPr>`)
 		for i := range n {
-			fmt.Fprintf(b, `<w:tc><w:tcPr><w:tcW w:w="%d" w:type="dxa"/>`, widths[i])
+			fmt.Fprintf(out, `<w:tc><w:tcPr><w:tcW w:w="%d" w:type="dxa"/>`, widths[i])
 			if head {
-				b.WriteString(`<w:shd w:val="clear" w:color="auto" w:fill="EDEDED"/>`)
+				out.WriteString(`<w:shd w:val="clear" w:color="auto" w:fill="EDEDED"/>`)
 			}
-			b.WriteString(`</w:tcPr>`)
+			out.WriteString(`</w:tcPr>`)
 			text := ""
 			if i < len(cells) {
 				text = cells[i].Words()
 			}
-			docx.WriteParagraph(b, "", text, head)
-			b.WriteString(`</w:tc>`)
+			docx.WriteParagraph(out, "", text, head)
+			out.WriteString(`</w:tc>`)
 		}
-		b.WriteString(`</w:tr>`)
+		out.WriteString(`</w:tr>`)
 	}
-	heads := make([]Cell, len(g.Head))
-	for i, h := range g.Head {
+	heads := make([]Cell, len(grid.Head))
+	for i, h := range grid.Head {
 		heads[i] = Text(h)
 	}
 	row(heads, true)
-	for _, r := range g.Rows {
+	for _, r := range grid.Rows {
 		row(r, false)
 	}
-	b.WriteString(`</w:tbl>`)
+	out.WriteString(`</w:tbl>`)
 }

@@ -194,7 +194,7 @@ func (x *para) fit(e Edit) (*op, Reason) {
 	if strings.ContainsFunc(words, func(r rune) bool { return !storable(r) }) {
 		return nil, BadWords
 	}
-	o := &op{ins: words, comment: strings.TrimSpace(Clean(e.Comment)), note: -1}
+	change := &op{ins: words, comment: strings.TrimSpace(Clean(e.Comment)), note: -1}
 	if e.Old == words {
 		return nil, NothingToDo
 	}
@@ -204,7 +204,7 @@ func (x *para) fit(e Edit) (*op, Reason) {
 		if !x.followed && x.section.to > 0 {
 			return nil, NoRoom
 		}
-		return o, NoReason
+		return change, NoReason
 	}
 	at := strings.Index(x.Text, e.Old)
 	if at < 0 || !utf8.ValidString(e.Old) {
@@ -213,32 +213,32 @@ func (x *para) fit(e Edit) (*op, Reason) {
 	if strings.Contains(x.Text[at+1:], e.Old) {
 		return nil, Repeated
 	}
-	o.oldFrom, o.oldTo = at, at+len(e.Old)
+	change.oldFrom, change.oldTo = at, at+len(e.Old)
 	head := sameWords(e.Old, words, false)
 	tail := sameWords(e.Old[head:], words[head:], true)
-	o.from, o.to, o.ins = o.oldFrom+head, o.oldTo-tail, words[head:len(words)-tail]
-	if splits(x.Text, o.from) || splits(x.Text, o.to) {
+	change.from, change.to, change.ins = change.oldFrom+head, change.oldTo-tail, words[head:len(words)-tail]
+	if splits(x.Text, change.from) || splits(x.Text, change.to) {
 		return nil, SplitsLetter
 	}
-	if o.from < o.to {
-		return o, x.free(o.from, o.to)
+	if change.from < change.to {
+		return change, x.free(change.from, change.to)
 	}
 	// Only an insertion. It takes its look from the letter before it, or else from
 	// the one after, and both belong to the words the edit named.
 	reason := NotFound
-	if o.from > o.oldFrom {
-		_, size := utf8.DecodeLastRuneInString(x.Text[:o.from])
-		if reason = x.free(o.from-size, o.from); reason == NoReason {
-			return o, NoReason
+	if change.from > change.oldFrom {
+		_, size := utf8.DecodeLastRuneInString(x.Text[:change.from])
+		if reason = x.free(change.from-size, change.from); reason == NoReason {
+			return change, NoReason
 		}
 	}
-	if o.from < o.oldTo {
-		_, size := utf8.DecodeRuneInString(x.Text[o.from:])
-		if reason = x.free(o.from, o.from+size); reason == NoReason {
-			o.before = true
+	if change.from < change.oldTo {
+		_, size := utf8.DecodeRuneInString(x.Text[change.from:])
+		if reason = x.free(change.from, change.from+size); reason == NoReason {
+			change.before = true
 		}
 	}
-	return o, reason
+	return change, reason
 }
 
 // sameWords counts the bytes of whole words that two texts share at their start,

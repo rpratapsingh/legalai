@@ -111,18 +111,18 @@ func (a *Activities) Do(ctx context.Context, run, id string) error {
 	if err != nil {
 		return err
 	}
-	r, err := a.begin(ctx, who, run, id)
-	if err != nil || !r.open {
+	playbookRule, err := a.begin(ctx, who, run, id)
+	if err != nil || !playbookRule.open {
 		return err
 	}
 	batch := cmp.Or(a.Batch, 8)
-	for from := r.from; ; {
-		if from > r.from { // the identity lasts one minute
+	for from := playbookRule.from; ; {
+		if from > playbookRule.from { // the identity lasts one minute
 			if who, _, err = a.Base.Open(ctx, run); err != nil {
 				return err
 			}
 		}
-		l, err := a.Files.ListPassages(authz.Pass(ctx, who), &spb.ListPassagesRequest{FileId: r.document, FromOrdinal: int32(from), Limit: int32(batch)})
+		l, err := a.Files.ListPassages(authz.Pass(ctx, who), &spb.ListPassagesRequest{FileId: playbookRule.document, FromOrdinal: int32(from), Limit: int32(batch)})
 		if err != nil {
 			return job.Plain("reading the contract", err)
 		}
@@ -130,7 +130,7 @@ func (a *Activities) Do(ctx context.Context, run, id string) error {
 			break
 		}
 		next := int(l.Passages[len(l.Passages)-1].Ordinal) + 1
-		places, left, err := a.read(ctx, r, l.Passages)
+		places, left, err := a.read(ctx, playbookRule, l.Passages)
 		if err != nil {
 			return job.Plain("reading for the rule", err)
 		}
@@ -140,7 +140,7 @@ func (a *Activities) Do(ctx context.Context, run, id string) error {
 		if err := a.Base.Save(ctx, who, "saving what the contract says", func(tx pgx.Tx) error {
 			for i, p := range places {
 				if _, err := tx.Exec(ctx, `INSERT INTO agents.contract_quotes (rule_id,number,firm_id,matter_id,review_id,quote,passage_id,page) VALUES ($1,$2,$3,$4,$5,$6,$7,$8) ON CONFLICT DO NOTHING`,
-					id, from*100+i+1, who.FirmID(), matter, r.review, p.quote, p.passage.Id, p.passage.Page); err != nil {
+					id, from*100+i+1, who.FirmID(), matter, playbookRule.review, p.quote, p.passage.Id, p.passage.Page); err != nil {
 					return err
 				}
 			}
@@ -153,7 +153,7 @@ func (a *Activities) Do(ctx context.Context, run, id string) error {
 			break
 		}
 	}
-	return a.judge(ctx, run, matter, r)
+	return a.judge(ctx, run, matter, playbookRule)
 }
 
 type place struct {
@@ -217,7 +217,7 @@ type result struct {
 	old, new             string // a proposed edit, when new is set
 }
 
-func (a *Activities) judge(ctx context.Context, run string, matter uuid.UUID, r rule) error {
+func (a *Activities) judge(ctx context.Context, run string, matter uuid.UUID, playbookRule rule) error {
 	who, _, err := a.Base.Open(ctx, run)
 	if err != nil {
 		return err
@@ -225,17 +225,17 @@ func (a *Activities) judge(ctx context.Context, run string, matter uuid.UUID, r 
 	var ids, quotes []string
 	left := 0
 	if err := a.Base.Save(ctx, who, "reading what was found", func(tx pgx.Tx) error {
-		if err := tx.QueryRow(ctx, `SELECT left_out FROM agents.contract_rules WHERE id=$1`, r.id).Scan(&left); err != nil {
+		if err := tx.QueryRow(ctx, `SELECT left_out FROM agents.contract_rules WHERE id=$1`, playbookRule.id).Scan(&left); err != nil {
 			return err
 		}
-		rows, err := tx.Query(ctx, `SELECT passage_id::text FROM agents.contract_quotes WHERE rule_id=$1 GROUP BY 1 ORDER BY min(number)`, r.id)
+		rows, err := tx.Query(ctx, `SELECT passage_id::text FROM agents.contract_quotes WHERE rule_id=$1 GROUP BY 1 ORDER BY min(number)`, playbookRule.id)
 		if err != nil {
 			return err
 		}
 		if ids, err = pgx.CollectRows(rows, pgx.RowTo[string]); err != nil {
 			return err
 		}
-		if rows, err = tx.Query(ctx, `SELECT quote FROM agents.contract_quotes WHERE rule_id=$1 ORDER BY number`, r.id); err != nil {
+		if rows, err = tx.Query(ctx, `SELECT quote FROM agents.contract_quotes WHERE rule_id=$1 ORDER BY number`, playbookRule.id); err != nil {
 			return err
 		}
 		quotes, err = pgx.CollectRows(rows, pgx.RowTo[string])
@@ -245,13 +245,13 @@ func (a *Activities) judge(ctx context.Context, run string, matter uuid.UUID, r 
 	}
 	var out result
 	switch most := a.Recipe.Limits.Sources; {
-	case len(ids) == 0 && r.unread != "":
-		out = result{status: "unclear", note: "Nothing was found, but these pages could not be read: " + r.unread + "."}
+	case len(ids) == 0 && playbookRule.unread != "":
+		out = result{status: "unclear", note: "Nothing was found, but these pages could not be read: " + playbookRule.unread + "."}
 	case len(ids) == 0 && left > 0:
 		// Something was pointed at and did not hold up. That is not "missing".
 		out = result{status: "unclear", note: "Something was found, but its words did not match the contract. Look for it yourself."}
 	case len(ids) == 0:
-		out = result{status: "missing", reason: "The contract says nothing about this.", new: r.clause}
+		out = result{status: "missing", reason: "The contract says nothing about this.", new: playbookRule.clause}
 	case len(ids) > most:
 		out = result{status: "unclear", note: fmt.Sprintf("The contract deals with this in %d places, too many to judge together.", len(ids))}
 	default:
@@ -267,11 +267,11 @@ func (a *Activities) judge(ctx context.Context, run string, matter uuid.UUID, r 
 				}
 			}
 		}
-		if out, err = a.compare(ctx, r, passages, quotes); err != nil {
+		if out, err = a.compare(ctx, playbookRule, passages, quotes); err != nil {
 			return job.Plain("judging the rule", err)
 		}
 		if out.status == "fits" {
-			if out, err = a.stands(ctx, run, r, out); err != nil {
+			if out, err = a.stands(ctx, run, playbookRule, out); err != nil {
 				return job.Plain("looking for a clause that changes this one", err)
 			}
 		}
@@ -281,13 +281,13 @@ func (a *Activities) judge(ctx context.Context, run string, matter uuid.UUID, r 
 	}
 	return a.Base.Save(ctx, who, "saving the result", func(tx pgx.Tx) error {
 		// Only while it is still ours: a stop that came first wins.
-		n, err := tx.Exec(ctx, `UPDATE agents.contract_rules SET status=$3, reason=$4, note=$5, within_fallback=$6 WHERE id=$1 AND run_id=$2 AND status='reading'`, r.id, run, out.status, out.reason, out.note, out.fallback)
+		n, err := tx.Exec(ctx, `UPDATE agents.contract_rules SET status=$3, reason=$4, note=$5, within_fallback=$6 WHERE id=$1 AND run_id=$2 AND status='reading'`, playbookRule.id, run, out.status, out.reason, out.note, out.fallback)
 		if err != nil || n.RowsAffected() == 0 {
 			return err
 		}
 		if out.quote != "" {
 			// Often it is one of the places found already; then that one decides.
-			n, err := tx.Exec(ctx, `UPDATE agents.contract_quotes SET decides=true WHERE rule_id=$1 AND number=(SELECT min(number) FROM agents.contract_quotes WHERE rule_id=$1 AND quote=$2)`, r.id, out.quote)
+			n, err := tx.Exec(ctx, `UPDATE agents.contract_quotes SET decides=true WHERE rule_id=$1 AND number=(SELECT min(number) FROM agents.contract_quotes WHERE rule_id=$1 AND quote=$2)`, playbookRule.id, out.quote)
 			if err != nil {
 				return err
 			}
@@ -297,7 +297,7 @@ func (a *Activities) judge(ctx context.Context, run string, matter uuid.UUID, r 
 		}
 		if out.quote != "" {
 			if _, err := tx.Exec(ctx, `INSERT INTO agents.contract_quotes (rule_id,number,firm_id,matter_id,review_id,quote,passage_id,page,decides) VALUES ($1,0,$2,$3,$4,$5,$6,$7,true) ON CONFLICT DO NOTHING`,
-				r.id, who.FirmID(), matter, r.review, out.quote, out.passage.Id, out.passage.Page); err != nil {
+				playbookRule.id, who.FirmID(), matter, playbookRule.review, out.quote, out.passage.Id, out.passage.Page); err != nil {
 				return err
 			}
 		}
@@ -310,7 +310,7 @@ func (a *Activities) judge(ctx context.Context, run string, matter uuid.UUID, r 
 			at, page = &out.passage.Id, &out.passage.Page
 		}
 		_, err = tx.Exec(ctx, `INSERT INTO agents.contract_edits (id,firm_id,matter_id,review_id,rule_id,old_text,new_text,passage_id,page) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9) ON CONFLICT (rule_id) DO NOTHING`,
-			uuid.New(), who.FirmID(), matter, r.review, r.id, out.old, out.new, at, page)
+			uuid.New(), who.FirmID(), matter, playbookRule.review, playbookRule.id, out.old, out.new, at, page)
 		return err
 	})
 }
@@ -354,13 +354,13 @@ func (a *Activities) stands(ctx context.Context, run string, r rule, out result)
 // without its reason, because it only sends a lawyer to the clause. "Fits" never
 // may, and needs one proof more: the playbook's own demand is checked against the
 // contract, because a wrong "fits" is the one mistake nobody would look for.
-func (a *Activities) compare(ctx context.Context, r rule, passages []*spb.Passage, found []string) (result, error) {
+func (a *Activities) compare(ctx context.Context, playbookRule rule, passages []*spb.Passage, found []string) (result, error) {
 	unproved := result{status: "unclear", note: "The contract deals with this, but the result could not be proved from its words."}
 	if len(passages) == 0 {
 		return unproved, nil
 	}
 	given, sources, at := label(passages)
-	raw, err := writer.Ask(ctx, a.Models, a.Recipe.Judge, a.Recipe.Compare, sources, r.words(), judgeSchema)
+	raw, err := writer.Ask(ctx, a.Models, a.Recipe.Judge, a.Recipe.Compare, sources, playbookRule.words(), judgeSchema)
 	if err != nil {
 		return result{}, err
 	}
@@ -372,7 +372,7 @@ func (a *Activities) compare(ctx context.Context, r rule, passages []*spb.Passag
 	if len([]rune(reason)) > 600 || len(strings.Fields(x.Quote)) < 3 {
 		return unproved, nil
 	}
-	why, err := verifier.Check(ctx, verifier.Paragraph{Text: reason, Sources: []string{source}, Quote: x.Quote}, given, writer.Support(a.Models, "What does the contract provide about this: "+r.topic+"?", sources))
+	why, err := verifier.Check(ctx, verifier.Paragraph{Text: reason, Sources: []string{source}, Quote: x.Quote}, given, writer.Support(a.Models, "What does the contract provide about this: "+playbookRule.topic+"?", sources))
 	if err != nil {
 		return result{}, err
 	}
@@ -387,14 +387,14 @@ func (a *Activities) compare(ctx context.Context, r rule, passages []*spb.Passag
 		out.reason, out.note = "", "The AI found a difference here but gave no explanation that holds up. Read the clause."
 	}
 	if x.Result != "differs" {
-		demand := r.want
+		demand := playbookRule.want
 		if x.Result == "fallback" {
-			demand, out.status, out.fallback = r.fallback, "fits", true
+			demand, out.status, out.fallback = playbookRule.fallback, "fits", true
 		}
 		if demand == "" {
 			return unproved, nil
 		}
-		v, err := writer.Support(a.Models, "Does this clause give what is demanded: "+r.topic+"?", []*mpb.Source{{Id: source, Text: "(Document from the case)\n" + out.quote, PassageId: out.passage.Id}})(ctx, demand, map[string]string{source: out.quote})
+		v, err := writer.Support(a.Models, "Does this clause give what is demanded: "+playbookRule.topic+"?", []*mpb.Source{{Id: source, Text: "(Document from the case)\n" + out.quote, PassageId: out.passage.Id}})(ctx, demand, map[string]string{source: out.quote})
 		if ctx.Err() != nil {
 			return result{}, ctx.Err()
 		}
@@ -403,7 +403,7 @@ func (a *Activities) compare(ctx context.Context, r rule, passages []*spb.Passag
 		}
 		return out, nil
 	}
-	err = a.change(ctx, r, &out, sources[slices.IndexFunc(sources, func(m *mpb.Source) bool { return m.Id == source })])
+	err = a.change(ctx, playbookRule, &out, sources[slices.IndexFunc(sources, func(m *mpb.Source) bool { return m.Id == source })])
 	return out, err
 }
 

@@ -134,16 +134,16 @@ func (s *Service) Start(ctx context.Context, who authz.AccessScope, a Ask) (thre
 }
 
 // run outlives the request that asked, so it keeps only the request's reference.
-func (s *Service) run(from trace.SpanContext, who authz.AccessScope, a Ask) {
+func (s *Service) run(from trace.SpanContext, who authz.AccessScope, ask Ask) {
 	defer s.running.Done()
 	ctx, cancel := context.WithTimeout(trace.ContextWithRemoteSpanContext(s.quit, from), s.Limit)
 	defer cancel()
-	ctx = usage.With(ctx, who, a.Matter)
-	ctx = usage.Work(ctx, "question", a.ID)
-	go s.watch(ctx, cancel, who, a.ID)
+	ctx = usage.With(ctx, who, ask.Matter)
+	ctx = usage.Work(ctx, "question", ask.ID)
+	go s.watch(ctx, cancel, who, ask.ID)
 	n := 0
 	began := time.Now()
-	r, err := s.Engine.Run(ctx, answer.Question{Text: a.Text, Confirmed: a.Confirmed, LookIn: a.LookIn, Matter: a.Matter.String(), Who: who}, answer.Out{
+	r, err := s.Engine.Run(ctx, answer.Question{Text: ask.Text, Confirmed: ask.Confirmed, LookIn: ask.LookIn, Matter: ask.Matter.String(), Who: who}, answer.Out{
 		Status: func(string) error { return nil },
 		Paragraph: func(text string, used []answer.Source, warning string) error {
 			sources := make([]Source, len(used))
@@ -158,7 +158,7 @@ func (s *Service) run(from trace.SpanContext, who authz.AccessScope, a Ask) {
 			// The row rules check access again here, before anyone can see it.
 			return s.DB.Write(ctx, who, func(tx pgx.Tx) error {
 				_, err := tx.Exec(ctx, `INSERT INTO research.paragraphs (question_id,ordinal,firm_id,matter_id,body,sources,warning) VALUES ($1,$2,$3,$4,$5,$6,$7)`,
-					a.ID, n, who.FirmID(), a.Matter, text, raw, warning)
+					ask.ID, n, who.FirmID(), ask.Matter, text, raw, warning)
 				return err
 			})
 		},
@@ -175,7 +175,7 @@ func (s *Service) run(from trace.SpanContext, who authz.AccessScope, a Ask) {
 	end, done := context.WithTimeout(context.Background(), 10*time.Second)
 	defer done()
 	if err := s.DB.Write(end, who, func(tx pgx.Tx) error {
-		_, err := tx.Exec(end, `UPDATE research.questions SET status=$2, removed=$3, keyword_only=$4, finished_at=clock_timestamp() WHERE id=$1 AND status='running'`, a.ID, status, r.Removed, r.KeywordOnly)
+		_, err := tx.Exec(end, `UPDATE research.questions SET status=$2, removed=$3, keyword_only=$4, finished_at=clock_timestamp() WHERE id=$1 AND status='running'`, ask.ID, status, r.Removed, r.KeywordOnly)
 		return err
 	}); err != nil {
 		slog.ErrorContext(ctx, "could not save the end of an answer")

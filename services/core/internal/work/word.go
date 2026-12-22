@@ -84,11 +84,11 @@ func (s *Server) FindChanges(ctx context.Context, in *pb.FindChangesRequest) (*p
 // tracked changes in this person's name. The file itself stays as it is. The copy
 // is read like an upload, so nobody can open it before it has been scanned. Asking
 // again with the same ID gives the same copy.
-func (s *Server) CopyWithChanges(ctx context.Context, in *pb.CopyWithChangesRequest) (*pb.CopyWithChangesResponse, error) {
-	matter, e1 := uuid.Parse(in.MatterId)
-	document, e2 := uuid.Parse(in.FileId)
-	fresh, e3 := uuid.Parse(in.NewFileId)
-	if e1 != nil || e2 != nil || e3 != nil || fresh == uuid.Nil || fresh == document || len(in.Changes) == 0 || len(in.Changes) > mostChanges {
+func (s *Server) CopyWithChanges(ctx context.Context, request *pb.CopyWithChangesRequest) (*pb.CopyWithChangesResponse, error) {
+	matter, e1 := uuid.Parse(request.MatterId)
+	document, e2 := uuid.Parse(request.FileId)
+	fresh, e3 := uuid.Parse(request.NewFileId)
+	if e1 != nil || e2 != nil || e3 != nil || fresh == uuid.Nil || fresh == document || len(request.Changes) == 0 || len(request.Changes) > mostChanges {
 		return nil, status.Error(codes.InvalidArgument, "send a matter, a file, a new ID and the changes")
 	}
 	who, now := authz.From(ctx), time.Now()
@@ -122,11 +122,11 @@ func (s *Server) CopyWithChanges(ctx context.Context, in *pb.CopyWithChangesRequ
 			out.Refused = append(out.Refused, &pb.RefusedChange{Change: i, Reason: reason(why)})
 		}
 	}
-	ask := &ipb.MakeEditedCopyRequest{MatterId: in.MatterId, FileId: in.FileId, NewFileId: in.NewFileId, Author: author, At: now.Unix()}
+	ask := &ipb.MakeEditedCopyRequest{MatterId: request.MatterId, FileId: request.FileId, NewFileId: request.NewFileId, Author: author, At: now.Unix()}
 	var from [][]int32 // which changes each edit stands for
 	var added []int32
 	var words, notes []string
-	for n, c := range in.Changes {
+	for n, c := range request.Changes {
 		i := int32(n)
 		if strings.TrimSpace(c.Old) == "" {
 			added, words = append(added, i), append(words, c.New)

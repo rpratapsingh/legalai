@@ -94,7 +94,7 @@ func (l *Library) one(ctx context.Context, metaFile, textFile string) (c Counts,
 	if err != nil {
 		return c, err
 	}
-	m, err := metadata.Parse(rawMeta)
+	meta, err := metadata.Parse(rawMeta)
 	if err != nil {
 		return c, errNoDetails
 	}
@@ -117,21 +117,21 @@ func (l *Library) one(ctx context.Context, metaFile, textFile string) (c Counts,
 	} else if err != nil {
 		return c, err
 	}
-	first := reportPage(m.SourceID)
-	jid := id("judgment", m.SourceID)
+	first := reportPage(meta.SourceID)
+	jid := id("judgment", meta.SourceID)
 	err = pgx.BeginFunc(ctx, l.DB, func(tx pgx.Tx) error {
 		var same bool
-		err := tx.QueryRow(ctx, `SELECT title=$2 AND decided=$3 AND bench_size=$4 AND held_back=$5 FROM corpus.judgments WHERE id=$1`, jid, m.Title, m.Decided, m.BenchSize, held).Scan(&same)
+		err := tx.QueryRow(ctx, `SELECT title=$2 AND decided=$3 AND bench_size=$4 AND held_back=$5 FROM corpus.judgments WHERE id=$1`, jid, meta.Title, meta.Decided, meta.BenchSize, held).Scan(&same)
 		if err != nil && !errors.Is(err, pgx.ErrNoRows) {
 			return err
 		}
 		if _, err := tx.Exec(ctx, `INSERT INTO corpus.judgments (id,source_id,source_sha256,title,court,decided,case_number,outcome,judges,author,bench_size,report_page,held_back)
 			VALUES ($1,$2,$3,$4,'SC',$5,$6,$7,$8,$9,$10,$11,$12) ON CONFLICT (id) DO UPDATE SET source_sha256=EXCLUDED.source_sha256, title=EXCLUDED.title, decided=EXCLUDED.decided,
 			case_number=EXCLUDED.case_number, outcome=EXCLUDED.outcome, judges=EXCLUDED.judges, author=EXCLUDED.author, bench_size=EXCLUDED.bench_size, report_page=EXCLUDED.report_page, held_back=EXCLUDED.held_back`,
-			jid, m.SourceID, doc.SHA, m.Title, m.Decided, m.CaseNumber, m.Outcome, append([]string{}, m.Judges...), m.Author, m.BenchSize, first, held); err != nil {
+			jid, meta.SourceID, doc.SHA, meta.Title, meta.Decided, meta.CaseNumber, meta.Outcome, append([]string{}, meta.Judges...), meta.Author, meta.BenchSize, first, held); err != nil {
 			return err
 		}
-		for _, key := range m.Citations {
+		for _, key := range meta.Citations {
 			if _, err := tx.Exec(ctx, `INSERT INTO corpus.judgment_citations VALUES ($1,$2) ON CONFLICT (key) DO NOTHING`, key, jid); err != nil {
 				return err
 			}
@@ -140,7 +140,7 @@ func (l *Library) one(ctx context.Context, metaFile, textFile string) (c Counts,
 		writes := &pgx.Batch{} // one trip for the whole judgment
 		for i, p := range parts {
 			// Same text in the same place keeps its ID, so old citations still work.
-			ids[i] = id("passage", m.SourceID, "|", i, "|", p.Text)
+			ids[i] = id("passage", meta.SourceID, "|", i, "|", p.Text)
 			page := first + p.PageFrom - 1
 			writes.Queue(`INSERT INTO corpus.passages (id,judgment_id,ordinal,paragraph,page_from,page_to,body) VALUES ($1,$2,$3,$4,$5,$6,$7)
 				ON CONFLICT (id) DO UPDATE SET current=true, paragraph=EXCLUDED.paragraph, page_from=EXCLUDED.page_from, page_to=EXCLUDED.page_to`,

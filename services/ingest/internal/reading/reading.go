@@ -69,12 +69,12 @@ func ReadFile(ctx workflow.Context, document string) error {
 		return workflow.WithActivityOptions(ctx, workflow.ActivityOptions{TaskQueue: queue, StartToCloseTimeout: timeout, HeartbeatTimeout: beat,
 			RetryPolicy: &temporal.RetryPolicy{InitialInterval: time.Second, MaximumInterval: time.Minute, MaximumAttempts: 8, NonRetryableErrorTypes: []string{badFile, noAccess}}})
 	}
-	var a *Activities
+	var activities *Activities
 	var err error
 	// With no answer from the scanner the file waits here, for days if need be.
 	// It is never let through, and the lawyer still sees it being checked.
 	for wait := 2 * time.Second; ; wait = min(2*wait, time.Minute) {
-		err = workflow.ExecuteActivity(step(10*time.Minute, temporalx.DeadAfter, Queue), a.Check, document).Get(ctx, nil)
+		err = workflow.ExecuteActivity(step(10*time.Minute, temporalx.DeadAfter, Queue), activities.Check, document).Get(ctx, nil)
 		if kind(err) != notYet {
 			break
 		}
@@ -87,7 +87,7 @@ func ReadFile(ctx workflow.Context, document string) error {
 	}
 	var prefix string
 	if err == nil {
-		err = workflow.ExecuteActivity(step(temporalx.DeadAfter, 0, Queue), a.Place, document).Get(ctx, &prefix)
+		err = workflow.ExecuteActivity(step(temporalx.DeadAfter, 0, Queue), activities.Place, document).Get(ctx, &prefix)
 	}
 	var found Extracted
 	if err == nil {
@@ -95,7 +95,7 @@ func ReadFile(ctx workflow.Context, document string) error {
 		err = workflow.ExecuteActivity(step(12*time.Hour, temporalx.DeadAfter, ExtractQueue), ExtractName, prefix).Get(ctx, &found)
 	}
 	if err == nil {
-		err = workflow.ExecuteActivity(step(6*time.Hour, temporalx.DeadAfter, Queue), a.Store, document).Get(ctx, nil)
+		err = workflow.ExecuteActivity(step(6*time.Hour, temporalx.DeadAfter, Queue), activities.Store, document).Get(ctx, nil)
 	}
 	if err == nil {
 		return nil
@@ -112,13 +112,13 @@ func ReadFile(ctx workflow.Context, document string) error {
 		// A step of its own, so a crash cannot delete the file and forget why. The
 		// lawyer is told even if deleting keeps failing. Without access to the
 		// matter there is no one to tell.
-		if err := workflow.ExecuteActivity(step(temporalx.DeadAfter, 0, Queue), a.Remove, document).Get(ctx, nil); kind(err) == noAccess {
+		if err := workflow.ExecuteActivity(step(temporalx.DeadAfter, 0, Queue), activities.Remove, document).Get(ctx, nil); kind(err) == noAccess {
 			return nil
 		} else if err != nil {
 			workflow.GetLogger(ctx).Error("an infected file could not be deleted", "file", document)
 		}
 	}
-	return workflow.ExecuteActivity(step(temporalx.DeadAfter, 0, Queue), a.Fail, document, reason).Get(ctx, nil)
+	return workflow.ExecuteActivity(step(temporalx.DeadAfter, 0, Queue), activities.Fail, document, reason).Get(ctx, nil)
 }
 
 // kind is our own name for why a step ended, if it has one.

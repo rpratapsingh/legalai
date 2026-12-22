@@ -145,14 +145,14 @@ func (a *Activities) WriteSection(ctx context.Context, run, id string) error {
 	if err != nil {
 		return err
 	}
-	s, err := a.begin(ctx, who, run, id)
-	if err != nil || !s.open {
+	draftSection, err := a.begin(ctx, who, run, id)
+	if err != nil || !draftSection.open {
 		return err
 	}
-	if s.ask != "" {
+	if draftSection.ask != "" {
 		d := guard.Check(ctx, func(x context.Context, rules, u, schema string) (string, error) {
 			return writer.Ask(x, a.Models, "scope_check", rules, nil, u, schema)
-		}, "For one section of a legal document: "+s.ask)
+		}, "For one section of a legal document: "+draftSection.ask)
 		if ctx.Err() != nil {
 			return ctx.Err()
 		}
@@ -162,13 +162,13 @@ func (a *Activities) WriteSection(ctx context.Context, run, id string) error {
 	}
 	var paragraphs []paragraph
 	left := 0
-	if s.template != "" {
-		if paragraphs, left, err = a.fill(ctx, run, matter, s); err != nil {
+	if draftSection.template != "" {
+		if paragraphs, left, err = a.fill(ctx, run, matter, draftSection); err != nil {
 			return job.Plain("filling the gaps", err)
 		}
 	}
-	if s.ask != "" || s.template == "" {
-		more, n, err := a.free(ctx, run, matter, s)
+	if draftSection.ask != "" || draftSection.template == "" {
+		more, n, err := a.free(ctx, run, matter, draftSection)
 		if err != nil {
 			return job.Plain("writing the section", err)
 		}
@@ -196,12 +196,12 @@ func (a *Activities) WriteSection(ctx context.Context, run, id string) error {
 				return err
 			}
 			if _, err := tx.Exec(ctx, `INSERT INTO agents.draft_paragraphs (id,firm_id,matter_id,section_id,version,position,kind,text,sources,note) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10)`,
-				uuid.New(), who.FirmID(), matter, id, s.version+1, i+1, b.kind, b.text, raw, b.note); err != nil {
+				uuid.New(), who.FirmID(), matter, id, draftSection.version+1, i+1, b.kind, b.text, raw, b.note); err != nil {
 				return err
 			}
 		}
 		// Nothing written leaves the version that was there.
-		_, err := tx.Exec(ctx, `UPDATE agents.draft_sections SET status='written', version=CASE WHEN $2 THEN $3 ELSE version END, left_out=$4, note=$5 WHERE id=$1`, id, len(paragraphs) > 0, s.version+1, left, note)
+		_, err := tx.Exec(ctx, `UPDATE agents.draft_sections SET status='written', version=CASE WHEN $2 THEN $3 ELSE version END, left_out=$4, note=$5 WHERE id=$1`, id, len(paragraphs) > 0, draftSection.version+1, left, note)
 		return err
 	})
 }

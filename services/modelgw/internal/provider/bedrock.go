@@ -111,13 +111,13 @@ func finished(block anthropic.ContentBlockUnion, raw string) (Event, bool) {
 
 func request(r routes.Route, p Prompt) (anthropic.MessageNewParams, error) {
 	cached := anthropic.NewCacheControlEphemeralParam()
-	in := anthropic.MessageNewParams{Model: anthropic.Model(r.Model), MaxTokens: int64(r.MaxOutputTokens),
+	params := anthropic.MessageNewParams{Model: anthropic.Model(r.Model), MaxTokens: int64(r.MaxOutputTokens),
 		// This mark covers the tools too, which come before the rules.
 		System:       []anthropic.TextBlockParam{{Text: p.System, CacheControl: cached}},
 		OutputConfig: anthropic.OutputConfigParam{Effort: anthropic.OutputConfigEffort(r.Effort)}}
 	if r.Thinking == "off" {
 		off := anthropic.NewThinkingConfigDisabledParam()
-		in.Thinking = anthropic.ThinkingConfigParamUnion{OfDisabled: &off}
+		params.Thinking = anthropic.ThinkingConfigParamUnion{OfDisabled: &off}
 	}
 	for _, t := range p.Tools {
 		var schema struct {
@@ -126,20 +126,20 @@ func request(r routes.Route, p Prompt) (anthropic.MessageNewParams, error) {
 			Closed     *bool          `json:"additionalProperties"`
 		}
 		if err := json.Unmarshal(t.Schema, &schema); err != nil {
-			return in, errors.New("provider: a tool's schema is not readable")
+			return params, errors.New("provider: a tool's schema is not readable")
 		}
 		shape := anthropic.ToolInputSchemaParam{Properties: schema.Properties, Required: schema.Required}
 		if schema.Closed != nil {
 			shape.ExtraFields = map[string]any{"additionalProperties": *schema.Closed}
 		}
-		in.Tools = append(in.Tools, anthropic.ToolUnionParam{OfTool: &anthropic.ToolParam{Name: t.Name, Description: anthropic.String(t.Description), InputSchema: shape}})
+		params.Tools = append(params.Tools, anthropic.ToolUnionParam{OfTool: &anthropic.ToolParam{Name: t.Name, Description: anthropic.String(t.Description), InputSchema: shape}})
 	}
 	if p.Schema != nil {
 		var schema map[string]any
 		if err := json.Unmarshal(p.Schema, &schema); err != nil {
-			return in, errors.New("provider: the schema is not readable")
+			return params, errors.New("provider: the schema is not readable")
 		}
-		in.OutputConfig.Format = anthropic.JSONOutputFormatParam{Schema: strict(schema).(map[string]any)}
+		params.OutputConfig.Format = anthropic.JSONOutputFormatParam{Schema: strict(schema).(map[string]any)}
 	}
 	for _, m := range p.Messages {
 		var blocks []anthropic.ContentBlockParamUnion
@@ -152,7 +152,7 @@ func request(r routes.Route, p Prompt) (anthropic.MessageNewParams, error) {
 			case b.State != nil:
 				var k saved
 				if err := json.Unmarshal(b.State, &k); err != nil {
-					return in, errors.New("provider: the saved state is not readable")
+					return params, errors.New("provider: the saved state is not readable")
 				}
 				if k.Hidden != "" {
 					blocks = append(blocks, anthropic.NewRedactedThinkingBlock(k.Hidden))
@@ -164,18 +164,18 @@ func request(r routes.Route, p Prompt) (anthropic.MessageNewParams, error) {
 			}
 		}
 		if m.Role == "assistant" {
-			in.Messages = append(in.Messages, anthropic.NewAssistantMessage(blocks...))
+			params.Messages = append(params.Messages, anthropic.NewAssistantMessage(blocks...))
 		} else {
-			in.Messages = append(in.Messages, anthropic.NewUserMessage(blocks...))
+			params.Messages = append(params.Messages, anthropic.NewUserMessage(blocks...))
 		}
 	}
 	// A second mark at the end moves forward as the conversation grows, so each
 	// turn reads everything before it from the cache.
-	last := in.Messages[len(in.Messages)-1].Content
+	last := params.Messages[len(params.Messages)-1].Content
 	if mark := last[len(last)-1].GetCacheControl(); mark != nil {
 		*mark = cached
 	}
-	return in, nil
+	return params, nil
 }
 
 // strict fits a schema to what structured output accepts: every object closed,

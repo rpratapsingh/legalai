@@ -29,7 +29,7 @@ func (p *pack) document(want func(int) bool) (*document, error) {
 	if err != nil {
 		return nil, err
 	}
-	d, err := parse(raw, want)
+	doc, err := parse(raw, want)
 	if err != nil {
 		return nil, err
 	}
@@ -53,7 +53,7 @@ func (p *pack) document(want func(int) bool) (*document, error) {
 		}
 	}
 	c := counter{lists: lists, bases: bases, at: map[string]*[9]int{}, begun: map[int]bool{}}
-	for _, x := range d.paras {
+	for _, x := range doc.paras {
 		name := x.style
 		if name == "" {
 			name = normal
@@ -79,7 +79,7 @@ func (p *pack) document(want func(int) bool) (*document, error) {
 			x.Label = c.next(x.list, x.ListLevel-1)
 		}
 	}
-	return d, nil
+	return doc, nil
 }
 
 func readStyles(raw []byte, all map[string]*style) (normal string, err error) {
@@ -124,30 +124,30 @@ func readLists(raw []byte, lists map[int]*list, bases map[string]map[int]*level)
 	var now *level
 	var one *list
 	at := 0
-	return walk(raw, func(e *event) error {
-		if e.kind != opens || !e.main() {
+	return walk(raw, func(node *event) error {
+		if node.kind != opens || !node.main() {
 			return nil
 		}
-		n, err := strconv.Atoi(e.attr("val"))
+		n, err := strconv.Atoi(node.attr("val"))
 		if err != nil || n < 0 {
 			n = 0
 		}
-		switch e.local {
+		switch node.local {
 		case "abstractNum":
 			base, one, now = map[int]*level{}, nil, nil
-			bases[e.attr("abstractNumId")] = base
+			bases[node.attr("abstractNumId")] = base
 		case "num":
 			one, base, now = &list{starts: map[int]int{}}, nil, nil
-			if id, err := strconv.Atoi(e.attr("numId")); err == nil {
+			if id, err := strconv.Atoi(node.attr("numId")); err == nil {
 				lists[id] = one
 			}
 		case "abstractNumId":
 			if one != nil {
-				one.base = e.attr("val")
+				one.base = node.attr("val")
 			}
 		case "lvl":
 			now = nil // a list that describes a level anew is rare, and its numbers are then not known
-			at, err = strconv.Atoi(e.attr("ilvl"))
+			at, err = strconv.Atoi(node.attr("ilvl"))
 			if one != nil {
 				one.base = ""
 			} else if base != nil && err == nil && at >= 0 && at < 9 {
@@ -155,7 +155,7 @@ func readLists(raw []byte, lists map[int]*list, bases map[string]map[int]*level)
 				base[at] = now
 			}
 		case "lvlOverride":
-			at, _ = strconv.Atoi(e.attr("ilvl"))
+			at, _ = strconv.Atoi(node.attr("ilvl"))
 		case "startOverride":
 			if one != nil {
 				one.starts[at] = n
@@ -166,11 +166,11 @@ func readLists(raw []byte, lists map[int]*list, bases map[string]map[int]*level)
 			}
 		case "numFmt":
 			if now != nil {
-				now.form = e.attr("val")
+				now.form = node.attr("val")
 			}
 		case "lvlText":
 			if now != nil {
-				now.text = e.attr("val")
+				now.text = node.attr("val")
 			}
 		}
 		return nil

@@ -59,70 +59,70 @@ func Load(path string) (*Table, error) {
 }
 
 func Parse(raw []byte) (*Table, error) {
-	var t Table
-	if err := yaml.UnmarshalWithOptions(raw, &t, yaml.Strict()); err != nil {
+	var table Table
+	if err := yaml.UnmarshalWithOptions(raw, &table, yaml.Strict()); err != nil {
 		return nil, fmt.Errorf("routes: %w", err)
 	}
 	var errs []error
 	bad := func(job, format string, a ...any) {
 		errs = append(errs, fmt.Errorf("routes: %s: "+format, append([]any{job}, a...)...))
 	}
-	for job, r := range t.Routes {
-		if r.Provider == "" {
-			r.Provider = t.Defaults.Provider
+	for job, route := range table.Routes {
+		if route.Provider == "" {
+			route.Provider = table.Defaults.Provider
 		}
-		if r.TimeoutSeconds == 0 {
-			r.TimeoutSeconds = max(t.Defaults.TimeoutSeconds, 60)
+		if route.TimeoutSeconds == 0 {
+			route.TimeoutSeconds = max(table.Defaults.TimeoutSeconds, 60)
 		}
-		if r.MaxOutputTokens == 0 {
-			r.MaxOutputTokens = 1024
+		if route.MaxOutputTokens == 0 {
+			route.MaxOutputTokens = 1024
 		}
-		if r.ContextTokens == 0 {
-			r.ContextTokens = 8192
+		if route.ContextTokens == 0 {
+			route.ContextTokens = 8192
 		}
-		t.Routes[job] = r
-		can, known := abilities[r.Provider]
+		table.Routes[job] = route
+		can, known := abilities[route.Provider]
 		if !known {
-			bad(job, "unknown provider %q", r.Provider)
+			bad(job, "unknown provider %q", route.Provider)
 			continue
 		}
-		if r.Provider == "none" || r.Provider == "docproc" {
+		if route.Provider == "none" || route.Provider == "docproc" {
 			continue
 		}
-		if r.Model == "" || r.Model == "UNCONFIRMED" {
-			bad(job, "the model is not confirmed yet (intended: %s)", r.Intended)
+		if route.Model == "" || route.Model == "UNCONFIRMED" {
+			bad(job, "the model is not confirmed yet (intended: %s)", route.Intended)
 		}
 		// Claude runs where the first part of its name says. Only "in." keeps client
 		// data in India: "global." can send it anywhere, and no prefix is refused.
-		if r.Provider == "bedrock" && job != "embedding" && r.Model != "" && r.Model != "UNCONFIRMED" && !strings.HasPrefix(r.Model, "in.anthropic.") {
-			bad(job, "model %q is not on the India route; it must start with in.anthropic.", r.Model)
+		if route.Provider == "bedrock" && job != "embedding" && route.Model != "" && route.Model != "UNCONFIRMED" && !strings.HasPrefix(route.Model, "in.anthropic.") {
+			bad(job, "model %q is not on the India route; it must start with in.anthropic.", route.Model)
 		}
-		if !slices.Contains([]string{"", "low", "medium", "high"}, r.Effort) || r.Thinking != "" && r.Thinking != "off" {
+		if !slices.Contains([]string{"", "low", "medium", "high"}, route.Effort) || route.Thinking != "" && route.Thinking != "off" {
 			bad(job, "effort must be low, medium or high, and thinking can only be off")
 		}
-		for _, n := range r.Needs {
+		for _, n := range route.Needs {
 			if !slices.Contains(can, n) {
-				bad(job, "needs %q, which %s cannot do", n, r.Provider)
+				bad(job, "needs %q, which %s cannot do", n, route.Provider)
 			}
 		}
-		if job == "embedding" && r.Dimensions <= 0 {
+		if job == "embedding" && route.Dimensions <= 0 {
 			bad(job, "dimensions must be set")
 		}
-		if r.Fallback != "" {
-			if f, ok := t.Routes[r.Fallback]; !ok || r.Fallback == job || f.Fallback != "" {
-				bad(job, "fallback %q must be another route without a fallback of its own", r.Fallback)
-			} else if slices.Contains(r.Needs, "tools") && !slices.Contains(f.Needs, "tools") {
-				bad(job, "fallback %q cannot use tools", r.Fallback)
+		if route.Fallback != "" {
+			if f, ok := table.Routes[route.Fallback]; !ok || route.Fallback == job || f.Fallback != "" {
+				bad(job, "fallback %q must be another route without a fallback of its own", route.Fallback)
+			} else if slices.Contains(route.Needs, "tools") && !slices.Contains(f.Needs, "tools") {
+				bad(job, "fallback %q cannot use tools", route.Fallback)
 			}
 		}
 	}
-	if len(t.Routes) == 0 {
+	if len(table.Routes) == 0 {
 		errs = append(errs, errors.New("routes: no routes"))
 	}
-	if t.Defaults.MaxParallel <= 0 {
-		t.Defaults.MaxParallel = 8
+	if table.Defaults.MaxParallel <= 0 {
+		table.Defaults.MaxParallel = 8
 	}
-	return &t, errors.Join(errs...)
+	return &table, errors.Join(errs...)
 }
 
 // For returns the route for a job. Jobs that are not listed do not exist.

@@ -91,35 +91,35 @@ func Read(file string) (Act, error) {
 
 func (a *Act) Check() error {
 	var wrong []error
-	no := func(format string, x ...any) { wrong = append(wrong, fmt.Errorf("acts: "+format, x...)) }
+	refuse := func(format string, x ...any) { wrong = append(wrong, fmt.Errorf("acts: "+format, x...)) }
 	if !key.MatchString(a.Key) || strings.TrimSpace(a.Title) == "" {
-		no("an Act needs a key in small letters and a title")
+		refuse("an Act needs a key in small letters and a title")
 	}
 	if a.Source.Name == "" || a.Source.Read.IsZero() || a.Checked.IsZero() {
-		no("say where the text came from, when it was read, and up to which day amendments were checked")
+		refuse("say where the text came from, when it was read, and up to which day amendments were checked")
 	}
 	approved := a.Approval.By != "" && !a.Approval.On.IsZero() && a.Approval.Reference != ""
 	switch {
 	case a.Invented && !strings.HasPrefix(a.Title, "Invented "):
-		no(`an invented Act must have a title that starts with "Invented"`)
+		refuse(`an invented Act must have a title that starts with "Invented"`)
 	case a.Invented && a.Source.URL != "":
-		no("an invented Act has no web address")
+		refuse("an invented Act has no web address")
 	case !a.Invented && (!approved || !strings.HasPrefix(a.Source.URL, "https://")):
-		no("the text of a real Act needs a web address and a written approval: who, when and where it is kept")
+		refuse("the text of a real Act needs a web address and a written approval: who, when and where it is kept")
 	}
 	if len(a.Sections) == 0 {
-		no("there are no sections")
+		refuse("there are no sections")
 	}
 	seen := map[string]bool{}
 	for _, s := range a.Sections {
 		if !number.MatchString(s.Number) || seen[s.Number] {
-			no("section %q is not a number, or is there twice", s.Number)
+			refuse("section %q is not a number, or is there twice", s.Number)
 		}
 		seen[s.Number] = true
 	}
 	for _, s := range a.Sections {
 		if s.Heading == "" || len(s.Versions) == 0 {
-			no("section %s needs a heading and a version", s.Number)
+			refuse("section %s needs a heading and a version", s.Number)
 		}
 		var before time.Time
 		for i := range s.Versions {
@@ -129,29 +129,29 @@ func (a *Act) Check() error {
 			}
 			v.Text = strings.TrimSpace(v.Text)
 			if v.From.IsZero() || !v.From.After(before) {
-				no("section %s: each version must start later than the one before", s.Number)
+				refuse("section %s: each version must start later than the one before", s.Number)
 			}
 			before = v.From.Time
 			switch v.State {
 			case InForce, NotYet:
 				if v.Text == "" {
-					no("section %s from %s has no text", s.Number, v.From.Format(time.DateOnly))
+					refuse("section %s from %s has no text", s.Number, v.From.Format(time.DateOnly))
 				}
 			case Struck, Omitted, Renumbered, Unknown:
 				if v.Text != "" {
-					no("section %s from %s was not in force, so it has no text of its own", s.Number, v.From.Format(time.DateOnly))
+					refuse("section %s from %s was not in force, so it has no text of its own", s.Number, v.From.Format(time.DateOnly))
 				}
 			default:
-				no("section %s: %q is not a state", s.Number, v.State)
+				refuse("section %s: %q is not a state", s.Number, v.State)
 			}
 			if (v.State == Renumbered) != (v.Became != "") || v.Became != "" && !seen[v.Became] {
-				no("section %s: a renumbered section says which section it became", s.Number)
+				refuse("section %s: a renumbered section says which section it became", s.Number)
 			}
 			if i > 0 && v.Changed == "" && v.State != Unknown {
-				no("section %s from %s: say what changed it", s.Number, v.From.Format(time.DateOnly))
+				refuse("section %s from %s: say what changed it", s.Number, v.From.Format(time.DateOnly))
 			}
 			if utf8.RuneCountInString(v.Text) > longest {
-				no("section %s is longer than %d characters; enter it by sub-section", s.Number, longest)
+				refuse("section %s is longer than %d characters; enter it by sub-section", s.Number, longest)
 			}
 		}
 	}

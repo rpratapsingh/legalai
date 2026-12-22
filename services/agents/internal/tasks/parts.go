@@ -119,28 +119,28 @@ func (a *Activities) ReadPart(ctx context.Context, work, version string) error {
 	if err != nil {
 		return err
 	}
-	r, err := a.reading(ctx, who, version)
-	if err != nil || r.status != "queued" && r.status != "working" {
+	opened, err := a.reading(ctx, who, version)
+	if err != nil || opened.status != "queued" && opened.status != "working" {
 		return err
 	}
-	if r.kind != "first" && r.from == 0 {
+	if opened.kind != "first" && opened.from == 0 {
 		d := guard.Check(ctx, func(c context.Context, rules, u, s string) (string, error) {
 			return writer.Ask(c, a.Models, "scope_check", rules, nil, u, s)
-		}, r.asked)
+		}, opened.asked)
 		if ctx.Err() != nil {
 			return ctx.Err()
 		}
 		if d == guard.Refused {
-			return a.endPart(ctx, who, matter, r, version, "refused")
+			return a.endPart(ctx, who, matter, opened, version, "refused")
 		}
 	}
 	open := false // a stop that came in the meantime must not be undone
 	if err := a.save(ctx, who, "starting the part", func(tx pgx.Tx) error {
 		done, err := tx.Exec(ctx, `UPDATE agents.part_versions SET status='working' WHERE id=$1 AND status IN ('queued','working')`, version)
-		if open = err == nil && done.RowsAffected() > 0; !open || r.kind != "first" {
+		if open = err == nil && done.RowsAffected() > 0; !open || opened.kind != "first" {
 			return err
 		}
-		_, err = Show(ctx, tx, who.FirmID(), matter, r.task, "part:"+version+":working", "part", partEvent(r.part, r.title, "working", 0, 1))
+		_, err = Show(ctx, tx, who.FirmID(), matter, opened.task, "part:"+version+":working", "part", partEvent(opened.part, opened.title, "working", 0, 1))
 		return err
 	}); err != nil || !open {
 		return err
@@ -149,13 +149,13 @@ func (a *Activities) ReadPart(ctx context.Context, work, version string) error {
 	if batch <= 0 {
 		batch = defaultSources
 	}
-	for from := r.from; ; {
-		if from > r.from { // a new identity each time: it lasts one minute
+	for from := opened.from; ; {
+		if from > opened.from { // a new identity each time: it lasts one minute
 			if who, _, err = a.open(ctx, work); err != nil {
 				return err
 			}
 		}
-		l, err := a.Files.ListPassages(authz.Pass(ctx, who), &spb.ListPassagesRequest{FileId: r.document, FromOrdinal: int32(from), Limit: int32(batch)})
+		l, err := a.Files.ListPassages(authz.Pass(ctx, who), &spb.ListPassagesRequest{FileId: opened.document, FromOrdinal: int32(from), Limit: int32(batch)})
 		if err != nil {
 			return job.Plain("reading the file", err)
 		}
@@ -168,7 +168,7 @@ func (a *Activities) ReadPart(ctx context.Context, work, version string) error {
 		}
 		next := int(l.Passages[len(l.Passages)-1].Ordinal) + 1
 		var points []point
-		w, err := writer.Writer{Models: a.Models, Job: bulkJob}.Write(ctx, r.question(), found, func(text string, used []writer.Source, warning string) error {
+		w, err := writer.Writer{Models: a.Models, Job: bulkJob}.Write(ctx, opened.question(), found, func(text string, used []writer.Source, warning string) error {
 			points = append(points, point{text, list(used), warning})
 			return nil
 		})
@@ -200,7 +200,7 @@ func (a *Activities) ReadPart(ctx context.Context, work, version string) error {
 	if who, _, err = a.open(ctx, work); err != nil {
 		return err
 	}
-	return a.endPart(ctx, who, matter, r, version, "")
+	return a.endPart(ctx, who, matter, opened, version, "")
 }
 
 type point struct {
@@ -262,13 +262,13 @@ func (a *Activities) PartFailed(ctx context.Context, work, version string) error
 // tool call. The passages get labels, so it can use them like any others.
 func (a *Activities) Gather(ctx context.Context, id, step string) error {
 	defer temporalx.KeepAlive(ctx)()
-	t, err := a.load(ctx, id)
+	agentTask, err := a.load(ctx, id)
 	if err != nil {
 		return err
 	}
 	var raw, state string
 	out, read, failed := outcome{}, 0, 0
-	if err := a.save(ctx, t.who, "reading the parts", func(tx pgx.Tx) error {
+	if err := a.save(ctx, agentTask.who, "reading the parts", func(tx pgx.Tx) error {
 		if err := tx.QueryRow(ctx, `SELECT input::text, status FROM agents.steps WHERE id=$1 AND task_id=$2`, step, id).Scan(&raw, &state); err != nil || state == "done" || state == "failed" {
 			return err
 		}
@@ -301,7 +301,7 @@ func (a *Activities) Gather(ctx context.Context, id, step string) error {
 	}); err != nil || state == "done" || state == "failed" {
 		return err
 	}
-	if err := a.fill(ctx, t, out.found); err != nil {
+	if err := a.fill(ctx, agentTask, out.found); err != nil {
 		return err
 	}
 	out.summary = count(read, "file") + " read"
@@ -313,7 +313,7 @@ func (a *Activities) Gather(ctx context.Context, id, step string) error {
 		return errors.New("the saved input is not readable")
 	}
 	now, done := tools["review_files"].title(in)
-	return a.finishStep(ctx, t, step, "done", out, map[string]any{"id": step, "tool": "review_files", "now": now, "done": done})
+	return a.finishStep(ctx, agentTask, step, "done", out, map[string]any{"id": step, "tool": "review_files", "now": now, "done": done})
 }
 
 func cited(s map[string]any) (writer.Source, error) {
@@ -406,27 +406,27 @@ func list(used []writer.Source) []map[string]any {
 
 // fresh starts a new conversation that carries on the work: the request, the
 // plan, what was noted, the last results, and the passages worth keeping.
-func (a *Activities) fresh(ctx context.Context, tx pgx.Tx, t *task, n int) (string, error) {
-	var b strings.Builder
-	memory, err := kept(ctx, tx, t.matter)
+func (a *Activities) fresh(ctx context.Context, tx pgx.Tx, agentTask *task, n int) (string, error) {
+	var prompt strings.Builder
+	memory, err := kept(ctx, tx, agentTask.matter)
 	if err != nil {
 		return "", err
 	}
-	b.WriteString(memory + "This work began earlier and goes on here.\nThe lawyer asked:\n" + t.body)
+	prompt.WriteString(memory + "This work began earlier and goes on here.\nThe lawyer asked:\n" + agentTask.body)
 	var plan []byte
-	err = tx.QueryRow(ctx, `SELECT data->'plan' FROM agents.events WHERE task_id=$1 AND kind='plan' ORDER BY number DESC LIMIT 1`, t.id).Scan(&plan)
+	err = tx.QueryRow(ctx, `SELECT data->'plan' FROM agents.events WHERE task_id=$1 AND kind='plan' ORDER BY number DESC LIMIT 1`, agentTask.id).Scan(&plan)
 	if err != nil && !errors.Is(err, pgx.ErrNoRows) {
 		return "", err
 	}
 	var done []Step
 	_ = json.Unmarshal(plan, &done)
 	if len(done) > 0 {
-		b.WriteString("\n\nYour plan so far:")
+		prompt.WriteString("\n\nYour plan so far:")
 		for _, s := range done {
-			b.WriteString("\n- " + s.State + ": " + s.Text)
+			prompt.WriteString("\n- " + s.State + ": " + s.Text)
 		}
 	}
-	rows, err := tx.Query(ctx, `SELECT kind, data->>'text' FROM agents.events WHERE task_id=$1 AND kind IN ('note','message','reply') ORDER BY number DESC LIMIT 20`, t.id)
+	rows, err := tx.Query(ctx, `SELECT kind, data->>'text' FROM agents.events WHERE task_id=$1 AND kind IN ('note','message','reply') ORDER BY number DESC LIMIT 20`, agentTask.id)
 	if err != nil {
 		return "", err
 	}
@@ -439,15 +439,15 @@ func (a *Activities) fresh(ctx context.Context, tx pgx.Tx, t *task, n int) (stri
 		return "", err
 	}
 	if len(notes) > 0 {
-		b.WriteString("\n\nSo far:\n" + strings.Join(notes, "\n"))
+		prompt.WriteString("\n\nSo far:\n" + strings.Join(notes, "\n"))
 	}
-	rows, err = tx.Query(ctx, `SELECT tool, left(result, 1500) FROM agents.steps WHERE task_id=$1 AND turn=$2 ORDER BY position`, t.id, n-1)
+	rows, err = tx.Query(ctx, `SELECT tool, left(result, 1500) FROM agents.steps WHERE task_id=$1 AND turn=$2 ORDER BY position`, agentTask.id, n-1)
 	if err != nil {
 		return "", err
 	}
 	var tool, result string
 	if _, err := pgx.ForEachRow(rows, []any{&tool, &result}, func() error {
-		fmt.Fprintf(&b, "\n\nThe last result of %s:\n%s", tool, result)
+		fmt.Fprintf(&prompt, "\n\nThe last result of %s:\n%s", tool, result)
 		return nil
 	}); err != nil {
 		return "", err
@@ -457,14 +457,14 @@ func (a *Activities) fresh(ctx context.Context, tx pgx.Tx, t *task, n int) (stri
 	if limit <= 0 {
 		limit = defaultSources
 	}
-	if t.kept, err = labelsIn(ctx, tx, `SELECT label FROM (SELECT p.label, min(CASE WHEN s.turn=$2 THEN 0 ELSE 1 END) AS old, p.rank FROM agents.task_passages p
-		LEFT JOIN agents.steps s ON s.task_id=p.task_id AND p.label=ANY(s.labels) WHERE p.task_id=$1 GROUP BY p.label, p.rank) x ORDER BY old, rank, label LIMIT $3`, t.id, n-1, limit); err != nil {
+	if agentTask.kept, err = labelsIn(ctx, tx, `SELECT label FROM (SELECT p.label, min(CASE WHEN s.turn=$2 THEN 0 ELSE 1 END) AS old, p.rank FROM agents.task_passages p
+		LEFT JOIN agents.steps s ON s.task_id=p.task_id AND p.label=ANY(s.labels) WHERE p.task_id=$1 GROUP BY p.label, p.rank) x ORDER BY old, rank, label LIMIT $3`, agentTask.id, n-1, limit); err != nil {
 		return "", err
 	}
-	t.segment = 2 * n
-	_, err = tx.Exec(ctx, `UPDATE agents.tasks SET segment_from=$2, segments=segments+1, kept=$3, full_context=false WHERE id=$1`, t.id, t.segment, t.kept)
-	b.WriteString("\n\nThe passages you still need are given with their labels. Go on from here, and do not repeat searches you have done.")
-	return b.String(), err
+	agentTask.segment = 2 * n
+	_, err = tx.Exec(ctx, `UPDATE agents.tasks SET segment_from=$2, segments=segments+1, kept=$3, full_context=false WHERE id=$1`, agentTask.id, agentTask.segment, agentTask.kept)
+	prompt.WriteString("\n\nThe passages you still need are given with their labels. Go on from here, and do not repeat searches you have done.")
+	return prompt.String(), err
 }
 
 func labelsIn(ctx context.Context, tx pgx.Tx, q string, args ...any) ([]int, error) {

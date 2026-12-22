@@ -39,16 +39,16 @@ func openPackage(file []byte) (*pack, error) {
 	if len(z.File) > maxParts {
 		return nil, ErrTooBig
 	}
-	p := &pack{zip: z, parts: map[string]*zip.File{}}
+	archive := &pack{zip: z, parts: map[string]*zip.File{}}
 	var packed, unpacked uint64
 	for _, f := range z.File {
 		name := strings.ToLower(f.Name)
 		// Two parts with one name are read differently by different programs, so a
 		// scanner could look at one while Word opens the other.
-		if p.parts[name] != nil || name == "" || strings.ContainsAny(name, "\\\x00") || strings.HasPrefix(name, "/") || path.Clean(name) != strings.TrimSuffix(name, "/") || strings.HasPrefix(name, "../") {
+		if archive.parts[name] != nil || name == "" || strings.ContainsAny(name, "\\\x00") || strings.HasPrefix(name, "/") || path.Clean(name) != strings.TrimSuffix(name, "/") || strings.HasPrefix(name, "../") {
 			return nil, ErrUnsafe
 		}
-		p.parts[name] = f
+		archive.parts[name] = f
 		if f.Method != zip.Store && f.Method != zip.Deflate || f.Flags&1 != 0 {
 			return nil, ErrUnsafe
 		}
@@ -64,23 +64,23 @@ func openPackage(file []byte) (*pack, error) {
 	if unpacked > maxUnpacked {
 		return nil, ErrTooBig
 	}
-	top, err := p.relsOf("")
+	top, err := archive.relsOf("")
 	if err != nil {
 		return nil, err
 	}
 	for _, r := range top {
-		if r.kind == "officeDocument" && !r.outside && p.parts[strings.ToLower(r.target)] != nil {
-			p.main = p.parts[strings.ToLower(r.target)].Name
+		if r.kind == "officeDocument" && !r.outside && archive.parts[strings.ToLower(r.target)] != nil {
+			archive.main = archive.parts[strings.ToLower(r.target)].Name
 			break
 		}
 	}
-	if p.main == "" {
+	if archive.main == "" {
 		return nil, ErrNotWord
 	}
-	if p.rels, err = p.relsOf(p.main); err != nil {
+	if archive.rels, err = archive.relsOf(archive.main); err != nil {
 		return nil, err
 	}
-	return p, nil
+	return archive, nil
 }
 
 // get unpacks one part. The size a file declares is never trusted.
