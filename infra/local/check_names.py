@@ -60,10 +60,10 @@ OLD = {
         r"",
     ),
     "limits": ("time limits", r"\bagents\.limits\b|/v1/limits/|\blimit_id\b", r""),
-    "runs": ("chronology runs", r"\bagents\.runs\b|/v1/runs/|/v1/matters/\{matterId\}/runs\b", r""),
+    "runs": ("chronology runs", r"\bagents\.runs\b|/v1/runs/|/matters/\{[^}]+\}/runs\b", r""),
     "contracts": (
         "contract reviews",
-        r"/v1/contracts/|/v1/matters/\{matterId\}/contracts\b|\$matterId/contracts\b",
+        r"/v1/contracts/|/matters/\{[^}]+\}/contracts\b|\$matterId/contracts\b",
         r"",
     ),
     "review": ("law review", r"/v1/review(-codes)?\b", r""),
