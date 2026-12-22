@@ -12,7 +12,7 @@ monitoring:
   namespace: ""
   collector: {}   # { namespace: monitoring, host: collector.monitoring, port: 4318 }
 gateway: { enabled: true, className: envoy-gateway, host: "", service: {}, signinPerMinute: 120, trustedHops: 0 }
-# service: { name, type } of the gateway itself. signinPerMinute: sign-in and user
+# service: { name, type } of the gateway itself. signinPerMinute: sign-in and people
 # sync requests per client address. trustedHops: proxies in front of the gateway
 # that add X-Forwarded-For, such as 1 behind a load balancer; 0 uses the peer.
 scaleOnQueue: false       # needs KEDA in the cluster
