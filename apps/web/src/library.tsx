@@ -2,7 +2,7 @@ import {
   ApiError,
   referenceOf,
   core,
-  type Document,
+  type MatterFile,
   type LibraryItem,
   type LibraryKind,
   type LibraryLine,
@@ -528,17 +528,17 @@ function FromWord({ onWords }: { onWords: (s: LibrarySection[]) => void }) {
   const [matter, setMatter] = useState("");
   const [file, setFile] = useState("");
   const matters = useMatters();
-  const files = useQuery<Document[]>({
-    queryKey: ["documents", matter],
+  const files = useQuery<MatterFile[]>({
+    queryKey: ["files", matter],
     enabled: open && !!matter,
     queryFn: async () =>
-      (await read(core.GET("/v1/matters/{matterId}/documents", { params: { path: { matterId: matter } } }))).documents,
+      (await read(core.GET("/v1/matters/{matterId}/files", { params: { path: { matterId: matter } } }))).files,
   });
   const word = files.data?.filter((f) => f.status === "ready" && /\.docx$/i.test(f.name)) ?? [];
   const bring = useMutation({
     mutationFn: async () => {
-      const { data, error, response } = await core.GET("/v1/matters/{matterId}/documents/{documentId}/template", {
-        params: { path: { matterId: matter, documentId: file } },
+      const { data, error, response } = await core.GET("/v1/matters/{matterId}/files/{fileId}/template", {
+        params: { path: { matterId: matter, fileId: file } },
       });
       if (data) return { sections: data.sections, problem: "" };
       if (response.status === 422 && error) return { sections: [], problem: unusable[error.reason] };

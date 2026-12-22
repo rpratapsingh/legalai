@@ -42,12 +42,12 @@ func (a *Activities) split(ctx context.Context, t task, step string, in input) (
 		return nil, outcome{}, err
 	}
 	chosen := docs
-	if len(in.Documents) > 0 {
+	if len(in.Files) > 0 {
 		chosen = nil
-		for _, name := range in.Documents {
+		for _, name := range in.Files {
 			at := find(docs, name)
 			if at == nil {
-				return nil, outcome{}, wrong("There is no file called %q. Call list_documents to see the names.", name)
+				return nil, outcome{}, wrong("There is no file called %q. Call list_files to see the names.", name)
 			}
 			chosen = append(chosen, at)
 		}
@@ -62,7 +62,7 @@ func (a *Activities) split(ctx context.Context, t task, step string, in input) (
 	err = a.save(ctx, t.who, "saving the parts", func(tx pgx.Tx) error {
 		for i, d := range chosen {
 			id := uuid.NewSHA1(partSpace, []byte(step+"|"+d.Id))
-			if _, err := tx.Exec(ctx, `INSERT INTO agents.task_parts (id,firm_id,matter_id,task_id,step_id,position,document_id,title,covers) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9) ON CONFLICT DO NOTHING`,
+			if _, err := tx.Exec(ctx, `INSERT INTO agents.task_parts (id,firm_id,matter_id,task_id,step_id,position,file_id,title,covers) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9) ON CONFLICT DO NOTHING`,
 				id, t.who.FirmID(), t.matter, t.id, step, i, d.Id, d.Name, question); err != nil {
 				return err
 			}
@@ -80,7 +80,7 @@ func (a *Activities) split(ctx context.Context, t task, step string, in input) (
 	return ids, outcome{}, err
 }
 
-func find(docs []*corepb.ReadyDocument, name string) *corepb.ReadyDocument {
+func find(docs []*corepb.ReadyFile, name string) *corepb.ReadyFile {
 	for _, d := range docs {
 		if strings.EqualFold(d.Name, strings.TrimSpace(name)) {
 			return d
@@ -155,7 +155,7 @@ func (a *Activities) ReadPart(ctx context.Context, work, version string) error {
 				return err
 			}
 		}
-		l, err := a.Files.ListPassages(authz.Pass(ctx, who), &spb.ListPassagesRequest{DocumentId: r.document, FromOrdinal: int32(from), Limit: int32(batch)})
+		l, err := a.Files.ListPassages(authz.Pass(ctx, who), &spb.ListPassagesRequest{FileId: r.document, FromOrdinal: int32(from), Limit: int32(batch)})
 		if err != nil {
 			return job.Plain("reading the file", err)
 		}
@@ -211,7 +211,7 @@ type point struct {
 
 func (a *Activities) reading(ctx context.Context, who authz.AccessScope, version string) (r reading, err error) {
 	err = a.save(ctx, who, "opening the part", func(tx pgx.Tx) error {
-		return tx.QueryRow(ctx, `SELECT p.id::text, p.task_id::text, p.document_id::text, p.title, p.covers, v.kind, v.asked, v.status, v.read_to,
+		return tx.QueryRow(ctx, `SELECT p.id::text, p.task_id::text, p.file_id::text, p.title, p.covers, v.kind, v.asked, v.status, v.read_to,
 			(SELECT count(*) FROM agents.part_versions o WHERE o.part_id=p.id AND o.kind<>'question' AND o.created_at<=v.created_at)
 			FROM agents.part_versions v JOIN agents.task_parts p ON p.id=v.part_id WHERE v.id=$1`, version).Scan(&r.part, &r.task, &r.document, &r.title, &r.covers, &r.kind, &r.asked, &r.status, &r.from, &r.number)
 	})
@@ -312,8 +312,8 @@ func (a *Activities) Gather(ctx context.Context, id, step string) error {
 	if err != nil {
 		return errors.New("the saved input is not readable")
 	}
-	now, done := tools["review_documents"].title(in)
-	return a.finishStep(ctx, t, step, "done", out, map[string]any{"id": step, "tool": "review_documents", "now": now, "done": done})
+	now, done := tools["review_files"].title(in)
+	return a.finishStep(ctx, t, step, "done", out, map[string]any{"id": step, "tool": "review_files", "now": now, "done": done})
 }
 
 func cited(s map[string]any) (writer.Source, error) {

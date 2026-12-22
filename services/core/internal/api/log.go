@@ -22,27 +22,27 @@ const (
 	logMost = 20000 // entries in one Excel file
 )
 
-var logKinds = map[LogKind][]string{
-	LogSignin:    {"session"},
-	LogUse:       {"matter.opened", "question", "source", "files", "work", "record"},
-	LogFiles:     {"document", "folder"},
-	LogAccess:    {"matter.created", "client", "member", "group", "owner", "wall", "person", "sync", "usage"},
-	LogDeletions: {"deletion", "hold"},
-	LogExports:   {"file", "log"},
-	LogLibrary:   {"library"},
-	LogDecisions: {"decision"},
+var logKinds = map[ActivityKind][]string{
+	ActivitySignin:    {"session"},
+	ActivityUse:       {"matter.opened", "question", "source", "files", "work", "record"},
+	ActivityFiles:     {"file", "folder"},
+	ActivityAccess:    {"matter.created", "client", "member", "group", "owner", "wall", "person", "sync", "usage"},
+	ActivityDeletions: {"deletion", "hold"},
+	ActivityExports:   {"file", "log"},
+	ActivityLibrary:   {"library"},
+	ActivityDecisions: {"decision"},
 }
 
 type logFilter struct {
 	matter, person *uuid.UUID
-	kind           *LogKind
+	kind           *ActivityKind
 	from, to       *openapi_types.Date
 	before         *int64
 	owner          bool // the log of one matter, for its owner
 }
 
 // readLog asks the database, which decides what this person may see.
-func (s *server) readLog(ctx context.Context, f logFilter, limit int, first string) (out []LogEntry, err error) {
+func (s *server) readLog(ctx context.Context, f logFilter, limit int, first string) (out []ActivityEntry, err error) {
 	var kinds []string
 	if f.kind != nil {
 		if kinds = logKinds[*f.kind]; kinds == nil {
@@ -62,7 +62,7 @@ func (s *server) readLog(ctx context.Context, f logFilter, limit int, first stri
 		if err != nil {
 			return err
 		}
-		if out, err = pgx.CollectRows(rows, func(row pgx.CollectableRow) (e LogEntry, err error) {
+		if out, err = pgx.CollectRows(rows, func(row pgx.CollectableRow) (e ActivityEntry, err error) {
 			var action, about string
 			var d logDetail
 			if err := row.Scan(&e.Id, &e.At, &e.Who, &action, &e.Matter, &e.Client, &e.Restricted, &about, &d); err != nil {
@@ -81,7 +81,7 @@ func (s *server) readLog(ctx context.Context, f logFilter, limit int, first stri
 		}
 		// Reading the log is an entry of its own, and no file is given without one.
 		if first == "log.exported" {
-			_, err = tx.Exec(ctx, `INSERT INTO core.audit_events (firm_id,person_id,matter_id,action,detail) VALUES ($1,$2,$3,$4,jsonb_build_object('entries',$5::int))`, who(ctx).FirmID(), who(ctx).PersonID(), ownMatter(f), first, len(out))
+			_, err = tx.Exec(ctx, `INSERT INTO core.activity (firm_id,person_id,matter_id,action,detail) VALUES ($1,$2,$3,$4,jsonb_build_object('entries',$5::int))`, who(ctx).FirmID(), who(ctx).PersonID(), ownMatter(f), first, len(out))
 		} else {
 			_, err = tx.Exec(ctx, `SELECT core.log_use($1,$2,NULL)`, ownMatter(f), first)
 		}
@@ -102,49 +102,49 @@ type logDetail struct {
 	Admin, Active, In        *bool
 	What, Format, Kind, Role string
 	On, How                  string // a lawyer's decision on the AI's work
-	Documents                []uuid.UUID
+	Files                    []uuid.UUID
 	Entries, Days            int
 	Tokens                   int64
 	Added, Removed           int
 }
 
-func (s *server) page(ctx context.Context, f logFilter) (Log, error) {
+func (s *server) page(ctx context.Context, f logFilter) (Activity, error) {
 	out, err := s.readLog(ctx, f, logPage+1, "log.opened")
 	more := len(out) > logPage
 	if more {
 		out = out[:logPage]
 	}
-	return Log{Entries: out, More: more}, err
+	return Activity{Entries: out, More: more}, err
 }
 
-func (s *server) ReadLog(ctx context.Context, r ReadLogRequestObject) (ReadLogResponseObject, error) {
+func (s *server) ReadActivity(ctx context.Context, r ReadActivityRequestObject) (ReadActivityResponseObject, error) {
 	p := r.Params
 	out, err := s.page(ctx, logFilter{matter: p.Matter, person: p.Person, kind: p.Kind, from: p.From, to: p.To, before: p.Before})
-	return ReadLog200JSONResponse(out), err
+	return ReadActivity200JSONResponse(out), err
 }
 
-func (s *server) ReadMatterLog(ctx context.Context, r ReadMatterLogRequestObject) (ReadMatterLogResponseObject, error) {
+func (s *server) ReadMatterActivity(ctx context.Context, r ReadMatterActivityRequestObject) (ReadMatterActivityResponseObject, error) {
 	p := r.Params
 	out, err := s.page(ctx, logFilter{owner: true, matter: &r.MatterId, person: p.Person, kind: p.Kind, from: p.From, to: p.To, before: p.Before})
-	return ReadMatterLog200JSONResponse(out), err
+	return ReadMatterActivity200JSONResponse(out), err
 }
 
-func (s *server) ExportLog(ctx context.Context, r ExportLogRequestObject) (ExportLogResponseObject, error) {
+func (s *server) ExportActivity(ctx context.Context, r ExportActivityRequestObject) (ExportActivityResponseObject, error) {
 	p := r.Params
 	body, size, name, err := s.logFile(ctx, logFilter{matter: p.Matter, person: p.Person, kind: p.Kind, from: p.From, to: p.To})
 	if err != nil {
 		return nil, err
 	}
-	return ExportLog200ApplicationoctetStreamResponse{Body: body, ContentLength: size, Headers: ExportLog200ResponseHeaders{ContentDisposition: &name}}, nil
+	return ExportActivity200ApplicationoctetStreamResponse{Body: body, ContentLength: size, Headers: ExportActivity200ResponseHeaders{ContentDisposition: &name}}, nil
 }
 
-func (s *server) ExportMatterLog(ctx context.Context, r ExportMatterLogRequestObject) (ExportMatterLogResponseObject, error) {
+func (s *server) ExportMatterActivity(ctx context.Context, r ExportMatterActivityRequestObject) (ExportMatterActivityResponseObject, error) {
 	p := r.Params
 	body, size, name, err := s.logFile(ctx, logFilter{owner: true, matter: &r.MatterId, person: p.Person, kind: p.Kind, from: p.From, to: p.To})
 	if err != nil {
 		return nil, err
 	}
-	return ExportMatterLog200ApplicationoctetStreamResponse{Body: body, ContentLength: size, Headers: ExportMatterLog200ResponseHeaders{ContentDisposition: &name}}, nil
+	return ExportMatterActivity200ApplicationoctetStreamResponse{Body: body, ContentLength: size, Headers: ExportMatterActivity200ResponseHeaders{ContentDisposition: &name}}, nil
 }
 
 func (s *server) logFile(ctx context.Context, f logFilter) (io.Reader, int64, string, error) {
@@ -257,26 +257,26 @@ func said(action, about string, d logDetail) string {
 		return "Searched the files"
 	case "work.started":
 		return map[string]string{"task": "Started a longer task", "part": "Asked a part of a task again", "table": "Started filling a table", "dates": "Started looking for dates", "problems": "Started looking for problems", "draft": "Started writing a draft", "contract": "Started reviewing a contract"}[d.Kind] + map[bool]string{true: "Started work", false: ""}[d.Kind == ""]
-	case "document.added":
+	case "file.added":
 		return "Uploaded a file"
-	case "document.opened":
+	case "file.opened":
 		return "Opened a file"
-	case "document.saved":
+	case "file.saved":
 		return "Saved a file to their computer"
-	case "document.edited":
+	case "file.edited":
 		return "Made a copy of a contract with tracked changes"
-	case "document.unlocked":
+	case "file.unlocked":
 		return "Unlocked a file with its password"
-	case "document.moved":
-		if len(d.Documents) == 1 {
+	case "file.moved":
+		if len(d.Files) == 1 {
 			return "Moved a file"
 		}
-		return fmt.Sprintf("Moved %d files", len(d.Documents))
-	case "document.trashed":
+		return fmt.Sprintf("Moved %d files", len(d.Files))
+	case "file.trashed":
 		return "Put a file in the trash"
-	case "document.restored":
+	case "file.restored":
 		return "Brought a file back from the trash"
-	case "document.erased":
+	case "file.erased":
 		return "A file was erased after its time in the trash"
 	case "deletion.asked":
 		return "Asked for the matter to be deleted"

@@ -191,12 +191,12 @@ func (s *server) GetRun(ctx context.Context, r GetRunRequestObject) (GetRunRespo
 			return errGone
 		}
 		out.Run = found[0]
-		rows, err := tx.Query(ctx, `SELECT id, document_name, pages, status, note, dates, (SELECT count(*) FROM agents.limits l WHERE l.document_id=parts.document_id) FROM agents.parts WHERE run_id=$1 ORDER BY position`, r.RunId)
+		rows, err := tx.Query(ctx, `SELECT id, file_name, pages, status, note, dates, (SELECT count(*) FROM agents.limits l WHERE l.file_id=parts.file_id) FROM agents.parts WHERE run_id=$1 ORDER BY position`, r.RunId)
 		if err != nil {
 			return err
 		}
 		out.Parts, err = pgx.CollectRows(rows, func(row pgx.CollectableRow) (p Part, err error) {
-			return p, row.Scan(&p.Id, &p.DocumentName, &p.Pages, &p.Status, &p.Note, &p.Dates, &p.Limits)
+			return p, row.Scan(&p.Id, &p.FileName, &p.Pages, &p.Status, &p.Note, &p.Dates, &p.Limits)
 		})
 		return err
 	})
@@ -224,10 +224,10 @@ func (s *server) StopRun(ctx context.Context, r StopRunRequestObject) (StopRunRe
 	return StopRun202Response{}, s.Jobs.Decide(ctx, r.RunId, "stop")
 }
 
-const dateColumns = `d.id, d.day, d.no_year, d.written, d.sentence, d.kind, d.review, d.document_name, d.passage_id, d.page`
+const dateColumns = `d.id, d.day, d.no_year, d.written, d.sentence, d.kind, d.review, d.file_name, d.passage_id, d.page`
 
 func dateInto(d *FoundDate, day *time.Time) []any {
-	return []any{&d.Id, day, &d.NoYear, &d.Written, &d.Sentence, &d.Kind, &d.Review, &d.DocumentName, &d.PassageId, &d.Page}
+	return []any{&d.Id, day, &d.NoYear, &d.Written, &d.Sentence, &d.Kind, &d.Review, &d.FileName, &d.PassageId, &d.Page}
 }
 
 func readDate(row pgx.CollectableRow, d *FoundDate, first ...any) error {
@@ -246,12 +246,12 @@ func ordered(sentence string) *string {
 	return &why
 }
 
-const limitColumns = `l.id, l.written, l.sentence, l.amount, l.unit, l.backwards, l.cannot, l.start_day, l.start_written, l.ends, l.review, l.document_name, l.passage_id, l.page`
+const limitColumns = `l.id, l.written, l.sentence, l.amount, l.unit, l.backwards, l.cannot, l.start_day, l.start_written, l.ends, l.review, l.file_name, l.passage_id, l.page`
 
 func readLimit(row pgx.CollectableRow, l *TimeLimit, first ...any) error {
 	var long dates.Length
 	var start, ends *time.Time
-	if err := row.Scan(append(first, &l.Id, &l.Written, &l.Sentence, &long.Count, &long.Unit, &long.Before, &long.Cannot, &start, &l.StartWritten, &ends, &l.Review, &l.DocumentName, &l.PassageId, &l.Page)...); err != nil {
+	if err := row.Scan(append(first, &l.Id, &l.Written, &l.Sentence, &long.Count, &long.Unit, &long.Before, &long.Cannot, &start, &l.StartWritten, &ends, &l.Review, &l.FileName, &l.PassageId, &l.Page)...); err != nil {
 		return err
 	}
 	l.Warning = ordered(l.Sentence)
@@ -272,14 +272,14 @@ func (s *server) ListDates(ctx context.Context, r ListDatesRequestObject) (ListD
 		if err := visible(ctx, tx, r.MatterId); err != nil {
 			return err
 		}
-		rows, err := tx.Query(ctx, `SELECT `+dateColumns+` FROM agents.dates d WHERE d.matter_id=$1 ORDER BY d.no_year, d.day, d.document_name, d.position`, r.MatterId)
+		rows, err := tx.Query(ctx, `SELECT `+dateColumns+` FROM agents.dates d WHERE d.matter_id=$1 ORDER BY d.no_year, d.day, d.file_name, d.position`, r.MatterId)
 		if err != nil {
 			return err
 		}
 		if out.Dates, err = pgx.CollectRows(rows, func(row pgx.CollectableRow) (d FoundDate, err error) { return d, readDate(row, &d) }); err != nil {
 			return err
 		}
-		if rows, err = tx.Query(ctx, `SELECT `+limitColumns+` FROM agents.limits l WHERE l.matter_id=$1 ORDER BY l.ends NULLS LAST, l.document_name, l.position`, r.MatterId); err != nil {
+		if rows, err = tx.Query(ctx, `SELECT `+limitColumns+` FROM agents.limits l WHERE l.matter_id=$1 ORDER BY l.ends NULLS LAST, l.file_name, l.position`, r.MatterId); err != nil {
 			return err
 		}
 		out.Limits, err = pgx.CollectRows(rows, func(row pgx.CollectableRow) (l TimeLimit, err error) { return l, readLimit(row, &l) })
@@ -306,7 +306,7 @@ func (s *server) ListFindings(ctx context.Context, r ListFindingsRequestObject) 
 			return err
 		}
 		if rows, err = tx.Query(ctx, `SELECT f.id, f.kind, f.review, `+limitColumns+` FROM agents.findings f JOIN agents.limits l ON l.id=f.limit_id
-			WHERE f.matter_id=$1 ORDER BY l.ends NULLS LAST, l.document_name, l.position`, r.MatterId); err != nil {
+			WHERE f.matter_id=$1 ORDER BY l.ends NULLS LAST, l.file_name, l.position`, r.MatterId); err != nil {
 			return err
 		}
 		limits, err := pgx.CollectRows(rows, func(row pgx.CollectableRow) (f Finding, err error) {

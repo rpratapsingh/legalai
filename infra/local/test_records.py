@@ -20,7 +20,7 @@ _, matter = asha.call(
     "POST", CORE + "/matters", {"clientId": client["id"], "name": "Records test", "kind": "litigation"}
 )
 m = matter["id"]
-docs, calls = f"{CORE}/matters/{m}/documents", f"{RESEARCH}/matters/{m}/model-calls"
+docs, calls = f"{CORE}/matters/{m}/files", f"{RESEARCH}/matters/{m}/model-calls"
 add(
     asha,
     docs,
@@ -29,7 +29,7 @@ add(
         [f"Invented letter of {ODD} Traders.", "The loom on line three stopped on 2 February and was never repaired."]
     ),
 )
-wait("the file", lambda: all(d["status"] == "ready" for d in asha.call("GET", docs)[1]["documents"]) or None, 300)
+wait("the file", lambda: all(d["status"] == "ready" for d in asha.call("GET", docs)[1]["files"]) or None, 300)
 
 question = str(uuid.uuid4())
 code, started = asha.call(
@@ -85,7 +85,7 @@ check(
 )
 asha.call("PUT", f"{CORE}/matters/{m}/members/{ids['bilal']}", {"role": "editor"})
 check("an editor reads them", bilal.call("GET", f"{calls}/{answer['id']}")[0] == 200)
-log = asha.call("GET", f"{CORE}/matters/{m}/log")[1]
+log = asha.call("GET", f"{CORE}/matters/{m}/activity")[1]
 check(
     "opening a record is in the matter's activity, without its words",
     "Opened the record of a model call" in str(log) and ODD not in str(log),
@@ -136,10 +136,10 @@ if "KUBERNETES_SERVICE_HOST" not in os.environ:
     )
     before = held()
     check("the file's words are in records to begin with", before >= 2, before)
-    letter = asha.call("GET", docs)[1]["documents"][0]["id"]
+    letter = asha.call("GET", docs)[1]["files"][0]["id"]
     asha.call("PUT", f"{CORE}/matters/{m}/trash/{letter}")
     sql(
-        f"UPDATE core.deletions SET erase_after = now() WHERE matter_id = '{m}' AND state = 'trash' AND document_id = '{letter}'"
+        f"UPDATE core.deletions SET erase_after = now() WHERE matter_id = '{m}' AND state = 'trash' AND file_id = '{letter}'"
     )
     subprocess.run(
         ["sh", "-c", "set -a; . ./.env; set +a; exec ./bin/ingest erase-due"],
@@ -150,7 +150,7 @@ if "KUBERNETES_SERVICE_HOST" not in os.environ:
     wait(
         "the file to be erased",
         lambda: (
-            sql(f"SELECT state FROM core.deletions WHERE matter_id = '{m}' AND document_id = '{letter}'") == "erased"
+            sql(f"SELECT state FROM core.deletions WHERE matter_id = '{m}' AND file_id = '{letter}'") == "erased"
             or None
         ),
         300,

@@ -175,7 +175,7 @@ func setup(t *testing.T) *world {
 	w.sql("INSERT INTO core.clients (id,firm_id,name,created_by) VALUES ($1,$2,'C',$3)", client, w.firm, w.asha)
 	w.sql("INSERT INTO core.matters (id,firm_id,client_id,name,kind) VALUES ($1,$2,$3,'P','contract')", w.matter, w.firm, client)
 	w.sql("INSERT INTO core.matter_members VALUES ($1,$2,$3,'owner')", w.firm, w.matter, w.asha)
-	w.sql("INSERT INTO agents.contract_reviews (id,firm_id,matter_id,document_id,document_name,pages,item_id,version_id,playbook,recipe_version,started_by) VALUES ($1,$2,$3,$4,'supply.docx',5,$4,$4,'Buyer',1,$5)", w.run, w.firm, w.matter, uuid.New(), w.asha)
+	w.sql("INSERT INTO agents.contract_reviews (id,firm_id,matter_id,file_id,file_name,pages,item_id,version_id,playbook,recipe_version,started_by) VALUES ($1,$2,$3,$4,'supply.docx',5,$4,$4,'Buyer',1,$5)", w.run, w.firm, w.matter, uuid.New(), w.asha)
 	w.sql("INSERT INTO agents.contract_runs (id,firm_id,matter_id,review_id,started_by) VALUES ($1,$2,$3,$1,$4)", w.run, w.firm, w.matter, w.asha)
 	return w
 }

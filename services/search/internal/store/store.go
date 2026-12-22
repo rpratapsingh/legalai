@@ -53,7 +53,7 @@ func (s *Server) EnsureIndex(ctx context.Context) error {
 	return s.Search.Do(ctx, http.MethodPut, "/"+s.Index, map[string]any{
 		"settings": map[string]any{"index": map[string]any{"knn": true, "number_of_shards": 1, "number_of_replicas": 0}},
 		"mappings": map[string]any{"dynamic": "strict", "properties": map[string]any{
-			"firm_id": keyword, "matter_id": keyword, "document_id": keyword, "sections": keyword,
+			"firm_id": keyword, "matter_id": keyword, "file_id": keyword, "sections": keyword,
 			"name":   map[string]any{"type": "text"},
 			"body":   map[string]any{"type": "text", "analyzer": "english", "fields": map[string]any{"hindi": map[string]any{"type": "text", "analyzer": "hindi"}}},
 			"vector": map[string]any{"type": "knn_vector", "dimension": vectorSize, "method": map[string]any{"name": "hnsw", "engine": "lucene", "space_type": "cosinesimil"}},
@@ -75,8 +75,8 @@ func hide(ctx context.Context, what string, err error) error {
 // PutPassages is safe to repeat: the same text in the same place keeps its ID.
 func (s *Server) PutPassages(ctx context.Context, in *pb.PutPassagesRequest) (*pb.PutPassagesResponse, error) {
 	matter, e1 := uuid.Parse(in.MatterId)
-	document, e2 := uuid.Parse(in.DocumentId)
-	if errors.Join(e1, e2) != nil || in.DocumentName == "" || len(in.Passages) == 0 || len(in.Passages) > maxPut {
+	document, e2 := uuid.Parse(in.FileId)
+	if errors.Join(e1, e2) != nil || in.FileName == "" || len(in.Passages) == 0 || len(in.Passages) > maxPut {
 		return nil, status.Error(codes.InvalidArgument, "send 1 to 200 passages of one document")
 	}
 	who := authz.From(ctx)
@@ -89,8 +89,8 @@ func (s *Server) PutPassages(ctx context.Context, in *pb.PutPassagesRequest) (*p
 			return nil, status.Error(codes.InvalidArgument, "a passage has no text or page")
 		}
 		ids[i], texts[i] = uuid.NewSHA1(namespace, fmt.Appendf(nil, "%s|%d|%s", document, p.Ordinal, p.Text)), p.Text
-		batch.Queue(`INSERT INTO search.passages (id,firm_id,matter_id,document_id,document_name,ordinal,page,body) VALUES ($1,$2,$3,$4,$5,$6,$7,$8) ON CONFLICT (id) DO NOTHING`,
-			ids[i], who.FirmID(), matter, document, in.DocumentName, p.Ordinal, p.Page, p.Text)
+		batch.Queue(`INSERT INTO search.passages (id,firm_id,matter_id,file_id,file_name,ordinal,page,body) VALUES ($1,$2,$3,$4,$5,$6,$7,$8) ON CONFLICT (id) DO NOTHING`,
+			ids[i], who.FirmID(), matter, document, in.FileName, p.Ordinal, p.Page, p.Text)
 	}
 	if err := s.DB.Write(ctx, who, func(tx pgx.Tx) error { return tx.SendBatch(ctx, batch).Close() }); err != nil {
 		return nil, hide(ctx, "put", err)
@@ -105,7 +105,7 @@ func (s *Server) PutPassages(ctx context.Context, in *pb.PutPassagesRequest) (*p
 		e := json.NewEncoder(&b)
 		for i := from; i < to; i++ {
 			_ = e.Encode(map[string]any{"index": map[string]any{"_index": s.Index, "_id": ids[i]}})
-			if err := e.Encode(map[string]any{"firm_id": who.FirmID(), "matter_id": matter, "document_id": document, "name": in.DocumentName,
+			if err := e.Encode(map[string]any{"firm_id": who.FirmID(), "matter_id": matter, "file_id": document, "name": in.FileName,
 				"sections": citation.Sections(texts[i]), "body": texts[i], "vector": r.Vectors[i-from].Values}); err != nil {
 				return nil, hide(ctx, "index", err)
 			}
@@ -131,8 +131,8 @@ func (s *Server) SearchMatter(ctx context.Context, in *pb.SearchMatterRequest) (
 	}); err != nil {
 		return nil, hide(ctx, "access", err)
 	}
-	files := make([]uuid.UUID, len(in.DocumentIds))
-	for i, d := range in.DocumentIds {
+	files := make([]uuid.UUID, len(in.FileIds))
+	for i, d := range in.FileIds {
 		if files[i], err = uuid.Parse(d); err != nil || len(files) > 1000 {
 			return nil, status.Error(codes.InvalidArgument, "send up to 1000 file IDs")
 		}
@@ -140,10 +140,10 @@ func (s *Server) SearchMatter(ctx context.Context, in *pb.SearchMatterRequest) (
 	// Inside both searches, before ranking, so nothing about other matters shows.
 	only := []any{map[string]any{"term": map[string]any{"firm_id": who.FirmID()}}, map[string]any{"term": map[string]any{"matter_id": matter}}}
 	if len(files) > 0 {
-		only = append(only, map[string]any{"terms": map[string]any{"document_id": files}})
+		only = append(only, map[string]any{"terms": map[string]any{"file_id": files}})
 	}
 	if len(trashed) > 0 {
-		only = append(only, map[string]any{"bool": map[string]any{"must_not": map[string]any{"terms": map[string]any{"document_id": trashed}}}})
+		only = append(only, map[string]any{"bool": map[string]any{"must_not": map[string]any{"terms": map[string]any{"file_id": trashed}}}})
 	}
 	should := []any{
 		map[string]any{"multi_match": map[string]any{"query": q, "fields": []string{"body", "body.hindi", "name^0.5"}}},
@@ -174,7 +174,7 @@ func (s *Server) SearchMatter(ctx context.Context, in *pb.SearchMatterRequest) (
 	if err := g.Wait(); err != nil {
 		return nil, hide(ctx, "search", err)
 	}
-	found, err := s.read(ctx, who, `SELECT p.id::text, p.document_id::text, p.document_name, p.page, p.body, p.ordinal FROM unnest($1::uuid[]) WITH ORDINALITY w(id,n)
+	found, err := s.read(ctx, who, `SELECT p.id::text, p.file_id::text, p.file_name, p.page, p.body, p.ordinal FROM unnest($1::uuid[]) WITH ORDINALITY w(id,n)
 		JOIN search.passages p ON p.id=w.id AND p.matter_id=$2 ORDER BY w.n`, osearch.Merge(int(in.Limit), words, meaning), matter)
 	if err != nil {
 		return nil, hide(ctx, "read", err)
@@ -191,8 +191,8 @@ func (s *Server) GetContext(ctx context.Context, in *pb.GetContextRequest) (*pb.
 	if err != nil {
 		return &pb.GetContextResponse{}, nil
 	}
-	found, err := s.read(ctx, authz.From(ctx), `SELECT n.id::text, n.document_id::text, n.document_name, n.page, n.body, n.ordinal FROM search.passages p
-		JOIN search.passages n ON n.document_id=p.document_id AND abs(n.ordinal-p.ordinal)<=1 WHERE p.id=$1 ORDER BY n.ordinal`, id)
+	found, err := s.read(ctx, authz.From(ctx), `SELECT n.id::text, n.file_id::text, n.file_name, n.page, n.body, n.ordinal FROM search.passages p
+		JOIN search.passages n ON n.file_id=p.file_id AND abs(n.ordinal-p.ordinal)<=1 WHERE p.id=$1 ORDER BY n.ordinal`, id)
 	if err != nil {
 		return nil, hide(ctx, "context", err)
 	}
@@ -200,12 +200,12 @@ func (s *Server) GetContext(ctx context.Context, in *pb.GetContextRequest) (*pb.
 }
 
 func (s *Server) ListPassages(ctx context.Context, in *pb.ListPassagesRequest) (*pb.ListPassagesResponse, error) {
-	document, err := uuid.Parse(in.DocumentId)
+	document, err := uuid.Parse(in.FileId)
 	if err != nil || in.FromOrdinal < 0 || in.Limit < 1 || in.Limit > maxPut {
 		return nil, status.Error(codes.InvalidArgument, "send a document, a place to start and a limit of 1 to 200")
 	}
-	found, err := s.read(ctx, authz.From(ctx), `SELECT id::text, document_id::text, document_name, page, body, ordinal FROM search.passages
-		WHERE document_id=$1 AND ordinal>=$2 ORDER BY ordinal LIMIT $3`, document, in.FromOrdinal, in.Limit)
+	found, err := s.read(ctx, authz.From(ctx), `SELECT id::text, file_id::text, file_name, page, body, ordinal FROM search.passages
+		WHERE file_id=$1 AND ordinal>=$2 ORDER BY ordinal LIMIT $3`, document, in.FromOrdinal, in.Limit)
 	if err != nil {
 		return nil, hide(ctx, "list", err)
 	}
@@ -220,7 +220,7 @@ func (s *Server) read(ctx context.Context, who authz.AccessScope, sql string, ar
 		}
 		out, err = pgx.CollectRows(rows, func(row pgx.CollectableRow) (*pb.Passage, error) {
 			p := &pb.Passage{}
-			return p, row.Scan(&p.Id, &p.DocumentId, &p.DocumentName, &p.Page, &p.Text, &p.Ordinal)
+			return p, row.Scan(&p.Id, &p.FileId, &p.FileName, &p.Page, &p.Text, &p.Ordinal)
 		})
 		return err
 	})

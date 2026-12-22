@@ -24,7 +24,7 @@ _, client = asha.call("POST", "/api/core/v1/clients", {"name": "Table Score Clie
 _, matter = asha.call(
     "POST", "/api/core/v1/matters", {"clientId": client["id"], "name": "Scored table", "kind": "litigation"}
 )
-docs, table = f"/api/core/v1/matters/{matter['id']}/documents", str(uuid.uuid4())
+docs, table = f"/api/core/v1/matters/{matter['id']}/files", str(uuid.uuid4())
 for name, f in SET["files"].items():
     add(
         asha,
@@ -32,7 +32,7 @@ for name, f in SET["files"].items():
         name,
         word([line if isinstance(line, str) else ": ".join(map(str, *line.items())) for line in f["text"]]),
     )
-wait("the files", lambda: all(d["status"] == "ready" for d in asha.call("GET", docs)[1]["documents"]) or None)
+wait("the files", lambda: all(d["status"] == "ready" for d in asha.call("GET", docs)[1]["files"]) or None)
 assert (
     asha.call(
         "POST",
@@ -46,14 +46,14 @@ t = wait(
     lambda: (t := asha.call("GET", f"/api/agents/v1/tables/{table}")[1]) and not t["working"] and t or None,
     600,
 )
-files, titles = {r["documentId"]: r["name"] for r in t["rows"]}, {c["id"]: c["title"] for c in t["columns"]}
+files, titles = {r["fileId"]: r["name"] for r in t["rows"]}, {c["id"]: c["title"] for c in t["columns"]}
 if not SET["reviewed"]:
     print("This set has not been reviewed by a lawyer. Use the scores to compare versions only.\n")
 score = {
     k: 0 for k in ("answerable", "right", "right_marked", "missed", "silent", "kept_empty", "wrong", "wrong_unmarked")
 }
-for c in sorted(t["cells"], key=lambda c: (files[c["documentId"]], titles[c["columnId"]])):
-    name, title = files[c["documentId"]], titles[c["columnId"]]
+for c in sorted(t["cells"], key=lambda c: (files[c["fileId"]], titles[c["columnId"]])):
+    name, title = files[c["fileId"]], titles[c["columnId"]]
     want, said = SET["files"][name]["want"][title], [a for a in c["answer"].split("\n") if a]
     lower = [a.lower() for a in said]
     right = bool(said) and any(w.lower() in lower for w in want) and (len(said) == 1 or c["status"] == "check")

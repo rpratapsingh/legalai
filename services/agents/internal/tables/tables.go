@@ -201,8 +201,8 @@ func (a *Activities) begin(ctx context.Context, who authz.AccessScope, fill, id 
 	c.id = id
 	err = a.Base.Save(ctx, who, "starting the cell", func(tx pgx.Tx) error {
 		err := tx.QueryRow(ctx, `UPDATE agents.table_cells x SET status='reading' FROM agents.table_columns c, agents.table_rows r
-			WHERE x.id=$1 AND x.fill_id=$2 AND x.status IN ('queued','reading') AND c.id=x.column_id AND r.table_id=x.table_id AND r.document_id=x.document_id
-			RETURNING x.document_id::text, r.name, c.question, c.kind, c.choices, r.unread, x.read_to`, id, fill).
+			WHERE x.id=$1 AND x.fill_id=$2 AND x.status IN ('queued','reading') AND c.id=x.column_id AND r.table_id=x.table_id AND r.file_id=x.file_id
+			RETURNING x.file_id::text, r.name, c.question, c.kind, c.choices, r.unread, x.read_to`, id, fill).
 			Scan(&c.document, &c.name, &c.question, &c.kind, &c.choices, &c.unread, &c.from)
 		if errors.Is(err, pgx.ErrNoRows) {
 			return nil
@@ -232,7 +232,7 @@ func (a *Activities) ReadCell(ctx context.Context, fill, id string) error {
 				return err
 			}
 		}
-		l, err := a.Files.ListPassages(authz.Pass(ctx, who), &spb.ListPassagesRequest{DocumentId: c.document, FromOrdinal: int32(from), Limit: int32(batch)})
+		l, err := a.Files.ListPassages(authz.Pass(ctx, who), &spb.ListPassagesRequest{FileId: c.document, FromOrdinal: int32(from), Limit: int32(batch)})
 		if err != nil {
 			return job.Plain("reading the file", err)
 		}
@@ -303,7 +303,7 @@ func (a *Activities) elsewhere(ctx context.Context, fill string, c cell) (bool, 
 		if who, _, err = a.Base.Open(ctx, fill); err != nil {
 			return false, err
 		}
-		l, err := a.Files.ListPassages(authz.Pass(ctx, who), &spb.ListPassagesRequest{DocumentId: c.document, FromOrdinal: int32(from), Limit: 50})
+		l, err := a.Files.ListPassages(authz.Pass(ctx, who), &spb.ListPassagesRequest{FileId: c.document, FromOrdinal: int32(from), Limit: 50})
 		if err != nil {
 			return false, job.Plain("reading the file again", err)
 		}

@@ -116,7 +116,7 @@ function NewDraft({ matter, onCancel }: { matter: Matter; onCancel: () => void }
       read(
         agents.POST("/v1/matters/{matterId}/drafts", {
           params: { path: { matterId: matter.id } },
-          body: { id, title: title.trim(), templateId: template, ...(files.length ? { documents: files } : {}) },
+          body: { id, title: title.trim(), templateId: template, ...(files.length ? { fileIds: files } : {}) },
         }),
       ),
     onSuccess: () => {

@@ -39,26 +39,26 @@ type call struct {
 
 // input holds every tool's fields. Each schema says which ones it takes.
 type input struct {
-	Query     string   `json:"query"`
-	Document  string   `json:"document"`
-	Documents []string `json:"documents"`
-	FromPage  int      `json:"from_page"`
-	Source    string   `json:"source"`
-	Steps     []Step   `json:"steps"`
-	Question  string   `json:"question"`
-	Choices   []string `json:"choices"`
-	Code      string   `json:"code"`
-	Sections  string   `json:"sections"`
-	Act       string   `json:"act"`
-	Section   string   `json:"section"`
-	On        string   `json:"on"`
-	Title     string   `json:"title"`
-	Columns   []Column `json:"columns"`
-	Note      string   `json:"note"`
-	Item      string   `json:"item"`
-	Kind      string   `json:"kind"`
-	Serious   string   `json:"serious"`
-	Evidence  []struct {
+	Query    string   `json:"query"`
+	File     string   `json:"file"`
+	Files    []string `json:"files"`
+	FromPage int      `json:"from_page"`
+	Source   string   `json:"source"`
+	Steps    []Step   `json:"steps"`
+	Question string   `json:"question"`
+	Choices  []string `json:"choices"`
+	Code     string   `json:"code"`
+	Sections string   `json:"sections"`
+	Act      string   `json:"act"`
+	Section  string   `json:"section"`
+	On       string   `json:"on"`
+	Title    string   `json:"title"`
+	Columns  []Column `json:"columns"`
+	Note     string   `json:"note"`
+	Item     string   `json:"item"`
+	Kind     string   `json:"kind"`
+	Serious  string   `json:"serious"`
+	Evidence []struct {
 		Source string `json:"source"`
 		Quote  string `json:"quote"`
 	} `json:"evidence"`
@@ -116,12 +116,12 @@ func asked(now, done string) func(input) (string, string) {
 }
 
 var tools = map[string]tool{
-	"list_documents": {"List the files in this matter that can be read, with their length.", none, still("Listing the case files", "Listed the case files"), (*Activities).listDocuments},
-	"search_files":   {"Find passages in this matter's files.", one("query", "A few plain words about one point."), asked("Searching the case files", "Searched the case files"), (*Activities).searchFiles},
-	"read_document": {"Read a file in order, starting at a page. Use it when a passage is cut off or a whole file matters.",
-		`{"type":"object","properties":{"document":{"type":"string","description":"The file's name as listed."},"from_page":{"type":"integer","minimum":1,"description":"Where to start. The first page when left out."}},"required":["document"],"additionalProperties":false}`,
+	"list_files":   {"List the files in this matter that can be read, with their length.", none, still("Listing the case files", "Listed the case files"), (*Activities).listFiles},
+	"search_files": {"Find passages in this matter's files.", one("query", "A few plain words about one point."), asked("Searching the case files", "Searched the case files"), (*Activities).searchFiles},
+	"read_file": {"Read a file in order, starting at a page. Use it when a passage is cut off or a whole file matters.",
+		`{"type":"object","properties":{"file":{"type":"string","description":"The file's name as listed."},"from_page":{"type":"integer","minimum":1,"description":"Where to start. The first page when left out."}},"required":["document"],"additionalProperties":false}`,
 		func(in input) (string, string) {
-			at := fmt.Sprintf("“%s” from page %d", in.Document, max(in.FromPage, 1))
+			at := fmt.Sprintf("“%s” from page %d", in.File, max(in.FromPage, 1))
 			return "Reading " + at, "Read " + at
 		}, (*Activities).readDocument},
 	"search_law":            {"Find passages in judgments of the Supreme Court of India.", one("query", "The legal point in a few plain words."), asked("Searching the judgments", "Searched the judgments"), (*Activities).searchLaw},
@@ -158,12 +158,12 @@ var tools = map[string]tool{
 			}
 			return "Looking up " + at, "Looked up " + at
 		}, (*Activities).mapSection},
-	"review_documents": {"Ask one question of many files at once. Each file is read in full by a part of its own, and you get the checked points. Use it when every file matters; use search_files to find one fact.",
-		`{"type":"object","properties":{"question":{"type":"string","description":"What to look for, complete in itself."},"documents":{"type":"array","items":{"type":"string"},"description":"File names as listed. Every file when left out."}},"required":["question"],"additionalProperties":false}`,
+	"review_files": {"Ask one question of many files at once. Each file is read in full by a part of its own, and you get the checked points. Use it when every file matters; use search_files to find one fact.",
+		`{"type":"object","properties":{"question":{"type":"string","description":"What to look for, complete in itself."},"files":{"type":"array","items":{"type":"string"},"description":"File names as listed. Every file when left out."}},"required":["question"],"additionalProperties":false}`,
 		func(in input) (string, string) {
 			of := "every file"
-			if len(in.Documents) > 0 {
-				of = count(len(in.Documents), "file")
+			if len(in.Files) > 0 {
+				of = count(len(in.Files), "file")
 			}
 			if q := verifier.Note(in.Question, nil, 120); q != "" {
 				of += " for “" + q + "”"
@@ -179,16 +179,16 @@ var tools = map[string]tool{
 	"propose_note": {"Suggest one lasting fact or preference about this matter that later work should know, such as who the client is. A lawyer decides whether to keep it.",
 		one("note", "One short sentence."), still("Proposing a note to remember", "Proposed a note to remember"), (*Activities).proposeNote},
 	"propose_table": {"Propose a review table: files as rows, one question in each column. The lawyer decides whether to make it. Use it when the lawyer wants the same facts from many files.",
-		`{"type":"object","properties":{"title":{"type":"string"},"columns":{"type":"array","minItems":1,"maxItems":20,"items":{"type":"object","properties":{"title":{"type":"string","description":"One to three words."},"question":{"type":"string","description":"One question about one file, complete in itself."},"kind":{"type":"string","enum":["text","yes_no","date","amount","choice"]},"choices":{"type":"array","items":{"type":"string"},"description":"Only for choice."}},"required":["title","question","kind"],"additionalProperties":false}},"documents":{"type":"array","items":{"type":"string"},"description":"File names as listed. Every file when left out."}},"required":["title","columns"],"additionalProperties":false}`, nil, nil},
+		`{"type":"object","properties":{"title":{"type":"string"},"columns":{"type":"array","minItems":1,"maxItems":20,"items":{"type":"object","properties":{"title":{"type":"string","description":"One to three words."},"question":{"type":"string","description":"One question about one file, complete in itself."},"kind":{"type":"string","enum":["text","yes_no","date","amount","choice"]},"choices":{"type":"array","items":{"type":"string"},"description":"Only for choice."}},"required":["title","question","kind"],"additionalProperties":false}},"files":{"type":"array","items":{"type":"string"},"description":"File names as listed. Every file when left out."}},"required":["title","columns"],"additionalProperties":false}`, nil, nil},
 	"search_library": {"List what the firm's own library holds: templates for drafts, clauses, and playbooks for reviewing contracts. Only approved items. They show how the firm writes, never a fact or the law.",
 		`{"type":"object","properties":{"query":{"type":"string","description":"A few plain words. Everything when left out."},"kind":{"type":"string","enum":["template","clause","playbook"]}},"additionalProperties":false}`,
 		still("Looking in the firm library", "Looked in the firm library"), (*Activities).searchLibrary},
 	"read_library_item": {"Read one item of the firm library in full.", one("item", "Its title, exactly as listed."),
 		still("Reading an item of the firm library", "Read an item of the firm library"), (*Activities).readLibraryItem},
 	"propose_draft": {"Propose a draft from one of the firm's templates. The lawyer decides whether to make it. Use it when the lawyer wants a notice, a letter, an agreement or another document written.",
-		`{"type":"object","properties":{"title":{"type":"string","description":"What the draft is, in a few words."},"item":{"type":"string","description":"The template's title, exactly as listed by search_library."},"documents":{"type":"array","items":{"type":"string"},"description":"File names to draw on, as listed. Every file when left out."}},"required":["title","item"],"additionalProperties":false}`, nil, nil},
+		`{"type":"object","properties":{"title":{"type":"string","description":"What the draft is, in a few words."},"item":{"type":"string","description":"The template's title, exactly as listed by search_library."},"files":{"type":"array","items":{"type":"string"},"description":"File names to draw on, as listed. Every file when left out."}},"required":["title","item"],"additionalProperties":false}`, nil, nil},
 	"propose_contract_review": {"Propose holding one contract against one of the firm's playbooks. The lawyer decides whether to start it. Use it when the lawyer wants a contract checked or marked up.",
-		`{"type":"object","properties":{"document":{"type":"string","description":"The contract's file name, as listed."},"item":{"type":"string","description":"The playbook's title, exactly as listed by search_library."}},"required":["document","item"],"additionalProperties":false}`, nil, nil},
+		`{"type":"object","properties":{"file":{"type":"string","description":"The contract's file name, as listed."},"item":{"type":"string","description":"The playbook's title, exactly as listed by search_library."}},"required":["document","item"],"additionalProperties":false}`, nil, nil},
 	"ask_lawyer": {"Ask the lawyer one question and wait for the reply. Only when the work cannot go on without it.",
 		`{"type":"object","properties":{"question":{"type":"string"},"choices":{"type":"array","maxItems":4,"items":{"type":"string"}}},"required":["question"],"additionalProperties":false}`, nil, nil},
 }
@@ -223,15 +223,15 @@ func count(n int, word string) string {
 	return fmt.Sprintf("%d %ss", n, word)
 }
 
-func (a *Activities) ready(ctx context.Context, c call) ([]*corepb.ReadyDocument, error) {
-	r, err := a.Matters.ListReadyDocuments(authz.Pass(ctx, c.who), &corepb.ListReadyDocumentsRequest{MatterId: c.matter.String()})
+func (a *Activities) ready(ctx context.Context, c call) ([]*corepb.ReadyFile, error) {
+	r, err := a.Matters.ListReadyFiles(authz.Pass(ctx, c.who), &corepb.ListReadyFilesRequest{MatterId: c.matter.String()})
 	if err != nil {
 		return nil, err
 	}
-	return r.Documents, nil
+	return r.Files, nil
 }
 
-func (a *Activities) listDocuments(ctx context.Context, c call) (outcome, error) {
+func (a *Activities) listFiles(ctx context.Context, c call) (outcome, error) {
 	docs, err := a.ready(ctx, c)
 	if err != nil {
 		return outcome{}, err
@@ -251,7 +251,7 @@ func (a *Activities) listDocuments(ctx context.Context, c call) (outcome, error)
 }
 
 func fromFile(p *spb.Passage) writer.Source {
-	return writer.Source{Kind: writer.File, ID: p.Id, Title: p.DocumentName, Text: p.Text, Page: int(p.Page)}
+	return writer.Source{Kind: writer.File, ID: p.Id, Title: p.FileName, Text: p.Text, Page: int(p.Page)}
 }
 
 func fromLaw(p *cpb.Passage) writer.Source {
@@ -312,9 +312,9 @@ func (a *Activities) readDocument(ctx context.Context, c call) (outcome, error) 
 		return outcome{}, err
 	}
 	// Found by name among this matter's files, so another matter's file is simply unknown.
-	file := find(docs, c.input.Document)
+	file := find(docs, c.input.File)
 	if file == nil {
-		return outcome{}, wrong("There is no file with that name. Call list_documents to see the names.")
+		return outcome{}, wrong("There is no file with that name. Call list_files to see the names.")
 	}
 	id := file.Id
 	first := max(c.input.FromPage, 1)
@@ -322,7 +322,7 @@ func (a *Activities) readDocument(ctx context.Context, c call) (outcome, error) 
 	next := 0
 	const page = 100
 	for from := int32(0); next == 0; {
-		r, err := a.Files.ListPassages(authz.Pass(ctx, c.who), &spb.ListPassagesRequest{DocumentId: id, FromOrdinal: from, Limit: page})
+		r, err := a.Files.ListPassages(authz.Pass(ctx, c.who), &spb.ListPassagesRequest{FileId: id, FromOrdinal: from, Limit: page})
 		if err != nil {
 			return outcome{}, err
 		}
@@ -569,7 +569,7 @@ func (a *Activities) listDates(ctx context.Context, c call) (outcome, error) {
 	var out outcome
 	lines := 0
 	err := a.Base.DB.Write(ctx, c.who, func(tx pgx.Tx) error {
-		rows, err := tx.Query(ctx, `SELECT passage_id::text, document_name, page, sentence, day, no_year, kind FROM agents.dates WHERE matter_id=$1 AND review<>'dismissed' AND kind<>'reference' ORDER BY no_year, day, position LIMIT 40`, c.matter)
+		rows, err := tx.Query(ctx, `SELECT passage_id::text, file_name, page, sentence, day, no_year, kind FROM agents.dates WHERE matter_id=$1 AND review<>'dismissed' AND kind<>'reference' ORDER BY no_year, day, position LIMIT 40`, c.matter)
 		if err != nil {
 			return err
 		}

@@ -35,7 +35,7 @@ import (
 const (
 	Queue        = "ingest"
 	ExtractQueue = "docproc"
-	WorkflowName = "ReadDocument"
+	WorkflowName = "ReadFile"
 	ExtractName  = "ExtractText"
 
 	badFile  = "BadFile"  // the lawyer must act; the reason is a code below
@@ -63,8 +63,8 @@ type Extracted struct {
 	Pages int `json:"pages"`
 }
 
-// ReadDocument is the workflow.
-func ReadDocument(ctx workflow.Context, document string) error {
+// ReadFile is the workflow.
+func ReadFile(ctx workflow.Context, document string) error {
 	step := func(timeout, beat time.Duration, queue string) workflow.Context {
 		return workflow.WithActivityOptions(ctx, workflow.ActivityOptions{TaskQueue: queue, StartToCloseTimeout: timeout, HeartbeatTimeout: beat,
 			RetryPolicy: &temporal.RetryPolicy{InitialInterval: time.Second, MaximumInterval: time.Minute, MaximumAttempts: 8, NonRetryableErrorTypes: []string{badFile, noAccess}}})
@@ -115,7 +115,7 @@ func ReadDocument(ctx workflow.Context, document string) error {
 		if err := workflow.ExecuteActivity(step(temporalx.DeadAfter, 0, Queue), a.Remove, document).Get(ctx, nil); kind(err) == noAccess {
 			return nil
 		} else if err != nil {
-			workflow.GetLogger(ctx).Error("an infected file could not be deleted", "document", document)
+			workflow.GetLogger(ctx).Error("an infected file could not be deleted", "file", document)
 		}
 	}
 	return workflow.ExecuteActivity(step(temporalx.DeadAfter, 0, Queue), a.Fail, document, reason).Get(ctx, nil)
@@ -131,7 +131,7 @@ func kind(err error) string {
 }
 
 type Activities struct {
-	Core    corepb.DocumentJobServiceClient
+	Core    corepb.FileJobServiceClient
 	Search  searchpb.SearchServiceClient
 	Files   *files.Store
 	Scanner scan.Scanner
@@ -141,7 +141,7 @@ type Activities struct {
 func bad(code string) error { return temporal.NewNonRetryableApplicationError(code, badFile, nil) }
 
 func (a *Activities) open(ctx context.Context, document string) (*corepb.OpenJobResponse, string, error) {
-	job, err := a.Core.OpenJob(ctx, &corepb.OpenJobRequest{DocumentId: document})
+	job, err := a.Core.OpenJob(ctx, &corepb.OpenJobRequest{FileId: document})
 	if err != nil {
 		return nil, "", stop(err)
 	}
@@ -174,7 +174,7 @@ func (a *Activities) Check(ctx context.Context, document string) error {
 	if err != nil {
 		return err
 	}
-	if err := a.report(ctx, &corepb.ReportProgressRequest{DocumentId: document, Status: "checking"}); err != nil {
+	if err := a.report(ctx, &corepb.ReportProgressRequest{FileId: document, Status: "checking"}); err != nil {
 		return err
 	}
 	if err := a.Scanner.Ready(ctx); err != nil {
@@ -193,10 +193,10 @@ func (a *Activities) Check(ctx context.Context, document string) error {
 	switch found.State {
 	case scan.Clean:
 	case scan.Infected:
-		slog.WarnContext(ctx, "malware stopped", "document", document, "malware", found.Name)
+		slog.WarnContext(ctx, "malware stopped", "file", document, "malware", found.Name)
 		return bad(malware)
 	case scan.TooBig:
-		slog.WarnContext(ctx, "a file is beyond the scanner's limits", "document", document, "limit", found.Name)
+		slog.WarnContext(ctx, "a file is beyond the scanner's limits", "file", document, "limit", found.Name)
 		return bad("unscanned")
 	default:
 		return waits(ctx, document, errors.New("the malware scanner gave no result"))
@@ -220,14 +220,14 @@ func (a *Activities) Check(ctx context.Context, document string) error {
 // labelled names the file a model call reads, for the record of that call.
 func labelled(ctx context.Context, document string) context.Context {
 	if id, err := uuid.Parse(document); err == nil {
-		return usage.Work(ctx, "document", id)
+		return usage.Work(ctx, "file", id)
 	}
 	return ctx
 }
 
 // waits ends this try. The workflow tries again for as long as it takes.
 func waits(ctx context.Context, document string, err error) error {
-	slog.WarnContext(ctx, "a file is waiting for the malware scanner", "document", document, "error", err.Error())
+	slog.WarnContext(ctx, "a file is waiting for the malware scanner", "file", document, "error", err.Error())
 	return temporal.NewNonRetryableApplicationError("the malware scanner gave no answer", notYet, nil)
 }
 
@@ -299,7 +299,7 @@ func (a *Activities) Place(ctx context.Context, document string) (string, error)
 	if err != nil {
 		return "", err
 	}
-	return prefix, a.report(ctx, &corepb.ReportProgressRequest{DocumentId: document, Status: "reading"})
+	return prefix, a.report(ctx, &corepb.ReportProgressRequest{FileId: document, Status: "reading"})
 }
 
 // Store splits the extracted text and hands it to search in small batches.
@@ -332,7 +332,7 @@ func (a *Activities) Store(ctx context.Context, document string) error {
 	if len(all) == 0 {
 		return bad("unreadable")
 	}
-	if err := a.report(ctx, &corepb.ReportProgressRequest{DocumentId: document, Status: "indexing", Pages: int32(len(doc.Pages))}); err != nil {
+	if err := a.report(ctx, &corepb.ReportProgressRequest{FileId: document, Status: "indexing", Pages: int32(len(doc.Pages))}); err != nil {
 		return err
 	}
 	const batch = 64
@@ -346,7 +346,7 @@ func (a *Activities) Store(ctx context.Context, document string) error {
 		if err != nil {
 			return errors.New("the identity was not accepted")
 		}
-		if _, err := a.Search.PutPassages(authz.Pass(labelled(ctx, document), who), &searchpb.PutPassagesRequest{MatterId: job.MatterId, DocumentId: document, DocumentName: job.Name, Passages: all[from:min(from+batch, len(all))]}); err != nil {
+		if _, err := a.Search.PutPassages(authz.Pass(labelled(ctx, document), who), &searchpb.PutPassagesRequest{MatterId: job.MatterId, FileId: document, FileName: job.Name, Passages: all[from:min(from+batch, len(all))]}); err != nil {
 			return stop(err)
 		}
 	}
@@ -354,7 +354,7 @@ func (a *Activities) Store(ctx context.Context, document string) error {
 	if len(warnings) > 200 {
 		warnings = append(warnings[:200], fmt.Sprintf("and %d more pages", len(doc.Warnings)-200))
 	}
-	return a.report(ctx, &corepb.ReportProgressRequest{DocumentId: document, Status: "ready", Pages: int32(len(doc.Pages)), Warnings: append([]string{}, warnings...)})
+	return a.report(ctx, &corepb.ReportProgressRequest{FileId: document, Status: "ready", Pages: int32(len(doc.Pages)), Warnings: append([]string{}, warnings...)})
 }
 
 func (a *Activities) Fail(ctx context.Context, document, reason string) error {
@@ -366,7 +366,7 @@ func (a *Activities) Fail(ctx context.Context, document, reason string) error {
 	if strings.TrimSpace(reason) == needsPassword {
 		state = "needs_password" // core asks the lawyer, and unlocking starts a new run
 	}
-	err := a.report(ctx, &corepb.ReportProgressRequest{DocumentId: document, Status: state, Problem: text})
+	err := a.report(ctx, &corepb.ReportProgressRequest{FileId: document, Status: state, Problem: text})
 	var app *temporal.ApplicationError
 	if errors.As(err, &app) && app.Type() == noAccess {
 		return nil

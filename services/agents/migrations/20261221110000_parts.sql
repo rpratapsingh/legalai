@@ -7,10 +7,10 @@ ALTER TABLE agents.events ADD CONSTRAINT events_kind_check CHECK (kind IN ('step
 -- A part is one file read for one question, with a record of its own.
 CREATE TABLE agents.task_parts (
   id uuid PRIMARY KEY, firm_id uuid NOT NULL, matter_id uuid NOT NULL, task_id uuid NOT NULL, step_id uuid NOT NULL REFERENCES agents.steps,
-  position int NOT NULL, document_id uuid NOT NULL, title text NOT NULL, covers text NOT NULL CHECK (covers <> ''),
+  position int NOT NULL, file_id uuid NOT NULL, title text NOT NULL, covers text NOT NULL CHECK (covers <> ''),
   current uuid, -- the version in use; empty until the first one has reported
   created_at timestamptz NOT NULL DEFAULT now(),
-  FOREIGN KEY (task_id, matter_id) REFERENCES agents.tasks (id, matter_id), UNIQUE (step_id, document_id), UNIQUE (id, matter_id));
+  FOREIGN KEY (task_id, matter_id) REFERENCES agents.tasks (id, matter_id), UNIQUE (step_id, file_id), UNIQUE (id, matter_id));
 CREATE INDEX ON agents.task_parts (task_id, position);
 -- What was done for a part: the first reading, a question about it, or an
 -- improved reading. A question never changes the part.

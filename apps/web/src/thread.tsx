@@ -19,7 +19,7 @@ import { canEdit, useTasks, useThreads } from "./data";
 import { caseTitle, citation, day, laterLabel, laterMark, place } from "./format";
 import { ActPanel } from "./act";
 import { SectionNotesView } from "./sections";
-import { AttachFiles } from "./documents";
+import { AttachFiles } from "./files";
 import { PartPanel, partsDone } from "./parts";
 import { TaskBlock, useTell } from "./task";
 import { view } from "./useTask";
@@ -72,7 +72,7 @@ export function useAsk(matterId: string, threadId: string | undefined, done: (th
   });
 }
 
-/** The reply box. With a matter it also takes files, which go to Documents.
+/** The reply box. With a matter it also takes files, which go to Files.
  *  "plain" is for words to an agent that is already at work. */
 export function AskBox({
   label,
@@ -400,7 +400,7 @@ function PassagePanel({ matterId, source, onClose }: { matterId: string; source:
         <>
           <p className="my-1 text-[13px] text-soft">
             {isFile
-              ? "Document in this matter. It shows what the document says, not what is proved."
+              ? "File in this matter. It shows what the file says, not what is proved."
               : source.citations.map(citation).join(" · ")}
           </p>
           {isFile && (

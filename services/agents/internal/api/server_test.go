@@ -161,7 +161,7 @@ func TestWhoCanDoWhat(t *testing.T) {
 	call(owner, 202, "POST", base+"/runs", start)
 	call(owner, 202, "POST", base+"/runs", start)
 	sql("UPDATE agents.runs SET status='waiting'")
-	sql("INSERT INTO agents.dates (id,firm_id,matter_id,document_id,document_name,passage_id,page,position,day,no_year,written,sentence) VALUES ($1,$2,$3,$4,'a.pdf',$4,1,0,'2024-03-14',false,'14 March 2024','Served on 14 March 2024.')", date, firm, matter, uuid.New())
+	sql("INSERT INTO agents.dates (id,firm_id,matter_id,file_id,file_name,passage_id,page,position,day,no_year,written,sentence) VALUES ($1,$2,$3,$4,'a.pdf',$4,1,0,'2024-03-14',false,'14 March 2024','Served on 14 March 2024.')", date, firm, matter, uuid.New())
 	sql("INSERT INTO agents.findings (id,firm_id,matter_id,date_id,kind) VALUES ($1,$2,$3,$4,'possible_deadline')", finding, firm, matter, date)
 
 	paths := map[string]string{base + "/runs": `"title":"Chronology"`, "/runs/" + run.String(): `"parts":`, base + "/dates": `"day":"2024-03-14"`, base + "/findings": `"possible_deadline"`}
@@ -190,7 +190,7 @@ func TestWhoCanDoWhat(t *testing.T) {
 	// Time limits: the lawyer types the start, our code works out the end.
 	open, hours, about := uuid.New(), uuid.New(), uuid.New()
 	for id, row := range map[uuid.UUID][2]string{open: {"month", ""}, hours: {"hour", "hours"}} {
-		sql(`INSERT INTO agents.limits (id,firm_id,matter_id,document_id,document_name,passage_id,page,position,written,sentence,amount,unit,backwards,cannot)
+		sql(`INSERT INTO agents.limits (id,firm_id,matter_id,file_id,file_name,passage_id,page,position,written,sentence,amount,unit,backwards,cannot)
 			VALUES ($1,$2,$3,$4,'a.pdf',$4,1,0,'within one month of receipt','Pay within one month of receipt.',1,$5,false,$6)`, id, firm, matter, uuid.New(), row[0], row[1])
 	}
 	sql("INSERT INTO agents.findings (id,firm_id,matter_id,limit_id,kind) VALUES ($1,$2,$3,$4,'time_limit')", about, firm, matter, open)

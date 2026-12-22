@@ -15,7 +15,7 @@ _, client = asha.call("POST", "/api/core/v1/clients", {"name": "Findings Test Cl
 _, matter = asha.call(
     "POST", "/api/core/v1/matters", {"clientId": client["id"], "name": "Loom quarrel", "kind": "litigation"}
 )
-docs, path = f"/api/core/v1/matters/{matter['id']}/documents", f"/api/agents/v1/matters/{matter['id']}/issues"
+docs, path = f"/api/core/v1/matters/{matter['id']}/files", f"/api/agents/v1/matters/{matter['id']}/issues"
 
 
 def look():
@@ -38,7 +38,7 @@ check("an empty matter says why nothing happens", "no files" in over()["run"]["p
 add(asha, docs, "notice scan.pdf", scanned_pdf(SCAN))
 add(asha, docs, "letter.docx", word(LETTER))
 add(asha, docs, "agreement.pdf", typed_pdf(TYPED))
-wait("the files", lambda: all(d["status"] == "ready" for d in asha.call("GET", docs)[1]["documents"]) or None)
+wait("the files", lambda: all(d["status"] == "ready" for d in asha.call("GET", docs)[1]["files"]) or None)
 check("a colleague cannot look for problems here", bilal.call("POST", path, {"id": str(uuid.uuid4())})[0] == 404)
 code, run = start()
 check("a search starts, and sending it twice starts it once", code == 202 and asha.call("POST", path, run)[0] == 202)
@@ -80,9 +80,10 @@ if found["issues"]:
     )
     check(
         "the dismissal is in the activity log",
-        [e["what"] for e in asha.call("GET", f"/api/core/v1/matters/{matter['id']}/log?kind=decisions")[1]["entries"]][
-            :1
-        ]
+        [
+            e["what"]
+            for e in asha.call("GET", f"/api/core/v1/matters/{matter['id']}/activity?kind=decisions")[1]["entries"]
+        ][:1]
         == ["Dismissed a problem the AI found"],
     )
     start()

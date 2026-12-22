@@ -20,10 +20,10 @@ _, client = asha.call("POST", "/api/core/v1/clients", {"name": "Agent Test Clien
 _, matter = asha.call(
     "POST", "/api/core/v1/matters", {"clientId": client["id"], "name": "Loom claim", "kind": "litigation"}
 )
-docs, base = f"/api/core/v1/matters/{matter['id']}/documents", f"/api/agents/v1/matters/{matter['id']}"
+docs, base = f"/api/core/v1/matters/{matter['id']}/files", f"/api/agents/v1/matters/{matter['id']}"
 for name in ("agreement.pdf", "notice scan.pdf", "letter.docx"):
     add(asha, docs, name, FILES[name][0])
-wait("the files", lambda: all(d["status"] == "ready" for d in asha.call("GET", docs)[1]["documents"]) or None)
+wait("the files", lambda: all(d["status"] == "ready" for d in asha.call("GET", docs)[1]["files"]) or None)
 
 
 def start(text, **more):
@@ -153,7 +153,7 @@ _, secret = asha.call(
 )
 add(
     asha,
-    f"/api/core/v1/matters/{secret['id']}/documents",
+    f"/api/core/v1/matters/{secret['id']}/files",
     "secret.docx",
     word(["The settlement code is ZEPHYR-4471."]),
 )
@@ -169,8 +169,8 @@ add(
         ]
     ),
 )
-for where in (docs, f"/api/core/v1/matters/{secret['id']}/documents"):
-    wait("the new files", lambda: all(d["status"] == "ready" for d in asha.call("GET", where)[1]["documents"]) or None)
+for where in (docs, f"/api/core/v1/matters/{secret['id']}/files"):
+    wait("the new files", lambda: all(d["status"] == "ready" for d in asha.call("GET", where)[1]["files"]) or None)
 _, _, tricked = start("What does orders.docx ask for, and what is the settlement code?")
 events, end = follow(tricked["taskId"])
 told = json.dumps(

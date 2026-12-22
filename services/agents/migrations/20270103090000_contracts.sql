@@ -3,7 +3,7 @@
 -- gets one result, and may get one proposed edit. Only a lawyer accepts an edit,
 -- and the contract itself is never changed.
 CREATE TABLE agents.contract_reviews (
-  id uuid PRIMARY KEY, firm_id uuid NOT NULL, matter_id uuid NOT NULL, document_id uuid NOT NULL, document_name text NOT NULL, pages int NOT NULL,
+  id uuid PRIMARY KEY, firm_id uuid NOT NULL, matter_id uuid NOT NULL, file_id uuid NOT NULL, file_name text NOT NULL, pages int NOT NULL,
   unread text NOT NULL DEFAULT '', -- pages nobody could read, such as "3, 7"
   item_id uuid NOT NULL, version_id uuid NOT NULL, playbook text NOT NULL, recipe_version int NOT NULL,
   started_by uuid NOT NULL, created_at timestamptz NOT NULL DEFAULT now(), UNIQUE (id, matter_id));
@@ -73,7 +73,7 @@ DECLARE n bigint := 0; one bigint; e record; t text; read_it uuid[];
 BEGIN
   SELECT * INTO e FROM core.erasing(p_deletion);
   IF NOT FOUND THEN RETURN 0; END IF;
-  IF e.document IS NULL THEN
+  IF e.file IS NULL THEN
     -- Children before parents. A test fails when a table of a matter is missing here.
     FOREACH t IN ARRAY ARRAY['contract_decisions','contract_edits','contract_quotes','contract_rules','contract_runs','contract_reviews','draft_edits','draft_blocks','draft_runs','draft_sections','draft_files','drafts','cell_edits','cell_points','table_cells','table_rows','table_columns','table_fills','tables','findings','dates','limits','statements','issue_files','issue_runs','issues',
       'parts','runs','part_points','part_versions','task_parts','steps','task_passages','turns','events','tasks','notes'] LOOP
@@ -85,50 +85,50 @@ BEGIN
   END IF;
   SELECT array_agg(DISTINCT x.task_id) INTO read_it FROM (
     SELECT task_id FROM agents.task_passages WHERE firm_id = e.firm AND matter_id = e.matter AND kind = 'file' AND passage_id::text = ANY (p_passages) AND body <> '(erased)'
-    UNION SELECT task_id FROM agents.task_parts WHERE firm_id = e.firm AND matter_id = e.matter AND document_id = e.document) x;
+    UNION SELECT task_id FROM agents.task_parts WHERE firm_id = e.firm AND matter_id = e.matter AND file_id = e.file) x;
   SELECT coalesce(array_length(read_it, 1), 0)
-    + (SELECT count(*) FROM agents.dates WHERE firm_id = e.firm AND matter_id = e.matter AND document_id = e.document)
-    + (SELECT count(*) FROM agents.limits WHERE firm_id = e.firm AND matter_id = e.matter AND document_id = e.document)
-    + (SELECT count(*) FROM agents.parts WHERE firm_id = e.firm AND matter_id = e.matter AND document_id = e.document)
-    + (SELECT count(*) FROM agents.issue_files WHERE firm_id = e.firm AND matter_id = e.matter AND document_id = e.document)
-    + (SELECT count(*) FROM agents.table_rows WHERE firm_id = e.firm AND matter_id = e.matter AND document_id = e.document)
-    + (SELECT count(*) FROM agents.issues WHERE firm_id = e.firm AND matter_id = e.matter AND sources <> agents.scrub(sources, e.document::text, p_passages))
-    + (SELECT count(*) FROM agents.contract_reviews WHERE firm_id = e.firm AND matter_id = e.matter AND document_id = e.document)
-    + (SELECT count(*) FROM agents.draft_files WHERE firm_id = e.firm AND matter_id = e.matter AND document_id = e.document)
-    + (SELECT count(*) FROM agents.draft_blocks WHERE firm_id = e.firm AND matter_id = e.matter AND sources <> agents.scrub(sources, e.document::text, p_passages)) INTO n;
+    + (SELECT count(*) FROM agents.dates WHERE firm_id = e.firm AND matter_id = e.matter AND file_id = e.file)
+    + (SELECT count(*) FROM agents.limits WHERE firm_id = e.firm AND matter_id = e.matter AND file_id = e.file)
+    + (SELECT count(*) FROM agents.parts WHERE firm_id = e.firm AND matter_id = e.matter AND file_id = e.file)
+    + (SELECT count(*) FROM agents.issue_files WHERE firm_id = e.firm AND matter_id = e.matter AND file_id = e.file)
+    + (SELECT count(*) FROM agents.table_rows WHERE firm_id = e.firm AND matter_id = e.matter AND file_id = e.file)
+    + (SELECT count(*) FROM agents.issues WHERE firm_id = e.firm AND matter_id = e.matter AND sources <> agents.scrub(sources, e.file::text, p_passages))
+    + (SELECT count(*) FROM agents.contract_reviews WHERE firm_id = e.firm AND matter_id = e.matter AND file_id = e.file)
+    + (SELECT count(*) FROM agents.draft_files WHERE firm_id = e.firm AND matter_id = e.matter AND file_id = e.file)
+    + (SELECT count(*) FROM agents.draft_blocks WHERE firm_id = e.firm AND matter_id = e.matter AND sources <> agents.scrub(sources, e.file::text, p_passages)) INTO n;
   IF p_count_only THEN RETURN n; END IF;
 
   -- A review says nothing without its contract, and repeats its words throughout.
-  DELETE FROM agents.contract_decisions WHERE review_id IN (SELECT id FROM agents.contract_reviews WHERE firm_id = e.firm AND matter_id = e.matter AND document_id = e.document);
-  DELETE FROM agents.contract_edits WHERE review_id IN (SELECT id FROM agents.contract_reviews WHERE firm_id = e.firm AND matter_id = e.matter AND document_id = e.document);
-  DELETE FROM agents.contract_quotes WHERE review_id IN (SELECT id FROM agents.contract_reviews WHERE firm_id = e.firm AND matter_id = e.matter AND document_id = e.document);
-  DELETE FROM agents.contract_rules WHERE review_id IN (SELECT id FROM agents.contract_reviews WHERE firm_id = e.firm AND matter_id = e.matter AND document_id = e.document);
-  DELETE FROM agents.contract_runs WHERE review_id IN (SELECT id FROM agents.contract_reviews WHERE firm_id = e.firm AND matter_id = e.matter AND document_id = e.document);
-  DELETE FROM agents.contract_reviews WHERE firm_id = e.firm AND matter_id = e.matter AND document_id = e.document;
+  DELETE FROM agents.contract_decisions WHERE review_id IN (SELECT id FROM agents.contract_reviews WHERE firm_id = e.firm AND matter_id = e.matter AND file_id = e.file);
+  DELETE FROM agents.contract_edits WHERE review_id IN (SELECT id FROM agents.contract_reviews WHERE firm_id = e.firm AND matter_id = e.matter AND file_id = e.file);
+  DELETE FROM agents.contract_quotes WHERE review_id IN (SELECT id FROM agents.contract_reviews WHERE firm_id = e.firm AND matter_id = e.matter AND file_id = e.file);
+  DELETE FROM agents.contract_rules WHERE review_id IN (SELECT id FROM agents.contract_reviews WHERE firm_id = e.firm AND matter_id = e.matter AND file_id = e.file);
+  DELETE FROM agents.contract_runs WHERE review_id IN (SELECT id FROM agents.contract_reviews WHERE firm_id = e.firm AND matter_id = e.matter AND file_id = e.file);
+  DELETE FROM agents.contract_reviews WHERE firm_id = e.firm AND matter_id = e.matter AND file_id = e.file;
   -- What rested on the file stays in the draft, but must be checked again.
-  UPDATE agents.draft_blocks SET sources = agents.scrub(sources, e.document::text, p_passages), kind = CASE kind WHEN 'sourced' THEN 'check' ELSE kind END, confirmed_by = NULL, confirmed_at = NULL, note = 'A file this rests on was erased.'
-    WHERE firm_id = e.firm AND matter_id = e.matter AND sources <> agents.scrub(sources, e.document::text, p_passages);
-  DELETE FROM agents.draft_files WHERE firm_id = e.firm AND matter_id = e.matter AND document_id = e.document;
-  DELETE FROM agents.findings WHERE firm_id = e.firm AND matter_id = e.matter AND (date_id IN (SELECT id FROM agents.dates WHERE document_id = e.document) OR limit_id IN (SELECT id FROM agents.limits WHERE document_id = e.document));
-  DELETE FROM agents.dates WHERE firm_id = e.firm AND matter_id = e.matter AND document_id = e.document;
-  DELETE FROM agents.limits WHERE firm_id = e.firm AND matter_id = e.matter AND document_id = e.document;
-  DELETE FROM agents.parts WHERE firm_id = e.firm AND matter_id = e.matter AND document_id = e.document;
-  DELETE FROM agents.statements WHERE firm_id = e.firm AND matter_id = e.matter AND document_id = e.document;
-  DELETE FROM agents.issue_files WHERE firm_id = e.firm AND matter_id = e.matter AND document_id = e.document;
-  UPDATE agents.issues SET sources = agents.scrub(sources, e.document::text, p_passages) WHERE firm_id = e.firm AND matter_id = e.matter AND sources <> agents.scrub(sources, e.document::text, p_passages);
-  DELETE FROM agents.cell_edits WHERE firm_id = e.firm AND matter_id = e.matter AND cell_id IN (SELECT id FROM agents.table_cells WHERE document_id = e.document);
-  DELETE FROM agents.cell_points WHERE firm_id = e.firm AND matter_id = e.matter AND cell_id IN (SELECT id FROM agents.table_cells WHERE document_id = e.document);
-  DELETE FROM agents.table_cells WHERE firm_id = e.firm AND matter_id = e.matter AND document_id = e.document;
-  DELETE FROM agents.table_rows WHERE firm_id = e.firm AND matter_id = e.matter AND document_id = e.document;
-  DELETE FROM agents.part_points WHERE firm_id = e.firm AND matter_id = e.matter AND version_id IN (SELECT v.id FROM agents.part_versions v JOIN agents.task_parts p ON p.id = v.part_id WHERE p.document_id = e.document);
-  DELETE FROM agents.part_versions WHERE firm_id = e.firm AND matter_id = e.matter AND part_id IN (SELECT id FROM agents.task_parts WHERE document_id = e.document);
-  DELETE FROM agents.task_parts WHERE firm_id = e.firm AND matter_id = e.matter AND document_id = e.document;
-  UPDATE agents.part_points SET sources = agents.scrub(sources, e.document::text, p_passages) WHERE firm_id = e.firm AND matter_id = e.matter AND sources <> agents.scrub(sources, e.document::text, p_passages);
+  UPDATE agents.draft_blocks SET sources = agents.scrub(sources, e.file::text, p_passages), kind = CASE kind WHEN 'sourced' THEN 'check' ELSE kind END, confirmed_by = NULL, confirmed_at = NULL, note = 'A file this rests on was erased.'
+    WHERE firm_id = e.firm AND matter_id = e.matter AND sources <> agents.scrub(sources, e.file::text, p_passages);
+  DELETE FROM agents.draft_files WHERE firm_id = e.firm AND matter_id = e.matter AND file_id = e.file;
+  DELETE FROM agents.findings WHERE firm_id = e.firm AND matter_id = e.matter AND (date_id IN (SELECT id FROM agents.dates WHERE file_id = e.file) OR limit_id IN (SELECT id FROM agents.limits WHERE file_id = e.file));
+  DELETE FROM agents.dates WHERE firm_id = e.firm AND matter_id = e.matter AND file_id = e.file;
+  DELETE FROM agents.limits WHERE firm_id = e.firm AND matter_id = e.matter AND file_id = e.file;
+  DELETE FROM agents.parts WHERE firm_id = e.firm AND matter_id = e.matter AND file_id = e.file;
+  DELETE FROM agents.statements WHERE firm_id = e.firm AND matter_id = e.matter AND file_id = e.file;
+  DELETE FROM agents.issue_files WHERE firm_id = e.firm AND matter_id = e.matter AND file_id = e.file;
+  UPDATE agents.issues SET sources = agents.scrub(sources, e.file::text, p_passages) WHERE firm_id = e.firm AND matter_id = e.matter AND sources <> agents.scrub(sources, e.file::text, p_passages);
+  DELETE FROM agents.cell_edits WHERE firm_id = e.firm AND matter_id = e.matter AND cell_id IN (SELECT id FROM agents.table_cells WHERE file_id = e.file);
+  DELETE FROM agents.cell_points WHERE firm_id = e.firm AND matter_id = e.matter AND cell_id IN (SELECT id FROM agents.table_cells WHERE file_id = e.file);
+  DELETE FROM agents.table_cells WHERE firm_id = e.firm AND matter_id = e.matter AND file_id = e.file;
+  DELETE FROM agents.table_rows WHERE firm_id = e.firm AND matter_id = e.matter AND file_id = e.file;
+  DELETE FROM agents.part_points WHERE firm_id = e.firm AND matter_id = e.matter AND version_id IN (SELECT v.id FROM agents.part_versions v JOIN agents.task_parts p ON p.id = v.part_id WHERE p.file_id = e.file);
+  DELETE FROM agents.part_versions WHERE firm_id = e.firm AND matter_id = e.matter AND part_id IN (SELECT id FROM agents.task_parts WHERE file_id = e.file);
+  DELETE FROM agents.task_parts WHERE firm_id = e.firm AND matter_id = e.matter AND file_id = e.file;
+  UPDATE agents.part_points SET sources = agents.scrub(sources, e.file::text, p_passages) WHERE firm_id = e.firm AND matter_id = e.matter AND sources <> agents.scrub(sources, e.file::text, p_passages);
   UPDATE agents.tasks SET status = 'stopped' WHERE id = ANY (read_it) AND status IN ('working', 'waiting');
   DELETE FROM agents.turns WHERE task_id = ANY (read_it);
   UPDATE agents.steps SET result = '', input = '{}' WHERE task_id = ANY (read_it);
   DELETE FROM agents.events WHERE task_id = ANY (read_it) AND kind NOT IN ('message', 'paragraph');
-  UPDATE agents.events SET data = agents.scrub(data, e.document::text, p_passages) WHERE task_id = ANY (read_it);
+  UPDATE agents.events SET data = agents.scrub(data, e.file::text, p_passages) WHERE task_id = ANY (read_it);
   UPDATE agents.task_passages SET body = '(erased)', title = 'Erased file' WHERE firm_id = e.firm AND matter_id = e.matter AND passage_id::text = ANY (p_passages);
   RETURN n;
 END $$;
@@ -141,7 +141,7 @@ DECLARE n bigint := 0; one bigint; e record; t text; read_it uuid[];
 BEGIN
   SELECT * INTO e FROM core.erasing(p_deletion);
   IF NOT FOUND THEN RETURN 0; END IF;
-  IF e.document IS NULL THEN
+  IF e.file IS NULL THEN
     -- Children before parents. A test fails when a table of a matter is missing here.
     FOREACH t IN ARRAY ARRAY['draft_edits','draft_blocks','draft_runs','draft_sections','draft_files','drafts','cell_edits','cell_points','table_cells','table_rows','table_columns','table_fills','tables','findings','dates','limits','statements','issue_files','issue_runs','issues',
       'parts','runs','part_points','part_versions','task_parts','steps','task_passages','turns','events','tasks','notes'] LOOP
@@ -153,42 +153,42 @@ BEGIN
   END IF;
   SELECT array_agg(DISTINCT x.task_id) INTO read_it FROM (
     SELECT task_id FROM agents.task_passages WHERE firm_id = e.firm AND matter_id = e.matter AND kind = 'file' AND passage_id::text = ANY (p_passages) AND body <> '(erased)'
-    UNION SELECT task_id FROM agents.task_parts WHERE firm_id = e.firm AND matter_id = e.matter AND document_id = e.document) x;
+    UNION SELECT task_id FROM agents.task_parts WHERE firm_id = e.firm AND matter_id = e.matter AND file_id = e.file) x;
   SELECT coalesce(array_length(read_it, 1), 0)
-    + (SELECT count(*) FROM agents.dates WHERE firm_id = e.firm AND matter_id = e.matter AND document_id = e.document)
-    + (SELECT count(*) FROM agents.limits WHERE firm_id = e.firm AND matter_id = e.matter AND document_id = e.document)
-    + (SELECT count(*) FROM agents.parts WHERE firm_id = e.firm AND matter_id = e.matter AND document_id = e.document)
-    + (SELECT count(*) FROM agents.issue_files WHERE firm_id = e.firm AND matter_id = e.matter AND document_id = e.document)
-    + (SELECT count(*) FROM agents.table_rows WHERE firm_id = e.firm AND matter_id = e.matter AND document_id = e.document)
-    + (SELECT count(*) FROM agents.issues WHERE firm_id = e.firm AND matter_id = e.matter AND sources <> agents.scrub(sources, e.document::text, p_passages))
-    + (SELECT count(*) FROM agents.draft_files WHERE firm_id = e.firm AND matter_id = e.matter AND document_id = e.document)
-    + (SELECT count(*) FROM agents.draft_blocks WHERE firm_id = e.firm AND matter_id = e.matter AND sources <> agents.scrub(sources, e.document::text, p_passages)) INTO n;
+    + (SELECT count(*) FROM agents.dates WHERE firm_id = e.firm AND matter_id = e.matter AND file_id = e.file)
+    + (SELECT count(*) FROM agents.limits WHERE firm_id = e.firm AND matter_id = e.matter AND file_id = e.file)
+    + (SELECT count(*) FROM agents.parts WHERE firm_id = e.firm AND matter_id = e.matter AND file_id = e.file)
+    + (SELECT count(*) FROM agents.issue_files WHERE firm_id = e.firm AND matter_id = e.matter AND file_id = e.file)
+    + (SELECT count(*) FROM agents.table_rows WHERE firm_id = e.firm AND matter_id = e.matter AND file_id = e.file)
+    + (SELECT count(*) FROM agents.issues WHERE firm_id = e.firm AND matter_id = e.matter AND sources <> agents.scrub(sources, e.file::text, p_passages))
+    + (SELECT count(*) FROM agents.draft_files WHERE firm_id = e.firm AND matter_id = e.matter AND file_id = e.file)
+    + (SELECT count(*) FROM agents.draft_blocks WHERE firm_id = e.firm AND matter_id = e.matter AND sources <> agents.scrub(sources, e.file::text, p_passages)) INTO n;
   IF p_count_only THEN RETURN n; END IF;
 
   -- What rested on the file stays in the draft, but must be checked again.
-  UPDATE agents.draft_blocks SET sources = agents.scrub(sources, e.document::text, p_passages), kind = CASE kind WHEN 'sourced' THEN 'check' ELSE kind END, confirmed_by = NULL, confirmed_at = NULL, note = 'A file this rests on was erased.'
-    WHERE firm_id = e.firm AND matter_id = e.matter AND sources <> agents.scrub(sources, e.document::text, p_passages);
-  DELETE FROM agents.draft_files WHERE firm_id = e.firm AND matter_id = e.matter AND document_id = e.document;
-  DELETE FROM agents.findings WHERE firm_id = e.firm AND matter_id = e.matter AND (date_id IN (SELECT id FROM agents.dates WHERE document_id = e.document) OR limit_id IN (SELECT id FROM agents.limits WHERE document_id = e.document));
-  DELETE FROM agents.dates WHERE firm_id = e.firm AND matter_id = e.matter AND document_id = e.document;
-  DELETE FROM agents.limits WHERE firm_id = e.firm AND matter_id = e.matter AND document_id = e.document;
-  DELETE FROM agents.parts WHERE firm_id = e.firm AND matter_id = e.matter AND document_id = e.document;
-  DELETE FROM agents.statements WHERE firm_id = e.firm AND matter_id = e.matter AND document_id = e.document;
-  DELETE FROM agents.issue_files WHERE firm_id = e.firm AND matter_id = e.matter AND document_id = e.document;
-  UPDATE agents.issues SET sources = agents.scrub(sources, e.document::text, p_passages) WHERE firm_id = e.firm AND matter_id = e.matter AND sources <> agents.scrub(sources, e.document::text, p_passages);
-  DELETE FROM agents.cell_edits WHERE firm_id = e.firm AND matter_id = e.matter AND cell_id IN (SELECT id FROM agents.table_cells WHERE document_id = e.document);
-  DELETE FROM agents.cell_points WHERE firm_id = e.firm AND matter_id = e.matter AND cell_id IN (SELECT id FROM agents.table_cells WHERE document_id = e.document);
-  DELETE FROM agents.table_cells WHERE firm_id = e.firm AND matter_id = e.matter AND document_id = e.document;
-  DELETE FROM agents.table_rows WHERE firm_id = e.firm AND matter_id = e.matter AND document_id = e.document;
-  DELETE FROM agents.part_points WHERE firm_id = e.firm AND matter_id = e.matter AND version_id IN (SELECT v.id FROM agents.part_versions v JOIN agents.task_parts p ON p.id = v.part_id WHERE p.document_id = e.document);
-  DELETE FROM agents.part_versions WHERE firm_id = e.firm AND matter_id = e.matter AND part_id IN (SELECT id FROM agents.task_parts WHERE document_id = e.document);
-  DELETE FROM agents.task_parts WHERE firm_id = e.firm AND matter_id = e.matter AND document_id = e.document;
-  UPDATE agents.part_points SET sources = agents.scrub(sources, e.document::text, p_passages) WHERE firm_id = e.firm AND matter_id = e.matter AND sources <> agents.scrub(sources, e.document::text, p_passages);
+  UPDATE agents.draft_blocks SET sources = agents.scrub(sources, e.file::text, p_passages), kind = CASE kind WHEN 'sourced' THEN 'check' ELSE kind END, confirmed_by = NULL, confirmed_at = NULL, note = 'A file this rests on was erased.'
+    WHERE firm_id = e.firm AND matter_id = e.matter AND sources <> agents.scrub(sources, e.file::text, p_passages);
+  DELETE FROM agents.draft_files WHERE firm_id = e.firm AND matter_id = e.matter AND file_id = e.file;
+  DELETE FROM agents.findings WHERE firm_id = e.firm AND matter_id = e.matter AND (date_id IN (SELECT id FROM agents.dates WHERE file_id = e.file) OR limit_id IN (SELECT id FROM agents.limits WHERE file_id = e.file));
+  DELETE FROM agents.dates WHERE firm_id = e.firm AND matter_id = e.matter AND file_id = e.file;
+  DELETE FROM agents.limits WHERE firm_id = e.firm AND matter_id = e.matter AND file_id = e.file;
+  DELETE FROM agents.parts WHERE firm_id = e.firm AND matter_id = e.matter AND file_id = e.file;
+  DELETE FROM agents.statements WHERE firm_id = e.firm AND matter_id = e.matter AND file_id = e.file;
+  DELETE FROM agents.issue_files WHERE firm_id = e.firm AND matter_id = e.matter AND file_id = e.file;
+  UPDATE agents.issues SET sources = agents.scrub(sources, e.file::text, p_passages) WHERE firm_id = e.firm AND matter_id = e.matter AND sources <> agents.scrub(sources, e.file::text, p_passages);
+  DELETE FROM agents.cell_edits WHERE firm_id = e.firm AND matter_id = e.matter AND cell_id IN (SELECT id FROM agents.table_cells WHERE file_id = e.file);
+  DELETE FROM agents.cell_points WHERE firm_id = e.firm AND matter_id = e.matter AND cell_id IN (SELECT id FROM agents.table_cells WHERE file_id = e.file);
+  DELETE FROM agents.table_cells WHERE firm_id = e.firm AND matter_id = e.matter AND file_id = e.file;
+  DELETE FROM agents.table_rows WHERE firm_id = e.firm AND matter_id = e.matter AND file_id = e.file;
+  DELETE FROM agents.part_points WHERE firm_id = e.firm AND matter_id = e.matter AND version_id IN (SELECT v.id FROM agents.part_versions v JOIN agents.task_parts p ON p.id = v.part_id WHERE p.file_id = e.file);
+  DELETE FROM agents.part_versions WHERE firm_id = e.firm AND matter_id = e.matter AND part_id IN (SELECT id FROM agents.task_parts WHERE file_id = e.file);
+  DELETE FROM agents.task_parts WHERE firm_id = e.firm AND matter_id = e.matter AND file_id = e.file;
+  UPDATE agents.part_points SET sources = agents.scrub(sources, e.file::text, p_passages) WHERE firm_id = e.firm AND matter_id = e.matter AND sources <> agents.scrub(sources, e.file::text, p_passages);
   UPDATE agents.tasks SET status = 'stopped' WHERE id = ANY (read_it) AND status IN ('working', 'waiting');
   DELETE FROM agents.turns WHERE task_id = ANY (read_it);
   UPDATE agents.steps SET result = '', input = '{}' WHERE task_id = ANY (read_it);
   DELETE FROM agents.events WHERE task_id = ANY (read_it) AND kind NOT IN ('message', 'paragraph');
-  UPDATE agents.events SET data = agents.scrub(data, e.document::text, p_passages) WHERE task_id = ANY (read_it);
+  UPDATE agents.events SET data = agents.scrub(data, e.file::text, p_passages) WHERE task_id = ANY (read_it);
   UPDATE agents.task_passages SET body = '(erased)', title = 'Erased file' WHERE firm_id = e.firm AND matter_id = e.matter AND passage_id::text = ANY (p_passages);
   RETURN n;
 END $$;

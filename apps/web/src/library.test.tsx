@@ -198,14 +198,14 @@ test("the list says what waits, what is old and what is retired", async () => {
 test("a template started from a matter's Word file counts as from a matter", async () => {
   const sent = serve({
     "/matters": { matters: [{ id: "p", clientName: "C", name: "Lease" }] },
-    "/matters/p/documents": {
-      documents: [
+    "/matters/p/files": {
+      files: [
         { id: "w", name: "notice.docx", status: "ready" },
         { id: "x", name: "scan.pdf", status: "ready" },
         { id: "y", name: "late.docx", status: "reading" },
       ],
     },
-    "/matters/p/documents/w/template": {
+    "/matters/p/files/w/template": {
       sections: [
         { heading: "Facts", text: "The rent is due." },
         { heading: "Demand", text: "Pay it." },

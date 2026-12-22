@@ -6,7 +6,7 @@ import { createRoot } from "react-dom/client";
 import { useMe } from "./data";
 import {
   DatesTab,
-  DocumentsTab,
+  FilesTab,
   FindingsTab,
   MatterLayout,
   ActivityTab,
@@ -92,7 +92,7 @@ const control = createRoute({ getParentRoute: () => root, path: "/control", comp
 const client = createRoute({ getParentRoute: () => root, path: "/clients/$clientId", component: ClientPage });
 const matter = createRoute({ getParentRoute: () => root, path: "/matters/$matterId", component: MatterLayout });
 const threads = createRoute({ getParentRoute: () => matter, path: "/", component: ThreadsTab });
-const documents = createRoute({ getParentRoute: () => matter, path: "/documents", component: DocumentsTab });
+const files = createRoute({ getParentRoute: () => matter, path: "/files", component: FilesTab });
 const dates = createRoute({ getParentRoute: () => matter, path: "/dates", component: DatesTab });
 const findings = createRoute({ getParentRoute: () => matter, path: "/findings", component: FindingsTab });
 const tables = createRoute({ getParentRoute: () => matter, path: "/tables", component: TablesTab });
@@ -137,7 +137,7 @@ const router = createRouter({
       draft,
       contracts,
       contract,
-      documents,
+      files,
       dates,
       findings,
       memory,

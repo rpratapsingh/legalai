@@ -1,6 +1,6 @@
 // Package documents lets background jobs continue someone's upload, for as long
 // as that person still has access.
-package documents
+package filejobs
 
 import (
 	"context"
@@ -22,7 +22,7 @@ import (
 )
 
 type Server struct {
-	pb.UnimplementedDocumentJobServiceServer
+	pb.UnimplementedFileJobServiceServer
 	DB  *tenantdb.DB
 	Key ed25519.PrivateKey
 }
@@ -35,7 +35,7 @@ func (s *Server) open(ctx context.Context, document string) (uuid.UUID, authz.Ac
 	var firm, person, matter uuid.UUID
 	out := &pb.OpenJobResponse{}
 	if err := s.DB.BeforeSignIn(ctx, func(tx pgx.Tx) error {
-		return tx.QueryRow(ctx, `SELECT firm, person, matter, file_name, size FROM core.document_job($1)`, id).Scan(&firm, &person, &matter, &out.Name, &out.Bytes)
+		return tx.QueryRow(ctx, `SELECT firm, person, matter, file_name, size FROM core.file_job($1)`, id).Scan(&firm, &person, &matter, &out.Name, &out.Bytes)
 	}); err != nil {
 		return id, authz.AccessScope{}, nil, err
 	}
@@ -65,7 +65,7 @@ func hide(ctx context.Context, err error) error {
 }
 
 func (s *Server) OpenJob(ctx context.Context, in *pb.OpenJobRequest) (*pb.OpenJobResponse, error) {
-	_, _, out, err := s.open(ctx, in.DocumentId)
+	_, _, out, err := s.open(ctx, in.FileId)
 	if err != nil {
 		return nil, hide(ctx, err)
 	}
@@ -73,7 +73,7 @@ func (s *Server) OpenJob(ctx context.Context, in *pb.OpenJobRequest) (*pb.OpenJo
 }
 
 func (s *Server) ReportProgress(ctx context.Context, in *pb.ReportProgressRequest) (*pb.ReportProgressResponse, error) {
-	id, who, _, err := s.open(ctx, in.DocumentId)
+	id, who, _, err := s.open(ctx, in.FileId)
 	if err != nil {
 		return nil, hide(ctx, err)
 	}
@@ -82,7 +82,7 @@ func (s *Server) ReportProgress(ctx context.Context, in *pb.ReportProgressReques
 		warnings, _ = json.Marshal(in.Warnings)
 	}
 	if err := s.DB.Write(ctx, who, func(tx pgx.Tx) error {
-		_, err := tx.Exec(ctx, `SELECT core.document_progress($1,$2,$3,$4,$5)`, id, in.Status, in.Problem, in.Pages, warnings)
+		_, err := tx.Exec(ctx, `SELECT core.file_progress($1,$2,$3,$4,$5)`, id, in.Status, in.Problem, in.Pages, warnings)
 		return err
 	}); err != nil {
 		return nil, hide(ctx, err)

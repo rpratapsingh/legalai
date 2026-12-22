@@ -105,7 +105,7 @@ func TestDocumentsStayInTheirMatter(t *testing.T) {
 		return authz.Pass(ctx, scope)
 	}
 	put := func(u, matter uuid.UUID, name, text string) error {
-		_, err := c.PutPassages(as(u), &pb.PutPassagesRequest{MatterId: matter.String(), DocumentId: uuid.NewSHA1(matter, []byte(name)).String(), DocumentName: name,
+		_, err := c.PutPassages(as(u), &pb.PutPassagesRequest{MatterId: matter.String(), FileId: uuid.NewSHA1(matter, []byte(name)).String(), FileName: name,
 			Passages: []*pb.NewPassage{{Ordinal: 0, Page: 1, Text: text}, {Ordinal: 1, Page: 2, Text: "A second page about something else entirely."}}})
 		return err
 	}
@@ -128,7 +128,7 @@ func TestDocumentsStayInTheirMatter(t *testing.T) {
 	if err := put(asha, p2, "हिंदी.pdf", "अपीलकर्ता को सेवा से हटा दिया गया था और उसने अपील की।"); err != nil {
 		t.Fatal(err)
 	}
-	if got := find(asha, p1, "settlement figure"); len(got) != 2 || got[0].DocumentName != "letter.pdf" || got[0].Page != 1 {
+	if got := find(asha, p1, "settlement figure"); len(got) != 2 || got[0].FileName != "letter.pdf" || got[0].Page != 1 {
 		t.Errorf("own matter: %v", got)
 	}
 	// The same person, asking in another of their matters, must not see it.
@@ -142,7 +142,7 @@ func TestDocumentsStayInTheirMatter(t *testing.T) {
 	if got := find(asha, p2, "u/s 138"); len(got) == 0 || !strings.Contains(got[0].Text, "fourth of March") {
 		t.Errorf("section search: %v", got)
 	}
-	if got := find(asha, p2, "अपीलकर्ता सेवा"); len(got) == 0 || got[0].DocumentName != "हिंदी.pdf" {
+	if got := find(asha, p2, "अपीलकर्ता सेवा"); len(got) == 0 || got[0].FileName != "हिंदी.pdf" {
 		t.Errorf("hindi search: %v", got)
 	}
 	secret := find(asha, p1, "settlement")[0].Id
@@ -164,7 +164,7 @@ func TestDocumentsStayInTheirMatter(t *testing.T) {
 
 	// A file in the trash is gone from every read at once, and comes back whole.
 	letter, deletion := uuid.NewSHA1(p1, []byte("letter.pdf")), uuid.New()
-	sql("INSERT INTO core.deletions (id,firm_id,matter_id,client_id,document_id,matter,client,state,asked_by,erase_after) VALUES ($1,$2,$3,$4,$5,'P','C','trash',$6,now())", deletion, firm, p1, client, letter, asha)
+	sql("INSERT INTO core.deletions (id,firm_id,matter_id,client_id,file_id,matter,client,state,asked_by,erase_after) VALUES ($1,$2,$3,$4,$5,'P','C','trash',$6,now())", deletion, firm, p1, client, letter, asha)
 	if got := find(asha, p1, "settlement figure"); len(got) != 0 {
 		t.Errorf("a file in the trash was found: %v", got)
 	}

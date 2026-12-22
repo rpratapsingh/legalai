@@ -26,7 +26,7 @@ _, client = asha.call("POST", "/api/core/v1/clients", {"name": "Upload Test Clie
 _, matter = asha.call(
     "POST", "/api/core/v1/matters", {"clientId": client["id"], "name": "Loom contract", "kind": "contract"}
 )
-docs = f"/api/core/v1/matters/{matter['id']}/documents"
+docs = f"/api/core/v1/matters/{matter['id']}/files"
 # EICAR is a harmless text that every scanner reports, made for tests like this.
 # It is put together here, so that no scanner reports this repository.
 EICAR = (r"X5O!P%@AP[4\PZX54(P^)7CC)7}$EICAR-" + "STANDARD-ANTIVIRUS-TEST-FILE!$H+H*").encode()
@@ -47,7 +47,7 @@ stopped = {name: add(asha, docs, name, data) for name, data in MALWARE.items()}
 began, give_up = time.time(), time.time() + 240
 while True:
     _, listed = asha.call("GET", docs)
-    state = {d["name"]: d for d in listed["documents"]}
+    state = {d["name"]: d for d in listed["files"]}
     if all(d["status"] in ("ready", "failed") for d in state.values()) or time.time() > give_up:
         break
     time.sleep(0.5)
@@ -118,10 +118,10 @@ check("a colleague gets no link", bilal.call("POST", f"{docs}/{locked}/link")[0]
 _, folder = asha.call("POST", f"/api/core/v1/matters/{matter['id']}/folders", {"name": "Leases"})
 check(
     "a file moves into a folder",
-    asha.call("POST", docs + "/move", {"documentIds": [locked], "folderId": folder["id"]})[0] == 204,
+    asha.call("POST", docs + "/move", {"fileIds": [locked], "folderId": folder["id"]})[0] == 204,
 )
 _, found = asha.call("POST", docs + "/search", {"query": "deposit of three months rent"})
-check("words inside the unlocked file are found", any(h["documentId"] == locked for h in found["hits"]), found)
+check("words inside the unlocked file are found", any(h["fileId"] == locked for h in found["hits"]), found)
 code, up = asha.call("POST", docs, {"name": "a.pdf", "bytes": 10})
 try:
     urllib.request.urlopen(urllib.request.Request(up["uploadUrl"], b"x" * 5000, method="PUT"), timeout=30)

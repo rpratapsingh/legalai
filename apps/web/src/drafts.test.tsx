@@ -130,7 +130,7 @@ test("a new draft starts from an approved template only", async () => {
         line("rule", { kind: "playbook" }),
       ],
     },
-    "/matters/p/documents": { documents: [{ id: "f", name: "lease.pdf", status: "ready", pages: 4 }] },
+    "/matters/p/files": { files: [{ id: "f", name: "lease.pdf", status: "ready", pages: 4 }] },
   });
   show(<Drafts matter={matter()} />);
   await userEvent.click(await screen.findByRole("button", { name: "New draft" }));
@@ -142,7 +142,7 @@ test("a new draft starts from an approved template only", async () => {
   await waitFor(() => expect(went).toHaveBeenCalled());
   expect(sent[0]!.to).toBe("POST /matters/p/drafts");
   expect(sent[0]!.body).toMatchObject({ title: "Notice to the tenant", templateId: "good" });
-  expect(sent[0]!.body.documents).toBeUndefined(); // none chosen means all
+  expect(sent[0]!.body.fileIds).toBeUndefined(); // none chosen means all
 });
 
 test("each block says where it comes from, and what is open blocks ready", async () => {

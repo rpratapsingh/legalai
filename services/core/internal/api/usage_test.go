@@ -66,7 +66,7 @@ func TestUsageAndItsLimit(t *testing.T) {
 	if !allowed(o.firm) || read(o.boss, "/usage").Limit != nil {
 		t.Error("removing the limit did not help")
 	}
-	if l := o.log(o.boss, "/log?kind=access"); len(find(l, "Set the monthly limit to 91 tokens")) != 1 || len(find(l, "Removed the monthly limit")) != 1 {
+	if l := o.log(o.boss, "/activity?kind=access"); len(find(l, "Set the monthly limit to 91 tokens")) != 1 || len(find(l, "Removed the monthly limit")) != 1 {
 		t.Errorf("the log says %+v", l.Entries)
 	}
 

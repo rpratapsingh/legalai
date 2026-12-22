@@ -1,4 +1,4 @@
-import { core, type Document, type DocumentHits, type Matter, read } from "@legalai/api-client";
+import { core, type MatterFile, type FileHits, type Matter, read } from "@legalai/api-client";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
 import { type DragEvent, type FormEvent, useRef, useState } from "react";
@@ -21,7 +21,7 @@ export function refuse(file: { name: string; size: number }): string | undefined
 export async function upload(matterId: string, file: File, folderId?: string): Promise<void> {
   const params = { path: { matterId } };
   const made = await read(
-    core.POST("/v1/matters/{matterId}/documents", {
+    core.POST("/v1/matters/{matterId}/files", {
       params,
       body: { name: file.name, bytes: file.size, ...(folderId ? { folderId } : {}) },
     }),
@@ -34,20 +34,20 @@ export async function upload(matterId: string, file: File, folderId?: string): P
   });
   if (!sent.ok) throw new Error("the file could not be stored");
   await read(
-    core.POST("/v1/matters/{matterId}/documents/{documentId}/uploaded", {
-      params: { path: { matterId, documentId: made.id } },
+    core.POST("/v1/matters/{matterId}/files/{fileId}/uploaded", {
+      params: { path: { matterId, fileId: made.id } },
     }),
   );
 }
 
-const busy: Partial<Record<Document["status"], string>> = {
+const busy: Partial<Record<MatterFile["status"], string>> = {
   uploading: "Uploading…",
   checking: "Checking the file…",
   reading: "Reading pages…",
   indexing: "Making it searchable…",
 };
 
-export function Status({ d }: { d: Document }) {
+export function Status({ d }: { d: MatterFile }) {
   if (d.status === "failed") return <Label look="gap">{d.problem}</Label>;
   if (d.status === "needs_password") return <Label look="warn">Needs a password</Label>;
   if (d.status !== "ready") return <span className="text-sm text-soft">{busy[d.status]}</span>;
@@ -68,7 +68,7 @@ export function Status({ d }: { d: Document }) {
   );
 }
 
-/** The Files button in a reply box. The files join the matter's documents. */
+/** The Files button in a reply box. The files join the matter's files. */
 export function AttachFiles({ matterId }: { matterId: string }) {
   const cache = useQueryClient();
   const picker = useRef<HTMLInputElement>(null);
@@ -89,7 +89,7 @@ export function AttachFiles({ matterId }: { matterId: string }) {
       }
       setLeft((n) => n - 1);
     }
-    void cache.invalidateQueries({ queryKey: ["documents", matterId] });
+    void cache.invalidateQueries({ queryKey: ["files", matterId] });
   };
   return (
     <>
@@ -114,7 +114,7 @@ export function AttachFiles({ matterId }: { matterId: string }) {
           {left > 0
             ? `Uploading ${left} ${left === 1 ? "file" : "files"}…`
             : done > 0 &&
-              `${done} ${done === 1 ? "file" : "files"} added to Documents. Answers can use ${done === 1 ? "it" : "them"} once ${done === 1 ? "it has" : "they have"} been read.`}
+              `${done} ${done === 1 ? "file" : "files"} added to Files. Answers can use ${done === 1 ? "it" : "them"} once ${done === 1 ? "it has" : "they have"} been read.`}
           {problems.map((p) => (
             <p key={p} className="m-0 text-warn">
               {p}
@@ -128,14 +128,13 @@ export function AttachFiles({ matterId }: { matterId: string }) {
 
 type Sending = { key: number; name: string; problem?: string };
 
-export function Documents({ matter }: { matter: Matter }) {
+export function MatterFiles({ matter }: { matter: Matter }) {
   const cache = useQueryClient();
-  const key = ["documents", matter.id];
-  const list = useQuery<Document[]>({
+  const key = ["files", matter.id];
+  const list = useQuery<MatterFile[]>({
     queryKey: key,
     queryFn: async () =>
-      (await read(core.GET("/v1/matters/{matterId}/documents", { params: { path: { matterId: matter.id } } })))
-        .documents,
+      (await read(core.GET("/v1/matters/{matterId}/files", { params: { path: { matterId: matter.id } } }))).files,
     // Ask again only while something is still being read.
     refetchInterval: (q) => (q.state.data?.some((d) => d.status in busy) ? 1500 : false),
   });
@@ -147,10 +146,10 @@ export function Documents({ matter }: { matter: Matter }) {
   const [open, setOpen] = useState<Shelf>("all");
   const [chosen, setChosen] = useState<string[]>([]);
   const [words, setWords] = useState("");
-  const look = useMutation<DocumentHits, Error, string>({
+  const look = useMutation<FileHits, Error, string>({
     mutationFn: (query) =>
       read(
-        core.POST("/v1/matters/{matterId}/documents/search", {
+        core.POST("/v1/matters/{matterId}/files/search", {
           params: { path: { matterId: matter.id } },
           body: { query },
         }),
@@ -210,13 +209,13 @@ export function Documents({ matter }: { matter: Matter }) {
       className={over ? "rounded outline-2 outline-accent" : ""}
     >
       <div className="mb-4 flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
-        <h2 className="m-0 text-base font-semibold">Documents</h2>
+        <h2 className="m-0 text-base font-semibold">Files</h2>
         <div className="flex flex-wrap items-center gap-2">
           {docs.length > 0 && (
             <form role="search" onSubmit={find} className="flex items-center gap-2">
               <input
                 type="search"
-                aria-label="Search documents"
+                aria-label="Search files"
                 placeholder="File name, or words inside"
                 maxLength={200}
                 value={words}
@@ -295,7 +294,7 @@ export function Documents({ matter }: { matter: Matter }) {
               </li>
             ))}
           </ul>
-          {list.isPending && <Waiting>Loading documents…</Waiting>}
+          {list.isPending && <Waiting>Loading files…</Waiting>}
           {list.error && <Problem error={list.error} retry={() => void list.refetch()} />}
           {list.data && shown.length === 0 && sending.length === 0 && (
             <p className="m-0 text-soft">
@@ -305,7 +304,7 @@ export function Documents({ matter }: { matter: Matter }) {
                   ? "Nothing is in here yet."
                   : canAdd
                     ? "Add PDF or Word files, or drop them here. Scanned pages are read too."
-                    : "No documents have been added yet."}
+                    : "No files have been added yet."}
             </p>
           )}
           <ul className="m-0 list-none p-0">
@@ -330,7 +329,7 @@ export function Documents({ matter }: { matter: Matter }) {
                       <Link
                         to="/matters/$matterId/file"
                         params={{ matterId: matter.id }}
-                        search={{ document: d.id }}
+                        search={{ file: d.id }}
                         className="text-ink no-underline hover:underline"
                       >
                         {d.name}
@@ -373,11 +372,11 @@ function Found({
   docs,
 }: {
   matterId: string;
-  look: { isPending: boolean; error: unknown; data?: DocumentHits };
-  docs: Document[];
+  look: { isPending: boolean; error: unknown; data?: FileHits };
+  docs: MatterFile[];
 }) {
   // The search index can hold a file that is still being read. It can't be opened yet.
-  const hits = look.data?.hits.filter((h) => docs.some((d) => d.id === h.documentId && d.status === "ready")) ?? [];
+  const hits = look.data?.hits.filter((h) => docs.some((d) => d.id === h.fileId && d.status === "ready")) ?? [];
   return (
     <section aria-label="Inside files" className="mb-6 rounded border border-line px-4 py-3">
       <h3 className="m-0 text-sm font-semibold">Inside files</h3>

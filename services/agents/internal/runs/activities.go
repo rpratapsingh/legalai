@@ -63,7 +63,7 @@ func (a *Activities) Plan(ctx context.Context, run string) (Plan, error) {
 	if err != nil {
 		return Plan{}, err
 	}
-	found, err := a.Matters.ListReadyDocuments(authz.Pass(ctx, who), &corepb.ListReadyDocumentsRequest{MatterId: matter.String()})
+	found, err := a.Matters.ListReadyFiles(authz.Pass(ctx, who), &corepb.ListReadyFilesRequest{MatterId: matter.String()})
 	if err != nil {
 		return Plan{}, plain("listing the documents", err)
 	}
@@ -79,10 +79,10 @@ func (a *Activities) Plan(ctx context.Context, run string) (Plan, error) {
 	switch {
 	case !ok:
 		problem = "This kind of task is no longer available."
-	case len(found.Documents) == 0:
-		problem = "There are no documents ready to read yet."
-	case len(found.Documents) > recipe.Limits.Files:
-		problem = fmt.Sprintf("This matter has %d documents. One task can read up to %d.", len(found.Documents), recipe.Limits.Files)
+	case len(found.Files) == 0:
+		problem = "There are no files ready to read yet."
+	case len(found.Files) > recipe.Limits.Files:
+		problem = fmt.Sprintf("This matter has %d files. One task can read up to %d.", len(found.Files), recipe.Limits.Files)
 	}
 	if problem != "" {
 		if err := a.save(ctx, who, "saving the plan", func(tx pgx.Tx) error {
@@ -98,7 +98,7 @@ func (a *Activities) Plan(ctx context.Context, run string) (Plan, error) {
 		return Plan{}, temporal.NewNonRetryableApplicationError("refused", refused, nil)
 	}
 	pages := 0
-	for _, d := range found.Documents {
+	for _, d := range found.Files {
 		pages += int(d.Pages)
 	}
 	plan := Plan{Ask: ask || pages > recipe.Limits.AskAbovePages, Parallel: recipe.Limits.Parallel}
@@ -107,15 +107,15 @@ func (a *Activities) Plan(ctx context.Context, run string) (Plan, error) {
 		next = "waiting"
 	}
 	err = a.save(ctx, who, "saving the plan", func(tx pgx.Tx) error {
-		for i, d := range found.Documents {
+		for i, d := range found.Files {
 			id := uuid.NewSHA1(namespace, []byte(run+"|"+d.Id))
 			plan.Parts = append(plan.Parts, id.String())
-			if _, err := tx.Exec(ctx, `INSERT INTO agents.parts (id,firm_id,matter_id,run_id,position,document_id,document_name,pages) VALUES ($1,$2,$3,$4,$5,$6,$7,$8) ON CONFLICT (id) DO NOTHING`,
+			if _, err := tx.Exec(ctx, `INSERT INTO agents.parts (id,firm_id,matter_id,run_id,position,file_id,file_name,pages) VALUES ($1,$2,$3,$4,$5,$6,$7,$8) ON CONFLICT (id) DO NOTHING`,
 				id, who.FirmID(), matter, run, i, d.Id, d.Name, d.Pages); err != nil {
 				return err
 			}
 		}
-		_, err := tx.Exec(ctx, `UPDATE agents.runs SET status=$2, files=$3, pages=$4 WHERE id=$1 AND status='planning'`, run, next, len(found.Documents), pages)
+		_, err := tx.Exec(ctx, `UPDATE agents.runs SET status=$2, files=$3, pages=$4 WHERE id=$1 AND status='planning'`, run, next, len(found.Files), pages)
 		return err
 	})
 	return plan, err
@@ -143,7 +143,7 @@ func (a *Activities) openPart(ctx context.Context, run, id string) (p part, err 
 		return p, err
 	}
 	return p, a.save(ctx, p.who, "opening the part", func(tx pgx.Tx) error {
-		return tx.QueryRow(ctx, `SELECT p.document_id, r.recipe FROM agents.parts p JOIN agents.runs r ON r.id=p.run_id WHERE p.id=$1 AND r.id=$2`, id, run).Scan(&p.document, &p.recipe)
+		return tx.QueryRow(ctx, `SELECT p.file_id, r.recipe FROM agents.parts p JOIN agents.runs r ON r.id=p.run_id WHERE p.id=$1 AND r.id=$2`, id, run).Scan(&p.document, &p.recipe)
 	})
 }
 
@@ -172,7 +172,7 @@ func (a *Activities) FindDates(ctx context.Context, run, id string) error {
 				return err
 			}
 		}
-		r, err := a.Files.ListPassages(authz.Pass(ctx, p.who), &spb.ListPassagesRequest{DocumentId: p.document.String(), FromOrdinal: from, Limit: page})
+		r, err := a.Files.ListPassages(authz.Pass(ctx, p.who), &spb.ListPassagesRequest{FileId: p.document.String(), FromOrdinal: from, Limit: page})
 		if err != nil {
 			return plain("reading the document", err)
 		}
@@ -189,9 +189,9 @@ func (a *Activities) FindDates(ctx context.Context, run, id string) error {
 				} else {
 					english++
 				}
-				batch.Queue(`INSERT INTO agents.dates (id,firm_id,matter_id,document_id,document_name,passage_id,page,position,day,no_year,written,sentence)
+				batch.Queue(`INSERT INTO agents.dates (id,firm_id,matter_id,file_id,file_name,passage_id,page,position,day,no_year,written,sentence)
 					VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12) ON CONFLICT (id) DO NOTHING`,
-					uuid.NewSHA1(namespace, []byte(id)), p.who.FirmID(), p.matter, p.document, t.DocumentName, t.Id, t.Page, position, d.Day, d.NoYear, d.Written, d.Sentence)
+					uuid.NewSHA1(namespace, []byte(id)), p.who.FirmID(), p.matter, p.document, t.FileName, t.Id, t.Page, position, d.Day, d.NoYear, d.Written, d.Sentence)
 			}
 			for i, l := range dates.FindLimits(t.Text) {
 				var ends *time.Time
@@ -200,9 +200,9 @@ func (a *Activities) FindDates(ctx context.Context, run, id string) error {
 						ends = &end
 					}
 				}
-				batch.Queue(`INSERT INTO agents.limits (id,firm_id,matter_id,document_id,document_name,passage_id,page,position,written,sentence,amount,unit,backwards,cannot,start_day,start_written,ends)
+				batch.Queue(`INSERT INTO agents.limits (id,firm_id,matter_id,file_id,file_name,passage_id,page,position,written,sentence,amount,unit,backwards,cannot,start_day,start_written,ends)
 					VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17) ON CONFLICT (id) DO NOTHING`,
-					uuid.NewSHA1(namespace, fmt.Appendf(nil, "%s|limit|%d|%s", t.Id, i, l.Written)), p.who.FirmID(), p.matter, p.document, t.DocumentName, t.Id, t.Page, int(t.Ordinal)*1000+i,
+					uuid.NewSHA1(namespace, fmt.Appendf(nil, "%s|limit|%d|%s", t.Id, i, l.Written)), p.who.FirmID(), p.matter, p.document, t.FileName, t.Id, t.Page, int(t.Ordinal)*1000+i,
 					l.Written, l.Sentence, l.Count, l.Unit, l.Before, l.Cannot, l.Start, l.StartWritten, ends)
 			}
 		}
@@ -217,7 +217,7 @@ func (a *Activities) FindDates(ctx context.Context, run, id string) error {
 		from = r.Passages[len(r.Passages)-1].Ordinal + 1
 	}
 	return a.save(ctx, p.who, "counting dates", func(tx pgx.Tx) error {
-		_, err := tx.Exec(ctx, `UPDATE agents.parts SET dates=(SELECT count(*) FROM agents.dates WHERE document_id=$2) WHERE id=$1`, id, p.document)
+		_, err := tx.Exec(ctx, `UPDATE agents.parts SET dates=(SELECT count(*) FROM agents.dates WHERE file_id=$2) WHERE id=$1`, id, p.document)
 		return err
 	})
 }
@@ -256,7 +256,7 @@ func (a *Activities) SortDates(ctx context.Context, run, id string) (string, err
 		var rows []row
 		allowed := true
 		if err := a.save(ctx, p.who, "reading dates", func(tx pgx.Tx) error {
-			q, err := tx.Query(ctx, `SELECT id, position, written, sentence, coalesce(passage_id::text, '') FROM agents.dates WHERE document_id=$1 AND kind='unsorted' AND position>$2 ORDER BY position LIMIT $3`, p.document, after, recipe.Limits.Batch)
+			q, err := tx.Query(ctx, `SELECT id, position, written, sentence, coalesce(passage_id::text, '') FROM agents.dates WHERE file_id=$1 AND kind='unsorted' AND position>$2 ORDER BY position LIMIT $3`, p.document, after, recipe.Limits.Batch)
 			if err != nil {
 				return err
 			}
@@ -361,7 +361,7 @@ func (a *Activities) Finish(ctx context.Context, run, state string) error {
 		if _, err := tx.Exec(ctx, `UPDATE agents.parts SET status='stopped' WHERE run_id=$1 AND status IN ('waiting','reading','sorting')`, run); err != nil {
 			return err
 		}
-		rows, err := tx.Query(ctx, `SELECT d.id, d.kind='deadline', d.no_year FROM agents.dates d JOIN agents.parts p ON p.document_id=d.document_id
+		rows, err := tx.Query(ctx, `SELECT d.id, d.kind='deadline', d.no_year FROM agents.dates d JOIN agents.parts p ON p.file_id=d.file_id
 			WHERE p.run_id=$1 AND d.review<>'dismissed' AND (d.kind='deadline' OR d.no_year AND d.kind<>'reference')`, run)
 		if err != nil {
 			return err
@@ -386,7 +386,7 @@ func (a *Activities) Finish(ctx context.Context, run, state string) error {
 			return err
 		}
 		// Every time limit may be a deadline, so each one is shown without asking the model.
-		if rows, err = tx.Query(ctx, `SELECT l.id FROM agents.limits l JOIN agents.parts p ON p.document_id=l.document_id WHERE p.run_id=$1 AND l.review<>'dismissed'`, run); err != nil {
+		if rows, err = tx.Query(ctx, `SELECT l.id FROM agents.limits l JOIN agents.parts p ON p.file_id=l.file_id WHERE p.run_id=$1 AND l.review<>'dismissed'`, run); err != nil {
 			return err
 		}
 		limits, err := pgx.CollectRows(rows, pgx.RowTo[uuid.UUID])
@@ -401,7 +401,7 @@ func (a *Activities) Finish(ctx context.Context, run, state string) error {
 			return err
 		}
 		_, err = tx.Exec(ctx, `UPDATE agents.runs SET finished_at=now(), status=CASE WHEN $2='finished' AND NOT EXISTS (SELECT 1 FROM agents.parts WHERE run_id=$1 AND status<>'failed') THEN 'failed' ELSE $2 END,
-			problem=CASE WHEN $2='failed' THEN 'Something went wrong. Start the task again.' WHEN $2='finished' AND NOT EXISTS (SELECT 1 FROM agents.parts WHERE run_id=$1 AND status<>'failed') THEN 'None of the documents could be read.' ELSE problem END
+			problem=CASE WHEN $2='failed' THEN 'Something went wrong. Start the task again.' WHEN $2='finished' AND NOT EXISTS (SELECT 1 FROM agents.parts WHERE run_id=$1 AND status<>'failed') THEN 'None of the files could be read.' ELSE problem END
 			WHERE id=$1 AND status IN ('planning','waiting','working')`, run, state)
 		return err
 	}); err != nil {

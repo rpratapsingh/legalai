@@ -3,17 +3,17 @@
 DROP POLICY visible ON search.passages;
 CREATE POLICY visible ON search.passages FOR SELECT USING (firm_id = (SELECT core.my_firm()) AND EXISTS
   (SELECT 1 FROM core.matter_access a WHERE a.firm_id = passages.firm_id AND a.person_id = (SELECT core.me()) AND a.matter_id = passages.matter_id)
-  AND document_id <> ALL ((SELECT core.trashed_files())::uuid[]));
+  AND file_id <> ALL ((SELECT core.trashed_files())::uuid[]));
 CREATE INDEX ON search.passages (firm_id, matter_id);
 -- These act only on what core.erasing allows: approved, due and not held.
 -- +goose StatementBegin
-CREATE FUNCTION search.erasing(p_deletion uuid) RETURNS TABLE (firm uuid, matter uuid, document uuid)
-LANGUAGE sql STABLE SECURITY DEFINER SET search_path = pg_catalog, search AS $$ SELECT firm, matter, document FROM core.erasing(p_deletion) $$;
+CREATE FUNCTION search.erasing(p_deletion uuid) RETURNS TABLE (firm uuid, matter uuid, file uuid)
+LANGUAGE sql STABLE SECURITY DEFINER SET search_path = pg_catalog, search AS $$ SELECT firm, matter, file FROM core.erasing(p_deletion) $$;
 -- +goose StatementEnd
 -- +goose StatementBegin
 CREATE FUNCTION search.list_erasing(p_deletion uuid, p_after uuid, p_limit int) RETURNS SETOF uuid
 LANGUAGE sql STABLE SECURITY DEFINER SET search_path = pg_catalog, search AS $$
-  SELECT p.id FROM search.passages p JOIN core.erasing(p_deletion) e ON p.firm_id = e.firm AND p.matter_id = e.matter AND (e.document IS NULL OR p.document_id = e.document)
+  SELECT p.id FROM search.passages p JOIN core.erasing(p_deletion) e ON p.firm_id = e.firm AND p.matter_id = e.matter AND (e.file IS NULL OR p.file_id = e.file)
   WHERE p_after IS NULL OR p.id > p_after ORDER BY p.id LIMIT p_limit $$;
 -- +goose StatementEnd
 -- +goose StatementBegin
@@ -23,8 +23,8 @@ DECLARE n bigint; e record;
 BEGIN
   SELECT * INTO e FROM core.erasing(p_deletion);
   IF NOT FOUND THEN RETURN 0; END IF;
-  IF p_count_only THEN SELECT count(*) INTO n FROM search.passages WHERE firm_id = e.firm AND matter_id = e.matter AND (e.document IS NULL OR document_id = e.document);
-  ELSE DELETE FROM search.passages WHERE firm_id = e.firm AND matter_id = e.matter AND (e.document IS NULL OR document_id = e.document); GET DIAGNOSTICS n = ROW_COUNT; END IF;
+  IF p_count_only THEN SELECT count(*) INTO n FROM search.passages WHERE firm_id = e.firm AND matter_id = e.matter AND (e.file IS NULL OR file_id = e.file);
+  ELSE DELETE FROM search.passages WHERE firm_id = e.firm AND matter_id = e.matter AND (e.file IS NULL OR file_id = e.file); GET DIAGNOSTICS n = ROW_COUNT; END IF;
   RETURN n;
 END $$;
 -- +goose StatementEnd

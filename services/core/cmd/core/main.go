@@ -39,7 +39,7 @@ import (
 	"legalai.local/legalai/libs/go/temporalx"
 	"legalai.local/legalai/libs/go/tenantdb"
 	"legalai.local/legalai/services/core/internal/api"
-	"legalai.local/legalai/services/core/internal/documents"
+	"legalai.local/legalai/services/core/internal/filejobs"
 	"legalai.local/legalai/services/core/internal/jobs"
 	"legalai.local/legalai/services/core/internal/scim"
 	"legalai.local/legalai/services/core/internal/signin"
@@ -154,7 +154,7 @@ func serve(ctx context.Context) error {
 	corepb.RegisterLibraryServiceServer(background, &work.Library{DB: db})
 	corepb.RegisterDeletionServiceServer(background, &work.Eraser{DB: db})
 	corepb.RegisterUsageServiceServer(background, &work.Usage{DB: db})
-	corepb.RegisterDocumentJobServiceServer(background, &documents.Server{DB: db, Key: key})
+	corepb.RegisterFileJobServiceServer(background, &filejobs.Server{DB: db, Key: key})
 	defer background.GracefulStop()
 	go work.WatchErasing(ctx, db)
 
@@ -360,5 +360,5 @@ func addAdmin(ctx context.Context) error {
 	}
 	return asOwner(ctx, `WITH u AS (INSERT INTO core.people (id, firm_id, email, is_admin) VALUES (gen_random_uuid(),$1,lower($2),true)
 			ON CONFLICT (email) DO UPDATE SET is_admin=true, active=true WHERE people.firm_id=EXCLUDED.firm_id AND NOT people.is_reviewer RETURNING firm_id, id)
-		INSERT INTO core.audit_events (firm_id, person_id, action, detail) SELECT firm_id, id, 'person.added', jsonb_build_object('person', id, 'admin', true) FROM u`, *o["firm"], *o["email"])
+		INSERT INTO core.activity (firm_id, person_id, action, detail) SELECT firm_id, id, 'person.added', jsonb_build_object('person', id, 'admin', true) FROM u`, *o["firm"], *o["email"])
 }

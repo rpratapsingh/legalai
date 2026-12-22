@@ -2,15 +2,15 @@
 -- Takes out what quotes an erased file, wherever it sits in stored JSON: the
 -- source stays as a place marked "Erased file", without its words.
 -- +goose StatementBegin
-CREATE FUNCTION research.scrub(p jsonb, p_document text, p_passages text[]) RETURNS jsonb
+CREATE FUNCTION research.scrub(p jsonb, p_file text, p_passages text[]) RETURNS jsonb
 LANGUAGE plpgsql IMMUTABLE SET search_path = pg_catalog, research AS $$
 BEGIN
-  IF jsonb_typeof(p) = 'array' THEN RETURN coalesce((SELECT jsonb_agg(research.scrub(v, p_document, p_passages) ORDER BY n) FROM jsonb_array_elements(p) WITH ORDINALITY x(v, n)), '[]');
+  IF jsonb_typeof(p) = 'array' THEN RETURN coalesce((SELECT jsonb_agg(research.scrub(v, p_file, p_passages) ORDER BY n) FROM jsonb_array_elements(p) WITH ORDINALITY x(v, n)), '[]');
   ELSIF jsonb_typeof(p) = 'object' THEN
-    IF p->>'passageId' = ANY (p_passages) OR p->>'documentId' = p_document THEN
+    IF p->>'passageId' = ANY (p_passages) OR p->>'fileId' = p_file THEN
       RETURN (SELECT jsonb_object_agg(k, CASE WHEN k = 'title' THEN to_jsonb('Erased file'::text) WHEN k IN ('quote', 'text', 'body', 'sentence') THEN to_jsonb(''::text) ELSE v END) FROM jsonb_each(p) x(k, v));
     END IF;
-    RETURN coalesce((SELECT jsonb_object_agg(k, research.scrub(v, p_document, p_passages)) FROM jsonb_each(p) x(k, v)), '{}');
+    RETURN coalesce((SELECT jsonb_object_agg(k, research.scrub(v, p_file, p_passages)) FROM jsonb_each(p) x(k, v)), '{}');
   END IF;
   RETURN p;
 END $$;
@@ -24,15 +24,15 @@ DECLARE n bigint; e record;
 BEGIN
   SELECT * INTO e FROM core.erasing(p_deletion);
   IF NOT FOUND THEN RETURN 0; END IF;
-  IF e.document IS NULL THEN
+  IF e.file IS NULL THEN
     SELECT (SELECT count(*) FROM research.threads WHERE firm_id = e.firm AND matter_id = e.matter) + (SELECT count(*) FROM research.questions WHERE firm_id = e.firm AND matter_id = e.matter)
       + (SELECT count(*) FROM research.paragraphs WHERE firm_id = e.firm AND matter_id = e.matter) INTO n;
     IF NOT p_count_only THEN DELETE FROM research.threads WHERE firm_id = e.firm AND matter_id = e.matter; END IF;
     RETURN n;
   END IF;
-  SELECT count(*) INTO n FROM research.paragraphs WHERE firm_id = e.firm AND matter_id = e.matter AND sources <> research.scrub(sources, e.document::text, p_passages);
+  SELECT count(*) INTO n FROM research.paragraphs WHERE firm_id = e.firm AND matter_id = e.matter AND sources <> research.scrub(sources, e.file::text, p_passages);
   IF NOT p_count_only THEN
-    UPDATE research.paragraphs SET sources = research.scrub(sources, e.document::text, p_passages) WHERE firm_id = e.firm AND matter_id = e.matter AND sources <> research.scrub(sources, e.document::text, p_passages);
+    UPDATE research.paragraphs SET sources = research.scrub(sources, e.file::text, p_passages) WHERE firm_id = e.firm AND matter_id = e.matter AND sources <> research.scrub(sources, e.file::text, p_passages);
   END IF;
   RETURN n;
 END $$;

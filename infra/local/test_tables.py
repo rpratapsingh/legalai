@@ -21,11 +21,11 @@ _, client = asha.call("POST", "/api/core/v1/clients", {"name": "Table Test Clien
 _, matter = asha.call(
     "POST", "/api/core/v1/matters", {"clientId": client["id"], "name": "Loom papers", "kind": "contract"}
 )
-docs, base = f"/api/core/v1/matters/{matter['id']}/documents", f"/api/agents/v1/matters/{matter['id']}/tables"
+docs, base = f"/api/core/v1/matters/{matter['id']}/files", f"/api/agents/v1/matters/{matter['id']}/tables"
 add(asha, docs, "notice scan.pdf", scanned_pdf(SCAN))
 add(asha, docs, "letter.docx", word(LETTER))
 add(asha, docs, "agreement.pdf", typed_pdf(TYPED))
-wait("the files", lambda: all(d["status"] == "ready" for d in asha.call("GET", docs)[1]["documents"]) or None)
+wait("the files", lambda: all(d["status"] == "ready" for d in asha.call("GET", docs)[1]["files"]) or None)
 
 code, offered = asha.call("GET", "/api/agents/v1/table-suggestions")
 check(
@@ -63,9 +63,9 @@ check(
     len(t["cells"]) == 6 and all(c["status"] in OVER[:3] for c in t["cells"]),
     t["cells"],
 )
-names = {r["documentId"]: r["name"] for r in t["rows"]}
+names = {r["fileId"]: r["name"] for r in t["rows"]}
 for c in t["cells"]:
-    print(f"        {names[c['documentId']]}: {c['status']} {c['answer']!r}")
+    print(f"        {names[c['fileId']]}: {c['status']} {c['answer']!r}")
 squash = lambda s: " ".join(s.lower().split())
 bad = []
 for c in t["cells"]:
@@ -77,7 +77,7 @@ for c in t["cells"]:
         words = [w for w in squash(p["quote"]).split() if w.isalnum()]
         if (
             code != 200
-            or view["title"] != names[c["documentId"]]
+            or view["title"] != names[c["fileId"]]
             or not any(
                 x["id"] == p["passageId"] and all(w in squash(x["text"]) for w in words) for x in view["passages"]
             )
@@ -106,7 +106,9 @@ check(
     after["edited"] == "Not dated" and after["answer"] == t["cells"][0]["answer"] and after["confirmed"],
     after,
 )
-decided = [e["what"] for e in asha.call("GET", f"/api/core/v1/matters/{matter['id']}/log?kind=decisions")[1]["entries"]]
+decided = [
+    e["what"] for e in asha.call("GET", f"/api/core/v1/matters/{matter['id']}/activity?kind=decisions")[1]["entries"]
+]
 check(
     "the correction is in the activity log, without its words",
     decided[:1] == ["Corrected a cell of a table"] and "Not dated" not in str(decided),

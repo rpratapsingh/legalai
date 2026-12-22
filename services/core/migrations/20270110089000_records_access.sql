@@ -14,7 +14,7 @@ BEGIN
     OR NOT EXISTS (SELECT 1 FROM core.matter_access WHERE firm_id = core.my_firm() AND person_id = core.me() AND matter_id = p_matter) THEN
     RAISE EXCEPTION 'not found' USING ERRCODE = 'P0002';
   END IF;
-  IF p_action LIKE '%.opened' AND EXISTS (SELECT 1 FROM core.audit_events WHERE firm_id = core.my_firm() AND person_id = core.me() AND action = p_action
+  IF p_action LIKE '%.opened' AND EXISTS (SELECT 1 FROM core.activity WHERE firm_id = core.my_firm() AND person_id = core.me() AND action = p_action
       AND at > now() - interval '1 hour' AND matter_id IS NOT DISTINCT FROM p_matter AND detail = d) THEN RETURN; END IF;
   PERFORM core.note_change(p_matter, p_action, d);
 END $$;
@@ -30,7 +30,7 @@ BEGIN
     OR NOT EXISTS (SELECT 1 FROM core.matter_access WHERE firm_id = core.my_firm() AND person_id = core.me() AND matter_id = p_matter) THEN
     RAISE EXCEPTION 'not found' USING ERRCODE = 'P0002';
   END IF;
-  IF p_action LIKE '%.opened' AND EXISTS (SELECT 1 FROM core.audit_events WHERE firm_id = core.my_firm() AND person_id = core.me() AND action = p_action
+  IF p_action LIKE '%.opened' AND EXISTS (SELECT 1 FROM core.activity WHERE firm_id = core.my_firm() AND person_id = core.me() AND action = p_action
       AND at > now() - interval '1 hour' AND matter_id IS NOT DISTINCT FROM p_matter AND detail = d) THEN RETURN; END IF;
   PERFORM core.note_change(p_matter, p_action, d);
 END $$;

@@ -1,11 +1,19 @@
-import { ApiError, core, type Log, type LogKind, type Matter, read, type WallTarget } from "@legalai/api-client";
+import {
+  ApiError,
+  core,
+  type Activity,
+  type ActivityKind,
+  type Matter,
+  read,
+  type EthicalWallTarget,
+} from "@legalai/api-client";
 import { keepPreviousData, useInfiniteQuery, useQuery } from "@tanstack/react-query";
 import { useDeferredValue, useState } from "react";
 import { called, usePeople } from "./access";
 import { ExportButtons } from "./export";
 import { Button, Label, Problem, Waiting } from "./ui";
 
-const kinds: Record<LogKind, string> = {
+const kinds: Record<ActivityKind, string> = {
   signin: "Signing in",
   use: "Work on matters",
   files: "Files and folders",
@@ -24,26 +32,26 @@ const day = new Intl.DateTimeFormat("en-IN", { dateStyle: "full", timeZone: "Asi
     timeZone: "Asia/Kolkata",
   });
 
-type Filter = { person?: string; kind?: LogKind; from?: string; to?: string; matter?: string };
+type Filter = { person?: string; kind?: ActivityKind; from?: string; to?: string; matter?: string };
 
 /** Who did what and when: the whole firm's for an admin, one matter's for its owner. */
 export function ActivityLog({ matter }: { matter?: Matter }) {
   const all = usePeople();
   const [f, setF] = useState<Filter>({});
-  const [chosen, setChosen] = useState<WallTarget | null>(null);
+  const [chosen, setChosen] = useState<EthicalWallTarget | null>(null);
   const set = (to: Filter) => setF((old) => Object.fromEntries(Object.entries({ ...old, ...to }).filter(([, v]) => v)));
-  const log = useInfiniteQuery<Log, Error, { pages: Log[] }, unknown[], number | undefined>({
+  const log = useInfiniteQuery<Activity, Error, { pages: Activity[] }, unknown[], number | undefined>({
     queryKey: ["log", matter?.id, f],
     initialPageParam: undefined,
     placeholderData: keepPreviousData,
     queryFn: ({ pageParam: before }) =>
       matter
         ? read(
-            core.GET("/v1/matters/{matterId}/log", {
+            core.GET("/v1/matters/{matterId}/activity", {
               params: { path: { matterId: matter.id }, query: { ...f, before } },
             }),
           )
-        : read(core.GET("/v1/log", { params: { query: { ...f, before } } })),
+        : read(core.GET("/v1/activity", { params: { query: { ...f, before } } })),
     getNextPageParam: (last) => (last.more ? last.entries.at(-1)?.id : undefined),
   });
   const entries = log.data?.pages.flatMap((p) => p.entries) ?? [];
@@ -82,9 +90,9 @@ export function ActivityLog({ matter }: { matter?: Matter }) {
         </label>
         <label className="block text-[13px] text-soft">
           What
-          <select value={f.kind ?? ""} onChange={(e) => set({ kind: e.target.value as LogKind })} className={box}>
+          <select value={f.kind ?? ""} onChange={(e) => set({ kind: e.target.value as ActivityKind })} className={box}>
             <option value="">Everything</option>
-            {(Object.keys(kinds) as LogKind[])
+            {(Object.keys(kinds) as ActivityKind[])
               .filter((k) => !matter || (k !== "signin" && k !== "library"))
               .map((k) => (
                 <option key={k} value={k}>
@@ -170,10 +178,16 @@ export function ActivityLog({ matter }: { matter?: Matter }) {
   );
 }
 
-function MatterFilter({ chosen, onChoose }: { chosen: WallTarget | null; onChoose: (m: WallTarget | null) => void }) {
+function MatterFilter({
+  chosen,
+  onChoose,
+}: {
+  chosen: EthicalWallTarget | null;
+  onChoose: (m: EthicalWallTarget | null) => void;
+}) {
   const [text, setText] = useState("");
   const name = useDeferredValue(text.trim());
-  const found = useQuery<WallTarget[]>({
+  const found = useQuery<EthicalWallTarget[]>({
     queryKey: ["wall-targets", name],
     enabled: name.length > 1 && !chosen,
     placeholderData: keepPreviousData,

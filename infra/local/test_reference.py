@@ -68,14 +68,14 @@ secret = f"Quillfeather{uuid.uuid4().hex[:6]}"  # planted, so a log line that ho
 data = word(
     [f"Invented letter of {secret} Traders.", "The loom on line three stopped on 2 February and was never repaired."]
 )
-ref, up = send(asha, "POST", core + "/documents", {"name": f"{secret}.docx", "bytes": len(data)})
+ref, up = send(asha, "POST", core + "/files", {"name": f"{secret}.docx", "bytes": len(data)})
 check("an upload gets a reference", len(ref) == 32, ref)
 with urllib.request.urlopen(urllib.request.Request(up["uploadUrl"], data, method="PUT"), timeout=30):
     pass
-ref, _ = send(asha, "POST", f"{core}/documents/{up['id']}/uploaded", None)
+ref, _ = send(asha, "POST", f"{core}/files/{up['id']}/uploaded", None)
 wait(
     "the file",
-    lambda: next(d for d in asha.call("GET", core + "/documents")[1]["documents"])["status"] == "ready" or None,
+    lambda: next(d for d in asha.call("GET", core + "/files")[1]["files"])["status"] == "ready" or None,
     300,
 )
 have = services(ref, {"core", "ingest", "docproc"})

@@ -219,7 +219,7 @@ func (c caseFiles) SearchMatter(_ context.Context, in *spb.SearchMatterRequest, 
 	if c.err != nil || in.MatterId != "matter-1" {
 		return nil, errors.Join(c.err, errors.New("wrong matter"))
 	}
-	return &spb.SearchMatterResponse{Passages: []*spb.Passage{{Id: "f", DocumentName: "letter.pdf", Page: 3, Text: "The loom stopped on 2 February."}}}, nil
+	return &spb.SearchMatterResponse{Passages: []*spb.Passage{{Id: "f", FileName: "letter.pdf", Page: 3, Text: "The loom stopped on 2 February."}}}, nil
 }
 
 func TestCaseFilesAndLaw(t *testing.T) {

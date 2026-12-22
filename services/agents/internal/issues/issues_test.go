@@ -53,7 +53,7 @@ type world struct {
 	key                     ed25519.PrivateKey
 	firm, asha, matter, run uuid.UUID
 	mu                      sync.Mutex
-	docs                    []*corepb.ReadyDocument
+	docs                    []*corepb.ReadyFile
 	text                    map[string][]string
 	say                     func(schema, sources string) string
 	refuse                  string // claims with these words are not supported
@@ -104,19 +104,19 @@ func (w work) EndWork(context.Context, *corepb.EndWorkRequest, ...grpc.CallOptio
 	w.ended = true
 	return &corepb.EndWorkResponse{}, nil
 }
-func (w matters) ListReadyDocuments(context.Context, *corepb.ListReadyDocumentsRequest, ...grpc.CallOption) (*corepb.ListReadyDocumentsResponse, error) {
-	return &corepb.ListReadyDocumentsResponse{Documents: w.docs}, nil
+func (w matters) ListReadyFiles(context.Context, *corepb.ListReadyFilesRequest, ...grpc.CallOption) (*corepb.ListReadyFilesResponse, error) {
+	return &corepb.ListReadyFilesResponse{Files: w.docs}, nil
 }
 func (w search) ListPassages(_ context.Context, in *spb.ListPassagesRequest, _ ...grpc.CallOption) (*spb.ListPassagesResponse, error) {
 	w.mu.Lock()
 	defer w.mu.Unlock()
-	if in.DocumentId == w.broken {
+	if in.FileId == w.broken {
 		return nil, errors.New("an error that repeats the penalty clause")
 	}
 	out := &spb.ListPassagesResponse{}
-	for i, text := range w.text[in.DocumentId] {
+	for i, text := range w.text[in.FileId] {
 		if int32(i) >= in.FromOrdinal && len(out.Passages) < int(in.Limit) {
-			out.Passages = append(out.Passages, &spb.Passage{Id: uuid.NewSHA1(space, []byte(in.DocumentId+text)).String(), Ordinal: int32(i), Page: int32(i + 1), Text: text})
+			out.Passages = append(out.Passages, &spb.Passage{Id: uuid.NewSHA1(space, []byte(in.FileId+text)).String(), Ordinal: int32(i), Page: int32(i + 1), Text: text})
 		}
 	}
 	return out, nil
@@ -181,7 +181,7 @@ func (w *world) sql(q string, a ...any) {
 
 func (w *world) file(name string, passages ...string) string {
 	id := uuid.NewString()
-	w.docs, w.text[id] = append(w.docs, &corepb.ReadyDocument{Id: id, Name: name, Pages: 1}), passages
+	w.docs, w.text[id] = append(w.docs, &corepb.ReadyFile{Id: id, Name: name, Pages: 1}), passages
 	return id
 }
 

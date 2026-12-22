@@ -23,7 +23,7 @@ The local models are tiny. They show that the parts work together, not how good 
 | Who can see what | `services/core/migrations`, then the row rules in each service's own migrations |
 | How an answer is written and checked | `services/research/internal/answer`, `internal/verifier` |
 | How a file is read | `services/ingest/internal/reading` (order of steps), `services/docproc` (text and OCR) |
-| Folders, search and passwords in Documents | `services/core/internal/api/vault.go` (who may do it), `services/ingest/internal/unlock` (opening a locked file), `apps/web/src/documents.tsx` |
+| Folders, search and passwords in Files | `services/core/internal/api/vault.go` (who may do it), `services/ingest/internal/unlock` (opening a locked file), `apps/web/src/documents.tsx` |
 | Word files: reading, tracked changes, drafts | `libs/go/docx` (the engine), `services/ingest/internal/word` (the service, in a process of its own) |
 | How a file is scanned for malware | `services/ingest/internal/scan` (the scanner), `reading.go` (what happens next) |
 | How a file is shown | `apps/web/src/viewer.tsx` (the page), `pdf.ts` (pdf.js), `marks.ts` (finding the cited words) |

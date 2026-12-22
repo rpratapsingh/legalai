@@ -8,20 +8,20 @@ CREATE TABLE agents.runs (
 CREATE INDEX ON agents.runs (firm_id, matter_id, created_at DESC);
 CREATE TABLE agents.parts (
   id uuid PRIMARY KEY, firm_id uuid NOT NULL, matter_id uuid NOT NULL, run_id uuid NOT NULL, position int NOT NULL,
-  document_id uuid NOT NULL, document_name text NOT NULL, pages int NOT NULL,
+  file_id uuid NOT NULL, file_name text NOT NULL, pages int NOT NULL,
   status text NOT NULL DEFAULT 'waiting' CHECK (status IN ('waiting','reading','sorting','done','partial','failed','stopped')),
   note text NOT NULL DEFAULT '', dates int NOT NULL DEFAULT 0,
-  FOREIGN KEY (run_id, matter_id) REFERENCES agents.runs (id, matter_id), UNIQUE (run_id, document_id));
+  FOREIGN KEY (run_id, matter_id) REFERENCES agents.runs (id, matter_id), UNIQUE (run_id, file_id));
 -- A date belongs to the matter, not to one run, so a lawyer's review survives
 -- when the chronology is built again.
 CREATE TABLE agents.dates (
-  id uuid PRIMARY KEY, firm_id uuid NOT NULL, matter_id uuid NOT NULL, document_id uuid NOT NULL, document_name text NOT NULL,
+  id uuid PRIMARY KEY, firm_id uuid NOT NULL, matter_id uuid NOT NULL, file_id uuid NOT NULL, file_name text NOT NULL,
   passage_id uuid NOT NULL, page int NOT NULL, position int NOT NULL, -- no date without a place to check it
   day date NOT NULL, no_year boolean NOT NULL, written text NOT NULL CHECK (written <> ''), sentence text NOT NULL CHECK (sentence <> ''),
   kind text NOT NULL DEFAULT 'unsorted' CHECK (kind IN ('unsorted','event','deadline','reference')),
   review text NOT NULL DEFAULT 'open' CHECK (review IN ('open','confirmed','dismissed')), reviewed_by uuid, reviewed_at timestamptz);
 CREATE INDEX ON agents.dates (firm_id, matter_id, no_year, day);
-CREATE INDEX ON agents.dates (document_id, position);
+CREATE INDEX ON agents.dates (file_id, position);
 CREATE TABLE agents.findings (
   id uuid PRIMARY KEY, firm_id uuid NOT NULL, matter_id uuid NOT NULL, date_id uuid NOT NULL REFERENCES agents.dates,
   kind text NOT NULL CHECK (kind IN ('possible_deadline','year_missing')),

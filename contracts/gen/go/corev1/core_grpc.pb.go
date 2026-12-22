@@ -19,145 +19,145 @@ import (
 const _ = grpc.SupportPackageIsVersion9
 
 const (
-	DocumentJobService_OpenJob_FullMethodName        = "/legalai.core.v1.DocumentJobService/OpenJob"
-	DocumentJobService_ReportProgress_FullMethodName = "/legalai.core.v1.DocumentJobService/ReportProgress"
+	FileJobService_OpenJob_FullMethodName        = "/legalai.core.v1.FileJobService/OpenJob"
+	FileJobService_ReportProgress_FullMethodName = "/legalai.core.v1.FileJobService/ReportProgress"
 )
 
-// DocumentJobServiceClient is the client API for DocumentJobService service.
+// FileJobServiceClient is the client API for FileJobService service.
 //
 // For semantics around ctx use and closing/ending streaming RPCs, please refer to https://pkg.go.dev/google.golang.org/grpc/?tab=doc#ClientConn.NewStream.
 //
 // For background jobs. A job knows only a document's ID. It asks for the right
 // to continue at every step, so losing access stops the work.
-type DocumentJobServiceClient interface {
+type FileJobServiceClient interface {
 	OpenJob(ctx context.Context, in *OpenJobRequest, opts ...grpc.CallOption) (*OpenJobResponse, error)
 	ReportProgress(ctx context.Context, in *ReportProgressRequest, opts ...grpc.CallOption) (*ReportProgressResponse, error)
 }
 
-type documentJobServiceClient struct {
+type fileJobServiceClient struct {
 	cc grpc.ClientConnInterface
 }
 
-func NewDocumentJobServiceClient(cc grpc.ClientConnInterface) DocumentJobServiceClient {
-	return &documentJobServiceClient{cc}
+func NewFileJobServiceClient(cc grpc.ClientConnInterface) FileJobServiceClient {
+	return &fileJobServiceClient{cc}
 }
 
-func (c *documentJobServiceClient) OpenJob(ctx context.Context, in *OpenJobRequest, opts ...grpc.CallOption) (*OpenJobResponse, error) {
+func (c *fileJobServiceClient) OpenJob(ctx context.Context, in *OpenJobRequest, opts ...grpc.CallOption) (*OpenJobResponse, error) {
 	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
 	out := new(OpenJobResponse)
-	err := c.cc.Invoke(ctx, DocumentJobService_OpenJob_FullMethodName, in, out, cOpts...)
+	err := c.cc.Invoke(ctx, FileJobService_OpenJob_FullMethodName, in, out, cOpts...)
 	if err != nil {
 		return nil, err
 	}
 	return out, nil
 }
 
-func (c *documentJobServiceClient) ReportProgress(ctx context.Context, in *ReportProgressRequest, opts ...grpc.CallOption) (*ReportProgressResponse, error) {
+func (c *fileJobServiceClient) ReportProgress(ctx context.Context, in *ReportProgressRequest, opts ...grpc.CallOption) (*ReportProgressResponse, error) {
 	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
 	out := new(ReportProgressResponse)
-	err := c.cc.Invoke(ctx, DocumentJobService_ReportProgress_FullMethodName, in, out, cOpts...)
+	err := c.cc.Invoke(ctx, FileJobService_ReportProgress_FullMethodName, in, out, cOpts...)
 	if err != nil {
 		return nil, err
 	}
 	return out, nil
 }
 
-// DocumentJobServiceServer is the server API for DocumentJobService service.
-// All implementations must embed UnimplementedDocumentJobServiceServer
+// FileJobServiceServer is the server API for FileJobService service.
+// All implementations must embed UnimplementedFileJobServiceServer
 // for forward compatibility.
 //
 // For background jobs. A job knows only a document's ID. It asks for the right
 // to continue at every step, so losing access stops the work.
-type DocumentJobServiceServer interface {
+type FileJobServiceServer interface {
 	OpenJob(context.Context, *OpenJobRequest) (*OpenJobResponse, error)
 	ReportProgress(context.Context, *ReportProgressRequest) (*ReportProgressResponse, error)
-	mustEmbedUnimplementedDocumentJobServiceServer()
+	mustEmbedUnimplementedFileJobServiceServer()
 }
 
-// UnimplementedDocumentJobServiceServer must be embedded to have
+// UnimplementedFileJobServiceServer must be embedded to have
 // forward compatible implementations.
 //
 // NOTE: this should be embedded by value instead of pointer to avoid a nil
 // pointer dereference when methods are called.
-type UnimplementedDocumentJobServiceServer struct{}
+type UnimplementedFileJobServiceServer struct{}
 
-func (UnimplementedDocumentJobServiceServer) OpenJob(context.Context, *OpenJobRequest) (*OpenJobResponse, error) {
+func (UnimplementedFileJobServiceServer) OpenJob(context.Context, *OpenJobRequest) (*OpenJobResponse, error) {
 	return nil, status.Error(codes.Unimplemented, "method OpenJob not implemented")
 }
-func (UnimplementedDocumentJobServiceServer) ReportProgress(context.Context, *ReportProgressRequest) (*ReportProgressResponse, error) {
+func (UnimplementedFileJobServiceServer) ReportProgress(context.Context, *ReportProgressRequest) (*ReportProgressResponse, error) {
 	return nil, status.Error(codes.Unimplemented, "method ReportProgress not implemented")
 }
-func (UnimplementedDocumentJobServiceServer) mustEmbedUnimplementedDocumentJobServiceServer() {}
-func (UnimplementedDocumentJobServiceServer) testEmbeddedByValue()                            {}
+func (UnimplementedFileJobServiceServer) mustEmbedUnimplementedFileJobServiceServer() {}
+func (UnimplementedFileJobServiceServer) testEmbeddedByValue()                        {}
 
-// UnsafeDocumentJobServiceServer may be embedded to opt out of forward compatibility for this service.
-// Use of this interface is not recommended, as added methods to DocumentJobServiceServer will
+// UnsafeFileJobServiceServer may be embedded to opt out of forward compatibility for this service.
+// Use of this interface is not recommended, as added methods to FileJobServiceServer will
 // result in compilation errors.
-type UnsafeDocumentJobServiceServer interface {
-	mustEmbedUnimplementedDocumentJobServiceServer()
+type UnsafeFileJobServiceServer interface {
+	mustEmbedUnimplementedFileJobServiceServer()
 }
 
-func RegisterDocumentJobServiceServer(s grpc.ServiceRegistrar, srv DocumentJobServiceServer) {
-	// If the following call panics, it indicates UnimplementedDocumentJobServiceServer was
+func RegisterFileJobServiceServer(s grpc.ServiceRegistrar, srv FileJobServiceServer) {
+	// If the following call panics, it indicates UnimplementedFileJobServiceServer was
 	// embedded by pointer and is nil.  This will cause panics if an
 	// unimplemented method is ever invoked, so we test this at initialization
 	// time to prevent it from happening at runtime later due to I/O.
 	if t, ok := srv.(interface{ testEmbeddedByValue() }); ok {
 		t.testEmbeddedByValue()
 	}
-	s.RegisterService(&DocumentJobService_ServiceDesc, srv)
+	s.RegisterService(&FileJobService_ServiceDesc, srv)
 }
 
-func _DocumentJobService_OpenJob_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+func _FileJobService_OpenJob_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
 	in := new(OpenJobRequest)
 	if err := dec(in); err != nil {
 		return nil, err
 	}
 	if interceptor == nil {
-		return srv.(DocumentJobServiceServer).OpenJob(ctx, in)
+		return srv.(FileJobServiceServer).OpenJob(ctx, in)
 	}
 	info := &grpc.UnaryServerInfo{
 		Server:     srv,
-		FullMethod: DocumentJobService_OpenJob_FullMethodName,
+		FullMethod: FileJobService_OpenJob_FullMethodName,
 	}
 	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
-		return srv.(DocumentJobServiceServer).OpenJob(ctx, req.(*OpenJobRequest))
+		return srv.(FileJobServiceServer).OpenJob(ctx, req.(*OpenJobRequest))
 	}
 	return interceptor(ctx, in, info, handler)
 }
 
-func _DocumentJobService_ReportProgress_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+func _FileJobService_ReportProgress_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
 	in := new(ReportProgressRequest)
 	if err := dec(in); err != nil {
 		return nil, err
 	}
 	if interceptor == nil {
-		return srv.(DocumentJobServiceServer).ReportProgress(ctx, in)
+		return srv.(FileJobServiceServer).ReportProgress(ctx, in)
 	}
 	info := &grpc.UnaryServerInfo{
 		Server:     srv,
-		FullMethod: DocumentJobService_ReportProgress_FullMethodName,
+		FullMethod: FileJobService_ReportProgress_FullMethodName,
 	}
 	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
-		return srv.(DocumentJobServiceServer).ReportProgress(ctx, req.(*ReportProgressRequest))
+		return srv.(FileJobServiceServer).ReportProgress(ctx, req.(*ReportProgressRequest))
 	}
 	return interceptor(ctx, in, info, handler)
 }
 
-// DocumentJobService_ServiceDesc is the grpc.ServiceDesc for DocumentJobService service.
+// FileJobService_ServiceDesc is the grpc.ServiceDesc for FileJobService service.
 // It's only intended for direct use with grpc.RegisterService,
 // and not to be introspected or modified (even as a copy)
-var DocumentJobService_ServiceDesc = grpc.ServiceDesc{
-	ServiceName: "legalai.core.v1.DocumentJobService",
-	HandlerType: (*DocumentJobServiceServer)(nil),
+var FileJobService_ServiceDesc = grpc.ServiceDesc{
+	ServiceName: "legalai.core.v1.FileJobService",
+	HandlerType: (*FileJobServiceServer)(nil),
 	Methods: []grpc.MethodDesc{
 		{
 			MethodName: "OpenJob",
-			Handler:    _DocumentJobService_OpenJob_Handler,
+			Handler:    _FileJobService_OpenJob_Handler,
 		},
 		{
 			MethodName: "ReportProgress",
-			Handler:    _DocumentJobService_ReportProgress_Handler,
+			Handler:    _FileJobService_ReportProgress_Handler,
 		},
 	},
 	Streams:  []grpc.StreamDesc{},
@@ -647,11 +647,11 @@ var DeletionService_ServiceDesc = grpc.ServiceDesc{
 }
 
 const (
-	MatterService_StartWork_FullMethodName          = "/legalai.core.v1.MatterService/StartWork"
-	MatterService_ListReadyDocuments_FullMethodName = "/legalai.core.v1.MatterService/ListReadyDocuments"
-	MatterService_RecordExport_FullMethodName       = "/legalai.core.v1.MatterService/RecordExport"
-	MatterService_CopyWithChanges_FullMethodName    = "/legalai.core.v1.MatterService/CopyWithChanges"
-	MatterService_FindChanges_FullMethodName        = "/legalai.core.v1.MatterService/FindChanges"
+	MatterService_StartWork_FullMethodName       = "/legalai.core.v1.MatterService/StartWork"
+	MatterService_ListReadyFiles_FullMethodName  = "/legalai.core.v1.MatterService/ListReadyFiles"
+	MatterService_RecordExport_FullMethodName    = "/legalai.core.v1.MatterService/RecordExport"
+	MatterService_CopyWithChanges_FullMethodName = "/legalai.core.v1.MatterService/CopyWithChanges"
+	MatterService_FindChanges_FullMethodName     = "/legalai.core.v1.MatterService/FindChanges"
 )
 
 // MatterServiceClient is the client API for MatterService service.
@@ -661,7 +661,7 @@ const (
 // Every call here carries a signed identity.
 type MatterServiceClient interface {
 	StartWork(ctx context.Context, in *StartWorkRequest, opts ...grpc.CallOption) (*StartWorkResponse, error)
-	ListReadyDocuments(ctx context.Context, in *ListReadyDocumentsRequest, opts ...grpc.CallOption) (*ListReadyDocumentsResponse, error)
+	ListReadyFiles(ctx context.Context, in *ListReadyFilesRequest, opts ...grpc.CallOption) (*ListReadyFilesResponse, error)
 	// Writes to the activity log that this person takes a file out of the matter. No file is given without it.
 	RecordExport(ctx context.Context, in *RecordExportRequest, opts ...grpc.CallOption) (*RecordExportResponse, error)
 	// Adds a copy of a Word file to the matter, with changes that a lawyer accepted as
@@ -689,10 +689,10 @@ func (c *matterServiceClient) StartWork(ctx context.Context, in *StartWorkReques
 	return out, nil
 }
 
-func (c *matterServiceClient) ListReadyDocuments(ctx context.Context, in *ListReadyDocumentsRequest, opts ...grpc.CallOption) (*ListReadyDocumentsResponse, error) {
+func (c *matterServiceClient) ListReadyFiles(ctx context.Context, in *ListReadyFilesRequest, opts ...grpc.CallOption) (*ListReadyFilesResponse, error) {
 	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
-	out := new(ListReadyDocumentsResponse)
-	err := c.cc.Invoke(ctx, MatterService_ListReadyDocuments_FullMethodName, in, out, cOpts...)
+	out := new(ListReadyFilesResponse)
+	err := c.cc.Invoke(ctx, MatterService_ListReadyFiles_FullMethodName, in, out, cOpts...)
 	if err != nil {
 		return nil, err
 	}
@@ -736,7 +736,7 @@ func (c *matterServiceClient) FindChanges(ctx context.Context, in *FindChangesRe
 // Every call here carries a signed identity.
 type MatterServiceServer interface {
 	StartWork(context.Context, *StartWorkRequest) (*StartWorkResponse, error)
-	ListReadyDocuments(context.Context, *ListReadyDocumentsRequest) (*ListReadyDocumentsResponse, error)
+	ListReadyFiles(context.Context, *ListReadyFilesRequest) (*ListReadyFilesResponse, error)
 	// Writes to the activity log that this person takes a file out of the matter. No file is given without it.
 	RecordExport(context.Context, *RecordExportRequest) (*RecordExportResponse, error)
 	// Adds a copy of a Word file to the matter, with changes that a lawyer accepted as
@@ -757,8 +757,8 @@ type UnimplementedMatterServiceServer struct{}
 func (UnimplementedMatterServiceServer) StartWork(context.Context, *StartWorkRequest) (*StartWorkResponse, error) {
 	return nil, status.Error(codes.Unimplemented, "method StartWork not implemented")
 }
-func (UnimplementedMatterServiceServer) ListReadyDocuments(context.Context, *ListReadyDocumentsRequest) (*ListReadyDocumentsResponse, error) {
-	return nil, status.Error(codes.Unimplemented, "method ListReadyDocuments not implemented")
+func (UnimplementedMatterServiceServer) ListReadyFiles(context.Context, *ListReadyFilesRequest) (*ListReadyFilesResponse, error) {
+	return nil, status.Error(codes.Unimplemented, "method ListReadyFiles not implemented")
 }
 func (UnimplementedMatterServiceServer) RecordExport(context.Context, *RecordExportRequest) (*RecordExportResponse, error) {
 	return nil, status.Error(codes.Unimplemented, "method RecordExport not implemented")
@@ -808,20 +808,20 @@ func _MatterService_StartWork_Handler(srv interface{}, ctx context.Context, dec 
 	return interceptor(ctx, in, info, handler)
 }
 
-func _MatterService_ListReadyDocuments_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
-	in := new(ListReadyDocumentsRequest)
+func _MatterService_ListReadyFiles_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(ListReadyFilesRequest)
 	if err := dec(in); err != nil {
 		return nil, err
 	}
 	if interceptor == nil {
-		return srv.(MatterServiceServer).ListReadyDocuments(ctx, in)
+		return srv.(MatterServiceServer).ListReadyFiles(ctx, in)
 	}
 	info := &grpc.UnaryServerInfo{
 		Server:     srv,
-		FullMethod: MatterService_ListReadyDocuments_FullMethodName,
+		FullMethod: MatterService_ListReadyFiles_FullMethodName,
 	}
 	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
-		return srv.(MatterServiceServer).ListReadyDocuments(ctx, req.(*ListReadyDocumentsRequest))
+		return srv.(MatterServiceServer).ListReadyFiles(ctx, req.(*ListReadyFilesRequest))
 	}
 	return interceptor(ctx, in, info, handler)
 }
@@ -892,8 +892,8 @@ var MatterService_ServiceDesc = grpc.ServiceDesc{
 			Handler:    _MatterService_StartWork_Handler,
 		},
 		{
-			MethodName: "ListReadyDocuments",
-			Handler:    _MatterService_ListReadyDocuments_Handler,
+			MethodName: "ListReadyFiles",
+			Handler:    _MatterService_ListReadyFiles_Handler,
 		},
 		{
 			MethodName: "RecordExport",

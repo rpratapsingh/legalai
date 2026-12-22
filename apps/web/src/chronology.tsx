@@ -27,11 +27,11 @@ export const when = (d: FoundDate) =>
     ? `${new Date(`${d.day}T00:00:00`).toLocaleDateString("en-IN", { day: "numeric", month: "long" })}, year not stated`
     : day(`${d.day}T00:00:00`);
 
-type Placed = Pick<FoundDate, "passageId" | "documentName" | "page">;
+type Placed = Pick<FoundDate, "passageId" | "fileName" | "page">;
 const asSource = (d: Placed): Source => ({
   kind: "file",
   passageId: d.passageId,
-  title: d.documentName,
+  title: d.fileName,
   citations: [],
   decided: "",
   paragraph: 0,
@@ -45,7 +45,7 @@ export function SourceLink({ date, onOpen }: { date: Placed; onOpen: (s: Source)
       onClick={() => onOpen(asSource(date))}
       className="cursor-pointer border-0 bg-transparent p-0 text-left text-[13px] text-ink underline decoration-line underline-offset-2 hover:decoration-ink"
     >
-      {date.documentName}, page {date.page}
+      {date.fileName}, page {date.page}
     </button>
   );
 }
@@ -211,16 +211,16 @@ export function RunCard({ run, canEdit }: { run: Run; canEdit: boolean }) {
   const done = detail.data?.run.filesDone ?? run.filesDone;
   const title =
     run.status === "waiting"
-      ? `Read ${count(run.files, "document")}, ${count(run.pages, "page")}?`
+      ? `Read ${count(run.files, "file")}, ${count(run.pages, "page")}?`
       : run.status === "planning"
         ? "Planning the task…"
         : run.status === "working"
-          ? `Reading documents: ${done} of ${run.files} done`
+          ? `Reading files: ${done} of ${run.files} done`
           : run.status === "failed"
             ? run.problem
             : run.status === "stopped"
-              ? `Stopped after ${done} of ${run.files} documents`
-              : `Read ${count(run.files, "document")}`;
+              ? `Stopped after ${done} of ${run.files} files`
+              : `Read ${count(run.files, "file")}`;
   return (
     <section aria-label="Chronology task" className="my-4 rounded border border-line p-4">
       <div className="flex items-start justify-between gap-4">
@@ -256,7 +256,7 @@ export function RunCard({ run, canEdit }: { run: Run; canEdit: boolean }) {
             {parts.map((p) => (
               <li key={p.id} className="flex justify-between gap-4 border-t border-line py-1.5">
                 <span className="min-w-0 truncate">
-                  {p.documentName} <span className="text-soft">{count(p.pages, "page")}</span>
+                  {p.fileName} <span className="text-soft">{count(p.pages, "page")}</span>
                 </span>
                 <span className="shrink-0 text-right">
                   {p.status === "partial" || p.status === "failed" ? (
@@ -401,13 +401,13 @@ export function Dates({ matter }: { matter: Matter }) {
             </span>
             {canEdit && runs.isSuccess && !active(last) && (
               <Button disabled={start.isPending} onClick={() => start.mutate()}>
-                {last ? "Read the documents again" : "Build chronology"}
+                {last ? "Read the files again" : "Build chronology"}
               </Button>
             )}
           </div>
           <p className="m-0 mt-1 text-sm text-soft">
-            Dates and time limits in this matter's documents, in the document's own words. End dates we worked out are
-            marked. Some can be missed, such as dates written in words, so do not rely on this list alone.
+            Dates and time limits in this matter's files, in the file's own words. End dates we worked out are marked.
+            Some can be missed, such as dates written in words, so do not rely on this list alone.
           </p>
           {start.error && <Problem error={start.error} />}
           {runs.error && <Problem error={runs.error} retry={() => void runs.refetch()} />}
@@ -419,9 +419,9 @@ export function Dates({ matter }: { matter: Matter }) {
           {dates.data && found.length + limits.length === 0 && !active(last) && (
             <p className="mt-6 text-soft">
               {last?.status === "finished"
-                ? "No dates were found in these documents."
+                ? "No dates were found in these files."
                 : canEdit
-                  ? "Add documents first, then build a chronology from them."
+                  ? "Add files first, then build a chronology from them."
                   : "No chronology has been built yet."}
             </p>
           )}
@@ -487,8 +487,7 @@ export function pick(all: Finding[], words: string, openOnly: boolean, order: Or
     .filter(
       (f) =>
         (!openOnly || f.review === "open") &&
-        (!w ||
-          `${findingWords[f.kind].title} ${textOf(f)?.sentence} ${textOf(f)?.documentName}`.toLowerCase().includes(w)),
+        (!w || `${findingWords[f.kind].title} ${textOf(f)?.sentence} ${textOf(f)?.fileName}`.toLowerCase().includes(w)),
     )
     .sort(
       (a, b) =>

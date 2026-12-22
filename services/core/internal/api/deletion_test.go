@@ -14,7 +14,7 @@ import (
 func (o *testFirm) file(name string) uuid.UUID {
 	o.t.Helper()
 	id := uuid.New()
-	o.sql("INSERT INTO core.documents (id,firm_id,matter_id,name,bytes,status,uploaded_by) VALUES ($1,$2,$3,$4,1,'ready',$5)", id, o.firm, o.matter, name, o.asha)
+	o.sql("INSERT INTO core.files (id,firm_id,matter_id,name,bytes,status,uploaded_by) VALUES ($1,$2,$3,$4,1,'ready',$5)", id, o.firm, o.matter, name, o.asha)
 	return id
 }
 
@@ -38,7 +38,7 @@ func (o *testFirm) due() (n int) {
 func (o *testFirm) hold(want int, by uuid.UUID, what string, target uuid.UUID) string {
 	o.t.Helper()
 	id := uuid.NewString()
-	o.ok(want, by, "POST", "/holds", fmt.Sprintf(`{"id":%q,%q:%q,"reason":"a court ordered it"}`, id, what, target))
+	o.ok(want, by, "POST", "/legal-holds", fmt.Sprintf(`{"id":%q,%q:%q,"reason":"a court ordered it"}`, id, what, target))
 	return id
 }
 
@@ -114,14 +114,14 @@ func TestFilesInTheTrash(t *testing.T) {
 	o.ok(404, o.asha, "PUT", matter+"/trash/"+uuid.NewString(), "")
 	folder := uuid.New()
 	o.sql("INSERT INTO core.folders (id,firm_id,matter_id,name,created_by) VALUES ($1,$2,$3,'F',$4)", folder, o.firm, o.matter, o.asha)
-	o.sql("UPDATE core.documents SET folder_id=$1 WHERE id=$2", folder, file)
+	o.sql("UPDATE core.files SET folder_id=$1 WHERE id=$2", folder, file)
 	o.ok(204, o.asha, "PUT", bin, "")
 	o.ok(204, o.asha, "PUT", bin, "")
-	if got := o.ok(200, o.vera, "GET", matter+"/documents", ""); strings.Contains(got, "notice") || !strings.Contains(got, "letter") {
+	if got := o.ok(200, o.vera, "GET", matter+"/files", ""); strings.Contains(got, "notice") || !strings.Contains(got, "letter") {
 		t.Errorf("the list shows %s", got)
 	}
-	o.ok(404, o.asha, "POST", matter+"/documents/"+file.String()+"/link", "")
-	o.ok(200, o.asha, "POST", matter+"/documents/"+other.String()+"/link", "")
+	o.ok(404, o.asha, "POST", matter+"/files/"+file.String()+"/link", "")
+	o.ok(200, o.asha, "POST", matter+"/files/"+other.String()+"/link", "")
 	o.ok(204, o.asha, "DELETE", matter+"/folders/"+folder.String(), "") // a trashed file does not block its folder
 	if got := o.ok(200, o.vera, "GET", matter+"/trash", ""); !strings.Contains(got, `"name":"notice.pdf"`) || !strings.Contains(got, `"trashedBy":"Asha"`) {
 		t.Errorf("the trash shows %s", got)
@@ -132,7 +132,7 @@ func TestFilesInTheTrash(t *testing.T) {
 	}
 	o.ok(404, o.vera, "DELETE", bin, "")
 	o.ok(204, o.asha, "DELETE", bin, "")
-	o.ok(200, o.asha, "POST", matter+"/documents/"+file.String()+"/link", "")
+	o.ok(200, o.asha, "POST", matter+"/files/"+file.String()+"/link", "")
 }
 
 func TestALegalHoldBlocksEveryStep(t *testing.T) {
@@ -148,7 +148,7 @@ func TestALegalHoldBlocksEveryStep(t *testing.T) {
 		t.Errorf("the owner is told %s", got)
 	}
 	// One admin cannot lift it alone.
-	lift := func(want int, by uuid.UUID, id string) { t.Helper(); o.ok(want, by, "DELETE", "/holds/"+id, "") }
+	lift := func(want int, by uuid.UUID, id string) { t.Helper(); o.ok(want, by, "DELETE", "/legal-holds/"+id, "") }
 	lift(404, o.asha, first)
 	lift(404, o.eve, first)
 	lift(204, o.boss, first)
@@ -226,7 +226,7 @@ func TestErasingLeavesOnlyTheRecord(t *testing.T) {
 	for range 2 {
 		o.sql(`SELECT core.finish_erasing($1)`, id)
 	}
-	for _, table := range []string{"documents", "folders", "work", "matter_members", "matter_access"} {
+	for _, table := range []string{"files", "folders", "work", "matter_members", "matter_access"} {
 		var n int
 		if err := o.admin.QueryRow(ctx, "SELECT count(*) FROM core."+table+" WHERE matter_id=$1", o.matter).Scan(&n); err != nil || n != 0 {
 			t.Errorf("%d rows are left in %s, %v", n, table, err)
@@ -239,7 +239,7 @@ func TestErasingLeavesOnlyTheRecord(t *testing.T) {
 	if len(got) != 1 || got[0].State != DeletionErased || got[0].Counts["files"] != 2 || got[0].Counts["passages"] != 7 || *got[0].DecidedBy != "Boss" || got[0].Matter != "Matter" {
 		t.Errorf("the record says %+v", got)
 	}
-	if l := find(o.log(o.boss, "/log?kind=deletions"), "The matter was erased"); len(l) != 1 || l[0].Matter != "A deleted matter" {
+	if l := find(o.log(o.boss, "/activity?kind=deletions"), "The matter was erased"); len(l) != 1 || l[0].Matter != "A deleted matter" {
 		t.Errorf("the log says %+v", l)
 	}
 }
@@ -257,7 +257,7 @@ func TestAHoldAndAnApprovalAtOnce(t *testing.T) {
 		var approved, held int
 		wg.Go(func() { approved, _ = o.call(o.boss, "POST", "/deletions/"+id, yes) })
 		wg.Go(func() {
-			held, _ = o.call(second, "POST", "/holds", fmt.Sprintf(`{"id":%q,"matterId":%q,"reason":"x"}`, hold, o.matter))
+			held, _ = o.call(second, "POST", "/legal-holds", fmt.Sprintf(`{"id":%q,"matterId":%q,"reason":"x"}`, hold, o.matter))
 		})
 		wg.Wait()
 		if held != 204 || approved != 204 && approved != 409 {
@@ -267,8 +267,8 @@ func TestAHoldAndAnApprovalAtOnce(t *testing.T) {
 		if o.due() != 0 {
 			t.Fatal("a held matter is due")
 		}
-		o.ok(204, o.boss, "DELETE", "/holds/"+hold, "")
-		o.ok(204, second, "DELETE", "/holds/"+hold, "")
+		o.ok(204, o.boss, "DELETE", "/legal-holds/"+hold, "")
+		o.ok(204, second, "DELETE", "/legal-holds/"+hold, "")
 		if approved == 204 {
 			o.ok(204, o.asha, "DELETE", "/trash/"+o.matter.String(), "")
 		} else {

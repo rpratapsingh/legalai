@@ -556,7 +556,7 @@ func (a *Activities) UseTool(ctx context.Context, id, step string) (Used, error)
 		}
 	}
 	var out outcome
-	if err == nil && name == "review_documents" {
+	if err == nil && name == "review_files" {
 		var parts []string
 		if parts, out, err = a.split(ctx, t, step, c.input); len(parts) > 0 {
 			return Used{Parts: parts}, err // its result comes from Gather

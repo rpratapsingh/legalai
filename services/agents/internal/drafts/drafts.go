@@ -127,7 +127,7 @@ func (a *Activities) begin(ctx context.Context, who authz.AccessScope, run, id s
 		err := tx.QueryRow(ctx, `UPDATE agents.draft_sections s SET status='writing', note='' FROM agents.drafts d
 			WHERE s.id=$1 AND s.run_id=$2 AND s.status IN ('queued','writing') AND d.id=s.draft_id
 			RETURNING d.title, s.heading, s.template, s.ask, (SELECT coalesce(max(version),0) FROM agents.draft_blocks WHERE section_id=s.id),
-				ARRAY(SELECT document_id::text FROM agents.draft_files WHERE draft_id=d.id ORDER BY 1)`, id, run).Scan(&s.title, &s.heading, &s.template, &s.ask, &s.version, &s.files)
+				ARRAY(SELECT file_id::text FROM agents.draft_files WHERE draft_id=d.id ORDER BY 1)`, id, run).Scan(&s.title, &s.heading, &s.template, &s.ask, &s.version, &s.files)
 		if errors.Is(err, pgx.ErrNoRows) {
 			return nil
 		}
@@ -395,13 +395,13 @@ func (a *Activities) search(ctx context.Context, run string, matter uuid.UUID, f
 			}
 		}
 		q = string([]rune(q)[:min(len([]rune(q)), 2000)])
-		r, err := a.Files.SearchMatter(authz.Pass(ctx, who), &spb.SearchMatterRequest{MatterId: matter.String(), Query: q, Limit: int32(each), DocumentIds: files})
+		r, err := a.Files.SearchMatter(authz.Pass(ctx, who), &spb.SearchMatterRequest{MatterId: matter.String(), Query: q, Limit: int32(each), FileIds: files})
 		if err != nil {
 			return nil, err
 		}
 		var l []writer.Source
 		for _, p := range r.Passages {
-			l = append(l, writer.Source{Kind: writer.File, ID: p.Id, Title: p.DocumentName, Text: p.Text, Page: int(p.Page)})
+			l = append(l, writer.Source{Kind: writer.File, ID: p.Id, Title: p.FileName, Text: p.Text, Page: int(p.Page)})
 		}
 		lists = append(lists, l)
 		if !law {
@@ -450,7 +450,7 @@ func (a *Activities) FindSource(ctx context.Context, run, id string) error {
 	var words string
 	var files []string
 	if err := a.Base.Save(ctx, who, "reading the block", func(tx pgx.Tx) error {
-		return tx.QueryRow(ctx, `SELECT b.text, ARRAY(SELECT document_id::text FROM agents.draft_files WHERE draft_id=r.draft_id) FROM agents.draft_blocks b, agents.draft_runs r WHERE b.id=$1 AND r.id=$2`, id, run).Scan(&words, &files)
+		return tx.QueryRow(ctx, `SELECT b.text, ARRAY(SELECT file_id::text FROM agents.draft_files WHERE draft_id=r.draft_id) FROM agents.draft_blocks b, agents.draft_runs r WHERE b.id=$1 AND r.id=$2`, id, run).Scan(&words, &files)
 	}); err != nil {
 		return err
 	}

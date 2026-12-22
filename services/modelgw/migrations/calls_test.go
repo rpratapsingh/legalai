@@ -128,7 +128,7 @@ func (w *world) deletion(document *uuid.UUID) uuid.UUID {
 
 func (w *world) deletionOf(matter uuid.UUID, document *uuid.UUID, state string) uuid.UUID {
 	id := uuid.New()
-	w.sql("INSERT INTO core.deletions (id,firm_id,matter_id,client_id,document_id,matter,client,state,asked_by,decided_by,erase_after) VALUES ($1,$2,$3,$4,$5,'P','C',$6,$7,$8,now())",
+	w.sql("INSERT INTO core.deletions (id,firm_id,matter_id,client_id,file_id,matter,client,state,asked_by,decided_by,erase_after) VALUES ($1,$2,$3,$4,$5,'P','C',$6,$7,$8,now())",
 		id, w.firm, matter, w.client, document, state, w.owner, uuid.New())
 	return id
 }

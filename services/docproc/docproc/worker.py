@@ -76,9 +76,9 @@ class _Carry(ActivityInboundInterceptor):
 
 
 def metrics() -> bytes:
-    lines = ["# TYPE legalai_documents_read_total counter"]
-    lines += [f'legalai_documents_read_total{{outcome="{o}"}} {COUNTS[o]}' for o in ("ok", "again", "ended")]
-    lines += ["# TYPE legalai_document_pages_total counter", f"legalai_document_pages_total {COUNTS['pages']}"]
+    lines = ["# TYPE legalai_files_read_total counter"]
+    lines += [f'legalai_files_read_total{{outcome="{o}"}} {COUNTS[o]}' for o in ("ok", "again", "ended")]
+    lines += ["# TYPE legalai_file_pages_total counter", f"legalai_file_pages_total {COUNTS['pages']}"]
     return ("\n".join(lines) + "\n").encode()
 
 

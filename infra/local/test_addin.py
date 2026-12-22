@@ -40,17 +40,17 @@ _, client = asha.call("POST", "/api/core/v1/clients", {"name": "Add-in Test Clie
 _, matter = asha.call(
     "POST", "/api/core/v1/matters", {"clientId": client["id"], "name": "Add-in papers", "kind": "contract"}
 )
-docs = f"/api/core/v1/matters/{matter['id']}/documents"
+docs = f"/api/core/v1/matters/{matter['id']}/files"
 add(asha, docs, "supply.docx", word(LINES))
-file = wait(
-    "the file", lambda: next((d for d in asha.call("GET", docs)[1]["documents"] if d["status"] == "ready"), None)
-)["id"]
+file = wait("the file", lambda: next((d for d in asha.call("GET", docs)[1]["files"] if d["status"] == "ready"), None))[
+    "id"
+]
 review = str(uuid.uuid4())
 path = f"/api/agents/v1/contracts/{review}"
 asha.call(
     "POST",
     f"/api/agents/v1/matters/{matter['id']}/contracts",
-    {"id": review, "documentId": file, "playbookId": PLAYBOOK},
+    {"id": review, "fileId": file, "playbookId": PLAYBOOK},
 )
 rules = wait("the review", lambda: (r := asha.call("GET", path)[1]) and not r["working"] and r or None, 420)["rules"]
 
@@ -91,7 +91,7 @@ check(
     [(p, panel(key, m, p)[0]) for m, p in beyond],
 )
 check("putting edits into Word is written down first", panel(key, "POST", path + "/word")[0] == 204)
-log = [e["what"] for e in asha.call("GET", f"/api/core/v1/matters/{matter['id']}/log")[1]["entries"]]
+log = [e["what"] for e in asha.call("GET", f"/api/core/v1/matters/{matter['id']}/activity")[1]["entries"]]
 check("and the matter's log says so", "Put edits of a contract review into Word" in log, log[:4])
 second = asha.call("POST", "/api/core/v1/auth/addin")[1]["key"]
 check(

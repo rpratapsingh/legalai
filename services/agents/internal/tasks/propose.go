@@ -89,12 +89,12 @@ func (a *Activities) proposal(ctx context.Context, t task, step string, in input
 		return "", nil, err
 	}
 	chosen := docs
-	if len(in.Documents) > 0 {
-		chosen = []*corepb.ReadyDocument{}
-		for _, name := range in.Documents {
+	if len(in.Files) > 0 {
+		chosen = []*corepb.ReadyFile{}
+		for _, name := range in.Files {
 			d := find(docs, name)
 			if d == nil {
-				return fmt.Sprintf("There is no file called %q. Call list_documents to see the names.", name), nil, nil
+				return fmt.Sprintf("There is no file called %q. Call list_files to see the names.", name), nil, nil
 			}
 			chosen = append(chosen, d)
 		}

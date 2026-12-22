@@ -39,8 +39,8 @@ export function SaveFile({
   const save = useMutation({
     mutationFn: async () => {
       const link = await read(
-        core.POST("/v1/matters/{matterId}/documents/{documentId}/link", {
-          params: { path: { matterId, documentId: id }, query: { save: true } },
+        core.POST("/v1/matters/{matterId}/files/{fileId}/link", {
+          params: { path: { matterId, fileId: id }, query: { save: true } },
         }),
       );
       const got = await fetch(link.url, { credentials: "omit", referrerPolicy: "no-referrer", cache: "no-store" });

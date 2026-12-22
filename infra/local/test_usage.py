@@ -12,7 +12,7 @@ asha, bilal, admin = (Person().sign_in(n) for n in ("asha", "bilal", "admin"))
 name = f"Usage {uuid.uuid4().hex[:8]}"
 _, client = asha.call("POST", CORE + "/clients", {"name": "Usage Test Client"})
 _, matter = asha.call("POST", CORE + "/matters", {"clientId": client["id"], "name": name, "kind": "contract"})
-docs = f"{CORE}/matters/{matter['id']}/documents"
+docs = f"{CORE}/matters/{matter['id']}/files"
 
 
 def usage():
@@ -54,7 +54,7 @@ start = usage()
 try:
     check("there is no limit to begin with", limit() == 204)
     add(asha, docs, "agreement.pdf", typed_pdf(TYPED))
-    wait("the file", lambda: all(d["status"] == "ready" for d in asha.call("GET", docs)[1]["documents"]) or None)
+    wait("the file", lambda: all(d["status"] == "ready" for d in asha.call("GET", docs)[1]["files"]) or None)
     read = wait("the file to be counted", lambda: of_matter(u := usage()) and u or None, 30)
     check("making a file searchable is counted for its matter", of_matter(read) > 0)
     code, question = ask()

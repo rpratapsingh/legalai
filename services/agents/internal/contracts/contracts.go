@@ -92,7 +92,7 @@ func (a *Activities) begin(ctx context.Context, who authz.AccessScope, run, id s
 	r.id = id
 	err = a.Base.Save(ctx, who, "starting the rule", func(tx pgx.Tx) error {
 		err := tx.QueryRow(ctx, `UPDATE agents.contract_rules r SET status='reading' FROM agents.contract_reviews c WHERE r.id=$1 AND r.run_id=$2 AND r.status IN ('queued','reading') AND c.id=r.review_id
-			RETURNING c.id::text, c.document_id::text, c.unread, r.topic, r.want, r.fallback, r.never, r.clause, r.required, r.read_to`, id, run).
+			RETURNING c.id::text, c.file_id::text, c.unread, r.topic, r.want, r.fallback, r.never, r.clause, r.required, r.read_to`, id, run).
 			Scan(&r.review, &r.document, &r.unread, &r.topic, &r.want, &r.fallback, &r.never, &r.clause, &r.required, &r.from)
 		if errors.Is(err, pgx.ErrNoRows) {
 			return nil
@@ -122,7 +122,7 @@ func (a *Activities) Do(ctx context.Context, run, id string) error {
 				return err
 			}
 		}
-		l, err := a.Files.ListPassages(authz.Pass(ctx, who), &spb.ListPassagesRequest{DocumentId: r.document, FromOrdinal: int32(from), Limit: int32(batch)})
+		l, err := a.Files.ListPassages(authz.Pass(ctx, who), &spb.ListPassagesRequest{FileId: r.document, FromOrdinal: int32(from), Limit: int32(batch)})
 		if err != nil {
 			return job.Plain("reading the contract", err)
 		}
@@ -324,7 +324,7 @@ func (a *Activities) stands(ctx context.Context, run string, r rule, out result)
 		if err != nil {
 			return out, err
 		}
-		l, err := a.Files.ListPassages(authz.Pass(ctx, who), &spb.ListPassagesRequest{DocumentId: r.document, FromOrdinal: int32(from), Limit: 50})
+		l, err := a.Files.ListPassages(authz.Pass(ctx, who), &spb.ListPassagesRequest{FileId: r.document, FromOrdinal: int32(from), Limit: 50})
 		if err != nil {
 			return out, err
 		}

@@ -76,7 +76,7 @@ func (Outcome) EnumDescriptor() ([]byte, []int) {
 type UnlockRequest struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
 	MatterId      string                 `protobuf:"bytes,1,opt,name=matter_id,json=matterId,proto3" json:"matter_id,omitempty"`
-	DocumentId    string                 `protobuf:"bytes,2,opt,name=document_id,json=documentId,proto3" json:"document_id,omitempty"`
+	FileId        string                 `protobuf:"bytes,2,opt,name=file_id,json=fileId,proto3" json:"file_id,omitempty"`
 	Password      string                 `protobuf:"bytes,3,opt,name=password,proto3" json:"password,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
@@ -119,9 +119,9 @@ func (x *UnlockRequest) GetMatterId() string {
 	return ""
 }
 
-func (x *UnlockRequest) GetDocumentId() string {
+func (x *UnlockRequest) GetFileId() string {
 	if x != nil {
-		return x.DocumentId
+		return x.FileId
 	}
 	return ""
 }
@@ -189,11 +189,10 @@ var File_legalai_ingest_v1_ingest_proto protoreflect.FileDescriptor
 
 const file_legalai_ingest_v1_ingest_proto_rawDesc = "" +
 	"\n" +
-	"\x1elegalai/ingest/v1/ingest.proto\x12\x11legalai.ingest.v1\"i\n" +
+	"\x1elegalai/ingest/v1/ingest.proto\x12\x11legalai.ingest.v1\"a\n" +
 	"\rUnlockRequest\x12\x1b\n" +
-	"\tmatter_id\x18\x01 \x01(\tR\bmatterId\x12\x1f\n" +
-	"\vdocument_id\x18\x02 \x01(\tR\n" +
-	"documentId\x12\x1a\n" +
+	"\tmatter_id\x18\x01 \x01(\tR\bmatterId\x12\x17\n" +
+	"\afile_id\x18\x02 \x01(\tR\x06fileId\x12\x1a\n" +
 	"\bpassword\x18\x03 \x01(\tR\bpassword\"\\\n" +
 	"\x0eUnlockResponse\x124\n" +
 	"\aoutcome\x18\x01 \x01(\x0e2\x1a.legalai.ingest.v1.OutcomeR\aoutcome\x12\x14\n" +

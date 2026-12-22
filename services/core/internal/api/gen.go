@@ -17,6 +17,42 @@ import (
 	openapi_types "github.com/oapi-codegen/runtime/types"
 )
 
+// Defines values for ActivityKind.
+const (
+	ActivityAccess    ActivityKind = "access"
+	ActivityDecisions ActivityKind = "decisions"
+	ActivityDeletions ActivityKind = "deletions"
+	ActivityExports   ActivityKind = "exports"
+	ActivityFiles     ActivityKind = "files"
+	ActivityLibrary   ActivityKind = "library"
+	ActivitySignin    ActivityKind = "signin"
+	ActivityUse       ActivityKind = "use"
+)
+
+// Valid indicates whether the value is a known member of the ActivityKind enum.
+func (e ActivityKind) Valid() bool {
+	switch e {
+	case ActivityAccess:
+		return true
+	case ActivityDecisions:
+		return true
+	case ActivityDeletions:
+		return true
+	case ActivityExports:
+		return true
+	case ActivityFiles:
+		return true
+	case ActivityLibrary:
+		return true
+	case ActivitySignin:
+		return true
+	case ActivityUse:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for DeletionRecordState.
 const (
 	DeletionAsked   DeletionRecordState = "asked"
@@ -41,39 +77,6 @@ func (e DeletionRecordState) Valid() bool {
 	}
 }
 
-// Defines values for DocumentStatus.
-const (
-	Checking      DocumentStatus = "checking"
-	Failed        DocumentStatus = "failed"
-	Indexing      DocumentStatus = "indexing"
-	NeedsPassword DocumentStatus = "needs_password"
-	Reading       DocumentStatus = "reading"
-	Ready         DocumentStatus = "ready"
-	Uploading     DocumentStatus = "uploading"
-)
-
-// Valid indicates whether the value is a known member of the DocumentStatus enum.
-func (e DocumentStatus) Valid() bool {
-	switch e {
-	case Checking:
-		return true
-	case Failed:
-		return true
-	case Indexing:
-		return true
-	case NeedsPassword:
-		return true
-	case Reading:
-		return true
-	case Ready:
-		return true
-	case Uploading:
-		return true
-	default:
-		return false
-	}
-}
-
 // Defines values for FileLinkKind.
 const (
 	Pdf  FileLinkKind = "pdf"
@@ -89,6 +92,39 @@ func (e FileLinkKind) Valid() bool {
 	case Text:
 		return true
 	case Word:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for FileStatus.
+const (
+	Checking      FileStatus = "checking"
+	Failed        FileStatus = "failed"
+	Indexing      FileStatus = "indexing"
+	NeedsPassword FileStatus = "needs_password"
+	Reading       FileStatus = "reading"
+	Ready         FileStatus = "ready"
+	Uploading     FileStatus = "uploading"
+)
+
+// Valid indicates whether the value is a known member of the FileStatus enum.
+func (e FileStatus) Valid() bool {
+	switch e {
+	case Checking:
+		return true
+	case Failed:
+		return true
+	case Indexing:
+		return true
+	case NeedsPassword:
+		return true
+	case Reading:
+		return true
+	case Ready:
+		return true
+	case Uploading:
 		return true
 	default:
 		return false
@@ -176,42 +212,6 @@ func (e LibraryVersionState) Valid() bool {
 	case VersionSuggested:
 		return true
 	case VersionWithdrawn:
-		return true
-	default:
-		return false
-	}
-}
-
-// Defines values for LogKind.
-const (
-	LogAccess    LogKind = "access"
-	LogDecisions LogKind = "decisions"
-	LogDeletions LogKind = "deletions"
-	LogExports   LogKind = "exports"
-	LogFiles     LogKind = "files"
-	LogLibrary   LogKind = "library"
-	LogSignin    LogKind = "signin"
-	LogUse       LogKind = "use"
-)
-
-// Valid indicates whether the value is a known member of the LogKind enum.
-func (e LogKind) Valid() bool {
-	switch e {
-	case LogAccess:
-		return true
-	case LogDecisions:
-		return true
-	case LogDeletions:
-		return true
-	case LogExports:
-		return true
-	case LogFiles:
-		return true
-	case LogLibrary:
-		return true
-	case LogSignin:
-		return true
-	case LogUse:
 		return true
 	default:
 		return false
@@ -309,6 +309,28 @@ type AccessPerson struct {
 	Role    Role   `json:"role"`
 }
 
+// Activity defines model for Activity.
+type Activity struct {
+	Entries []ActivityEntry `json:"entries"`
+	More    bool            `json:"more"`
+}
+
+// ActivityEntry defines model for ActivityEntry.
+type ActivityEntry struct {
+	At     time.Time `json:"at"`
+	Client string    `json:"client"`
+	Id     int64     `json:"id"`
+	Matter string    `json:"matter"`
+
+	// Restricted A matter that is closed to the person who asks.
+	Restricted bool   `json:"restricted"`
+	What       string `json:"what"`
+	Who        string `json:"who"`
+}
+
+// ActivityKind defines model for ActivityKind.
+type ActivityKind string
+
 // Client defines model for Client.
 type Client struct {
 	Id openapi_types.UUID `json:"id"`
@@ -372,45 +394,55 @@ type DeletionRecord struct {
 // DeletionRecordState defines model for DeletionRecord.State.
 type DeletionRecordState string
 
-// Document defines model for Document.
-type Document struct {
-	Bytes     int64     `json:"bytes"`
-	CreatedAt time.Time `json:"createdAt"`
-
-	// FolderId Left out when the file is in no folder.
-	FolderId *openapi_types.UUID `json:"folderId,omitempty"`
-	Id       openapi_types.UUID  `json:"id"`
-	Name     string              `json:"name"`
-	Pages    int                 `json:"pages"`
-	Problem  string              `json:"problem"`
-	Status   DocumentStatus      `json:"status"`
-	Warnings []string            `json:"warnings"`
+// EthicalWall defines model for EthicalWall.
+type EthicalWall struct {
+	ClientId   *openapi_types.UUID `json:"clientId,omitempty"`
+	ClientName string              `json:"clientName"`
+	CreatedAt  time.Time           `json:"createdAt"`
+	CreatedBy  string              `json:"createdBy"`
+	GroupId    *openapi_types.UUID `json:"groupId,omitempty"`
+	Id         openapi_types.UUID  `json:"id"`
+	MatterId   *openapi_types.UUID `json:"matterId,omitempty"`
+	PersonId   *openapi_types.UUID `json:"personId,omitempty"`
+	Reason     string              `json:"reason"`
+	Target     string              `json:"target"`
+	Who        string              `json:"who"`
 }
 
-// DocumentHit defines model for DocumentHit.
-type DocumentHit struct {
-	DocumentId openapi_types.UUID `json:"documentId"`
-	Name       string             `json:"name"`
-	Page       int                `json:"page"`
-	PassageId  openapi_types.UUID `json:"passageId"`
-	Text       string             `json:"text"`
+// EthicalWallList defines model for EthicalWallList.
+type EthicalWallList struct {
+	Walls []EthicalWall `json:"walls"`
 }
 
-// DocumentHits defines model for DocumentHits.
-type DocumentHits struct {
-	Hits []DocumentHit `json:"hits"`
+// EthicalWallTarget defines model for EthicalWallTarget.
+type EthicalWallTarget struct {
+	ClientId   *openapi_types.UUID `json:"clientId,omitempty"`
+	ClientName string              `json:"clientName"`
+	MatterId   *openapi_types.UUID `json:"matterId,omitempty"`
+	Name       string              `json:"name"`
+}
+
+// EthicalWallTargetList defines model for EthicalWallTargetList.
+type EthicalWallTargetList struct {
+	Targets []EthicalWallTarget `json:"targets"`
+}
+
+// FileHit defines model for FileHit.
+type FileHit struct {
+	FileId    openapi_types.UUID `json:"fileId"`
+	Name      string             `json:"name"`
+	Page      int                `json:"page"`
+	PassageId openapi_types.UUID `json:"passageId"`
+	Text      string             `json:"text"`
+}
+
+// FileHits defines model for FileHits.
+type FileHits struct {
+	Hits []FileHit `json:"hits"`
 
 	// KeywordOnly Only exact words were searched this time.
 	KeywordOnly bool `json:"keywordOnly"`
 }
-
-// DocumentList defines model for DocumentList.
-type DocumentList struct {
-	Documents []Document `json:"documents"`
-}
-
-// DocumentStatus defines model for DocumentStatus.
-type DocumentStatus string
 
 // FileLink defines model for FileLink.
 type FileLink struct {
@@ -422,6 +454,9 @@ type FileLink struct {
 
 // FileLinkKind A Word file opens as the text we read from it, in contracts/document-format.
 type FileLinkKind string
+
+// FileStatus defines model for FileStatus.
+type FileStatus string
 
 // FileTrash defines model for FileTrash.
 type FileTrash struct {
@@ -475,8 +510,11 @@ type GroupList struct {
 	Groups []Group `json:"groups"`
 }
 
-// Hold defines model for Hold.
-type Hold struct {
+// Kind defines model for Kind.
+type Kind string
+
+// LegalHold defines model for LegalHold.
+type LegalHold struct {
 	ClientId    *openapi_types.UUID `json:"clientId,omitempty"`
 	ClientName  string              `json:"clientName"`
 	Id          openapi_types.UUID  `json:"id"`
@@ -491,13 +529,10 @@ type Hold struct {
 	Reason   string    `json:"reason"`
 }
 
-// HoldList defines model for HoldList.
-type HoldList struct {
-	Holds []Hold `json:"holds"`
+// LegalHoldList defines model for LegalHoldList.
+type LegalHoldList struct {
+	Holds []LegalHold `json:"holds"`
 }
-
-// Kind defines model for Kind.
-type Kind string
 
 // LibraryDecision defines model for LibraryDecision.
 type LibraryDecision struct {
@@ -600,28 +635,6 @@ type LibraryVersion struct {
 // LibraryVersionState defines model for LibraryVersion.State.
 type LibraryVersionState string
 
-// Log defines model for Log.
-type Log struct {
-	Entries []LogEntry `json:"entries"`
-	More    bool       `json:"more"`
-}
-
-// LogEntry defines model for LogEntry.
-type LogEntry struct {
-	At     time.Time `json:"at"`
-	Client string    `json:"client"`
-	Id     int64     `json:"id"`
-	Matter string    `json:"matter"`
-
-	// Restricted A matter that is closed to the person who asks.
-	Restricted bool   `json:"restricted"`
-	What       string `json:"what"`
-	Who        string `json:"who"`
-}
-
-// LogKind defines model for LogKind.
-type LogKind string
-
 // Matter defines model for Matter.
 type Matter struct {
 	CaseNumber    string             `json:"caseNumber"`
@@ -634,6 +647,26 @@ type Matter struct {
 	OpposingParty string             `json:"opposingParty"`
 	Role          Role               `json:"role"`
 	Status        string             `json:"status"`
+}
+
+// MatterFile defines model for MatterFile.
+type MatterFile struct {
+	Bytes     int64     `json:"bytes"`
+	CreatedAt time.Time `json:"createdAt"`
+
+	// FolderId Left out when the file is in no folder.
+	FolderId *openapi_types.UUID `json:"folderId,omitempty"`
+	Id       openapi_types.UUID  `json:"id"`
+	Name     string              `json:"name"`
+	Pages    int                 `json:"pages"`
+	Problem  string              `json:"problem"`
+	Status   FileStatus          `json:"status"`
+	Warnings []string            `json:"warnings"`
+}
+
+// MatterFileList defines model for MatterFileList.
+type MatterFileList struct {
+	Files []MatterFile `json:"files"`
 }
 
 // MatterList defines model for MatterList.
@@ -660,7 +693,7 @@ type Me struct {
 
 // Move defines model for Move.
 type Move struct {
-	DocumentIds []openapi_types.UUID `json:"documentIds"`
+	FileIds []openapi_types.UUID `json:"fileIds"`
 
 	// FolderId Leave out to take the files out of their folders.
 	FolderId *openapi_types.UUID `json:"folderId,omitempty"`
@@ -671,15 +704,18 @@ type NewClient struct {
 	Name string `json:"name"`
 }
 
-// NewDocument defines model for NewDocument.
-type NewDocument struct {
-	Bytes    int64               `json:"bytes"`
-	FolderId *openapi_types.UUID `json:"folderId,omitempty"`
-	Name     string              `json:"name"`
+// NewEthicalWall defines model for NewEthicalWall.
+type NewEthicalWall struct {
+	ClientId *openapi_types.UUID `json:"clientId,omitempty"`
+	GroupId  *openapi_types.UUID `json:"groupId,omitempty"`
+	Id       openapi_types.UUID  `json:"id"`
+	MatterId *openapi_types.UUID `json:"matterId,omitempty"`
+	PersonId *openapi_types.UUID `json:"personId,omitempty"`
+	Reason   string              `json:"reason"`
 }
 
-// NewHold defines model for NewHold.
-type NewHold struct {
+// NewLegalHold defines model for NewLegalHold.
+type NewLegalHold struct {
 	ClientId *openapi_types.UUID `json:"clientId,omitempty"`
 	Id       openapi_types.UUID  `json:"id"`
 	MatterId *openapi_types.UUID `json:"matterId,omitempty"`
@@ -711,6 +747,13 @@ type NewMatter struct {
 	OpposingParty *string            `json:"opposingParty,omitempty"`
 }
 
+// NewMatterFile defines model for NewMatterFile.
+type NewMatterFile struct {
+	Bytes    int64               `json:"bytes"`
+	FolderId *openapi_types.UUID `json:"folderId,omitempty"`
+	Name     string              `json:"name"`
+}
+
 // NewPerson defines model for NewPerson.
 type NewPerson struct {
 	Email   string             `json:"email"`
@@ -723,16 +766,6 @@ type NewPerson struct {
 type NewSyncKey struct {
 	Id  openapi_types.UUID `json:"id"`
 	Key string             `json:"key"`
-}
-
-// NewWall defines model for NewWall.
-type NewWall struct {
-	ClientId *openapi_types.UUID `json:"clientId,omitempty"`
-	GroupId  *openapi_types.UUID `json:"groupId,omitempty"`
-	Id       openapi_types.UUID  `json:"id"`
-	MatterId *openapi_types.UUID `json:"matterId,omitempty"`
-	PersonId *openapi_types.UUID `json:"personId,omitempty"`
-	Reason   string              `json:"reason"`
 }
 
 // Orphan defines model for Orphan.
@@ -864,39 +897,6 @@ type WaitToUnlock struct {
 	Minutes int `json:"minutes"`
 }
 
-// Wall defines model for Wall.
-type Wall struct {
-	ClientId   *openapi_types.UUID `json:"clientId,omitempty"`
-	ClientName string              `json:"clientName"`
-	CreatedAt  time.Time           `json:"createdAt"`
-	CreatedBy  string              `json:"createdBy"`
-	GroupId    *openapi_types.UUID `json:"groupId,omitempty"`
-	Id         openapi_types.UUID  `json:"id"`
-	MatterId   *openapi_types.UUID `json:"matterId,omitempty"`
-	PersonId   *openapi_types.UUID `json:"personId,omitempty"`
-	Reason     string              `json:"reason"`
-	Target     string              `json:"target"`
-	Who        string              `json:"who"`
-}
-
-// WallList defines model for WallList.
-type WallList struct {
-	Walls []Wall `json:"walls"`
-}
-
-// WallTarget defines model for WallTarget.
-type WallTarget struct {
-	ClientId   *openapi_types.UUID `json:"clientId,omitempty"`
-	ClientName string              `json:"clientName"`
-	MatterId   *openapi_types.UUID `json:"matterId,omitempty"`
-	Name       string              `json:"name"`
-}
-
-// WallTargetList defines model for WallTargetList.
-type WallTargetList struct {
-	Targets []WallTarget `json:"targets"`
-}
-
 // WordProblem defines model for WordProblem.
 type WordProblem struct {
 	Reason WordProblemReason `json:"reason"`
@@ -913,8 +913,8 @@ type WordTemplate struct {
 // Before defines model for Before.
 type Before = int64
 
-// DocumentId defines model for DocumentId.
-type DocumentId = openapi_types.UUID
+// FileId defines model for FileId.
+type FileId = openapi_types.UUID
 
 // From defines model for From.
 type From = openapi_types.Date
@@ -930,6 +930,35 @@ type Person = openapi_types.UUID
 
 // To defines model for To.
 type To = openapi_types.Date
+
+// ReadActivityParams defines parameters for ReadActivity.
+type ReadActivityParams struct {
+	Person *Person       `form:"person,omitempty" json:"person,omitempty"`
+	Kind   *ActivityKind `form:"kind,omitempty" json:"kind,omitempty"`
+
+	// From The first day, in India.
+	From *From `form:"from,omitempty" json:"from,omitempty"`
+
+	// To The last day, in India.
+	To *To `form:"to,omitempty" json:"to,omitempty"`
+
+	// Before Entries older than this one.
+	Before *Before       `form:"before,omitempty" json:"before,omitempty"`
+	Matter *MatterFilter `form:"matter,omitempty" json:"matter,omitempty"`
+}
+
+// ExportActivityParams defines parameters for ExportActivity.
+type ExportActivityParams struct {
+	Person *Person       `form:"person,omitempty" json:"person,omitempty"`
+	Kind   *ActivityKind `form:"kind,omitempty" json:"kind,omitempty"`
+
+	// From The first day, in India.
+	From *From `form:"from,omitempty" json:"from,omitempty"`
+
+	// To The last day, in India.
+	To     *To           `form:"to,omitempty" json:"to,omitempty"`
+	Matter *MatterFilter `form:"matter,omitempty" json:"matter,omitempty"`
+}
 
 // DecideDeletionJSONBody defines body for DecideDeletion for application/json ContentType.
 type DecideDeletionJSONBody struct {
@@ -951,59 +980,15 @@ type RetireLibraryItemJSONBody struct {
 	Retired bool `json:"retired"`
 }
 
-// ReadLogParams defines parameters for ReadLog.
-type ReadLogParams struct {
-	Person *Person  `form:"person,omitempty" json:"person,omitempty"`
-	Kind   *LogKind `form:"kind,omitempty" json:"kind,omitempty"`
-
-	// From The first day, in India.
-	From *From `form:"from,omitempty" json:"from,omitempty"`
-
-	// To The last day, in India.
-	To *To `form:"to,omitempty" json:"to,omitempty"`
-
-	// Before Entries older than this one.
-	Before *Before       `form:"before,omitempty" json:"before,omitempty"`
-	Matter *MatterFilter `form:"matter,omitempty" json:"matter,omitempty"`
-}
-
-// ExportLogParams defines parameters for ExportLog.
-type ExportLogParams struct {
-	Person *Person  `form:"person,omitempty" json:"person,omitempty"`
-	Kind   *LogKind `form:"kind,omitempty" json:"kind,omitempty"`
-
-	// From The first day, in India.
-	From *From `form:"from,omitempty" json:"from,omitempty"`
-
-	// To The last day, in India.
-	To     *To           `form:"to,omitempty" json:"to,omitempty"`
-	Matter *MatterFilter `form:"matter,omitempty" json:"matter,omitempty"`
-}
-
 // GiveOwnerJSONBody defines body for GiveOwner for application/json ContentType.
 type GiveOwnerJSONBody struct {
 	PersonId openapi_types.UUID `json:"personId"`
 }
 
-// SearchDocumentsJSONBody defines body for SearchDocuments for application/json ContentType.
-type SearchDocumentsJSONBody struct {
-	Query string `json:"query"`
-}
-
-// LinkDocumentParams defines parameters for LinkDocument.
-type LinkDocumentParams struct {
-	Save *bool `form:"save,omitempty" json:"save,omitempty"`
-}
-
-// SetGroupRoleJSONBody defines body for SetGroupRole for application/json ContentType.
-type SetGroupRoleJSONBody struct {
-	Role Role `json:"role"`
-}
-
-// ReadMatterLogParams defines parameters for ReadMatterLog.
-type ReadMatterLogParams struct {
-	Person *Person  `form:"person,omitempty" json:"person,omitempty"`
-	Kind   *LogKind `form:"kind,omitempty" json:"kind,omitempty"`
+// ReadMatterActivityParams defines parameters for ReadMatterActivity.
+type ReadMatterActivityParams struct {
+	Person *Person       `form:"person,omitempty" json:"person,omitempty"`
+	Kind   *ActivityKind `form:"kind,omitempty" json:"kind,omitempty"`
 
 	// From The first day, in India.
 	From *From `form:"from,omitempty" json:"from,omitempty"`
@@ -1015,16 +1000,31 @@ type ReadMatterLogParams struct {
 	Before *Before `form:"before,omitempty" json:"before,omitempty"`
 }
 
-// ExportMatterLogParams defines parameters for ExportMatterLog.
-type ExportMatterLogParams struct {
-	Person *Person  `form:"person,omitempty" json:"person,omitempty"`
-	Kind   *LogKind `form:"kind,omitempty" json:"kind,omitempty"`
+// ExportMatterActivityParams defines parameters for ExportMatterActivity.
+type ExportMatterActivityParams struct {
+	Person *Person       `form:"person,omitempty" json:"person,omitempty"`
+	Kind   *ActivityKind `form:"kind,omitempty" json:"kind,omitempty"`
 
 	// From The first day, in India.
 	From *From `form:"from,omitempty" json:"from,omitempty"`
 
 	// To The last day, in India.
 	To *To `form:"to,omitempty" json:"to,omitempty"`
+}
+
+// SearchFilesJSONBody defines body for SearchFiles for application/json ContentType.
+type SearchFilesJSONBody struct {
+	Query string `json:"query"`
+}
+
+// LinkFileParams defines parameters for LinkFile.
+type LinkFileParams struct {
+	Save *bool `form:"save,omitempty" json:"save,omitempty"`
+}
+
+// SetGroupRoleJSONBody defines body for SetGroupRole for application/json ContentType.
+type SetGroupRoleJSONBody struct {
+	Role Role `json:"role"`
 }
 
 // SetMemberJSONBody defines body for SetMember for application/json ContentType.
@@ -1064,8 +1064,8 @@ type SetUsageLimitJSONBody struct {
 	Tokens *int64 `json:"tokens,omitempty"`
 }
 
-// FindWallTargetsParams defines parameters for FindWallTargets.
-type FindWallTargetsParams struct {
+// FindEthicalWallTargetsParams defines parameters for FindEthicalWallTargets.
+type FindEthicalWallTargetsParams struct {
 	Name string `form:"name" json:"name"`
 }
 
@@ -1075,11 +1075,14 @@ type CreateClientJSONRequestBody = NewClient
 // DecideDeletionJSONRequestBody defines body for DecideDeletion for application/json ContentType.
 type DecideDeletionJSONRequestBody DecideDeletionJSONBody
 
+// AddEthicalWallJSONRequestBody defines body for AddEthicalWall for application/json ContentType.
+type AddEthicalWallJSONRequestBody = NewEthicalWall
+
 // SaveGroupJSONRequestBody defines body for SaveGroup for application/json ContentType.
 type SaveGroupJSONRequestBody SaveGroupJSONBody
 
-// PlaceHoldJSONRequestBody defines body for PlaceHold for application/json ContentType.
-type PlaceHoldJSONRequestBody = NewHold
+// PlaceLegalHoldJSONRequestBody defines body for PlaceLegalHold for application/json ContentType.
+type PlaceLegalHoldJSONRequestBody = NewLegalHold
 
 // AddLibraryItemJSONRequestBody defines body for AddLibraryItem for application/json ContentType.
 type AddLibraryItemJSONRequestBody = NewLibraryItem
@@ -1102,17 +1105,17 @@ type CreateMatterJSONRequestBody = NewMatter
 // GiveOwnerJSONRequestBody defines body for GiveOwner for application/json ContentType.
 type GiveOwnerJSONRequestBody GiveOwnerJSONBody
 
-// CreateDocumentJSONRequestBody defines body for CreateDocument for application/json ContentType.
-type CreateDocumentJSONRequestBody = NewDocument
+// CreateFileJSONRequestBody defines body for CreateFile for application/json ContentType.
+type CreateFileJSONRequestBody = NewMatterFile
 
-// MoveDocumentsJSONRequestBody defines body for MoveDocuments for application/json ContentType.
-type MoveDocumentsJSONRequestBody = Move
+// MoveFilesJSONRequestBody defines body for MoveFiles for application/json ContentType.
+type MoveFilesJSONRequestBody = Move
 
-// SearchDocumentsJSONRequestBody defines body for SearchDocuments for application/json ContentType.
-type SearchDocumentsJSONRequestBody SearchDocumentsJSONBody
+// SearchFilesJSONRequestBody defines body for SearchFiles for application/json ContentType.
+type SearchFilesJSONRequestBody SearchFilesJSONBody
 
-// UnlockDocumentJSONRequestBody defines body for UnlockDocument for application/json ContentType.
-type UnlockDocumentJSONRequestBody = Unlock
+// UnlockFileJSONRequestBody defines body for UnlockFile for application/json ContentType.
+type UnlockFileJSONRequestBody = Unlock
 
 // CreateFolderJSONRequestBody defines body for CreateFolder for application/json ContentType.
 type CreateFolderJSONRequestBody = FolderName
@@ -1147,11 +1150,14 @@ type SetTrashDaysJSONRequestBody SetTrashDaysJSONBody
 // SetUsageLimitJSONRequestBody defines body for SetUsageLimit for application/json ContentType.
 type SetUsageLimitJSONRequestBody SetUsageLimitJSONBody
 
-// AddWallJSONRequestBody defines body for AddWall for application/json ContentType.
-type AddWallJSONRequestBody = NewWall
-
 // ServerInterface represents all server handlers.
 type ServerInterface interface {
+
+	// (GET /v1/activity)
+	ReadActivity(w http.ResponseWriter, r *http.Request, params ReadActivityParams)
+
+	// (GET /v1/activity/export)
+	ExportActivity(w http.ResponseWriter, r *http.Request, params ExportActivityParams)
 
 	// (GET /v1/clients)
 	ListClients(w http.ResponseWriter, r *http.Request)
@@ -1164,6 +1170,15 @@ type ServerInterface interface {
 
 	// (POST /v1/deletions/{deletionId})
 	DecideDeletion(w http.ResponseWriter, r *http.Request, deletionId openapi_types.UUID)
+
+	// (GET /v1/ethical-walls)
+	ListEthicalWalls(w http.ResponseWriter, r *http.Request)
+
+	// (POST /v1/ethical-walls)
+	AddEthicalWall(w http.ResponseWriter, r *http.Request)
+
+	// (DELETE /v1/ethical-walls/{wallId})
+	LiftEthicalWall(w http.ResponseWriter, r *http.Request, wallId openapi_types.UUID)
 
 	// (GET /v1/groups)
 	ListGroups(w http.ResponseWriter, r *http.Request)
@@ -1180,14 +1195,14 @@ type ServerInterface interface {
 	// (PUT /v1/groups/{groupId}/members/{personId})
 	AddToGroup(w http.ResponseWriter, r *http.Request, groupId openapi_types.UUID, personId openapi_types.UUID)
 
-	// (GET /v1/holds)
-	ListHolds(w http.ResponseWriter, r *http.Request)
+	// (GET /v1/legal-holds)
+	ListLegalHolds(w http.ResponseWriter, r *http.Request)
 
-	// (POST /v1/holds)
-	PlaceHold(w http.ResponseWriter, r *http.Request)
+	// (POST /v1/legal-holds)
+	PlaceLegalHold(w http.ResponseWriter, r *http.Request)
 
-	// (DELETE /v1/holds/{holdId})
-	LiftHold(w http.ResponseWriter, r *http.Request, holdId openapi_types.UUID)
+	// (DELETE /v1/legal-holds/{holdId})
+	LiftLegalHold(w http.ResponseWriter, r *http.Request, holdId openapi_types.UUID)
 
 	// (GET /v1/library)
 	ListLibrary(w http.ResponseWriter, r *http.Request)
@@ -1213,12 +1228,6 @@ type ServerInterface interface {
 	// (POST /v1/library/{itemId}/versions)
 	AddLibraryVersion(w http.ResponseWriter, r *http.Request, itemId openapi_types.UUID)
 
-	// (GET /v1/log)
-	ReadLog(w http.ResponseWriter, r *http.Request, params ReadLogParams)
-
-	// (GET /v1/log/export)
-	ExportLog(w http.ResponseWriter, r *http.Request, params ExportLogParams)
-
 	// (GET /v1/matters)
 	ListMatters(w http.ResponseWriter, r *http.Request)
 
@@ -1237,6 +1246,12 @@ type ServerInterface interface {
 	// (GET /v1/matters/{matterId}/access)
 	GetAccess(w http.ResponseWriter, r *http.Request, matterId MatterId)
 
+	// (GET /v1/matters/{matterId}/activity)
+	ReadMatterActivity(w http.ResponseWriter, r *http.Request, matterId MatterId, params ReadMatterActivityParams)
+
+	// (GET /v1/matters/{matterId}/activity/export)
+	ExportMatterActivity(w http.ResponseWriter, r *http.Request, matterId MatterId, params ExportMatterActivityParams)
+
 	// (DELETE /v1/matters/{matterId}/deletion)
 	WithdrawDeletion(w http.ResponseWriter, r *http.Request, matterId MatterId)
 
@@ -1246,29 +1261,29 @@ type ServerInterface interface {
 	// (PUT /v1/matters/{matterId}/deletion)
 	AskDeletion(w http.ResponseWriter, r *http.Request, matterId MatterId)
 
-	// (GET /v1/matters/{matterId}/documents)
-	ListDocuments(w http.ResponseWriter, r *http.Request, matterId MatterId)
+	// (GET /v1/matters/{matterId}/files)
+	ListFiles(w http.ResponseWriter, r *http.Request, matterId MatterId)
 
-	// (POST /v1/matters/{matterId}/documents)
-	CreateDocument(w http.ResponseWriter, r *http.Request, matterId MatterId)
+	// (POST /v1/matters/{matterId}/files)
+	CreateFile(w http.ResponseWriter, r *http.Request, matterId MatterId)
 
-	// (POST /v1/matters/{matterId}/documents/move)
-	MoveDocuments(w http.ResponseWriter, r *http.Request, matterId MatterId)
+	// (POST /v1/matters/{matterId}/files/move)
+	MoveFiles(w http.ResponseWriter, r *http.Request, matterId MatterId)
 
-	// (POST /v1/matters/{matterId}/documents/search)
-	SearchDocuments(w http.ResponseWriter, r *http.Request, matterId MatterId)
+	// (POST /v1/matters/{matterId}/files/search)
+	SearchFiles(w http.ResponseWriter, r *http.Request, matterId MatterId)
 
-	// (POST /v1/matters/{matterId}/documents/{documentId}/link)
-	LinkDocument(w http.ResponseWriter, r *http.Request, matterId MatterId, documentId DocumentId, params LinkDocumentParams)
+	// (POST /v1/matters/{matterId}/files/{fileId}/link)
+	LinkFile(w http.ResponseWriter, r *http.Request, matterId MatterId, fileId FileId, params LinkFileParams)
 
-	// (GET /v1/matters/{matterId}/documents/{documentId}/template)
-	ReadAsTemplate(w http.ResponseWriter, r *http.Request, matterId MatterId, documentId DocumentId)
+	// (GET /v1/matters/{matterId}/files/{fileId}/template)
+	ReadAsTemplate(w http.ResponseWriter, r *http.Request, matterId MatterId, fileId FileId)
 
-	// (POST /v1/matters/{matterId}/documents/{documentId}/unlock)
-	UnlockDocument(w http.ResponseWriter, r *http.Request, matterId MatterId, documentId DocumentId)
+	// (POST /v1/matters/{matterId}/files/{fileId}/unlock)
+	UnlockFile(w http.ResponseWriter, r *http.Request, matterId MatterId, fileId FileId)
 
-	// (POST /v1/matters/{matterId}/documents/{documentId}/uploaded)
-	DocumentUploaded(w http.ResponseWriter, r *http.Request, matterId MatterId, documentId DocumentId)
+	// (POST /v1/matters/{matterId}/files/{fileId}/uploaded)
+	FileUploaded(w http.ResponseWriter, r *http.Request, matterId MatterId, fileId FileId)
 
 	// (GET /v1/matters/{matterId}/folders)
 	ListFolders(w http.ResponseWriter, r *http.Request, matterId MatterId)
@@ -1288,12 +1303,6 @@ type ServerInterface interface {
 	// (PUT /v1/matters/{matterId}/groups/{groupId})
 	SetGroupRole(w http.ResponseWriter, r *http.Request, matterId MatterId, groupId openapi_types.UUID)
 
-	// (GET /v1/matters/{matterId}/log)
-	ReadMatterLog(w http.ResponseWriter, r *http.Request, matterId MatterId, params ReadMatterLogParams)
-
-	// (GET /v1/matters/{matterId}/log/export)
-	ExportMatterLog(w http.ResponseWriter, r *http.Request, matterId MatterId, params ExportMatterLogParams)
-
 	// (DELETE /v1/matters/{matterId}/members/{personId})
 	RemoveMember(w http.ResponseWriter, r *http.Request, matterId MatterId, personId openapi_types.UUID)
 
@@ -1306,11 +1315,11 @@ type ServerInterface interface {
 	// (GET /v1/matters/{matterId}/trash)
 	ListTrashedFiles(w http.ResponseWriter, r *http.Request, matterId MatterId)
 
-	// (DELETE /v1/matters/{matterId}/trash/{documentId})
-	RestoreFile(w http.ResponseWriter, r *http.Request, matterId MatterId, documentId DocumentId)
+	// (DELETE /v1/matters/{matterId}/trash/{fileId})
+	RestoreFile(w http.ResponseWriter, r *http.Request, matterId MatterId, fileId FileId)
 
-	// (PUT /v1/matters/{matterId}/trash/{documentId})
-	TrashFile(w http.ResponseWriter, r *http.Request, matterId MatterId, documentId DocumentId)
+	// (PUT /v1/matters/{matterId}/trash/{fileId})
+	TrashFile(w http.ResponseWriter, r *http.Request, matterId MatterId, fileId FileId)
 
 	// (GET /v1/me)
 	GetMe(w http.ResponseWriter, r *http.Request)
@@ -1358,20 +1367,21 @@ type ServerInterface interface {
 	SetUsageLimit(w http.ResponseWriter, r *http.Request)
 
 	// (GET /v1/wall-targets)
-	FindWallTargets(w http.ResponseWriter, r *http.Request, params FindWallTargetsParams)
-
-	// (GET /v1/walls)
-	ListWalls(w http.ResponseWriter, r *http.Request)
-
-	// (POST /v1/walls)
-	AddWall(w http.ResponseWriter, r *http.Request)
-
-	// (DELETE /v1/walls/{wallId})
-	LiftWall(w http.ResponseWriter, r *http.Request, wallId openapi_types.UUID)
+	FindEthicalWallTargets(w http.ResponseWriter, r *http.Request, params FindEthicalWallTargetsParams)
 }
 
 // Unimplemented server implementation that returns http.StatusNotImplemented for each endpoint.
 type Unimplemented struct{}
+
+// (GET /v1/activity)
+func (_ Unimplemented) ReadActivity(w http.ResponseWriter, r *http.Request, params ReadActivityParams) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// (GET /v1/activity/export)
+func (_ Unimplemented) ExportActivity(w http.ResponseWriter, r *http.Request, params ExportActivityParams) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
 
 // (GET /v1/clients)
 func (_ Unimplemented) ListClients(w http.ResponseWriter, r *http.Request) {
@@ -1390,6 +1400,21 @@ func (_ Unimplemented) ListDeletions(w http.ResponseWriter, r *http.Request) {
 
 // (POST /v1/deletions/{deletionId})
 func (_ Unimplemented) DecideDeletion(w http.ResponseWriter, r *http.Request, deletionId openapi_types.UUID) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// (GET /v1/ethical-walls)
+func (_ Unimplemented) ListEthicalWalls(w http.ResponseWriter, r *http.Request) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// (POST /v1/ethical-walls)
+func (_ Unimplemented) AddEthicalWall(w http.ResponseWriter, r *http.Request) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// (DELETE /v1/ethical-walls/{wallId})
+func (_ Unimplemented) LiftEthicalWall(w http.ResponseWriter, r *http.Request, wallId openapi_types.UUID) {
 	w.WriteHeader(http.StatusNotImplemented)
 }
 
@@ -1418,18 +1443,18 @@ func (_ Unimplemented) AddToGroup(w http.ResponseWriter, r *http.Request, groupI
 	w.WriteHeader(http.StatusNotImplemented)
 }
 
-// (GET /v1/holds)
-func (_ Unimplemented) ListHolds(w http.ResponseWriter, r *http.Request) {
+// (GET /v1/legal-holds)
+func (_ Unimplemented) ListLegalHolds(w http.ResponseWriter, r *http.Request) {
 	w.WriteHeader(http.StatusNotImplemented)
 }
 
-// (POST /v1/holds)
-func (_ Unimplemented) PlaceHold(w http.ResponseWriter, r *http.Request) {
+// (POST /v1/legal-holds)
+func (_ Unimplemented) PlaceLegalHold(w http.ResponseWriter, r *http.Request) {
 	w.WriteHeader(http.StatusNotImplemented)
 }
 
-// (DELETE /v1/holds/{holdId})
-func (_ Unimplemented) LiftHold(w http.ResponseWriter, r *http.Request, holdId openapi_types.UUID) {
+// (DELETE /v1/legal-holds/{holdId})
+func (_ Unimplemented) LiftLegalHold(w http.ResponseWriter, r *http.Request, holdId openapi_types.UUID) {
 	w.WriteHeader(http.StatusNotImplemented)
 }
 
@@ -1473,16 +1498,6 @@ func (_ Unimplemented) AddLibraryVersion(w http.ResponseWriter, r *http.Request,
 	w.WriteHeader(http.StatusNotImplemented)
 }
 
-// (GET /v1/log)
-func (_ Unimplemented) ReadLog(w http.ResponseWriter, r *http.Request, params ReadLogParams) {
-	w.WriteHeader(http.StatusNotImplemented)
-}
-
-// (GET /v1/log/export)
-func (_ Unimplemented) ExportLog(w http.ResponseWriter, r *http.Request, params ExportLogParams) {
-	w.WriteHeader(http.StatusNotImplemented)
-}
-
 // (GET /v1/matters)
 func (_ Unimplemented) ListMatters(w http.ResponseWriter, r *http.Request) {
 	w.WriteHeader(http.StatusNotImplemented)
@@ -1513,6 +1528,16 @@ func (_ Unimplemented) GetAccess(w http.ResponseWriter, r *http.Request, matterI
 	w.WriteHeader(http.StatusNotImplemented)
 }
 
+// (GET /v1/matters/{matterId}/activity)
+func (_ Unimplemented) ReadMatterActivity(w http.ResponseWriter, r *http.Request, matterId MatterId, params ReadMatterActivityParams) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// (GET /v1/matters/{matterId}/activity/export)
+func (_ Unimplemented) ExportMatterActivity(w http.ResponseWriter, r *http.Request, matterId MatterId, params ExportMatterActivityParams) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
 // (DELETE /v1/matters/{matterId}/deletion)
 func (_ Unimplemented) WithdrawDeletion(w http.ResponseWriter, r *http.Request, matterId MatterId) {
 	w.WriteHeader(http.StatusNotImplemented)
@@ -1528,43 +1553,43 @@ func (_ Unimplemented) AskDeletion(w http.ResponseWriter, r *http.Request, matte
 	w.WriteHeader(http.StatusNotImplemented)
 }
 
-// (GET /v1/matters/{matterId}/documents)
-func (_ Unimplemented) ListDocuments(w http.ResponseWriter, r *http.Request, matterId MatterId) {
+// (GET /v1/matters/{matterId}/files)
+func (_ Unimplemented) ListFiles(w http.ResponseWriter, r *http.Request, matterId MatterId) {
 	w.WriteHeader(http.StatusNotImplemented)
 }
 
-// (POST /v1/matters/{matterId}/documents)
-func (_ Unimplemented) CreateDocument(w http.ResponseWriter, r *http.Request, matterId MatterId) {
+// (POST /v1/matters/{matterId}/files)
+func (_ Unimplemented) CreateFile(w http.ResponseWriter, r *http.Request, matterId MatterId) {
 	w.WriteHeader(http.StatusNotImplemented)
 }
 
-// (POST /v1/matters/{matterId}/documents/move)
-func (_ Unimplemented) MoveDocuments(w http.ResponseWriter, r *http.Request, matterId MatterId) {
+// (POST /v1/matters/{matterId}/files/move)
+func (_ Unimplemented) MoveFiles(w http.ResponseWriter, r *http.Request, matterId MatterId) {
 	w.WriteHeader(http.StatusNotImplemented)
 }
 
-// (POST /v1/matters/{matterId}/documents/search)
-func (_ Unimplemented) SearchDocuments(w http.ResponseWriter, r *http.Request, matterId MatterId) {
+// (POST /v1/matters/{matterId}/files/search)
+func (_ Unimplemented) SearchFiles(w http.ResponseWriter, r *http.Request, matterId MatterId) {
 	w.WriteHeader(http.StatusNotImplemented)
 }
 
-// (POST /v1/matters/{matterId}/documents/{documentId}/link)
-func (_ Unimplemented) LinkDocument(w http.ResponseWriter, r *http.Request, matterId MatterId, documentId DocumentId, params LinkDocumentParams) {
+// (POST /v1/matters/{matterId}/files/{fileId}/link)
+func (_ Unimplemented) LinkFile(w http.ResponseWriter, r *http.Request, matterId MatterId, fileId FileId, params LinkFileParams) {
 	w.WriteHeader(http.StatusNotImplemented)
 }
 
-// (GET /v1/matters/{matterId}/documents/{documentId}/template)
-func (_ Unimplemented) ReadAsTemplate(w http.ResponseWriter, r *http.Request, matterId MatterId, documentId DocumentId) {
+// (GET /v1/matters/{matterId}/files/{fileId}/template)
+func (_ Unimplemented) ReadAsTemplate(w http.ResponseWriter, r *http.Request, matterId MatterId, fileId FileId) {
 	w.WriteHeader(http.StatusNotImplemented)
 }
 
-// (POST /v1/matters/{matterId}/documents/{documentId}/unlock)
-func (_ Unimplemented) UnlockDocument(w http.ResponseWriter, r *http.Request, matterId MatterId, documentId DocumentId) {
+// (POST /v1/matters/{matterId}/files/{fileId}/unlock)
+func (_ Unimplemented) UnlockFile(w http.ResponseWriter, r *http.Request, matterId MatterId, fileId FileId) {
 	w.WriteHeader(http.StatusNotImplemented)
 }
 
-// (POST /v1/matters/{matterId}/documents/{documentId}/uploaded)
-func (_ Unimplemented) DocumentUploaded(w http.ResponseWriter, r *http.Request, matterId MatterId, documentId DocumentId) {
+// (POST /v1/matters/{matterId}/files/{fileId}/uploaded)
+func (_ Unimplemented) FileUploaded(w http.ResponseWriter, r *http.Request, matterId MatterId, fileId FileId) {
 	w.WriteHeader(http.StatusNotImplemented)
 }
 
@@ -1598,16 +1623,6 @@ func (_ Unimplemented) SetGroupRole(w http.ResponseWriter, r *http.Request, matt
 	w.WriteHeader(http.StatusNotImplemented)
 }
 
-// (GET /v1/matters/{matterId}/log)
-func (_ Unimplemented) ReadMatterLog(w http.ResponseWriter, r *http.Request, matterId MatterId, params ReadMatterLogParams) {
-	w.WriteHeader(http.StatusNotImplemented)
-}
-
-// (GET /v1/matters/{matterId}/log/export)
-func (_ Unimplemented) ExportMatterLog(w http.ResponseWriter, r *http.Request, matterId MatterId, params ExportMatterLogParams) {
-	w.WriteHeader(http.StatusNotImplemented)
-}
-
 // (DELETE /v1/matters/{matterId}/members/{personId})
 func (_ Unimplemented) RemoveMember(w http.ResponseWriter, r *http.Request, matterId MatterId, personId openapi_types.UUID) {
 	w.WriteHeader(http.StatusNotImplemented)
@@ -1628,13 +1643,13 @@ func (_ Unimplemented) ListTrashedFiles(w http.ResponseWriter, r *http.Request, 
 	w.WriteHeader(http.StatusNotImplemented)
 }
 
-// (DELETE /v1/matters/{matterId}/trash/{documentId})
-func (_ Unimplemented) RestoreFile(w http.ResponseWriter, r *http.Request, matterId MatterId, documentId DocumentId) {
+// (DELETE /v1/matters/{matterId}/trash/{fileId})
+func (_ Unimplemented) RestoreFile(w http.ResponseWriter, r *http.Request, matterId MatterId, fileId FileId) {
 	w.WriteHeader(http.StatusNotImplemented)
 }
 
-// (PUT /v1/matters/{matterId}/trash/{documentId})
-func (_ Unimplemented) TrashFile(w http.ResponseWriter, r *http.Request, matterId MatterId, documentId DocumentId) {
+// (PUT /v1/matters/{matterId}/trash/{fileId})
+func (_ Unimplemented) TrashFile(w http.ResponseWriter, r *http.Request, matterId MatterId, fileId FileId) {
 	w.WriteHeader(http.StatusNotImplemented)
 }
 
@@ -1714,22 +1729,7 @@ func (_ Unimplemented) SetUsageLimit(w http.ResponseWriter, r *http.Request) {
 }
 
 // (GET /v1/wall-targets)
-func (_ Unimplemented) FindWallTargets(w http.ResponseWriter, r *http.Request, params FindWallTargetsParams) {
-	w.WriteHeader(http.StatusNotImplemented)
-}
-
-// (GET /v1/walls)
-func (_ Unimplemented) ListWalls(w http.ResponseWriter, r *http.Request) {
-	w.WriteHeader(http.StatusNotImplemented)
-}
-
-// (POST /v1/walls)
-func (_ Unimplemented) AddWall(w http.ResponseWriter, r *http.Request) {
-	w.WriteHeader(http.StatusNotImplemented)
-}
-
-// (DELETE /v1/walls/{wallId})
-func (_ Unimplemented) LiftWall(w http.ResponseWriter, r *http.Request, wallId openapi_types.UUID) {
+func (_ Unimplemented) FindEthicalWallTargets(w http.ResponseWriter, r *http.Request, params FindEthicalWallTargetsParams) {
 	w.WriteHeader(http.StatusNotImplemented)
 }
 
@@ -1741,6 +1741,189 @@ type ServerInterfaceWrapper struct {
 }
 
 type MiddlewareFunc func(http.Handler) http.Handler
+
+// ReadActivity operation middleware
+func (siw *ServerInterfaceWrapper) ReadActivity(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params ReadActivityParams
+
+	// ------------- Optional query parameter "person" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "person", r.URL.Query(), &params.Person, runtime.BindQueryParameterOptions{Type: "string", Format: "uuid"})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "person"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "person", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "kind" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "kind", r.URL.Query(), &params.Kind, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "kind"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "kind", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "from" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "from", r.URL.Query(), &params.From, runtime.BindQueryParameterOptions{Type: "string", Format: "date"})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "from"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "from", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "to" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "to", r.URL.Query(), &params.To, runtime.BindQueryParameterOptions{Type: "string", Format: "date"})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "to"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "to", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "before" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "before", r.URL.Query(), &params.Before, runtime.BindQueryParameterOptions{Type: "integer", Format: "int64"})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "before"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "before", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "matter" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "matter", r.URL.Query(), &params.Matter, runtime.BindQueryParameterOptions{Type: "string", Format: "uuid"})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "matter"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "matter", Err: err})
+		}
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ReadActivity(w, r, params)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// ExportActivity operation middleware
+func (siw *ServerInterfaceWrapper) ExportActivity(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params ExportActivityParams
+
+	// ------------- Optional query parameter "person" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "person", r.URL.Query(), &params.Person, runtime.BindQueryParameterOptions{Type: "string", Format: "uuid"})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "person"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "person", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "kind" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "kind", r.URL.Query(), &params.Kind, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "kind"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "kind", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "from" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "from", r.URL.Query(), &params.From, runtime.BindQueryParameterOptions{Type: "string", Format: "date"})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "from"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "from", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "to" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "to", r.URL.Query(), &params.To, runtime.BindQueryParameterOptions{Type: "string", Format: "date"})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "to"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "to", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "matter" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "matter", r.URL.Query(), &params.Matter, runtime.BindQueryParameterOptions{Type: "string", Format: "uuid"})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "matter"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "matter", Err: err})
+		}
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ExportActivity(w, r, params)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
 
 // ListClients operation middleware
 func (siw *ServerInterfaceWrapper) ListClients(w http.ResponseWriter, r *http.Request) {
@@ -1801,6 +1984,60 @@ func (siw *ServerInterfaceWrapper) DecideDeletion(w http.ResponseWriter, r *http
 
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		siw.Handler.DecideDeletion(w, r, deletionId)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// ListEthicalWalls operation middleware
+func (siw *ServerInterfaceWrapper) ListEthicalWalls(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ListEthicalWalls(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// AddEthicalWall operation middleware
+func (siw *ServerInterfaceWrapper) AddEthicalWall(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.AddEthicalWall(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// LiftEthicalWall operation middleware
+func (siw *ServerInterfaceWrapper) LiftEthicalWall(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "wallId" -------------
+	var wallId openapi_types.UUID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "wallId", chi.URLParam(r, "wallId"), &wallId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "wallId", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.LiftEthicalWall(w, r, wallId)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -1946,11 +2183,11 @@ func (siw *ServerInterfaceWrapper) AddToGroup(w http.ResponseWriter, r *http.Req
 	handler.ServeHTTP(w, r)
 }
 
-// ListHolds operation middleware
-func (siw *ServerInterfaceWrapper) ListHolds(w http.ResponseWriter, r *http.Request) {
+// ListLegalHolds operation middleware
+func (siw *ServerInterfaceWrapper) ListLegalHolds(w http.ResponseWriter, r *http.Request) {
 
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		siw.Handler.ListHolds(w, r)
+		siw.Handler.ListLegalHolds(w, r)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -1960,11 +2197,11 @@ func (siw *ServerInterfaceWrapper) ListHolds(w http.ResponseWriter, r *http.Requ
 	handler.ServeHTTP(w, r)
 }
 
-// PlaceHold operation middleware
-func (siw *ServerInterfaceWrapper) PlaceHold(w http.ResponseWriter, r *http.Request) {
+// PlaceLegalHold operation middleware
+func (siw *ServerInterfaceWrapper) PlaceLegalHold(w http.ResponseWriter, r *http.Request) {
 
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		siw.Handler.PlaceHold(w, r)
+		siw.Handler.PlaceLegalHold(w, r)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -1974,8 +2211,8 @@ func (siw *ServerInterfaceWrapper) PlaceHold(w http.ResponseWriter, r *http.Requ
 	handler.ServeHTTP(w, r)
 }
 
-// LiftHold operation middleware
-func (siw *ServerInterfaceWrapper) LiftHold(w http.ResponseWriter, r *http.Request) {
+// LiftLegalHold operation middleware
+func (siw *ServerInterfaceWrapper) LiftLegalHold(w http.ResponseWriter, r *http.Request) {
 
 	var err error
 	_ = err
@@ -1990,7 +2227,7 @@ func (siw *ServerInterfaceWrapper) LiftHold(w http.ResponseWriter, r *http.Reque
 	}
 
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		siw.Handler.LiftHold(w, r, holdId)
+		siw.Handler.LiftLegalHold(w, r, holdId)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -2184,189 +2421,6 @@ func (siw *ServerInterfaceWrapper) AddLibraryVersion(w http.ResponseWriter, r *h
 	handler.ServeHTTP(w, r)
 }
 
-// ReadLog operation middleware
-func (siw *ServerInterfaceWrapper) ReadLog(w http.ResponseWriter, r *http.Request) {
-
-	var err error
-	_ = err
-
-	// Parameter object where we will unmarshal all parameters from the context
-	var params ReadLogParams
-
-	// ------------- Optional query parameter "person" -------------
-
-	err = runtime.BindQueryParameterWithOptions("form", true, false, "person", r.URL.Query(), &params.Person, runtime.BindQueryParameterOptions{Type: "string", Format: "uuid"})
-	if err != nil {
-		var requiredError *runtime.RequiredParameterError
-		if errors.As(err, &requiredError) {
-			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "person"})
-		} else {
-			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "person", Err: err})
-		}
-		return
-	}
-
-	// ------------- Optional query parameter "kind" -------------
-
-	err = runtime.BindQueryParameterWithOptions("form", true, false, "kind", r.URL.Query(), &params.Kind, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
-	if err != nil {
-		var requiredError *runtime.RequiredParameterError
-		if errors.As(err, &requiredError) {
-			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "kind"})
-		} else {
-			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "kind", Err: err})
-		}
-		return
-	}
-
-	// ------------- Optional query parameter "from" -------------
-
-	err = runtime.BindQueryParameterWithOptions("form", true, false, "from", r.URL.Query(), &params.From, runtime.BindQueryParameterOptions{Type: "string", Format: "date"})
-	if err != nil {
-		var requiredError *runtime.RequiredParameterError
-		if errors.As(err, &requiredError) {
-			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "from"})
-		} else {
-			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "from", Err: err})
-		}
-		return
-	}
-
-	// ------------- Optional query parameter "to" -------------
-
-	err = runtime.BindQueryParameterWithOptions("form", true, false, "to", r.URL.Query(), &params.To, runtime.BindQueryParameterOptions{Type: "string", Format: "date"})
-	if err != nil {
-		var requiredError *runtime.RequiredParameterError
-		if errors.As(err, &requiredError) {
-			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "to"})
-		} else {
-			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "to", Err: err})
-		}
-		return
-	}
-
-	// ------------- Optional query parameter "before" -------------
-
-	err = runtime.BindQueryParameterWithOptions("form", true, false, "before", r.URL.Query(), &params.Before, runtime.BindQueryParameterOptions{Type: "integer", Format: "int64"})
-	if err != nil {
-		var requiredError *runtime.RequiredParameterError
-		if errors.As(err, &requiredError) {
-			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "before"})
-		} else {
-			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "before", Err: err})
-		}
-		return
-	}
-
-	// ------------- Optional query parameter "matter" -------------
-
-	err = runtime.BindQueryParameterWithOptions("form", true, false, "matter", r.URL.Query(), &params.Matter, runtime.BindQueryParameterOptions{Type: "string", Format: "uuid"})
-	if err != nil {
-		var requiredError *runtime.RequiredParameterError
-		if errors.As(err, &requiredError) {
-			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "matter"})
-		} else {
-			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "matter", Err: err})
-		}
-		return
-	}
-
-	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		siw.Handler.ReadLog(w, r, params)
-	}))
-
-	for _, middleware := range siw.HandlerMiddlewares {
-		handler = middleware(handler)
-	}
-
-	handler.ServeHTTP(w, r)
-}
-
-// ExportLog operation middleware
-func (siw *ServerInterfaceWrapper) ExportLog(w http.ResponseWriter, r *http.Request) {
-
-	var err error
-	_ = err
-
-	// Parameter object where we will unmarshal all parameters from the context
-	var params ExportLogParams
-
-	// ------------- Optional query parameter "person" -------------
-
-	err = runtime.BindQueryParameterWithOptions("form", true, false, "person", r.URL.Query(), &params.Person, runtime.BindQueryParameterOptions{Type: "string", Format: "uuid"})
-	if err != nil {
-		var requiredError *runtime.RequiredParameterError
-		if errors.As(err, &requiredError) {
-			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "person"})
-		} else {
-			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "person", Err: err})
-		}
-		return
-	}
-
-	// ------------- Optional query parameter "kind" -------------
-
-	err = runtime.BindQueryParameterWithOptions("form", true, false, "kind", r.URL.Query(), &params.Kind, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
-	if err != nil {
-		var requiredError *runtime.RequiredParameterError
-		if errors.As(err, &requiredError) {
-			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "kind"})
-		} else {
-			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "kind", Err: err})
-		}
-		return
-	}
-
-	// ------------- Optional query parameter "from" -------------
-
-	err = runtime.BindQueryParameterWithOptions("form", true, false, "from", r.URL.Query(), &params.From, runtime.BindQueryParameterOptions{Type: "string", Format: "date"})
-	if err != nil {
-		var requiredError *runtime.RequiredParameterError
-		if errors.As(err, &requiredError) {
-			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "from"})
-		} else {
-			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "from", Err: err})
-		}
-		return
-	}
-
-	// ------------- Optional query parameter "to" -------------
-
-	err = runtime.BindQueryParameterWithOptions("form", true, false, "to", r.URL.Query(), &params.To, runtime.BindQueryParameterOptions{Type: "string", Format: "date"})
-	if err != nil {
-		var requiredError *runtime.RequiredParameterError
-		if errors.As(err, &requiredError) {
-			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "to"})
-		} else {
-			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "to", Err: err})
-		}
-		return
-	}
-
-	// ------------- Optional query parameter "matter" -------------
-
-	err = runtime.BindQueryParameterWithOptions("form", true, false, "matter", r.URL.Query(), &params.Matter, runtime.BindQueryParameterOptions{Type: "string", Format: "uuid"})
-	if err != nil {
-		var requiredError *runtime.RequiredParameterError
-		if errors.As(err, &requiredError) {
-			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "matter"})
-		} else {
-			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "matter", Err: err})
-		}
-		return
-	}
-
-	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		siw.Handler.ExportLog(w, r, params)
-	}))
-
-	for _, middleware := range siw.HandlerMiddlewares {
-		handler = middleware(handler)
-	}
-
-	handler.ServeHTTP(w, r)
-}
-
 // ListMatters operation middleware
 func (siw *ServerInterfaceWrapper) ListMatters(w http.ResponseWriter, r *http.Request) {
 
@@ -2487,6 +2541,181 @@ func (siw *ServerInterfaceWrapper) GetAccess(w http.ResponseWriter, r *http.Requ
 	handler.ServeHTTP(w, r)
 }
 
+// ReadMatterActivity operation middleware
+func (siw *ServerInterfaceWrapper) ReadMatterActivity(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "matterId" -------------
+	var matterId MatterId
+
+	err = runtime.BindStyledParameterWithOptions("simple", "matterId", chi.URLParam(r, "matterId"), &matterId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "matterId", Err: err})
+		return
+	}
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params ReadMatterActivityParams
+
+	// ------------- Optional query parameter "person" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "person", r.URL.Query(), &params.Person, runtime.BindQueryParameterOptions{Type: "string", Format: "uuid"})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "person"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "person", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "kind" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "kind", r.URL.Query(), &params.Kind, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "kind"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "kind", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "from" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "from", r.URL.Query(), &params.From, runtime.BindQueryParameterOptions{Type: "string", Format: "date"})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "from"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "from", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "to" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "to", r.URL.Query(), &params.To, runtime.BindQueryParameterOptions{Type: "string", Format: "date"})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "to"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "to", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "before" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "before", r.URL.Query(), &params.Before, runtime.BindQueryParameterOptions{Type: "integer", Format: "int64"})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "before"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "before", Err: err})
+		}
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ReadMatterActivity(w, r, matterId, params)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// ExportMatterActivity operation middleware
+func (siw *ServerInterfaceWrapper) ExportMatterActivity(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "matterId" -------------
+	var matterId MatterId
+
+	err = runtime.BindStyledParameterWithOptions("simple", "matterId", chi.URLParam(r, "matterId"), &matterId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "matterId", Err: err})
+		return
+	}
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params ExportMatterActivityParams
+
+	// ------------- Optional query parameter "person" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "person", r.URL.Query(), &params.Person, runtime.BindQueryParameterOptions{Type: "string", Format: "uuid"})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "person"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "person", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "kind" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "kind", r.URL.Query(), &params.Kind, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "kind"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "kind", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "from" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "from", r.URL.Query(), &params.From, runtime.BindQueryParameterOptions{Type: "string", Format: "date"})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "from"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "from", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "to" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "to", r.URL.Query(), &params.To, runtime.BindQueryParameterOptions{Type: "string", Format: "date"})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "to"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "to", Err: err})
+		}
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ExportMatterActivity(w, r, matterId, params)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
 // WithdrawDeletion operation middleware
 func (siw *ServerInterfaceWrapper) WithdrawDeletion(w http.ResponseWriter, r *http.Request) {
 
@@ -2565,8 +2794,8 @@ func (siw *ServerInterfaceWrapper) AskDeletion(w http.ResponseWriter, r *http.Re
 	handler.ServeHTTP(w, r)
 }
 
-// ListDocuments operation middleware
-func (siw *ServerInterfaceWrapper) ListDocuments(w http.ResponseWriter, r *http.Request) {
+// ListFiles operation middleware
+func (siw *ServerInterfaceWrapper) ListFiles(w http.ResponseWriter, r *http.Request) {
 
 	var err error
 	_ = err
@@ -2581,7 +2810,7 @@ func (siw *ServerInterfaceWrapper) ListDocuments(w http.ResponseWriter, r *http.
 	}
 
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		siw.Handler.ListDocuments(w, r, matterId)
+		siw.Handler.ListFiles(w, r, matterId)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -2591,8 +2820,8 @@ func (siw *ServerInterfaceWrapper) ListDocuments(w http.ResponseWriter, r *http.
 	handler.ServeHTTP(w, r)
 }
 
-// CreateDocument operation middleware
-func (siw *ServerInterfaceWrapper) CreateDocument(w http.ResponseWriter, r *http.Request) {
+// CreateFile operation middleware
+func (siw *ServerInterfaceWrapper) CreateFile(w http.ResponseWriter, r *http.Request) {
 
 	var err error
 	_ = err
@@ -2607,7 +2836,7 @@ func (siw *ServerInterfaceWrapper) CreateDocument(w http.ResponseWriter, r *http
 	}
 
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		siw.Handler.CreateDocument(w, r, matterId)
+		siw.Handler.CreateFile(w, r, matterId)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -2617,8 +2846,8 @@ func (siw *ServerInterfaceWrapper) CreateDocument(w http.ResponseWriter, r *http
 	handler.ServeHTTP(w, r)
 }
 
-// MoveDocuments operation middleware
-func (siw *ServerInterfaceWrapper) MoveDocuments(w http.ResponseWriter, r *http.Request) {
+// MoveFiles operation middleware
+func (siw *ServerInterfaceWrapper) MoveFiles(w http.ResponseWriter, r *http.Request) {
 
 	var err error
 	_ = err
@@ -2633,7 +2862,7 @@ func (siw *ServerInterfaceWrapper) MoveDocuments(w http.ResponseWriter, r *http.
 	}
 
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		siw.Handler.MoveDocuments(w, r, matterId)
+		siw.Handler.MoveFiles(w, r, matterId)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -2643,8 +2872,8 @@ func (siw *ServerInterfaceWrapper) MoveDocuments(w http.ResponseWriter, r *http.
 	handler.ServeHTTP(w, r)
 }
 
-// SearchDocuments operation middleware
-func (siw *ServerInterfaceWrapper) SearchDocuments(w http.ResponseWriter, r *http.Request) {
+// SearchFiles operation middleware
+func (siw *ServerInterfaceWrapper) SearchFiles(w http.ResponseWriter, r *http.Request) {
 
 	var err error
 	_ = err
@@ -2659,7 +2888,7 @@ func (siw *ServerInterfaceWrapper) SearchDocuments(w http.ResponseWriter, r *htt
 	}
 
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		siw.Handler.SearchDocuments(w, r, matterId)
+		siw.Handler.SearchFiles(w, r, matterId)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -2669,8 +2898,8 @@ func (siw *ServerInterfaceWrapper) SearchDocuments(w http.ResponseWriter, r *htt
 	handler.ServeHTTP(w, r)
 }
 
-// LinkDocument operation middleware
-func (siw *ServerInterfaceWrapper) LinkDocument(w http.ResponseWriter, r *http.Request) {
+// LinkFile operation middleware
+func (siw *ServerInterfaceWrapper) LinkFile(w http.ResponseWriter, r *http.Request) {
 
 	var err error
 	_ = err
@@ -2684,17 +2913,17 @@ func (siw *ServerInterfaceWrapper) LinkDocument(w http.ResponseWriter, r *http.R
 		return
 	}
 
-	// ------------- Path parameter "documentId" -------------
-	var documentId DocumentId
+	// ------------- Path parameter "fileId" -------------
+	var fileId FileId
 
-	err = runtime.BindStyledParameterWithOptions("simple", "documentId", chi.URLParam(r, "documentId"), &documentId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: r.URL.RawPath == ""})
+	err = runtime.BindStyledParameterWithOptions("simple", "fileId", chi.URLParam(r, "fileId"), &fileId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: r.URL.RawPath == ""})
 	if err != nil {
-		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "documentId", Err: err})
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "fileId", Err: err})
 		return
 	}
 
 	// Parameter object where we will unmarshal all parameters from the context
-	var params LinkDocumentParams
+	var params LinkFileParams
 
 	// ------------- Optional query parameter "save" -------------
 
@@ -2710,7 +2939,7 @@ func (siw *ServerInterfaceWrapper) LinkDocument(w http.ResponseWriter, r *http.R
 	}
 
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		siw.Handler.LinkDocument(w, r, matterId, documentId, params)
+		siw.Handler.LinkFile(w, r, matterId, fileId, params)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -2735,17 +2964,17 @@ func (siw *ServerInterfaceWrapper) ReadAsTemplate(w http.ResponseWriter, r *http
 		return
 	}
 
-	// ------------- Path parameter "documentId" -------------
-	var documentId DocumentId
+	// ------------- Path parameter "fileId" -------------
+	var fileId FileId
 
-	err = runtime.BindStyledParameterWithOptions("simple", "documentId", chi.URLParam(r, "documentId"), &documentId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: r.URL.RawPath == ""})
+	err = runtime.BindStyledParameterWithOptions("simple", "fileId", chi.URLParam(r, "fileId"), &fileId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: r.URL.RawPath == ""})
 	if err != nil {
-		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "documentId", Err: err})
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "fileId", Err: err})
 		return
 	}
 
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		siw.Handler.ReadAsTemplate(w, r, matterId, documentId)
+		siw.Handler.ReadAsTemplate(w, r, matterId, fileId)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -2755,8 +2984,8 @@ func (siw *ServerInterfaceWrapper) ReadAsTemplate(w http.ResponseWriter, r *http
 	handler.ServeHTTP(w, r)
 }
 
-// UnlockDocument operation middleware
-func (siw *ServerInterfaceWrapper) UnlockDocument(w http.ResponseWriter, r *http.Request) {
+// UnlockFile operation middleware
+func (siw *ServerInterfaceWrapper) UnlockFile(w http.ResponseWriter, r *http.Request) {
 
 	var err error
 	_ = err
@@ -2770,17 +2999,17 @@ func (siw *ServerInterfaceWrapper) UnlockDocument(w http.ResponseWriter, r *http
 		return
 	}
 
-	// ------------- Path parameter "documentId" -------------
-	var documentId DocumentId
+	// ------------- Path parameter "fileId" -------------
+	var fileId FileId
 
-	err = runtime.BindStyledParameterWithOptions("simple", "documentId", chi.URLParam(r, "documentId"), &documentId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: r.URL.RawPath == ""})
+	err = runtime.BindStyledParameterWithOptions("simple", "fileId", chi.URLParam(r, "fileId"), &fileId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: r.URL.RawPath == ""})
 	if err != nil {
-		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "documentId", Err: err})
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "fileId", Err: err})
 		return
 	}
 
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		siw.Handler.UnlockDocument(w, r, matterId, documentId)
+		siw.Handler.UnlockFile(w, r, matterId, fileId)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -2790,8 +3019,8 @@ func (siw *ServerInterfaceWrapper) UnlockDocument(w http.ResponseWriter, r *http
 	handler.ServeHTTP(w, r)
 }
 
-// DocumentUploaded operation middleware
-func (siw *ServerInterfaceWrapper) DocumentUploaded(w http.ResponseWriter, r *http.Request) {
+// FileUploaded operation middleware
+func (siw *ServerInterfaceWrapper) FileUploaded(w http.ResponseWriter, r *http.Request) {
 
 	var err error
 	_ = err
@@ -2805,17 +3034,17 @@ func (siw *ServerInterfaceWrapper) DocumentUploaded(w http.ResponseWriter, r *ht
 		return
 	}
 
-	// ------------- Path parameter "documentId" -------------
-	var documentId DocumentId
+	// ------------- Path parameter "fileId" -------------
+	var fileId FileId
 
-	err = runtime.BindStyledParameterWithOptions("simple", "documentId", chi.URLParam(r, "documentId"), &documentId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: r.URL.RawPath == ""})
+	err = runtime.BindStyledParameterWithOptions("simple", "fileId", chi.URLParam(r, "fileId"), &fileId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: r.URL.RawPath == ""})
 	if err != nil {
-		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "documentId", Err: err})
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "fileId", Err: err})
 		return
 	}
 
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		siw.Handler.DocumentUploaded(w, r, matterId, documentId)
+		siw.Handler.FileUploaded(w, r, matterId, fileId)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -3017,181 +3246,6 @@ func (siw *ServerInterfaceWrapper) SetGroupRole(w http.ResponseWriter, r *http.R
 	handler.ServeHTTP(w, r)
 }
 
-// ReadMatterLog operation middleware
-func (siw *ServerInterfaceWrapper) ReadMatterLog(w http.ResponseWriter, r *http.Request) {
-
-	var err error
-	_ = err
-
-	// ------------- Path parameter "matterId" -------------
-	var matterId MatterId
-
-	err = runtime.BindStyledParameterWithOptions("simple", "matterId", chi.URLParam(r, "matterId"), &matterId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: r.URL.RawPath == ""})
-	if err != nil {
-		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "matterId", Err: err})
-		return
-	}
-
-	// Parameter object where we will unmarshal all parameters from the context
-	var params ReadMatterLogParams
-
-	// ------------- Optional query parameter "person" -------------
-
-	err = runtime.BindQueryParameterWithOptions("form", true, false, "person", r.URL.Query(), &params.Person, runtime.BindQueryParameterOptions{Type: "string", Format: "uuid"})
-	if err != nil {
-		var requiredError *runtime.RequiredParameterError
-		if errors.As(err, &requiredError) {
-			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "person"})
-		} else {
-			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "person", Err: err})
-		}
-		return
-	}
-
-	// ------------- Optional query parameter "kind" -------------
-
-	err = runtime.BindQueryParameterWithOptions("form", true, false, "kind", r.URL.Query(), &params.Kind, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
-	if err != nil {
-		var requiredError *runtime.RequiredParameterError
-		if errors.As(err, &requiredError) {
-			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "kind"})
-		} else {
-			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "kind", Err: err})
-		}
-		return
-	}
-
-	// ------------- Optional query parameter "from" -------------
-
-	err = runtime.BindQueryParameterWithOptions("form", true, false, "from", r.URL.Query(), &params.From, runtime.BindQueryParameterOptions{Type: "string", Format: "date"})
-	if err != nil {
-		var requiredError *runtime.RequiredParameterError
-		if errors.As(err, &requiredError) {
-			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "from"})
-		} else {
-			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "from", Err: err})
-		}
-		return
-	}
-
-	// ------------- Optional query parameter "to" -------------
-
-	err = runtime.BindQueryParameterWithOptions("form", true, false, "to", r.URL.Query(), &params.To, runtime.BindQueryParameterOptions{Type: "string", Format: "date"})
-	if err != nil {
-		var requiredError *runtime.RequiredParameterError
-		if errors.As(err, &requiredError) {
-			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "to"})
-		} else {
-			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "to", Err: err})
-		}
-		return
-	}
-
-	// ------------- Optional query parameter "before" -------------
-
-	err = runtime.BindQueryParameterWithOptions("form", true, false, "before", r.URL.Query(), &params.Before, runtime.BindQueryParameterOptions{Type: "integer", Format: "int64"})
-	if err != nil {
-		var requiredError *runtime.RequiredParameterError
-		if errors.As(err, &requiredError) {
-			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "before"})
-		} else {
-			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "before", Err: err})
-		}
-		return
-	}
-
-	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		siw.Handler.ReadMatterLog(w, r, matterId, params)
-	}))
-
-	for _, middleware := range siw.HandlerMiddlewares {
-		handler = middleware(handler)
-	}
-
-	handler.ServeHTTP(w, r)
-}
-
-// ExportMatterLog operation middleware
-func (siw *ServerInterfaceWrapper) ExportMatterLog(w http.ResponseWriter, r *http.Request) {
-
-	var err error
-	_ = err
-
-	// ------------- Path parameter "matterId" -------------
-	var matterId MatterId
-
-	err = runtime.BindStyledParameterWithOptions("simple", "matterId", chi.URLParam(r, "matterId"), &matterId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: r.URL.RawPath == ""})
-	if err != nil {
-		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "matterId", Err: err})
-		return
-	}
-
-	// Parameter object where we will unmarshal all parameters from the context
-	var params ExportMatterLogParams
-
-	// ------------- Optional query parameter "person" -------------
-
-	err = runtime.BindQueryParameterWithOptions("form", true, false, "person", r.URL.Query(), &params.Person, runtime.BindQueryParameterOptions{Type: "string", Format: "uuid"})
-	if err != nil {
-		var requiredError *runtime.RequiredParameterError
-		if errors.As(err, &requiredError) {
-			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "person"})
-		} else {
-			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "person", Err: err})
-		}
-		return
-	}
-
-	// ------------- Optional query parameter "kind" -------------
-
-	err = runtime.BindQueryParameterWithOptions("form", true, false, "kind", r.URL.Query(), &params.Kind, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
-	if err != nil {
-		var requiredError *runtime.RequiredParameterError
-		if errors.As(err, &requiredError) {
-			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "kind"})
-		} else {
-			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "kind", Err: err})
-		}
-		return
-	}
-
-	// ------------- Optional query parameter "from" -------------
-
-	err = runtime.BindQueryParameterWithOptions("form", true, false, "from", r.URL.Query(), &params.From, runtime.BindQueryParameterOptions{Type: "string", Format: "date"})
-	if err != nil {
-		var requiredError *runtime.RequiredParameterError
-		if errors.As(err, &requiredError) {
-			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "from"})
-		} else {
-			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "from", Err: err})
-		}
-		return
-	}
-
-	// ------------- Optional query parameter "to" -------------
-
-	err = runtime.BindQueryParameterWithOptions("form", true, false, "to", r.URL.Query(), &params.To, runtime.BindQueryParameterOptions{Type: "string", Format: "date"})
-	if err != nil {
-		var requiredError *runtime.RequiredParameterError
-		if errors.As(err, &requiredError) {
-			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "to"})
-		} else {
-			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "to", Err: err})
-		}
-		return
-	}
-
-	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		siw.Handler.ExportMatterLog(w, r, matterId, params)
-	}))
-
-	for _, middleware := range siw.HandlerMiddlewares {
-		handler = middleware(handler)
-	}
-
-	handler.ServeHTTP(w, r)
-}
-
 // RemoveMember operation middleware
 func (siw *ServerInterfaceWrapper) RemoveMember(w http.ResponseWriter, r *http.Request) {
 
@@ -3338,17 +3392,17 @@ func (siw *ServerInterfaceWrapper) RestoreFile(w http.ResponseWriter, r *http.Re
 		return
 	}
 
-	// ------------- Path parameter "documentId" -------------
-	var documentId DocumentId
+	// ------------- Path parameter "fileId" -------------
+	var fileId FileId
 
-	err = runtime.BindStyledParameterWithOptions("simple", "documentId", chi.URLParam(r, "documentId"), &documentId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: r.URL.RawPath == ""})
+	err = runtime.BindStyledParameterWithOptions("simple", "fileId", chi.URLParam(r, "fileId"), &fileId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: r.URL.RawPath == ""})
 	if err != nil {
-		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "documentId", Err: err})
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "fileId", Err: err})
 		return
 	}
 
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		siw.Handler.RestoreFile(w, r, matterId, documentId)
+		siw.Handler.RestoreFile(w, r, matterId, fileId)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -3373,17 +3427,17 @@ func (siw *ServerInterfaceWrapper) TrashFile(w http.ResponseWriter, r *http.Requ
 		return
 	}
 
-	// ------------- Path parameter "documentId" -------------
-	var documentId DocumentId
+	// ------------- Path parameter "fileId" -------------
+	var fileId FileId
 
-	err = runtime.BindStyledParameterWithOptions("simple", "documentId", chi.URLParam(r, "documentId"), &documentId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: r.URL.RawPath == ""})
+	err = runtime.BindStyledParameterWithOptions("simple", "fileId", chi.URLParam(r, "fileId"), &fileId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: r.URL.RawPath == ""})
 	if err != nil {
-		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "documentId", Err: err})
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "fileId", Err: err})
 		return
 	}
 
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		siw.Handler.TrashFile(w, r, matterId, documentId)
+		siw.Handler.TrashFile(w, r, matterId, fileId)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -3682,14 +3736,14 @@ func (siw *ServerInterfaceWrapper) SetUsageLimit(w http.ResponseWriter, r *http.
 	handler.ServeHTTP(w, r)
 }
 
-// FindWallTargets operation middleware
-func (siw *ServerInterfaceWrapper) FindWallTargets(w http.ResponseWriter, r *http.Request) {
+// FindEthicalWallTargets operation middleware
+func (siw *ServerInterfaceWrapper) FindEthicalWallTargets(w http.ResponseWriter, r *http.Request) {
 
 	var err error
 	_ = err
 
 	// Parameter object where we will unmarshal all parameters from the context
-	var params FindWallTargetsParams
+	var params FindEthicalWallTargetsParams
 
 	// ------------- Required query parameter "name" -------------
 
@@ -3705,61 +3759,7 @@ func (siw *ServerInterfaceWrapper) FindWallTargets(w http.ResponseWriter, r *htt
 	}
 
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		siw.Handler.FindWallTargets(w, r, params)
-	}))
-
-	for _, middleware := range siw.HandlerMiddlewares {
-		handler = middleware(handler)
-	}
-
-	handler.ServeHTTP(w, r)
-}
-
-// ListWalls operation middleware
-func (siw *ServerInterfaceWrapper) ListWalls(w http.ResponseWriter, r *http.Request) {
-
-	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		siw.Handler.ListWalls(w, r)
-	}))
-
-	for _, middleware := range siw.HandlerMiddlewares {
-		handler = middleware(handler)
-	}
-
-	handler.ServeHTTP(w, r)
-}
-
-// AddWall operation middleware
-func (siw *ServerInterfaceWrapper) AddWall(w http.ResponseWriter, r *http.Request) {
-
-	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		siw.Handler.AddWall(w, r)
-	}))
-
-	for _, middleware := range siw.HandlerMiddlewares {
-		handler = middleware(handler)
-	}
-
-	handler.ServeHTTP(w, r)
-}
-
-// LiftWall operation middleware
-func (siw *ServerInterfaceWrapper) LiftWall(w http.ResponseWriter, r *http.Request) {
-
-	var err error
-	_ = err
-
-	// ------------- Path parameter "wallId" -------------
-	var wallId openapi_types.UUID
-
-	err = runtime.BindStyledParameterWithOptions("simple", "wallId", chi.URLParam(r, "wallId"), &wallId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: r.URL.RawPath == ""})
-	if err != nil {
-		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "wallId", Err: err})
-		return
-	}
-
-	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		siw.Handler.LiftWall(w, r, wallId)
+		siw.Handler.FindEthicalWallTargets(w, r, params)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -3947,28 +3947,28 @@ func HandlerWithOptions(si ServerInterface, options ChiServerOptions) http.Handl
 		r.Post(options.BaseURL+"/v1/matters-without-owner/{matterId}", wrapper.GiveOwner)
 	})
 	r.Group(func(r chi.Router) {
-		r.Get(options.BaseURL+"/v1/walls", wrapper.ListWalls)
+		r.Get(options.BaseURL+"/v1/ethical-walls", wrapper.ListEthicalWalls)
 	})
 	r.Group(func(r chi.Router) {
-		r.Post(options.BaseURL+"/v1/walls", wrapper.AddWall)
+		r.Post(options.BaseURL+"/v1/ethical-walls", wrapper.AddEthicalWall)
 	})
 	r.Group(func(r chi.Router) {
-		r.Delete(options.BaseURL+"/v1/walls/{wallId}", wrapper.LiftWall)
+		r.Delete(options.BaseURL+"/v1/ethical-walls/{wallId}", wrapper.LiftEthicalWall)
 	})
 	r.Group(func(r chi.Router) {
-		r.Get(options.BaseURL+"/v1/wall-targets", wrapper.FindWallTargets)
+		r.Get(options.BaseURL+"/v1/wall-targets", wrapper.FindEthicalWallTargets)
 	})
 	r.Group(func(r chi.Router) {
-		r.Get(options.BaseURL+"/v1/log", wrapper.ReadLog)
+		r.Get(options.BaseURL+"/v1/activity", wrapper.ReadActivity)
 	})
 	r.Group(func(r chi.Router) {
-		r.Get(options.BaseURL+"/v1/log/export", wrapper.ExportLog)
+		r.Get(options.BaseURL+"/v1/activity/export", wrapper.ExportActivity)
 	})
 	r.Group(func(r chi.Router) {
-		r.Get(options.BaseURL+"/v1/matters/{matterId}/log", wrapper.ReadMatterLog)
+		r.Get(options.BaseURL+"/v1/matters/{matterId}/activity", wrapper.ReadMatterActivity)
 	})
 	r.Group(func(r chi.Router) {
-		r.Get(options.BaseURL+"/v1/matters/{matterId}/log/export", wrapper.ExportMatterLog)
+		r.Get(options.BaseURL+"/v1/matters/{matterId}/activity/export", wrapper.ExportMatterActivity)
 	})
 	r.Group(func(r chi.Router) {
 		r.Delete(options.BaseURL+"/v1/matters/{matterId}/deletion", wrapper.WithdrawDeletion)
@@ -3983,10 +3983,10 @@ func HandlerWithOptions(si ServerInterface, options ChiServerOptions) http.Handl
 		r.Get(options.BaseURL+"/v1/matters/{matterId}/trash", wrapper.ListTrashedFiles)
 	})
 	r.Group(func(r chi.Router) {
-		r.Delete(options.BaseURL+"/v1/matters/{matterId}/trash/{documentId}", wrapper.RestoreFile)
+		r.Delete(options.BaseURL+"/v1/matters/{matterId}/trash/{fileId}", wrapper.RestoreFile)
 	})
 	r.Group(func(r chi.Router) {
-		r.Put(options.BaseURL+"/v1/matters/{matterId}/trash/{documentId}", wrapper.TrashFile)
+		r.Put(options.BaseURL+"/v1/matters/{matterId}/trash/{fileId}", wrapper.TrashFile)
 	})
 	r.Group(func(r chi.Router) {
 		r.Get(options.BaseURL+"/v1/trash", wrapper.ListTrashedMatters)
@@ -4004,13 +4004,13 @@ func HandlerWithOptions(si ServerInterface, options ChiServerOptions) http.Handl
 		r.Put(options.BaseURL+"/v1/trash-days", wrapper.SetTrashDays)
 	})
 	r.Group(func(r chi.Router) {
-		r.Get(options.BaseURL+"/v1/holds", wrapper.ListHolds)
+		r.Get(options.BaseURL+"/v1/legal-holds", wrapper.ListLegalHolds)
 	})
 	r.Group(func(r chi.Router) {
-		r.Post(options.BaseURL+"/v1/holds", wrapper.PlaceHold)
+		r.Post(options.BaseURL+"/v1/legal-holds", wrapper.PlaceLegalHold)
 	})
 	r.Group(func(r chi.Router) {
-		r.Delete(options.BaseURL+"/v1/holds/{holdId}", wrapper.LiftHold)
+		r.Delete(options.BaseURL+"/v1/legal-holds/{holdId}", wrapper.LiftLegalHold)
 	})
 	r.Group(func(r chi.Router) {
 		r.Get(options.BaseURL+"/v1/usage", wrapper.GetUsage)
@@ -4061,28 +4061,28 @@ func HandlerWithOptions(si ServerInterface, options ChiServerOptions) http.Handl
 		r.Put(options.BaseURL+"/v1/people/{personId}/approver", wrapper.SetLibraryApprover)
 	})
 	r.Group(func(r chi.Router) {
-		r.Get(options.BaseURL+"/v1/matters/{matterId}/documents", wrapper.ListDocuments)
+		r.Get(options.BaseURL+"/v1/matters/{matterId}/files", wrapper.ListFiles)
 	})
 	r.Group(func(r chi.Router) {
-		r.Post(options.BaseURL+"/v1/matters/{matterId}/documents", wrapper.CreateDocument)
+		r.Post(options.BaseURL+"/v1/matters/{matterId}/files", wrapper.CreateFile)
 	})
 	r.Group(func(r chi.Router) {
-		r.Post(options.BaseURL+"/v1/matters/{matterId}/documents/{documentId}/uploaded", wrapper.DocumentUploaded)
+		r.Post(options.BaseURL+"/v1/matters/{matterId}/files/{fileId}/uploaded", wrapper.FileUploaded)
 	})
 	r.Group(func(r chi.Router) {
-		r.Post(options.BaseURL+"/v1/matters/{matterId}/documents/{documentId}/unlock", wrapper.UnlockDocument)
+		r.Post(options.BaseURL+"/v1/matters/{matterId}/files/{fileId}/unlock", wrapper.UnlockFile)
 	})
 	r.Group(func(r chi.Router) {
-		r.Post(options.BaseURL+"/v1/matters/{matterId}/documents/{documentId}/link", wrapper.LinkDocument)
+		r.Post(options.BaseURL+"/v1/matters/{matterId}/files/{fileId}/link", wrapper.LinkFile)
 	})
 	r.Group(func(r chi.Router) {
-		r.Get(options.BaseURL+"/v1/matters/{matterId}/documents/{documentId}/template", wrapper.ReadAsTemplate)
+		r.Get(options.BaseURL+"/v1/matters/{matterId}/files/{fileId}/template", wrapper.ReadAsTemplate)
 	})
 	r.Group(func(r chi.Router) {
-		r.Post(options.BaseURL+"/v1/matters/{matterId}/documents/move", wrapper.MoveDocuments)
+		r.Post(options.BaseURL+"/v1/matters/{matterId}/files/move", wrapper.MoveFiles)
 	})
 	r.Group(func(r chi.Router) {
-		r.Post(options.BaseURL+"/v1/matters/{matterId}/documents/search", wrapper.SearchDocuments)
+		r.Post(options.BaseURL+"/v1/matters/{matterId}/files/search", wrapper.SearchFiles)
 	})
 	r.Group(func(r chi.Router) {
 		r.Get(options.BaseURL+"/v1/matters/{matterId}/passages/{passageId}", wrapper.FindPassage)
@@ -4101,6 +4101,70 @@ func HandlerWithOptions(si ServerInterface, options ChiServerOptions) http.Handl
 	})
 
 	return r
+}
+
+type ReadActivityRequestObject struct {
+	Params ReadActivityParams
+}
+
+type ReadActivityResponseObject interface {
+	VisitReadActivityResponse(w http.ResponseWriter) error
+}
+
+type ReadActivity200JSONResponse Activity
+
+func (response ReadActivity200JSONResponse) VisitReadActivityResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ExportActivityRequestObject struct {
+	Params ExportActivityParams
+}
+
+type ExportActivityResponseObject interface {
+	VisitExportActivityResponse(w http.ResponseWriter) error
+}
+
+type ExportActivity200ResponseHeaders struct {
+	ContentDisposition *string
+}
+
+type ExportActivity200ApplicationoctetStreamResponse struct {
+	Body          io.Reader
+	Headers       ExportActivity200ResponseHeaders
+	ContentLength int64
+}
+
+func (response ExportActivity200ApplicationoctetStreamResponse) VisitExportActivityResponse(w http.ResponseWriter) error {
+
+	w.Header().Set("Content-Type", "application/octet-stream")
+	if response.ContentLength != 0 {
+		w.Header().Set("Content-Length", fmt.Sprint(response.ContentLength))
+	}
+	if response.Headers.ContentDisposition != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "Content-Disposition", *response.Headers.ContentDisposition, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header Content-Disposition: %w", err)
+			}
+			w.Header().Set("Content-Disposition", v)
+		}
+	}
+	w.WriteHeader(200)
+
+	if closer, ok := response.Body.(io.ReadCloser); ok {
+		defer closer.Close()
+	}
+	_, err := io.Copy(w, response.Body)
+	return err
 }
 
 type ListClientsRequestObject struct {
@@ -4180,6 +4244,59 @@ type DecideDeletion204Response struct {
 }
 
 func (response DecideDeletion204Response) VisitDecideDeletionResponse(w http.ResponseWriter) error {
+	w.WriteHeader(204)
+	return nil
+}
+
+type ListEthicalWallsRequestObject struct {
+}
+
+type ListEthicalWallsResponseObject interface {
+	VisitListEthicalWallsResponse(w http.ResponseWriter) error
+}
+
+type ListEthicalWalls200JSONResponse EthicalWallList
+
+func (response ListEthicalWalls200JSONResponse) VisitListEthicalWallsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type AddEthicalWallRequestObject struct {
+	Body *AddEthicalWallJSONRequestBody
+}
+
+type AddEthicalWallResponseObject interface {
+	VisitAddEthicalWallResponse(w http.ResponseWriter) error
+}
+
+type AddEthicalWall204Response struct {
+}
+
+func (response AddEthicalWall204Response) VisitAddEthicalWallResponse(w http.ResponseWriter) error {
+	w.WriteHeader(204)
+	return nil
+}
+
+type LiftEthicalWallRequestObject struct {
+	WallId openapi_types.UUID `json:"wallId"`
+}
+
+type LiftEthicalWallResponseObject interface {
+	VisitLiftEthicalWallResponse(w http.ResponseWriter) error
+}
+
+type LiftEthicalWall204Response struct {
+}
+
+func (response LiftEthicalWall204Response) VisitLiftEthicalWallResponse(w http.ResponseWriter) error {
 	w.WriteHeader(204)
 	return nil
 }
@@ -4272,16 +4389,16 @@ func (response AddToGroup204Response) VisitAddToGroupResponse(w http.ResponseWri
 	return nil
 }
 
-type ListHoldsRequestObject struct {
+type ListLegalHoldsRequestObject struct {
 }
 
-type ListHoldsResponseObject interface {
-	VisitListHoldsResponse(w http.ResponseWriter) error
+type ListLegalHoldsResponseObject interface {
+	VisitListLegalHoldsResponse(w http.ResponseWriter) error
 }
 
-type ListHolds200JSONResponse HoldList
+type ListLegalHolds200JSONResponse LegalHoldList
 
-func (response ListHolds200JSONResponse) VisitListHoldsResponse(w http.ResponseWriter) error {
+func (response ListLegalHolds200JSONResponse) VisitListLegalHoldsResponse(w http.ResponseWriter) error {
 
 	var buf bytes.Buffer
 	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
@@ -4293,34 +4410,34 @@ func (response ListHolds200JSONResponse) VisitListHoldsResponse(w http.ResponseW
 	return err
 }
 
-type PlaceHoldRequestObject struct {
-	Body *PlaceHoldJSONRequestBody
+type PlaceLegalHoldRequestObject struct {
+	Body *PlaceLegalHoldJSONRequestBody
 }
 
-type PlaceHoldResponseObject interface {
-	VisitPlaceHoldResponse(w http.ResponseWriter) error
+type PlaceLegalHoldResponseObject interface {
+	VisitPlaceLegalHoldResponse(w http.ResponseWriter) error
 }
 
-type PlaceHold204Response struct {
+type PlaceLegalHold204Response struct {
 }
 
-func (response PlaceHold204Response) VisitPlaceHoldResponse(w http.ResponseWriter) error {
+func (response PlaceLegalHold204Response) VisitPlaceLegalHoldResponse(w http.ResponseWriter) error {
 	w.WriteHeader(204)
 	return nil
 }
 
-type LiftHoldRequestObject struct {
+type LiftLegalHoldRequestObject struct {
 	HoldId openapi_types.UUID `json:"holdId"`
 }
 
-type LiftHoldResponseObject interface {
-	VisitLiftHoldResponse(w http.ResponseWriter) error
+type LiftLegalHoldResponseObject interface {
+	VisitLiftLegalHoldResponse(w http.ResponseWriter) error
 }
 
-type LiftHold204Response struct {
+type LiftLegalHold204Response struct {
 }
 
-func (response LiftHold204Response) VisitLiftHoldResponse(w http.ResponseWriter) error {
+func (response LiftLegalHold204Response) VisitLiftLegalHoldResponse(w http.ResponseWriter) error {
 	w.WriteHeader(204)
 	return nil
 }
@@ -4468,70 +4585,6 @@ func (response AddLibraryVersion204Response) VisitAddLibraryVersionResponse(w ht
 	return nil
 }
 
-type ReadLogRequestObject struct {
-	Params ReadLogParams
-}
-
-type ReadLogResponseObject interface {
-	VisitReadLogResponse(w http.ResponseWriter) error
-}
-
-type ReadLog200JSONResponse Log
-
-func (response ReadLog200JSONResponse) VisitReadLogResponse(w http.ResponseWriter) error {
-
-	var buf bytes.Buffer
-	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
-		return err
-	}
-	w.Header().Set("Content-Type", "application/json")
-	w.WriteHeader(200)
-	_, err := buf.WriteTo(w)
-	return err
-}
-
-type ExportLogRequestObject struct {
-	Params ExportLogParams
-}
-
-type ExportLogResponseObject interface {
-	VisitExportLogResponse(w http.ResponseWriter) error
-}
-
-type ExportLog200ResponseHeaders struct {
-	ContentDisposition *string
-}
-
-type ExportLog200ApplicationoctetStreamResponse struct {
-	Body          io.Reader
-	Headers       ExportLog200ResponseHeaders
-	ContentLength int64
-}
-
-func (response ExportLog200ApplicationoctetStreamResponse) VisitExportLogResponse(w http.ResponseWriter) error {
-
-	w.Header().Set("Content-Type", "application/octet-stream")
-	if response.ContentLength != 0 {
-		w.Header().Set("Content-Length", fmt.Sprint(response.ContentLength))
-	}
-	if response.Headers.ContentDisposition != nil {
-		{
-			v, err := runtime.StyleParamWithOptions("simple", false, "Content-Disposition", *response.Headers.ContentDisposition, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
-			if err != nil {
-				return fmt.Errorf("error styling response header Content-Disposition: %w", err)
-			}
-			w.Header().Set("Content-Disposition", v)
-		}
-	}
-	w.WriteHeader(200)
-
-	if closer, ok := response.Body.(io.ReadCloser); ok {
-		defer closer.Close()
-	}
-	_, err := io.Copy(w, response.Body)
-	return err
-}
-
 type ListMattersRequestObject struct {
 }
 
@@ -4657,6 +4710,72 @@ func (response GetAccess200JSONResponse) VisitGetAccessResponse(w http.ResponseW
 	return err
 }
 
+type ReadMatterActivityRequestObject struct {
+	MatterId MatterId `json:"matterId"`
+	Params   ReadMatterActivityParams
+}
+
+type ReadMatterActivityResponseObject interface {
+	VisitReadMatterActivityResponse(w http.ResponseWriter) error
+}
+
+type ReadMatterActivity200JSONResponse Activity
+
+func (response ReadMatterActivity200JSONResponse) VisitReadMatterActivityResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ExportMatterActivityRequestObject struct {
+	MatterId MatterId `json:"matterId"`
+	Params   ExportMatterActivityParams
+}
+
+type ExportMatterActivityResponseObject interface {
+	VisitExportMatterActivityResponse(w http.ResponseWriter) error
+}
+
+type ExportMatterActivity200ResponseHeaders struct {
+	ContentDisposition *string
+}
+
+type ExportMatterActivity200ApplicationoctetStreamResponse struct {
+	Body          io.Reader
+	Headers       ExportMatterActivity200ResponseHeaders
+	ContentLength int64
+}
+
+func (response ExportMatterActivity200ApplicationoctetStreamResponse) VisitExportMatterActivityResponse(w http.ResponseWriter) error {
+
+	w.Header().Set("Content-Type", "application/octet-stream")
+	if response.ContentLength != 0 {
+		w.Header().Set("Content-Length", fmt.Sprint(response.ContentLength))
+	}
+	if response.Headers.ContentDisposition != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "Content-Disposition", *response.Headers.ContentDisposition, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header Content-Disposition: %w", err)
+			}
+			w.Header().Set("Content-Disposition", v)
+		}
+	}
+	w.WriteHeader(200)
+
+	if closer, ok := response.Body.(io.ReadCloser); ok {
+		defer closer.Close()
+	}
+	_, err := io.Copy(w, response.Body)
+	return err
+}
+
 type WithdrawDeletionRequestObject struct {
 	MatterId MatterId `json:"matterId"`
 }
@@ -4711,17 +4830,17 @@ func (response AskDeletion204Response) VisitAskDeletionResponse(w http.ResponseW
 	return nil
 }
 
-type ListDocumentsRequestObject struct {
+type ListFilesRequestObject struct {
 	MatterId MatterId `json:"matterId"`
 }
 
-type ListDocumentsResponseObject interface {
-	VisitListDocumentsResponse(w http.ResponseWriter) error
+type ListFilesResponseObject interface {
+	VisitListFilesResponse(w http.ResponseWriter) error
 }
 
-type ListDocuments200JSONResponse DocumentList
+type ListFiles200JSONResponse MatterFileList
 
-func (response ListDocuments200JSONResponse) VisitListDocumentsResponse(w http.ResponseWriter) error {
+func (response ListFiles200JSONResponse) VisitListFilesResponse(w http.ResponseWriter) error {
 
 	var buf bytes.Buffer
 	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
@@ -4733,18 +4852,18 @@ func (response ListDocuments200JSONResponse) VisitListDocumentsResponse(w http.R
 	return err
 }
 
-type CreateDocumentRequestObject struct {
+type CreateFileRequestObject struct {
 	MatterId MatterId `json:"matterId"`
-	Body     *CreateDocumentJSONRequestBody
+	Body     *CreateFileJSONRequestBody
 }
 
-type CreateDocumentResponseObject interface {
-	VisitCreateDocumentResponse(w http.ResponseWriter) error
+type CreateFileResponseObject interface {
+	VisitCreateFileResponse(w http.ResponseWriter) error
 }
 
-type CreateDocument201JSONResponse Upload
+type CreateFile201JSONResponse Upload
 
-func (response CreateDocument201JSONResponse) VisitCreateDocumentResponse(w http.ResponseWriter) error {
+func (response CreateFile201JSONResponse) VisitCreateFileResponse(w http.ResponseWriter) error {
 
 	var buf bytes.Buffer
 	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
@@ -4756,35 +4875,35 @@ func (response CreateDocument201JSONResponse) VisitCreateDocumentResponse(w http
 	return err
 }
 
-type MoveDocumentsRequestObject struct {
+type MoveFilesRequestObject struct {
 	MatterId MatterId `json:"matterId"`
-	Body     *MoveDocumentsJSONRequestBody
+	Body     *MoveFilesJSONRequestBody
 }
 
-type MoveDocumentsResponseObject interface {
-	VisitMoveDocumentsResponse(w http.ResponseWriter) error
+type MoveFilesResponseObject interface {
+	VisitMoveFilesResponse(w http.ResponseWriter) error
 }
 
-type MoveDocuments204Response struct {
+type MoveFiles204Response struct {
 }
 
-func (response MoveDocuments204Response) VisitMoveDocumentsResponse(w http.ResponseWriter) error {
+func (response MoveFiles204Response) VisitMoveFilesResponse(w http.ResponseWriter) error {
 	w.WriteHeader(204)
 	return nil
 }
 
-type SearchDocumentsRequestObject struct {
+type SearchFilesRequestObject struct {
 	MatterId MatterId `json:"matterId"`
-	Body     *SearchDocumentsJSONRequestBody
+	Body     *SearchFilesJSONRequestBody
 }
 
-type SearchDocumentsResponseObject interface {
-	VisitSearchDocumentsResponse(w http.ResponseWriter) error
+type SearchFilesResponseObject interface {
+	VisitSearchFilesResponse(w http.ResponseWriter) error
 }
 
-type SearchDocuments200JSONResponse DocumentHits
+type SearchFiles200JSONResponse FileHits
 
-func (response SearchDocuments200JSONResponse) VisitSearchDocumentsResponse(w http.ResponseWriter) error {
+func (response SearchFiles200JSONResponse) VisitSearchFilesResponse(w http.ResponseWriter) error {
 
 	var buf bytes.Buffer
 	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
@@ -4796,19 +4915,19 @@ func (response SearchDocuments200JSONResponse) VisitSearchDocumentsResponse(w ht
 	return err
 }
 
-type LinkDocumentRequestObject struct {
-	MatterId   MatterId   `json:"matterId"`
-	DocumentId DocumentId `json:"documentId"`
-	Params     LinkDocumentParams
+type LinkFileRequestObject struct {
+	MatterId MatterId `json:"matterId"`
+	FileId   FileId   `json:"fileId"`
+	Params   LinkFileParams
 }
 
-type LinkDocumentResponseObject interface {
-	VisitLinkDocumentResponse(w http.ResponseWriter) error
+type LinkFileResponseObject interface {
+	VisitLinkFileResponse(w http.ResponseWriter) error
 }
 
-type LinkDocument200JSONResponse FileLink
+type LinkFile200JSONResponse FileLink
 
-func (response LinkDocument200JSONResponse) VisitLinkDocumentResponse(w http.ResponseWriter) error {
+func (response LinkFile200JSONResponse) VisitLinkFileResponse(w http.ResponseWriter) error {
 
 	var buf bytes.Buffer
 	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
@@ -4821,8 +4940,8 @@ func (response LinkDocument200JSONResponse) VisitLinkDocumentResponse(w http.Res
 }
 
 type ReadAsTemplateRequestObject struct {
-	MatterId   MatterId   `json:"matterId"`
-	DocumentId DocumentId `json:"documentId"`
+	MatterId MatterId `json:"matterId"`
+	FileId   FileId   `json:"fileId"`
 }
 
 type ReadAsTemplateResponseObject interface {
@@ -4857,27 +4976,27 @@ func (response ReadAsTemplate422JSONResponse) VisitReadAsTemplateResponse(w http
 	return err
 }
 
-type UnlockDocumentRequestObject struct {
-	MatterId   MatterId   `json:"matterId"`
-	DocumentId DocumentId `json:"documentId"`
-	Body       *UnlockDocumentJSONRequestBody
+type UnlockFileRequestObject struct {
+	MatterId MatterId `json:"matterId"`
+	FileId   FileId   `json:"fileId"`
+	Body     *UnlockFileJSONRequestBody
 }
 
-type UnlockDocumentResponseObject interface {
-	VisitUnlockDocumentResponse(w http.ResponseWriter) error
+type UnlockFileResponseObject interface {
+	VisitUnlockFileResponse(w http.ResponseWriter) error
 }
 
-type UnlockDocument202Response struct {
+type UnlockFile202Response struct {
 }
 
-func (response UnlockDocument202Response) VisitUnlockDocumentResponse(w http.ResponseWriter) error {
+func (response UnlockFile202Response) VisitUnlockFileResponse(w http.ResponseWriter) error {
 	w.WriteHeader(202)
 	return nil
 }
 
-type UnlockDocument422JSONResponse StillLocked
+type UnlockFile422JSONResponse StillLocked
 
-func (response UnlockDocument422JSONResponse) VisitUnlockDocumentResponse(w http.ResponseWriter) error {
+func (response UnlockFile422JSONResponse) VisitUnlockFileResponse(w http.ResponseWriter) error {
 
 	var buf bytes.Buffer
 	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
@@ -4889,9 +5008,9 @@ func (response UnlockDocument422JSONResponse) VisitUnlockDocumentResponse(w http
 	return err
 }
 
-type UnlockDocument429JSONResponse WaitToUnlock
+type UnlockFile429JSONResponse WaitToUnlock
 
-func (response UnlockDocument429JSONResponse) VisitUnlockDocumentResponse(w http.ResponseWriter) error {
+func (response UnlockFile429JSONResponse) VisitUnlockFileResponse(w http.ResponseWriter) error {
 
 	var buf bytes.Buffer
 	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
@@ -4903,19 +5022,19 @@ func (response UnlockDocument429JSONResponse) VisitUnlockDocumentResponse(w http
 	return err
 }
 
-type DocumentUploadedRequestObject struct {
-	MatterId   MatterId   `json:"matterId"`
-	DocumentId DocumentId `json:"documentId"`
+type FileUploadedRequestObject struct {
+	MatterId MatterId `json:"matterId"`
+	FileId   FileId   `json:"fileId"`
 }
 
-type DocumentUploadedResponseObject interface {
-	VisitDocumentUploadedResponse(w http.ResponseWriter) error
+type FileUploadedResponseObject interface {
+	VisitFileUploadedResponse(w http.ResponseWriter) error
 }
 
-type DocumentUploaded202Response struct {
+type FileUploaded202Response struct {
 }
 
-func (response DocumentUploaded202Response) VisitDocumentUploadedResponse(w http.ResponseWriter) error {
+func (response FileUploaded202Response) VisitFileUploadedResponse(w http.ResponseWriter) error {
 	w.WriteHeader(202)
 	return nil
 }
@@ -5059,72 +5178,6 @@ func (response SetGroupRole204Response) VisitSetGroupRoleResponse(w http.Respons
 	return nil
 }
 
-type ReadMatterLogRequestObject struct {
-	MatterId MatterId `json:"matterId"`
-	Params   ReadMatterLogParams
-}
-
-type ReadMatterLogResponseObject interface {
-	VisitReadMatterLogResponse(w http.ResponseWriter) error
-}
-
-type ReadMatterLog200JSONResponse Log
-
-func (response ReadMatterLog200JSONResponse) VisitReadMatterLogResponse(w http.ResponseWriter) error {
-
-	var buf bytes.Buffer
-	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
-		return err
-	}
-	w.Header().Set("Content-Type", "application/json")
-	w.WriteHeader(200)
-	_, err := buf.WriteTo(w)
-	return err
-}
-
-type ExportMatterLogRequestObject struct {
-	MatterId MatterId `json:"matterId"`
-	Params   ExportMatterLogParams
-}
-
-type ExportMatterLogResponseObject interface {
-	VisitExportMatterLogResponse(w http.ResponseWriter) error
-}
-
-type ExportMatterLog200ResponseHeaders struct {
-	ContentDisposition *string
-}
-
-type ExportMatterLog200ApplicationoctetStreamResponse struct {
-	Body          io.Reader
-	Headers       ExportMatterLog200ResponseHeaders
-	ContentLength int64
-}
-
-func (response ExportMatterLog200ApplicationoctetStreamResponse) VisitExportMatterLogResponse(w http.ResponseWriter) error {
-
-	w.Header().Set("Content-Type", "application/octet-stream")
-	if response.ContentLength != 0 {
-		w.Header().Set("Content-Length", fmt.Sprint(response.ContentLength))
-	}
-	if response.Headers.ContentDisposition != nil {
-		{
-			v, err := runtime.StyleParamWithOptions("simple", false, "Content-Disposition", *response.Headers.ContentDisposition, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
-			if err != nil {
-				return fmt.Errorf("error styling response header Content-Disposition: %w", err)
-			}
-			w.Header().Set("Content-Disposition", v)
-		}
-	}
-	w.WriteHeader(200)
-
-	if closer, ok := response.Body.(io.ReadCloser); ok {
-		defer closer.Close()
-	}
-	_, err := io.Copy(w, response.Body)
-	return err
-}
-
 type RemoveMemberRequestObject struct {
 	MatterId MatterId           `json:"matterId"`
 	PersonId openapi_types.UUID `json:"personId"`
@@ -5169,7 +5222,7 @@ type FindPassageResponseObject interface {
 	VisitFindPassageResponse(w http.ResponseWriter) error
 }
 
-type FindPassage200JSONResponse DocumentHit
+type FindPassage200JSONResponse FileHit
 
 func (response FindPassage200JSONResponse) VisitFindPassageResponse(w http.ResponseWriter) error {
 
@@ -5206,8 +5259,8 @@ func (response ListTrashedFiles200JSONResponse) VisitListTrashedFilesResponse(w 
 }
 
 type RestoreFileRequestObject struct {
-	MatterId   MatterId   `json:"matterId"`
-	DocumentId DocumentId `json:"documentId"`
+	MatterId MatterId `json:"matterId"`
+	FileId   FileId   `json:"fileId"`
 }
 
 type RestoreFileResponseObject interface {
@@ -5223,8 +5276,8 @@ func (response RestoreFile204Response) VisitRestoreFileResponse(w http.ResponseW
 }
 
 type TrashFileRequestObject struct {
-	MatterId   MatterId   `json:"matterId"`
-	DocumentId DocumentId `json:"documentId"`
+	MatterId MatterId `json:"matterId"`
+	FileId   FileId   `json:"fileId"`
 }
 
 type TrashFileResponseObject interface {
@@ -5521,17 +5574,17 @@ func (response SetUsageLimit204Response) VisitSetUsageLimitResponse(w http.Respo
 	return nil
 }
 
-type FindWallTargetsRequestObject struct {
-	Params FindWallTargetsParams
+type FindEthicalWallTargetsRequestObject struct {
+	Params FindEthicalWallTargetsParams
 }
 
-type FindWallTargetsResponseObject interface {
-	VisitFindWallTargetsResponse(w http.ResponseWriter) error
+type FindEthicalWallTargetsResponseObject interface {
+	VisitFindEthicalWallTargetsResponse(w http.ResponseWriter) error
 }
 
-type FindWallTargets200JSONResponse WallTargetList
+type FindEthicalWallTargets200JSONResponse EthicalWallTargetList
 
-func (response FindWallTargets200JSONResponse) VisitFindWallTargetsResponse(w http.ResponseWriter) error {
+func (response FindEthicalWallTargets200JSONResponse) VisitFindEthicalWallTargetsResponse(w http.ResponseWriter) error {
 
 	var buf bytes.Buffer
 	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
@@ -5541,63 +5594,16 @@ func (response FindWallTargets200JSONResponse) VisitFindWallTargetsResponse(w ht
 	w.WriteHeader(200)
 	_, err := buf.WriteTo(w)
 	return err
-}
-
-type ListWallsRequestObject struct {
-}
-
-type ListWallsResponseObject interface {
-	VisitListWallsResponse(w http.ResponseWriter) error
-}
-
-type ListWalls200JSONResponse WallList
-
-func (response ListWalls200JSONResponse) VisitListWallsResponse(w http.ResponseWriter) error {
-
-	var buf bytes.Buffer
-	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
-		return err
-	}
-	w.Header().Set("Content-Type", "application/json")
-	w.WriteHeader(200)
-	_, err := buf.WriteTo(w)
-	return err
-}
-
-type AddWallRequestObject struct {
-	Body *AddWallJSONRequestBody
-}
-
-type AddWallResponseObject interface {
-	VisitAddWallResponse(w http.ResponseWriter) error
-}
-
-type AddWall204Response struct {
-}
-
-func (response AddWall204Response) VisitAddWallResponse(w http.ResponseWriter) error {
-	w.WriteHeader(204)
-	return nil
-}
-
-type LiftWallRequestObject struct {
-	WallId openapi_types.UUID `json:"wallId"`
-}
-
-type LiftWallResponseObject interface {
-	VisitLiftWallResponse(w http.ResponseWriter) error
-}
-
-type LiftWall204Response struct {
-}
-
-func (response LiftWall204Response) VisitLiftWallResponse(w http.ResponseWriter) error {
-	w.WriteHeader(204)
-	return nil
 }
 
 // StrictServerInterface represents all server handlers.
 type StrictServerInterface interface {
+
+	// (GET /v1/activity)
+	ReadActivity(ctx context.Context, request ReadActivityRequestObject) (ReadActivityResponseObject, error)
+
+	// (GET /v1/activity/export)
+	ExportActivity(ctx context.Context, request ExportActivityRequestObject) (ExportActivityResponseObject, error)
 
 	// (GET /v1/clients)
 	ListClients(ctx context.Context, request ListClientsRequestObject) (ListClientsResponseObject, error)
@@ -5610,6 +5616,15 @@ type StrictServerInterface interface {
 
 	// (POST /v1/deletions/{deletionId})
 	DecideDeletion(ctx context.Context, request DecideDeletionRequestObject) (DecideDeletionResponseObject, error)
+
+	// (GET /v1/ethical-walls)
+	ListEthicalWalls(ctx context.Context, request ListEthicalWallsRequestObject) (ListEthicalWallsResponseObject, error)
+
+	// (POST /v1/ethical-walls)
+	AddEthicalWall(ctx context.Context, request AddEthicalWallRequestObject) (AddEthicalWallResponseObject, error)
+
+	// (DELETE /v1/ethical-walls/{wallId})
+	LiftEthicalWall(ctx context.Context, request LiftEthicalWallRequestObject) (LiftEthicalWallResponseObject, error)
 
 	// (GET /v1/groups)
 	ListGroups(ctx context.Context, request ListGroupsRequestObject) (ListGroupsResponseObject, error)
@@ -5626,14 +5641,14 @@ type StrictServerInterface interface {
 	// (PUT /v1/groups/{groupId}/members/{personId})
 	AddToGroup(ctx context.Context, request AddToGroupRequestObject) (AddToGroupResponseObject, error)
 
-	// (GET /v1/holds)
-	ListHolds(ctx context.Context, request ListHoldsRequestObject) (ListHoldsResponseObject, error)
+	// (GET /v1/legal-holds)
+	ListLegalHolds(ctx context.Context, request ListLegalHoldsRequestObject) (ListLegalHoldsResponseObject, error)
 
-	// (POST /v1/holds)
-	PlaceHold(ctx context.Context, request PlaceHoldRequestObject) (PlaceHoldResponseObject, error)
+	// (POST /v1/legal-holds)
+	PlaceLegalHold(ctx context.Context, request PlaceLegalHoldRequestObject) (PlaceLegalHoldResponseObject, error)
 
-	// (DELETE /v1/holds/{holdId})
-	LiftHold(ctx context.Context, request LiftHoldRequestObject) (LiftHoldResponseObject, error)
+	// (DELETE /v1/legal-holds/{holdId})
+	LiftLegalHold(ctx context.Context, request LiftLegalHoldRequestObject) (LiftLegalHoldResponseObject, error)
 
 	// (GET /v1/library)
 	ListLibrary(ctx context.Context, request ListLibraryRequestObject) (ListLibraryResponseObject, error)
@@ -5659,12 +5674,6 @@ type StrictServerInterface interface {
 	// (POST /v1/library/{itemId}/versions)
 	AddLibraryVersion(ctx context.Context, request AddLibraryVersionRequestObject) (AddLibraryVersionResponseObject, error)
 
-	// (GET /v1/log)
-	ReadLog(ctx context.Context, request ReadLogRequestObject) (ReadLogResponseObject, error)
-
-	// (GET /v1/log/export)
-	ExportLog(ctx context.Context, request ExportLogRequestObject) (ExportLogResponseObject, error)
-
 	// (GET /v1/matters)
 	ListMatters(ctx context.Context, request ListMattersRequestObject) (ListMattersResponseObject, error)
 
@@ -5683,6 +5692,12 @@ type StrictServerInterface interface {
 	// (GET /v1/matters/{matterId}/access)
 	GetAccess(ctx context.Context, request GetAccessRequestObject) (GetAccessResponseObject, error)
 
+	// (GET /v1/matters/{matterId}/activity)
+	ReadMatterActivity(ctx context.Context, request ReadMatterActivityRequestObject) (ReadMatterActivityResponseObject, error)
+
+	// (GET /v1/matters/{matterId}/activity/export)
+	ExportMatterActivity(ctx context.Context, request ExportMatterActivityRequestObject) (ExportMatterActivityResponseObject, error)
+
 	// (DELETE /v1/matters/{matterId}/deletion)
 	WithdrawDeletion(ctx context.Context, request WithdrawDeletionRequestObject) (WithdrawDeletionResponseObject, error)
 
@@ -5692,29 +5707,29 @@ type StrictServerInterface interface {
 	// (PUT /v1/matters/{matterId}/deletion)
 	AskDeletion(ctx context.Context, request AskDeletionRequestObject) (AskDeletionResponseObject, error)
 
-	// (GET /v1/matters/{matterId}/documents)
-	ListDocuments(ctx context.Context, request ListDocumentsRequestObject) (ListDocumentsResponseObject, error)
+	// (GET /v1/matters/{matterId}/files)
+	ListFiles(ctx context.Context, request ListFilesRequestObject) (ListFilesResponseObject, error)
 
-	// (POST /v1/matters/{matterId}/documents)
-	CreateDocument(ctx context.Context, request CreateDocumentRequestObject) (CreateDocumentResponseObject, error)
+	// (POST /v1/matters/{matterId}/files)
+	CreateFile(ctx context.Context, request CreateFileRequestObject) (CreateFileResponseObject, error)
 
-	// (POST /v1/matters/{matterId}/documents/move)
-	MoveDocuments(ctx context.Context, request MoveDocumentsRequestObject) (MoveDocumentsResponseObject, error)
+	// (POST /v1/matters/{matterId}/files/move)
+	MoveFiles(ctx context.Context, request MoveFilesRequestObject) (MoveFilesResponseObject, error)
 
-	// (POST /v1/matters/{matterId}/documents/search)
-	SearchDocuments(ctx context.Context, request SearchDocumentsRequestObject) (SearchDocumentsResponseObject, error)
+	// (POST /v1/matters/{matterId}/files/search)
+	SearchFiles(ctx context.Context, request SearchFilesRequestObject) (SearchFilesResponseObject, error)
 
-	// (POST /v1/matters/{matterId}/documents/{documentId}/link)
-	LinkDocument(ctx context.Context, request LinkDocumentRequestObject) (LinkDocumentResponseObject, error)
+	// (POST /v1/matters/{matterId}/files/{fileId}/link)
+	LinkFile(ctx context.Context, request LinkFileRequestObject) (LinkFileResponseObject, error)
 
-	// (GET /v1/matters/{matterId}/documents/{documentId}/template)
+	// (GET /v1/matters/{matterId}/files/{fileId}/template)
 	ReadAsTemplate(ctx context.Context, request ReadAsTemplateRequestObject) (ReadAsTemplateResponseObject, error)
 
-	// (POST /v1/matters/{matterId}/documents/{documentId}/unlock)
-	UnlockDocument(ctx context.Context, request UnlockDocumentRequestObject) (UnlockDocumentResponseObject, error)
+	// (POST /v1/matters/{matterId}/files/{fileId}/unlock)
+	UnlockFile(ctx context.Context, request UnlockFileRequestObject) (UnlockFileResponseObject, error)
 
-	// (POST /v1/matters/{matterId}/documents/{documentId}/uploaded)
-	DocumentUploaded(ctx context.Context, request DocumentUploadedRequestObject) (DocumentUploadedResponseObject, error)
+	// (POST /v1/matters/{matterId}/files/{fileId}/uploaded)
+	FileUploaded(ctx context.Context, request FileUploadedRequestObject) (FileUploadedResponseObject, error)
 
 	// (GET /v1/matters/{matterId}/folders)
 	ListFolders(ctx context.Context, request ListFoldersRequestObject) (ListFoldersResponseObject, error)
@@ -5734,12 +5749,6 @@ type StrictServerInterface interface {
 	// (PUT /v1/matters/{matterId}/groups/{groupId})
 	SetGroupRole(ctx context.Context, request SetGroupRoleRequestObject) (SetGroupRoleResponseObject, error)
 
-	// (GET /v1/matters/{matterId}/log)
-	ReadMatterLog(ctx context.Context, request ReadMatterLogRequestObject) (ReadMatterLogResponseObject, error)
-
-	// (GET /v1/matters/{matterId}/log/export)
-	ExportMatterLog(ctx context.Context, request ExportMatterLogRequestObject) (ExportMatterLogResponseObject, error)
-
 	// (DELETE /v1/matters/{matterId}/members/{personId})
 	RemoveMember(ctx context.Context, request RemoveMemberRequestObject) (RemoveMemberResponseObject, error)
 
@@ -5752,10 +5761,10 @@ type StrictServerInterface interface {
 	// (GET /v1/matters/{matterId}/trash)
 	ListTrashedFiles(ctx context.Context, request ListTrashedFilesRequestObject) (ListTrashedFilesResponseObject, error)
 
-	// (DELETE /v1/matters/{matterId}/trash/{documentId})
+	// (DELETE /v1/matters/{matterId}/trash/{fileId})
 	RestoreFile(ctx context.Context, request RestoreFileRequestObject) (RestoreFileResponseObject, error)
 
-	// (PUT /v1/matters/{matterId}/trash/{documentId})
+	// (PUT /v1/matters/{matterId}/trash/{fileId})
 	TrashFile(ctx context.Context, request TrashFileRequestObject) (TrashFileResponseObject, error)
 
 	// (GET /v1/me)
@@ -5804,16 +5813,7 @@ type StrictServerInterface interface {
 	SetUsageLimit(ctx context.Context, request SetUsageLimitRequestObject) (SetUsageLimitResponseObject, error)
 
 	// (GET /v1/wall-targets)
-	FindWallTargets(ctx context.Context, request FindWallTargetsRequestObject) (FindWallTargetsResponseObject, error)
-
-	// (GET /v1/walls)
-	ListWalls(ctx context.Context, request ListWallsRequestObject) (ListWallsResponseObject, error)
-
-	// (POST /v1/walls)
-	AddWall(ctx context.Context, request AddWallRequestObject) (AddWallResponseObject, error)
-
-	// (DELETE /v1/walls/{wallId})
-	LiftWall(ctx context.Context, request LiftWallRequestObject) (LiftWallResponseObject, error)
+	FindEthicalWallTargets(ctx context.Context, request FindEthicalWallTargetsRequestObject) (FindEthicalWallTargetsResponseObject, error)
 }
 
 // StrictHandlerFunc and StrictMiddlewareFunc are type aliases rather than
@@ -5856,6 +5856,58 @@ type strictHandler struct {
 	ssi         StrictServerInterface
 	middlewares []StrictMiddlewareFunc
 	options     StrictHTTPServerOptions
+}
+
+// ReadActivity operation middleware
+func (sh *strictHandler) ReadActivity(w http.ResponseWriter, r *http.Request, params ReadActivityParams) {
+	var request ReadActivityRequestObject
+
+	request.Params = params
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.ReadActivity(ctx, request.(ReadActivityRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "ReadActivity")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(ReadActivityResponseObject); ok {
+		if err := validResponse.VisitReadActivityResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// ExportActivity operation middleware
+func (sh *strictHandler) ExportActivity(w http.ResponseWriter, r *http.Request, params ExportActivityParams) {
+	var request ExportActivityRequestObject
+
+	request.Params = params
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.ExportActivity(ctx, request.(ExportActivityRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "ExportActivity")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(ExportActivityResponseObject); ok {
+		if err := validResponse.VisitExportActivityResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
 }
 
 // ListClients operation middleware
@@ -5963,6 +6015,87 @@ func (sh *strictHandler) DecideDeletion(w http.ResponseWriter, r *http.Request, 
 		sh.options.ResponseErrorHandlerFunc(w, r, err)
 	} else if validResponse, ok := response.(DecideDeletionResponseObject); ok {
 		if err := validResponse.VisitDecideDeletionResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// ListEthicalWalls operation middleware
+func (sh *strictHandler) ListEthicalWalls(w http.ResponseWriter, r *http.Request) {
+	var request ListEthicalWallsRequestObject
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.ListEthicalWalls(ctx, request.(ListEthicalWallsRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "ListEthicalWalls")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(ListEthicalWallsResponseObject); ok {
+		if err := validResponse.VisitListEthicalWallsResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// AddEthicalWall operation middleware
+func (sh *strictHandler) AddEthicalWall(w http.ResponseWriter, r *http.Request) {
+	var request AddEthicalWallRequestObject
+
+	var body AddEthicalWallJSONRequestBody
+	if err := runtime.BindJSONBody(r, &body); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.AddEthicalWall(ctx, request.(AddEthicalWallRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "AddEthicalWall")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(AddEthicalWallResponseObject); ok {
+		if err := validResponse.VisitAddEthicalWallResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// LiftEthicalWall operation middleware
+func (sh *strictHandler) LiftEthicalWall(w http.ResponseWriter, r *http.Request, wallId openapi_types.UUID) {
+	var request LiftEthicalWallRequestObject
+
+	request.WallId = wallId
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.LiftEthicalWall(ctx, request.(LiftEthicalWallRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "LiftEthicalWall")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(LiftEthicalWallResponseObject); ok {
+		if err := validResponse.VisitLiftEthicalWallResponse(w); err != nil {
 			sh.options.ResponseErrorHandlerFunc(w, r, err)
 		}
 	} else if response != nil {
@@ -6107,23 +6240,23 @@ func (sh *strictHandler) AddToGroup(w http.ResponseWriter, r *http.Request, grou
 	}
 }
 
-// ListHolds operation middleware
-func (sh *strictHandler) ListHolds(w http.ResponseWriter, r *http.Request) {
-	var request ListHoldsRequestObject
+// ListLegalHolds operation middleware
+func (sh *strictHandler) ListLegalHolds(w http.ResponseWriter, r *http.Request) {
+	var request ListLegalHoldsRequestObject
 
 	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
-		return sh.ssi.ListHolds(ctx, request.(ListHoldsRequestObject))
+		return sh.ssi.ListLegalHolds(ctx, request.(ListLegalHoldsRequestObject))
 	}
 	for _, middleware := range sh.middlewares {
-		handler = middleware(handler, "ListHolds")
+		handler = middleware(handler, "ListLegalHolds")
 	}
 
 	response, err := handler(r.Context(), w, r, request)
 
 	if err != nil {
 		sh.options.ResponseErrorHandlerFunc(w, r, err)
-	} else if validResponse, ok := response.(ListHoldsResponseObject); ok {
-		if err := validResponse.VisitListHoldsResponse(w); err != nil {
+	} else if validResponse, ok := response.(ListLegalHoldsResponseObject); ok {
+		if err := validResponse.VisitListLegalHoldsResponse(w); err != nil {
 			sh.options.ResponseErrorHandlerFunc(w, r, err)
 		}
 	} else if response != nil {
@@ -6131,11 +6264,11 @@ func (sh *strictHandler) ListHolds(w http.ResponseWriter, r *http.Request) {
 	}
 }
 
-// PlaceHold operation middleware
-func (sh *strictHandler) PlaceHold(w http.ResponseWriter, r *http.Request) {
-	var request PlaceHoldRequestObject
+// PlaceLegalHold operation middleware
+func (sh *strictHandler) PlaceLegalHold(w http.ResponseWriter, r *http.Request) {
+	var request PlaceLegalHoldRequestObject
 
-	var body PlaceHoldJSONRequestBody
+	var body PlaceLegalHoldJSONRequestBody
 	if err := runtime.BindJSONBody(r, &body); err != nil {
 		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
 		return
@@ -6143,18 +6276,18 @@ func (sh *strictHandler) PlaceHold(w http.ResponseWriter, r *http.Request) {
 	request.Body = &body
 
 	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
-		return sh.ssi.PlaceHold(ctx, request.(PlaceHoldRequestObject))
+		return sh.ssi.PlaceLegalHold(ctx, request.(PlaceLegalHoldRequestObject))
 	}
 	for _, middleware := range sh.middlewares {
-		handler = middleware(handler, "PlaceHold")
+		handler = middleware(handler, "PlaceLegalHold")
 	}
 
 	response, err := handler(r.Context(), w, r, request)
 
 	if err != nil {
 		sh.options.ResponseErrorHandlerFunc(w, r, err)
-	} else if validResponse, ok := response.(PlaceHoldResponseObject); ok {
-		if err := validResponse.VisitPlaceHoldResponse(w); err != nil {
+	} else if validResponse, ok := response.(PlaceLegalHoldResponseObject); ok {
+		if err := validResponse.VisitPlaceLegalHoldResponse(w); err != nil {
 			sh.options.ResponseErrorHandlerFunc(w, r, err)
 		}
 	} else if response != nil {
@@ -6162,25 +6295,25 @@ func (sh *strictHandler) PlaceHold(w http.ResponseWriter, r *http.Request) {
 	}
 }
 
-// LiftHold operation middleware
-func (sh *strictHandler) LiftHold(w http.ResponseWriter, r *http.Request, holdId openapi_types.UUID) {
-	var request LiftHoldRequestObject
+// LiftLegalHold operation middleware
+func (sh *strictHandler) LiftLegalHold(w http.ResponseWriter, r *http.Request, holdId openapi_types.UUID) {
+	var request LiftLegalHoldRequestObject
 
 	request.HoldId = holdId
 
 	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
-		return sh.ssi.LiftHold(ctx, request.(LiftHoldRequestObject))
+		return sh.ssi.LiftLegalHold(ctx, request.(LiftLegalHoldRequestObject))
 	}
 	for _, middleware := range sh.middlewares {
-		handler = middleware(handler, "LiftHold")
+		handler = middleware(handler, "LiftLegalHold")
 	}
 
 	response, err := handler(r.Context(), w, r, request)
 
 	if err != nil {
 		sh.options.ResponseErrorHandlerFunc(w, r, err)
-	} else if validResponse, ok := response.(LiftHoldResponseObject); ok {
-		if err := validResponse.VisitLiftHoldResponse(w); err != nil {
+	} else if validResponse, ok := response.(LiftLegalHoldResponseObject); ok {
+		if err := validResponse.VisitLiftLegalHoldResponse(w); err != nil {
 			sh.options.ResponseErrorHandlerFunc(w, r, err)
 		}
 	} else if response != nil {
@@ -6427,58 +6560,6 @@ func (sh *strictHandler) AddLibraryVersion(w http.ResponseWriter, r *http.Reques
 	}
 }
 
-// ReadLog operation middleware
-func (sh *strictHandler) ReadLog(w http.ResponseWriter, r *http.Request, params ReadLogParams) {
-	var request ReadLogRequestObject
-
-	request.Params = params
-
-	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
-		return sh.ssi.ReadLog(ctx, request.(ReadLogRequestObject))
-	}
-	for _, middleware := range sh.middlewares {
-		handler = middleware(handler, "ReadLog")
-	}
-
-	response, err := handler(r.Context(), w, r, request)
-
-	if err != nil {
-		sh.options.ResponseErrorHandlerFunc(w, r, err)
-	} else if validResponse, ok := response.(ReadLogResponseObject); ok {
-		if err := validResponse.VisitReadLogResponse(w); err != nil {
-			sh.options.ResponseErrorHandlerFunc(w, r, err)
-		}
-	} else if response != nil {
-		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
-	}
-}
-
-// ExportLog operation middleware
-func (sh *strictHandler) ExportLog(w http.ResponseWriter, r *http.Request, params ExportLogParams) {
-	var request ExportLogRequestObject
-
-	request.Params = params
-
-	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
-		return sh.ssi.ExportLog(ctx, request.(ExportLogRequestObject))
-	}
-	for _, middleware := range sh.middlewares {
-		handler = middleware(handler, "ExportLog")
-	}
-
-	response, err := handler(r.Context(), w, r, request)
-
-	if err != nil {
-		sh.options.ResponseErrorHandlerFunc(w, r, err)
-	} else if validResponse, ok := response.(ExportLogResponseObject); ok {
-		if err := validResponse.VisitExportLogResponse(w); err != nil {
-			sh.options.ResponseErrorHandlerFunc(w, r, err)
-		}
-	} else if response != nil {
-		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
-	}
-}
-
 // ListMatters operation middleware
 func (sh *strictHandler) ListMatters(w http.ResponseWriter, r *http.Request) {
 	var request ListMattersRequestObject
@@ -6643,6 +6724,60 @@ func (sh *strictHandler) GetAccess(w http.ResponseWriter, r *http.Request, matte
 	}
 }
 
+// ReadMatterActivity operation middleware
+func (sh *strictHandler) ReadMatterActivity(w http.ResponseWriter, r *http.Request, matterId MatterId, params ReadMatterActivityParams) {
+	var request ReadMatterActivityRequestObject
+
+	request.MatterId = matterId
+	request.Params = params
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.ReadMatterActivity(ctx, request.(ReadMatterActivityRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "ReadMatterActivity")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(ReadMatterActivityResponseObject); ok {
+		if err := validResponse.VisitReadMatterActivityResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// ExportMatterActivity operation middleware
+func (sh *strictHandler) ExportMatterActivity(w http.ResponseWriter, r *http.Request, matterId MatterId, params ExportMatterActivityParams) {
+	var request ExportMatterActivityRequestObject
+
+	request.MatterId = matterId
+	request.Params = params
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.ExportMatterActivity(ctx, request.(ExportMatterActivityRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "ExportMatterActivity")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(ExportMatterActivityResponseObject); ok {
+		if err := validResponse.VisitExportMatterActivityResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
 // WithdrawDeletion operation middleware
 func (sh *strictHandler) WithdrawDeletion(w http.ResponseWriter, r *http.Request, matterId MatterId) {
 	var request WithdrawDeletionRequestObject
@@ -6721,25 +6856,25 @@ func (sh *strictHandler) AskDeletion(w http.ResponseWriter, r *http.Request, mat
 	}
 }
 
-// ListDocuments operation middleware
-func (sh *strictHandler) ListDocuments(w http.ResponseWriter, r *http.Request, matterId MatterId) {
-	var request ListDocumentsRequestObject
+// ListFiles operation middleware
+func (sh *strictHandler) ListFiles(w http.ResponseWriter, r *http.Request, matterId MatterId) {
+	var request ListFilesRequestObject
 
 	request.MatterId = matterId
 
 	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
-		return sh.ssi.ListDocuments(ctx, request.(ListDocumentsRequestObject))
+		return sh.ssi.ListFiles(ctx, request.(ListFilesRequestObject))
 	}
 	for _, middleware := range sh.middlewares {
-		handler = middleware(handler, "ListDocuments")
+		handler = middleware(handler, "ListFiles")
 	}
 
 	response, err := handler(r.Context(), w, r, request)
 
 	if err != nil {
 		sh.options.ResponseErrorHandlerFunc(w, r, err)
-	} else if validResponse, ok := response.(ListDocumentsResponseObject); ok {
-		if err := validResponse.VisitListDocumentsResponse(w); err != nil {
+	} else if validResponse, ok := response.(ListFilesResponseObject); ok {
+		if err := validResponse.VisitListFilesResponse(w); err != nil {
 			sh.options.ResponseErrorHandlerFunc(w, r, err)
 		}
 	} else if response != nil {
@@ -6747,13 +6882,13 @@ func (sh *strictHandler) ListDocuments(w http.ResponseWriter, r *http.Request, m
 	}
 }
 
-// CreateDocument operation middleware
-func (sh *strictHandler) CreateDocument(w http.ResponseWriter, r *http.Request, matterId MatterId) {
-	var request CreateDocumentRequestObject
+// CreateFile operation middleware
+func (sh *strictHandler) CreateFile(w http.ResponseWriter, r *http.Request, matterId MatterId) {
+	var request CreateFileRequestObject
 
 	request.MatterId = matterId
 
-	var body CreateDocumentJSONRequestBody
+	var body CreateFileJSONRequestBody
 	if err := runtime.BindJSONBody(r, &body); err != nil {
 		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
 		return
@@ -6761,18 +6896,18 @@ func (sh *strictHandler) CreateDocument(w http.ResponseWriter, r *http.Request, 
 	request.Body = &body
 
 	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
-		return sh.ssi.CreateDocument(ctx, request.(CreateDocumentRequestObject))
+		return sh.ssi.CreateFile(ctx, request.(CreateFileRequestObject))
 	}
 	for _, middleware := range sh.middlewares {
-		handler = middleware(handler, "CreateDocument")
+		handler = middleware(handler, "CreateFile")
 	}
 
 	response, err := handler(r.Context(), w, r, request)
 
 	if err != nil {
 		sh.options.ResponseErrorHandlerFunc(w, r, err)
-	} else if validResponse, ok := response.(CreateDocumentResponseObject); ok {
-		if err := validResponse.VisitCreateDocumentResponse(w); err != nil {
+	} else if validResponse, ok := response.(CreateFileResponseObject); ok {
+		if err := validResponse.VisitCreateFileResponse(w); err != nil {
 			sh.options.ResponseErrorHandlerFunc(w, r, err)
 		}
 	} else if response != nil {
@@ -6780,13 +6915,13 @@ func (sh *strictHandler) CreateDocument(w http.ResponseWriter, r *http.Request, 
 	}
 }
 
-// MoveDocuments operation middleware
-func (sh *strictHandler) MoveDocuments(w http.ResponseWriter, r *http.Request, matterId MatterId) {
-	var request MoveDocumentsRequestObject
+// MoveFiles operation middleware
+func (sh *strictHandler) MoveFiles(w http.ResponseWriter, r *http.Request, matterId MatterId) {
+	var request MoveFilesRequestObject
 
 	request.MatterId = matterId
 
-	var body MoveDocumentsJSONRequestBody
+	var body MoveFilesJSONRequestBody
 	if err := runtime.BindJSONBody(r, &body); err != nil {
 		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
 		return
@@ -6794,18 +6929,18 @@ func (sh *strictHandler) MoveDocuments(w http.ResponseWriter, r *http.Request, m
 	request.Body = &body
 
 	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
-		return sh.ssi.MoveDocuments(ctx, request.(MoveDocumentsRequestObject))
+		return sh.ssi.MoveFiles(ctx, request.(MoveFilesRequestObject))
 	}
 	for _, middleware := range sh.middlewares {
-		handler = middleware(handler, "MoveDocuments")
+		handler = middleware(handler, "MoveFiles")
 	}
 
 	response, err := handler(r.Context(), w, r, request)
 
 	if err != nil {
 		sh.options.ResponseErrorHandlerFunc(w, r, err)
-	} else if validResponse, ok := response.(MoveDocumentsResponseObject); ok {
-		if err := validResponse.VisitMoveDocumentsResponse(w); err != nil {
+	} else if validResponse, ok := response.(MoveFilesResponseObject); ok {
+		if err := validResponse.VisitMoveFilesResponse(w); err != nil {
 			sh.options.ResponseErrorHandlerFunc(w, r, err)
 		}
 	} else if response != nil {
@@ -6813,13 +6948,13 @@ func (sh *strictHandler) MoveDocuments(w http.ResponseWriter, r *http.Request, m
 	}
 }
 
-// SearchDocuments operation middleware
-func (sh *strictHandler) SearchDocuments(w http.ResponseWriter, r *http.Request, matterId MatterId) {
-	var request SearchDocumentsRequestObject
+// SearchFiles operation middleware
+func (sh *strictHandler) SearchFiles(w http.ResponseWriter, r *http.Request, matterId MatterId) {
+	var request SearchFilesRequestObject
 
 	request.MatterId = matterId
 
-	var body SearchDocumentsJSONRequestBody
+	var body SearchFilesJSONRequestBody
 	if err := runtime.BindJSONBody(r, &body); err != nil {
 		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
 		return
@@ -6827,18 +6962,18 @@ func (sh *strictHandler) SearchDocuments(w http.ResponseWriter, r *http.Request,
 	request.Body = &body
 
 	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
-		return sh.ssi.SearchDocuments(ctx, request.(SearchDocumentsRequestObject))
+		return sh.ssi.SearchFiles(ctx, request.(SearchFilesRequestObject))
 	}
 	for _, middleware := range sh.middlewares {
-		handler = middleware(handler, "SearchDocuments")
+		handler = middleware(handler, "SearchFiles")
 	}
 
 	response, err := handler(r.Context(), w, r, request)
 
 	if err != nil {
 		sh.options.ResponseErrorHandlerFunc(w, r, err)
-	} else if validResponse, ok := response.(SearchDocumentsResponseObject); ok {
-		if err := validResponse.VisitSearchDocumentsResponse(w); err != nil {
+	} else if validResponse, ok := response.(SearchFilesResponseObject); ok {
+		if err := validResponse.VisitSearchFilesResponse(w); err != nil {
 			sh.options.ResponseErrorHandlerFunc(w, r, err)
 		}
 	} else if response != nil {
@@ -6846,27 +6981,27 @@ func (sh *strictHandler) SearchDocuments(w http.ResponseWriter, r *http.Request,
 	}
 }
 
-// LinkDocument operation middleware
-func (sh *strictHandler) LinkDocument(w http.ResponseWriter, r *http.Request, matterId MatterId, documentId DocumentId, params LinkDocumentParams) {
-	var request LinkDocumentRequestObject
+// LinkFile operation middleware
+func (sh *strictHandler) LinkFile(w http.ResponseWriter, r *http.Request, matterId MatterId, fileId FileId, params LinkFileParams) {
+	var request LinkFileRequestObject
 
 	request.MatterId = matterId
-	request.DocumentId = documentId
+	request.FileId = fileId
 	request.Params = params
 
 	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
-		return sh.ssi.LinkDocument(ctx, request.(LinkDocumentRequestObject))
+		return sh.ssi.LinkFile(ctx, request.(LinkFileRequestObject))
 	}
 	for _, middleware := range sh.middlewares {
-		handler = middleware(handler, "LinkDocument")
+		handler = middleware(handler, "LinkFile")
 	}
 
 	response, err := handler(r.Context(), w, r, request)
 
 	if err != nil {
 		sh.options.ResponseErrorHandlerFunc(w, r, err)
-	} else if validResponse, ok := response.(LinkDocumentResponseObject); ok {
-		if err := validResponse.VisitLinkDocumentResponse(w); err != nil {
+	} else if validResponse, ok := response.(LinkFileResponseObject); ok {
+		if err := validResponse.VisitLinkFileResponse(w); err != nil {
 			sh.options.ResponseErrorHandlerFunc(w, r, err)
 		}
 	} else if response != nil {
@@ -6875,11 +7010,11 @@ func (sh *strictHandler) LinkDocument(w http.ResponseWriter, r *http.Request, ma
 }
 
 // ReadAsTemplate operation middleware
-func (sh *strictHandler) ReadAsTemplate(w http.ResponseWriter, r *http.Request, matterId MatterId, documentId DocumentId) {
+func (sh *strictHandler) ReadAsTemplate(w http.ResponseWriter, r *http.Request, matterId MatterId, fileId FileId) {
 	var request ReadAsTemplateRequestObject
 
 	request.MatterId = matterId
-	request.DocumentId = documentId
+	request.FileId = fileId
 
 	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
 		return sh.ssi.ReadAsTemplate(ctx, request.(ReadAsTemplateRequestObject))
@@ -6901,14 +7036,14 @@ func (sh *strictHandler) ReadAsTemplate(w http.ResponseWriter, r *http.Request, 
 	}
 }
 
-// UnlockDocument operation middleware
-func (sh *strictHandler) UnlockDocument(w http.ResponseWriter, r *http.Request, matterId MatterId, documentId DocumentId) {
-	var request UnlockDocumentRequestObject
+// UnlockFile operation middleware
+func (sh *strictHandler) UnlockFile(w http.ResponseWriter, r *http.Request, matterId MatterId, fileId FileId) {
+	var request UnlockFileRequestObject
 
 	request.MatterId = matterId
-	request.DocumentId = documentId
+	request.FileId = fileId
 
-	var body UnlockDocumentJSONRequestBody
+	var body UnlockFileJSONRequestBody
 	if err := runtime.BindJSONBody(r, &body); err != nil {
 		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
 		return
@@ -6916,18 +7051,18 @@ func (sh *strictHandler) UnlockDocument(w http.ResponseWriter, r *http.Request, 
 	request.Body = &body
 
 	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
-		return sh.ssi.UnlockDocument(ctx, request.(UnlockDocumentRequestObject))
+		return sh.ssi.UnlockFile(ctx, request.(UnlockFileRequestObject))
 	}
 	for _, middleware := range sh.middlewares {
-		handler = middleware(handler, "UnlockDocument")
+		handler = middleware(handler, "UnlockFile")
 	}
 
 	response, err := handler(r.Context(), w, r, request)
 
 	if err != nil {
 		sh.options.ResponseErrorHandlerFunc(w, r, err)
-	} else if validResponse, ok := response.(UnlockDocumentResponseObject); ok {
-		if err := validResponse.VisitUnlockDocumentResponse(w); err != nil {
+	} else if validResponse, ok := response.(UnlockFileResponseObject); ok {
+		if err := validResponse.VisitUnlockFileResponse(w); err != nil {
 			sh.options.ResponseErrorHandlerFunc(w, r, err)
 		}
 	} else if response != nil {
@@ -6935,26 +7070,26 @@ func (sh *strictHandler) UnlockDocument(w http.ResponseWriter, r *http.Request, 
 	}
 }
 
-// DocumentUploaded operation middleware
-func (sh *strictHandler) DocumentUploaded(w http.ResponseWriter, r *http.Request, matterId MatterId, documentId DocumentId) {
-	var request DocumentUploadedRequestObject
+// FileUploaded operation middleware
+func (sh *strictHandler) FileUploaded(w http.ResponseWriter, r *http.Request, matterId MatterId, fileId FileId) {
+	var request FileUploadedRequestObject
 
 	request.MatterId = matterId
-	request.DocumentId = documentId
+	request.FileId = fileId
 
 	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
-		return sh.ssi.DocumentUploaded(ctx, request.(DocumentUploadedRequestObject))
+		return sh.ssi.FileUploaded(ctx, request.(FileUploadedRequestObject))
 	}
 	for _, middleware := range sh.middlewares {
-		handler = middleware(handler, "DocumentUploaded")
+		handler = middleware(handler, "FileUploaded")
 	}
 
 	response, err := handler(r.Context(), w, r, request)
 
 	if err != nil {
 		sh.options.ResponseErrorHandlerFunc(w, r, err)
-	} else if validResponse, ok := response.(DocumentUploadedResponseObject); ok {
-		if err := validResponse.VisitDocumentUploadedResponse(w); err != nil {
+	} else if validResponse, ok := response.(FileUploadedResponseObject); ok {
+		if err := validResponse.VisitFileUploadedResponse(w); err != nil {
 			sh.options.ResponseErrorHandlerFunc(w, r, err)
 		}
 	} else if response != nil {
@@ -7143,60 +7278,6 @@ func (sh *strictHandler) SetGroupRole(w http.ResponseWriter, r *http.Request, ma
 	}
 }
 
-// ReadMatterLog operation middleware
-func (sh *strictHandler) ReadMatterLog(w http.ResponseWriter, r *http.Request, matterId MatterId, params ReadMatterLogParams) {
-	var request ReadMatterLogRequestObject
-
-	request.MatterId = matterId
-	request.Params = params
-
-	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
-		return sh.ssi.ReadMatterLog(ctx, request.(ReadMatterLogRequestObject))
-	}
-	for _, middleware := range sh.middlewares {
-		handler = middleware(handler, "ReadMatterLog")
-	}
-
-	response, err := handler(r.Context(), w, r, request)
-
-	if err != nil {
-		sh.options.ResponseErrorHandlerFunc(w, r, err)
-	} else if validResponse, ok := response.(ReadMatterLogResponseObject); ok {
-		if err := validResponse.VisitReadMatterLogResponse(w); err != nil {
-			sh.options.ResponseErrorHandlerFunc(w, r, err)
-		}
-	} else if response != nil {
-		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
-	}
-}
-
-// ExportMatterLog operation middleware
-func (sh *strictHandler) ExportMatterLog(w http.ResponseWriter, r *http.Request, matterId MatterId, params ExportMatterLogParams) {
-	var request ExportMatterLogRequestObject
-
-	request.MatterId = matterId
-	request.Params = params
-
-	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
-		return sh.ssi.ExportMatterLog(ctx, request.(ExportMatterLogRequestObject))
-	}
-	for _, middleware := range sh.middlewares {
-		handler = middleware(handler, "ExportMatterLog")
-	}
-
-	response, err := handler(r.Context(), w, r, request)
-
-	if err != nil {
-		sh.options.ResponseErrorHandlerFunc(w, r, err)
-	} else if validResponse, ok := response.(ExportMatterLogResponseObject); ok {
-		if err := validResponse.VisitExportMatterLogResponse(w); err != nil {
-			sh.options.ResponseErrorHandlerFunc(w, r, err)
-		}
-	} else if response != nil {
-		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
-	}
-}
-
 // RemoveMember operation middleware
 func (sh *strictHandler) RemoveMember(w http.ResponseWriter, r *http.Request, matterId MatterId, personId openapi_types.UUID) {
 	var request RemoveMemberRequestObject
@@ -7312,11 +7393,11 @@ func (sh *strictHandler) ListTrashedFiles(w http.ResponseWriter, r *http.Request
 }
 
 // RestoreFile operation middleware
-func (sh *strictHandler) RestoreFile(w http.ResponseWriter, r *http.Request, matterId MatterId, documentId DocumentId) {
+func (sh *strictHandler) RestoreFile(w http.ResponseWriter, r *http.Request, matterId MatterId, fileId FileId) {
 	var request RestoreFileRequestObject
 
 	request.MatterId = matterId
-	request.DocumentId = documentId
+	request.FileId = fileId
 
 	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
 		return sh.ssi.RestoreFile(ctx, request.(RestoreFileRequestObject))
@@ -7339,11 +7420,11 @@ func (sh *strictHandler) RestoreFile(w http.ResponseWriter, r *http.Request, mat
 }
 
 // TrashFile operation middleware
-func (sh *strictHandler) TrashFile(w http.ResponseWriter, r *http.Request, matterId MatterId, documentId DocumentId) {
+func (sh *strictHandler) TrashFile(w http.ResponseWriter, r *http.Request, matterId MatterId, fileId FileId) {
 	var request TrashFileRequestObject
 
 	request.MatterId = matterId
-	request.DocumentId = documentId
+	request.FileId = fileId
 
 	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
 		return sh.ssi.TrashFile(ctx, request.(TrashFileRequestObject))
@@ -7786,106 +7867,25 @@ func (sh *strictHandler) SetUsageLimit(w http.ResponseWriter, r *http.Request) {
 	}
 }
 
-// FindWallTargets operation middleware
-func (sh *strictHandler) FindWallTargets(w http.ResponseWriter, r *http.Request, params FindWallTargetsParams) {
-	var request FindWallTargetsRequestObject
+// FindEthicalWallTargets operation middleware
+func (sh *strictHandler) FindEthicalWallTargets(w http.ResponseWriter, r *http.Request, params FindEthicalWallTargetsParams) {
+	var request FindEthicalWallTargetsRequestObject
 
 	request.Params = params
 
 	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
-		return sh.ssi.FindWallTargets(ctx, request.(FindWallTargetsRequestObject))
+		return sh.ssi.FindEthicalWallTargets(ctx, request.(FindEthicalWallTargetsRequestObject))
 	}
 	for _, middleware := range sh.middlewares {
-		handler = middleware(handler, "FindWallTargets")
+		handler = middleware(handler, "FindEthicalWallTargets")
 	}
 
 	response, err := handler(r.Context(), w, r, request)
 
 	if err != nil {
 		sh.options.ResponseErrorHandlerFunc(w, r, err)
-	} else if validResponse, ok := response.(FindWallTargetsResponseObject); ok {
-		if err := validResponse.VisitFindWallTargetsResponse(w); err != nil {
-			sh.options.ResponseErrorHandlerFunc(w, r, err)
-		}
-	} else if response != nil {
-		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
-	}
-}
-
-// ListWalls operation middleware
-func (sh *strictHandler) ListWalls(w http.ResponseWriter, r *http.Request) {
-	var request ListWallsRequestObject
-
-	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
-		return sh.ssi.ListWalls(ctx, request.(ListWallsRequestObject))
-	}
-	for _, middleware := range sh.middlewares {
-		handler = middleware(handler, "ListWalls")
-	}
-
-	response, err := handler(r.Context(), w, r, request)
-
-	if err != nil {
-		sh.options.ResponseErrorHandlerFunc(w, r, err)
-	} else if validResponse, ok := response.(ListWallsResponseObject); ok {
-		if err := validResponse.VisitListWallsResponse(w); err != nil {
-			sh.options.ResponseErrorHandlerFunc(w, r, err)
-		}
-	} else if response != nil {
-		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
-	}
-}
-
-// AddWall operation middleware
-func (sh *strictHandler) AddWall(w http.ResponseWriter, r *http.Request) {
-	var request AddWallRequestObject
-
-	var body AddWallJSONRequestBody
-	if err := runtime.BindJSONBody(r, &body); err != nil {
-		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
-		return
-	}
-	request.Body = &body
-
-	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
-		return sh.ssi.AddWall(ctx, request.(AddWallRequestObject))
-	}
-	for _, middleware := range sh.middlewares {
-		handler = middleware(handler, "AddWall")
-	}
-
-	response, err := handler(r.Context(), w, r, request)
-
-	if err != nil {
-		sh.options.ResponseErrorHandlerFunc(w, r, err)
-	} else if validResponse, ok := response.(AddWallResponseObject); ok {
-		if err := validResponse.VisitAddWallResponse(w); err != nil {
-			sh.options.ResponseErrorHandlerFunc(w, r, err)
-		}
-	} else if response != nil {
-		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
-	}
-}
-
-// LiftWall operation middleware
-func (sh *strictHandler) LiftWall(w http.ResponseWriter, r *http.Request, wallId openapi_types.UUID) {
-	var request LiftWallRequestObject
-
-	request.WallId = wallId
-
-	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
-		return sh.ssi.LiftWall(ctx, request.(LiftWallRequestObject))
-	}
-	for _, middleware := range sh.middlewares {
-		handler = middleware(handler, "LiftWall")
-	}
-
-	response, err := handler(r.Context(), w, r, request)
-
-	if err != nil {
-		sh.options.ResponseErrorHandlerFunc(w, r, err)
-	} else if validResponse, ok := response.(LiftWallResponseObject); ok {
-		if err := validResponse.VisitLiftWallResponse(w); err != nil {
+	} else if validResponse, ok := response.(FindEthicalWallTargetsResponseObject); ok {
+		if err := validResponse.VisitFindEthicalWallTargetsResponse(w); err != nil {
 			sh.options.ResponseErrorHandlerFunc(w, r, err)
 		}
 	} else if response != nil {

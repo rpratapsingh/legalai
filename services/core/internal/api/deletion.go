@@ -48,7 +48,7 @@ func (s *server) ListTrashedFiles(ctx context.Context, r ListTrashedFilesRequest
 		if err := tx.QueryRow(ctx, `SELECT 1 FROM core.matters WHERE id=$1`, r.MatterId).Scan(&one); err != nil {
 			return err
 		}
-		rows, err := tx.Query(ctx, `SELECT document, name, who, trashed_at, erase_after FROM core.file_trash($1)`, r.MatterId)
+		rows, err := tx.Query(ctx, `SELECT file, name, who, trashed_at, erase_after FROM core.file_trash($1)`, r.MatterId)
 		if err != nil {
 			return err
 		}
@@ -61,11 +61,11 @@ func (s *server) ListTrashedFiles(ctx context.Context, r ListTrashedFilesRequest
 }
 
 func (s *server) TrashFile(ctx context.Context, r TrashFileRequestObject) (TrashFileResponseObject, error) {
-	return TrashFile204Response{}, s.change(ctx, `SELECT core.trash_file($1,$2)`, r.MatterId, r.DocumentId)
+	return TrashFile204Response{}, s.change(ctx, `SELECT core.trash_file($1,$2)`, r.MatterId, r.FileId)
 }
 
 func (s *server) RestoreFile(ctx context.Context, r RestoreFileRequestObject) (RestoreFileResponseObject, error) {
-	return RestoreFile204Response{}, s.change(ctx, `SELECT core.restore_file($1,$2)`, r.MatterId, r.DocumentId)
+	return RestoreFile204Response{}, s.change(ctx, `SELECT core.restore_file($1,$2)`, r.MatterId, r.FileId)
 }
 
 func (s *server) ListTrashedMatters(ctx context.Context, _ ListTrashedMattersRequestObject) (ListTrashedMattersResponseObject, error) {
@@ -102,14 +102,14 @@ func (s *server) SetTrashDays(ctx context.Context, r SetTrashDaysRequestObject) 
 	return SetTrashDays204Response{}, s.change(ctx, `SELECT core.set_trash_days($1)`, r.Body.Days)
 }
 
-func (s *server) ListHolds(ctx context.Context, _ ListHoldsRequestObject) (ListHoldsResponseObject, error) {
-	out, err := list(ctx, s, func(row pgx.CollectableRow, h *Hold) error {
+func (s *server) ListLegalHolds(ctx context.Context, _ ListLegalHoldsRequestObject) (ListLegalHoldsResponseObject, error) {
+	out, err := list(ctx, s, func(row pgx.CollectableRow, h *LegalHold) error {
 		return row.Scan(&h.Id, &h.ClientId, &h.MatterId, &h.Name, &h.ClientName, &h.Reason, &h.PlacedBy, &h.PlacedAt, &h.LiftAskedBy, &h.Mine)
 	}, `SELECT id, client_id, matter_id, name, client, reason, coalesce(placed_by,''), placed_at, lift_asked_by, mine FROM core.list_holds()`)
-	return ListHolds200JSONResponse{Holds: out}, err
+	return ListLegalHolds200JSONResponse{Holds: out}, err
 }
 
-func (s *server) PlaceHold(ctx context.Context, r PlaceHoldRequestObject) (PlaceHoldResponseObject, error) {
+func (s *server) PlaceLegalHold(ctx context.Context, r PlaceLegalHoldRequestObject) (PlaceLegalHoldResponseObject, error) {
 	if err := s.change(ctx, `SELECT core.must_be_admin()`); err != nil {
 		return nil, err
 	}
@@ -118,9 +118,9 @@ func (s *server) PlaceHold(ctx context.Context, r PlaceHoldRequestObject) (Place
 	if err != nil || b.Id == uuid.Nil || (b.ClientId == nil) == (b.MatterId == nil) {
 		return nil, errInvalid
 	}
-	return PlaceHold204Response{}, s.change(ctx, `SELECT core.place_hold($1,$2,$3,$4)`, b.Id, b.ClientId, b.MatterId, reason)
+	return PlaceLegalHold204Response{}, s.change(ctx, `SELECT core.place_hold($1,$2,$3,$4)`, b.Id, b.ClientId, b.MatterId, reason)
 }
 
-func (s *server) LiftHold(ctx context.Context, r LiftHoldRequestObject) (LiftHoldResponseObject, error) {
-	return LiftHold204Response{}, s.change(ctx, `SELECT core.lift_hold($1)`, r.HoldId)
+func (s *server) LiftLegalHold(ctx context.Context, r LiftLegalHoldRequestObject) (LiftLegalHoldResponseObject, error) {
+	return LiftLegalHold204Response{}, s.change(ctx, `SELECT core.lift_hold($1)`, r.HoldId)
 }

@@ -13,8 +13,8 @@ func (s *server) GetContractForWord(ctx context.Context, r GetContractForWordReq
 	who := authz.From(ctx)
 	out, in := ContractForWord{Edits: []EditForWord{}}, &corepb.FindChangesRequest{}
 	if err := s.DB.Write(ctx, who, func(tx pgx.Tx) error {
-		if err := tx.QueryRow(ctx, `SELECT matter_id::text, document_id::text, document_name, playbook, core.can_edit(matter_id) FROM agents.contract_reviews WHERE id=$1`, r.ReviewId).
-			Scan(&in.MatterId, &in.DocumentId, &out.Document, &out.Playbook, &out.CanEdit); err != nil {
+		if err := tx.QueryRow(ctx, `SELECT matter_id::text, file_id::text, file_name, playbook, core.can_edit(matter_id) FROM agents.contract_reviews WHERE id=$1`, r.ReviewId).
+			Scan(&in.MatterId, &in.FileId, &out.FileName, &out.Playbook, &out.CanEdit); err != nil {
 			return err
 		}
 		rows, err := tx.Query(ctx, `SELECT r.id, r.topic, r.reason, e.decision, e.own_text IS NULL AND e.new_text=r.clause, e.old_text, coalesce(e.own_text, e.new_text)

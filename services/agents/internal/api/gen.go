@@ -1037,13 +1037,13 @@ func (e As) Valid() bool {
 // Cell defines model for Cell.
 type Cell struct {
 	// Answer What the AI found. Dates are YYYY-MM-DD and amounts are written INR 250000.
-	Answer     string             `json:"answer"`
-	ColumnId   openapi_types.UUID `json:"columnId"`
-	Confirmed  bool               `json:"confirmed"`
-	DocumentId openapi_types.UUID `json:"documentId"`
+	Answer    string             `json:"answer"`
+	ColumnId  openapi_types.UUID `json:"columnId"`
+	Confirmed bool               `json:"confirmed"`
 
 	// Edited What a lawyer wrote instead.
 	Edited *string            `json:"edited,omitempty"`
+	FileId openapi_types.UUID `json:"fileId"`
 	Id     openapi_types.UUID `json:"id"`
 	Status CellStatus         `json:"status"`
 
@@ -1122,8 +1122,8 @@ type ContractCopyOutcome string
 // ContractForWord defines model for ContractForWord.
 type ContractForWord struct {
 	CanEdit  bool                   `json:"canEdit"`
-	Document string                 `json:"document"`
 	Edits    []EditForWord          `json:"edits"`
+	FileName string                 `json:"fileName"`
 	Outcome  ContractForWordOutcome `json:"outcome"`
 	Playbook string                 `json:"playbook"`
 }
@@ -1133,15 +1133,15 @@ type ContractForWordOutcome string
 
 // ContractReview defines model for ContractReview.
 type ContractReview struct {
-	CreatedAt  time.Time          `json:"createdAt"`
-	Document   string             `json:"document"`
-	DocumentId openapi_types.UUID `json:"documentId"`
-	Id         openapi_types.UUID `json:"id"`
-	MatterId   openapi_types.UUID `json:"matterId"`
-	Open       int                `json:"open"`
-	Pages      int                `json:"pages"`
-	Playbook   string             `json:"playbook"`
-	Rules      []ContractRule     `json:"rules"`
+	CreatedAt time.Time          `json:"createdAt"`
+	FileId    openapi_types.UUID `json:"fileId"`
+	FileName  string             `json:"fileName"`
+	Id        openapi_types.UUID `json:"id"`
+	MatterId  openapi_types.UUID `json:"matterId"`
+	Open      int                `json:"open"`
+	Pages     int                `json:"pages"`
+	Playbook  string             `json:"playbook"`
+	Rules     []ContractRule     `json:"rules"`
 
 	// Unread Pages nobody could read.
 	Unread  string `json:"unread"`
@@ -1156,8 +1156,8 @@ type ContractReviewList struct {
 // ContractReviewSummary defines model for ContractReviewSummary.
 type ContractReviewSummary struct {
 	CreatedAt time.Time          `json:"createdAt"`
-	Document  string             `json:"document"`
 	Done      int                `json:"done"`
+	FileName  string             `json:"fileName"`
 	Id        openapi_types.UUID `json:"id"`
 
 	// Open Rules that need a lawyer.
@@ -1262,8 +1262,8 @@ type DraftEditAction string
 
 // DraftFile defines model for DraftFile.
 type DraftFile struct {
-	DocumentId openapi_types.UUID `json:"documentId"`
-	Name       string             `json:"name"`
+	FileId openapi_types.UUID `json:"fileId"`
+	Name   string             `json:"name"`
 }
 
 // DraftList defines model for DraftList.
@@ -1399,15 +1399,15 @@ type FindingList struct {
 // FoundDate The date and the sentence are exactly as the document has them.
 type FoundDate struct {
 	// Day YYYY-MM-DD. When noYear is true the year here means nothing.
-	Day          string             `json:"day"`
-	DocumentName string             `json:"documentName"`
-	Id           openapi_types.UUID `json:"id"`
-	Kind         FoundDateKind      `json:"kind"`
-	NoYear       bool               `json:"noYear"`
-	Page         int                `json:"page"`
-	PassageId    openapi_types.UUID `json:"passageId"`
-	Review       Review             `json:"review"`
-	Sentence     string             `json:"sentence"`
+	Day       string             `json:"day"`
+	FileName  string             `json:"fileName"`
+	Id        openapi_types.UUID `json:"id"`
+	Kind      FoundDateKind      `json:"kind"`
+	NoYear    bool               `json:"noYear"`
+	Page      int                `json:"page"`
+	PassageId openapi_types.UUID `json:"passageId"`
+	Review    Review             `json:"review"`
+	Sentence  string             `json:"sentence"`
 
 	// Warning Why a lawyer should look at it first. Left out when there is no reason.
 	Warning *string `json:"warning,omitempty"`
@@ -1500,7 +1500,7 @@ type NewContractCopy struct {
 
 // NewContractReview defines model for NewContractReview.
 type NewContractReview struct {
-	DocumentId openapi_types.UUID `json:"documentId"`
+	FileId     openapi_types.UUID `json:"fileId"`
 	Id         openapi_types.UUID `json:"id"`
 	PlaybookId openapi_types.UUID `json:"playbookId"`
 }
@@ -1512,8 +1512,8 @@ type NewContractRun struct {
 
 // NewDraft defines model for NewDraft.
 type NewDraft struct {
-	// Documents The files it may draw on. All when left out.
-	Documents  *[]openapi_types.UUID `json:"documents,omitempty"`
+	// FileIds The files it may draw on. All when left out.
+	FileIds    *[]openapi_types.UUID `json:"fileIds,omitempty"`
 	Id         openapi_types.UUID    `json:"id"`
 	TemplateId openapi_types.UUID    `json:"templateId"`
 	Title      string                `json:"title"`
@@ -1570,10 +1570,10 @@ type NewRunRecipe string
 type NewTable struct {
 	Columns []ColumnQuestion `json:"columns"`
 
-	// Documents Every file that can be read when left out.
-	Documents *[]openapi_types.UUID `json:"documents,omitempty"`
-	Id        openapi_types.UUID    `json:"id"`
-	Title     string                `json:"title"`
+	// FileIds Every file that can be read when left out.
+	FileIds *[]openapi_types.UUID `json:"fileIds,omitempty"`
+	Id      openapi_types.UUID    `json:"id"`
+	Title   string                `json:"title"`
 }
 
 // NewTask defines model for NewTask.
@@ -1619,13 +1619,13 @@ type OutlineSection struct {
 
 // Part defines model for Part.
 type Part struct {
-	Dates        int                `json:"dates"`
-	DocumentName string             `json:"documentName"`
-	Id           openapi_types.UUID `json:"id"`
-	Limits       int                `json:"limits"`
-	Note         string             `json:"note"`
-	Pages        int                `json:"pages"`
-	Status       PartStatus         `json:"status"`
+	Dates    int                `json:"dates"`
+	FileName string             `json:"fileName"`
+	Id       openapi_types.UUID `json:"id"`
+	Limits   int                `json:"limits"`
+	Note     string             `json:"note"`
+	Pages    int                `json:"pages"`
+	Status   PartStatus         `json:"status"`
 }
 
 // PartStatus defines model for Part.Status.
@@ -1850,9 +1850,9 @@ type TableColumn struct {
 
 // TableGrowth defines model for TableGrowth.
 type TableGrowth struct {
-	Columns   *[]ColumnQuestion     `json:"columns,omitempty"`
-	Documents *[]openapi_types.UUID `json:"documents,omitempty"`
-	Id        openapi_types.UUID    `json:"id"`
+	Columns *[]ColumnQuestion     `json:"columns,omitempty"`
+	FileIds *[]openapi_types.UUID `json:"fileIds,omitempty"`
+	Id      openapi_types.UUID    `json:"id"`
 }
 
 // TableList defines model for TableList.
@@ -1862,9 +1862,9 @@ type TableList struct {
 
 // TableRow defines model for TableRow.
 type TableRow struct {
-	DocumentId openapi_types.UUID `json:"documentId"`
-	Name       string             `json:"name"`
-	Pages      int                `json:"pages"`
+	FileId openapi_types.UUID `json:"fileId"`
+	Name   string             `json:"name"`
+	Pages  int                `json:"pages"`
 }
 
 // TableSuggestions defines model for TableSuggestions.
@@ -2003,12 +2003,12 @@ type TaskStepStatus string
 // has them. The end date is not in the document: our code worked it out, and a lawyer must confirm it.
 type TimeLimit struct {
 	// CanCount Whether an end date can be worked out once the starting date is known.
-	CanCount     bool   `json:"canCount"`
-	DocumentName string `json:"documentName"`
+	CanCount bool `json:"canCount"`
 
 	// Ends YYYY-MM-DD
-	Ends *string            `json:"ends,omitempty"`
-	Id   openapi_types.UUID `json:"id"`
+	Ends     *string            `json:"ends,omitempty"`
+	FileName string             `json:"fileName"`
+	Id       openapi_types.UUID `json:"id"`
 
 	// Note How the end date was counted or why it cannot be.
 	Note      string             `json:"note"`

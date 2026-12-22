@@ -100,7 +100,7 @@ func TestWhoCanReviewAContract(t *testing.T) {
 		notice.String():   {Item: &corepb.LibraryItem{Id: notice.String(), VersionId: uuid.NewString(), Kind: "template", Title: "Notice"}, Sections: []*corepb.LibrarySection{{Heading: "H", Text: "T"}}},
 		playbook.String(): {Item: &corepb.LibraryItem{Id: playbook.String(), VersionId: uuid.NewString(), Kind: "playbook", Title: "Buyer"}, Rules: []*corepb.LibraryRule{{Topic: "Liability", Position: "No cap"}, {Topic: "Disputes", Position: "India", Clause: "One arbitrator.", Required: true}, {Topic: "Insurance", Position: "Insured"}}},
 	}}
-	files := []*corepb.ReadyDocument{{Id: uuid.NewString(), Name: "supply.docx", Pages: 4, UnreadPages: []int32{2}}, {Id: uuid.NewString(), Name: "other.pdf", Pages: 1}}
+	files := []*corepb.ReadyFile{{Id: uuid.NewString(), Name: "supply.docx", Pages: 4, UnreadPages: []int32{2}}, {Id: uuid.NewString(), Name: "other.pdf", Pages: 1}}
 	pub, key, _ := ed25519.GenerateKey(nil)
 	jobs, written := &log{}, &exports{}
 	srv := httptest.NewServer(New(Needs{DB: db, Core: shelf{files: files, log: written}, Threads: threads{}, Law: law{}, Library: shelfOf, Jobs: jobs, Contract: recipe, Key: pub}))
@@ -128,7 +128,7 @@ func TestWhoCanReviewAContract(t *testing.T) {
 	}
 	base, one := "/matters/"+matter.String()+"/contracts", "/contracts/"+review.String()
 	new := func(file string, book uuid.UUID) string {
-		return fmt.Sprintf(`{"id":%q,"documentId":%q,"playbookId":%q}`, review, file, book)
+		return fmt.Sprintf(`{"id":%q,"fileId":%q,"playbookId":%q}`, review, file, book)
 	}
 	look := func() (c ContractReview) {
 		t.Helper()
@@ -215,7 +215,7 @@ func TestWhoCanReviewAContract(t *testing.T) {
 	if copies.asked != nil {
 		t.Fatal("a copy was made for someone who may not")
 	}
-	if got := call(owner, 200, "POST", one+"/copy", fresh); !strings.Contains(got, `"made":1`) || len(copies.asked.Changes) != 1 || copies.asked.Changes[0].New != "Rs. 12,000" || copies.asked.Changes[0].Comment != "" || copies.asked.DocumentId != files[0].Id {
+	if got := call(owner, 200, "POST", one+"/copy", fresh); !strings.Contains(got, `"made":1`) || len(copies.asked.Changes) != 1 || copies.asked.Changes[0].New != "Rs. 12,000" || copies.asked.Changes[0].Comment != "" || copies.asked.FileId != files[0].Id {
 		t.Errorf("the copy: %s, from %v", got, copies.asked) // the rejected edit stays out, and so do the reasons
 	}
 	copies.refuse = true

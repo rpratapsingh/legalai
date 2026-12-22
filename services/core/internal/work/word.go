@@ -20,7 +20,7 @@ import (
 
 // Reader starts reading a new file, which scans it first.
 type Reader interface {
-	ReadDocument(ctx context.Context, document uuid.UUID) error
+	ReadFile(ctx context.Context, document uuid.UUID) error
 }
 
 const mostChanges = 200
@@ -41,14 +41,14 @@ func reason(r ipb.WordReason) string {
 // document that is open, so an edit is never made to words that have changed since.
 func (s *Server) FindChanges(ctx context.Context, in *pb.FindChangesRequest) (*pb.FindChangesResponse, error) {
 	matter, e1 := uuid.Parse(in.MatterId)
-	document, e2 := uuid.Parse(in.DocumentId)
+	document, e2 := uuid.Parse(in.FileId)
 	if e1 != nil || e2 != nil || len(in.Changes) > mostChanges {
 		return nil, status.Error(codes.InvalidArgument, "send a matter, a file and the changes")
 	}
 	who := authz.From(ctx)
 	var name string
 	if err := s.DB.Write(ctx, who, func(tx pgx.Tx) error {
-		return tx.QueryRow(ctx, `SELECT name FROM core.documents WHERE id=$1 AND matter_id=$2 AND status='ready'`, document, matter).Scan(&name)
+		return tx.QueryRow(ctx, `SELECT name FROM core.files WHERE id=$1 AND matter_id=$2 AND status='ready'`, document, matter).Scan(&name)
 	}); err != nil {
 		return nil, hide(ctx, err)
 	}
@@ -85,21 +85,21 @@ func (s *Server) FindChanges(ctx context.Context, in *pb.FindChangesRequest) (*p
 // again with the same ID gives the same copy.
 func (s *Server) CopyWithChanges(ctx context.Context, in *pb.CopyWithChangesRequest) (*pb.CopyWithChangesResponse, error) {
 	matter, e1 := uuid.Parse(in.MatterId)
-	document, e2 := uuid.Parse(in.DocumentId)
-	fresh, e3 := uuid.Parse(in.NewDocumentId)
+	document, e2 := uuid.Parse(in.FileId)
+	fresh, e3 := uuid.Parse(in.NewFileId)
 	if e1 != nil || e2 != nil || e3 != nil || fresh == uuid.Nil || fresh == document || len(in.Changes) == 0 || len(in.Changes) > mostChanges {
 		return nil, status.Error(codes.InvalidArgument, "send a matter, a file, a new ID and the changes")
 	}
 	who, now := authz.From(ctx), time.Now()
 	var name, author, made string
 	if err := s.DB.Write(ctx, who, func(tx pgx.Tx) error {
-		return tx.QueryRow(ctx, `SELECT d.name, coalesce((SELECT nullif(name,'') FROM core.people WHERE id=core.me()),'Lawyer'), coalesce((SELECT name FROM core.documents WHERE id=$3 AND matter_id=$1 AND uploaded_by=core.me()),'')
-			FROM core.documents d WHERE d.id=$2 AND d.matter_id=$1 AND d.status='ready' AND core.can_edit(d.matter_id)`, matter, document, fresh).Scan(&name, &author, &made)
+		return tx.QueryRow(ctx, `SELECT d.name, coalesce((SELECT nullif(name,'') FROM core.people WHERE id=core.me()),'Lawyer'), coalesce((SELECT name FROM core.files WHERE id=$3 AND matter_id=$1 AND uploaded_by=core.me()),'')
+			FROM core.files d WHERE d.id=$2 AND d.matter_id=$1 AND d.status='ready' AND core.can_edit(d.matter_id)`, matter, document, fresh).Scan(&name, &author, &made)
 	}); err != nil {
 		return nil, hide(ctx, err)
 	}
 	if made != "" {
-		if err := s.Reader.ReadDocument(ctx, fresh); err != nil {
+		if err := s.Reader.ReadFile(ctx, fresh); err != nil {
 			return nil, hide(ctx, err)
 		}
 		return &pb.CopyWithChangesResponse{Outcome: "made", Name: made}, nil
@@ -121,7 +121,7 @@ func (s *Server) CopyWithChanges(ctx context.Context, in *pb.CopyWithChangesRequ
 			out.Refused = append(out.Refused, &pb.RefusedChange{Change: i, Reason: reason(why)})
 		}
 	}
-	ask := &ipb.MakeEditedCopyRequest{MatterId: in.MatterId, DocumentId: in.DocumentId, NewDocumentId: in.NewDocumentId, Author: author, At: now.Unix()}
+	ask := &ipb.MakeEditedCopyRequest{MatterId: in.MatterId, FileId: in.FileId, NewFileId: in.NewFileId, Author: author, At: now.Unix()}
 	var from [][]int32 // which changes each edit stands for
 	var added []int32
 	var words, notes []string
@@ -173,20 +173,20 @@ func (s *Server) CopyWithChanges(ctx context.Context, in *pb.CopyWithChangesRequ
 	}
 	out.Name = copyName(name, now)
 	if err := s.DB.Write(ctx, who, func(tx pgx.Tx) error {
-		if _, err := tx.Exec(ctx, `INSERT INTO core.documents (id,firm_id,matter_id,name,bytes,uploaded_by,folder_id) SELECT $1,firm_id,matter_id,$4,$5,core.me(),folder_id FROM core.documents WHERE id=$2 AND matter_id=$3
+		if _, err := tx.Exec(ctx, `INSERT INTO core.files (id,firm_id,matter_id,name,bytes,uploaded_by,folder_id) SELECT $1,firm_id,matter_id,$4,$5,core.me(),folder_id FROM core.files WHERE id=$2 AND matter_id=$3
 			ON CONFLICT DO NOTHING`, fresh, document, matter, out.Name, done.Bytes); err != nil {
 			return err
 		}
 		var one int
-		if err := tx.QueryRow(ctx, `SELECT 1 FROM core.documents WHERE id=$1 AND matter_id=$2 AND uploaded_by=core.me()`, fresh, matter).Scan(&one); err != nil {
+		if err := tx.QueryRow(ctx, `SELECT 1 FROM core.files WHERE id=$1 AND matter_id=$2 AND uploaded_by=core.me()`, fresh, matter).Scan(&one); err != nil {
 			return err // the ID belongs to another file
 		}
-		_, err := tx.Exec(ctx, `INSERT INTO core.audit_events (firm_id,person_id,matter_id,action,detail) VALUES ($1,$2,$3,'document.edited',jsonb_build_object('document',$4::uuid,'from',$5::uuid))`, who.FirmID(), who.PersonID(), matter, fresh, document)
+		_, err := tx.Exec(ctx, `INSERT INTO core.activity (firm_id,person_id,matter_id,action,detail) VALUES ($1,$2,$3,'file.edited',jsonb_build_object('file',$4::uuid,'from',$5::uuid))`, who.FirmID(), who.PersonID(), matter, fresh, document)
 		return err
 	}); err != nil {
 		return nil, hide(ctx, err)
 	}
-	if err := s.Reader.ReadDocument(ctx, fresh); err != nil {
+	if err := s.Reader.ReadFile(ctx, fresh); err != nil {
 		return nil, hide(ctx, err)
 	}
 	return out, nil

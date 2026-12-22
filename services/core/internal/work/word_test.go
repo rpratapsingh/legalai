@@ -49,7 +49,7 @@ func (m *maker) MakeEditedCopy(_ context.Context, in *ipb.MakeEditedCopyRequest,
 
 type reader struct{ read []uuid.UUID }
 
-func (r *reader) ReadDocument(_ context.Context, d uuid.UUID) error {
+func (r *reader) ReadFile(_ context.Context, d uuid.UUID) error {
 	r.read = append(r.read, d)
 	return nil
 }
@@ -87,7 +87,7 @@ func TestCopyWithChanges(t *testing.T) {
 	sql("INSERT INTO core.clients (id,firm_id,name,created_by) VALUES ($1,$2,'C',$3)", client, firm, asha)
 	sql("INSERT INTO core.matters (id,firm_id,client_id,name,kind) VALUES ($1,$3,$4,'P','contract'),($2,$3,$4,'Q','contract')", matter, other, firm, client)
 	sql("INSERT INTO core.matter_members VALUES ($1,$2,$4,'owner'),($1,$3,$4,'owner'),($1,$2,$5,'viewer')", firm, matter, other, asha, vera)
-	sql("INSERT INTO core.documents (id,firm_id,matter_id,name,bytes,status,uploaded_by) VALUES ($1,$4,$5,'supply.docx',9,'ready',$7),($2,$4,$5,'scan.pdf',9,'ready',$7),($3,$4,$6,'x.docx',9,'ready',$7)", word, pdf, elsewhere, firm, matter, other, asha)
+	sql("INSERT INTO core.files (id,firm_id,matter_id,name,bytes,status,uploaded_by) VALUES ($1,$4,$5,'supply.docx',9,'ready',$7),($2,$4,$5,'scan.pdf',9,'ready',$7),($3,$4,$6,'x.docx',9,'ready',$7)", word, pdf, elsewhere, firm, matter, other, asha)
 	pub, key, _ := ed25519.GenerateKey(nil)
 	m, r := &maker{lines: []string{"Supply agreement", "1. Liability  is capped.", "2. Notice is ten days.", "Signed"}}, &reader{}
 	s := &Server{DB: db, Key: key, Word: m, Reader: r}
@@ -99,7 +99,7 @@ func TestCopyWithChanges(t *testing.T) {
 		}
 		_, err = Guard(pub)(c, nil, &grpc.UnaryServerInfo{FullMethod: pb.MatterService_CopyWithChanges_FullMethodName}, func(c context.Context, _ any) (any, error) {
 			var err error
-			out, err = s.CopyWithChanges(c, &pb.CopyWithChangesRequest{MatterId: matter.String(), DocumentId: from.String(), NewDocumentId: fresh.String(), Changes: changes})
+			out, err = s.CopyWithChanges(c, &pb.CopyWithChangesRequest{MatterId: matter.String(), FileId: from.String(), NewFileId: fresh.String(), Changes: changes})
 			return nil, err
 		})
 		return out, err
@@ -124,7 +124,7 @@ func TestCopyWithChanges(t *testing.T) {
 	if got, err := make(asha, word, fresh, lost); err != nil || got.Outcome != "nothing" || len(got.Refused) != 1 || got.Refused[0].Reason != "not_found" {
 		t.Errorf("words that are not there: %v %v", got, err)
 	}
-	if len(m.asked) != 0 || len(r.read) != 0 || number("SELECT count(*) FROM core.documents") != 3 {
+	if len(m.asked) != 0 || len(r.read) != 0 || number("SELECT count(*) FROM core.files") != 3 {
 		t.Fatal("a copy was made for nothing")
 	}
 
@@ -133,7 +133,7 @@ func TestCopyWithChanges(t *testing.T) {
 		c := metadata.NewIncomingContext(ctx, metadata.Pairs("x-legalai-scope", token))
 		_, err = Guard(pub)(c, nil, &grpc.UnaryServerInfo{FullMethod: pb.MatterService_FindChanges_FullMethodName}, func(c context.Context, _ any) (any, error) {
 			var err error
-			out, err = s.FindChanges(c, &pb.FindChangesRequest{MatterId: matter.String(), DocumentId: from.String(), Changes: []*pb.WordChange{cap, lost, law}})
+			out, err = s.FindChanges(c, &pb.FindChangesRequest{MatterId: matter.String(), FileId: from.String(), Changes: []*pb.WordChange{cap, lost, law}})
 			return nil, err
 		})
 		return out, err
@@ -154,16 +154,16 @@ func TestCopyWithChanges(t *testing.T) {
 	if len(ask.Edits) != 2 || ask.Author != "Asha Example" || ask.Edits[0].Paragraph != 2 || ask.Edits[0].Old != "Liability  is capped." || ask.Edits[1].Paragraph != 3 || ask.Edits[1].Old != "" || ask.Edits[1].New != "One arbitrator.\nThe goods are insured." {
 		t.Errorf("what ingest was asked: %v", ask)
 	}
-	if n := number("SELECT count(*) FROM core.documents WHERE id=$1 AND status='uploading' AND bytes=321 AND uploaded_by=$2", fresh, asha); n != 1 || fmt.Sprint(r.read) != fmt.Sprint([]uuid.UUID{fresh}) {
+	if n := number("SELECT count(*) FROM core.files WHERE id=$1 AND status='uploading' AND bytes=321 AND uploaded_by=$2", fresh, asha); n != 1 || fmt.Sprint(r.read) != fmt.Sprint([]uuid.UUID{fresh}) {
 		t.Errorf("the copy must be read, and so scanned, before anyone opens it: %d, %v", n, r.read)
 	}
 	if again, err := make(asha, word, fresh, cap); err != nil || again.Name != got.Name || len(m.asked) != 1 {
 		t.Errorf("the same ID makes the same copy: %v %v", again, err)
 	}
-	if n := number("SELECT count(*) FROM core.audit_events WHERE action='document.edited' AND person_id=$1", asha); n != 1 {
+	if n := number("SELECT count(*) FROM core.activity WHERE action='file.edited' AND person_id=$1", asha); n != 1 {
 		t.Errorf("%d lines in the log", n)
 	}
-	if n := number("SELECT count(*) FROM core.audit_events WHERE detail::text ILIKE '%liability%'"); n != 0 {
+	if n := number("SELECT count(*) FROM core.activity WHERE detail::text ILIKE '%liability%'"); n != 0 {
 		t.Error("the log holds words of the contract")
 	}
 

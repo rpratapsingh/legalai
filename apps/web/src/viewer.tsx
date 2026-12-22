@@ -1,4 +1,4 @@
-import { core, type DocumentHit, type Matter, read } from "@legalai/api-client";
+import { core, type FileHit, type Matter, read } from "@legalai/api-client";
 import { useQuery } from "@tanstack/react-query";
 import { Link, useNavigate, useParams, useSearch } from "@tanstack/react-router";
 import { type FormEvent, useEffect, useRef, useState } from "react";
@@ -9,11 +9,11 @@ import { matterQuery } from "./thread";
 import { Button, Problem, Waiting } from "./ui";
 
 /** A file and page, or a cited passage, which knows its own file and page. */
-export type Place = { document?: string; page?: number; passage?: string };
+export type Place = { file?: string; page?: number; passage?: string };
 export function placeFrom(s: Record<string, unknown>): Place {
   const text = (v: unknown) => (typeof v === "string" && v ? v : undefined),
     n = Number(s.page);
-  return { document: text(s.document), passage: text(s.passage), page: Number.isInteger(n) && n > 0 ? n : undefined };
+  return { file: text(s.file), passage: text(s.passage), page: Number.isInteger(n) && n > 0 ? n : undefined };
 }
 
 export function FilePage() {
@@ -35,7 +35,7 @@ export function FilePage() {
     );
   return (
     <FileView
-      key={place.document ?? place.passage}
+      key={place.file ?? place.passage}
       matter={matter.data}
       place={place}
       onPage={(page) =>
@@ -48,10 +48,10 @@ export function FilePage() {
 type Opened = { name: string } & ({ kind: "pdf"; pdf: Pdf } | { kind: "text"; text: string });
 
 /** The link lasts a minute, so it is used at once, without our cookies, and forgotten. */
-async function open(matterId: string, documentId: string, signal: AbortSignal): Promise<Opened> {
+async function open(matterId: string, fileId: string, signal: AbortSignal): Promise<Opened> {
   const link = await read(
-    core.POST("/v1/matters/{matterId}/documents/{documentId}/link", {
-      params: { path: { matterId, documentId } },
+    core.POST("/v1/matters/{matterId}/files/{fileId}/link", {
+      params: { path: { matterId, fileId } },
       signal,
     }),
   );
@@ -67,12 +67,12 @@ async function open(matterId: string, documentId: string, signal: AbortSignal): 
   return { name: link.name, kind: "pdf", pdf: await openPdf(new Uint8Array(await got.arrayBuffer())) };
 }
 
-function useFile(matterId: string, documentId: string | undefined) {
+function useFile(matterId: string, fileId: string | undefined) {
   const [file, setFile] = useState<Opened>();
   const [error, setError] = useState<unknown>();
   const [attempt, setAttempt] = useState(0);
   useEffect(() => {
-    if (!documentId) return;
+    if (!fileId) return;
     const stop = new AbortController();
     let mine: Opened | undefined;
     const close = () => {
@@ -80,7 +80,7 @@ function useFile(matterId: string, documentId: string | undefined) {
     };
     setFile(undefined);
     setError(undefined);
-    open(matterId, documentId, stop.signal).then(
+    open(matterId, fileId, stop.signal).then(
       (f) => {
         mine = f;
         if (stop.signal.aborted) close();
@@ -94,7 +94,7 @@ function useFile(matterId: string, documentId: string | undefined) {
       stop.abort();
       close();
     };
-  }, [matterId, documentId, attempt]);
+  }, [matterId, fileId, attempt]);
   return { file, error, again: () => setAttempt((n) => n + 1) };
 }
 
@@ -102,7 +102,7 @@ const zooms = [0.75, 1, 1.25, 1.5, 2, 3];
 
 export function FileView({ matter, place, onPage }: { matter: Matter; place: Place; onPage: (page: number) => void }) {
   const matterId = matter.id;
-  const cited = useQuery<DocumentHit>({
+  const cited = useQuery<FileHit>({
     queryKey: ["place", matterId, place.passage],
     enabled: !!place.passage,
     staleTime: Infinity,
@@ -113,7 +113,7 @@ export function FileView({ matter, place, onPage }: { matter: Matter; place: Pla
         }),
       ),
   });
-  const { file, error, again } = useFile(matterId, place.document ?? cited.data?.documentId);
+  const { file, error, again } = useFile(matterId, place.file ?? cited.data?.fileId);
   const [zoom, setZoom] = useState(1);
   const pages = file?.kind === "pdf" ? file.pdf.pages : 1;
   const page = Math.min(place.page ?? cited.data?.page ?? 1, pages);
@@ -123,12 +123,8 @@ export function FileView({ matter, place, onPage }: { matter: Matter; place: Pla
     <div className="flex min-h-0 flex-1 flex-col">
       <header className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2 border-b border-line px-5 py-3 md:px-8">
         <p className="m-0 min-w-0 truncate">
-          <Link
-            to="/matters/$matterId/documents"
-            params={{ matterId }}
-            className="text-soft no-underline hover:underline"
-          >
-            {matter.name} / Documents
+          <Link to="/matters/$matterId/files" params={{ matterId }} className="text-soft no-underline hover:underline">
+            {matter.name} / Files
           </Link>{" "}
           <span aria-hidden="true" className="text-soft">
             /

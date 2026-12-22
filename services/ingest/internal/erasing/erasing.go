@@ -182,8 +182,8 @@ func (a *Activities) EraseStored(ctx context.Context, id string, countOnly bool)
 		return out, errors.New("core gave no place")
 	}
 	var document *uuid.UUID
-	if at.DocumentId != "" {
-		d, err := uuid.Parse(at.DocumentId)
+	if at.FileId != "" {
+		d, err := uuid.Parse(at.FileId)
 		if err != nil {
 			return out, errors.New("core gave no place")
 		}

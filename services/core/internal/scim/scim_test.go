@@ -245,7 +245,7 @@ func TestALoginSpeaksForItsOwnFirmOnly(t *testing.T) {
 			t.Errorf("%s through %s: %v, want %v, %v", c.email, c.provider, in, c.want, err)
 		}
 	}
-	if n := d.number("SELECT count(*) FROM core.audit_events WHERE action='session.wrong_login'"); n != 4 {
+	if n := d.number("SELECT count(*) FROM core.activity WHERE action='session.wrong_login'"); n != 4 {
 		t.Errorf("%d refusals are in the log", n)
 	}
 	for domain, want := range map[string]string{"g.test": "north", "G.TEST": "north", "f.test": "main", "unknown.test": "main", "": "main"} {

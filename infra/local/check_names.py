@@ -33,7 +33,9 @@ OLD = {
     ),
     "document": (
         "file",
-        r"\b(core\.documents|document_id|document_ids|documentId|DocumentId|DocumentID|document_name|documentName|DocumentName)\b",
+        r"\b(core\.documents|document_id|document_ids|documentId|DocumentId|DocumentID|document_name|documentName|DocumentName"
+        r"|ListReadyDocuments|DocumentJobService|document\.(added|moved|opened|saved|trashed|restored|erased|unlocked|edited))\b"
+        r"|/matters/[^/\s\"'`]+/documents\b",
         r"",
     ),
     "issue": (
@@ -42,11 +44,12 @@ OLD = {
         r"[Ii]ssuer|IssueAt|issued|GitHub",
     ),
     "finding": ("date check", r"\b(agents\.findings|findings_|Finding(s|Kind|List)?\b|/findings/\{)", r""),
-    "audit_events": ("activity", r"\baudit_events\b", r""),
+    "audit_events": ("activity", r"\baudit_events\b|/v1/log\b|/matters/[^/\s\"'`]+/log\b", r""),
     "draft block": ("draft paragraph", r"\b(draft_blocks|block_id|blockId|BlockId|BlockID|DraftBlock\w*)\b", r""),
     "limits": ("time limits", r"\bagents\.limits\b", r""),
     "runs": ("chronology runs", r"\bagents\.runs\b", r""),
-    "holds": ("legal holds", r"\bcore\.holds\b", r""),
+    "holds": ("legal holds", r"\bcore\.holds\b|/v1/holds\b", r""),
+    "walls": ("ethical walls", r"/v1/walls\b", r""),
     "tenantdb": ("firmdb", r"\btenantdb\b", r""),
     "records": ("modelcalls", r"\bmodelgw/internal/records\b|\brecords\.(Store|Server|Call)\b", r""),
 }

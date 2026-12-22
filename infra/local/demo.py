@@ -77,7 +77,7 @@ lease = matter(other, "Lease of 21 River Street", "contract")
 name = "".join(sys.argv[1:]) or "Loom supply dispute"
 assert name not in matters, "this matter is there already; give another name"
 m = matter(mills, name, "litigation")
-docs, base = f"{CORE}/matters/{m}/documents", f"{AGENTS}/matters/{m}"
+docs, base = f"{CORE}/matters/{m}/files", f"{AGENTS}/matters/{m}"
 FILES = {
     "supply agreement.docx": word(
         [
@@ -134,9 +134,9 @@ LEASE = {
     ),
 }
 for name, data in () if filled else LEASE.items():
-    add(nina, f"{CORE}/matters/{lease}/documents", name, data)
-for at in (docs, f"{CORE}/matters/{lease}/documents"):
-    wait("the files", lambda: all(d["status"] == "ready" for d in nina.call("GET", at)[1]["documents"]) or None)
+    add(nina, f"{CORE}/matters/{lease}/files", name, data)
+for at in (docs, f"{CORE}/matters/{lease}/files"):
+    wait("the files", lambda: all(d["status"] == "ready" for d in nina.call("GET", at)[1]["files"]) or None)
 for mail, role in (("arjun@north.test", "editor"), ("kavya@north.test", "viewer")):
     nina.call("PUT", f"{CORE}/matters/{m}/members/{have[mail]}", {"role": role})
 teams = {g["name"]: g["id"] for g in nina.call("GET", CORE + "/groups")[1]["groups"]}
@@ -145,7 +145,7 @@ nina.call("PUT", f"{CORE}/groups/{team}", {"name": "Disputes team"})
 nina.call("PUT", f"{CORE}/groups/{team}/members/{have['arjun@north.test']}")
 if not filled:
     post(
-        CORE + "/walls",
+        CORE + "/ethical-walls",
         {
             "id": new(),
             "personId": have["devika@north.test"],
@@ -153,7 +153,7 @@ if not filled:
             "reason": "acted for the supplier before joining",
         },
     )
-    post(CORE + "/holds", {"id": new(), "clientId": other, "reason": "a court ordered the papers to be kept"})
+    post(CORE + "/legal-holds", {"id": new(), "clientId": other, "reason": "a court ordered the papers to be kept"})
 post(base + "/notes", {"id": new(), "text": "We act for the buyer, Example Textiles."})
 post(base + "/notes", {"id": new(), "text": "Write short answers and name the file each time."})
 
@@ -233,7 +233,7 @@ post(
 )
 post(
     base + "/contracts",
-    {"id": out["review"], "documentId": ids["supply agreement.docx"], "playbookId": items["playbook"]},
+    {"id": out["review"], "fileId": ids["supply agreement.docx"], "playbookId": items["playbook"]},
 )
 post(
     f"{AGENTS}/matters/{lease}/drafts",

@@ -94,7 +94,7 @@ function WaitingForYou({ matters }: { matters: Matter[] }) {
               <Link to="/matters/$matterId/dates" params={{ matterId: r.matterId }} className={line}>
                 <span className="flex items-center gap-2.5">
                   <Dot>Waiting for you</Dot>Agree the plan: {r.title.toLowerCase()} from {r.files}{" "}
-                  {r.files === 1 ? "document" : "documents"}
+                  {r.files === 1 ? "file" : "files"}
                 </span>
                 <span className="text-[13px] text-soft">{matters.find((p) => p.id === r.matterId)?.name}</span>
               </Link>

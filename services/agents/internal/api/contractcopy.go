@@ -18,10 +18,10 @@ func (s *server) CopyContract(ctx context.Context, r CopyContractRequestObject) 
 	if r.Body.Id == uuid.Nil {
 		return nil, errInvalid
 	}
-	in := &corepb.CopyWithChangesRequest{NewDocumentId: r.Body.Id.String()}
+	in := &corepb.CopyWithChangesRequest{NewFileId: r.Body.Id.String()}
 	var topics []string
 	if err := s.DB.Write(ctx, who, func(tx pgx.Tx) error {
-		if err := tx.QueryRow(ctx, `SELECT matter_id::text, document_id::text FROM agents.contract_reviews WHERE id=$1 AND core.can_edit(matter_id)`, r.ReviewId).Scan(&in.MatterId, &in.DocumentId); err != nil {
+		if err := tx.QueryRow(ctx, `SELECT matter_id::text, file_id::text FROM agents.contract_reviews WHERE id=$1 AND core.can_edit(matter_id)`, r.ReviewId).Scan(&in.MatterId, &in.FileId); err != nil {
 			return err
 		}
 		rows, err := tx.Query(ctx, `SELECT r.topic, r.reason, e.old_text, coalesce(e.own_text, e.new_text) FROM agents.contract_edits e JOIN agents.contract_rules r ON r.id=e.rule_id

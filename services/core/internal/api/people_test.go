@@ -259,7 +259,7 @@ func TestAnAddressBelongsToOnePerson(t *testing.T) {
 	o.ok(400, o.asha, "PUT", matter+"/members/"+o.eve.String(), `{"role":"viewer"}`)
 	o.ok(400, o.asha, "DELETE", matter+"/members/"+o.asha.String(), "") // the only owner
 	var lines int
-	if err := o.admin.QueryRow(context.Background(), "SELECT count(*) FROM core.audit_events WHERE action='person.added' AND person_id=$1", o.boss).Scan(&lines); err != nil || lines != 1 {
+	if err := o.admin.QueryRow(context.Background(), "SELECT count(*) FROM core.activity WHERE action='person.added' AND person_id=$1", o.boss).Scan(&lines); err != nil || lines != 1 {
 		t.Errorf("the log has %d lines, %v", lines, err)
 	}
 }

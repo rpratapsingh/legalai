@@ -30,7 +30,7 @@ const matter = (role: Matter["role"] = "owner"): Matter => ({
 const cell = (id: string, over: Partial<TableCell> = {}): TableCell => ({
   id,
   columnId: id[0]!,
-  documentId: id[1]!,
+  fileId: id[1]!,
   status: "found",
   answer: "INR 250000",
   value: "",
@@ -48,8 +48,8 @@ const table = (over: Partial<ReviewTable> = {}): ReviewTable => ({
     { id: "d", title: "Made on", question: "When?", kind: "date", choices: [] },
   ],
   rows: [
-    { documentId: "1", name: "lease.pdf", pages: 4 },
-    { documentId: "2", name: "scan.pdf", pages: 2 },
+    { fileId: "1", name: "lease.pdf", pages: 4 },
+    { fileId: "2", name: "scan.pdf", pages: 2 },
   ],
   cells: [
     cell("r1"),
@@ -147,8 +147,8 @@ test("cells that failed can be read again, by someone who may edit", async () =>
 test("a new table starts with suggested questions and chosen files", async () => {
   const sent = serve({
     "/matters/p/tables": { tables: [] },
-    "/matters/p/documents": {
-      documents: [
+    "/matters/p/files": {
+      files: [
         { id: "1", name: "lease.pdf", status: "ready", pages: 4 },
         { id: "2", name: "new.pdf", status: "reading", pages: 0 },
       ],
@@ -172,7 +172,7 @@ test("a new table starts with suggested questions and chosen files", async () =>
   await waitFor(() => expect(went).toHaveBeenCalled());
   expect(sent[0]!.body).toMatchObject({
     title: "Leases",
-    documents: ["1"],
+    fileIds: ["1"],
     columns: [{ title: "Term", question: "How long?", kind: "text" }],
   });
 });
@@ -204,7 +204,7 @@ test("a table the agent proposes is made by a click, and then opens", async () =
   show(<ProposedTableCard matterId="p" table={proposed} canEdit />);
   await userEvent.click(await screen.findByRole("button", { name: "Make this table" }));
   expect(await screen.findByText("Open the table")).toBeTruthy();
-  expect(sent).toEqual([{ id: "s1", title: "Notices", columns: proposed.columns, documents: ["1", "2"] }]);
+  expect(sent).toEqual([{ id: "s1", title: "Notices", columns: proposed.columns, fileIds: ["1", "2"] }]);
   cleanup();
   show(<ProposedTableCard matterId="p" table={proposed} canEdit={false} />);
   await screen.findByText("Proposed table");

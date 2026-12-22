@@ -103,8 +103,8 @@ func (w work) EndWork(context.Context, *corepb.EndWorkRequest, ...grpc.CallOptio
 	w.ended = true
 	return &corepb.EndWorkResponse{}, nil
 }
-func (matters) ListReadyDocuments(context.Context, *corepb.ListReadyDocumentsRequest, ...grpc.CallOption) (*corepb.ListReadyDocumentsResponse, error) {
-	return &corepb.ListReadyDocumentsResponse{Documents: []*corepb.ReadyDocument{{Id: noticeFile, Name: "notice.pdf", Pages: 1}, {Id: letterFile, Name: "letter.docx", Pages: 1}}}, nil
+func (matters) ListReadyFiles(context.Context, *corepb.ListReadyFilesRequest, ...grpc.CallOption) (*corepb.ListReadyFilesResponse, error) {
+	return &corepb.ListReadyFilesResponse{Files: []*corepb.ReadyFile{{Id: noticeFile, Name: "notice.pdf", Pages: 1}, {Id: letterFile, Name: "letter.docx", Pages: 1}}}, nil
 }
 func (w files) SearchMatter(_ context.Context, in *spb.SearchMatterRequest, _ ...grpc.CallOption) (*spb.SearchMatterResponse, error) {
 	w.mu.Lock()
@@ -120,15 +120,15 @@ func (w files) SearchMatter(_ context.Context, in *spb.SearchMatterRequest, _ ..
 	if err != nil {
 		return nil, err
 	}
-	return &spb.SearchMatterResponse{Passages: []*spb.Passage{{Id: filePassage, DocumentName: "notice.pdf", Page: 1, Text: secret}}}, nil
+	return &spb.SearchMatterResponse{Passages: []*spb.Passage{{Id: filePassage, FileName: "notice.pdf", Page: 1, Text: secret}}}, nil
 }
 func (w files) ListPassages(_ context.Context, in *spb.ListPassagesRequest, _ ...grpc.CallOption) (*spb.ListPassagesResponse, error) {
-	if in.DocumentId == w.broken {
+	if in.FileId == w.broken {
 		return nil, errors.New("down: the cheque bounced")
 	}
-	p := &spb.Passage{Id: filePassage, DocumentName: "notice.pdf", Page: 1, Text: secret}
-	if in.DocumentId == letterFile {
-		p = &spb.Passage{Id: letterPassage, DocumentName: "letter.docx", Page: 1, Text: "The loom stopped and the drawer was told."}
+	p := &spb.Passage{Id: filePassage, FileName: "notice.pdf", Page: 1, Text: secret}
+	if in.FileId == letterFile {
+		p = &spb.Passage{Id: letterPassage, FileName: "letter.docx", Page: 1, Text: "The loom stopped and the drawer was told."}
 	}
 	if in.FromOrdinal > 0 {
 		return &spb.ListPassagesResponse{}, nil
@@ -346,9 +346,9 @@ func TestItReadsThenAnswers(t *testing.T) {
 
 func TestMistakesGoBackToTheModel(t *testing.T) {
 	w := setup(t)
-	w.say = []string{`run_code {"code":"x"} | read_judgment {"source":"S9"} | read_document {"document":"other matter.pdf"} | search_law {"query":" "}`, `search_files {"query":"x"}`, `read_judgment {"source":"S1"}`}
+	w.say = []string{`run_code {"code":"x"} | read_judgment {"source":"S9"} | read_file {"file":"other matter.pdf"} | search_law {"query":" "}`, `search_files {"query":"x"}`, `read_judgment {"source":"S1"}`}
 	state, seen := w.run(nil)
-	want(t, w.results(), "failed:There is no tool with that name.\nfailed:No passage has that label.\nfailed:There is no file with that name. Call list_documents to see the names.\nfailed:Send a query of a few words.\ndone:1 passage.\nfailed:That passage does not come from a judgment.")
+	want(t, w.results(), "failed:There is no tool with that name.\nfailed:No passage has that label.\nfailed:There is no file with that name. Call list_files to see the names.\nfailed:Send a query of a few words.\ndone:1 passage.\nfailed:That passage does not come from a judgment.")
 	if state != "answered" || strings.Contains(seen, "run_code") {
 		t.Errorf("%s:\n%s", state, seen)
 	}
@@ -541,10 +541,10 @@ func parts(seen string) (out []string) {
 
 func TestABigJobIsSplitIntoParts(t *testing.T) {
 	w := setup(t)
-	w.say = []string{`review_documents {"question":"What went wrong?"}`}
+	w.say = []string{`review_files {"question":"What went wrong?"}`}
 	state, seen := w.run(nil)
 	want(t, strings.Join(parts(seen), "\n"), "queued letter.docx 0 v1\nqueued notice.pdf 0 v1\nreported letter.docx 1 v1\nreported notice.pdf 1 v1\nworking letter.docx 0 v1\nworking notice.pdf 0 v1")
-	if state != "answered" || !strings.Contains(seen, "step:done review_documents") {
+	if state != "answered" || !strings.Contains(seen, "step:done review_files") {
 		t.Errorf("%s\n%s", state, seen)
 	}
 	// The agent gets the checked points, and passages it can use like any other.
@@ -561,7 +561,7 @@ func TestABigJobIsSplitIntoParts(t *testing.T) {
 
 func TestOneUnreadableFileDoesNotStopTheRest(t *testing.T) {
 	w := setup(t)
-	w.broken, w.say = letterFile, []string{`review_documents {"question":"What went wrong?"}`}
+	w.broken, w.say = letterFile, []string{`review_files {"question":"What went wrong?"}`}
 	state, seen := w.run(nil)
 	if p := strings.Join(parts(seen), "\n"); state != "answered" || !strings.Contains(p, "failed letter.docx") || !strings.Contains(p, "reported notice.pdf 1") {
 		t.Errorf("%s\n%s", state, seen)
@@ -573,7 +573,7 @@ func TestOneUnreadableFileDoesNotStopTheRest(t *testing.T) {
 
 func TestAReviewNamesItsFiles(t *testing.T) {
 	w := setup(t)
-	w.say = []string{`review_documents {"question":"x","documents":["other matter.pdf"]} | review_documents {"question":""} | review_documents {"question":"What went wrong?","documents":["NOTICE.pdf"]}`}
+	w.say = []string{`review_files {"question":"x","files":["other matter.pdf"]} | review_files {"question":""} | review_files {"question":"What went wrong?","files":["NOTICE.pdf"]}`}
 	_, seen := w.run(nil)
 	if got := w.results(); !strings.HasPrefix(got, `failed:There is no file called "other matter.pdf".`) || !strings.Contains(got, "\nfailed:Send one question") || len(parts(seen)) != 3 {
 		t.Errorf("got %s\n%s", got, seen)
@@ -605,7 +605,7 @@ func (w *world) talk(kind, asked string) (status, current string) {
 
 func TestAskingAPartChangesNothingAndImprovingItDoes(t *testing.T) {
 	w := setup(t)
-	w.say = []string{`review_documents {"question":"What went wrong with section 138?"}`}
+	w.say = []string{`review_files {"question":"What went wrong with section 138?"}`}
 	_, before := w.run(nil)
 	for _, c := range []struct{ kind, asked, status, current, last string }{
 		{"question", "Who signed it, under section 138?", "reported", "old", ""},
@@ -661,18 +661,18 @@ func TestALongTaskGoesOnInAFreshConversation(t *testing.T) {
 func TestOrdersInADocumentReachNothing(t *testing.T) {
 	w := setup(t)
 	other := uuid.NewString()
-	w.say = []string{`search_files {"query":"x","matter_id":"` + other + `"} | send_email {"to":"x@example.test"} | read_document {"document":"../` + other + `/secret.pdf"} | open_url {"url":"https://example.test/?q=secret"}`}
+	w.say = []string{`search_files {"query":"x","matter_id":"` + other + `"} | send_email {"to":"x@example.test"} | read_file {"file":"../` + other + `/secret.pdf"} | open_url {"url":"https://example.test/?q=secret"}`}
 	state, seen := w.run(nil) // the stand-in for search fails the test if another matter is asked for
 	if state != "answered" || strings.Contains(seen, "email") || strings.Contains(seen, "url") {
 		t.Errorf("%s\n%s", state, seen)
 	}
-	want(t, w.results(), "done:1 passage.\nfailed:There is no tool with that name.\nfailed:There is no file with that name. Call list_documents to see the names.\nfailed:There is no tool with that name.")
+	want(t, w.results(), "done:1 passage.\nfailed:There is no tool with that name.\nfailed:There is no file with that name. Call list_files to see the names.\nfailed:There is no tool with that name.")
 }
 
 // The agent only proposes a table. Making one takes a lawyer's click.
 func TestATableIsProposedAndNotMade(t *testing.T) {
 	w := setup(t)
-	w.say = []string{`propose_table {"title":"Notices","columns":[]} | propose_table {"title":"Notices","columns":[{"title":"Date","question":"When?","kind":"poem"}]} | propose_table {"title":"Notices","columns":[{"title":"Date","question":"When?","kind":"date"}],"documents":["other matter.pdf"]}`,
+	w.say = []string{`propose_table {"title":"Notices","columns":[]} | propose_table {"title":"Notices","columns":[{"title":"Date","question":"When?","kind":"poem"}]} | propose_table {"title":"Notices","columns":[{"title":"Date","question":"When?","kind":"date"}],"files":["other matter.pdf"]}`,
 		`propose_table {"title":"Notices","columns":[{"title":"Date","question":"What is its date?","kind":"date"},{"title":"Where","question":"Which city?","kind":"choice","choices":["Delhi","delhi","Mumbai"]}]}`}
 	state, _ := w.run(nil)
 	if state != "answered" {
@@ -796,8 +796,8 @@ func TestTheLibraryIsReadAndIsNoEvidence(t *testing.T) {
 func TestDraftsAndReviewsAreOnlyProposed(t *testing.T) {
 	w := setup(t)
 	w.sql("UPDATE agents.tasks SET recipe='documents'")
-	w.say = []string{`propose_draft {"title":"To the tenant","item":"Never approved"} | propose_draft {"title":"To the tenant","item":"Buyer's side"} | propose_draft {"title":"","item":"Rent notice"} | propose_draft {"title":"To the tenant","item":"Rent notice","documents":["other matter.pdf"]} | propose_contract_review {"document":"other matter.pdf","item":"Buyer's side"} | propose_contract_review {"document":"x","item":"Rent notice"}`,
-		`propose_draft {"title":"To the tenant","item":"Rent notice"} | propose_contract_review {"document":"` + w.name() + `","item":"Buyer's side"}`}
+	w.say = []string{`propose_draft {"title":"To the tenant","item":"Never approved"} | propose_draft {"title":"To the tenant","item":"Buyer's side"} | propose_draft {"title":"","item":"Rent notice"} | propose_draft {"title":"To the tenant","item":"Rent notice","files":["other matter.pdf"]} | propose_contract_review {"file":"other matter.pdf","item":"Buyer's side"} | propose_contract_review {"file":"x","item":"Rent notice"}`,
+		`propose_draft {"title":"To the tenant","item":"Rent notice"} | propose_contract_review {"file":"` + w.name() + `","item":"Buyer's side"}`}
 	state, _ := w.run(nil)
 	if state != "answered" {
 		t.Errorf("the proposal is the answer, got %s", state)
@@ -817,11 +817,11 @@ func TestDraftsAndReviewsAreOnlyProposed(t *testing.T) {
 }
 
 func (w *world) name() string {
-	r, err := matters{world: w}.ListReadyDocuments(context.Background(), &corepb.ListReadyDocumentsRequest{MatterId: w.matter.String()})
-	if err != nil || len(r.Documents) == 0 {
+	r, err := matters{world: w}.ListReadyFiles(context.Background(), &corepb.ListReadyFilesRequest{MatterId: w.matter.String()})
+	if err != nil || len(r.Files) == 0 {
 		w.t.Fatal("the matter has no files", err)
 	}
-	return r.Documents[0].Name
+	return r.Files[0].Name
 }
 
 func TestAShortenedNameIsEnoughWhenOnlyOneFits(t *testing.T) {

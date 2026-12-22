@@ -83,11 +83,11 @@ func TestOnlyAnApprovedVersionIsOffered(t *testing.T) {
 	o.ok(400, o.asha, "PUT", at+"/owner", `{"personId":"`+o.eve.String()+`"}`)
 	o.ok(204, o.asha, "PUT", at+"/owner", `{"personId":"`+o.omar.String()+`"}`)
 
-	l := o.log(o.boss, "/log?kind=library")
-	if len(find(l, "Approved a clause for the library")) != 2 || len(find(l, "Retired a library item")) != 1 || len(find(o.log(o.boss, "/log?kind=access"), "Made Vera a library approver")) != 1 {
+	l := o.log(o.boss, "/activity?kind=library")
+	if len(find(l, "Approved a clause for the library")) != 2 || len(find(l, "Retired a library item")) != 1 || len(find(o.log(o.boss, "/activity?kind=access"), "Made Vera a library approver")) != 1 {
 		t.Errorf("the log says %+v", l.Entries)
 	}
-	if strings.Contains(o.ok(200, o.boss, "GET", "/log", ""), "notice in writing") {
+	if strings.Contains(o.ok(200, o.boss, "GET", "/activity", ""), "notice in writing") {
 		t.Error("the log repeats wording")
 	}
 }

@@ -1,4 +1,4 @@
-import type { Document, Matter } from "@legalai/api-client";
+import type { MatterFile, Matter } from "@legalai/api-client";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { cleanup, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
@@ -10,7 +10,7 @@ import {
   RouterProvider,
 } from "@tanstack/react-router";
 import { afterEach, expect, test, vi } from "vitest";
-import { AttachFiles, Documents, refuse, Status } from "./documents";
+import { AttachFiles, MatterFiles, refuse, Status } from "./files";
 
 afterEach(() => {
   cleanup();
@@ -28,7 +28,7 @@ const matter = (role: Matter["role"]): Matter => ({
   court: "",
   caseNumber: "",
 });
-const doc = (over: Partial<Document> = {}): Document => ({
+const doc = (over: Partial<MatterFile> = {}): MatterFile => ({
   id: "d",
   name: "a.pdf",
   bytes: 1,
@@ -45,7 +45,7 @@ const show = async (role: Matter["role"]) => {
     home = createRoute({
       getParentRoute: () => root,
       path: "/",
-      component: () => <Documents matter={matter(role)} />,
+      component: () => <MatterFiles matter={matter(role)} />,
     }),
     file = createRoute({ getParentRoute: () => root, path: "/matters/$matterId/file" });
   const router = createRouter({ routeTree: root.addChildren([home, file]), history: createMemoryHistory() });
@@ -54,7 +54,7 @@ const show = async (role: Matter["role"]) => {
       <RouterProvider router={router as never} />
     </QueryClientProvider>,
   );
-  await screen.findByRole("heading", { name: "Documents" });
+  await screen.findByRole("heading", { name: "Files" });
 };
 /** Answers by "METHOD /path", and remembers what was sent. */
 const serve = (answers: Record<string, unknown>) => {
@@ -104,16 +104,16 @@ test("the file goes to storage without our cookies, then reading starts", async 
         return url.endsWith("/uploaded")
           ? new Response(null, { status: 202 })
           : json({ id: "d1", uploadUrl: "http://storage/one-time" }, 201);
-      return json({ documents: [], folders: [] });
+      return json({ files: [], folders: [] });
     }),
   );
   await show("owner");
   await userEvent.upload(screen.getByLabelText("Choose files"), new File(["x"], "a.pdf", { type: "application/pdf" }));
   await waitFor(() =>
     expect(calls.filter((c) => !c.startsWith("GET"))).toEqual([
-      "POST /api/core/v1/matters/p/documents",
+      "POST /api/core/v1/matters/p/files",
       "PUT http://storage/one-time omit",
-      "POST /api/core/v1/matters/p/documents/d1/uploaded",
+      "POST /api/core/v1/matters/p/files/d1/uploaded",
     ]),
   );
 });
@@ -128,7 +128,7 @@ test("a failed upload says so and never starts reading", async () => {
         posts.push(r.url);
         return json({ id: "d1", uploadUrl: "http://storage/x" }, 201);
       }
-      return json({ documents: [], folders: [] });
+      return json({ files: [], folders: [] });
     }),
   );
   await show("owner");
@@ -140,14 +140,14 @@ test("a failed upload says so and never starts reading", async () => {
 test("viewers can read the list but not add to it", async () => {
   vi.stubGlobal(
     "fetch",
-    vi.fn(async () => json({ documents: [doc()], folders: [] })),
+    vi.fn(async () => json({ files: [doc()], folders: [] })),
   );
   await show("viewer");
   expect(await screen.findByText("Ready")).toBeTruthy();
   expect(screen.queryByText("Add files")).toBeNull();
 });
 
-test("files added in a reply box join the documents, and a wrong one is named", async () => {
+test("files added in a reply box join the files, and a wrong one is named", async () => {
   vi.stubGlobal(
     "fetch",
     vi.fn(async (r: Request | string) =>
@@ -167,13 +167,13 @@ test("files added in a reply box join the documents, and a wrong one is named", 
     new File(["x"], "a.pdf"),
     new File([""], "empty.pdf"),
   ]);
-  expect(await screen.findByText(/1 file added to Documents/)).toBeTruthy();
+  expect(await screen.findByText(/1 file added to Files/)).toBeTruthy();
   expect(screen.getByText("empty.pdf: This file is empty.")).toBeTruthy();
 });
 
 test("a folder shows its own files, and only an empty one can be deleted", async () => {
   serve({
-    "GET /documents": { documents: [doc({ name: "order.pdf", folderId: "f1" }), doc({ id: "d2", name: "loose.pdf" })] },
+    "GET /files": { files: [doc({ name: "order.pdf", folderId: "f1" }), doc({ id: "d2", name: "loose.pdf" })] },
     "GET /folders": { folders },
   });
   await show("owner");
@@ -188,7 +188,7 @@ test("a folder shows its own files, and only an empty one can be deleted", async
 
 test("chosen files move together", async () => {
   const sent = serve({
-    "GET /documents": { documents: [doc(), doc({ id: "d2", name: "b.pdf" })] },
+    "GET /files": { files: [doc(), doc({ id: "d2", name: "b.pdf" })] },
     "GET /folders": { folders },
   });
   await show("editor");
@@ -197,8 +197,8 @@ test("chosen files move together", async () => {
   await userEvent.selectOptions(screen.getByLabelText("Move to"), "Pleadings");
   await userEvent.click(screen.getByRole("button", { name: "Move" }));
   await waitFor(() =>
-    expect(sent.find((s) => s.call === "POST /documents/move")?.body).toBe(
-      JSON.stringify({ documentIds: ["d", "d2"], folderId: "f2" }),
+    expect(sent.find((s) => s.call === "POST /files/move")?.body).toBe(
+      JSON.stringify({ fileIds: ["d", "d2"], folderId: "f2" }),
     ),
   );
   await waitFor(() => expect(screen.queryByText("2 files chosen")).toBeNull());
@@ -206,7 +206,7 @@ test("chosen files move together", async () => {
 
 test("the usual folders fit the type of matter, and a viewer is offered nothing", async () => {
   const sent = serve({
-    "GET /documents": { documents: [doc({ status: "needs_password" })] },
+    "GET /files": { files: [doc({ status: "needs_password" })] },
     "GET /folders": { folders: [{ id: "f", name: "drafts" }] },
     "POST /folders": { id: "x", name: "Signed copies" },
   });
@@ -226,28 +226,28 @@ test("the usual folders fit the type of matter, and a viewer is offered nothing"
 test("names are found as you type, and words inside files on request", async () => {
   const hit = (over: object) => ({
     passageId: "x1",
-    documentId: "d",
+    fileId: "d",
     name: "a.pdf",
     page: 7,
     text: "on sixty days notice",
     ...over,
   });
   const sent = serve({
-    "GET /documents": {
-      documents: [
+    "GET /files": {
+      files: [
         doc(),
         doc({ id: "d2", name: "Lease.pdf", folderId: "f1" }),
         doc({ id: "d3", name: "new.pdf", status: "indexing" }),
       ],
     },
     "GET /folders": { folders },
-    "POST /documents/search": {
-      hits: [hit({}), hit({ passageId: "x2", documentId: "d3", name: "new.pdf" })],
+    "POST /files/search": {
+      hits: [hit({}), hit({ passageId: "x2", fileId: "d3", name: "new.pdf" })],
       keywordOnly: false,
     },
   });
   await show("viewer");
-  const box = await screen.findByLabelText("Search documents");
+  const box = await screen.findByLabelText("Search files");
   await userEvent.type(box, "leas");
   expect(screen.getByRole("link", { name: "Lease.pdf" })).toBeTruthy();
   expect(screen.queryByRole("link", { name: "a.pdf" })).toBeNull();
@@ -263,9 +263,9 @@ test("names are found as you type, and words inside files on request", async () 
 
 test("a wrong password says how many tries are left, and the box is cleared", async () => {
   const answers: Record<string, unknown> = {
-    "GET /documents": { documents: [doc({ name: "locked.pdf", status: "needs_password" })] },
+    "GET /files": { files: [doc({ name: "locked.pdf", status: "needs_password" })] },
     "GET /folders": { folders: [] },
-    "POST /documents/d/unlock": json({ reason: "wrong_password", triesLeft: 1 }, 422),
+    "POST /files/d/unlock": json({ reason: "wrong_password", triesLeft: 1 }, 422),
   };
   const sent = serve(answers);
   await show("owner");
@@ -280,14 +280,14 @@ test("a wrong password says how many tries are left, and the box is cleared", as
   await send("guess one");
   expect(await screen.findByText(/didn't open the file. 1 try left/)).toBeTruthy();
   expect(box.value).toBe("");
-  answers["POST /documents/d/unlock"] = json({ minutes: 12 }, 429);
+  answers["POST /files/d/unlock"] = json({ minutes: 12 }, 429);
   await send("guess two");
   expect(await screen.findByText(/Too many wrong passwords. Try again in 12 minutes/)).toBeTruthy();
-  answers["POST /documents/d/unlock"] = json({ reason: "unreadable", triesLeft: 3 }, 422);
+  answers["POST /files/d/unlock"] = json({ reason: "unreadable", triesLeft: 3 }, 422);
   await send("right, but damaged");
   expect(await screen.findByText(/can't be unlocked here/)).toBeTruthy();
-  answers["POST /documents/d/unlock"] = new Response(null, { status: 202 });
-  answers["GET /documents"] = { documents: [doc({ name: "locked.pdf", status: "failed", problem: "x" })] };
+  answers["POST /files/d/unlock"] = new Response(null, { status: 202 });
+  answers["GET /files"] = { files: [doc({ name: "locked.pdf", status: "failed", problem: "x" })] };
   await send("the right one");
   await waitFor(() => expect(screen.queryByLabelText(/^Password for/)).toBeNull());
   expect(sent.filter((s) => s.call.endsWith("/unlock")).map((s) => JSON.parse(s.body).password)).toEqual([

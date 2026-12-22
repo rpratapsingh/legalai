@@ -1,4 +1,4 @@
-import { ApiError, core, read, type Wall, type WallTarget } from "@legalai/api-client";
+import { ApiError, core, read, type EthicalWall, type EthicalWallTarget } from "@legalai/api-client";
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useDeferredValue, useRef, useState } from "react";
 import { people, useGroups, usePeople } from "./access";
@@ -11,9 +11,9 @@ const status = (e: unknown) => (e instanceof ApiError ? e.status : 0);
 /** Walls between people and matters. An admin sees names here and nothing else. */
 export function Walls({ myId }: { myId: string }) {
   const cache = useQueryClient();
-  const walls = useQuery<Wall[]>({
+  const walls = useQuery<EthicalWall[]>({
     queryKey: ["walls"],
-    queryFn: async () => (await read(core.GET("/v1/walls"))).walls,
+    queryFn: async () => (await read(core.GET("/v1/ethical-walls"))).walls,
   });
   const settle = () => Promise.all(["walls", "orphans"].map((k) => cache.invalidateQueries({ queryKey: [k] })));
   return (
@@ -43,13 +43,13 @@ function NewWall({ myId, onDone }: { myId: string; onDone: () => Promise<unknown
     groups = useGroups();
   const id = useRef(crypto.randomUUID());
   const [who, setWho] = useState("");
-  const [target, setTarget] = useState<WallTarget | null>(null);
+  const [target, setTarget] = useState<EthicalWallTarget | null>(null);
   const [reason, setReason] = useState("");
   const add = useMutation({
     mutationFn: () => {
       const [kind, whoId] = who.split(":");
       return read(
-        core.POST("/v1/walls", {
+        core.POST("/v1/ethical-walls", {
           body: {
             id: id.current,
             ...(kind === "group" ? { groupId: whoId } : { personId: whoId }),
@@ -138,12 +138,12 @@ export function TargetPicker({
   onTarget,
 }: {
   label: string;
-  target: WallTarget | null;
-  onTarget: (t: WallTarget | null) => void;
+  target: EthicalWallTarget | null;
+  onTarget: (t: EthicalWallTarget | null) => void;
 }) {
   const [search, setSearch] = useState("");
   const name = useDeferredValue(search.trim());
-  const found = useQuery<WallTarget[]>({
+  const found = useQuery<EthicalWallTarget[]>({
     queryKey: ["wall-targets", name],
     enabled: name.length > 1 && !target,
     placeholderData: keepPreviousData,
@@ -204,10 +204,10 @@ export function TargetPicker({
   );
 }
 
-function WallLine({ wall: w, onDone }: { wall: Wall; onDone: () => Promise<unknown> }) {
+function WallLine({ wall: w, onDone }: { wall: EthicalWall; onDone: () => Promise<unknown> }) {
   const [sure, setSure] = useState(false);
   const lift = useMutation({
-    mutationFn: () => read(core.DELETE("/v1/walls/{wallId}", { params: { path: { wallId: w.id } } })),
+    mutationFn: () => read(core.DELETE("/v1/ethical-walls/{wallId}", { params: { path: { wallId: w.id } } })),
     onSuccess: onDone,
   });
   return (

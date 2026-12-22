@@ -5,7 +5,7 @@ import {
   type ContractReviewSummary,
   type ContractRule,
   core,
-  type Document,
+  type MatterFile,
   type LibraryLine,
   type Matter,
   read,
@@ -55,7 +55,7 @@ export function Contracts({ matter }: { matter: Matter }) {
                 className="flex items-center justify-between gap-4 border-t border-line px-2 py-2.5 text-ink no-underline hover:bg-side"
               >
                 <span className="min-w-0">
-                  <span className="block truncate font-medium">{r.document}</span>
+                  <span className="block truncate font-medium">{r.fileName}</span>
                   <span className="text-[13px] text-soft">
                     {r.playbook} · {day(r.createdAt)}
                   </span>
@@ -86,10 +86,9 @@ function NewReview({ matter, onCancel }: { matter: Matter; onCancel: () => void 
     queryFn: async () => (await read(core.GET("/v1/library"))).items,
   });
   const files = useQuery({
-    queryKey: ["documents", matter.id],
+    queryKey: ["files", matter.id],
     queryFn: async () =>
-      (await read(core.GET("/v1/matters/{matterId}/documents", { params: { path: { matterId: matter.id } } })))
-        .documents,
+      (await read(core.GET("/v1/matters/{matterId}/files", { params: { path: { matterId: matter.id } } }))).files,
   });
   const [id] = useState(newId); // the same review, however often it is sent
   const [file, setFile] = useState("");
@@ -101,7 +100,7 @@ function NewReview({ matter, onCancel }: { matter: Matter; onCancel: () => void 
       read(
         agents.POST("/v1/matters/{matterId}/contracts", {
           params: { path: { matterId: matter.id } },
-          body: { id, documentId: file, playbookId: book },
+          body: { id, fileId: file, playbookId: book },
         }),
       ),
     onSuccess: () => {
@@ -240,7 +239,7 @@ export function ContractView({ matter, reviewId }: { matter: Matter; reviewId: s
     setSource({
       kind: "file",
       passageId: p.passageId,
-      title: c.document,
+      title: c.fileName,
       citations: [],
       decided: "",
       paragraph: 0,
@@ -252,7 +251,7 @@ export function ContractView({ matter, reviewId }: { matter: Matter; reviewId: s
         <div className="mx-auto max-w-[820px]">
           <div className="flex flex-wrap items-start justify-between gap-3">
             <div className="min-w-0">
-              <h2 className="m-0 text-lg font-semibold wrap-anywhere">{c.document}</h2>
+              <h2 className="m-0 text-lg font-semibold wrap-anywhere">{c.fileName}</h2>
               <p role="status" className="m-0 text-[13px] text-soft">
                 {c.playbook} ·{" "}
                 {c.working
@@ -270,7 +269,7 @@ export function ContractView({ matter, reviewId }: { matter: Matter; reviewId: s
                 />
                 Only what needs you
               </label>
-              <ExportButtons path={`/v1/contracts/${reviewId}/export`} name={`${c.document} review`} />
+              <ExportButtons path={`/v1/contracts/${reviewId}/export`} name={`${c.fileName} review`} />
               {edit && c.working && (
                 <Button quiet disabled={stop.isPending || stop.isSuccess} onClick={() => stop.mutate()}>
                   Stop
@@ -330,24 +329,23 @@ function Copy({ matter, review: c, accepted }: { matter: Matter; review: Contrac
       ),
     onSuccess: () => {
       setId(newId());
-      void cache.invalidateQueries({ queryKey: ["documents", matter.id] });
+      void cache.invalidateQueries({ queryKey: ["files", matter.id] });
     },
   });
   const got = make.data,
     made = got?.outcome === "made" ? make.variables : undefined;
-  const files = useQuery<Document[]>({
-    queryKey: ["documents", matter.id],
+  const files = useQuery<MatterFile[]>({
+    queryKey: ["files", matter.id],
     enabled: !!made,
     queryFn: async () =>
-      (await read(core.GET("/v1/matters/{matterId}/documents", { params: { path: { matterId: matter.id } } })))
-        .documents,
+      (await read(core.GET("/v1/matters/{matterId}/files", { params: { path: { matterId: matter.id } } }))).files,
     refetchInterval: (q) => {
       const f = q.state.data?.find((d) => d.id === made);
       return f && (f.status === "ready" || f.status === "failed") ? false : 1500;
     },
   });
   const file = files.data?.find((d) => d.id === made);
-  if (!/\.docx$/i.test(c.document))
+  if (!/\.docx$/i.test(c.fileName))
     return (
       <p className="m-0 mt-3 text-[13px] text-soft">
         Tracked changes need a Word file, and this is a PDF. Save the review as Word or Excel for a list of the edits.

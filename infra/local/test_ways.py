@@ -64,7 +64,7 @@ try:
 finally:
     check("and it can be turned off", admin.call("PUT", "/api/core/v1/sign-in/code", {"on": False})[0] == 204)
 check("after which a password is enough again", Person().sign_in("bilal").call("GET", "/api/core/v1/me")[0] == 200)
-log = [e["what"] for e in admin.call("GET", "/api/core/v1/log?kind=access")[1]["entries"]]
+log = [e["what"] for e in admin.call("GET", "/api/core/v1/activity?kind=access")[1]["entries"]]
 check("the log says who turned it on", "Turned on the code from an app for signing in with a password" in log, log[:4])
 nina = Person().sign_in("nina@north.test", email="nina@north.test").call("GET", "/api/core/v1/sign-in")
 check(

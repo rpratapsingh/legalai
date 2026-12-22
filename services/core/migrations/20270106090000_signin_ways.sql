@@ -44,7 +44,7 @@ BEGIN
   SELECT * INTO u FROM core.people WHERE lower(email) = lower(p_email);
   IF NOT FOUND THEN RETURN false; END IF;
   fits := core.login_fits(u.firm_id, u.email, p_provider, p_proof);
-  INSERT INTO core.audit_events (firm_id, person_id, action) VALUES (u.firm_id, u.id, CASE WHEN NOT fits THEN 'session.wrong_login' WHEN u.active THEN 'session.started' ELSE 'session.refused' END);
+  INSERT INTO core.activity (firm_id, person_id, action) VALUES (u.firm_id, u.id, CASE WHEN NOT fits THEN 'session.wrong_login' WHEN u.active THEN 'session.started' ELSE 'session.refused' END);
   IF NOT fits OR NOT u.active THEN RETURN false; END IF;
   INSERT INTO core.sessions (token_hash, firm_id, person_id) VALUES (p_hash, u.firm_id, u.id);
   RETURN true;
@@ -97,7 +97,7 @@ BEGIN
   SELECT * INTO u FROM core.people WHERE lower(email) = lower(p_email);
   IF NOT FOUND THEN RETURN false; END IF;
   fits := core.login_fits(u.firm_id, u.email, p_provider);
-  INSERT INTO core.audit_events (firm_id, person_id, action) VALUES (u.firm_id, u.id, CASE WHEN NOT fits THEN 'session.wrong_login' WHEN u.active THEN 'session.started' ELSE 'session.refused' END);
+  INSERT INTO core.activity (firm_id, person_id, action) VALUES (u.firm_id, u.id, CASE WHEN NOT fits THEN 'session.wrong_login' WHEN u.active THEN 'session.started' ELSE 'session.refused' END);
   IF NOT fits OR NOT u.active THEN RETURN false; END IF;
   INSERT INTO core.sessions (token_hash, firm_id, person_id) VALUES (p_hash, u.firm_id, u.id);
   RETURN true;

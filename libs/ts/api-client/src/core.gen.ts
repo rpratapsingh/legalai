@@ -255,7 +255,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/v1/walls": {
+    "/v1/ethical-walls": {
         parameters: {
             query?: never;
             header?: never;
@@ -263,17 +263,17 @@ export interface paths {
             cookie?: never;
         };
         /** @description For admins. Leaves out walls that concern the admin who asks. */
-        get: operations["listWalls"];
+        get: operations["listEthicalWalls"];
         put?: never;
         /** @description For admins. Keeps a person or group away from a matter or a whole client, whatever else they were given. 400 for a wall against yourself, 409 when there already is such a wall. */
-        post: operations["addWall"];
+        post: operations["addEthicalWall"];
         delete?: never;
         options?: never;
         head?: never;
         patch?: never;
         trace?: never;
     };
-    "/v1/walls/{wallId}": {
+    "/v1/ethical-walls/{wallId}": {
         parameters: {
             query?: never;
             header?: never;
@@ -286,7 +286,7 @@ export interface paths {
         put?: never;
         post?: never;
         /** @description For admins. The wall is kept in the records. */
-        delete: operations["liftWall"];
+        delete: operations["liftEthicalWall"];
         options?: never;
         head?: never;
         patch?: never;
@@ -300,7 +300,7 @@ export interface paths {
             cookie?: never;
         };
         /** @description For admins. Clients and matters by name, and nothing else about them. */
-        get: operations["findWallTargets"];
+        get: operations["findEthicalWallTargets"];
         put?: never;
         post?: never;
         delete?: never;
@@ -309,7 +309,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/v1/log": {
+    "/v1/activity": {
         parameters: {
             query?: never;
             header?: never;
@@ -317,7 +317,7 @@ export interface paths {
             cookie?: never;
         };
         /** @description For admins. Who did what and when, newest first. Never a question, an answer, a file name or a quote. */
-        get: operations["readLog"];
+        get: operations["readActivity"];
         put?: never;
         post?: never;
         delete?: never;
@@ -326,7 +326,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/v1/log/export": {
+    "/v1/activity/export": {
         parameters: {
             query?: never;
             header?: never;
@@ -334,7 +334,7 @@ export interface paths {
             cookie?: never;
         };
         /** @description For admins. The same as an Excel file. Saving it is itself written to the log first. */
-        get: operations["exportLog"];
+        get: operations["exportActivity"];
         put?: never;
         post?: never;
         delete?: never;
@@ -343,7 +343,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/v1/matters/{matterId}/log": {
+    "/v1/matters/{matterId}/activity": {
         parameters: {
             query?: never;
             header?: never;
@@ -353,7 +353,7 @@ export interface paths {
             cookie?: never;
         };
         /** @description For the matter's owner. */
-        get: operations["readMatterLog"];
+        get: operations["readMatterActivity"];
         put?: never;
         post?: never;
         delete?: never;
@@ -362,7 +362,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/v1/matters/{matterId}/log/export": {
+    "/v1/matters/{matterId}/activity/export": {
         parameters: {
             query?: never;
             header?: never;
@@ -371,7 +371,7 @@ export interface paths {
             };
             cookie?: never;
         };
-        get: operations["exportMatterLog"];
+        get: operations["exportMatterActivity"];
         put?: never;
         post?: never;
         delete?: never;
@@ -418,13 +418,13 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/v1/matters/{matterId}/trash/{documentId}": {
+    "/v1/matters/{matterId}/trash/{fileId}": {
         parameters: {
             query?: never;
             header?: never;
             path: {
                 matterId: components["parameters"]["MatterId"];
-                documentId: components["parameters"]["DocumentId"];
+                fileId: components["parameters"]["FileId"];
             };
             cookie?: never;
         };
@@ -526,7 +526,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/v1/holds": {
+    "/v1/legal-holds": {
         parameters: {
             query?: never;
             header?: never;
@@ -534,17 +534,17 @@ export interface paths {
             cookie?: never;
         };
         /** @description For admins. */
-        get: operations["listHolds"];
+        get: operations["listLegalHolds"];
         put?: never;
         /** @description For admins. Nothing of this matter, or of any matter of this client, is deleted or erased while it lasts. */
-        post: operations["placeHold"];
+        post: operations["placeLegalHold"];
         delete?: never;
         options?: never;
         head?: never;
         patch?: never;
         trace?: never;
     };
-    "/v1/holds/{holdId}": {
+    "/v1/legal-holds/{holdId}": {
         parameters: {
             query?: never;
             header?: never;
@@ -557,7 +557,7 @@ export interface paths {
         put?: never;
         post?: never;
         /** @description Two admins lift a hold. The first call asks, the second, by another admin, lifts it. 400 for the same admin twice. */
-        delete: operations["liftHold"];
+        delete: operations["liftLegalHold"];
         options?: never;
         head?: never;
         patch?: never;
@@ -835,7 +835,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/v1/matters/{matterId}/documents": {
+    "/v1/matters/{matterId}/files": {
         parameters: {
             query?: never;
             header?: never;
@@ -844,83 +844,83 @@ export interface paths {
             };
             cookie?: never;
         };
-        get: operations["listDocuments"];
+        get: operations["listFiles"];
         put?: never;
         /** @description Step 1 of an upload. Send the file with PUT to uploadUrl, then call uploaded. */
-        post: operations["createDocument"];
+        post: operations["createFile"];
         delete?: never;
         options?: never;
         head?: never;
         patch?: never;
         trace?: never;
     };
-    "/v1/matters/{matterId}/documents/{documentId}/uploaded": {
+    "/v1/matters/{matterId}/files/{fileId}/uploaded": {
         parameters: {
             query?: never;
             header?: never;
             path: {
                 matterId: components["parameters"]["MatterId"];
-                documentId: components["parameters"]["DocumentId"];
+                fileId: components["parameters"]["FileId"];
             };
             cookie?: never;
         };
         get?: never;
         put?: never;
         /** @description Step 2. Starts reading the file. Calling it again changes nothing. */
-        post: operations["documentUploaded"];
+        post: operations["fileUploaded"];
         delete?: never;
         options?: never;
         head?: never;
         patch?: never;
         trace?: never;
     };
-    "/v1/matters/{matterId}/documents/{documentId}/unlock": {
+    "/v1/matters/{matterId}/files/{fileId}/unlock": {
         parameters: {
             query?: never;
             header?: never;
             path: {
                 matterId: components["parameters"]["MatterId"];
-                documentId: components["parameters"]["DocumentId"];
+                fileId: components["parameters"]["FileId"];
             };
             cookie?: never;
         };
         get?: never;
         put?: never;
         /** @description Opens a file that needs a password. The password is used once, in memory. It is never stored or logged. */
-        post: operations["unlockDocument"];
+        post: operations["unlockFile"];
         delete?: never;
         options?: never;
         head?: never;
         patch?: never;
         trace?: never;
     };
-    "/v1/matters/{matterId}/documents/{documentId}/link": {
+    "/v1/matters/{matterId}/files/{fileId}/link": {
         parameters: {
             query?: never;
             header?: never;
             path: {
                 matterId: components["parameters"]["MatterId"];
-                documentId: components["parameters"]["DocumentId"];
+                fileId: components["parameters"]["FileId"];
             };
             cookie?: never;
         };
         get?: never;
         put?: never;
         /** @description A link that stops working after about a minute. With save, it is always the file itself, to keep a copy of. */
-        post: operations["linkDocument"];
+        post: operations["linkFile"];
         delete?: never;
         options?: never;
         head?: never;
         patch?: never;
         trace?: never;
     };
-    "/v1/matters/{matterId}/documents/{documentId}/template": {
+    "/v1/matters/{matterId}/files/{fileId}/template": {
         parameters: {
             query?: never;
             header?: never;
             path: {
                 matterId: components["parameters"]["MatterId"];
-                documentId: components["parameters"]["DocumentId"];
+                fileId: components["parameters"]["FileId"];
             };
             cookie?: never;
         };
@@ -934,7 +934,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/v1/matters/{matterId}/documents/move": {
+    "/v1/matters/{matterId}/files/move": {
         parameters: {
             query?: never;
             header?: never;
@@ -946,14 +946,14 @@ export interface paths {
         get?: never;
         put?: never;
         /** @description Moves all of them or none. */
-        post: operations["moveDocuments"];
+        post: operations["moveFiles"];
         delete?: never;
         options?: never;
         head?: never;
         patch?: never;
         trace?: never;
     };
-    "/v1/matters/{matterId}/documents/search": {
+    "/v1/matters/{matterId}/files/search": {
         parameters: {
             query?: never;
             header?: never;
@@ -965,7 +965,7 @@ export interface paths {
         get?: never;
         put?: never;
         /** @description Looks inside the files. It is a POST so that the words never appear in an address or its logs. */
-        post: operations["searchDocuments"];
+        post: operations["searchFiles"];
         delete?: never;
         options?: never;
         head?: never;
@@ -1089,7 +1089,7 @@ export interface components {
             court: string;
             caseNumber: string;
         };
-        NewDocument: {
+        NewMatterFile: {
             name: string;
             /** Format: int64 */
             bytes: number;
@@ -1102,14 +1102,14 @@ export interface components {
             uploadUrl: string;
         };
         /** @enum {string} */
-        DocumentStatus: "uploading" | "checking" | "reading" | "indexing" | "ready" | "failed" | "needs_password";
-        Document: {
+        FileStatus: "uploading" | "checking" | "reading" | "indexing" | "ready" | "failed" | "needs_password";
+        MatterFile: {
             /** Format: uuid */
             id: string;
             name: string;
             /** Format: int64 */
             bytes: number;
-            status: components["schemas"]["DocumentStatus"];
+            status: components["schemas"]["FileStatus"];
             problem: string;
             pages: number;
             warnings: string[];
@@ -1133,7 +1133,7 @@ export interface components {
             name: string;
         };
         Move: {
-            documentIds: string[];
+            fileIds: string[];
             /**
              * Format: uuid
              * @description Leave out to take the files out of their folders.
@@ -1160,22 +1160,22 @@ export interface components {
             kind: "pdf" | "text" | "word";
             name: string;
         };
-        DocumentHit: {
+        FileHit: {
             /** Format: uuid */
             passageId: string;
             /** Format: uuid */
-            documentId: string;
+            fileId: string;
             name: string;
             page: number;
             text: string;
         };
-        DocumentHits: {
-            hits: components["schemas"]["DocumentHit"][];
+        FileHits: {
+            hits: components["schemas"]["FileHit"][];
             /** @description Only exact words were searched this time. */
             keywordOnly: boolean;
         };
-        DocumentList: {
-            documents: components["schemas"]["Document"][];
+        MatterFileList: {
+            files: components["schemas"]["MatterFile"][];
         };
         MatterList: {
             matters: components["schemas"]["Matter"][];
@@ -1248,7 +1248,7 @@ export interface components {
         OrphanList: {
             matters: components["schemas"]["Orphan"][];
         };
-        NewWall: {
+        NewEthicalWall: {
             /** Format: uuid */
             id: string;
             /** Format: uuid */
@@ -1261,7 +1261,7 @@ export interface components {
             matterId?: string;
             reason: string;
         };
-        Wall: {
+        EthicalWall: {
             /** Format: uuid */
             id: string;
             /** Format: uuid */
@@ -1280,10 +1280,10 @@ export interface components {
             createdAt: string;
             createdBy: string;
         };
-        WallList: {
-            walls: components["schemas"]["Wall"][];
+        EthicalWallList: {
+            walls: components["schemas"]["EthicalWall"][];
         };
-        WallTarget: {
+        EthicalWallTarget: {
             /** Format: uuid */
             clientId?: string;
             /** Format: uuid */
@@ -1291,12 +1291,12 @@ export interface components {
             name: string;
             clientName: string;
         };
-        WallTargetList: {
-            targets: components["schemas"]["WallTarget"][];
+        EthicalWallTargetList: {
+            targets: components["schemas"]["EthicalWallTarget"][];
         };
         /** @enum {string} */
-        LogKind: "signin" | "use" | "files" | "access" | "deletions" | "exports" | "library" | "decisions";
-        LogEntry: {
+        ActivityKind: "signin" | "use" | "files" | "access" | "deletions" | "exports" | "library" | "decisions";
+        ActivityEntry: {
             /** Format: int64 */
             id: number;
             /** Format: date-time */
@@ -1308,8 +1308,8 @@ export interface components {
             /** @description A matter that is closed to the person who asks. */
             restricted: boolean;
         };
-        Log: {
-            entries: components["schemas"]["LogEntry"][];
+        Activity: {
+            entries: components["schemas"]["ActivityEntry"][];
             more: boolean;
         };
         Deletion: {
@@ -1374,7 +1374,7 @@ export interface components {
             trashDays: number;
             deletions: components["schemas"]["DeletionRecord"][];
         };
-        NewHold: {
+        NewLegalHold: {
             /** Format: uuid */
             id: string;
             /** Format: uuid */
@@ -1383,7 +1383,7 @@ export interface components {
             matterId?: string;
             reason: string;
         };
-        Hold: {
+        LegalHold: {
             /** Format: uuid */
             id: string;
             /** Format: uuid */
@@ -1400,8 +1400,8 @@ export interface components {
             /** @description This admin asked to lift it, so another one confirms. */
             mine: boolean;
         };
-        HoldList: {
-            holds: components["schemas"]["Hold"][];
+        LegalHoldList: {
+            holds: components["schemas"]["LegalHold"][];
         };
         UsageLine: {
             name: string;
@@ -1578,7 +1578,7 @@ export interface components {
     parameters: {
         Person: string;
         MatterFilter: string;
-        LogKind: components["schemas"]["LogKind"];
+        ActivityKind: components["schemas"]["ActivityKind"];
         /** @description The first day, in India. */
         From: string;
         /** @description The last day, in India. */
@@ -1586,7 +1586,7 @@ export interface components {
         /** @description Entries older than this one. */
         Before: number;
         MatterId: string;
-        DocumentId: string;
+        FileId: string;
     };
     requestBodies: never;
     headers: never;
@@ -2063,7 +2063,7 @@ export interface operations {
             };
         };
     };
-    listWalls: {
+    listEthicalWalls: {
         parameters: {
             query?: never;
             header?: never;
@@ -2078,12 +2078,12 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["WallList"];
+                    "application/json": components["schemas"]["EthicalWallList"];
                 };
             };
         };
     };
-    addWall: {
+    addEthicalWall: {
         parameters: {
             query?: never;
             header?: never;
@@ -2092,7 +2092,7 @@ export interface operations {
         };
         requestBody: {
             content: {
-                "application/json": components["schemas"]["NewWall"];
+                "application/json": components["schemas"]["NewEthicalWall"];
             };
         };
         responses: {
@@ -2105,7 +2105,7 @@ export interface operations {
             };
         };
     };
-    liftWall: {
+    liftEthicalWall: {
         parameters: {
             query?: never;
             header?: never;
@@ -2125,7 +2125,7 @@ export interface operations {
             };
         };
     };
-    findWallTargets: {
+    findEthicalWallTargets: {
         parameters: {
             query: {
                 name: string;
@@ -2142,16 +2142,16 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["WallTargetList"];
+                    "application/json": components["schemas"]["EthicalWallTargetList"];
                 };
             };
         };
     };
-    readLog: {
+    readActivity: {
         parameters: {
             query?: {
                 person?: components["parameters"]["Person"];
-                kind?: components["parameters"]["LogKind"];
+                kind?: components["parameters"]["ActivityKind"];
                 /** @description The first day, in India. */
                 from?: components["parameters"]["From"];
                 /** @description The last day, in India. */
@@ -2172,16 +2172,16 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["Log"];
+                    "application/json": components["schemas"]["Activity"];
                 };
             };
         };
     };
-    exportLog: {
+    exportActivity: {
         parameters: {
             query?: {
                 person?: components["parameters"]["Person"];
-                kind?: components["parameters"]["LogKind"];
+                kind?: components["parameters"]["ActivityKind"];
                 /** @description The first day, in India. */
                 from?: components["parameters"]["From"];
                 /** @description The last day, in India. */
@@ -2206,11 +2206,11 @@ export interface operations {
             };
         };
     };
-    readMatterLog: {
+    readMatterActivity: {
         parameters: {
             query?: {
                 person?: components["parameters"]["Person"];
-                kind?: components["parameters"]["LogKind"];
+                kind?: components["parameters"]["ActivityKind"];
                 /** @description The first day, in India. */
                 from?: components["parameters"]["From"];
                 /** @description The last day, in India. */
@@ -2232,16 +2232,16 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["Log"];
+                    "application/json": components["schemas"]["Activity"];
                 };
             };
         };
     };
-    exportMatterLog: {
+    exportMatterActivity: {
         parameters: {
             query?: {
                 person?: components["parameters"]["Person"];
-                kind?: components["parameters"]["LogKind"];
+                kind?: components["parameters"]["ActivityKind"];
                 /** @description The first day, in India. */
                 from?: components["parameters"]["From"];
                 /** @description The last day, in India. */
@@ -2357,7 +2357,7 @@ export interface operations {
             header?: never;
             path: {
                 matterId: components["parameters"]["MatterId"];
-                documentId: components["parameters"]["DocumentId"];
+                fileId: components["parameters"]["FileId"];
             };
             cookie?: never;
         };
@@ -2378,7 +2378,7 @@ export interface operations {
             header?: never;
             path: {
                 matterId: components["parameters"]["MatterId"];
-                documentId: components["parameters"]["DocumentId"];
+                fileId: components["parameters"]["FileId"];
             };
             cookie?: never;
         };
@@ -2503,7 +2503,7 @@ export interface operations {
             };
         };
     };
-    listHolds: {
+    listLegalHolds: {
         parameters: {
             query?: never;
             header?: never;
@@ -2518,12 +2518,12 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["HoldList"];
+                    "application/json": components["schemas"]["LegalHoldList"];
                 };
             };
         };
     };
-    placeHold: {
+    placeLegalHold: {
         parameters: {
             query?: never;
             header?: never;
@@ -2532,7 +2532,7 @@ export interface operations {
         };
         requestBody: {
             content: {
-                "application/json": components["schemas"]["NewHold"];
+                "application/json": components["schemas"]["NewLegalHold"];
             };
         };
         responses: {
@@ -2545,7 +2545,7 @@ export interface operations {
             };
         };
     };
-    liftHold: {
+    liftLegalHold: {
         parameters: {
             query?: never;
             header?: never;
@@ -2944,7 +2944,7 @@ export interface operations {
             };
         };
     };
-    listDocuments: {
+    listFiles: {
         parameters: {
             query?: never;
             header?: never;
@@ -2961,12 +2961,12 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["DocumentList"];
+                    "application/json": components["schemas"]["MatterFileList"];
                 };
             };
         };
     };
-    createDocument: {
+    createFile: {
         parameters: {
             query?: never;
             header?: never;
@@ -2977,7 +2977,7 @@ export interface operations {
         };
         requestBody: {
             content: {
-                "application/json": components["schemas"]["NewDocument"];
+                "application/json": components["schemas"]["NewMatterFile"];
             };
         };
         responses: {
@@ -2992,13 +2992,13 @@ export interface operations {
             };
         };
     };
-    documentUploaded: {
+    fileUploaded: {
         parameters: {
             query?: never;
             header?: never;
             path: {
                 matterId: components["parameters"]["MatterId"];
-                documentId: components["parameters"]["DocumentId"];
+                fileId: components["parameters"]["FileId"];
             };
             cookie?: never;
         };
@@ -3013,13 +3013,13 @@ export interface operations {
             };
         };
     };
-    unlockDocument: {
+    unlockFile: {
         parameters: {
             query?: never;
             header?: never;
             path: {
                 matterId: components["parameters"]["MatterId"];
-                documentId: components["parameters"]["DocumentId"];
+                fileId: components["parameters"]["FileId"];
             };
             cookie?: never;
         };
@@ -3056,7 +3056,7 @@ export interface operations {
             };
         };
     };
-    linkDocument: {
+    linkFile: {
         parameters: {
             query?: {
                 save?: boolean;
@@ -3064,7 +3064,7 @@ export interface operations {
             header?: never;
             path: {
                 matterId: components["parameters"]["MatterId"];
-                documentId: components["parameters"]["DocumentId"];
+                fileId: components["parameters"]["FileId"];
             };
             cookie?: never;
         };
@@ -3087,7 +3087,7 @@ export interface operations {
             header?: never;
             path: {
                 matterId: components["parameters"]["MatterId"];
-                documentId: components["parameters"]["DocumentId"];
+                fileId: components["parameters"]["FileId"];
             };
             cookie?: never;
         };
@@ -3113,7 +3113,7 @@ export interface operations {
             };
         };
     };
-    moveDocuments: {
+    moveFiles: {
         parameters: {
             query?: never;
             header?: never;
@@ -3137,7 +3137,7 @@ export interface operations {
             };
         };
     };
-    searchDocuments: {
+    searchFiles: {
         parameters: {
             query?: never;
             header?: never;
@@ -3160,7 +3160,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["DocumentHits"];
+                    "application/json": components["schemas"]["FileHits"];
                 };
             };
         };
@@ -3183,7 +3183,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["DocumentHit"];
+                    "application/json": components["schemas"]["FileHit"];
                 };
             };
         };

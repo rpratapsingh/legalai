@@ -78,7 +78,7 @@ func (s *Server) StartWork(ctx context.Context, in *pb.StartWorkRequest) (*pb.St
 			if _, err := tx.Exec(ctx, `SELECT core.check_usage()`); err != nil {
 				return err
 			}
-			_, err = tx.Exec(ctx, `INSERT INTO core.audit_events (firm_id,person_id,matter_id,action,detail) VALUES ($1,$2,$3,'work.started',jsonb_build_object('work',$4::uuid,'kind',$5::text))`, who.FirmID(), who.PersonID(), matter, id, in.Kind)
+			_, err = tx.Exec(ctx, `INSERT INTO core.activity (firm_id,person_id,matter_id,action,detail) VALUES ($1,$2,$3,'work.started',jsonb_build_object('work',$4::uuid,'kind',$5::text))`, who.FirmID(), who.PersonID(), matter, id, in.Kind)
 			return err
 		}
 		var one int
@@ -89,20 +89,20 @@ func (s *Server) StartWork(ctx context.Context, in *pb.StartWorkRequest) (*pb.St
 	return &pb.StartWorkResponse{}, nil
 }
 
-func (s *Server) ListReadyDocuments(ctx context.Context, in *pb.ListReadyDocumentsRequest) (*pb.ListReadyDocumentsResponse, error) {
+func (s *Server) ListReadyFiles(ctx context.Context, in *pb.ListReadyFilesRequest) (*pb.ListReadyFilesResponse, error) {
 	matter, err := uuid.Parse(in.MatterId)
 	if err != nil {
 		return nil, status.Error(codes.InvalidArgument, "send a matter ID")
 	}
-	out := &pb.ListReadyDocumentsResponse{}
+	out := &pb.ListReadyFilesResponse{}
 	if err := s.DB.Write(ctx, authz.From(ctx), func(tx pgx.Tx) error {
 		rows, err := tx.Query(ctx, `SELECT id::text, name, pages, ARRAY(SELECT (regexp_match(w, '^page ([0-9]+): could not be read'))[1]::int FROM jsonb_array_elements_text(warnings) w WHERE w ~ '^page [0-9]+: could not be read')
-			FROM core.documents WHERE matter_id=$1 AND status='ready' ORDER BY created_at, id`, matter)
+			FROM core.files WHERE matter_id=$1 AND status='ready' ORDER BY created_at, id`, matter)
 		if err != nil {
 			return err
 		}
-		out.Documents, err = pgx.CollectRows(rows, func(row pgx.CollectableRow) (*pb.ReadyDocument, error) {
-			d := &pb.ReadyDocument{}
+		out.Files, err = pgx.CollectRows(rows, func(row pgx.CollectableRow) (*pb.ReadyFile, error) {
+			d := &pb.ReadyFile{}
 			return d, row.Scan(&d.Id, &d.Name, &d.Pages, &d.UnreadPages)
 		})
 		return err
@@ -125,7 +125,7 @@ func (s *Server) RecordExport(ctx context.Context, in *pb.RecordExportRequest) (
 		if err := tx.QueryRow(ctx, `SELECT 1 FROM core.matter_access WHERE matter_id=$1 AND person_id=core.me()`, matter).Scan(&one); err != nil {
 			return err
 		}
-		_, err := tx.Exec(ctx, `INSERT INTO core.audit_events (firm_id,person_id,matter_id,action,detail) VALUES ($1,$2,$3,'file.exported',jsonb_build_object('what',$4::text,'item',$5::text,'format',$6::text))`,
+		_, err := tx.Exec(ctx, `INSERT INTO core.activity (firm_id,person_id,matter_id,action,detail) VALUES ($1,$2,$3,'file.exported',jsonb_build_object('what',$4::text,'item',$5::text,'format',$6::text))`,
 			who.FirmID(), who.PersonID(), matter, in.What, strings.ToLower(in.ItemId), in.Format)
 		return err
 	}); err != nil {

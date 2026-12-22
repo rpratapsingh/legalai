@@ -50,11 +50,11 @@ CREATE TABLE core.matter_access (
   PRIMARY KEY (firm_id, person_id, matter_id),
   FOREIGN KEY (firm_id, matter_id) REFERENCES core.matters (firm_id, id) ON DELETE CASCADE);
 
-CREATE TABLE core.audit_events (
+CREATE TABLE core.activity (
   id bigint GENERATED ALWAYS AS IDENTITY, firm_id uuid NOT NULL, person_id uuid NOT NULL,
   matter_id uuid, action text NOT NULL, detail jsonb NOT NULL DEFAULT '{}', at timestamptz NOT NULL DEFAULT now(),
   PRIMARY KEY (id, at)) PARTITION BY RANGE (at);
-CREATE TABLE core.audit_events_default PARTITION OF core.audit_events DEFAULT;
+CREATE TABLE core.activity_default PARTITION OF core.activity DEFAULT;
 
 -- +goose StatementBegin
 CREATE FUNCTION core.refresh_access(p_firm uuid, p_person uuid) RETURNS void
@@ -134,7 +134,7 @@ BEGIN
   -- Checked across the whole firm, so it can only say "possible", never which client.
   conflict := core.party_key(p_opposing) <> '' AND EXISTS (SELECT 1 FROM core.clients
     WHERE firm_id = core.my_firm() AND id <> p_client AND core.party_key(name) = core.party_key(p_opposing));
-  INSERT INTO core.audit_events (firm_id, person_id, matter_id, action, detail)
+  INSERT INTO core.activity (firm_id, person_id, matter_id, action, detail)
   VALUES (core.my_firm(), core.me(), p_id, 'matter.created', jsonb_build_object('possible_conflict', conflict));
   RETURN conflict;
 END $$;
@@ -154,7 +154,7 @@ BEGIN
   IF NOT EXISTS (SELECT 1 FROM core.matter_members WHERE firm_id = core.my_firm() AND matter_id = p_matter AND role = 'owner') THEN
     RAISE EXCEPTION 'a matter needs an owner' USING ERRCODE = '23514';
   END IF;
-  INSERT INTO core.audit_events (firm_id, person_id, matter_id, action, detail)
+  INSERT INTO core.activity (firm_id, person_id, matter_id, action, detail)
   VALUES (core.my_firm(), core.me(), p_matter, 'member.changed', jsonb_build_object('person', p_person, 'role', p_role));
 END $$;
 -- +goose StatementEnd
@@ -168,7 +168,7 @@ BEGIN
   END IF;
   INSERT INTO core.ethical_walls (firm_id, person_id, client_id, matter_id, reason, created_by)
   VALUES (core.my_firm(), p_person, p_client, p_matter, p_reason, core.me());
-  INSERT INTO core.audit_events (firm_id, person_id, matter_id, action, detail)
+  INSERT INTO core.activity (firm_id, person_id, matter_id, action, detail)
   VALUES (core.my_firm(), core.me(), p_matter, 'wall.added', jsonb_build_object('person', p_person, 'client', p_client));
 END $$;
 -- +goose StatementEnd
@@ -180,7 +180,7 @@ ALTER TABLE core.matters ENABLE ROW LEVEL SECURITY;
 ALTER TABLE core.matter_members ENABLE ROW LEVEL SECURITY;
 ALTER TABLE core.ethical_walls ENABLE ROW LEVEL SECURITY;
 ALTER TABLE core.matter_access ENABLE ROW LEVEL SECURITY;
-ALTER TABLE core.audit_events ENABLE ROW LEVEL SECURITY;
+ALTER TABLE core.activity ENABLE ROW LEVEL SECURITY;
 
 CREATE POLICY own_firm ON core.firms FOR SELECT USING (id = (SELECT core.my_firm()));
 CREATE POLICY colleagues ON core.people FOR SELECT USING (firm_id = (SELECT core.my_firm()));
@@ -192,15 +192,15 @@ CREATE POLICY visible ON core.matter_members FOR SELECT USING (firm_id = (SELECT
   AND EXISTS (SELECT 1 FROM core.matter_access a WHERE a.firm_id = matter_members.firm_id AND a.person_id = (SELECT core.me()) AND a.matter_id = matter_members.matter_id));
 CREATE POLICY visible ON core.clients FOR SELECT USING (firm_id = (SELECT core.my_firm()) AND core.can_see_client(id));
 CREATE POLICY add_own ON core.clients FOR INSERT WITH CHECK (firm_id = (SELECT core.my_firm()) AND created_by = (SELECT core.me()));
-CREATE POLICY add_own ON core.audit_events FOR INSERT WITH CHECK (firm_id = (SELECT core.my_firm()) AND person_id = (SELECT core.me()));
+CREATE POLICY add_own ON core.activity FOR INSERT WITH CHECK (firm_id = (SELECT core.my_firm()) AND person_id = (SELECT core.me()));
 -- ethical_walls has no policy on purpose: nobody can list walls through the app role.
 
 REVOKE ALL ON ALL FUNCTIONS IN SCHEMA core FROM PUBLIC;
 GRANT EXECUTE ON FUNCTION core.my_firm(), core.me(), core.can_see_client(uuid), core.is_owner(uuid),
   core.create_matter(uuid,uuid,text,text,text,text,text), core.set_member(uuid,uuid,text), core.add_wall(uuid,uuid,uuid,text) TO app_core;
 GRANT SELECT ON core.firms, core.people, core.clients, core.matters, core.matter_members, core.matter_access TO app_core;
-GRANT INSERT ON core.clients, core.audit_events TO app_core;
+GRANT INSERT ON core.clients, core.activity TO app_core;
 
 -- +goose Down
-DROP TABLE core.audit_events, core.matter_access, core.ethical_walls, core.matter_members, core.matters, core.clients, core.people, core.firms CASCADE;
+DROP TABLE core.activity, core.matter_access, core.ethical_walls, core.matter_members, core.matters, core.clients, core.people, core.firms CASCADE;
 DROP FUNCTION core.add_wall, core.set_member, core.create_matter, core.party_key, core.is_owner, core.can_see_client, core.refresh_person_trigger, core.refresh_access_trigger, core.refresh_access, core.me, core.my_firm;

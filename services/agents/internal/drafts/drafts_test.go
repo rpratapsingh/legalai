@@ -99,11 +99,11 @@ func (w work) EndWork(context.Context, *corepb.EndWorkRequest, ...grpc.CallOptio
 func (w search) SearchMatter(_ context.Context, in *spb.SearchMatterRequest, _ ...grpc.CallOption) (*spb.SearchMatterResponse, error) {
 	w.mu.Lock()
 	defer w.mu.Unlock()
-	w.only = in.DocumentIds
+	w.only = in.FileIds
 	if w.broken {
 		return nil, errors.New("a message that repeats " + lease)
 	}
-	return &spb.SearchMatterResponse{Passages: []*spb.Passage{{Id: w.passage.String(), DocumentId: w.doc.String(), DocumentName: "lease.pdf", Page: 2, Text: lease}}}, nil
+	return &spb.SearchMatterResponse{Passages: []*spb.Passage{{Id: w.passage.String(), FileId: w.doc.String(), FileName: "lease.pdf", Page: 2, Text: lease}}}, nil
 }
 func (w library) SearchLaw(context.Context, *cpb.SearchLawRequest, ...grpc.CallOption) (*cpb.SearchLawResponse, error) {
 	if w.law == "" {
