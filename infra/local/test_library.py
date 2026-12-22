@@ -8,9 +8,12 @@ from person import Person
 CORE = "/api/core/v1"
 asha, bilal, admin = (Person().sign_in(n) for n in ("asha", "bilal", "admin"))
 nina = Person().sign_in("nina@north.test", email="nina@north.test")
-names = [i["title"] for i in admin.call("GET", CORE + "/library")[1]["items"]]
+ours = admin.call("GET", CORE + "/library")[1]["items"]
+names = [i["title"] for i in ours]
 check("the invented samples are there for everyone", sum("(sample)" in n for n in names) == 3, names)
-check("and not for another firm", nina.call("GET", CORE + "/library")[1]["items"] == [])
+# The other firm may have copies of its own, as `make pictures` makes. Never ours.
+theirs = {i["id"] for i in nina.call("GET", CORE + "/library")[1]["items"]}
+check("and not for another firm", not theirs & {i["id"] for i in ours}, theirs)
 
 item, first, second = (str(uuid.uuid4()) for _ in range(3))
 at, odd = f"{CORE}/library/{item}", "Quillfeather" + item[:6]

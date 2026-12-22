@@ -113,3 +113,38 @@ func TestATraceGoesFromOneServiceToTheNext(t *testing.T) {
 		t.Error("a step was not measured")
 	}
 }
+
+func TestEveryRequestGetsAReferenceAndOneLogLine(t *testing.T) {
+	defer Start(context.Background(), "test")()
+	var out bytes.Buffer
+	before := slog.Default()
+	slog.SetDefault(slog.New(withTrace{slog.NewJSONHandler(&out, nil)}))
+	defer slog.SetDefault(before)
+	var inside string
+	r := chi.NewRouter()
+	r.Use(HTTP)
+	r.Get("/v1/people/{id}", func(w http.ResponseWriter, r *http.Request) {
+		inside = Reference(r.Context())
+		w.WriteHeader(http.StatusServiceUnavailable)
+	})
+	w := httptest.NewRecorder()
+	r.ServeHTTP(w, httptest.NewRequest("GET", "/v1/people/zanzibar@firm.test?name=zanzibar", nil))
+	got := w.Header().Get(ReferenceHeader)
+	if len(got) != 32 || got != inside {
+		t.Errorf("the browser got reference %q, the handler %q", got, inside)
+	}
+	line := out.String()
+	for _, want := range []string{`"msg":"request"`, `"route":"/v1/people/{id}"`, `"status":503`, `"level":"ERROR"`, `"trace":"` + got + `"`} {
+		if !strings.Contains(line, want) {
+			t.Errorf("the log line lacks %s: %s", want, line)
+		}
+	}
+	if strings.Contains(line, "zanzibar") {
+		t.Errorf("the address reached the log: %s", line)
+	}
+	w = httptest.NewRecorder()
+	r.ServeHTTP(w, httptest.NewRequest("GET", "/v1/people/x", nil))
+	if w.Header().Get(ReferenceHeader) == got {
+		t.Error("two requests share a reference")
+	}
+}

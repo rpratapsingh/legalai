@@ -1,4 +1,4 @@
-import { ApiError, core, read } from "@legalai/api-client";
+import { ApiError, referenceOf, core, read } from "@legalai/api-client";
 import { useMutation } from "@tanstack/react-query";
 import { Button, Download, Problem } from "./ui";
 
@@ -35,7 +35,7 @@ export function ExportButtons({ path, name, service = "agents", query = "", only
   const save = useMutation({
     mutationFn: async (as: keyof typeof kinds) => {
       const r = await fetch(`/api/${service}${path}?${only ? query : `as=${as}`}`);
-      if (!r.ok) throw new ApiError(r.status);
+      if (!r.ok) throw new ApiError(r.status, referenceOf(r));
       keep(await r.blob(), `${fileName(name)}.${kinds[as].end}`);
     },
   });

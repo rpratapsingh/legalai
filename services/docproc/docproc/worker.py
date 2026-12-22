@@ -1,26 +1,72 @@
 """Takes reading jobs from Temporal. It knows where a file is, and nothing about
 whose it is. It can reach only Temporal and file storage."""
 import asyncio
+import contextvars
 import json
 import os
 import signal
 import sys
 import tempfile
+import time
 from dataclasses import dataclass
+from datetime import datetime, timezone
 from pathlib import Path
 
 import boto3
 from botocore.config import Config
 from temporalio import activity
 from temporalio.client import Client
+from temporalio.converter import PayloadConverter
 from temporalio.exceptions import ApplicationError
-from temporalio.worker import Worker
+from temporalio.worker import ActivityInboundInterceptor, ExecuteActivityInput, Interceptor, Worker
 
 from docproc import one
 
 QUEUE = "docproc"
 # Numbers only. "again" is tried again, "ended" is a file nobody can read.
 COUNTS = {"ok": 0, "again": 0, "ended": 0, "pages": 0}
+
+
+# The reference of the request that asked for this reading, from the task's
+# header, as the Go services set it in libs/go/temporalx/trace.go.
+REFERENCE: contextvars.ContextVar[str] = contextvars.ContextVar("reference", default="")
+
+
+def log(level: str, msg: str, **fields) -> None:
+    """One JSON line, shaped like the Go services' lines. Never a file's name or text."""
+    line = {"time": datetime.now(timezone.utc).isoformat(), "level": level, "msg": msg, "service": "docproc", **fields}
+    if reference := REFERENCE.get():
+        line["trace"] = reference
+    print(json.dumps(line), flush=True)
+
+
+def reference(traceparent: str) -> str:
+    """The trace's ID from a W3C traceparent such as 00-<32 hex>-<16 hex>-01."""
+    parts = traceparent.split("-")
+    ok = len(parts) == 4 and len(parts[1]) == 32 and all(c in "0123456789abcdef" for c in parts[1]) and parts[1] != "0" * 32
+    return parts[1] if ok else ""
+
+
+class Carry(Interceptor):
+    """Puts the reference from the task's header on every log line of a step."""
+
+    def intercept_activity(self, next: ActivityInboundInterceptor) -> ActivityInboundInterceptor:
+        return _Carry(next)
+
+
+class _Carry(ActivityInboundInterceptor):
+    async def execute_activity(self, input: ExecuteActivityInput):
+        found = ""
+        if (p := input.headers.get("legalai-trace")) is not None:
+            try:
+                found = reference(PayloadConverter.default.from_payload(p, str))
+            except Exception:  # noqa: BLE001 - a bad header must not stop the reading
+                found = ""
+        token = REFERENCE.set(found)
+        try:
+            return await super().execute_activity(input)
+        finally:
+            REFERENCE.reset(token)
 
 
 def metrics() -> bytes:
@@ -50,10 +96,10 @@ class Reader:
 
     @activity.defn(name="ExtractText")
     async def extract(self, prefix: str) -> Extracted:
-        outcome = "again"
+        outcome, pages, began = "again", 0, time.monotonic()
         try:
             done = await self.read(prefix)
-            outcome = "ok"
+            outcome, pages = "ok", done.pages
             COUNTS["pages"] += done.pages
             return done
         except ApplicationError as e:
@@ -61,6 +107,7 @@ class Reader:
             raise
         finally:
             COUNTS[outcome] += 1
+            log("INFO" if outcome == "ok" else "WARN", "file read", outcome=outcome, pages=pages, ms=int((time.monotonic() - began) * 1000))
 
     async def read(self, prefix: str) -> Extracted:
         with tempfile.TemporaryDirectory(prefix="docproc-") as folder:
@@ -123,7 +170,7 @@ async def connect(address: str, limit: float = 90, pause: float = 0.25) -> Clien
         except RuntimeError as error:  # how the client reports a failed connection
             if asyncio.get_running_loop().time() + pause > end:
                 raise
-            print(f"Temporal is not reachable yet: {error}", flush=True)
+            log("WARN", "Temporal is not reachable yet", error=str(error))
         await asyncio.sleep(pause)
         pause = min(pause * 2, 5)
 
@@ -133,9 +180,9 @@ async def main() -> None:
     stop = asyncio.Event()
     for s in (signal.SIGTERM, signal.SIGINT):
         asyncio.get_running_loop().add_signal_handler(s, stop.set)
-    async with Worker(client, task_queue=QUEUE, activities=[Reader().extract], max_concurrent_activities=int(os.environ.get("DOCPROC_PARALLEL", "2"))):
+    async with Worker(client, task_queue=QUEUE, activities=[Reader().extract], interceptors=[Carry()], max_concurrent_activities=int(os.environ.get("DOCPROC_PARALLEL", "2"))):
         await health(stop)
-        print("ready", flush=True)
+        log("INFO", "ready")
         await stop.wait()
 
 

@@ -50,14 +50,14 @@ func (s *Server) FindChanges(ctx context.Context, in *pb.FindChangesRequest) (*p
 	if err := s.DB.Write(ctx, who, func(tx pgx.Tx) error {
 		return tx.QueryRow(ctx, `SELECT name FROM core.documents WHERE id=$1 AND project_id=$2 AND status='ready'`, document, project).Scan(&name)
 	}); err != nil {
-		return nil, hide(err)
+		return nil, hide(ctx, err)
 	}
 	if !strings.EqualFold(filepath.Ext(name), ".docx") {
 		return &pb.FindChangesResponse{Outcome: "not_word"}, nil
 	}
 	all, outcome, err := wordfile.Read(authz.Pass(ctx, who), s.Word, project, document)
 	if err != nil {
-		return nil, hide(err)
+		return nil, hide(ctx, err)
 	}
 	if outcome != ipb.WordOutcome_WORD_OUTCOME_DONE {
 		return &pb.FindChangesResponse{Outcome: outcomes[outcome]}, nil
@@ -96,11 +96,11 @@ func (s *Server) CopyWithChanges(ctx context.Context, in *pb.CopyWithChangesRequ
 		return tx.QueryRow(ctx, `SELECT d.name, coalesce((SELECT nullif(name,'') FROM core.users WHERE id=core.me()),'Lawyer'), coalesce((SELECT name FROM core.documents WHERE id=$3 AND project_id=$1 AND uploaded_by=core.me()),'')
 			FROM core.documents d WHERE d.id=$2 AND d.project_id=$1 AND d.status='ready' AND core.can_edit(d.project_id)`, project, document, fresh).Scan(&name, &author, &made)
 	}); err != nil {
-		return nil, hide(err)
+		return nil, hide(ctx, err)
 	}
 	if made != "" {
 		if err := s.Reader.ReadDocument(ctx, fresh); err != nil {
-			return nil, hide(err)
+			return nil, hide(ctx, err)
 		}
 		return &pb.CopyWithChangesResponse{Outcome: "made", Name: made}, nil
 	}
@@ -110,7 +110,7 @@ func (s *Server) CopyWithChanges(ctx context.Context, in *pb.CopyWithChangesRequ
 	ctx = authz.Pass(ctx, who)
 	all, outcome, err := wordfile.Read(ctx, s.Word, project, document)
 	if err != nil {
-		return nil, hide(err)
+		return nil, hide(ctx, err)
 	}
 	if outcome != ipb.WordOutcome_WORD_OUTCOME_DONE {
 		return &pb.CopyWithChangesResponse{Outcome: outcomes[outcome]}, nil
@@ -156,7 +156,7 @@ func (s *Server) CopyWithChanges(ctx context.Context, in *pb.CopyWithChangesRequ
 	}
 	done, err := s.Word.MakeEditedCopy(ctx, ask)
 	if err != nil {
-		return nil, hide(err)
+		return nil, hide(ctx, err)
 	}
 	for _, r := range done.Refused {
 		if int(r.Edit) >= len(from) || r.Edit < 0 {
@@ -184,10 +184,10 @@ func (s *Server) CopyWithChanges(ctx context.Context, in *pb.CopyWithChangesRequ
 		_, err := tx.Exec(ctx, `INSERT INTO core.audit_events (firm_id,user_id,project_id,action,detail) VALUES ($1,$2,$3,'document.edited',jsonb_build_object('document',$4::uuid,'from',$5::uuid))`, who.FirmID(), who.UserID(), project, fresh, document)
 		return err
 	}); err != nil {
-		return nil, hide(err)
+		return nil, hide(ctx, err)
 	}
 	if err := s.Reader.ReadDocument(ctx, fresh); err != nil {
-		return nil, hide(err)
+		return nil, hide(ctx, err)
 	}
 	return out, nil
 }

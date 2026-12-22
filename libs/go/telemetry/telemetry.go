@@ -106,12 +106,27 @@ func (r *recorder) Write(b []byte) (int, error) {
 // Unwrap lets streams flush and set deadlines through it.
 func (r *recorder) Unwrap() http.ResponseWriter { return r.ResponseWriter }
 
+// Reference is the ID that follows one request through every service, its long
+// tasks and every model call. It is the trace's ID, or empty outside a request.
+func Reference(ctx context.Context) string {
+	if s := trace.SpanContextFromContext(ctx); s.HasTraceID() {
+		return s.TraceID().String()
+	}
+	return ""
+}
+
+// ReferenceHeader gives the browser the request's reference, so a lawyer can quote
+// it and support can find every log line of that request.
+const ReferenceHeader = "X-Reference"
+
 // HTTP is the first middleware of a chi router. A caller's own trace ID is not
-// taken over, because this is where the outside begins.
+// taken over, because this is where the outside begins. It writes one log line
+// for each request: the route pattern, never the address, which can hold a name.
 func HTTP(next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		began := time.Now()
 		ctx, span := tracer().Start(r.Context(), r.Method, trace.WithSpanKind(trace.SpanKindServer), trace.WithNewRoot())
+		w.Header().Set(ReferenceHeader, Reference(ctx))
 		rec := &recorder{ResponseWriter: w}
 		defer func() {
 			route := "none"
@@ -128,6 +143,11 @@ func HTTP(next http.Handler) http.Handler {
 				span.SetStatus(codes.Error, "")
 			}
 			span.End()
+			level := slog.LevelInfo
+			if rec.code >= 500 {
+				level = slog.LevelError
+			}
+			slog.Log(ctx, level, "request", "method", method(r.Method), "route", route, "status", rec.code, "ms", time.Since(began).Milliseconds())
 		}()
 		next.ServeHTTP(rec, r.WithContext(ctx))
 	})

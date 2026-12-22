@@ -1,4 +1,4 @@
-import { ApiError, core, type Document, type LibraryItem, type LibraryKind, type LibraryLine, type LibraryRule, type LibrarySection, type LibraryVersion, type NewLibraryItem, read } from "@legalai/api-client";
+import { ApiError, referenceOf, core, type Document, type LibraryItem, type LibraryKind, type LibraryLine, type LibraryRule, type LibrarySection, type LibraryVersion, type NewLibraryItem, read } from "@legalai/api-client";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Link, useNavigate, useParams } from "@tanstack/react-router";
 import { type ReactNode, useRef, useState } from "react";
@@ -148,7 +148,7 @@ function FromWord({ onWords }: { onWords: (s: LibrarySection[]) => void }) {
       const { data, error, response } = await core.GET("/v1/projects/{projectId}/documents/{documentId}/template", { params: { path: { projectId: matter, documentId: file } } });
       if (data) return { sections: data.sections, problem: "" };
       if (response.status === 422 && error) return { sections: [], problem: unusable[error.reason] };
-      throw new ApiError(response.status);
+      throw new ApiError(response.status, referenceOf(response));
     },
     onSuccess: (r) => { if (r.sections.length) onWords(r.sections); },
   });

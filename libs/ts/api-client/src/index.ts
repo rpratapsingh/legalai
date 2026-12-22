@@ -107,10 +107,14 @@ export type CodeItem = Corpus["schemas"]["CodeItem"];
 export type ReviewDecision = Corpus["schemas"]["Decision"];
 
 export class ApiError extends Error {
-  constructor(readonly status: number) {
+  /** reference is the request's ID in every service's log, for support to find it. */
+  constructor(readonly status: number, readonly reference = "") {
     super(`request failed (${status})`);
   }
 }
+
+/** The ID the services gave this request, or "" when there is none. */
+export const referenceOf = (r: Response) => /^[0-9a-f]{32}$/.test(r.headers.get("X-Reference") ?? "") ? r.headers.get("X-Reference")! : "";
 
 const origin = globalThis.location?.origin ?? "";
 let key: string | undefined;
@@ -134,6 +138,6 @@ export const corpus = createClient<CorpusPaths>({ baseUrl: `${origin}/api/corpus
 /** Returns the data, or throws an ApiError carrying only the status. */
 export async function read<T>(call: Promise<{ data?: T; response: Response }>): Promise<T> {
   const { data, response } = await call;
-  if (!response.ok) throw new ApiError(response.status);
+  if (!response.ok) throw new ApiError(response.status, referenceOf(response));
   return data as T;
 }

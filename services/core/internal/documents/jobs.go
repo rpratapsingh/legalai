@@ -55,19 +55,19 @@ func (s *Server) open(ctx context.Context, document string) (uuid.UUID, authz.Ac
 	})
 }
 
-func hide(err error) error {
+func hide(ctx context.Context, err error) error {
 	var pg *pgconn.PgError
 	if errors.Is(err, pgx.ErrNoRows) || errors.As(err, &pg) && pg.Code == "P0002" {
 		return status.Error(codes.NotFound, "no such job")
 	}
-	slog.Error("document job call failed")
+	slog.ErrorContext(ctx, "document job call failed")
 	return status.Error(codes.Unavailable, "try again")
 }
 
 func (s *Server) OpenJob(ctx context.Context, in *pb.OpenJobRequest) (*pb.OpenJobResponse, error) {
 	_, _, out, err := s.open(ctx, in.DocumentId)
 	if err != nil {
-		return nil, hide(err)
+		return nil, hide(ctx, err)
 	}
 	return out, nil
 }
@@ -75,7 +75,7 @@ func (s *Server) OpenJob(ctx context.Context, in *pb.OpenJobRequest) (*pb.OpenJo
 func (s *Server) ReportProgress(ctx context.Context, in *pb.ReportProgressRequest) (*pb.ReportProgressResponse, error) {
 	id, who, _, err := s.open(ctx, in.DocumentId)
 	if err != nil {
-		return nil, hide(err)
+		return nil, hide(ctx, err)
 	}
 	var warnings []byte
 	if in.Warnings != nil {
@@ -85,7 +85,7 @@ func (s *Server) ReportProgress(ctx context.Context, in *pb.ReportProgressReques
 		_, err := tx.Exec(ctx, `SELECT core.document_progress($1,$2,$3,$4,$5)`, id, in.Status, in.Problem, in.Pages, warnings)
 		return err
 	}); err != nil {
-		return nil, hide(err)
+		return nil, hide(ctx, err)
 	}
 	return &pb.ReportProgressResponse{}, nil
 }

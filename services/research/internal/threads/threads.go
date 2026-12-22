@@ -6,6 +6,7 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"go.opentelemetry.io/otel/trace"
 	"log/slog"
 	"sync"
 	"time"
@@ -127,14 +128,15 @@ func (s *Service) Start(ctx context.Context, who authz.AccessScope, a Ask) (thre
 	})
 	if err == nil && fresh {
 		s.running.Add(1)
-		go s.run(who, a)
+		go s.run(trace.SpanContextFromContext(ctx), who, a)
 	}
 	return thread, err
 }
 
-func (s *Service) run(who authz.AccessScope, a Ask) {
+// run outlives the request that asked, so it keeps only the request's reference.
+func (s *Service) run(from trace.SpanContext, who authz.AccessScope, a Ask) {
 	defer s.running.Done()
-	ctx, cancel := context.WithTimeout(s.quit, s.Limit)
+	ctx, cancel := context.WithTimeout(trace.ContextWithRemoteSpanContext(s.quit, from), s.Limit)
 	defer cancel()
 	ctx = usage.With(ctx, who, a.Project)
 	go s.watch(ctx, cancel, who, a.ID)
@@ -168,14 +170,14 @@ func (s *Service) run(who authz.AccessScope, a Ask) {
 	telemetry.Answers.WithLabelValues(status).Inc()
 	telemetry.Paragraphs.WithLabelValues("shown").Add(float64(n))
 	telemetry.Paragraphs.WithLabelValues("removed").Add(float64(r.Removed))
-	slog.Info("answer finished", "status", status, "shown", n, "removed", r.Reasons, "bad_reply", r.BadReply, "retried", r.Retried, "ms", time.Since(began).Milliseconds())
+	slog.InfoContext(ctx, "answer finished", "status", status, "shown", n, "removed", r.Reasons, "bad_reply", r.BadReply, "retried", r.Retried, "ms", time.Since(began).Milliseconds())
 	end, done := context.WithTimeout(context.Background(), 10*time.Second)
 	defer done()
 	if err := s.DB.Write(end, who, func(tx pgx.Tx) error {
 		_, err := tx.Exec(end, `UPDATE research.questions SET status=$2, removed=$3, keyword_only=$4, finished_at=clock_timestamp() WHERE id=$1 AND status='running'`, a.ID, status, r.Removed, r.KeywordOnly)
 		return err
 	}); err != nil {
-		slog.Error("could not save the end of an answer")
+		slog.ErrorContext(ctx, "could not save the end of an answer")
 	}
 }
 
