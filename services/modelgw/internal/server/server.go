@@ -1,5 +1,11 @@
 // Package server is the gateway itself: it checks the job, builds the prompt in
 // a fixed order, shares capacity fairly, retries, and counts usage.
+//
+// Whom a call is counted for comes from the x-legalai-for header, which is not
+// signed. Only research, agents-worker, search and corpus can reach this
+// service (the chart's network rules), so the count trusts them. Checking it
+// needs each service to prove who it is, such as mutual TLS, which is planned
+// with the cell on AWS.
 package server
 
 import (

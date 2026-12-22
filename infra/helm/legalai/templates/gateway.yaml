@@ -21,12 +21,40 @@ spec:
       filters:
         - { type: RequestHeaderModifier, requestHeaderModifier: { remove: [x-legalai-scope] } }
         - { type: URLRewrite, urlRewrite: { path: { type: ReplacePrefixMatch, replacePrefixMatch: /v1/auth/ } } }
+        - type: ResponseHeaderModifier
+          responseHeaderModifier:
+            set:
+              - { name: x-content-type-options, value: nosniff }
+              - { name: referrer-policy, value: no-referrer }
+              - { name: content-security-policy, value: "default-src 'none'; frame-ancestors 'none'" }
+              - { name: strict-transport-security, value: "max-age=31536000; includeSubDomains" }
       backendRefs: [{ name: core-http, port: 8081 }]
     - matches: [{ path: { type: PathPrefix, value: /api/core/v1/scim/v2/ } }]
       filters:
         - { type: RequestHeaderModifier, requestHeaderModifier: { remove: [x-legalai-scope] } }
         - { type: URLRewrite, urlRewrite: { path: { type: ReplacePrefixMatch, replacePrefixMatch: /v1/scim/v2/ } } }
+        - type: ResponseHeaderModifier
+          responseHeaderModifier:
+            set:
+              - { name: x-content-type-options, value: nosniff }
+              - { name: referrer-policy, value: no-referrer }
+              - { name: content-security-policy, value: "default-src 'none'; frame-ancestors 'none'" }
+              - { name: strict-transport-security, value: "max-age=31536000; includeSubDomains" }
       backendRefs: [{ name: core-http, port: 8081 }]
+---
+# Nobody is known yet on sign-in and user sync, so the limit is per address.
+apiVersion: gateway.envoyproxy.io/v1alpha1
+kind: BackendTrafficPolicy
+metadata: { name: before-signin }
+spec:
+  targetRefs: [{ group: gateway.networking.k8s.io, kind: HTTPRoute, name: sign-in }]
+  rateLimit:
+    local:
+      rules:
+        {{- range list "0.0.0.0/0" "::/0" }}
+        - clientSelectors: [{ sourceCIDR: { type: Distinct, value: {{ . | quote }} } }]
+          limit: { requests: {{ $.Values.gateway.signinPerMinute }}, unit: Minute }
+        {{- end }}
 ---
 apiVersion: gateway.networking.k8s.io/v1
 kind: HTTPRoute
@@ -37,7 +65,15 @@ spec:
     {{- range $path, $to := dict "core" (dict "name" "core-http" "port" 8081) "research" (dict "name" "research-http" "port" 8082) "agents" (dict "name" "agents" "port" 8083) "corpus" (dict "name" "corpus-http" "port" 8084) }}
     # Only /v1 is public, so an internal path can never be reached from here.
     - matches: [{ path: { type: PathPrefix, value: /api/{{ $path }}/v1/ } }]
-      filters: [{ type: URLRewrite, urlRewrite: { path: { type: ReplacePrefixMatch, replacePrefixMatch: /v1/ } } }]
+      filters:
+        - { type: URLRewrite, urlRewrite: { path: { type: ReplacePrefixMatch, replacePrefixMatch: /v1/ } } }
+        - type: ResponseHeaderModifier
+          responseHeaderModifier:
+            set:
+              - { name: x-content-type-options, value: nosniff }
+              - { name: referrer-policy, value: no-referrer }
+              - { name: content-security-policy, value: "default-src 'none'; frame-ancestors 'none'" }
+              - { name: strict-transport-security, value: "max-age=31536000; includeSubDomains" }
       timeouts: { request: 0s }   # streams send a heartbeat every 15 seconds
       backendRefs: [{ name: {{ $to.name }}, port: {{ $to.port }} }]
     {{- end }}
@@ -61,6 +97,10 @@ spec:
   timeout: { http: { requestReceivedTimeout: 30s } }
   # A caller can never supply the internal identity.
   headers: { earlyRequestHeaders: { remove: [x-legalai-scope] } }
+  {{- with .Values.gateway.trustedHops }}
+  # Behind a load balancer the caller is found in X-Forwarded-For, this many hops in.
+  clientIPDetection: { xForwardedFor: { numTrustedHops: {{ . }} } }
+  {{- end }}
 {{- with .Values.gateway.service }}
 ---
 apiVersion: gateway.envoyproxy.io/v1alpha1

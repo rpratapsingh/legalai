@@ -15,20 +15,52 @@ static_resources:
                 merge_slashes: true
                 path_with_escaped_slashes_action: REJECT_REQUEST
                 request_headers_timeout: 10s
+                use_remote_address: true   # the edge: the caller's own address counts
                 route_config:
                   virtual_hosts:
                     - name: api
                       domains: ["*"]
+                      # A browser must never guess a file's type, nor send our addresses elsewhere.
+                      response_headers_to_add:
+                        - { header: { key: x-content-type-options, value: nosniff }, append_action: OVERWRITE_IF_EXISTS_OR_ADD }
+                        - { header: { key: referrer-policy, value: no-referrer }, append_action: OVERWRITE_IF_EXISTS_OR_ADD }
                       routes:
+                        # Nobody is known yet on these two, so the limit is per address.
                         - match: { prefix: /api/core/v1/auth/ }
                           route: { cluster: core, prefix_rewrite: /v1/auth/ }
+                          response_headers_to_add:   # JSON and streams: nothing in them may run or be framed
+                            - { header: { key: content-security-policy, value: "default-src 'none'; frame-ancestors 'none'" }, append_action: OVERWRITE_IF_EXISTS_OR_ADD }
                           typed_per_filter_config:
+                            envoy.filters.http.local_ratelimit:
+                              "@type": type.googleapis.com/envoy.extensions.filters.http.local_ratelimit.v3.LocalRateLimit
+                              stat_prefix: before_signin
+                              token_bucket: { max_tokens: 100000, tokens_per_fill: 100000, fill_interval: 60s }
+                              filter_enabled: { default_value: { numerator: 100, denominator: HUNDRED } }
+                              filter_enforced: { default_value: { numerator: 100, denominator: HUNDRED } }
+                              rate_limits: [{ actions: [{ remote_address: {} }] }]
+                              descriptors:   # one bucket for each address
+                                - entries: [{ key: remote_address }]
+                                  token_bucket: { max_tokens: 120, tokens_per_fill: 120, fill_interval: 60s }
+                              max_dynamic_descriptors: 10000
                             envoy.filters.http.ext_authz:
                               "@type": type.googleapis.com/envoy.extensions.filters.http.ext_authz.v3.ExtAuthzPerRoute
                               disabled: true
                         - match: { prefix: /api/core/v1/scim/v2/ }   # a firm's directory, which brings a key of its own
                           route: { cluster: core, prefix_rewrite: /v1/scim/v2/, timeout: 30s }
+                          response_headers_to_add:   # JSON and streams: nothing in them may run or be framed
+                            - { header: { key: content-security-policy, value: "default-src 'none'; frame-ancestors 'none'" }, append_action: OVERWRITE_IF_EXISTS_OR_ADD }
                           typed_per_filter_config:
+                            envoy.filters.http.local_ratelimit:
+                              "@type": type.googleapis.com/envoy.extensions.filters.http.local_ratelimit.v3.LocalRateLimit
+                              stat_prefix: before_signin
+                              token_bucket: { max_tokens: 100000, tokens_per_fill: 100000, fill_interval: 60s }
+                              filter_enabled: { default_value: { numerator: 100, denominator: HUNDRED } }
+                              filter_enforced: { default_value: { numerator: 100, denominator: HUNDRED } }
+                              rate_limits: [{ actions: [{ remote_address: {} }] }]
+                              descriptors:   # one bucket for each address
+                                - entries: [{ key: remote_address }]
+                                  token_bucket: { max_tokens: 120, tokens_per_fill: 120, fill_interval: 60s }
+                              max_dynamic_descriptors: 10000
                             envoy.filters.http.ext_authz:
                               "@type": type.googleapis.com/envoy.extensions.filters.http.ext_authz.v3.ExtAuthzPerRoute
                               disabled: true
@@ -36,12 +68,20 @@ static_resources:
                           direct_response: { status: 404 }
                         - match: { prefix: /api/core/ }
                           route: { cluster: core, prefix_rewrite: /, timeout: 0s, idle_timeout: 60s }   # streams send a heartbeat every 15s
+                          response_headers_to_add:   # JSON and streams: nothing in them may run or be framed
+                            - { header: { key: content-security-policy, value: "default-src 'none'; frame-ancestors 'none'" }, append_action: OVERWRITE_IF_EXISTS_OR_ADD }
                         - match: { prefix: /api/research/ }
                           route: { cluster: research, prefix_rewrite: /, timeout: 0s, idle_timeout: 60s }   # streams send a heartbeat every 15s
+                          response_headers_to_add:   # JSON and streams: nothing in them may run or be framed
+                            - { header: { key: content-security-policy, value: "default-src 'none'; frame-ancestors 'none'" }, append_action: OVERWRITE_IF_EXISTS_OR_ADD }
                         - match: { prefix: /api/agents/ }
                           route: { cluster: agents, prefix_rewrite: /, timeout: 0s, idle_timeout: 60s }   # streams send a heartbeat every 15s
+                          response_headers_to_add:   # JSON and streams: nothing in them may run or be framed
+                            - { header: { key: content-security-policy, value: "default-src 'none'; frame-ancestors 'none'" }, append_action: OVERWRITE_IF_EXISTS_OR_ADD }
                         - match: { prefix: /api/corpus/ }   # the law review, for our own lawyers
                           route: { cluster: corpus, prefix_rewrite: /, timeout: 30s }
+                          response_headers_to_add:   # JSON and streams: nothing in them may run or be framed
+                            - { header: { key: content-security-policy, value: "default-src 'none'; frame-ancestors 'none'" }, append_action: OVERWRITE_IF_EXISTS_OR_ADD }
                         - match: { prefix: /api }
                           direct_response: { status: 404 }
                         - match: { prefix: /internal }
@@ -56,6 +96,8 @@ static_resources:
                         # Everything else is the web app: static files with no data in them.
                         - match: { prefix: / }
                           route: { cluster: web, timeout: 30s }
+                          response_headers_to_add:   # no other site may frame the app
+                            - { header: { key: content-security-policy, value: "frame-ancestors 'none'" }, append_action: OVERWRITE_IF_EXISTS_OR_ADD }
                           typed_per_filter_config:
                             envoy.filters.http.ext_authz:
                               "@type": type.googleapis.com/envoy.extensions.filters.http.ext_authz.v3.ExtAuthzPerRoute
@@ -66,6 +108,10 @@ static_resources:
                     typed_config:
                       "@type": type.googleapis.com/envoy.extensions.filters.http.header_mutation.v3.HeaderMutation
                       mutations: { request_mutations: [{ remove: x-legalai-scope }] }
+                  - name: envoy.filters.http.local_ratelimit   # set on the routes that use it
+                    typed_config:
+                      "@type": type.googleapis.com/envoy.extensions.filters.http.local_ratelimit.v3.LocalRateLimit
+                      stat_prefix: unlimited
                   - name: envoy.filters.http.ext_authz
                     typed_config:
                       "@type": type.googleapis.com/envoy.extensions.filters.http.ext_authz.v3.ExtAuthz

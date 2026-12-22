@@ -2,7 +2,7 @@
 # around the services is a small stand-in from deps.yaml.
 secretName: legalai
 modelProfile: fake
-gateway: { service: { name: legalai-gateway, type: ClusterIP } }
+gateway: { service: { name: legalai-gateway, type: ClusterIP }, signinPerMinute: 3000 }   # every flow signs in from one pod
 settings:
   LEGALAI_ENV: local
   REQUESTS_PER_MINUTE: "3000"   # the update test asks without a pause, as one person

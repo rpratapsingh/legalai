@@ -24,6 +24,8 @@ network() {
   check "the search index is there for others" "$(reach deps person "$search" 9200)" open
   check "the file reader cannot reach the identity service" "$(reach legalai deploy/docproc core-grpc 9089)" blocked
   check "an outsider cannot reach the identity service" "$(reach deps person core-grpc.legalai 9089)" blocked
+  check "an outsider cannot reach core's file jobs" "$(reach deps person core-grpc-files.legalai 9090)" blocked
+  check "the file reader cannot reach core's file jobs" "$(reach legalai deploy/docproc core-grpc-files 9090)" blocked
   check "an outsider cannot reach the model gateway" "$(reach deps person modelgw.legalai 9086)" blocked
   check "an outsider cannot reach the file opener" "$(reach deps person ingest.legalai 9084)" blocked
   check "the file reader cannot reach the malware scanner" "$(reach legalai deploy/docproc scanner.deps 3310)" blocked
