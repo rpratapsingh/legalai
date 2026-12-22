@@ -141,7 +141,7 @@ func TestTasksAreSeenOnlyByTheirMatter(t *testing.T) {
 	}
 
 	part := uuid.New()
-	sql("INSERT INTO agents.task_parts (id,firm_id,matter_id,task_id,step_id,position,document_id,title,covers,current) VALUES ($1,$2,$3,$4,$5,0,$1,'notice.pdf','What is due?',$1)", part, firm, matter, task, step)
+	sql("INSERT INTO agents.task_parts (id,firm_id,matter_id,task_id,step_id,position,file_id,title,covers,current) VALUES ($1,$2,$3,$4,$5,0,$1,'notice.pdf','What is due?',$1)", part, firm, matter, task, step)
 	sql("INSERT INTO agents.part_versions (id,firm_id,matter_id,part_id,kind,status) VALUES ($1,$2,$3,$1,'first','reported')", part, firm, matter)
 	sql(`INSERT INTO agents.part_points (version_id,number,firm_id,matter_id,body,sources) VALUES ($1,1,$2,$3,'Fifteen days.','[{"kind":"file","passageId":"p","title":"notice.pdf","citations":[],"decided":"","paragraph":0,"page":1}]')`, part, firm, matter)
 	at, work := "/parts/"+part.String(), base+"/work"

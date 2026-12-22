@@ -13,10 +13,10 @@ name = f"Walled Mills {uuid.uuid4().hex[:8]}"
 _, client = asha.call("POST", CORE + "/clients", {"name": name})
 _, matter = asha.call("POST", CORE + "/matters", {"clientId": client["id"], "name": "Loom papers", "kind": "contract"})
 at = f"{CORE}/matters/{matter['id']}"
-docs = at + "/documents"
+docs = at + "/files"
 for n in range(8):
     add(asha, docs, f"agreement {n}.pdf", typed_pdf([*TYPED, f"Copy number {n}."]))
-wait("the files", lambda: all(d["status"] == "ready" for d in asha.call("GET", docs)[1]["documents"]) or None)
+wait("the files", lambda: all(d["status"] == "ready" for d in asha.call("GET", docs)[1]["files"]) or None)
 check("the owner adds a colleague", asha.call("PUT", f"{at}/members/{ids['bilal']}", {"role": "editor"})[0] == 204)
 
 table = str(uuid.uuid4())
@@ -47,7 +47,7 @@ check(
     "and puts up a wall",
     admin.call(
         "POST",
-        CORE + "/walls",
+        CORE + "/ethical-walls",
         {"id": wall, "personId": ids["bilal"], "clientId": client["id"], "reason": "acted for the other side"},
     )[0]
     == 204,
@@ -85,9 +85,9 @@ try:
         and bilal.call("GET", at)[0] == 404,
     )
     check("the admin still cannot open it", admin.call("GET", at)[0] == 404)
-    check("a lawyer cannot lift it", asha.call("DELETE", f"{CORE}/walls/{wall}")[0] == 404)
+    check("a lawyer cannot lift it", asha.call("DELETE", f"{CORE}/ethical-walls/{wall}")[0] == 404)
 finally:
-    lifted = admin.call("DELETE", f"{CORE}/walls/{wall}")[0]
+    lifted = admin.call("DELETE", f"{CORE}/ethical-walls/{wall}")[0]
 check("an admin lifts it", lifted == 204)
 check("and the colleague is back", bilal.call("GET", at)[0] == 200)
 finish()

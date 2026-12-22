@@ -127,7 +127,7 @@ func (w *world) as(firm uuid.UUID) context.Context {
 }
 
 func (w *world) ask(edits ...*pb.WordEdit) *pb.MakeEditedCopyRequest {
-	return &pb.MakeEditedCopyRequest{MatterId: w.matter.String(), DocumentId: w.document.String(), NewDocumentId: w.copy.String(), Author: "A. Invented", At: 1_797_000_000, Edits: edits}
+	return &pb.MakeEditedCopyRequest{MatterId: w.matter.String(), FileId: w.document.String(), NewFileId: w.copy.String(), Author: "A. Invented", At: 1_797_000_000, Edits: edits}
 }
 
 func lease(t *testing.T, more ...docx.Block) []byte {
@@ -140,7 +140,7 @@ func lease(t *testing.T, more ...docx.Block) []byte {
 
 // core answers the one question that the malware check asks it.
 type core struct {
-	corepb.DocumentJobServiceClient
+	corepb.FileJobServiceClient
 	job *corepb.OpenJobResponse
 }
 
@@ -154,7 +154,7 @@ func (c core) ReportProgress(context.Context, *corepb.ReportProgressRequest, ...
 func TestACopyIsMadeAndWaitsForTheScan(t *testing.T) {
 	original := lease(t)
 	w := newWorld(t, bytes.Clone(original))
-	read, err := w.calls.ReadParagraphs(w.as(w.firm), &pb.ReadParagraphsRequest{MatterId: w.matter.String(), DocumentId: w.document.String()})
+	read, err := w.calls.ReadParagraphs(w.as(w.firm), &pb.ReadParagraphsRequest{MatterId: w.matter.String(), FileId: w.document.String()})
 	if err != nil || read.Outcome != pb.WordOutcome_WORD_OUTCOME_DONE || len(read.Paragraphs) != 3 || read.Next != 0 {
 		t.Fatalf("%v %v", read, err)
 	}
@@ -207,8 +207,8 @@ func TestWhoMayAskAndForWhat(t *testing.T) {
 		"no identity":       {context.Background(), func(*pb.MakeEditedCopyRequest) {}, codes.Unauthenticated},
 		"another firm":      {w.as(uuid.New()), func(*pb.MakeEditedCopyRequest) {}, codes.Unavailable},
 		"another matter":    {w.as(w.firm), func(r *pb.MakeEditedCopyRequest) { r.MatterId = uuid.NewString() }, codes.Unavailable},
-		"over the original": {w.as(w.firm), func(r *pb.MakeEditedCopyRequest) { r.NewDocumentId = r.DocumentId }, codes.InvalidArgument},
-		"no new document":   {w.as(w.firm), func(r *pb.MakeEditedCopyRequest) { r.NewDocumentId = uuid.Nil.String() }, codes.InvalidArgument},
+		"over the original": {w.as(w.firm), func(r *pb.MakeEditedCopyRequest) { r.NewFileId = r.FileId }, codes.InvalidArgument},
+		"no new document":   {w.as(w.firm), func(r *pb.MakeEditedCopyRequest) { r.NewFileId = uuid.Nil.String() }, codes.InvalidArgument},
 		"no author":         {w.as(w.firm), func(r *pb.MakeEditedCopyRequest) { r.Author = "" }, codes.InvalidArgument},
 		"no time":           {w.as(w.firm), func(r *pb.MakeEditedCopyRequest) { r.At = 0 }, codes.InvalidArgument},
 		"no edits":          {w.as(w.firm), func(r *pb.MakeEditedCopyRequest) { r.Edits = nil }, codes.InvalidArgument},
@@ -220,7 +220,7 @@ func TestWhoMayAskAndForWhat(t *testing.T) {
 		}
 	}
 	for name, ctx := range map[string]context.Context{"no identity": context.Background(), "another firm": w.as(uuid.New())} {
-		if _, err := w.calls.ReadParagraphs(ctx, &pb.ReadParagraphsRequest{MatterId: w.matter.String(), DocumentId: w.document.String()}); err == nil {
+		if _, err := w.calls.ReadParagraphs(ctx, &pb.ReadParagraphsRequest{MatterId: w.matter.String(), FileId: w.document.String()}); err == nil {
 			t.Errorf("%s: the document was read", name)
 		}
 	}
@@ -243,7 +243,7 @@ func TestFilesThatCannotBeOpenedSayNothingOfTheirWords(t *testing.T) {
 		"fine":    {good, pb.WordOutcome_WORD_OUTCOME_DONE},
 	} {
 		w := newWorld(t, c.data)
-		read, e1 := w.calls.ReadParagraphs(w.as(w.firm), &pb.ReadParagraphsRequest{MatterId: w.matter.String(), DocumentId: w.document.String()})
+		read, e1 := w.calls.ReadParagraphs(w.as(w.firm), &pb.ReadParagraphsRequest{MatterId: w.matter.String(), FileId: w.document.String()})
 		made, e2 := w.calls.MakeEditedCopy(w.as(w.firm), w.ask(&pb.WordEdit{Paragraph: 4, Old: secret, New: secret + " more", Comment: secret}))
 		if e1 != nil || e2 != nil || read.Outcome != c.want || made.Outcome != c.want {
 			t.Errorf("%s: %v %v, %v %v", name, read.GetOutcome(), e1, made.GetOutcome(), e2)
@@ -274,7 +274,7 @@ func TestALongDocumentComesInPages(t *testing.T) {
 	w := newWorld(t, lease(t, long, long, long, long, long, long))
 	seen, calls := 0, 0
 	for from := int32(0); calls == 0 || from > 0; calls++ {
-		r, err := w.calls.ReadParagraphs(w.as(w.firm), &pb.ReadParagraphsRequest{MatterId: w.matter.String(), DocumentId: w.document.String(), From: from})
+		r, err := w.calls.ReadParagraphs(w.as(w.firm), &pb.ReadParagraphsRequest{MatterId: w.matter.String(), FileId: w.document.String(), From: from})
 		if err != nil {
 			t.Fatal(err)
 		}

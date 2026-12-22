@@ -8,13 +8,13 @@ CREATE TABLE agents.issue_runs (
   created_at timestamptz NOT NULL DEFAULT now(), finished_at timestamptz, UNIQUE (id, matter_id));
 CREATE INDEX ON agents.issue_runs (matter_id, created_at);
 CREATE TABLE agents.issue_files (
-  run_id uuid NOT NULL, firm_id uuid NOT NULL, matter_id uuid NOT NULL, document_id uuid NOT NULL, position int NOT NULL, name text NOT NULL,
+  run_id uuid NOT NULL, firm_id uuid NOT NULL, matter_id uuid NOT NULL, file_id uuid NOT NULL, position int NOT NULL, name text NOT NULL,
   status text NOT NULL DEFAULT 'queued' CHECK (status IN ('queued','reading','done','failed','stopped')), read_to int NOT NULL DEFAULT 0,
-  PRIMARY KEY (run_id, document_id), FOREIGN KEY (run_id, matter_id) REFERENCES agents.issue_runs (id, matter_id));
+  PRIMARY KEY (run_id, file_id), FOREIGN KEY (run_id, matter_id) REFERENCES agents.issue_runs (id, matter_id));
 CREATE TABLE agents.statements (
-  run_id uuid NOT NULL, number int NOT NULL, firm_id uuid NOT NULL, matter_id uuid NOT NULL, document_id uuid NOT NULL,
+  run_id uuid NOT NULL, number int NOT NULL, firm_id uuid NOT NULL, matter_id uuid NOT NULL, file_id uuid NOT NULL,
   quote text NOT NULL CHECK (quote <> ''), passage_id uuid NOT NULL, page int NOT NULL,
-  PRIMARY KEY (run_id, document_id, number), FOREIGN KEY (run_id, document_id) REFERENCES agents.issue_files);
+  PRIMARY KEY (run_id, file_id, number), FOREIGN KEY (run_id, file_id) REFERENCES agents.issue_files);
 CREATE TABLE agents.issues (
   id uuid PRIMARY KEY, firm_id uuid NOT NULL, matter_id uuid NOT NULL, kind text NOT NULL CHECK (kind IN ('risk','missing_paper','contradiction')),
   serious text NOT NULL CHECK (serious IN ('high','medium','low')), title text NOT NULL CHECK (title <> ''),

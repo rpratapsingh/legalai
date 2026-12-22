@@ -50,7 +50,7 @@ const matter: Matter = {
   court: "",
   caseNumber: "",
 };
-const cited = { passageId: "x", documentId: "d", name: "lease.pdf", page: 4, text: "on sixty days notice" };
+const cited = { passageId: "x", fileId: "d", name: "lease.pdf", page: 4, text: "on sixty days notice" };
 const json = (body: unknown, status = 200) =>
   new Response(JSON.stringify(body), { status, headers: { "Content-Type": "application/json" } });
 
@@ -111,7 +111,7 @@ test("a cited passage opens its file at its page, with the words to mark", async
 });
 
 test("a link can name any page, and turning the page keeps the address right", async () => {
-  const { history } = open("/matters/p/file?document=d&page=7");
+  const { history } = open("/matters/p/file?file=d&page=7");
   expect(await screen.findByText("picture of page 7")).toBeTruthy();
   await userEvent.click(screen.getByRole("button", { name: "Next page" }));
   expect(await screen.findByText("picture of page 8")).toBeTruthy();
@@ -124,7 +124,7 @@ test("a link can name any page, and turning the page keeps the address right", a
 });
 
 test("a page that is past the end opens the last one", async () => {
-  open("/matters/p/file?document=d&page=400");
+  open("/matters/p/file?file=d&page=400");
   expect(await screen.findByText("picture of page 9")).toBeTruthy();
 });
 
@@ -146,13 +146,13 @@ test("a Word file is only ever text, with the cited words marked", async () => {
 });
 
 test("a file that may not be opened says so, and nothing is fetched", async () => {
-  const { fetched } = open("/matters/p/file?document=d", { link: 404 });
+  const { fetched } = open("/matters/p/file?file=d", { link: 404 });
   expect(await screen.findByText(/isn't here, or you don't have access/)).toBeTruthy();
   expect(fetched.some((f) => f.url.startsWith("http://storage"))).toBe(false);
 });
 
 test("leaving closes the file", async () => {
-  open("/matters/p/file?document=d");
+  open("/matters/p/file?file=d");
   await screen.findByText("picture of page 1");
   cleanup();
   expect(pdf.closed).toBe(1);

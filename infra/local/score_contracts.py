@@ -19,18 +19,18 @@ _, client = asha.call("POST", "/api/core/v1/clients", {"name": "Contract Score C
 _, matter = asha.call(
     "POST", "/api/core/v1/matters", {"clientId": client["id"], "name": "Scored contracts", "kind": "contract"}
 )
-docs, base = f"/api/core/v1/matters/{matter['id']}/documents", f"/api/agents/v1/matters/{matter['id']}/contracts"
+docs, base = f"/api/core/v1/matters/{matter['id']}/files", f"/api/agents/v1/matters/{matter['id']}/contracts"
 for c in SET["contracts"]:
     add(asha, docs, c["name"] + ".docx", word([line if isinstance(line, str) else str(line) for line in c["text"]]))
-wait("the files", lambda: all(d["status"] == "ready" for d in asha.call("GET", docs)[1]["documents"]) or None)
-files = {d["name"]: d["id"] for d in asha.call("GET", docs)[1]["documents"]}
+wait("the files", lambda: all(d["status"] == "ready" for d in asha.call("GET", docs)[1]["files"]) or None)
+files = {d["name"]: d["id"] for d in asha.call("GET", docs)[1]["files"]}
 reviews = {}
 for c in SET["contracts"]:
     reviews[c["name"]] = str(uuid.uuid4())
     code, _ = asha.call(
         "POST",
         base,
-        {"id": reviews[c["name"]], "documentId": files[c["name"] + ".docx"], "playbookId": SET["playbook"]},
+        {"id": reviews[c["name"]], "fileId": files[c["name"] + ".docx"], "playbookId": SET["playbook"]},
     )
     assert code == 202, code
 right = unclear = wrong = false_fits = total = 0

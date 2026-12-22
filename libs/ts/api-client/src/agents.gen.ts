@@ -1295,7 +1295,7 @@ export interface components {
         Part: {
             /** Format: uuid */
             id: string;
-            documentName: string;
+            fileName: string;
             pages: number;
             /** @enum {string} */
             status: "waiting" | "reading" | "sorting" | "done" | "partial" | "failed" | "stopped";
@@ -1321,7 +1321,7 @@ export interface components {
             /** @enum {string} */
             kind: "unsorted" | "event" | "deadline" | "reference";
             review: components["schemas"]["Review"];
-            documentName: string;
+            fileName: string;
             /** Format: uuid */
             passageId: string;
             page: number;
@@ -1358,7 +1358,7 @@ export interface components {
             /** @description How the end date was counted or why it cannot be. */
             note: string;
             review: components["schemas"]["Review"];
-            documentName: string;
+            fileName: string;
             /** Format: uuid */
             passageId: string;
             page: number;
@@ -1399,13 +1399,13 @@ export interface components {
             title: string;
             columns: components["schemas"]["ColumnQuestion"][];
             /** @description Every file that can be read when left out. */
-            documents?: string[];
+            fileIds?: string[];
         };
         TableGrowth: {
             /** Format: uuid */
             id: string;
             columns?: components["schemas"]["ColumnQuestion"][];
-            documents?: string[];
+            fileIds?: string[];
         };
         TableSummary: {
             /** Format: uuid */
@@ -1434,7 +1434,7 @@ export interface components {
         };
         TableRow: {
             /** Format: uuid */
-            documentId: string;
+            fileId: string;
             name: string;
             pages: number;
         };
@@ -1446,7 +1446,7 @@ export interface components {
             /** Format: uuid */
             columnId: string;
             /** Format: uuid */
-            documentId: string;
+            fileId: string;
             status: components["schemas"]["CellStatus"];
             /** @description What the AI found. Dates are YYYY-MM-DD and amounts are written INR 250000. */
             answer: string;
@@ -1516,7 +1516,7 @@ export interface components {
             /** Format: uuid */
             templateId: string;
             /** @description The files it may draw on. All when left out. */
-            documents?: string[];
+            fileIds?: string[];
         };
         DraftSummary: {
             /** Format: uuid */
@@ -1573,7 +1573,7 @@ export interface components {
         };
         DraftFile: {
             /** Format: uuid */
-            documentId: string;
+            fileId: string;
             name: string;
         };
         Draft: {
@@ -1662,7 +1662,7 @@ export interface components {
             /** Format: uuid */
             id: string;
             /** Format: uuid */
-            documentId: string;
+            fileId: string;
             /** Format: uuid */
             playbookId: string;
         };
@@ -1673,7 +1673,7 @@ export interface components {
         ContractReviewSummary: {
             /** Format: uuid */
             id: string;
-            document: string;
+            fileName: string;
             playbook: string;
             /** Format: date-time */
             createdAt: string;
@@ -1738,7 +1738,7 @@ export interface components {
             decisions: components["schemas"]["RuleDecision"][];
         };
         ContractForWord: {
-            document: string;
+            fileName: string;
             playbook: string;
             /** @enum {string} */
             outcome: "found" | "not_word" | "unreadable" | "too_big";
@@ -1786,8 +1786,8 @@ export interface components {
             /** Format: uuid */
             matterId: string;
             /** Format: uuid */
-            documentId: string;
-            document: string;
+            fileId: string;
+            fileName: string;
             pages: number;
             /** @description Pages nobody could read. */
             unread: string;

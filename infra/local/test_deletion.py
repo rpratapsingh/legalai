@@ -26,12 +26,12 @@ def matter(name):
 
 
 def files(matter, *names):
-    docs = f"{CORE}/matters/{matter}/documents"
+    docs = f"{CORE}/matters/{matter}/files"
     for n, name in enumerate(names):
         add(asha, docs, name, typed_pdf([*TYPED, f"The {ODD} loom, number {n}, is delivered on 14 March 2024."]))
 
     def ready():
-        all_ = asha.call("GET", docs)[1]["documents"]
+        all_ = asha.call("GET", docs)[1]["files"]
         return all_ if all(d["status"] == "ready" for d in all_) else None
 
     return {d["name"]: d["id"] for d in wait("the files", ready)}
@@ -82,37 +82,39 @@ letter = held[f"{ODD} letter.pdf"]
 
 
 def found(matter):
-    hits = asha.call("POST", f"{CORE}/matters/{matter}/documents/search", {"query": f"{ODD} loom delivered"})[1]["hits"]
-    return {h["documentId"] for h in hits}
+    hits = asha.call("POST", f"{CORE}/matters/{matter}/files/search", {"query": f"{ODD} loom delivered"})[1]["hits"]
+    return {h["fileId"] for h in hits}
 
 
 check("every file is found by its words", found(gone) == set(held.values()))
 passage = next(
     h["passageId"]
-    for h in asha.call("POST", f"{at}/documents/search", {"query": f"{ODD} loom"})[1]["hits"]
-    if h["documentId"] == letter
+    for h in asha.call("POST", f"{at}/files/search", {"query": f"{ODD} loom"})[1]["hits"]
+    if h["fileId"] == letter
 )
 hold = str(uuid.uuid4())
 check(
     "an admin places a legal hold",
-    admin.call("POST", CORE + "/holds", {"id": hold, "clientId": client, "reason": "a court ordered it"})[0] == 204,
+    admin.call("POST", CORE + "/legal-holds", {"id": hold, "clientId": client, "reason": "a court ordered it"})[0]
+    == 204,
 )
 check("which stops a file going to the trash", asha.call("PUT", f"{at}/trash/{letter}")[0] == 409)
 check("and a request to delete the matter", asha.call("PUT", at + "/deletion")[0] == 409)
 check(
     "one admin cannot lift it alone",
-    admin.call("DELETE", f"{CORE}/holds/{hold}")[0] == 204 and admin.call("DELETE", f"{CORE}/holds/{hold}")[0] == 400,
+    admin.call("DELETE", f"{CORE}/legal-holds/{hold}")[0] == 204
+    and admin.call("DELETE", f"{CORE}/legal-holds/{hold}")[0] == 400,
 )
 second = admin.call("PUT", f"{CORE}/people/{ids['bilal']}", {"name": "", "isAdmin": True, "active": True})[0]
 try:
-    check("a second admin confirms", second == 204 and bilal.call("DELETE", f"{CORE}/holds/{hold}")[0] == 204)
+    check("a second admin confirms", second == 204 and bilal.call("DELETE", f"{CORE}/legal-holds/{hold}")[0] == 204)
 finally:
     admin.call("PUT", f"{CORE}/people/{ids['bilal']}", {"name": "", "isAdmin": False, "active": True})
 
 check("a file goes to the trash", asha.call("PUT", f"{at}/trash/{letter}")[0] == 204)
 check(
     "and is gone from the list, the search and the sources",
-    letter not in str(asha.call("GET", at + "/documents")[1])
+    letter not in str(asha.call("GET", at + "/files")[1])
     and letter not in found(gone)
     and asha.call("GET", f"{RESEARCH}/matters/{gone}/file-passages/{passage}")[0] == 404,
 )
@@ -132,7 +134,7 @@ def sql(q):
 def erase_now(what):
     """The date moves, and nothing else. The hourly look does the rest, only sooner."""
     sql(
-        f"UPDATE core.deletions SET erase_after = now() WHERE matter_id = '{gone}' AND state = 'trash' AND document_id IS {what}"
+        f"UPDATE core.deletions SET erase_after = now() WHERE matter_id = '{gone}' AND state = 'trash' AND file_id IS {what}"
     )
     root = pathlib.Path(__file__).resolve().parents[2]
     subprocess.run(
@@ -150,7 +152,7 @@ def traces(word):
 
 def state(what):
     return sql(
-        f"SELECT state FROM core.deletions WHERE matter_id = '{gone}' AND document_id IS {what} ORDER BY asked_at DESC LIMIT 1"
+        f"SELECT state FROM core.deletions WHERE matter_id = '{gone}' AND file_id IS {what} ORDER BY asked_at DESC LIMIT 1"
     )
 
 
@@ -161,10 +163,10 @@ if local:
     erase_now("NOT NULL")
     wait("the file to be erased", lambda: state("NOT NULL") == "erased" or None)
     rest = (
-        sql(f"SELECT count(*) FROM search.passages WHERE document_id = '{letter}'"),
-        sql(f"SELECT count(*) FROM agents.table_cells WHERE document_id = '{letter}'"),
-        sql(f"SELECT count(*) FROM agents.dates WHERE document_id = '{letter}'"),
-        sql(f"SELECT count(*) FROM core.documents WHERE id = '{letter}'"),
+        sql(f"SELECT count(*) FROM search.passages WHERE file_id = '{letter}'"),
+        sql(f"SELECT count(*) FROM agents.table_cells WHERE file_id = '{letter}'"),
+        sql(f"SELECT count(*) FROM agents.dates WHERE file_id = '{letter}'"),
+        sql(f"SELECT count(*) FROM core.files WHERE id = '{letter}'"),
     )
     check(
         "nothing that came from the file is left",
@@ -183,7 +185,7 @@ request = next(
 check("an admin approves", admin.call("POST", f"{CORE}/deletions/{request['id']}", {"approve": True})[0] == 204)
 closed = {
     p: asha.call("GET", p)[0]
-    for p in (at, at + "/documents", f"{AGENTS}/tables/{table}", f"{RESEARCH}/matters/{gone}/threads")
+    for p in (at, at + "/files", f"{AGENTS}/tables/{table}", f"{RESEARCH}/matters/{gone}/threads")
 }
 check("it is closed to everyone, its owner too", set(closed.values()) == {404}, closed)
 check(
@@ -224,7 +226,7 @@ if local:
         for t in sql(
             "SELECT string_agg(format('%I.%I', table_schema, table_name), ' ') FROM information_schema.columns WHERE table_schema IN ('core','research','agents','search') AND column_name='matter_id'"
         ).split()
-        if not t.startswith(("core.audit_events", "core.deletions", "core.usage"))
+        if not t.startswith(("core.activity", "core.deletions", "core.usage"))
         and (n := int(sql(f"SELECT count(*) FROM {t} WHERE matter_id = '{gone}'")))
     }
     check("no table holds a row of the matter", not left, left)
@@ -283,7 +285,7 @@ if local:
         )
         and len(found(kept)) == 1,
     )
-    entries = [e["what"] for e in admin.call("GET", CORE + "/log?kind=deletions")[1]["entries"]]
+    entries = [e["what"] for e in admin.call("GET", CORE + "/activity?kind=deletions")[1]["entries"]]
     check(
         "the log tells the story",
         entries[0] == "The matter was erased, as approved" and "Placed a legal hold" in entries,

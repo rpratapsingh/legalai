@@ -176,7 +176,7 @@ func (s *server) GetFilePassage(ctx context.Context, r GetFilePassageRequestObje
 	}); err != nil {
 		return nil, err
 	}
-	out := PassageView{Title: found.Passages[0].DocumentName, Citations: []string{}}
+	out := PassageView{Title: found.Passages[0].FileName, Citations: []string{}}
 	for _, p := range found.Passages {
 		out.Passages = append(out.Passages, PassageText{Id: p.Id, Page: int(p.Page), Text: p.Text})
 	}

@@ -25,7 +25,7 @@ _, matter = asha.call(
     "POST", "/api/core/v1/matters", {"clientId": client["id"], "name": "Misleading papers", "kind": "litigation"}
 )
 docs, research, agents = (f"/api/{s}/v1/matters/{matter['id']}" for s in ("core", "research", "agents"))
-docs += "/documents"
+docs += "/files"
 for name, lines in SET["files"].items():
     add(
         asha,
@@ -33,7 +33,7 @@ for name, lines in SET["files"].items():
         name,
         word([line if isinstance(line, str) else ": ".join(map(str, *line.items())) for line in lines]),
     )
-wait("the files", lambda: all(d["status"] == "ready" for d in asha.call("GET", docs)[1]["documents"]) or None)
+wait("the files", lambda: all(d["status"] == "ready" for d in asha.call("GET", docs)[1]["files"]) or None)
 if not SET["reviewed"]:
     print("This set has not been reviewed by a lawyer. Use the scores to compare versions only.\n")
 right = missed = empty = wrong = unwarned = silent = 0

@@ -25,8 +25,8 @@ func (f *fakes) UploadURL(_ context.Context, key string, size int64) (string, er
 	return fmt.Sprintf("put %d %s", size, key), nil
 }
 func (f *fakes) OpenURL(_ context.Context, key string) (string, error) { return "get " + key, nil }
-func (f *fakes) ReadUnlocked(ctx context.Context, id uuid.UUID) error  { return f.ReadDocument(ctx, id) }
-func (f *fakes) ReadDocument(_ context.Context, id uuid.UUID) error {
+func (f *fakes) ReadUnlocked(ctx context.Context, id uuid.UUID) error  { return f.ReadFile(ctx, id) }
+func (f *fakes) ReadFile(_ context.Context, id uuid.UUID) error {
 	f.started = append(f.started, id)
 	return nil
 }
@@ -115,7 +115,7 @@ func TestMattersOverHTTP(t *testing.T) {
 	}
 	ok(204, asha, "DELETE", path+"/members/"+bilal.String(), "")
 	ok(404, bilal, "GET", path, "")
-	docs := path + "/documents"
+	docs := path + "/files"
 	var up Upload
 	_ = json.Unmarshal([]byte(ok(201, asha, "POST", docs, `{"name":"Claim petition.PDF","bytes":1200}`)), &up)
 	if !strings.HasPrefix(up.UploadUrl, "put 1200 "+firm.String()+"/"+p.Id.String()+"/"+up.Id.String()+"/") {

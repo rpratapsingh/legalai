@@ -156,7 +156,7 @@ test("the admin who asked to lift a hold cannot confirm it", async () => {
     mine: false,
   };
   const sent = serve({
-    "/holds": {
+    "/legal-holds": {
       holds: [
         { ...hold, liftAskedBy: "Boss", mine: true },
         { ...hold, id: "i", name: "Other", liftAskedBy: "Asha" },
@@ -168,5 +168,5 @@ test("the admin who asked to lift a hold cannot confirm it", async () => {
     within((await screen.findByText("Waits for another admin to confirm")).closest("li")!).queryByRole("button"),
   ).toBeNull();
   await userEvent.click(screen.getByRole("button", { name: "Confirm lifting the hold on Other" }));
-  await waitFor(() => expect(sent).toEqual(["DELETE /holds/i"]));
+  await waitFor(() => expect(sent).toEqual(["DELETE /legal-holds/i"]));
 });

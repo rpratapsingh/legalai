@@ -27,7 +27,7 @@ const shots = [
   ["agent", `${m}/threads/${d.threads.agent}`, null, ["text:Worked through"]],
   ["part", `${m}/threads/${d.threads.agent}`, null, ["text:letter from the supplier.docx"]],
   ["work", `${m}/work`, "looms"],
-  ["documents", `${m}/documents`, "notice scan.pdf"],
+  ["files", `${m}/files`, "notice scan.pdf"],
   ["dates", `${m}/dates`, "2024"],
   ["findings", `${m}/findings`, null],
   ["table", `${m}/tables/${d.table}`, "amendment.docx", ["cell"]],

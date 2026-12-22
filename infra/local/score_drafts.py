@@ -44,7 +44,7 @@ for c in SET["cases"]:
         "/api/core/v1/matters",
         {"clientId": client["id"], "name": c["name"].capitalize(), "kind": "litigation"},
     )
-    docs = f"/api/core/v1/matters/{matter['id']}/documents"
+    docs = f"/api/core/v1/matters/{matter['id']}/files"
     for name, lines in c["files"].items():
         add(asha, docs, name, word([line if isinstance(line, str) else str(line) for line in lines]))
     work.append((c, matter["id"], docs))
@@ -67,7 +67,7 @@ score = {
     )
 }
 for c, matter, docs in work:
-    wait("the files", lambda: all(d["status"] == "ready" for d in asha.call("GET", docs)[1]["documents"]) or None)
+    wait("the files", lambda: all(d["status"] == "ready" for d in asha.call("GET", docs)[1]["files"]) or None)
     draft = str(uuid.uuid4())
     path = f"/api/agents/v1/drafts/{draft}"
     code, _ = asha.call(

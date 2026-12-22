@@ -15,12 +15,12 @@ _, client = asha.call("POST", "/api/core/v1/clients", {"name": "Chronology Test 
 _, matter = asha.call(
     "POST", "/api/core/v1/matters", {"clientId": client["id"], "name": "Mill dispute", "kind": "litigation"}
 )
-docs, base = f"/api/core/v1/matters/{matter['id']}/documents", f"/api/agents/v1/matters/{matter['id']}"
+docs, base = f"/api/core/v1/matters/{matter['id']}/files", f"/api/agents/v1/matters/{matter['id']}"
 run_path = lambda run: f"/api/agents/v1/runs/{run}"
 
 
 def state(name):
-    return next(d for d in asha.call("GET", docs)[1]["documents"] if d["name"] == name)
+    return next(d for d in asha.call("GET", docs)[1]["files"] if d["name"] == name)
 
 
 def status(run):
@@ -47,7 +47,7 @@ def finished(run):
 empty = finished(start())["run"]
 check(
     "an empty matter says why nothing happens",
-    empty["status"] == "failed" and "no documents" in empty["problem"],
+    empty["status"] == "failed" and "no files" in empty["problem"],
     empty,
 )
 
@@ -123,7 +123,7 @@ check(
     "each sentence is in the document it names",
     all(
         code == 200
-        and view["title"] == d["documentName"]
+        and view["title"] == d["fileName"]
         and any(p["id"] == d["passageId"] and d["sentence"] in squash(p["text"]) for p in view["passages"])
         for d, (code, view) in zip(dates, opened, strict=False)
     ),
@@ -150,7 +150,9 @@ check(
 )
 check(
     "the confirmation is in the activity log",
-    [e["what"] for e in asha.call("GET", f"/api/core/v1/matters/{matter['id']}/log?kind=decisions")[1]["entries"]][:1]
+    [e["what"] for e in asha.call("GET", f"/api/core/v1/matters/{matter['id']}/activity?kind=decisions")[1]["entries"]][
+        :1
+    ]
     == ["Confirmed a date the AI found"],
 )
 again = finished(start())

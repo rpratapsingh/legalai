@@ -133,7 +133,7 @@
    "targets": [
     {
      "refId": "A",
-     "expr": "sum by (outcome) (increase(legalai_documents_read_total[1h]))",
+     "expr": "sum by (outcome) (increase(legalai_files_read_total[1h]))",
      "legendFormat": "{{outcome}}"
     }
    ]
@@ -162,7 +162,7 @@
    "targets": [
     {
      "refId": "A",
-     "expr": "sum(increase(legalai_document_pages_total[1h]))",
+     "expr": "sum(increase(legalai_file_pages_total[1h]))",
      "legendFormat": "pages"
     }
    ]

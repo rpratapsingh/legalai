@@ -46,7 +46,7 @@ func New(f *files.Store) *Server { return &Server{files: f} }
 // The file as it was received stays under "locked", because it may be evidence.
 func (s *Server) Unlock(ctx context.Context, in *pb.UnlockRequest) (*pb.UnlockResponse, error) {
 	matter, e1 := uuid.Parse(in.MatterId)
-	document, e2 := uuid.Parse(in.DocumentId)
+	document, e2 := uuid.Parse(in.FileId)
 	if errors.Join(e1, e2) != nil || in.Password == "" {
 		return nil, status.Error(codes.InvalidArgument, "send a matter, a document and a password")
 	}

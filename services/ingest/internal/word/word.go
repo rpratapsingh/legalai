@@ -41,7 +41,7 @@ func New(f *files.Store) *Server { return &Server{files: f} }
 
 func (s *Server) ReadParagraphs(ctx context.Context, in *pb.ReadParagraphsRequest) (*pb.ReadParagraphsResponse, error) {
 	matter, e1 := uuid.Parse(in.MatterId)
-	document, e2 := uuid.Parse(in.DocumentId)
+	document, e2 := uuid.Parse(in.FileId)
 	if errors.Join(e1, e2) != nil || in.From < 0 {
 		return nil, status.Error(codes.InvalidArgument, "send a matter, a document and where to start")
 	}
@@ -58,8 +58,8 @@ func (s *Server) ReadParagraphs(ctx context.Context, in *pb.ReadParagraphsReques
 
 func (s *Server) MakeEditedCopy(ctx context.Context, in *pb.MakeEditedCopyRequest) (*pb.MakeEditedCopyResponse, error) {
 	matter, e1 := uuid.Parse(in.MatterId)
-	document, e2 := uuid.Parse(in.DocumentId)
-	fresh, e3 := uuid.Parse(in.NewDocumentId)
+	document, e2 := uuid.Parse(in.FileId)
+	fresh, e3 := uuid.Parse(in.NewFileId)
 	if errors.Join(e1, e2, e3) != nil || fresh == uuid.Nil || fresh == document || in.Author == "" || in.At <= 0 || len(in.Edits) == 0 || len(in.Edits) > docx.MaxEdits {
 		return nil, status.Error(codes.InvalidArgument, "send a matter, a document, a new document, an author, a time and the edits")
 	}

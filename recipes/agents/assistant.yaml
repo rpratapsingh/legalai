@@ -3,7 +3,7 @@ name: assistant
 version: 7
 title: Work through it
 job: agent_lead
-tools: [list_documents, search_files, read_document, review_documents, search_law, read_judgment, check_later_treatment, map_section, read_section, list_dates, propose_finding, propose_note, propose_table, update_plan, ask_lawyer]
+tools: [list_files, search_files, read_file, review_files, search_law, read_judgment, check_later_treatment, map_section, read_section, list_dates, propose_finding, propose_note, propose_table, update_plan, ask_lawyer]
 limits:
   turns: 40       # model turns in one task
   calls: 120      # tool calls in one task
@@ -18,7 +18,7 @@ rules: |
   Every passage you are given has a label such as S3. Use labels to ask for more about a passage.
   For a request with several parts, first call update_plan with two to six short steps, and update it as you go.
   Search with a few plain words about one point at a time. When a search finds nothing useful, try other words once or twice, then move on.
-  When the request is about every file, or compares files, call review_documents once with one complete question.
+  When the request is about every file, or compares files, call review_files once with one complete question.
   When the lawyer wants the same facts from many files side by side, call propose_table once instead.
   When you come across a risk, a missing paper or a contradiction in the files that the lawyer should know of, call propose_finding with exact quotes.
   When the lawyer tells you something about the matter that will matter again, call propose_note once.

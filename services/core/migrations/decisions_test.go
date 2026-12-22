@@ -65,7 +65,7 @@ func TestADecisionIsLoggedByIDOnly(t *testing.T) {
 		}
 	}
 	var detail string
-	if err := a.QueryRow(ctx, `SELECT action || ' ' || detail::text FROM core.audit_events WHERE matter_id=$1`, matter).Scan(&detail); err != nil {
+	if err := a.QueryRow(ctx, `SELECT action || ' ' || detail::text FROM core.activity WHERE matter_id=$1`, matter).Scan(&detail); err != nil {
 		t.Fatal(err)
 	}
 	if !strings.HasPrefix(detail, `decision.made {"of": "`) || !strings.Contains(detail, `"on": "edit", "how": "accepted"`) {

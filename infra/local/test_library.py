@@ -73,7 +73,7 @@ check(
     "an approver retires it",
     bilal.call("PUT", at + "/retired", {"retired": True})[0] == 204 and offered(admin)["retired"],
 )
-log = admin.call("GET", CORE + "/log?kind=library")[1]["entries"]
+log = admin.call("GET", CORE + "/activity?kind=library")[1]["entries"]
 check(
     "the log says who did it and repeats no wording",
     "Approved a clause for the library" in [e["what"] for e in log] and odd not in str(log),

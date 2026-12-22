@@ -31,7 +31,7 @@ type Files interface {
 	OpenURL(ctx context.Context, key string) (string, error)
 }
 type Jobs interface {
-	ReadDocument(ctx context.Context, document uuid.UUID) error
+	ReadFile(ctx context.Context, document uuid.UUID) error
 	ReadUnlocked(ctx context.Context, document uuid.UUID) error
 }
 
@@ -68,7 +68,7 @@ func New(db *tenantdb.DB, f Files, j Jobs, search spb.SearchServiceClient, unloc
 // longer gives opening a big file more time than other answers get.
 func longer(next StrictHandlerFunc, operation string) StrictHandlerFunc {
 	return func(ctx context.Context, w http.ResponseWriter, r *http.Request, in any) (any, error) {
-		if operation == "UnlockDocument" || operation == "ReadAsTemplate" {
+		if operation == "UnlockFile" || operation == "ReadAsTemplate" {
 			_ = http.NewResponseController(w).SetWriteDeadline(time.Now().Add(unlockTime + 5*time.Second))
 		}
 		return next(ctx, w, r, in)
@@ -154,7 +154,7 @@ func (s *server) CreateClient(ctx context.Context, r CreateClientRequestObject) 
 		if _, err := tx.Exec(ctx, `INSERT INTO core.clients (id,firm_id,name,created_by) VALUES ($1,$2,$3,$4)`, c.Id, me.FirmID(), name, me.PersonID()); err != nil {
 			return err
 		}
-		_, err := tx.Exec(ctx, `INSERT INTO core.audit_events (firm_id,person_id,action,detail) VALUES ($1,$2,'client.created',jsonb_build_object('client',$3::uuid))`, me.FirmID(), me.PersonID(), c.Id)
+		_, err := tx.Exec(ctx, `INSERT INTO core.activity (firm_id,person_id,action,detail) VALUES ($1,$2,'client.created',jsonb_build_object('client',$3::uuid))`, me.FirmID(), me.PersonID(), c.Id)
 		return err
 	})
 	return CreateClient201JSONResponse(c), err
@@ -232,27 +232,27 @@ func (s *server) RemoveMember(ctx context.Context, r RemoveMemberRequestObject) 
 
 const maxUpload = 200 << 20
 
-func (s *server) ListDocuments(ctx context.Context, r ListDocumentsRequestObject) (ListDocumentsResponseObject, error) {
-	var out []Document
+func (s *server) ListFiles(ctx context.Context, r ListFilesRequestObject) (ListFilesResponseObject, error) {
+	var out []MatterFile
 	err := s.db.Write(ctx, who(ctx), func(tx pgx.Tx) error {
 		var one int
 		if err := tx.QueryRow(ctx, `SELECT 1 FROM core.matters WHERE id=$1`, r.MatterId).Scan(&one); err != nil {
 			return err
 		}
 		rows, err := tx.Query(ctx, `SELECT id, name, bytes, CASE WHEN late THEN 'failed' ELSE status END, CASE WHEN late THEN 'The upload didn''t finish. Upload the file again.' ELSE problem END, pages, warnings, created_at, folder_id
-			FROM (SELECT *, status='uploading' AND created_at < now() - interval '1 hour' AS late FROM core.documents WHERE matter_id=$1) d ORDER BY created_at DESC, id`, r.MatterId)
+			FROM (SELECT *, status='uploading' AND created_at < now() - interval '1 hour' AS late FROM core.files WHERE matter_id=$1) d ORDER BY created_at DESC, id`, r.MatterId)
 		if err != nil {
 			return err
 		}
-		out, err = pgx.CollectRows(rows, func(row pgx.CollectableRow) (d Document, err error) {
+		out, err = pgx.CollectRows(rows, func(row pgx.CollectableRow) (d MatterFile, err error) {
 			return d, row.Scan(&d.Id, &d.Name, &d.Bytes, &d.Status, &d.Problem, &d.Pages, &d.Warnings, &d.CreatedAt, &d.FolderId)
 		})
 		return err
 	})
-	return ListDocuments200JSONResponse{Documents: out}, err
+	return ListFiles200JSONResponse{Files: out}, err
 }
 
-func (s *server) CreateDocument(ctx context.Context, r CreateDocumentRequestObject) (CreateDocumentResponseObject, error) {
+func (s *server) CreateFile(ctx context.Context, r CreateFileRequestObject) (CreateFileResponseObject, error) {
 	name, err := clean(&r.Body.Name, 255, true)
 	if ext := strings.ToLower(filepath.Ext(name)); err != nil || ext != ".pdf" && ext != ".docx" || r.Body.Bytes < 1 || r.Body.Bytes > maxUpload {
 		return nil, errInvalid
@@ -262,24 +262,24 @@ func (s *server) CreateDocument(ctx context.Context, r CreateDocumentRequestObje
 		if err := inMatter(ctx, tx, r.MatterId, r.Body.FolderId); err != nil {
 			return err
 		}
-		_, err := tx.Exec(ctx, `INSERT INTO core.documents (id,firm_id,matter_id,name,bytes,uploaded_by,folder_id) VALUES ($1,$2,$3,$4,$5,$6,$7)`, id, me.FirmID(), r.MatterId, name, r.Body.Bytes, me.PersonID(), r.Body.FolderId)
+		_, err := tx.Exec(ctx, `INSERT INTO core.files (id,firm_id,matter_id,name,bytes,uploaded_by,folder_id) VALUES ($1,$2,$3,$4,$5,$6,$7)`, id, me.FirmID(), r.MatterId, name, r.Body.Bytes, me.PersonID(), r.Body.FolderId)
 		if err == nil {
-			_, err = tx.Exec(ctx, `INSERT INTO core.audit_events (firm_id,person_id,matter_id,action,detail) VALUES ($1,$2,$3,'document.added',jsonb_build_object('document',$4::uuid))`, me.FirmID(), me.PersonID(), r.MatterId, id)
+			_, err = tx.Exec(ctx, `INSERT INTO core.activity (firm_id,person_id,matter_id,action,detail) VALUES ($1,$2,$3,'file.added',jsonb_build_object('file',$4::uuid))`, me.FirmID(), me.PersonID(), r.MatterId, id)
 		}
 		return err
 	}); err != nil {
 		return nil, err
 	}
 	url, err := s.files.UploadURL(ctx, files.Key(me.FirmID(), r.MatterId, id, "original"), r.Body.Bytes)
-	return CreateDocument201JSONResponse{Id: id, UploadUrl: url}, err
+	return CreateFile201JSONResponse{Id: id, UploadUrl: url}, err
 }
 
-func (s *server) DocumentUploaded(ctx context.Context, r DocumentUploadedRequestObject) (DocumentUploadedResponseObject, error) {
+func (s *server) FileUploaded(ctx context.Context, r FileUploadedRequestObject) (FileUploadedResponseObject, error) {
 	if err := s.db.Write(ctx, who(ctx), func(tx pgx.Tx) error {
 		var one int
-		return tx.QueryRow(ctx, `SELECT 1 FROM core.documents WHERE id=$1 AND matter_id=$2 AND core.can_edit(matter_id)`, r.DocumentId, r.MatterId).Scan(&one)
+		return tx.QueryRow(ctx, `SELECT 1 FROM core.files WHERE id=$1 AND matter_id=$2 AND core.can_edit(matter_id)`, r.FileId, r.MatterId).Scan(&one)
 	}); err != nil {
 		return nil, err
 	}
-	return DocumentUploaded202Response{}, s.jobs.ReadDocument(ctx, r.DocumentId)
+	return FileUploaded202Response{}, s.jobs.ReadFile(ctx, r.FileId)
 }

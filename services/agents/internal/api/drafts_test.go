@@ -82,7 +82,7 @@ func TestWhoCanDraft(t *testing.T) {
 		notice.String():   {Item: &corepb.LibraryItem{Id: notice.String(), VersionId: uuid.NewString(), Kind: "template", Title: "Notice"}, Sections: []*corepb.LibrarySection{{Heading: "Lease", Text: "The rent is [[rent]]."}, {Heading: "Demand", Text: "Pay."}}},
 		playbook.String(): {Item: &corepb.LibraryItem{Id: playbook.String(), VersionId: uuid.NewString(), Kind: "playbook", Title: "Rules"}},
 	}}
-	files := []*corepb.ReadyDocument{{Id: uuid.NewString(), Name: "lease.pdf", Pages: 4}}
+	files := []*corepb.ReadyFile{{Id: uuid.NewString(), Name: "lease.pdf", Pages: 4}}
 	pub, key, _ := ed25519.GenerateKey(nil)
 	jobs := &log{}
 	srv := httptest.NewServer(New(Needs{DB: db, Core: shelf{files: files, log: &exports{}}, Threads: threads{}, Law: law{}, Library: shelfOf, Jobs: jobs, Draft: recipe, Key: pub}))
@@ -119,7 +119,7 @@ func TestWhoCanDraft(t *testing.T) {
 		}
 		return d
 	}
-	good := new("Rent notice", notice, fmt.Sprintf(`,"documents":[%q]`, files[0].Id))
+	good := new("Rent notice", notice, fmt.Sprintf(`,"fileIds":[%q]`, files[0].Id))
 	for _, who := range []uuid.UUID{viewer, stranger, abroad} {
 		call(who, 404, "POST", base, good)
 		call(who, 404, "POST", base, new(" ", notice, "")) // hidden comes before wrong
@@ -128,7 +128,7 @@ func TestWhoCanDraft(t *testing.T) {
 	call(owner, 400, "POST", base, new("two\nlines", notice, ""))
 	call(owner, 400, "POST", base, new("A playbook", playbook, ""))
 	call(owner, 404, "POST", base, new("Not approved, or retired", uuid.New(), ""))
-	call(owner, 404, "POST", base, new("A file of another matter", notice, fmt.Sprintf(`,"documents":[%q]`, uuid.NewString())))
+	call(owner, 404, "POST", base, new("A file of another matter", notice, fmt.Sprintf(`,"fileIds":[%q]`, uuid.NewString())))
 	if number("SELECT count(*) FROM agents.drafts") != 0 {
 		t.Fatal("a draft was made")
 	}

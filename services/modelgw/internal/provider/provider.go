@@ -170,14 +170,14 @@ func nextStep(p Prompt) Event {
 	}
 	query, _ := json.Marshal(map[string]string{"query": asked})
 	question, _ := json.Marshal(map[string]string{"question": asked})
-	script := []Call{{Name: "list_documents", Input: json.RawMessage("{}")}, {Name: "search_files", Input: query}, {Name: "search_law", Input: query}}
+	script := []Call{{Name: "list_files", Input: json.RawMessage("{}")}, {Name: "search_files", Input: query}, {Name: "search_law", Input: query}}
 	if strings.Contains(strings.ToLower(asked), "every file") {
-		script = []Call{{Name: "review_documents", Input: question}}
+		script = []Call{{Name: "review_files", Input: question}}
 	}
 	if slices.ContainsFunc(p.Tools, func(t Tool) bool { return t.Name == "propose_draft" }) { // a request for a document, with the invented samples
 		script = []Call{{Name: "search_library", Input: json.RawMessage("{}")}, {Name: "propose_draft", Input: json.RawMessage(`{"title":"Notice to the tenant","item":"Notice for unpaid rent (sample)"}`)}}
 		if strings.Contains(strings.ToLower(asked), "playbook") {
-			script[1] = Call{Name: "propose_contract_review", Input: json.RawMessage(`{"document":"supply agreement.docx","item":"Supply agreement, buyer's side (sample)"}`)}
+			script[1] = Call{Name: "propose_contract_review", Input: json.RawMessage(`{"file":"supply agreement.docx","item":"Supply agreement, buyer's side (sample)"}`)}
 		}
 	}
 	for _, step := range script {

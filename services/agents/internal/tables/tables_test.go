@@ -97,14 +97,14 @@ func (w work) EndWork(context.Context, *corepb.EndWorkRequest, ...grpc.CallOptio
 func (w search) ListPassages(_ context.Context, in *spb.ListPassagesRequest, _ ...grpc.CallOption) (*spb.ListPassagesResponse, error) {
 	w.mu.Lock()
 	defer w.mu.Unlock()
-	if in.DocumentId == w.broken {
+	if in.FileId == w.broken {
 		return nil, errors.New("a message that repeats " + secret)
 	}
-	w.reads[in.DocumentId]++
+	w.reads[in.FileId]++
 	out := &spb.ListPassagesResponse{}
-	for i, text := range w.files[in.DocumentId] {
+	for i, text := range w.files[in.FileId] {
 		if int32(i) >= in.FromOrdinal && len(out.Passages) < int(in.Limit) {
-			out.Passages = append(out.Passages, &spb.Passage{Id: uuid.NewSHA1(tableTest, []byte(in.DocumentId+text)).String(), Ordinal: int32(i), Page: int32(i + 1), Text: text})
+			out.Passages = append(out.Passages, &spb.Passage{Id: uuid.NewSHA1(tableTest, []byte(in.FileId+text)).String(), Ordinal: int32(i), Page: int32(i + 1), Text: text})
 		}
 	}
 	return out, nil
@@ -178,9 +178,9 @@ func (w *world) sql(q string, a ...any) {
 func (w *world) file(name, unread string, passages ...string) string {
 	id := uuid.New()
 	w.files[id.String()] = passages
-	w.sql("INSERT INTO agents.table_rows (table_id,firm_id,matter_id,document_id,position,name,pages,unread) SELECT $1,$2,$1,$3,count(*),$4,$5,$6 FROM agents.table_rows", w.matter, w.firm, id, name, len(passages), unread)
-	w.sql(`INSERT INTO agents.table_cells (id,firm_id,matter_id,table_id,column_id,document_id,fill_id,position) SELECT gen_random_uuid(),$2,$1,$1,c.id,r.document_id,$4,r.position*100+c.position
-		FROM agents.table_columns c, agents.table_rows r WHERE r.document_id=$3`, w.matter, w.firm, id, w.fill)
+	w.sql("INSERT INTO agents.table_rows (table_id,firm_id,matter_id,file_id,position,name,pages,unread) SELECT $1,$2,$1,$3,count(*),$4,$5,$6 FROM agents.table_rows", w.matter, w.firm, id, name, len(passages), unread)
+	w.sql(`INSERT INTO agents.table_cells (id,firm_id,matter_id,table_id,column_id,file_id,fill_id,position) SELECT gen_random_uuid(),$2,$1,$1,c.id,r.file_id,$4,r.position*100+c.position
+		FROM agents.table_columns c, agents.table_rows r WHERE r.file_id=$3`, w.matter, w.firm, id, w.fill)
 	return id.String()
 }
 
@@ -219,7 +219,7 @@ func (w *world) run(env func(*testsuite.TestWorkflowEnvironment)) (string, error
 func (w *world) cells() string {
 	w.t.Helper()
 	rows, err := w.admin.Query(context.Background(), `SELECT r.name||'/'||c.title||': '||x.status||' '||replace(x.answer, chr(10), ' + ')||CASE WHEN x.note<>'' THEN ' ('||x.note||')' ELSE '' END
-		FROM agents.table_cells x JOIN agents.table_columns c ON c.id=x.column_id JOIN agents.table_rows r ON r.document_id=x.document_id ORDER BY x.position`)
+		FROM agents.table_cells x JOIN agents.table_columns c ON c.id=x.column_id JOIN agents.table_rows r ON r.file_id=x.file_id ORDER BY x.position`)
 	if err != nil {
 		w.t.Fatal(err)
 	}

@@ -12,9 +12,9 @@ CREATE TABLE agents.table_columns (
   CHECK ((kind = 'choice') = (cardinality(choices) >= 2)),
   FOREIGN KEY (table_id, matter_id) REFERENCES agents.tables (id, matter_id), UNIQUE (table_id, position));
 CREATE TABLE agents.table_rows (
-  table_id uuid NOT NULL, firm_id uuid NOT NULL, matter_id uuid NOT NULL, document_id uuid NOT NULL, position int NOT NULL, name text NOT NULL, pages int NOT NULL,
+  table_id uuid NOT NULL, firm_id uuid NOT NULL, matter_id uuid NOT NULL, file_id uuid NOT NULL, position int NOT NULL, name text NOT NULL, pages int NOT NULL,
   unread text NOT NULL DEFAULT '', -- pages nobody could read, such as "3, 7"
-  PRIMARY KEY (table_id, document_id), FOREIGN KEY (table_id, matter_id) REFERENCES agents.tables (id, matter_id));
+  PRIMARY KEY (table_id, file_id), FOREIGN KEY (table_id, matter_id) REFERENCES agents.tables (id, matter_id));
 -- One run that fills cells. A new column, more files or another try is a new
 -- one. Its ID is also the work that lends the person's identity.
 CREATE TABLE agents.table_fills (
@@ -24,13 +24,13 @@ CREATE TABLE agents.table_fills (
   FOREIGN KEY (table_id, matter_id) REFERENCES agents.tables (id, matter_id));
 CREATE INDEX ON agents.table_fills (table_id, created_at);
 CREATE TABLE agents.table_cells (
-  id uuid PRIMARY KEY, firm_id uuid NOT NULL, matter_id uuid NOT NULL, table_id uuid NOT NULL, column_id uuid NOT NULL REFERENCES agents.table_columns, document_id uuid NOT NULL,
+  id uuid PRIMARY KEY, firm_id uuid NOT NULL, matter_id uuid NOT NULL, table_id uuid NOT NULL, column_id uuid NOT NULL REFERENCES agents.table_columns, file_id uuid NOT NULL,
   fill_id uuid NOT NULL REFERENCES agents.table_fills, position int NOT NULL,
   status text NOT NULL DEFAULT 'queued' CHECK (status IN ('queued','reading','found','not_found','check','failed','stopped')),
   read_to int NOT NULL DEFAULT 0, removed int NOT NULL DEFAULT 0, answer text NOT NULL DEFAULT '', value text NOT NULL DEFAULT '', note text NOT NULL DEFAULT '',
   edited text, -- what a lawyer wrote instead; the answer above is kept
   review text NOT NULL DEFAULT 'open' CHECK (review IN ('open','confirmed')), reviewed_by uuid, reviewed_at timestamptz,
-  FOREIGN KEY (table_id, document_id) REFERENCES agents.table_rows (table_id, document_id), UNIQUE (column_id, document_id),
+  FOREIGN KEY (table_id, file_id) REFERENCES agents.table_rows (table_id, file_id), UNIQUE (column_id, file_id),
   CHECK (status <> 'found' OR answer <> ''), CHECK ((review = 'open') = (reviewed_by IS NULL)));
 CREATE INDEX ON agents.table_cells (fill_id, position) WHERE status IN ('queued','reading');
 CREATE INDEX ON agents.table_cells (table_id);

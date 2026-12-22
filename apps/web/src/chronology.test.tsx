@@ -29,7 +29,7 @@ const date = (over: Partial<FoundDate> = {}): FoundDate => ({
   sentence: "Served on 14 March 2024.",
   kind: "event",
   review: "open",
-  documentName: "notice.pdf",
+  fileName: "notice.pdf",
   passageId: "x",
   page: 2,
   ...over,
@@ -43,7 +43,7 @@ const limit = (over: Partial<TimeLimit> = {}): TimeLimit => ({
   canCount: true,
   note: "",
   review: "open",
-  documentName: "notice.pdf",
+  fileName: "notice.pdf",
   passageId: "x",
   page: 2,
   ...over,
@@ -110,7 +110,7 @@ test("a large task waits, and starts only when the lawyer agrees", async () => {
     "/runs/r": { run: run({ status: "waiting", filesDone: 0 }), parts: [] },
   });
   show(<Dates matter={matter("editor")} />);
-  expect(await screen.findByText("Read 2 documents, 300 pages?")).toBeTruthy();
+  expect(await screen.findByText("Read 2 files, 300 pages?")).toBeTruthy();
   expect(sent).toEqual([]);
   await userEvent.click(screen.getByText("Start reading"));
   await waitFor(() => expect(sent).toEqual(["POST /runs/r/approve"]));
@@ -124,7 +124,7 @@ test("dates show the document's words, and reference dates are folded but counte
       parts: [
         {
           id: "a",
-          documentName: "notice.pdf",
+          fileName: "notice.pdf",
           pages: 2,
           status: "partial",
           note: "The dates were found but could not all be sorted.",

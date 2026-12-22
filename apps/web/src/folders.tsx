@@ -1,4 +1,4 @@
-import { ApiError, core, type Document, type Folder, type Kind, type Matter, read } from "@legalai/api-client";
+import { ApiError, core, type MatterFile, type Folder, type Kind, type Matter, read } from "@legalai/api-client";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { type FormEvent, useState } from "react";
 import { Button, Field, Problem } from "./ui";
@@ -23,7 +23,7 @@ export const useFolders = (matterId: string) =>
       (await read(core.GET("/v1/matters/{matterId}/folders", { params: { path: { matterId } } }))).folders,
   });
 
-export const inside = (docs: Document[], shelf: Shelf) =>
+export const inside = (docs: MatterFile[], shelf: Shelf) =>
   shelf === "all" ? docs : docs.filter((d) => (shelf === "none" ? !d.folderId : d.folderId === shelf));
 
 function NameForm({
@@ -82,7 +82,7 @@ export function Folders({
   onShelf,
 }: {
   matter: Matter;
-  docs: Document[];
+  docs: MatterFile[];
   folders: Folder[];
   canEdit: boolean;
   shelf: Shelf;
@@ -205,8 +205,7 @@ export function FolderHead({
   const cache = useQueryClient();
   const [renaming, setRenaming] = useState(false);
   const params = { path: { matterId, folderId: folder.id } };
-  const done = () =>
-    Promise.all(["folders", "documents"].map((k) => cache.invalidateQueries({ queryKey: [k, matterId] })));
+  const done = () => Promise.all(["folders", "files"].map((k) => cache.invalidateQueries({ queryKey: [k, matterId] })));
   const rename = useMutation({
     mutationFn: (name: string) =>
       read(core.PUT("/v1/matters/{matterId}/folders/{folderId}", { params, body: { name } })),
@@ -283,13 +282,13 @@ export function MoveBar({
   const move = useMutation({
     mutationFn: () =>
       read(
-        core.POST("/v1/matters/{matterId}/documents/move", {
+        core.POST("/v1/matters/{matterId}/files/move", {
           params: { path: { matterId } },
-          body: { documentIds: ids, ...(to ? { folderId: to } : {}) },
+          body: { fileIds: ids, ...(to ? { folderId: to } : {}) },
         }),
       ),
     onSuccess: async () => {
-      await cache.invalidateQueries({ queryKey: ["documents", matterId] });
+      await cache.invalidateQueries({ queryKey: ["files", matterId] });
       onDone();
     },
   });

@@ -38,12 +38,12 @@ beforeEach(() => {
     "/matters": { matters: [{ id: "p", clientName: "C", name: "Looms" }] },
     "/matters/p/contracts": {
       reviews: [
-        { id: "r1", document: "other.docx", playbook: "Buyer" },
-        { id: "r", document: "supply agreement.docx", playbook: "Buyer" },
+        { id: "r1", fileName: "other.docx", playbook: "Buyer" },
+        { id: "r", fileName: "supply agreement.docx", playbook: "Buyer" },
       ],
     },
     "/contracts/r/word": {
-      document: "supply agreement.docx",
+      fileName: "supply agreement.docx",
       playbook: "Buyer",
       outcome: "found",
       canEdit: true,

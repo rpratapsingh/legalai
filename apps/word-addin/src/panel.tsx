@@ -133,7 +133,7 @@ const Frame = ({ children, onLeave }: { children: React.ReactNode; onLeave?: () 
 
 const fileName = () =>
   decodeURIComponent((Office.context.document.url ?? "").split(/[\\/]/).pop()!.split("?")[0]!).toLowerCase();
-const named = (r: ContractReviewSummary) => r.document.toLowerCase() === fileName();
+const named = (r: ContractReviewSummary) => r.fileName.toLowerCase() === fileName();
 
 function Choose({
   matter,
@@ -178,7 +178,7 @@ function Choose({
             <option value="">{reviews.data && !list.length ? "No contract was reviewed here" : "Choose…"}</option>
             {list.map((r) => (
               <option key={r.id} value={r.id}>
-                {r.document}, {r.playbook}
+                {r.fileName}, {r.playbook}
                 {named(r) ? " (this file's name)" : ""}
               </option>
             ))}
@@ -270,7 +270,7 @@ function Edits({ reviewId, onEnded }: { reviewId: string; onEnded: () => void })
       {edits.length === 0 && <p className="text-soft">This review proposes no edits.</p>}
       {strange && (
         <p role="alert" className="rounded bg-warn-bg px-3 py-2 text-[13px] text-warn">
-          None of these edits fits here. Is this the contract “{review.data.document}”?
+          None of these edits fits here. Is this the contract “{review.data.fileName}”?
         </p>
       )}
       {edits.length > 0 && (

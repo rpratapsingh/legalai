@@ -179,7 +179,7 @@ func (v *vault) ok(code int, person uuid.UUID, method, path, body string) string
 
 func (v *vault) file(matter, name, state string) string {
 	id := uuid.NewString()
-	v.sql("INSERT INTO core.documents (id,firm_id,matter_id,name,bytes,status,uploaded_by) VALUES ($1,$2,$3,$4,10,$5,$6)", id, v.firm, matter, name, state, v.asha)
+	v.sql("INSERT INTO core.files (id,firm_id,matter_id,name,bytes,status,uploaded_by) VALUES ($1,$2,$3,$4,10,$5,$6)", id, v.firm, matter, name, state, v.asha)
 	return id
 }
 
@@ -213,7 +213,7 @@ func TestFoldersFollowTheMatter(t *testing.T) {
 	}
 	doc := v.file(v.matter, "plaint.pdf", "ready")
 	move := func(folder string, docs ...string) string {
-		in := map[string]any{"documentIds": docs}
+		in := map[string]any{"fileIds": docs}
 		if folder != "" {
 			in["folderId"] = folder
 		}
@@ -221,7 +221,7 @@ func TestFoldersFollowTheMatter(t *testing.T) {
 		return string(b)
 	}
 	for name, who := range map[string]uuid.UUID{"viewer": v.vera, "colleague outside the matter": v.bilal} {
-		for _, c := range [][3]string{{"POST", list, `{"name":"x"}`}, {"PUT", at, `{"name":"x"}`}, {"DELETE", at, ""}, {"POST", v.matter + "/documents/move", move(pleadings, doc)}} {
+		for _, c := range [][3]string{{"POST", list, `{"name":"x"}`}, {"PUT", at, `{"name":"x"}`}, {"DELETE", at, ""}, {"POST", v.matter + "/files/move", move(pleadings, doc)}} {
 			if code, b := v.call(who, c[0], c[1], c[2]); code != 404 {
 				t.Errorf("%s, %s %s: got %d %s, want 404", name, c[0], c[1], code, b)
 			}
@@ -232,26 +232,26 @@ func TestFoldersFollowTheMatter(t *testing.T) {
 		t.Error("a hidden matter can be told apart from one that does not exist")
 	}
 
-	v.ok(204, v.asha, "POST", v.matter+"/documents/move", move(pleadings, doc))
-	if b := v.ok(200, v.vera, "GET", v.matter+"/documents", ""); !strings.Contains(b, `"folderId":"`+pleadings+`"`) {
+	v.ok(204, v.asha, "POST", v.matter+"/files/move", move(pleadings, doc))
+	if b := v.ok(200, v.vera, "GET", v.matter+"/files", ""); !strings.Contains(b, `"folderId":"`+pleadings+`"`) {
 		t.Errorf("the file did not move: %s", b)
 	}
 	v.ok(409, v.asha, "DELETE", at, "")
 
 	// Another matter of the same person: its folders and files stay apart.
 	foreign, stray := v.folder(v.other, "Elsewhere"), v.file(v.other, "other.pdf", "ready")
-	v.ok(404, v.asha, "POST", v.matter+"/documents/move", move(foreign, doc))
-	v.ok(404, v.asha, "POST", v.matter+"/documents/move", move(orders, doc, stray))
+	v.ok(404, v.asha, "POST", v.matter+"/files/move", move(foreign, doc))
+	v.ok(404, v.asha, "POST", v.matter+"/files/move", move(orders, doc, stray))
 	v.ok(404, v.asha, "DELETE", list+"/"+foreign, "")
-	v.ok(404, v.asha, "POST", v.matter+"/documents", `{"name":"x.pdf","bytes":1,"folderId":"`+foreign+`"}`)
-	if got := v.one("SELECT folder_id::text FROM core.documents WHERE id=$1", doc); got != pleadings {
+	v.ok(404, v.asha, "POST", v.matter+"/files", `{"name":"x.pdf","bytes":1,"folderId":"`+foreign+`"}`)
+	if got := v.one("SELECT folder_id::text FROM core.files WHERE id=$1", doc); got != pleadings {
 		t.Errorf("half of a refused move was kept: the file is in %s", got)
 	}
 
-	v.ok(204, v.asha, "POST", v.matter+"/documents/move", move("", doc))
+	v.ok(204, v.asha, "POST", v.matter+"/files/move", move("", doc))
 	v.ok(204, v.asha, "DELETE", at, "")
-	v.ok(201, v.asha, "POST", v.matter+"/documents", `{"name":"x.pdf","bytes":1,"folderId":"`+orders+`"}`)
-	if got := v.one("SELECT string_agg(DISTINCT action, ' ' ORDER BY action) FROM core.audit_events"); got != "document.added document.moved folder.created folder.deleted folder.renamed" {
+	v.ok(201, v.asha, "POST", v.matter+"/files", `{"name":"x.pdf","bytes":1,"folderId":"`+orders+`"}`)
+	if got := v.one("SELECT string_agg(DISTINCT action, ' ' ORDER BY action) FROM core.activity"); got != "file.added file.moved folder.created folder.deleted folder.renamed" {
 		t.Errorf("audit list: %s", got)
 	}
 	v.sql("UPDATE core.matters SET status='closed' WHERE id=$1", v.matter)
@@ -261,7 +261,7 @@ func TestFoldersFollowTheMatter(t *testing.T) {
 func TestOpeningAndFindingFiles(t *testing.T) {
 	v := newVault(t)
 	pdf, word, busy := v.file(v.matter, "a.pdf", "ready"), v.file(v.matter, "b.DOCX", "ready"), v.file(v.matter, "c.pdf", "reading")
-	link := func(id string) string { return v.matter + "/documents/" + id + "/link" }
+	link := func(id string) string { return v.matter + "/files/" + id + "/link" }
 	place := v.firm.String() + "/" + v.matter + "/"
 	if b := v.ok(200, v.vera, "POST", link(pdf), ""); !strings.Contains(b, "get "+place+pdf+"/original") || !strings.Contains(b, `"kind":"pdf"`) {
 		t.Errorf("pdf link: %s", b)
@@ -274,12 +274,12 @@ func TestOpeningAndFindingFiles(t *testing.T) {
 	}
 	v.ok(404, v.bilal, "POST", link(word)+"?save=true", "")
 	v.ok(404, v.asha, "POST", link(busy)+"?save=true", "")
-	template := func(id string) string { return v.matter + "/documents/" + id + "/template" }
+	template := func(id string) string { return v.matter + "/files/" + id + "/template" }
 	if b := v.ok(200, v.vera, "GET", template(word), ""); !strings.Contains(b, `"heading":"Facts"`) || !strings.Contains(b, "The rent is due.") || v.word.asked != 2 {
 		t.Errorf("a template: %s, asked %d times", b, v.word.asked)
 	}
 	v.ok(404, v.bilal, "GET", template(word), "")
-	v.ok(404, v.asha, "GET", v.other+"/documents/"+word+"/template", "")
+	v.ok(404, v.asha, "GET", v.other+"/files/"+word+"/template", "")
 	v.ok(422, v.asha, "GET", template(pdf), "")
 	if v.word.asked != 2 {
 		t.Error("a file was opened for nothing")
@@ -290,12 +290,12 @@ func TestOpeningAndFindingFiles(t *testing.T) {
 	}
 	v.ok(404, v.asha, "POST", link(busy), "")
 	v.ok(404, v.bilal, "POST", link(pdf), "")
-	v.ok(404, v.asha, "POST", v.other+"/documents/"+pdf+"/link", "")
+	v.ok(404, v.asha, "POST", v.other+"/files/"+pdf+"/link", "")
 
-	look := v.matter + "/documents/search"
+	look := v.matter + "/files/search"
 	v.ok(404, v.bilal, "POST", look, `{"query":"notice"}`) // search itself says not found
 	passage := uuid.NewString()
-	v.search.passages = []*spb.Passage{{Id: uuid.NewString(), DocumentId: pdf, DocumentName: "a.pdf", Page: 2, Text: "before"}, {Id: passage, DocumentId: pdf, DocumentName: "a.pdf", Page: 3, Text: "sixty days"}}
+	v.search.passages = []*spb.Passage{{Id: uuid.NewString(), FileId: pdf, FileName: "a.pdf", Page: 2, Text: "before"}, {Id: passage, FileId: pdf, FileName: "a.pdf", Page: 3, Text: "sixty days"}}
 	if b := v.ok(200, v.vera, "POST", look, `{"query":" notice period "}`); !strings.Contains(b, `"page":3`) || !strings.Contains(b, `"keywordOnly":true`) || v.search.asked.Query != "notice period" || v.search.asked.MatterId != v.matter {
 		t.Errorf("search: %s, asked %v", b, v.search.asked)
 	}
@@ -315,7 +315,7 @@ func TestPasswords(t *testing.T) {
 	t.Cleanup(func() { slog.SetDefault(before) })
 
 	doc := v.file(v.matter, "locked.pdf", "needs_password")
-	at := v.matter + "/documents/" + doc + "/unlock"
+	at := v.matter + "/files/" + doc + "/unlock"
 	body := func(password string) string { b, _ := json.Marshal(Unlock{Password: password}); return string(b) }
 	var answers strings.Builder
 	try := func(code int, person uuid.UUID, password string) string {
@@ -348,12 +348,12 @@ func TestPasswords(t *testing.T) {
 	if b := try(429, v.asha, right); !strings.Contains(b, `"minutes":15`) || v.unlock.calls != 5 {
 		t.Errorf("the limit let a try through: %s, %d calls", b, v.unlock.calls)
 	}
-	v.sql("UPDATE core.documents SET password_tries_from = now() - interval '16 minutes' WHERE id=$1", doc)
+	v.sql("UPDATE core.files SET password_tries_from = now() - interval '16 minutes' WHERE id=$1", doc)
 	v.unlock.broken = true
 	try(500, v.asha, right)
 	v.unlock.broken = false
 	try(202, v.asha, right)
-	if got := v.one("SELECT concat_ws(' ', status, bytes, password_tries, unlocked_by=$2) FROM core.documents WHERE id=$1", doc, v.asha); got != "checking 777 0 t" {
+	if got := v.one("SELECT concat_ws(' ', status, bytes, password_tries, unlocked_by=$2) FROM core.files WHERE id=$1", doc, v.asha); got != "checking 777 0 t" {
 		t.Errorf("after the right password: %s", got)
 	}
 	try(404, v.asha, right) // nothing left to unlock
@@ -382,8 +382,8 @@ func TestALostStartAsksForThePasswordAgain(t *testing.T) {
 	v.temporal.err = errors.New("no queue")
 	doc := v.file(v.matter, "locked.pdf", "needs_password")
 	body, _ := json.Marshal(Unlock{Password: right})
-	v.ok(500, v.asha, "POST", v.matter+"/documents/"+doc+"/unlock", string(body))
-	if got := v.one("SELECT status FROM core.documents WHERE id=$1", doc); got != "needs_password" {
+	v.ok(500, v.asha, "POST", v.matter+"/files/"+doc+"/unlock", string(body))
+	if got := v.one("SELECT status FROM core.files WHERE id=$1", doc); got != "needs_password" {
 		t.Errorf("the file is stuck at %s", got)
 	}
 }

@@ -124,23 +124,23 @@ func (a *Activities) Plan(ctx context.Context, run string) (ids []string, err er
 	if err != nil {
 		return nil, err
 	}
-	docs, err := a.Matters.ListReadyDocuments(authz.Pass(ctx, who), &corepb.ListReadyDocumentsRequest{MatterId: matter.String()})
+	docs, err := a.Matters.ListReadyFiles(authz.Pass(ctx, who), &corepb.ListReadyFilesRequest{MatterId: matter.String()})
 	if err != nil {
 		return nil, job.Plain("listing the files", err)
 	}
-	if len(docs.Documents) > a.Recipe.Limits.Files {
+	if len(docs.Files) > a.Recipe.Limits.Files {
 		return nil, a.Base.Save(ctx, who, "refusing the run", func(tx pgx.Tx) error {
-			_, err := tx.Exec(ctx, `UPDATE agents.issue_runs SET problem=$2 WHERE id=$1`, run, fmt.Sprintf("This matter has %d files that can be read. One run reads up to %d.", len(docs.Documents), a.Recipe.Limits.Files))
+			_, err := tx.Exec(ctx, `UPDATE agents.issue_runs SET problem=$2 WHERE id=$1`, run, fmt.Sprintf("This matter has %d files that can be read. One run reads up to %d.", len(docs.Files), a.Recipe.Limits.Files))
 			return err
 		})
 	}
 	err = a.Base.Save(ctx, who, "planning the run", func(tx pgx.Tx) error {
-		for i, d := range docs.Documents {
-			if _, err := tx.Exec(ctx, `INSERT INTO agents.issue_files (run_id,firm_id,matter_id,document_id,position,name) VALUES ($1,$2,$3,$4,$5,$6) ON CONFLICT DO NOTHING`, run, who.FirmID(), matter, d.Id, i, d.Name); err != nil {
+		for i, d := range docs.Files {
+			if _, err := tx.Exec(ctx, `INSERT INTO agents.issue_files (run_id,firm_id,matter_id,file_id,position,name) VALUES ($1,$2,$3,$4,$5,$6) ON CONFLICT DO NOTHING`, run, who.FirmID(), matter, d.Id, i, d.Name); err != nil {
 				return err
 			}
 		}
-		rows, err := tx.Query(ctx, `SELECT document_id::text FROM agents.issue_files WHERE run_id=$1 ORDER BY position`, run)
+		rows, err := tx.Query(ctx, `SELECT file_id::text FROM agents.issue_files WHERE run_id=$1 ORDER BY position`, run)
 		if err != nil {
 			return err
 		}
@@ -152,11 +152,11 @@ func (a *Activities) Plan(ctx context.Context, run string) (ids []string, err er
 
 // Place is where a finding rests.
 type Place struct {
-	Passage  string `json:"passageId"`
-	Document string `json:"documentId"`
-	File     string `json:"title"`
-	Page     int    `json:"page"`
-	Quote    string `json:"quote"`
+	Passage string `json:"passageId"`
+	FileID  string `json:"fileId"`
+	File    string `json:"title"`
+	Page    int    `json:"page"`
+	Quote   string `json:"quote"`
 }
 
 type found struct {
@@ -177,7 +177,7 @@ func (a *Activities) ReadFile(ctx context.Context, run, document string) error {
 	var start int
 	var names []string
 	if err := a.Base.Save(ctx, who, "opening the file", func(tx pgx.Tx) error {
-		if err := tx.QueryRow(ctx, `UPDATE agents.issue_files SET status=CASE WHEN status='queued' THEN 'reading' ELSE status END WHERE run_id=$1 AND document_id=$2 RETURNING name, status, read_to`, run, document).Scan(&name, &state, &start); err != nil {
+		if err := tx.QueryRow(ctx, `UPDATE agents.issue_files SET status=CASE WHEN status='queued' THEN 'reading' ELSE status END WHERE run_id=$1 AND file_id=$2 RETURNING name, status, read_to`, run, document).Scan(&name, &state, &start); err != nil {
 			return err
 		}
 		rows, err := tx.Query(ctx, `SELECT name FROM agents.issue_files WHERE run_id=$1`, run)
@@ -196,7 +196,7 @@ func (a *Activities) ReadFile(ctx context.Context, run, document string) error {
 				return err
 			}
 		}
-		l, err := a.Files.ListPassages(authz.Pass(ctx, who), &spb.ListPassagesRequest{DocumentId: document, FromOrdinal: int32(from), Limit: int32(batch)})
+		l, err := a.Files.ListPassages(authz.Pass(ctx, who), &spb.ListPassagesRequest{FileId: document, FromOrdinal: int32(from), Limit: int32(batch)})
 		if err != nil {
 			return job.Plain("reading the file", err)
 		}
@@ -218,12 +218,12 @@ func (a *Activities) ReadFile(ctx context.Context, run, document string) error {
 				}
 			}
 			for i, p := range statements {
-				if _, err := tx.Exec(ctx, `INSERT INTO agents.statements (run_id,number,firm_id,matter_id,document_id,quote,passage_id,page) VALUES ($1,$2,$3,$4,$5,$6,$7,$8) ON CONFLICT DO NOTHING`,
+				if _, err := tx.Exec(ctx, `INSERT INTO agents.statements (run_id,number,firm_id,matter_id,file_id,quote,passage_id,page) VALUES ($1,$2,$3,$4,$5,$6,$7,$8) ON CONFLICT DO NOTHING`,
 					run, from*100+i, who.FirmID(), matter, document, p.Quote, p.Passage, p.Page); err != nil {
 					return err
 				}
 			}
-			_, err := tx.Exec(ctx, `UPDATE agents.issue_files SET read_to=$3 WHERE run_id=$1 AND document_id=$2`, run, document, next)
+			_, err := tx.Exec(ctx, `UPDATE agents.issue_files SET read_to=$3 WHERE run_id=$1 AND file_id=$2`, run, document, next)
 			return err
 		}); err != nil {
 			return err
@@ -236,7 +236,7 @@ func (a *Activities) ReadFile(ctx context.Context, run, document string) error {
 		return err
 	}
 	return a.Base.Save(ctx, who, "ending the file", func(tx pgx.Tx) error {
-		_, err := tx.Exec(ctx, `UPDATE agents.issue_files SET status='done' WHERE run_id=$1 AND document_id=$2 AND status='reading'`, run, document)
+		_, err := tx.Exec(ctx, `UPDATE agents.issue_files SET status='done' WHERE run_id=$1 AND file_id=$2 AND status='reading'`, run, document)
 		return err
 	})
 }
@@ -270,7 +270,7 @@ func (a *Activities) read(ctx context.Context, document, name string, names []st
 		if p == nil || len(strings.Fields(q)) < 3 || !quote.In(p.Text, q) {
 			return Place{}, false
 		}
-		return Place{Passage: p.Id, Document: document, File: name, Page: int(p.Page), Quote: strings.TrimSpace(q)}, true
+		return Place{Passage: p.Id, FileID: document, File: name, Page: int(p.Page), Quote: strings.TrimSpace(q)}, true
 	}
 	for _, s := range reply.Statements {
 		if p, ok := place(s.Source, s.Quote); ok && !doubt.Tainted(given[label(s.Source)], s.Quote) && !slices.ContainsFunc(statements, func(o Place) bool { return o.Quote == p.Quote }) {
@@ -381,8 +381,8 @@ func (a *Activities) Compare(ctx context.Context, run string) error {
 	var all []Place
 	if err := a.Base.Save(ctx, who, "reading the statements", func(tx pgx.Tx) error {
 		// Taken in turns from each file, so one long file cannot crowd out the others.
-		rows, err := tx.Query(ctx, `SELECT s.passage_id::text, s.document_id::text, f.name, s.page, s.quote FROM (SELECT *, row_number() OVER (PARTITION BY document_id ORDER BY number) AS turn FROM agents.statements WHERE run_id=$1) s
-			JOIN agents.issue_files f ON f.run_id=s.run_id AND f.document_id=s.document_id ORDER BY s.turn, f.position`, run)
+		rows, err := tx.Query(ctx, `SELECT s.passage_id::text, s.file_id::text, f.name, s.page, s.quote FROM (SELECT *, row_number() OVER (PARTITION BY file_id ORDER BY number) AS turn FROM agents.statements WHERE run_id=$1) s
+			JOIN agents.issue_files f ON f.run_id=s.run_id AND f.file_id=s.file_id ORDER BY s.turn, f.position`, run)
 		if err != nil {
 			return err
 		}
@@ -481,7 +481,7 @@ func (a *Activities) FileFailed(ctx context.Context, run, document string) error
 		return err
 	}
 	return a.Base.Save(ctx, who, "recording the failure", func(tx pgx.Tx) error {
-		_, err := tx.Exec(ctx, `UPDATE agents.issue_files SET status='failed' WHERE run_id=$1 AND document_id=$2 AND status IN ('queued','reading')`, run, document)
+		_, err := tx.Exec(ctx, `UPDATE agents.issue_files SET status='failed' WHERE run_id=$1 AND file_id=$2 AND status IN ('queued','reading')`, run, document)
 		return err
 	})
 }

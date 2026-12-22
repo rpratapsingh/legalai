@@ -53,7 +53,7 @@ func (w *world) number(q string, a ...any) (n int) {
 // deletion returns one that is being erased, of the matter or of one file.
 func (w *world) deletion(document *uuid.UUID, state string) uuid.UUID {
 	id := uuid.New()
-	w.sql("INSERT INTO core.deletions (id,firm_id,matter_id,client_id,document_id,matter,client,state,asked_by,decided_by,erase_after) VALUES ($1,$2,$3,$4,$5,'P','C',$6,$7,$8,now())",
+	w.sql("INSERT INTO core.deletions (id,firm_id,matter_id,client_id,file_id,matter,client,state,asked_by,decided_by,erase_after) VALUES ($1,$2,$3,$4,$5,'P','C',$6,$7,$8,now())",
 		id, w.firm, w.matter, w.client, document, state, w.asha, uuid.New())
 	return id
 }
@@ -88,7 +88,7 @@ func (w *world) fill(matter, doc, passage uuid.UUID) (task uuid.UUID) {
 	w.sql("INSERT INTO agents.turns (task_id,number,firm_id,matter_id,content) VALUES ($1,1,$2,$3,'{\"text\":\"zanzibar\"}')", task, w.firm, matter)
 	w.sql("INSERT INTO agents.task_passages (task_id,label,firm_id,matter_id,kind,passage_id,title,body,rank) VALUES ($1,1,$2,$3,'file',$4,'zanzibar.pdf','zanzibar',1),($1,2,$2,$3,'law',$5,'A v B','the law',2)", task, w.firm, matter, passage, uuid.New())
 	w.sql("INSERT INTO agents.events (task_id,number,firm_id,matter_id,key,kind,data) VALUES ($1,1,$2,$3,'a','note','{\"text\":\"zanzibar\"}'), ($1,2,$2,$3,'b','paragraph',jsonb_build_object('text','The answer.','sources',jsonb_build_array(jsonb_build_object('passageId',$4::text,'title','zanzibar.pdf','quote','zanzibar'))))", task, w.firm, matter, passage)
-	w.sql("INSERT INTO agents.dates (id,firm_id,matter_id,document_id,document_name,passage_id,page,position,day,no_year,written,sentence,kind) SELECT $1,$2,$3,$4,'zanzibar.pdf',$5,1,1,'2024-03-14',false,'14 March','zanzibar','event'", date, w.firm, matter, doc, passage)
+	w.sql("INSERT INTO agents.dates (id,firm_id,matter_id,file_id,file_name,passage_id,page,position,day,no_year,written,sentence,kind) SELECT $1,$2,$3,$4,'zanzibar.pdf',$5,1,1,'2024-03-14',false,'14 March','zanzibar','event'", date, w.firm, matter, doc, passage)
 	return task
 }
 
@@ -116,7 +116,7 @@ func TestErasingOneFileKeepsAnswersWithoutItsWords(t *testing.T) {
 	for table, column := range map[string]string{"turns": "content", "events": "data", "task_passages": "body||title", "dates": "sentence"} {
 		key, value := "task_id", task
 		if table == "dates" {
-			key, value = "document_id", w.doc
+			key, value = "file_id", w.doc
 		}
 		if n := w.number("SELECT count(*) FROM agents."+table+" WHERE "+key+"=$1 AND ("+column+")::text LIKE '%zanzibar%'", value); n != 0 {
 			t.Errorf("%s still holds its words", table)
@@ -128,7 +128,7 @@ func TestErasingOneFileKeepsAnswersWithoutItsWords(t *testing.T) {
 	if w.number("SELECT count(*) FROM agents.tasks WHERE id=$1 AND status='stopped'", task) != 1 || w.number("SELECT count(*) FROM agents.tasks WHERE id=$1 AND status='waiting'", untouched) != 1 {
 		t.Error("only the task that read the file should stop")
 	}
-	if w.number("SELECT count(*) FROM agents.turns WHERE task_id=$1", untouched) != 1 || w.number("SELECT count(*) FROM agents.dates WHERE document_id=$1", otherDoc) != 1 || w.number("SELECT count(*) FROM agents.task_passages WHERE body='the law'") != 2 {
+	if w.number("SELECT count(*) FROM agents.turns WHERE task_id=$1", untouched) != 1 || w.number("SELECT count(*) FROM agents.dates WHERE file_id=$1", otherDoc) != 1 || w.number("SELECT count(*) FROM agents.task_passages WHERE body='the law'") != 2 {
 		t.Error("another file or the law was touched")
 	}
 }
@@ -184,7 +184,7 @@ func TestErasingAContractRemovesItsReview(t *testing.T) {
 	w := setup(t)
 	for _, doc := range []uuid.UUID{w.doc, uuid.New()} {
 		review, rule := uuid.New(), uuid.New()
-		w.sql("INSERT INTO agents.contract_reviews (id,firm_id,matter_id,document_id,document_name,pages,item_id,version_id,playbook,recipe_version,started_by) VALUES ($1,$2,$3,$4,'zanzibar.docx',1,$1,$1,'P',1,$5)", review, w.firm, w.matter, doc, w.asha)
+		w.sql("INSERT INTO agents.contract_reviews (id,firm_id,matter_id,file_id,file_name,pages,item_id,version_id,playbook,recipe_version,started_by) VALUES ($1,$2,$3,$4,'zanzibar.docx',1,$1,$1,'P',1,$5)", review, w.firm, w.matter, doc, w.asha)
 		w.sql("INSERT INTO agents.contract_runs (id,firm_id,matter_id,review_id,started_by) VALUES ($1,$2,$3,$1,$4)", review, w.firm, w.matter, w.asha)
 		w.sql("INSERT INTO agents.contract_rules (id,firm_id,matter_id,review_id,position,topic,want,fallback,never,clause,required,run_id) VALUES ($1,$2,$3,$4,1,'T','W','','','',false,$4)", rule, w.firm, w.matter, review)
 		w.sql("INSERT INTO agents.contract_quotes (rule_id,number,firm_id,matter_id,review_id,quote,passage_id,page) VALUES ($1,1,$2,$3,$4,'zanzibar',$1,1)", rule, w.firm, w.matter, review)

@@ -50,7 +50,7 @@ func (s *server) logged(ctx context.Context, matter uuid.UUID, what string, item
 	return bytes.NewReader(raw), int64(len(raw)), fmt.Sprintf(`attachment; filename="%s-%s.%s"`, what, time.Now().Format(time.DateOnly), end), nil
 }
 
-const madeBy = "Made with legalAI on %s. It lists what the documents say, which may be wrong or disputed."
+const madeBy = "Made with legalAI on %s. It lists what the files say, which may be wrong or disputed."
 
 func made() string { return fmt.Sprintf(madeBy, time.Now().Format("2 January 2006")) }
 
@@ -156,7 +156,7 @@ func tableReport(t Table, places map[uuid.UUID]string, word bool) office.Report 
 	at := map[[2]uuid.UUID]Cell{}
 	reviewed, answered := 0, 0
 	for _, c := range t.Cells {
-		at[[2]uuid.UUID{c.DocumentId, c.ColumnId}] = c
+		at[[2]uuid.UUID{c.FileId, c.ColumnId}] = c
 		if c.Confirmed {
 			reviewed++
 		}
@@ -172,7 +172,7 @@ func tableReport(t Table, places map[uuid.UUID]string, word bool) office.Report 
 		for _, f := range t.Rows {
 			g := office.Grid{Name: f.Name, Head: []string{"Question", "Answer", "Where it says so", "Review"}, Widths: []int{26, 30, 44, 18}}
 			for _, q := range t.Columns {
-				c := at[[2]uuid.UUID{f.DocumentId, q.Id}]
+				c := at[[2]uuid.UUID{f.FileId, q.Id}]
 				g.Rows = append(g.Rows, []office.Cell{office.Text(q.Title + "\n" + q.Question), c.shown(q.Kind), office.Text(places[c.Id]), office.Text(c.reviewed())})
 			}
 			out.Grids = append(out.Grids, g)
@@ -187,7 +187,7 @@ func tableReport(t Table, places map[uuid.UUID]string, word bool) office.Report 
 	for _, f := range t.Rows {
 		row := []office.Cell{office.Text(f.Name)}
 		for _, q := range t.Columns {
-			c := at[[2]uuid.UUID{f.DocumentId, q.Id}]
+			c := at[[2]uuid.UUID{f.FileId, q.Id}]
 			row = append(row, c.shown(q.Kind))
 			found := office.Text("")
 			if c.Answer != "" {
@@ -250,24 +250,24 @@ func (s *server) ExportDates(ctx context.Context, r ExportDatesRequestObject) (E
 		return nil, err
 	}
 	body, size, name, err := s.file(ctx, r.MatterId, "chronology", nil, string(r.Params.As), func() (office.Report, error) {
-		g := office.Grid{Name: "Chronology", Head: []string{"Date", "What the document says", "Kind", "File", "Page", "Review"}, Widths: []int{22, 70, 20, 32, 8, 24}}
+		g := office.Grid{Name: "Chronology", Head: []string{"Date", "What the file says", "Kind", "File", "Page", "Review"}, Widths: []int{22, 70, 20, 32, 8, 24}}
 		left := 0
 		for _, d := range got.(ListDates200JSONResponse).Dates {
 			if d.Review == "dismissed" || d.Kind == "reference" {
 				left++
 				continue
 			}
-			g.Rows = append(g.Rows, []office.Cell{foundDay(d), withWarning(d.Sentence, d.Warning), office.Text(dateKinds[d.Kind]), office.Text(d.DocumentName), office.Text(strconv.Itoa(d.Page)), office.Text(reviews[d.Review])})
+			g.Rows = append(g.Rows, []office.Cell{foundDay(d), withWarning(d.Sentence, d.Warning), office.Text(dateKinds[d.Kind]), office.Text(d.FileName), office.Text(strconv.Itoa(d.Page)), office.Text(reviews[d.Review])})
 		}
-		limits := office.Grid{Name: "Time limits", Head: []string{"Time limit", "What the document says", "Runs from", "Ends (worked out by us)", "Note", "File", "Page", "Review"}, Widths: []int{26, 60, 24, 24, 40, 32, 8, 24}}
+		limits := office.Grid{Name: "Time limits", Head: []string{"Time limit", "What the file says", "Runs from", "Ends (worked out by us)", "Note", "File", "Page", "Review"}, Widths: []int{26, 60, 24, 24, 40, 32, 8, 24}}
 		for _, l := range got.(ListDates200JSONResponse).Limits {
 			if l.Review == "dismissed" {
 				left++
 				continue
 			}
-			limits.Rows = append(limits.Rows, []office.Cell{office.Text(l.Written), withWarning(l.Sentence, l.Warning), l.runsFrom(), l.endsOn(), office.Text(l.Note), office.Text(l.DocumentName), office.Text(strconv.Itoa(l.Page)), office.Text(reviews[l.Review])})
+			limits.Rows = append(limits.Rows, []office.Cell{office.Text(l.Written), withWarning(l.Sentence, l.Warning), l.runsFrom(), l.endsOn(), office.Text(l.Note), office.Text(l.FileName), office.Text(strconv.Itoa(l.Page)), office.Text(reviews[l.Review])})
 		}
-		return office.Report{Title: "Chronology", Notes: []string{made(), "The end date of a time limit is not in the document. We worked it out, and a lawyer must check it.",
+		return office.Report{Title: "Chronology", Notes: []string{made(), "The end date of a time limit is not in the file. We worked it out, and a lawyer must check it.",
 			fmt.Sprintf("%d entries are left out: a lawyer dismissed them, or they only identify a law, form or judgment.", left)}, Grids: []office.Grid{g, limits}}, nil
 	})
 	if err != nil {
@@ -284,7 +284,7 @@ func (s *server) ExportFindings(ctx context.Context, r ExportFindingsRequestObje
 		return nil, err
 	}
 	body, size, name, err := s.file(ctx, r.MatterId, "findings", nil, string(r.Params.As), func() (office.Report, error) {
-		g := office.Grid{Name: "Findings", Head: []string{"Finding", "Date", "What the document says", "File", "Page", "Review"}, Widths: []int{24, 22, 70, 32, 8, 24}}
+		g := office.Grid{Name: "Findings", Head: []string{"Finding", "Date", "What the file says", "File", "Page", "Review"}, Widths: []int{24, 22, 70, 32, 8, 24}}
 		left := 0
 		for _, f := range got.(ListFindings200JSONResponse).Findings {
 			if f.Review == "dismissed" {
@@ -293,13 +293,13 @@ func (s *server) ExportFindings(ctx context.Context, r ExportFindingsRequestObje
 			}
 			switch { // a finding is about a date or about a time limit
 			case f.Date != nil:
-				g.Rows = append(g.Rows, []office.Cell{office.Text(findings[f.Kind]), foundDay(*f.Date), withWarning(f.Date.Sentence, f.Date.Warning), office.Text(f.Date.DocumentName), office.Text(strconv.Itoa(f.Date.Page)), office.Text(reviews[f.Review])})
+				g.Rows = append(g.Rows, []office.Cell{office.Text(findings[f.Kind]), foundDay(*f.Date), withWarning(f.Date.Sentence, f.Date.Warning), office.Text(f.Date.FileName), office.Text(strconv.Itoa(f.Date.Page)), office.Text(reviews[f.Review])})
 			case f.Limit != nil:
 				ends := f.Limit.endsOn()
 				if !ends.Day.IsZero() {
 					ends = office.Text("Ends " + ends.Words() + " (worked out by us)")
 				}
-				g.Rows = append(g.Rows, []office.Cell{office.Text(findings[f.Kind]), ends, withWarning(f.Limit.Sentence, f.Limit.Warning), office.Text(f.Limit.DocumentName), office.Text(strconv.Itoa(f.Limit.Page)), office.Text(reviews[f.Review])})
+				g.Rows = append(g.Rows, []office.Cell{office.Text(findings[f.Kind]), ends, withWarning(f.Limit.Sentence, f.Limit.Warning), office.Text(f.Limit.FileName), office.Text(strconv.Itoa(f.Limit.Page)), office.Text(reviews[f.Review])})
 			}
 		}
 		more, err := s.ListIssues(ctx, ListIssuesRequestObject{MatterId: r.MatterId})

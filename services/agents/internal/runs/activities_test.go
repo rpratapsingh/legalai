@@ -35,7 +35,7 @@ type world struct {
 	key                     ed25519.PrivateKey
 	firm, asha, matter, run uuid.UUID
 	ended, locked           bool
-	docs                    []*corepb.ReadyDocument
+	docs                    []*corepb.ReadyFile
 	pages                   map[string][]string
 	reply                   func(n int) (string, error)
 	prompts                 []*mpb.GenerateRequest
@@ -75,14 +75,14 @@ func (w work) EndWork(context.Context, *corepb.EndWorkRequest, ...grpc.CallOptio
 	w.ended = true
 	return &corepb.EndWorkResponse{}, nil
 }
-func (w matters) ListReadyDocuments(context.Context, *corepb.ListReadyDocumentsRequest, ...grpc.CallOption) (*corepb.ListReadyDocumentsResponse, error) {
-	return &corepb.ListReadyDocumentsResponse{Documents: w.docs}, nil
+func (w matters) ListReadyFiles(context.Context, *corepb.ListReadyFilesRequest, ...grpc.CallOption) (*corepb.ListReadyFilesResponse, error) {
+	return &corepb.ListReadyFilesResponse{Files: w.docs}, nil
 }
 func (w passages) ListPassages(_ context.Context, in *spb.ListPassagesRequest, _ ...grpc.CallOption) (*spb.ListPassagesResponse, error) {
 	out := &spb.ListPassagesResponse{}
-	for i, text := range w.pages[in.DocumentId] {
+	for i, text := range w.pages[in.FileId] {
 		if i >= int(in.FromOrdinal) && len(out.Passages) < int(in.Limit) {
-			out.Passages = append(out.Passages, &spb.Passage{Id: uuid.NewSHA1(namespace, fmt.Appendf(nil, "%s%d", in.DocumentId, i)).String(), DocumentId: in.DocumentId, DocumentName: "letter.pdf", Page: int32(i + 1), Ordinal: int32(i), Text: text})
+			out.Passages = append(out.Passages, &spb.Passage{Id: uuid.NewSHA1(namespace, fmt.Appendf(nil, "%s%d", in.FileId, i)).String(), FileId: in.FileId, FileName: "letter.pdf", Page: int32(i + 1), Ordinal: int32(i), Text: text})
 		}
 	}
 	return out, nil
@@ -140,7 +140,7 @@ func (w *world) newRun(ask bool) {
 func (w *world) document(pages ...string) string {
 	id := uuid.NewString()
 	w.pages[id] = pages
-	w.docs = append(w.docs, &corepb.ReadyDocument{Id: id, Name: "letter.pdf", Pages: int32(len(pages))})
+	w.docs = append(w.docs, &corepb.ReadyFile{Id: id, Name: "letter.pdf", Pages: int32(len(pages))})
 	return id
 }
 func (w *world) sql(q string, a ...any) {
@@ -243,7 +243,7 @@ func TestTheStartOfThePromptNeverChanges(t *testing.T) {
 
 func TestLimits(t *testing.T) {
 	w := setup(t)
-	if _, err := do[Plan](w, w.a.Plan, w.run.String()); err == nil || w.text("SELECT status||': '||problem FROM agents.runs") != "failed: There are no documents ready to read yet." {
+	if _, err := do[Plan](w, w.a.Plan, w.run.String()); err == nil || w.text("SELECT status||': '||problem FROM agents.runs") != "failed: There are no files ready to read yet." {
 		t.Error("an empty matter was planned")
 	}
 	w.newRun(false)
@@ -340,7 +340,7 @@ func TestHindiDatesDoNotMoveOlderOnes(t *testing.T) {
 	doc := w.document("दिनांक १ मार्च २०२४ को सूचना। Served on 14 March 2024.")
 	passage := uuid.NewSHA1(namespace, fmt.Appendf(nil, "%s%d", doc, 0))
 	before := uuid.NewSHA1(namespace, fmt.Appendf(nil, "%s|0|14 March 2024", passage))
-	w.sql(`INSERT INTO agents.dates (id,firm_id,matter_id,document_id,document_name,passage_id,page,position,day,no_year,written,sentence,review)
+	w.sql(`INSERT INTO agents.dates (id,firm_id,matter_id,file_id,file_name,passage_id,page,position,day,no_year,written,sentence,review)
 		VALUES ($1,$2,$3,$4,'letter.pdf',$5,1,0,'2024-03-14',false,'14 March 2024','Served on 14 March 2024.','confirmed')`, before, w.firm, w.matter, doc, passage)
 	plan, err := do[Plan](w, w.a.Plan, w.run.String())
 	w.must(err)

@@ -108,16 +108,16 @@ func TestWorkLastsOnlyAsLongAsAccess(t *testing.T) {
 	want("an unknown format", export(bilal, "table", id, "pdf"), codes.InvalidArgument)
 	want("an export by a viewer", export(bilal, "table", id, "excel"), codes.OK)
 	var lines int
-	if err := admin.QueryRow(ctx, "SELECT count(*) FROM core.audit_events WHERE action='file.exported' AND person_id=$1 AND detail->>'what'='table' AND detail->>'item'=$2", bilal, id).Scan(&lines); err != nil || lines != 1 {
+	if err := admin.QueryRow(ctx, "SELECT count(*) FROM core.activity WHERE action='file.exported' AND person_id=$1 AND detail->>'what'='table' AND detail->>'item'=$2", bilal, id).Scan(&lines); err != nil || lines != 1 {
 		t.Errorf("the log has %d lines, %v", lines, err)
 	}
 
 	// Pages nobody could read are named, so "not found" can be qualified.
-	sql(`INSERT INTO core.documents (id,firm_id,matter_id,name,bytes,status,pages,warnings,uploaded_by) VALUES ($1,$2,$3,'scan.pdf',1,'ready',9,'["page 2: hard to read, please check","page 3: could not be read","page 7: could not be read"]',$4)`, uuid.New(), firm, matter, asha)
-	want("the files", as(asha, pb.MatterService_ListReadyDocuments_FullMethodName, func(c context.Context) error {
-		r, err := s.ListReadyDocuments(c, &pb.ListReadyDocumentsRequest{MatterId: matter.String()})
-		if err == nil && fmt.Sprint(r.Documents[0].UnreadPages) != "[3 7]" {
-			t.Errorf("unread pages %v", r.Documents[0].UnreadPages)
+	sql(`INSERT INTO core.files (id,firm_id,matter_id,name,bytes,status,pages,warnings,uploaded_by) VALUES ($1,$2,$3,'scan.pdf',1,'ready',9,'["page 2: hard to read, please check","page 3: could not be read","page 7: could not be read"]',$4)`, uuid.New(), firm, matter, asha)
+	want("the files", as(asha, pb.MatterService_ListReadyFiles_FullMethodName, func(c context.Context) error {
+		r, err := s.ListReadyFiles(c, &pb.ListReadyFilesRequest{MatterId: matter.String()})
+		if err == nil && fmt.Sprint(r.Files[0].UnreadPages) != "[3 7]" {
+			t.Errorf("unread pages %v", r.Files[0].UnreadPages)
 		}
 		return err
 	}), codes.OK)

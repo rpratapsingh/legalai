@@ -81,11 +81,11 @@ check("a wrong key gets nothing", scim("GET", "/Users", secret="legalai_sync_wro
 check("a session is no key", asha.call("GET", CORE + "/scim/v2/Users")[0] == 401)
 check("an admin ends the key", nina.call("DELETE", f"{CORE}/sync-keys/{key['id']}")[0] == 204)
 check("which stops it at once", scim("GET", "/Users")[0] == 401)
-said = [e["what"] for e in nina.call("GET", CORE + "/log?kind=access")[1]["entries"]]
+said = [e["what"] for e in nina.call("GET", CORE + "/activity?kind=access")[1]["entries"]]
 check(
     "the log tells what the directory did",
     "User sync deactivated Omar" in said and "Ended a key for user sync" in said,
     said[:8],
 )
-check("and keeps no key", key["key"] not in str(nina.call("GET", CORE + "/log")[1]))
+check("and keeps no key", key["key"] not in str(nina.call("GET", CORE + "/activity")[1]))
 sys.exit(bool(failures))

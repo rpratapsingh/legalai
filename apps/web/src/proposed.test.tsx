@@ -58,5 +58,5 @@ test("a proposed review starts by a click, and a viewer cannot start it", async 
   show(<ProposedReviewCard matterId="p" review={review} canEdit />);
   await userEvent.click(await screen.findByRole("button", { name: "Start this review" }));
   expect(await screen.findByText("Open the review")).toBeTruthy();
-  expect(sent[0]!.body).toEqual({ id: "s2", documentId: "f", playbookId: "b" });
+  expect(sent[0]!.body).toEqual({ id: "s2", fileId: "f", playbookId: "b" });
 });

@@ -103,8 +103,8 @@ func run(ctx context.Context) error {
 	}
 	defer t.Close()
 	w := worker.New(t, reading.Queue, worker.Options{MaxConcurrentActivityExecutionSize: 4, WorkerStopTimeout: 20 * time.Second, Interceptors: []interceptor.WorkerInterceptor{&temporalx.Measured{}}})
-	w.RegisterWorkflowWithOptions(reading.ReadDocument, workflow.RegisterOptions{Name: reading.WorkflowName})
-	w.RegisterActivity(&reading.Activities{Core: corepb.NewDocumentJobServiceClient(core), Search: searchpb.NewSearchServiceClient(search), Files: store, Scanner: scanner, Public: key})
+	w.RegisterWorkflowWithOptions(reading.ReadFile, workflow.RegisterOptions{Name: reading.WorkflowName})
+	w.RegisterActivity(&reading.Activities{Core: corepb.NewFileJobServiceClient(core), Search: searchpb.NewSearchServiceClient(search), Files: store, Scanner: scanner, Public: key})
 	w.RegisterWorkflowWithOptions(erasing.EraseDue, workflow.RegisterOptions{Name: erasing.DueName})
 	w.RegisterWorkflowWithOptions(erasing.Erase, workflow.RegisterOptions{Name: erasing.WorkflowName})
 	w.RegisterActivityWithOptions(&erasing.Activities{Core: corepb.NewDeletionServiceClient(core), Search: searchpb.NewSearchEraseServiceClient(search), Files: store}, activity.RegisterOptions{Name: erasing.Prefix})

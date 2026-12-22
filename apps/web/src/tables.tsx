@@ -120,9 +120,9 @@ const useSuggestions = () =>
   });
 const useFiles = (matterId: string) =>
   useQuery({
-    queryKey: ["documents", matterId],
+    queryKey: ["files", matterId],
     queryFn: async () =>
-      (await read(core.GET("/v1/matters/{matterId}/documents", { params: { path: { matterId } } }))).documents,
+      (await read(core.GET("/v1/matters/{matterId}/files", { params: { path: { matterId } } }))).files,
   });
 
 /** Writes a question of one's own. */
@@ -269,7 +269,7 @@ function NewTable({ matter, onCancel }: { matter: Matter; onCancel: () => void }
       read(
         agents.POST("/v1/matters/{matterId}/tables", {
           params: { path: { matterId: matter.id } },
-          body: { id, title: title.trim(), columns: picked, documents: files },
+          body: { id, title: title.trim(), columns: picked, fileIds: files },
         }),
       ),
     onSuccess: () => {
@@ -373,7 +373,7 @@ export function TableView({ matter, tableId }: { matter: Matter; tableId: string
   const [files, setFiles] = useState<string[]>([]);
   const settle = () => cache.invalidateQueries({ queryKey: key });
   const grow = useMutation({
-    mutationFn: (more: { columns?: ColumnQuestion[]; documents?: string[] }) =>
+    mutationFn: (more: { columns?: ColumnQuestion[]; fileIds?: string[] }) =>
       read(agents.POST("/v1/tables/{tableId}/fills", { params, body: { id: newId(), ...more } })),
     onSuccess: async () => {
       setAdding(undefined);
@@ -399,14 +399,14 @@ export function TableView({ matter, tableId }: { matter: Matter; tableId: string
     );
   const t = table.data,
     edit = canEdit(matter);
-  const at = new Map(t.cells.map((c) => [c.documentId + c.columnId, c]));
+  const at = new Map(t.cells.map((c) => [c.fileId + c.columnId, c]));
   const done = t.cells.filter((c) => c.status !== "queued" && c.status !== "reading").length;
   const doubt = t.cells.filter(toCheck).length,
     again = t.cells.filter(unfinished).length;
   const rows = onlyCheck
     ? t.rows.filter((r) =>
         t.columns.some((c) => {
-          const x = at.get(r.documentId + c.id);
+          const x = at.get(r.fileId + c.id);
           return x && toCheck(x);
         }),
       )
@@ -467,9 +467,9 @@ export function TableView({ matter, tableId }: { matter: Matter; tableId: string
         )}
         {adding === "files" && (
           <div className="pb-4">
-            <Files matterId={matter.id} without={t.rows.map((r) => r.documentId)} chosen={files} onChange={setFiles} />
+            <Files matterId={matter.id} without={t.rows.map((r) => r.fileId)} chosen={files} onChange={setFiles} />
             <div className="mt-2 flex items-center gap-3">
-              <Button disabled={!files.length || grow.isPending} onClick={() => grow.mutate({ documents: files })}>
+              <Button disabled={!files.length || grow.isPending} onClick={() => grow.mutate({ fileIds: files })}>
                 Read these files
               </Button>
               {files.length > 0 && (
@@ -496,7 +496,7 @@ export function TableView({ matter, tableId }: { matter: Matter; tableId: string
             </thead>
             <tbody>
               {rows.map((r) => (
-                <tr key={r.documentId}>
+                <tr key={r.fileId}>
                   <th
                     scope="row"
                     className="sticky left-0 border-b border-line bg-page px-3 py-2 text-left align-top font-normal"
@@ -507,7 +507,7 @@ export function TableView({ matter, tableId }: { matter: Matter; tableId: string
                     <span className="text-xs text-soft">{count(r.pages, "page")}</span>
                   </th>
                   {t.columns.map((c) => {
-                    const x = at.get(r.documentId + c.id);
+                    const x = at.get(r.fileId + c.id);
                     return (
                       <td
                         key={c.id}
@@ -541,7 +541,7 @@ export function TableView({ matter, tableId }: { matter: Matter; tableId: string
           <CellPanel
             key={open.id}
             cell={open}
-            file={t.rows.find((r) => r.documentId === open.documentId)?.name ?? ""}
+            file={t.rows.find((r) => r.fileId === open.fileId)?.name ?? ""}
             column={t.columns.find((c) => c.id === open.columnId)!}
             edit={edit}
             onSource={setSource}
@@ -795,7 +795,7 @@ export function ProposedTableCard({
       read(
         agents.POST("/v1/matters/{matterId}/tables", {
           params: { path: { matterId } },
-          body: { id: table.id, title: table.title, columns: table.columns, documents: table.files.map((f) => f.id) },
+          body: { id: table.id, title: table.title, columns: table.columns, fileIds: table.files.map((f) => f.id) },
         }),
       ),
     onSuccess: async () => {

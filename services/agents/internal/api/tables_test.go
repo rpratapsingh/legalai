@@ -28,7 +28,7 @@ import (
 
 type shelf struct {
 	core
-	files []*corepb.ReadyDocument
+	files []*corepb.ReadyFile
 	log   *exports
 }
 
@@ -46,8 +46,8 @@ func (s shelf) RecordExport(_ context.Context, in *corepb.RecordExportRequest, _
 	return &corepb.RecordExportResponse{}, nil
 }
 
-func (s shelf) ListReadyDocuments(context.Context, *corepb.ListReadyDocumentsRequest, ...grpc.CallOption) (*corepb.ListReadyDocumentsResponse, error) {
-	return &corepb.ListReadyDocumentsResponse{Documents: s.files}, nil
+func (s shelf) ListReadyFiles(context.Context, *corepb.ListReadyFilesRequest, ...grpc.CallOption) (*corepb.ListReadyFilesResponse, error) {
+	return &corepb.ListReadyFilesResponse{Files: s.files}, nil
 }
 
 func TestWhoCanUseATable(t *testing.T) {
@@ -87,7 +87,7 @@ func TestWhoCanUseATable(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	files := []*corepb.ReadyDocument{{Id: uuid.NewString(), Name: "lease.pdf", Pages: 4}, {Id: uuid.NewString(), Name: "scan.pdf", Pages: 3, UnreadPages: []int32{2, 3}}, {Id: uuid.NewString(), Name: "late.pdf", Pages: 1}}
+	files := []*corepb.ReadyFile{{Id: uuid.NewString(), Name: "lease.pdf", Pages: 4}, {Id: uuid.NewString(), Name: "scan.pdf", Pages: 3, UnreadPages: []int32{2, 3}}, {Id: uuid.NewString(), Name: "late.pdf", Pages: 1}}
 	pub, key, _ := ed25519.GenerateKey(nil)
 	jobs, written := &log{}, &exports{}
 	srv := httptest.NewServer(New(Needs{DB: db, Core: shelf{files: files, log: written}, Threads: threads{}, Law: law{}, Jobs: jobs, Table: recipe, Key: pub}))
@@ -116,7 +116,7 @@ func TestWhoCanUseATable(t *testing.T) {
 	new := func(columns, documents string) string {
 		return fmt.Sprintf(`{"id":%q,"title":"Leases","columns":[%s]%s}`, table, columns, documents)
 	}
-	two := fmt.Sprintf(`,"documents":[%q,%q]`, files[0].Id, files[1].Id)
+	two := fmt.Sprintf(`,"fileIds":[%q,%q]`, files[0].Id, files[1].Id)
 	if got := call(viewer, 200, "GET", "/table-suggestions", ""); !strings.Contains(got, `"cells":2000`) || !strings.Contains(got, "Arbitration") {
 		t.Errorf("suggestions: %s", got)
 	}
@@ -132,7 +132,7 @@ func TestWhoCanUseATable(t *testing.T) {
 			t.Fatalf("%s: a table was made", name)
 		}
 	}
-	call(owner, 404, "POST", base, new(column("text", ""), fmt.Sprintf(`,"documents":[%q]`, uuid.NewString()))) // a file of another matter
+	call(owner, 404, "POST", base, new(column("text", ""), fmt.Sprintf(`,"fileIds":[%q]`, uuid.NewString()))) // a file of another matter
 	if len(jobs.lines) != 0 {
 		t.Fatalf("work began: %v", jobs.lines)
 	}
@@ -204,7 +204,7 @@ func TestWhoCanUseATable(t *testing.T) {
 	}
 	// An end date is ours, not the document's, and the file says so.
 	limit := uuid.New()
-	sql(`INSERT INTO agents.limits (id,firm_id,matter_id,document_id,document_name,passage_id,page,position,written,sentence,amount,unit,backwards,start_day,start_written,ends)
+	sql(`INSERT INTO agents.limits (id,firm_id,matter_id,file_id,file_name,passage_id,page,position,written,sentence,amount,unit,backwards,start_day,start_written,ends)
 		VALUES ($1,$2,$3,$1,'notice.pdf',$1,1,0,'within fifteen days','Pay within fifteen days of 14 March 2024.',15,'day',false,'2024-03-14','14 March 2024','2024-03-29')`, limit, firm, matter)
 	sql("INSERT INTO agents.findings (id,firm_id,matter_id,limit_id,kind) VALUES ($1,$2,$3,$4,'time_limit')", uuid.New(), firm, matter, limit)
 	if book, err := excelize.OpenReader(strings.NewReader(call(viewer, 200, "GET", "/matters/"+matter.String()+"/dates/export?as=excel", ""))); err != nil {
@@ -301,7 +301,7 @@ func TestWhoCanUseATable(t *testing.T) {
 	if n := waiting(grow(owner, 202, `,"columns":[`+column("date", "")+`]`)); n != 2 {
 		t.Errorf("a new column asks 2 files: %d", n)
 	}
-	if n := waiting(grow(owner, 202, fmt.Sprintf(`,"documents":[%q,%q]`, files[2].Id, files[0].Id))); n != 3 {
+	if n := waiting(grow(owner, 202, fmt.Sprintf(`,"fileIds":[%q,%q]`, files[2].Id, files[0].Id))); n != 3 {
 		t.Errorf("one new file answers 3 questions: %d", n)
 	}
 	if n := waiting(grow(owner, 202, "")); n != 1 {

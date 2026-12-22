@@ -181,9 +181,9 @@ func TestAccessCannotBeGrantedAroundTheRules(t *testing.T) {
 		"become admin":             w.exec(w.bilal, "UPDATE core.people SET is_admin=true"),
 		"read walls":               w.exec(w.bilal, "SELECT * FROM core.ethical_walls"),
 		"recompute another person": w.exec(w.bilal, "SELECT core.refresh_access($1,$2)", f, u),
-		"edit the audit log":       w.exec(w.asha, "UPDATE core.audit_events SET action='x'"),
-		"delete the audit log":     w.exec(w.asha, "DELETE FROM core.audit_events"),
-		"audit as someone else":    w.exec(w.asha, "INSERT INTO core.audit_events (firm_id,person_id,action) VALUES ($1,$2,'x')", f, u),
+		"edit the audit log":       w.exec(w.asha, "UPDATE core.activity SET action='x'"),
+		"delete the audit log":     w.exec(w.asha, "DELETE FROM core.activity"),
+		"audit as someone else":    w.exec(w.asha, "INSERT INTO core.activity (firm_id,person_id,action) VALUES ($1,$2,'x')", f, u),
 		"turn off the row rules":   w.exec(w.asha, "ALTER TABLE core.matters DISABLE ROW LEVEL SECURITY"),
 		"add a client elsewhere":   w.exec(w.asha, "INSERT INTO core.clients (id,firm_id,name,created_by) VALUES ($1,$2,'x',$3)", uuid.New(), w.outsider.FirmID(), w.outsider.PersonID()),
 	} {
@@ -221,7 +221,7 @@ func TestNoIdentityMeansNoData(t *testing.T) {
 func TestReadsCannotWrite(t *testing.T) {
 	w := setup(t)
 	err := w.db.Read(context.Background(), w.asha, func(tx pgx.Tx) error {
-		_, err := tx.Exec(context.Background(), "INSERT INTO core.audit_events (firm_id,person_id,action) VALUES ($1,$2,'x')", w.asha.FirmID(), w.asha.PersonID())
+		_, err := tx.Exec(context.Background(), "INSERT INTO core.activity (firm_id,person_id,action) VALUES ($1,$2,'x')", w.asha.FirmID(), w.asha.PersonID())
 		return err
 	})
 	if err == nil {

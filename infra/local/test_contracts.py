@@ -29,13 +29,13 @@ _, client = asha.call("POST", "/api/core/v1/clients", {"name": "Contract Test Cl
 _, matter = asha.call(
     "POST", "/api/core/v1/matters", {"clientId": client["id"], "name": "Loom supply", "kind": "contract"}
 )
-docs, base = f"/api/core/v1/matters/{matter['id']}/documents", f"/api/agents/v1/matters/{matter['id']}/contracts"
+docs, base = f"/api/core/v1/matters/{matter['id']}/files", f"/api/agents/v1/matters/{matter['id']}/contracts"
 add(asha, docs, "supply agreement.docx", word(CONTRACT))
-wait("the file", lambda: all(d["status"] == "ready" for d in asha.call("GET", docs)[1]["documents"]) or None)
-file = asha.call("GET", docs)[1]["documents"][0]["id"]
+wait("the file", lambda: all(d["status"] == "ready" for d in asha.call("GET", docs)[1]["files"]) or None)
+file = asha.call("GET", docs)[1]["files"][0]["id"]
 
 review = new()
-body, path = {"id": review, "documentId": file, "playbookId": PLAYBOOK}, f"/api/agents/v1/contracts/{review}"
+body, path = {"id": review, "fileId": file, "playbookId": PLAYBOOK}, f"/api/agents/v1/contracts/{review}"
 check("a colleague cannot review here", bilal.call("POST", base, body)[0] == 404)
 check("a template is not a playbook", asha.call("POST", base, body | {"playbookId": TEMPLATE})[0] == 400)
 check("a review starts once", [asha.call("POST", base, body)[0] for _ in range(2)] == [202, 202])
@@ -85,7 +85,9 @@ for x in r["rules"]:
         )
     elif x["needsYou"]:
         check(f"{x['topic']} is dealt with", asha.call("PUT", rule, {"settled": True})[0] == 204)
-decided = [e["what"] for e in asha.call("GET", f"/api/core/v1/matters/{matter['id']}/log?kind=decisions")[1]["entries"]]
+decided = [
+    e["what"] for e in asha.call("GET", f"/api/core/v1/matters/{matter['id']}/activity?kind=decisions")[1]["entries"]
+]
 check(
     "each decision is in the activity log, without the new words",
     any("with other words" in d or "dealt with" in d for d in decided) and "Settled by a lawyer" not in str(decided),
@@ -99,7 +101,7 @@ check(
     "the results can be taken out, with the edits a lawyer accepted",
     "Limit of liability" in words and ("Settled by a lawyer." in words) == any(x.get("edit") for x in r["rules"]),
 )
-original = asha.call("GET", docs)[1]["documents"]
+original = asha.call("GET", docs)[1]["files"]
 check("the contract itself is unchanged", len(original) == 1 and original[0]["id"] == file)
 
 
@@ -129,11 +131,11 @@ if made["outcome"] == "made":
     wait(
         "the scan of the copy",
         lambda: (
-            any(d["id"] == copy and d["status"] in ("ready", "failed") for d in asha.call("GET", docs)[1]["documents"])
+            any(d["id"] == copy and d["status"] in ("ready", "failed") for d in asha.call("GET", docs)[1]["files"])
             or None
         ),
     )
-    files = asha.call("GET", docs)[1]["documents"]
+    files = asha.call("GET", docs)[1]["files"]
     check(
         "asking twice makes one copy, which was read like an upload",
         len(files) == 2

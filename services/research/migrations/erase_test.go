@@ -44,7 +44,7 @@ func TestErasingThreads(t *testing.T) {
 	}
 	deletion := func(document *uuid.UUID) uuid.UUID {
 		id := uuid.New()
-		sql("INSERT INTO core.deletions (id,firm_id,matter_id,client_id,document_id,matter,client,state,asked_by,decided_by,erase_after) VALUES ($1,$2,$3,$4,$5,'P','C','erasing',$6,$7,now())", id, firm, matter, client, document, asha, uuid.New())
+		sql("INSERT INTO core.deletions (id,firm_id,matter_id,client_id,file_id,matter,client,state,asked_by,decided_by,erase_after) VALUES ($1,$2,$3,$4,$5,'P','C','erasing',$6,$7,now())", id, firm, matter, client, document, asha, uuid.New())
 		return id
 	}
 	const erase = "SELECT research.erase($1,$2,$3)"

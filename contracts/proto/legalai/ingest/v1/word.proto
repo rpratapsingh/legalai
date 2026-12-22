@@ -22,7 +22,7 @@ enum WordOutcome {
 
 message ReadParagraphsRequest {
   string matter_id = 1;
-  string document_id = 2;
+  string file_id = 2;
   int32 from = 3; // the first paragraph to send; 0 is the same as 1
 }
 message ReadParagraphsResponse {
@@ -52,10 +52,10 @@ enum WordPlace {
 
 message MakeEditedCopyRequest {
   string matter_id = 1;
-  string document_id = 2;
+  string file_id = 2;
   // A new document that has no file yet. Its copy waits in quarantine, like an upload:
   // start the reading of the new document, which scans it before anyone can open it.
-  string new_document_id = 3;
+  string new_file_id = 3;
   string author = 4; // the name that the changes and comments carry
   int64 at = 5; // the time they carry, in seconds since 1970
   repeated WordEdit edits = 6;

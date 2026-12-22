@@ -21,7 +21,7 @@ func Read(ctx context.Context, word ipb.WordServiceClient, matter, document uuid
 	var out []*ipb.WordParagraph
 	from := int32(1)
 	for range mostPages {
-		r, err := word.ReadParagraphs(ctx, &ipb.ReadParagraphsRequest{MatterId: matter.String(), DocumentId: document.String(), From: from})
+		r, err := word.ReadParagraphs(ctx, &ipb.ReadParagraphsRequest{MatterId: matter.String(), FileId: document.String(), From: from})
 		if err != nil {
 			return nil, 0, err
 		}

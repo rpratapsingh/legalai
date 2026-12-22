@@ -122,7 +122,7 @@ func (e *Engine) Run(ctx context.Context, q Question, out Out) (Result, error) {
 			}
 			fileWords, fileClose = r.KeywordOnly, r.Closeness
 			for _, p := range r.Passages {
-				files = append(files, Source{Kind: File, ID: p.Id, Title: p.DocumentName, Text: p.Text, Page: int(p.Page)})
+				files = append(files, Source{Kind: File, ID: p.Id, Title: p.FileName, Text: p.Text, Page: int(p.Page)})
 			}
 			return nil
 		})

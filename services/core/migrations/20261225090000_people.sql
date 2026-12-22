@@ -60,7 +60,7 @@ END $$;
 -- +goose StatementBegin
 CREATE FUNCTION core.note_change(p_matter uuid, p_action text, p_detail jsonb) RETURNS void
 LANGUAGE sql SECURITY DEFINER SET search_path = pg_catalog, core AS $$
-  INSERT INTO core.audit_events (firm_id, person_id, matter_id, action, detail) VALUES (core.my_firm(), core.me(), p_matter, p_action, p_detail) $$;
+  INSERT INTO core.activity (firm_id, person_id, matter_id, action, detail) VALUES (core.my_firm(), core.me(), p_matter, p_action, p_detail) $$;
 -- +goose StatementEnd
 -- +goose StatementBegin
 CREATE FUNCTION core.add_person(p_id uuid, p_email text, p_name text, p_admin boolean) RETURNS void
@@ -241,7 +241,7 @@ BEGIN
   IF NOT EXISTS (SELECT 1 FROM core.matter_members WHERE firm_id = core.my_firm() AND matter_id = p_matter AND role = 'owner') THEN
     RAISE EXCEPTION 'a matter needs an owner' USING ERRCODE = '23514';
   END IF;
-  INSERT INTO core.audit_events (firm_id, person_id, matter_id, action, detail)
+  INSERT INTO core.activity (firm_id, person_id, matter_id, action, detail)
   VALUES (core.my_firm(), core.me(), p_matter, 'member.changed', jsonb_build_object('person', p_person, 'role', p_role));
 END $$;
 -- +goose StatementEnd

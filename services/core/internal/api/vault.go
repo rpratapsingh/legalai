@@ -35,7 +35,7 @@ func one(tag pgconn.CommandTag, err error) error {
 // record keeps who did what in the audit list, by ID and never by name.
 func record(ctx context.Context, tx pgx.Tx, matter uuid.UUID, action, what string, ids ...uuid.UUID) error {
 	me := who(ctx)
-	_, err := tx.Exec(ctx, `INSERT INTO core.audit_events (firm_id,person_id,matter_id,action,detail) VALUES ($1,$2,$3,$4,jsonb_build_object($5::text,$6::uuid[]))`,
+	_, err := tx.Exec(ctx, `INSERT INTO core.activity (firm_id,person_id,matter_id,action,detail) VALUES ($1,$2,$3,$4,jsonb_build_object($5::text,$6::uuid[]))`,
 		me.FirmID(), me.PersonID(), matter, action, what, ids)
 	return err
 }
@@ -116,30 +116,30 @@ func inMatter(ctx context.Context, tx pgx.Tx, matter uuid.UUID, folder *uuid.UUI
 	return tx.QueryRow(ctx, `SELECT 1 FROM core.folders WHERE id=$1 AND matter_id=$2`, *folder, matter).Scan(&one)
 }
 
-func (s *server) MoveDocuments(ctx context.Context, r MoveDocumentsRequestObject) (MoveDocumentsResponseObject, error) {
+func (s *server) MoveFiles(ctx context.Context, r MoveFilesRequestObject) (MoveFilesResponseObject, error) {
 	ids := map[uuid.UUID]bool{}
-	for _, id := range r.Body.DocumentIds {
+	for _, id := range r.Body.FileIds {
 		ids[id] = true
 	}
-	if len(ids) == 0 || len(r.Body.DocumentIds) > 500 {
+	if len(ids) == 0 || len(r.Body.FileIds) > 500 {
 		return nil, errInvalid
 	}
-	return MoveDocuments204Response{}, s.db.Write(ctx, who(ctx), func(tx pgx.Tx) error {
+	return MoveFiles204Response{}, s.db.Write(ctx, who(ctx), func(tx pgx.Tx) error {
 		if err := inMatter(ctx, tx, r.MatterId, r.Body.FolderId); err != nil {
 			return err
 		}
-		moved, err := tx.Exec(ctx, `UPDATE core.documents SET folder_id=$3 WHERE matter_id=$1 AND id=ANY($2)`, r.MatterId, r.Body.DocumentIds, r.Body.FolderId)
+		moved, err := tx.Exec(ctx, `UPDATE core.files SET folder_id=$3 WHERE matter_id=$1 AND id=ANY($2)`, r.MatterId, r.Body.FileIds, r.Body.FolderId)
 		if err != nil {
 			return err
 		}
 		if int(moved.RowsAffected()) != len(ids) {
 			return pgx.ErrNoRows // undoes the rest
 		}
-		return record(ctx, tx, r.MatterId, "document.moved", "documents", r.Body.DocumentIds...)
+		return record(ctx, tx, r.MatterId, "file.moved", "files", r.Body.FileIds...)
 	})
 }
 
-func (s *server) SearchDocuments(ctx context.Context, r SearchDocumentsRequestObject) (SearchDocumentsResponseObject, error) {
+func (s *server) SearchFiles(ctx context.Context, r SearchFilesRequestObject) (SearchFilesResponseObject, error) {
 	q, err := clean(&r.Body.Query, 200, true)
 	if err != nil {
 		return nil, err
@@ -151,7 +151,7 @@ func (s *server) SearchDocuments(ctx context.Context, r SearchDocumentsRequestOb
 	if err != nil {
 		return nil, err
 	}
-	out := SearchDocuments200JSONResponse{Hits: []DocumentHit{}, KeywordOnly: found.KeywordOnly}
+	out := SearchFiles200JSONResponse{Hits: []FileHit{}, KeywordOnly: found.KeywordOnly}
 	for _, p := range found.Passages {
 		h, err := hit(p)
 		if err != nil {
@@ -162,10 +162,10 @@ func (s *server) SearchDocuments(ctx context.Context, r SearchDocumentsRequestOb
 	return out, nil
 }
 
-func hit(p *spb.Passage) (h DocumentHit, err error) {
+func hit(p *spb.Passage) (h FileHit, err error) {
 	id, e1 := uuid.Parse(p.Id)
-	document, e2 := uuid.Parse(p.DocumentId)
-	return DocumentHit{PassageId: id, DocumentId: document, Name: p.DocumentName, Page: int(p.Page), Text: p.Text}, errors.Join(e1, e2)
+	document, e2 := uuid.Parse(p.FileId)
+	return FileHit{PassageId: id, FileId: document, Name: p.FileName, Page: int(p.Page), Text: p.Text}, errors.Join(e1, e2)
 }
 
 // FindPassage names the file and page of a cited passage. search checks access,
@@ -184,25 +184,25 @@ func (s *server) FindPassage(ctx context.Context, r FindPassageRequestObject) (F
 			return nil, err
 		}
 		err = s.db.Write(ctx, who(ctx), func(tx pgx.Tx) error {
-			return tx.QueryRow(ctx, `SELECT name FROM core.documents WHERE id=$1 AND matter_id=$2`, h.DocumentId, r.MatterId).Scan(&h.Name)
+			return tx.QueryRow(ctx, `SELECT name FROM core.files WHERE id=$1 AND matter_id=$2`, h.FileId, r.MatterId).Scan(&h.Name)
 		})
 		return FindPassage200JSONResponse(h), err
 	}
 	return nil, pgx.ErrNoRows
 }
 
-// LinkDocument gives a link to one file, for someone who may open it now. The
+// LinkFile gives a link to one file, for someone who may open it now. The
 // link lasts about a minute, so a copied one is soon worthless.
-func (s *server) LinkDocument(ctx context.Context, r LinkDocumentRequestObject) (LinkDocumentResponseObject, error) {
+func (s *server) LinkFile(ctx context.Context, r LinkFileRequestObject) (LinkFileResponseObject, error) {
 	out, me, save := FileLink{Kind: Pdf}, who(ctx), r.Params.Save != nil && *r.Params.Save
 	if err := s.db.Write(ctx, me, func(tx pgx.Tx) error {
-		if err := tx.QueryRow(ctx, `SELECT name FROM core.documents WHERE id=$1 AND matter_id=$2 AND status='ready'`, r.DocumentId, r.MatterId).Scan(&out.Name); err != nil {
+		if err := tx.QueryRow(ctx, `SELECT name FROM core.files WHERE id=$1 AND matter_id=$2 AND status='ready'`, r.FileId, r.MatterId).Scan(&out.Name); err != nil {
 			return err
 		}
 		if save {
-			return record(ctx, tx, r.MatterId, "document.saved", "document", r.DocumentId)
+			return record(ctx, tx, r.MatterId, "file.saved", "file", r.FileId)
 		}
-		return record(ctx, tx, r.MatterId, "document.opened", "document", r.DocumentId)
+		return record(ctx, tx, r.MatterId, "file.opened", "file", r.FileId)
 	}); err != nil {
 		return nil, err
 	}
@@ -213,8 +213,8 @@ func (s *server) LinkDocument(ctx context.Context, r LinkDocumentRequestObject) 
 		}
 	}
 	var err error
-	out.Url, err = s.files.OpenURL(ctx, files.Key(me.FirmID(), r.MatterId, r.DocumentId, part))
-	return LinkDocument200JSONResponse(out), err
+	out.Url, err = s.files.OpenURL(ctx, files.Key(me.FirmID(), r.MatterId, r.FileId, part))
+	return LinkFile200JSONResponse(out), err
 }
 
 // ReadAsTemplate gives the wording of a file that was scanned when it was added.
@@ -223,10 +223,10 @@ func (s *server) ReadAsTemplate(ctx context.Context, r ReadAsTemplateRequestObje
 	me := who(ctx)
 	var name string
 	if err := s.db.Write(ctx, me, func(tx pgx.Tx) error {
-		if err := tx.QueryRow(ctx, `SELECT name FROM core.documents WHERE id=$1 AND matter_id=$2 AND status='ready'`, r.DocumentId, r.MatterId).Scan(&name); err != nil {
+		if err := tx.QueryRow(ctx, `SELECT name FROM core.files WHERE id=$1 AND matter_id=$2 AND status='ready'`, r.FileId, r.MatterId).Scan(&name); err != nil {
 			return err
 		}
-		return record(ctx, tx, r.MatterId, "document.opened", "document", r.DocumentId)
+		return record(ctx, tx, r.MatterId, "file.opened", "file", r.FileId)
 	}); err != nil {
 		return nil, err
 	}
@@ -235,7 +235,7 @@ func (s *server) ReadAsTemplate(ctx context.Context, r ReadAsTemplateRequestObje
 	}
 	c, cancel := context.WithTimeout(authz.Pass(ctx, me), unlockTime)
 	defer cancel()
-	all, outcome, err := wordfile.Read(c, s.word, r.MatterId, r.DocumentId)
+	all, outcome, err := wordfile.Read(c, s.word, r.MatterId, r.FileId)
 	if err != nil {
 		return nil, errors.New("the file could not be read just now")
 	}
@@ -265,48 +265,48 @@ func (s *server) ReadAsTemplate(ctx context.Context, r ReadAsTemplateRequestObje
 // unlockTime is shorter than the minute after which the gateway gives up.
 const unlockTime = 50 * time.Second
 
-// UnlockDocument passes the password on once and forgets it. Nothing here may
+// UnlockFile passes the password on once and forgets it. Nothing here may
 // log, store or return the request.
-func (s *server) UnlockDocument(ctx context.Context, r UnlockDocumentRequestObject) (UnlockDocumentResponseObject, error) {
+func (s *server) UnlockFile(ctx context.Context, r UnlockFileRequestObject) (UnlockFileResponseObject, error) {
 	if n := len([]rune(r.Body.Password)); n == 0 || n > 500 {
 		return nil, errInvalid
 	}
 	me := who(ctx)
 	var left, wait int
 	if err := s.db.Write(ctx, me, func(tx pgx.Tx) error {
-		return tx.QueryRow(ctx, `SELECT tries_left, wait_minutes FROM core.claim_password_try($1,$2)`, r.MatterId, r.DocumentId).Scan(&left, &wait)
+		return tx.QueryRow(ctx, `SELECT tries_left, wait_minutes FROM core.claim_password_try($1,$2)`, r.MatterId, r.FileId).Scan(&left, &wait)
 	}); err != nil {
 		return nil, err
 	}
 	if left < 0 {
-		return UnlockDocument429JSONResponse{Minutes: wait}, nil
+		return UnlockFile429JSONResponse{Minutes: wait}, nil
 	}
 	c, cancel := context.WithTimeout(authz.Pass(ctx, me), unlockTime)
 	defer cancel()
-	done, err := s.unlock.Unlock(c, &ipb.UnlockRequest{MatterId: r.MatterId.String(), DocumentId: r.DocumentId.String(), Password: r.Body.Password})
+	done, err := s.unlock.Unlock(c, &ipb.UnlockRequest{MatterId: r.MatterId.String(), FileId: r.FileId.String(), Password: r.Body.Password})
 	if err != nil {
 		return nil, errors.New("the file could not be unlocked just now")
 	}
 	switch done.Outcome {
 	case ipb.Outcome_OUTCOME_UNLOCKED:
 	case ipb.Outcome_OUTCOME_UNREADABLE:
-		return UnlockDocument422JSONResponse{Reason: StillLockedReasonUnreadable, TriesLeft: left}, nil
+		return UnlockFile422JSONResponse{Reason: StillLockedReasonUnreadable, TriesLeft: left}, nil
 	default:
-		return UnlockDocument422JSONResponse{Reason: StillLockedReasonWrongPassword, TriesLeft: left}, nil
+		return UnlockFile422JSONResponse{Reason: StillLockedReasonWrongPassword, TriesLeft: left}, nil
 	}
 	if err := s.db.Write(ctx, me, func(tx pgx.Tx) error {
-		if _, err := tx.Exec(ctx, `SELECT core.document_unlocked($1,$2,$3)`, r.MatterId, r.DocumentId, done.Bytes); err != nil {
+		if _, err := tx.Exec(ctx, `SELECT core.file_unlocked($1,$2,$3)`, r.MatterId, r.FileId, done.Bytes); err != nil {
 			return err
 		}
-		return record(ctx, tx, r.MatterId, "document.unlocked", "document", r.DocumentId)
+		return record(ctx, tx, r.MatterId, "file.unlocked", "file", r.FileId)
 	}); err != nil {
 		return nil, err
 	}
-	if err := s.jobs.ReadUnlocked(ctx, r.DocumentId); err != nil {
+	if err := s.jobs.ReadUnlocked(ctx, r.FileId); err != nil {
 		return nil, errors.Join(err, s.db.Write(context.WithoutCancel(ctx), me, func(tx pgx.Tx) error {
-			_, err := tx.Exec(ctx, `SELECT core.document_locked_again($1)`, r.DocumentId)
+			_, err := tx.Exec(ctx, `SELECT core.file_locked_again($1)`, r.FileId)
 			return err
 		}))
 	}
-	return UnlockDocument202Response{}, nil
+	return UnlockFile202Response{}, nil
 }

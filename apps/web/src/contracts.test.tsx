@@ -49,8 +49,8 @@ const rule = (id: string, over: Partial<ContractRule> = {}): ContractRule => ({
 const review = (over: Partial<ContractReview> = {}): ContractReview => ({
   id: "r",
   matterId: "p",
-  documentId: "d",
-  document: "supply.docx",
+  fileId: "d",
+  fileName: "supply.docx",
   pages: 4,
   unread: "",
   playbook: "Buyer",
@@ -118,8 +118,8 @@ test("a review needs a file and an approved playbook", async () => {
   const sent = serve({
     "/matters/p/contracts": { reviews: [] },
     "/library": { items: [line("good"), line("old", { retired: true }), line("text", { kind: "template" })] },
-    "/matters/p/documents": {
-      documents: [
+    "/matters/p/files": {
+      files: [
         { id: "f", name: "supply.docx", status: "ready", pages: 4 },
         { id: "g", name: "late.pdf", status: "reading" },
       ],
@@ -134,7 +134,7 @@ test("a review needs a file and an approved playbook", async () => {
   await userEvent.click(await screen.findByLabelText(/B good/));
   await userEvent.click(start);
   await waitFor(() => expect(went).toHaveBeenCalled());
-  expect(sent[0]).toMatchObject({ to: "POST /matters/p/contracts", body: { documentId: "f", playbookId: "good" } });
+  expect(sent[0]).toMatchObject({ to: "POST /matters/p/contracts", body: { fileId: "f", playbookId: "good" } });
 });
 
 test("each rule shows its result, its place and one edit to decide", async () => {
@@ -212,11 +212,11 @@ test("accepted edits go into a copy, and what is not in it is said", async () =>
           notMade: [{ topic: "Notice", reason: "repeated" }],
         });
       }
-      if (path.endsWith("/documents")) {
+      if (path.endsWith("/files")) {
         const now = scanned;
         scanned = true;
         return json({
-          documents: [
+          files: [
             {
               id: (asked[0] as { id: string }).id,
               name: "supply (edits).docx",
@@ -243,9 +243,9 @@ test("accepted edits go into a copy, and what is not in it is said", async () =>
 });
 
 test("no copy is offered to a viewer or for a PDF", async () => {
-  const c = (document: string) =>
+  const c = (fileName: string) =>
     review({
-      document,
+      fileName,
       rules: [rule("cap", { edit: { old: "a", new: "b", fromPlaybook: false, decision: "accepted" } })],
     });
   serve({ "/contracts/r": c("supply.docx") });

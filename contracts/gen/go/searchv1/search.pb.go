@@ -84,8 +84,8 @@ func (x *NewPassage) GetText() string {
 type PutPassagesRequest struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
 	MatterId      string                 `protobuf:"bytes,1,opt,name=matter_id,json=matterId,proto3" json:"matter_id,omitempty"`
-	DocumentId    string                 `protobuf:"bytes,2,opt,name=document_id,json=documentId,proto3" json:"document_id,omitempty"`
-	DocumentName  string                 `protobuf:"bytes,3,opt,name=document_name,json=documentName,proto3" json:"document_name,omitempty"`
+	FileId        string                 `protobuf:"bytes,2,opt,name=file_id,json=fileId,proto3" json:"file_id,omitempty"`
+	FileName      string                 `protobuf:"bytes,3,opt,name=file_name,json=fileName,proto3" json:"file_name,omitempty"`
 	Passages      []*NewPassage          `protobuf:"bytes,4,rep,name=passages,proto3" json:"passages,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
@@ -128,16 +128,16 @@ func (x *PutPassagesRequest) GetMatterId() string {
 	return ""
 }
 
-func (x *PutPassagesRequest) GetDocumentId() string {
+func (x *PutPassagesRequest) GetFileId() string {
 	if x != nil {
-		return x.DocumentId
+		return x.FileId
 	}
 	return ""
 }
 
-func (x *PutPassagesRequest) GetDocumentName() string {
+func (x *PutPassagesRequest) GetFileName() string {
 	if x != nil {
-		return x.DocumentName
+		return x.FileName
 	}
 	return ""
 }
@@ -190,7 +190,7 @@ type SearchMatterRequest struct {
 	MatterId      string                 `protobuf:"bytes,1,opt,name=matter_id,json=matterId,proto3" json:"matter_id,omitempty"`
 	Query         string                 `protobuf:"bytes,2,opt,name=query,proto3" json:"query,omitempty"`
 	Limit         int32                  `protobuf:"varint,3,opt,name=limit,proto3" json:"limit,omitempty"`
-	DocumentIds   []string               `protobuf:"bytes,4,rep,name=document_ids,json=documentIds,proto3" json:"document_ids,omitempty"` // only these files; empty for all
+	FileIds       []string               `protobuf:"bytes,4,rep,name=file_ids,json=fileIds,proto3" json:"file_ids,omitempty"` // only these files; empty for all
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -246,9 +246,9 @@ func (x *SearchMatterRequest) GetLimit() int32 {
 	return 0
 }
 
-func (x *SearchMatterRequest) GetDocumentIds() []string {
+func (x *SearchMatterRequest) GetFileIds() []string {
 	if x != nil {
-		return x.DocumentIds
+		return x.FileIds
 	}
 	return nil
 }
@@ -406,8 +406,8 @@ func (x *GetContextResponse) GetPassages() []*Passage {
 type Passage struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
 	Id            string                 `protobuf:"bytes,1,opt,name=id,proto3" json:"id,omitempty"`
-	DocumentId    string                 `protobuf:"bytes,2,opt,name=document_id,json=documentId,proto3" json:"document_id,omitempty"`
-	DocumentName  string                 `protobuf:"bytes,3,opt,name=document_name,json=documentName,proto3" json:"document_name,omitempty"`
+	FileId        string                 `protobuf:"bytes,2,opt,name=file_id,json=fileId,proto3" json:"file_id,omitempty"`
+	FileName      string                 `protobuf:"bytes,3,opt,name=file_name,json=fileName,proto3" json:"file_name,omitempty"`
 	Page          int32                  `protobuf:"varint,4,opt,name=page,proto3" json:"page,omitempty"`
 	Text          string                 `protobuf:"bytes,5,opt,name=text,proto3" json:"text,omitempty"`
 	Ordinal       int32                  `protobuf:"varint,6,opt,name=ordinal,proto3" json:"ordinal,omitempty"`
@@ -452,16 +452,16 @@ func (x *Passage) GetId() string {
 	return ""
 }
 
-func (x *Passage) GetDocumentId() string {
+func (x *Passage) GetFileId() string {
 	if x != nil {
-		return x.DocumentId
+		return x.FileId
 	}
 	return ""
 }
 
-func (x *Passage) GetDocumentName() string {
+func (x *Passage) GetFileName() string {
 	if x != nil {
-		return x.DocumentName
+		return x.FileName
 	}
 	return ""
 }
@@ -489,7 +489,7 @@ func (x *Passage) GetOrdinal() int32 {
 
 type ListPassagesRequest struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
-	DocumentId    string                 `protobuf:"bytes,1,opt,name=document_id,json=documentId,proto3" json:"document_id,omitempty"`
+	FileId        string                 `protobuf:"bytes,1,opt,name=file_id,json=fileId,proto3" json:"file_id,omitempty"`
 	FromOrdinal   int32                  `protobuf:"varint,2,opt,name=from_ordinal,json=fromOrdinal,proto3" json:"from_ordinal,omitempty"`
 	Limit         int32                  `protobuf:"varint,3,opt,name=limit,proto3" json:"limit,omitempty"`
 	unknownFields protoimpl.UnknownFields
@@ -526,9 +526,9 @@ func (*ListPassagesRequest) Descriptor() ([]byte, []int) {
 	return file_legalai_search_v1_search_proto_rawDescGZIP(), []int{8}
 }
 
-func (x *ListPassagesRequest) GetDocumentId() string {
+func (x *ListPassagesRequest) GetFileId() string {
 	if x != nil {
-		return x.DocumentId
+		return x.FileId
 	}
 	return ""
 }
@@ -800,19 +800,18 @@ const file_legalai_search_v1_search_proto_rawDesc = "" +
 	"NewPassage\x12\x18\n" +
 	"\aordinal\x18\x01 \x01(\x05R\aordinal\x12\x12\n" +
 	"\x04page\x18\x02 \x01(\x05R\x04page\x12\x12\n" +
-	"\x04text\x18\x03 \x01(\tR\x04text\"\xb2\x01\n" +
+	"\x04text\x18\x03 \x01(\tR\x04text\"\xa2\x01\n" +
 	"\x12PutPassagesRequest\x12\x1b\n" +
-	"\tmatter_id\x18\x01 \x01(\tR\bmatterId\x12\x1f\n" +
-	"\vdocument_id\x18\x02 \x01(\tR\n" +
-	"documentId\x12#\n" +
-	"\rdocument_name\x18\x03 \x01(\tR\fdocumentName\x129\n" +
+	"\tmatter_id\x18\x01 \x01(\tR\bmatterId\x12\x17\n" +
+	"\afile_id\x18\x02 \x01(\tR\x06fileId\x12\x1b\n" +
+	"\tfile_name\x18\x03 \x01(\tR\bfileName\x129\n" +
 	"\bpassages\x18\x04 \x03(\v2\x1d.legalai.search.v1.NewPassageR\bpassages\"\x15\n" +
-	"\x13PutPassagesResponse\"\x81\x01\n" +
+	"\x13PutPassagesResponse\"y\n" +
 	"\x13SearchMatterRequest\x12\x1b\n" +
 	"\tmatter_id\x18\x01 \x01(\tR\bmatterId\x12\x14\n" +
 	"\x05query\x18\x02 \x01(\tR\x05query\x12\x14\n" +
-	"\x05limit\x18\x03 \x01(\x05R\x05limit\x12!\n" +
-	"\fdocument_ids\x18\x04 \x03(\tR\vdocumentIds\"\x8f\x01\n" +
+	"\x05limit\x18\x03 \x01(\x05R\x05limit\x12\x19\n" +
+	"\bfile_ids\x18\x04 \x03(\tR\afileIds\"\x8f\x01\n" +
 	"\x14SearchMatterResponse\x126\n" +
 	"\bpassages\x18\x01 \x03(\v2\x1a.legalai.search.v1.PassageR\bpassages\x12!\n" +
 	"\fkeyword_only\x18\x02 \x01(\bR\vkeywordOnly\x12\x1c\n" +
@@ -820,18 +819,16 @@ const file_legalai_search_v1_search_proto_rawDesc = "" +
 	"\x11GetContextRequest\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\"L\n" +
 	"\x12GetContextResponse\x126\n" +
-	"\bpassages\x18\x01 \x03(\v2\x1a.legalai.search.v1.PassageR\bpassages\"\xa1\x01\n" +
+	"\bpassages\x18\x01 \x03(\v2\x1a.legalai.search.v1.PassageR\bpassages\"\x91\x01\n" +
 	"\aPassage\x12\x0e\n" +
-	"\x02id\x18\x01 \x01(\tR\x02id\x12\x1f\n" +
-	"\vdocument_id\x18\x02 \x01(\tR\n" +
-	"documentId\x12#\n" +
-	"\rdocument_name\x18\x03 \x01(\tR\fdocumentName\x12\x12\n" +
+	"\x02id\x18\x01 \x01(\tR\x02id\x12\x17\n" +
+	"\afile_id\x18\x02 \x01(\tR\x06fileId\x12\x1b\n" +
+	"\tfile_name\x18\x03 \x01(\tR\bfileName\x12\x12\n" +
 	"\x04page\x18\x04 \x01(\x05R\x04page\x12\x12\n" +
 	"\x04text\x18\x05 \x01(\tR\x04text\x12\x18\n" +
-	"\aordinal\x18\x06 \x01(\x05R\aordinal\"o\n" +
-	"\x13ListPassagesRequest\x12\x1f\n" +
-	"\vdocument_id\x18\x01 \x01(\tR\n" +
-	"documentId\x12!\n" +
+	"\aordinal\x18\x06 \x01(\x05R\aordinal\"g\n" +
+	"\x13ListPassagesRequest\x12\x17\n" +
+	"\afile_id\x18\x01 \x01(\tR\x06fileId\x12!\n" +
 	"\ffrom_ordinal\x18\x02 \x01(\x05R\vfromOrdinal\x12\x14\n" +
 	"\x05limit\x18\x03 \x01(\x05R\x05limit\"N\n" +
 	"\x14ListPassagesResponse\x126\n" +

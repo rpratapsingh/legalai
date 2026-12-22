@@ -14,11 +14,11 @@ asha, bilal, admin = (Person().sign_in(n) for n in ("asha", "bilal", "admin"))
 _, client = asha.call("POST", CORE + "/clients", {"name": f"Log Test Client {uuid.uuid4().hex[:6]}"})
 _, matter = asha.call("POST", CORE + "/matters", {"clientId": client["id"], "name": "Loom papers", "kind": "contract"})
 at = f"{CORE}/matters/{matter['id']}"
-docs = at + "/documents"
+docs = at + "/files"
 add(asha, docs, f"{ODD} agreement.pdf", typed_pdf([*TYPED, f"The {ODD} loom is delivered within ten days of notice."]))
-file = wait("the file", lambda: (d := asha.call("GET", docs)[1]["documents"][0])["status"] == "ready" and d or None)
+file = wait("the file", lambda: (d := asha.call("GET", docs)[1]["files"][0])["status"] == "ready" and d or None)
 asha.call("POST", at + "/folders", {"name": f"{ODD} folder"})
-code, hits = asha.call("POST", at + "/documents/search", {"query": f"{ODD} loom"})
+code, hits = asha.call("POST", at + "/files/search", {"query": f"{ODD} loom"})
 check("the file is found by its words", code == 200 and hits["hits"], (code, hits))
 passage = hits["hits"][0]["passageId"]
 for _ in range(2):
@@ -51,7 +51,7 @@ def save(who, path):
 
 
 save(asha, f"{AGENTS}/tables/{table}/export?as=word")
-code, log = admin.call("GET", f"{CORE}/log?matter={matter['id']}")
+code, log = admin.call("GET", f"{CORE}/activity?matter={matter['id']}")
 said = [e["what"] for e in log["entries"]]
 for what in (
     "Created the matter",
@@ -74,19 +74,19 @@ check(
 check("the admin still cannot open the matter", admin.call("GET", at)[0] == 404)
 check(
     "the owner reads the matter's own log",
-    [e["what"] for e in asha.call("GET", at + "/log")[1]["entries"]][-1] == "Created the matter",
+    [e["what"] for e in asha.call("GET", at + "/activity")[1]["entries"]][-1] == "Created the matter",
 )
 check(
     "others do not",
-    bilal.call("GET", at + "/log")[0] == 404
-    and bilal.call("GET", CORE + "/log")[0] == 404
-    and asha.call("GET", CORE + "/log")[0] == 404,
+    bilal.call("GET", at + "/activity")[0] == 404
+    and bilal.call("GET", CORE + "/activity")[0] == 404
+    and asha.call("GET", CORE + "/activity")[0] == 404,
 )
-book = save(admin, f"{CORE}/log/export?matter={matter['id']}")
+book = save(admin, f"{CORE}/activity/export?matter={matter['id']}")
 words = " ".join(book.read(n).decode(errors="replace") for n in book.namelist())
 check("the Excel file holds the same", "Started filling a table" in words and "Loom papers" in words)
 check("the odd word is nowhere in the log or the file", ODD.lower() not in (str(log) + words).lower())
-latest = admin.call("GET", CORE + "/log?kind=exports")[1]["entries"][0]
+latest = admin.call("GET", CORE + "/activity?kind=exports")[1]["entries"][0]
 # One more than above: the owner read the log in between, which is an entry too.
 check(
     "saving it is in the log",

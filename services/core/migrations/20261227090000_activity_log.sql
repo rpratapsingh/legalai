@@ -6,18 +6,18 @@
 CREATE FUNCTION core.only_ids(p jsonb) RETURNS boolean LANGUAGE sql IMMUTABLE SET search_path = pg_catalog AS $$
   SELECT NOT EXISTS (SELECT 1 FROM jsonb_path_query(p, 'strict $.**') v WHERE jsonb_typeof(v) = 'string' AND (v #>> '{}') !~ '^[a-z0-9_-]{0,40}$') $$;
 -- +goose StatementEnd
-ALTER TABLE core.audit_events ADD CONSTRAINT only_ids CHECK (core.only_ids(detail));
-CREATE INDEX ON core.audit_events (firm_id, id DESC);
-CREATE INDEX ON core.audit_events (firm_id, matter_id, id DESC);
-CREATE INDEX ON core.audit_events (firm_id, person_id, action, at DESC);
+ALTER TABLE core.activity ADD CONSTRAINT only_ids CHECK (core.only_ids(detail));
+CREATE INDEX ON core.activity (firm_id, id DESC);
+CREATE INDEX ON core.activity (firm_id, matter_id, id DESC);
+CREATE INDEX ON core.activity (firm_id, person_id, action, at DESC);
 -- Nobody changes an entry, whoever they are. The time is always the real one.
 -- +goose StatementBegin
 CREATE FUNCTION core.keep_log() RETURNS trigger LANGUAGE plpgsql SET search_path = pg_catalog AS $$
 BEGIN RAISE EXCEPTION 'the activity log cannot be changed' USING ERRCODE = '42501'; END $$;
 -- +goose StatementEnd
-CREATE TRIGGER never_changed BEFORE UPDATE OR DELETE ON core.audit_events FOR EACH ROW EXECUTE FUNCTION core.keep_log();
-REVOKE INSERT ON core.audit_events FROM app_core;
-GRANT INSERT (firm_id, person_id, matter_id, action, detail) ON core.audit_events TO app_core;
+CREATE TRIGGER never_changed BEFORE UPDATE OR DELETE ON core.activity FOR EACH ROW EXECUTE FUNCTION core.keep_log();
+REVOKE INSERT ON core.activity FROM app_core;
+GRANT INSERT (firm_id, person_id, matter_id, action, detail) ON core.activity TO app_core;
 
 -- What people look at and ask. Looking at the same thing again within the hour is
 -- one entry, so reloading a page does not fill the log.
@@ -31,7 +31,7 @@ BEGIN
     OR NOT EXISTS (SELECT 1 FROM core.matter_access WHERE firm_id = core.my_firm() AND person_id = core.me() AND matter_id = p_matter) THEN
     RAISE EXCEPTION 'not found' USING ERRCODE = 'P0002';
   END IF;
-  IF p_action LIKE '%.opened' AND EXISTS (SELECT 1 FROM core.audit_events WHERE firm_id = core.my_firm() AND person_id = core.me() AND action = p_action
+  IF p_action LIKE '%.opened' AND EXISTS (SELECT 1 FROM core.activity WHERE firm_id = core.my_firm() AND person_id = core.me() AND action = p_action
       AND at > now() - interval '1 hour' AND matter_id IS NOT DISTINCT FROM p_matter AND detail = d) THEN RETURN; END IF;
   PERFORM core.note_change(p_matter, p_action, d);
 END $$;
@@ -45,7 +45,7 @@ DECLARE u core.people;
 BEGIN
   SELECT * INTO u FROM core.people WHERE lower(email) = lower(p_email);
   IF NOT FOUND THEN RETURN false; END IF;
-  INSERT INTO core.audit_events (firm_id, person_id, action) VALUES (u.firm_id, u.id, CASE WHEN u.active THEN 'session.started' ELSE 'session.refused' END);
+  INSERT INTO core.activity (firm_id, person_id, action) VALUES (u.firm_id, u.id, CASE WHEN u.active THEN 'session.started' ELSE 'session.refused' END);
   IF u.active THEN INSERT INTO core.sessions (token_hash, firm_id, person_id) VALUES (p_hash, u.firm_id, u.id); END IF;
   RETURN u.active;
 END $$;
@@ -54,7 +54,7 @@ END $$;
 CREATE OR REPLACE FUNCTION core.end_session(p_hash bytea) RETURNS void
 LANGUAGE sql SECURITY DEFINER SET search_path = pg_catalog, core AS $$
   WITH s AS (DELETE FROM core.sessions WHERE token_hash = p_hash RETURNING firm_id, person_id)
-  INSERT INTO core.audit_events (firm_id, person_id, action) SELECT firm_id, person_id, 'session.ended' FROM s $$;
+  INSERT INTO core.activity (firm_id, person_id, action) SELECT firm_id, person_id, 'session.ended' FROM s $$;
 -- +goose StatementEnd
 -- An admin reads the whole firm's log, an owner that of one matter.
 --   A matter that a wall hides from the admin is "restricted": no name, no details.
@@ -73,7 +73,7 @@ BEGIN
     CASE WHEN h.hidden THEN NULL ELSE p.name END, CASE WHEN h.hidden THEN NULL ELSE c.name END, h.hidden,
     CASE WHEN h.hidden THEN NULL ELSE coalesce(nullif(u.name, ''), u.email, g.name) END,
     CASE WHEN h.hidden THEN '{}' ELSE e.detail || jsonb_build_object('gone', e.matter_id IS NOT NULL AND p.id IS NULL) END
-  FROM core.audit_events e
+  FROM core.activity e
   LEFT JOIN core.people w ON w.firm_id = e.firm_id AND w.id = e.person_id
   LEFT JOIN core.matters p ON p.firm_id = e.firm_id AND p.id = e.matter_id
   LEFT JOIN core.clients c ON c.firm_id = e.firm_id AND c.id = coalesce(p.client_id, (e.detail->>'client')::uuid)
@@ -100,7 +100,7 @@ LANGUAGE plpgsql SECURITY DEFINER SET search_path = pg_catalog, core AS $$
 BEGIN
   WITH u AS (SELECT firm_id, id FROM core.people WHERE lower(email) = lower(p_email) AND active),
   s AS (INSERT INTO core.sessions (token_hash, firm_id, person_id) SELECT p_hash, firm_id, id FROM u RETURNING firm_id, person_id)
-  INSERT INTO core.audit_events (firm_id, person_id, action) SELECT firm_id, person_id, 'session.started' FROM s;
+  INSERT INTO core.activity (firm_id, person_id, action) SELECT firm_id, person_id, 'session.started' FROM s;
   RETURN FOUND;
 END $$;
 -- +goose StatementEnd
@@ -108,10 +108,10 @@ END $$;
 CREATE OR REPLACE FUNCTION core.end_session(p_hash bytea) RETURNS void
 LANGUAGE sql SECURITY DEFINER SET search_path = pg_catalog, core AS $$ DELETE FROM core.sessions WHERE token_hash = p_hash $$;
 -- +goose StatementEnd
-DROP TRIGGER never_changed ON core.audit_events;
+DROP TRIGGER never_changed ON core.activity;
 DROP FUNCTION core.keep_log();
-ALTER TABLE core.audit_events DROP CONSTRAINT only_ids;
+ALTER TABLE core.activity DROP CONSTRAINT only_ids;
 DROP FUNCTION core.only_ids(jsonb);
-DROP INDEX core.audit_events_firm_id_id_idx, core.audit_events_firm_id_matter_id_id_idx, core.audit_events_firm_id_person_id_action_at_idx;
-REVOKE INSERT (firm_id, person_id, matter_id, action, detail) ON core.audit_events FROM app_core;
-GRANT INSERT ON core.audit_events TO app_core;
+DROP INDEX core.activity_firm_id_id_idx, core.activity_firm_id_matter_id_id_idx, core.activity_firm_id_person_id_action_at_idx;
+REVOKE INSERT (firm_id, person_id, matter_id, action, detail) ON core.activity FROM app_core;
+GRANT INSERT ON core.activity TO app_core;

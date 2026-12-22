@@ -60,7 +60,7 @@ func (s *storage) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 
 // keeper is core: it knows the document and remembers what it was told.
 type keeper struct {
-	corepb.DocumentJobServiceClient
+	corepb.FileJobServiceClient
 	job  *corepb.OpenJobResponse
 	mu   sync.Mutex
 	said []*corepb.ReportProgressRequest
@@ -123,7 +123,7 @@ func (w *world) path(place string) string {
 func (w *world) run() {
 	w.t.Helper()
 	began := w.env.Now()
-	w.env.ExecuteWorkflow(ReadDocument, w.doc)
+	w.env.ExecuteWorkflow(ReadFile, w.doc)
 	w.waited = w.env.Now().Sub(began)
 	if !w.env.IsWorkflowCompleted() || w.env.GetWorkflowError() != nil {
 		w.t.Fatalf("completed %v, error %v", w.env.IsWorkflowCompleted(), w.env.GetWorkflowError())

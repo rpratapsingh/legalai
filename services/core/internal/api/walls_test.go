@@ -15,7 +15,7 @@ import (
 func (o *testFirm) wall(want int, by uuid.UUID, side string, who uuid.UUID, what string, target uuid.UUID) string {
 	o.t.Helper()
 	id := uuid.NewString()
-	o.ok(want, by, "POST", "/walls", fmt.Sprintf(`{"id":%q,%q:%q,%q:%q,"reason":"acted for the other side"}`, id, side, who, what, target))
+	o.ok(want, by, "POST", "/ethical-walls", fmt.Sprintf(`{"id":%q,%q:%q,%q:%q,"reason":"acted for the other side"}`, id, side, who, what, target))
 	return id
 }
 
@@ -23,7 +23,7 @@ func TestWallsKeepPeopleApart(t *testing.T) {
 	o := newOffice(t)
 	matter := "/matters/" + o.matter.String()
 	for name, who := range map[string]uuid.UUID{"owner": o.asha, "viewer": o.vera, "outsider": o.omar} {
-		if got, _ := o.call(who, "GET", "/walls", ""); got != 404 {
+		if got, _ := o.call(who, "GET", "/ethical-walls", ""); got != 404 {
 			t.Errorf("%s got %d for the list of walls", name, got)
 		}
 		if got, _ := o.call(who, "GET", "/wall-targets?name=ma", ""); got != 404 {
@@ -49,27 +49,27 @@ func TestWallsKeepPeopleApart(t *testing.T) {
 		t.Errorf("an editor was told: %s", got)
 	}
 
-	got := o.ok(200, o.boss, "GET", "/walls", "")
+	got := o.ok(200, o.boss, "GET", "/ethical-walls", "")
 	if !strings.Contains(got, id) || !strings.Contains(got, `"who":"Vera"`) || !strings.Contains(got, `"target":"Matter"`) || !strings.Contains(got, `"createdBy":"Boss"`) {
 		t.Errorf("the list says %s", got)
 	}
-	if got := o.ok(200, o.eve, "GET", "/walls", ""); !strings.Contains(got, `"walls":[]`) {
+	if got := o.ok(200, o.eve, "GET", "/ethical-walls", ""); !strings.Contains(got, `"walls":[]`) {
 		t.Errorf("another firm sees %s", got)
 	}
-	o.ok(404, o.eve, "DELETE", "/walls/"+id, "")
-	o.ok(404, o.asha, "DELETE", "/walls/"+id, "")
-	o.ok(204, o.boss, "DELETE", "/walls/"+id, "")
-	o.ok(404, o.boss, "DELETE", "/walls/"+id, "")
+	o.ok(404, o.eve, "DELETE", "/ethical-walls/"+id, "")
+	o.ok(404, o.asha, "DELETE", "/ethical-walls/"+id, "")
+	o.ok(204, o.boss, "DELETE", "/ethical-walls/"+id, "")
+	o.ok(404, o.boss, "DELETE", "/ethical-walls/"+id, "")
 	o.ok(200, o.vera, "GET", matter, "")
 	o.wall(204, o.boss, "personId", o.vera, "matterId", o.matter) // the same wall again, after it was lifted
 	var kept, logged int
-	if err := o.admin.QueryRow(context.Background(), `SELECT (SELECT count(*) FROM core.ethical_walls WHERE lifted_by=$1 AND reason<>''), (SELECT count(*) FROM core.audit_events WHERE action LIKE 'wall.%' AND detail::text NOT LIKE '%other side%')`, o.boss).Scan(&kept, &logged); err != nil || kept != 1 || logged != 3 {
+	if err := o.admin.QueryRow(context.Background(), `SELECT (SELECT count(*) FROM core.ethical_walls WHERE lifted_by=$1 AND reason<>''), (SELECT count(*) FROM core.activity WHERE action LIKE 'wall.%' AND detail::text NOT LIKE '%other side%')`, o.boss).Scan(&kept, &logged); err != nil || kept != 1 || logged != 3 {
 		t.Errorf("%d lifted walls were kept and %d entries logged, %v", kept, logged, err)
 	}
 
-	o.ok(400, o.boss, "POST", "/walls", fmt.Sprintf(`{"id":%q,"personId":%q,"reason":"x"}`, uuid.New(), o.omar))
-	o.ok(400, o.boss, "POST", "/walls", fmt.Sprintf(`{"id":%q,"personId":%q,"groupId":%q,"clientId":%q,"reason":"x"}`, uuid.New(), o.omar, uuid.New(), o.client))
-	o.ok(400, o.boss, "POST", "/walls", fmt.Sprintf(`{"id":%q,"personId":%q,"clientId":%q,"reason":" "}`, uuid.New(), o.omar, o.client))
+	o.ok(400, o.boss, "POST", "/ethical-walls", fmt.Sprintf(`{"id":%q,"personId":%q,"reason":"x"}`, uuid.New(), o.omar))
+	o.ok(400, o.boss, "POST", "/ethical-walls", fmt.Sprintf(`{"id":%q,"personId":%q,"groupId":%q,"clientId":%q,"reason":"x"}`, uuid.New(), o.omar, uuid.New(), o.client))
+	o.ok(400, o.boss, "POST", "/ethical-walls", fmt.Sprintf(`{"id":%q,"personId":%q,"clientId":%q,"reason":" "}`, uuid.New(), o.omar, o.client))
 	o.wall(400, o.boss, "personId", o.eve, "clientId", o.client) // a person of another firm
 	o.wall(404, o.boss, "personId", o.omar, "clientId", uuid.New())
 }
@@ -96,7 +96,7 @@ func TestWallsForGroups(t *testing.T) {
 	o.ok(400, o.boss, "DELETE", at, "") // a wall uses it
 	o.ok(204, o.boss, "DELETE", at+"/members/"+o.omar.String(), "")
 	o.ok(200, o.omar, "GET", matter, "")
-	o.ok(204, o.boss, "DELETE", "/walls/"+id, "")
+	o.ok(204, o.boss, "DELETE", "/ethical-walls/"+id, "")
 	o.ok(200, o.vera, "GET", matter, "")
 	o.ok(204, o.boss, "DELETE", at, "")
 	var kept int
@@ -117,27 +117,27 @@ func TestAnAdminCannotLiftTheirOwnWall(t *testing.T) {
 	o.wall(400, o.boss, "groupId", group, "clientId", o.client)
 	id := o.wall(204, o.omar, "groupId", group, "clientId", o.client)
 	other := o.wall(204, o.omar, "personId", o.vera, "matterId", o.matter)
-	if got := o.ok(200, o.boss, "GET", "/walls", ""); !strings.Contains(got, `"walls":[]`) {
+	if got := o.ok(200, o.boss, "GET", "/ethical-walls", ""); !strings.Contains(got, `"walls":[]`) {
 		t.Errorf("the admin sees the wall: %s", got)
 	}
 	if got := o.ok(200, o.boss, "GET", "/wall-targets?name=Ma", ""); !strings.Contains(got, `"targets":[]`) {
 		t.Errorf("the admin finds the matter by name: %s", got)
 	}
-	o.ok(404, o.boss, "DELETE", "/walls/"+id, "")
-	o.ok(404, o.boss, "DELETE", "/walls/"+other, "") // it would show that the matter exists
+	o.ok(404, o.boss, "DELETE", "/ethical-walls/"+id, "")
+	o.ok(404, o.boss, "DELETE", "/ethical-walls/"+other, "") // it would show that the matter exists
 	o.wall(404, o.boss, "personId", o.asha, "matterId", o.matter)
 	o.ok(400, o.boss, "DELETE", at+"/members/"+o.boss.String(), "")
 	o.ok(400, o.boss, "DELETE", at, "")
 	o.ok(204, o.asha, "PUT", matter+"/members/"+o.boss.String(), `{"role":"owner"}`)
 	o.ok(404, o.boss, "GET", matter, "")
-	if got := o.ok(200, o.omar, "GET", "/walls", ""); strings.Count(got, `"id"`) != 2 {
+	if got := o.ok(200, o.omar, "GET", "/ethical-walls", ""); strings.Count(got, `"id"`) != 2 {
 		t.Errorf("the other admin sees %s", got)
 	}
 }
 
 func TestFindingWhatAWallIsFor(t *testing.T) {
 	o := newOffice(t)
-	var found WallTargetList
+	var found EthicalWallTargetList
 	if err := json.Unmarshal([]byte(o.ok(200, o.boss, "GET", "/wall-targets?name=MAT", "")), &found); err != nil || len(found.Targets) != 1 || *found.Targets[0].MatterId != o.matter || found.Targets[0].ClientName != "Client" {
 		t.Errorf("found %+v, %v", found, err)
 	}
@@ -165,7 +165,7 @@ func TestJoiningAGroupWhileItGetsAWall(t *testing.T) {
 		if o.role(o.vera) != "none" {
 			t.Fatal("she slipped past the wall")
 		}
-		o.ok(204, o.boss, "DELETE", "/walls/"+id, "")
+		o.ok(204, o.boss, "DELETE", "/ethical-walls/"+id, "")
 		if o.role(o.vera) != "viewer" {
 			t.Fatal("lifting the wall did not give her back her role")
 		}

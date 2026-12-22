@@ -19,10 +19,10 @@ _, client = asha.call("POST", "/api/core/v1/clients", {"name": "Draft Test Clien
 _, matter = asha.call(
     "POST", "/api/core/v1/matters", {"clientId": client["id"], "name": "Rent papers", "kind": "contract"}
 )
-docs, base = f"/api/core/v1/matters/{matter['id']}/documents", f"/api/agents/v1/matters/{matter['id']}/drafts"
+docs, base = f"/api/core/v1/matters/{matter['id']}/files", f"/api/agents/v1/matters/{matter['id']}/drafts"
 add(asha, docs, "letter.docx", word(LETTER))
 add(asha, docs, "agreement.pdf", typed_pdf(TYPED))
-wait("the files", lambda: all(d["status"] == "ready" for d in asha.call("GET", docs)[1]["documents"]) or None)
+wait("the files", lambda: all(d["status"] == "ready" for d in asha.call("GET", docs)[1]["files"]) or None)
 
 draft = new()
 body, path = {"id": draft, "title": "Notice to the tenant", "templateId": NOTICE}, f"/api/agents/v1/drafts/{draft}"
@@ -130,7 +130,9 @@ check(
     "once all is settled it can be ready",
     asha.call("PUT", path + "/ready", {"ready": True})[0] == 204 and look()["ready"],
 )
-decided = [e["what"] for e in asha.call("GET", f"/api/core/v1/matters/{matter['id']}/log?kind=decisions")[1]["entries"]]
+decided = [
+    e["what"] for e in asha.call("GET", f"/api/core/v1/matters/{matter['id']}/activity?kind=decisions")[1]["entries"]
+]
 check(
     "the activity log tells how the draft was settled and made ready",
     decided[:1] == ["Marked a draft as ready"] and "Settled by a lawyer" not in str(decided),

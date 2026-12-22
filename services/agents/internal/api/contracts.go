@@ -24,14 +24,14 @@ func (s *server) ListContractReviews(ctx context.Context, r ListContractReviewsR
 		if err := tx.QueryRow(ctx, `SELECT 1 FROM core.matter_access WHERE matter_id=$1 AND person_id=core.me()`, r.MatterId).Scan(&one); err != nil {
 			return err
 		}
-		rows, err := tx.Query(ctx, `SELECT c.id, c.document_name, c.playbook, c.created_at, count(*), count(*) FILTER (WHERE r.status NOT IN ('queued','reading')), count(*) FILTER (WHERE `+needsYou+`),
+		rows, err := tx.Query(ctx, `SELECT c.id, c.file_name, c.playbook, c.created_at, count(*), count(*) FILTER (WHERE r.status NOT IN ('queued','reading')), count(*) FILTER (WHERE `+needsYou+`),
 			EXISTS (SELECT 1 FROM agents.contract_runs WHERE review_id=c.id AND status='working')
 			FROM agents.contract_reviews c JOIN agents.contract_rules r ON r.review_id=c.id LEFT JOIN agents.contract_edits e ON e.rule_id=r.id WHERE c.matter_id=$1 GROUP BY c.id ORDER BY c.created_at DESC LIMIT 200`, r.MatterId)
 		if err != nil {
 			return err
 		}
 		out.Reviews, err = pgx.CollectRows(rows, func(row pgx.CollectableRow) (x ContractReviewSummary, err error) {
-			return x, row.Scan(&x.Id, &x.Document, &x.Playbook, &x.CreatedAt, &x.Rules, &x.Done, &x.Open, &x.Working)
+			return x, row.Scan(&x.Id, &x.FileName, &x.Playbook, &x.CreatedAt, &x.Rules, &x.Done, &x.Open, &x.Working)
 		})
 		return err
 	})
@@ -57,7 +57,7 @@ func (s *server) ReviewContract(ctx context.Context, r ReviewContractRequestObje
 	if p.Item.Kind != "playbook" || len(p.Rules) == 0 {
 		return nil, errInvalid
 	}
-	files, err := s.files(ctx, r.MatterId, &[]uuid.UUID{r.Body.DocumentId}, false)
+	files, err := s.files(ctx, r.MatterId, &[]uuid.UUID{r.Body.FileId}, false)
 	if err != nil || len(files) != 1 {
 		return nil, firstErr(err, errGone)
 	}
@@ -69,7 +69,7 @@ func (s *server) ReviewContract(ctx context.Context, r ReviewContractRequestObje
 		unread = append(unread, fmt.Sprint(n))
 	}
 	if err := s.DB.Write(ctx, who, func(tx pgx.Tx) error {
-		made, err := tx.Exec(ctx, `INSERT INTO agents.contract_reviews (id,firm_id,matter_id,document_id,document_name,pages,unread,item_id,version_id,playbook,recipe_version,started_by) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12) ON CONFLICT (id) DO NOTHING`,
+		made, err := tx.Exec(ctx, `INSERT INTO agents.contract_reviews (id,firm_id,matter_id,file_id,file_name,pages,unread,item_id,version_id,playbook,recipe_version,started_by) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12) ON CONFLICT (id) DO NOTHING`,
 			id, who.FirmID(), r.MatterId, f.Id, f.Name, f.Pages, strings.Join(unread, ", "), p.Item.Id, p.Item.VersionId, p.Item.Title, s.Contract.Version, who.PersonID())
 		if err != nil {
 			return err
@@ -98,8 +98,8 @@ func (s *server) GetContractReview(ctx context.Context, r GetContractReviewReque
 	out := ContractReview{Id: r.ReviewId}
 	who := authz.From(ctx)
 	err := s.DB.Write(ctx, who, func(tx pgx.Tx) error {
-		if err := tx.QueryRow(ctx, `SELECT matter_id, document_id, document_name, pages, unread, playbook, created_at, EXISTS (SELECT 1 FROM agents.contract_runs WHERE review_id=c.id AND status='working') FROM agents.contract_reviews c WHERE id=$1`, r.ReviewId).
-			Scan(&out.MatterId, &out.DocumentId, &out.Document, &out.Pages, &out.Unread, &out.Playbook, &out.CreatedAt, &out.Working); err != nil {
+		if err := tx.QueryRow(ctx, `SELECT matter_id, file_id, file_name, pages, unread, playbook, created_at, EXISTS (SELECT 1 FROM agents.contract_runs WHERE review_id=c.id AND status='working') FROM agents.contract_reviews c WHERE id=$1`, r.ReviewId).
+			Scan(&out.MatterId, &out.FileId, &out.FileName, &out.Pages, &out.Unread, &out.Playbook, &out.CreatedAt, &out.Working); err != nil {
 			return err
 		}
 		rows, err := tx.Query(ctx, `SELECT r.id, r.topic, r.want, r.fallback, r.never, r.clause, r.required, r.status, r.within_fallback, r.reason, r.note, r.left_out, r.settled_by IS NOT NULL, `+needsYou+`,
@@ -336,7 +336,7 @@ func contractReport(c ContractReview) office.Report {
 		}
 		edits.Rows = append(edits.Rows, []office.Cell{office.Text(r.Topic), office.Text(page), office.Text(old), office.Text(words)})
 	}
-	out := office.Report{Title: c.Document, Notes: []string{made(), "Held against the playbook " + c.Playbook + ". The contract itself was not changed."}, Grids: []office.Grid{results}}
+	out := office.Report{Title: c.FileName, Notes: []string{made(), "Held against the playbook " + c.Playbook + ". The contract itself was not changed."}, Grids: []office.Grid{results}}
 	if c.Unread != "" {
 		out.Notes = append(out.Notes, "These pages could not be read: "+c.Unread+".")
 	}

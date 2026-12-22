@@ -143,7 +143,7 @@ test("others on the matter see who is there and change nothing", async () => {
 test("a wall is put between a person and a matter found by name", async () => {
   const sent = serve({
     ...firm(),
-    "/walls": { walls: [] },
+    "/ethical-walls": { walls: [] },
     "/wall-targets": {
       targets: [
         { clientId: "c", name: "Mills", clientName: "Mills" },
@@ -165,14 +165,14 @@ test("a wall is put between a person and a matter found by name", async () => {
   await userEvent.click(add);
   await waitFor(() => expect(sent).toHaveLength(1));
   expect(sent[0]).toMatch(
-    /^POST \/walls \{"id":"[0-9a-f-]+","personId":"o","matterId":"m","reason":"acted for the other side"\}$/,
+    /^POST \/ethical-walls \{"id":"[0-9a-f-]+","personId":"o","matterId":"m","reason":"acted for the other side"\}$/,
   );
 });
 
 test("lifting a wall asks first", async () => {
   const sent = serve({
     ...firm(),
-    "/walls": {
+    "/ethical-walls": {
       walls: [
         {
           id: "w",
@@ -193,7 +193,7 @@ test("lifting a wall asks first", async () => {
   await userEvent.click(await screen.findByRole("button", { name: "Lift the wall between Tax and Mills" }));
   expect(sent).toEqual([]);
   await userEvent.click(screen.getByRole("button", { name: "Lift wall" }));
-  await waitFor(() => expect(sent).toEqual(["DELETE /walls/w"]));
+  await waitFor(() => expect(sent).toEqual(["DELETE /ethical-walls/w"]));
 });
 
 test("an owner is told who still cannot open the matter", async () => {
@@ -215,7 +215,7 @@ test("the activity log is filtered, grouped by day, and never names a restricted
   const asked: string[] = [];
   serve({
     ...firm(),
-    "/log": {
+    "/activity": {
       more: true,
       entries: [
         {
@@ -250,7 +250,7 @@ test("the activity log is filtered, grouped by day, and never names a restricted
   });
   const real = globalThis.fetch;
   vi.stubGlobal("fetch", (r: Request) => {
-    if (r.url.includes("/log")) asked.push(new URL(r.url).search);
+    if (r.url.includes("/activity")) asked.push(new URL(r.url).search);
     return real(r);
   });
   show(<ControlCenter />);

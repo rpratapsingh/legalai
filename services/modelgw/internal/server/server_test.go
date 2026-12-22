@@ -359,7 +359,7 @@ func TestToolsAreOnlyForJobsSetUpForThem(t *testing.T) {
 
 func TestThePlayedModelReadsOnceAndStops(t *testing.T) {
 	in := ask("helper")
-	in.Tools = []*pb.Tool{{Name: "list_documents", Description: "x", InputSchema: "{}"}, search}
+	in.Tools = []*pb.Tool{{Name: "list_files", Description: "x", InputSchema: "{}"}, search}
 	c := start(t, nil)
 	var order []string
 	for range 5 {
@@ -378,7 +378,7 @@ func TestThePlayedModelReadsOnceAndStops(t *testing.T) {
 		order = append(order, k.Name)
 		in.Turns = append(in.Turns, said(&pb.Block{Kind: &pb.Block_Call{Call: k}}), back(result(k.Id, "done")))
 	}
-	if strings.Join(order, " ") != "list_documents search_files" {
+	if strings.Join(order, " ") != "list_files search_files" {
 		t.Errorf("asked for %v", order)
 	}
 }

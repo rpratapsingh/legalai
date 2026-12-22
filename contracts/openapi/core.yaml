@@ -72,46 +72,46 @@ paths:
       description: For admins, who cannot choose themselves.
       requestBody: { required: true, content: { application/json: { schema: { type: object, required: [personId], properties: { personId: { type: string, format: uuid } } } } } }
       responses: { "204": { description: saved } }
-  /v1/walls:
-    get: { operationId: listWalls, description: For admins. Leaves out walls that concern the admin who asks., responses: { "200": { description: ok, content: { application/json: { schema: { $ref: "#/components/schemas/WallList" } } } } } }
+  /v1/ethical-walls:
+    get: { operationId: listEthicalWalls, description: For admins. Leaves out walls that concern the admin who asks., responses: { "200": { description: ok, content: { application/json: { schema: { $ref: "#/components/schemas/EthicalWallList" } } } } } }
     post:
-      operationId: addWall
+      operationId: addEthicalWall
       description: "For admins. Keeps a person or group away from a matter or a whole client, whatever else they were given. 400 for a wall against yourself, 409 when there already is such a wall."
-      requestBody: { required: true, content: { application/json: { schema: { $ref: "#/components/schemas/NewWall" } } } }
+      requestBody: { required: true, content: { application/json: { schema: { $ref: "#/components/schemas/NewEthicalWall" } } } }
       responses: { "204": { description: added } }
-  /v1/walls/{wallId}:
+  /v1/ethical-walls/{wallId}:
     parameters: [{ name: wallId, in: path, required: true, schema: { type: string, format: uuid } }]
-    delete: { operationId: liftWall, description: For admins. The wall is kept in the records., responses: { "204": { description: lifted } } }
+    delete: { operationId: liftEthicalWall, description: For admins. The wall is kept in the records., responses: { "204": { description: lifted } } }
   /v1/wall-targets:
     get:
-      operationId: findWallTargets
+      operationId: findEthicalWallTargets
       description: For admins. Clients and matters by name, and nothing else about them.
       parameters: [{ name: name, in: query, required: true, schema: { type: string, minLength: 2, maxLength: 200 } }]
-      responses: { "200": { description: ok, content: { application/json: { schema: { $ref: "#/components/schemas/WallTargetList" } } } } }
-  /v1/log:
+      responses: { "200": { description: ok, content: { application/json: { schema: { $ref: "#/components/schemas/EthicalWallTargetList" } } } } }
+  /v1/activity:
     get:
-      operationId: readLog
+      operationId: readActivity
       description: "For admins. Who did what and when, newest first. Never a question, an answer, a file name or a quote."
-      parameters: [{ $ref: "#/components/parameters/Person" }, { $ref: "#/components/parameters/LogKind" }, { $ref: "#/components/parameters/From" }, { $ref: "#/components/parameters/To" }, { $ref: "#/components/parameters/Before" }, { $ref: "#/components/parameters/MatterFilter" }]
-      responses: { "200": { description: ok, content: { application/json: { schema: { $ref: "#/components/schemas/Log" } } } } }
-  /v1/log/export:
+      parameters: [{ $ref: "#/components/parameters/Person" }, { $ref: "#/components/parameters/ActivityKind" }, { $ref: "#/components/parameters/From" }, { $ref: "#/components/parameters/To" }, { $ref: "#/components/parameters/Before" }, { $ref: "#/components/parameters/MatterFilter" }]
+      responses: { "200": { description: ok, content: { application/json: { schema: { $ref: "#/components/schemas/Activity" } } } } }
+  /v1/activity/export:
     get:
-      operationId: exportLog
+      operationId: exportActivity
       description: For admins. The same as an Excel file. Saving it is itself written to the log first.
-      parameters: [{ $ref: "#/components/parameters/Person" }, { $ref: "#/components/parameters/LogKind" }, { $ref: "#/components/parameters/From" }, { $ref: "#/components/parameters/To" }, { $ref: "#/components/parameters/MatterFilter" }]
+      parameters: [{ $ref: "#/components/parameters/Person" }, { $ref: "#/components/parameters/ActivityKind" }, { $ref: "#/components/parameters/From" }, { $ref: "#/components/parameters/To" }, { $ref: "#/components/parameters/MatterFilter" }]
       responses: { "200": { description: the file, headers: { Content-Disposition: { schema: { type: string } } }, content: { application/octet-stream: { schema: { type: string, format: binary } } } } }
-  /v1/matters/{matterId}/log:
+  /v1/matters/{matterId}/activity:
     parameters: [{ $ref: "#/components/parameters/MatterId" }]
     get:
-      operationId: readMatterLog
+      operationId: readMatterActivity
       description: For the matter's owner.
-      parameters: [{ $ref: "#/components/parameters/Person" }, { $ref: "#/components/parameters/LogKind" }, { $ref: "#/components/parameters/From" }, { $ref: "#/components/parameters/To" }, { $ref: "#/components/parameters/Before" }]
-      responses: { "200": { description: ok, content: { application/json: { schema: { $ref: "#/components/schemas/Log" } } } } }
-  /v1/matters/{matterId}/log/export:
+      parameters: [{ $ref: "#/components/parameters/Person" }, { $ref: "#/components/parameters/ActivityKind" }, { $ref: "#/components/parameters/From" }, { $ref: "#/components/parameters/To" }, { $ref: "#/components/parameters/Before" }]
+      responses: { "200": { description: ok, content: { application/json: { schema: { $ref: "#/components/schemas/Activity" } } } } }
+  /v1/matters/{matterId}/activity/export:
     parameters: [{ $ref: "#/components/parameters/MatterId" }]
     get:
-      operationId: exportMatterLog
-      parameters: [{ $ref: "#/components/parameters/Person" }, { $ref: "#/components/parameters/LogKind" }, { $ref: "#/components/parameters/From" }, { $ref: "#/components/parameters/To" }]
+      operationId: exportMatterActivity
+      parameters: [{ $ref: "#/components/parameters/Person" }, { $ref: "#/components/parameters/ActivityKind" }, { $ref: "#/components/parameters/From" }, { $ref: "#/components/parameters/To" }]
       responses: { "200": { description: the file, headers: { Content-Disposition: { schema: { type: string } } }, content: { application/octet-stream: { schema: { type: string, format: binary } } } } }
   /v1/matters/{matterId}/deletion:
     parameters: [{ $ref: "#/components/parameters/MatterId" }]
@@ -121,8 +121,8 @@ paths:
   /v1/matters/{matterId}/trash:
     parameters: [{ $ref: "#/components/parameters/MatterId" }]
     get: { operationId: listTrashedFiles, responses: { "200": { description: ok, content: { application/json: { schema: { $ref: "#/components/schemas/FileTrash" } } } } } }
-  /v1/matters/{matterId}/trash/{documentId}:
-    parameters: [{ $ref: "#/components/parameters/MatterId" }, { $ref: "#/components/parameters/DocumentId" }]
+  /v1/matters/{matterId}/trash/{fileId}:
+    parameters: [{ $ref: "#/components/parameters/MatterId" }, { $ref: "#/components/parameters/FileId" }]
     put: { operationId: trashFile, description: "The file is gone from every list, search and source at once, and erased when its time in the trash is over. 409 while a legal hold applies.", responses: { "204": { description: in the trash } } }
     delete: { operationId: restoreFile, responses: { "204": { description: back } } }
   /v1/trash:
@@ -145,16 +145,16 @@ paths:
       description: For admins. Counts for what goes to the trash from now on.
       requestBody: { required: true, content: { application/json: { schema: { type: object, required: [days], properties: { days: { type: integer, minimum: 1, maximum: 365 } } } } } }
       responses: { "204": { description: saved } }
-  /v1/holds:
-    get: { operationId: listHolds, description: For admins., responses: { "200": { description: ok, content: { application/json: { schema: { $ref: "#/components/schemas/HoldList" } } } } } }
+  /v1/legal-holds:
+    get: { operationId: listLegalHolds, description: For admins., responses: { "200": { description: ok, content: { application/json: { schema: { $ref: "#/components/schemas/LegalHoldList" } } } } } }
     post:
-      operationId: placeHold
+      operationId: placeLegalHold
       description: "For admins. Nothing of this matter, or of any matter of this client, is deleted or erased while it lasts."
-      requestBody: { required: true, content: { application/json: { schema: { $ref: "#/components/schemas/NewHold" } } } }
+      requestBody: { required: true, content: { application/json: { schema: { $ref: "#/components/schemas/NewLegalHold" } } } }
       responses: { "204": { description: placed } }
-  /v1/holds/{holdId}:
+  /v1/legal-holds/{holdId}:
     parameters: [{ name: holdId, in: path, required: true, schema: { type: string, format: uuid } }]
-    delete: { operationId: liftHold, description: "Two admins lift a hold. The first call asks, the second, by another admin, lifts it. 400 for the same admin twice.", responses: { "204": { description: asked or lifted } } }
+    delete: { operationId: liftLegalHold, description: "Two admins lift a hold. The first call asks, the second, by another admin, lifts it. 400 for the same admin twice.", responses: { "204": { description: asked or lifted } } }
   /v1/usage:
     get:
       operationId: getUsage
@@ -234,62 +234,62 @@ paths:
       description: For admins.
       requestBody: { required: true, content: { application/json: { schema: { type: object, required: [approver], properties: { approver: { type: boolean } } } } } }
       responses: { "204": { description: done } }
-  /v1/matters/{matterId}/documents:
+  /v1/matters/{matterId}/files:
     parameters: [{ $ref: "#/components/parameters/MatterId" }]
-    get: { operationId: listDocuments, responses: { "200": { description: ok, content: { application/json: { schema: { $ref: "#/components/schemas/DocumentList" } } } } } }
+    get: { operationId: listFiles, responses: { "200": { description: ok, content: { application/json: { schema: { $ref: "#/components/schemas/MatterFileList" } } } } } }
     post:
-      operationId: createDocument
+      operationId: createFile
       description: "Step 1 of an upload. Send the file with PUT to uploadUrl, then call uploaded."
-      requestBody: { required: true, content: { application/json: { schema: { $ref: "#/components/schemas/NewDocument" } } } }
+      requestBody: { required: true, content: { application/json: { schema: { $ref: "#/components/schemas/NewMatterFile" } } } }
       responses: { "201": { description: created, content: { application/json: { schema: { $ref: "#/components/schemas/Upload" } } } } }
-  /v1/matters/{matterId}/documents/{documentId}/uploaded:
-    parameters: [{ $ref: "#/components/parameters/MatterId" }, { $ref: "#/components/parameters/DocumentId" }]
-    post: { operationId: documentUploaded, description: Step 2. Starts reading the file. Calling it again changes nothing., responses: { "202": { description: started } } }
-  /v1/matters/{matterId}/documents/{documentId}/unlock:
-    parameters: [{ $ref: "#/components/parameters/MatterId" }, { $ref: "#/components/parameters/DocumentId" }]
+  /v1/matters/{matterId}/files/{fileId}/uploaded:
+    parameters: [{ $ref: "#/components/parameters/MatterId" }, { $ref: "#/components/parameters/FileId" }]
+    post: { operationId: fileUploaded, description: Step 2. Starts reading the file. Calling it again changes nothing., responses: { "202": { description: started } } }
+  /v1/matters/{matterId}/files/{fileId}/unlock:
+    parameters: [{ $ref: "#/components/parameters/MatterId" }, { $ref: "#/components/parameters/FileId" }]
     post:
-      operationId: unlockDocument
+      operationId: unlockFile
       description: "Opens a file that needs a password. The password is used once, in memory. It is never stored or logged."
       requestBody: { required: true, content: { application/json: { schema: { $ref: "#/components/schemas/Unlock" } } } }
       responses:
         "202": { description: "Unlocked, and being read." }
         "422": { description: It did not open., content: { application/json: { schema: { $ref: "#/components/schemas/StillLocked" } } } }
         "429": { description: "Too many wrong passwords. Nothing was tried.", content: { application/json: { schema: { $ref: "#/components/schemas/WaitToUnlock" } } } }
-  /v1/matters/{matterId}/documents/{documentId}/link:
-    parameters: [{ $ref: "#/components/parameters/MatterId" }, { $ref: "#/components/parameters/DocumentId" }]
+  /v1/matters/{matterId}/files/{fileId}/link:
+    parameters: [{ $ref: "#/components/parameters/MatterId" }, { $ref: "#/components/parameters/FileId" }]
     post:
-      operationId: linkDocument
+      operationId: linkFile
       description: "A link that stops working after about a minute. With save, it is always the file itself, to keep a copy of."
       parameters: [{ name: save, in: query, schema: { type: boolean } }]
       responses: { "200": { description: ok, content: { application/json: { schema: { $ref: "#/components/schemas/FileLink" } } } } }
-  /v1/matters/{matterId}/documents/{documentId}/template:
-    parameters: [{ $ref: "#/components/parameters/MatterId" }, { $ref: "#/components/parameters/DocumentId" }]
+  /v1/matters/{matterId}/files/{fileId}/template:
+    parameters: [{ $ref: "#/components/parameters/MatterId" }, { $ref: "#/components/parameters/FileId" }]
     get:
       operationId: readAsTemplate
       description: "The wording of a Word file, cut at its headings, to start a template from. Nothing is stored."
       responses:
         "200": { description: ok, content: { application/json: { schema: { $ref: "#/components/schemas/WordTemplate" } } } }
         "422": { description: "Not a Word file, or one we cannot open.", content: { application/json: { schema: { $ref: "#/components/schemas/WordProblem" } } } }
-  /v1/matters/{matterId}/documents/move:
+  /v1/matters/{matterId}/files/move:
     parameters: [{ $ref: "#/components/parameters/MatterId" }]
     post:
-      operationId: moveDocuments
+      operationId: moveFiles
       description: Moves all of them or none.
       requestBody: { required: true, content: { application/json: { schema: { $ref: "#/components/schemas/Move" } } } }
       responses: { "204": { description: moved } }
-  /v1/matters/{matterId}/documents/search:
+  /v1/matters/{matterId}/files/search:
     parameters: [{ $ref: "#/components/parameters/MatterId" }]
     post:
-      operationId: searchDocuments
+      operationId: searchFiles
       description: "Looks inside the files. It is a POST so that the words never appear in an address or its logs."
       requestBody: { required: true, content: { application/json: { schema: { type: object, required: [query], properties: { query: { type: string, minLength: 1, maxLength: 200 } } } } } }
-      responses: { "200": { description: ok, content: { application/json: { schema: { $ref: "#/components/schemas/DocumentHits" } } } } }
+      responses: { "200": { description: ok, content: { application/json: { schema: { $ref: "#/components/schemas/FileHits" } } } } }
   /v1/matters/{matterId}/passages/{passageId}:
     parameters: [{ $ref: "#/components/parameters/MatterId" }, { name: passageId, in: path, required: true, schema: { type: string, format: uuid } }]
     get:
       operationId: findPassage
       description: "Where a cited passage is, so the viewer can open the file there."
-      responses: { "200": { description: ok, content: { application/json: { schema: { $ref: "#/components/schemas/DocumentHit" } } } } }
+      responses: { "200": { description: ok, content: { application/json: { schema: { $ref: "#/components/schemas/FileHit" } } } } }
   /v1/matters/{matterId}/folders:
     parameters: [{ $ref: "#/components/parameters/MatterId" }]
     get: { operationId: listFolders, responses: { "200": { description: ok, content: { application/json: { schema: { $ref: "#/components/schemas/FolderList" } } } } } }
@@ -308,12 +308,12 @@ components:
   parameters:
     Person: { name: person, in: query, schema: { type: string, format: uuid } }
     MatterFilter: { name: matter, in: query, schema: { type: string, format: uuid } }
-    LogKind: { name: kind, in: query, schema: { $ref: "#/components/schemas/LogKind" } }
+    ActivityKind: { name: kind, in: query, schema: { $ref: "#/components/schemas/ActivityKind" } }
     From: { name: from, in: query, description: "The first day, in India.", schema: { type: string, format: date } }
     To: { name: to, in: query, description: "The last day, in India.", schema: { type: string, format: date } }
     Before: { name: before, in: query, description: Entries older than this one., schema: { type: integer, format: int64 } }
     MatterId: { name: matterId, in: path, required: true, schema: { type: string, format: uuid } }
-    DocumentId: { name: documentId, in: path, required: true, schema: { type: string, format: uuid } }
+    FileId: { name: fileId, in: path, required: true, schema: { type: string, format: uuid } }
   schemas:
     Role: { type: string, enum: [owner, editor, viewer] }
     Kind: { type: string, enum: [litigation, due_diligence, contract, advisory] }
@@ -330,24 +330,24 @@ components:
       type: object
       required: [id, clientId, clientName, name, kind, status, role, opposingParty, court, caseNumber]
       properties: { id: { type: string, format: uuid }, clientId: { type: string, format: uuid }, clientName: { type: string }, name: { type: string }, kind: { $ref: "#/components/schemas/Kind" }, status: { type: string }, role: { $ref: "#/components/schemas/Role" }, opposingParty: { type: string }, court: { type: string }, caseNumber: { type: string } }
-    NewDocument: { type: object, required: [name, bytes], properties: { name: { type: string, minLength: 1, maxLength: 255 }, bytes: { type: integer, format: int64, minimum: 1 }, folderId: { type: string, format: uuid } } }
+    NewMatterFile: { type: object, required: [name, bytes], properties: { name: { type: string, minLength: 1, maxLength: 255 }, bytes: { type: integer, format: int64, minimum: 1 }, folderId: { type: string, format: uuid } } }
     Upload: { type: object, required: [id, uploadUrl], properties: { id: { type: string, format: uuid }, uploadUrl: { type: string } } }
-    DocumentStatus: { type: string, enum: [uploading, checking, reading, indexing, ready, failed, needs_password] }
-    Document:
+    FileStatus: { type: string, enum: [uploading, checking, reading, indexing, ready, failed, needs_password] }
+    MatterFile:
       type: object
       required: [id, name, bytes, status, problem, pages, warnings, createdAt]
-      properties: { id: { type: string, format: uuid }, name: { type: string }, bytes: { type: integer, format: int64 }, status: { $ref: "#/components/schemas/DocumentStatus" }, problem: { type: string }, pages: { type: integer }, warnings: { type: array, items: { type: string } }, createdAt: { type: string, format: date-time }, folderId: { type: string, format: uuid, description: Left out when the file is in no folder. } }
+      properties: { id: { type: string, format: uuid }, name: { type: string }, bytes: { type: integer, format: int64 }, status: { $ref: "#/components/schemas/FileStatus" }, problem: { type: string }, pages: { type: integer }, warnings: { type: array, items: { type: string } }, createdAt: { type: string, format: date-time }, folderId: { type: string, format: uuid, description: Left out when the file is in no folder. } }
     Folder: { type: object, required: [id, name], properties: { id: { type: string, format: uuid }, name: { type: string } } }
     FolderList: { type: object, required: [folders], properties: { folders: { type: array, items: { $ref: "#/components/schemas/Folder" } } } }
     FolderName: { type: object, required: [name], properties: { name: { type: string, minLength: 1, maxLength: 100 } } }
-    Move: { type: object, required: [documentIds], properties: { documentIds: { type: array, minItems: 1, maxItems: 500, items: { type: string, format: uuid } }, folderId: { type: string, format: uuid, description: Leave out to take the files out of their folders. } } }
+    Move: { type: object, required: [fileIds], properties: { fileIds: { type: array, minItems: 1, maxItems: 500, items: { type: string, format: uuid } }, folderId: { type: string, format: uuid, description: Leave out to take the files out of their folders. } } }
     Unlock: { type: object, required: [password], properties: { password: { type: string, minLength: 1, maxLength: 500 } } }
     StillLocked: { type: object, required: [reason, triesLeft], properties: { reason: { type: string, enum: [wrong_password, unreadable] }, triesLeft: { type: integer } } }
     WaitToUnlock: { type: object, required: [minutes], properties: { minutes: { type: integer } } }
     FileLink: { type: object, required: [url, kind, name], properties: { url: { type: string }, kind: { type: string, enum: [pdf, text, word], description: "A Word file opens as the text we read from it, in contracts/document-format." }, name: { type: string } } }
-    DocumentHit: { type: object, required: [passageId, documentId, name, page, text], properties: { passageId: { type: string, format: uuid }, documentId: { type: string, format: uuid }, name: { type: string }, page: { type: integer }, text: { type: string } } }
-    DocumentHits: { type: object, required: [hits, keywordOnly], properties: { hits: { type: array, items: { $ref: "#/components/schemas/DocumentHit" } }, keywordOnly: { type: boolean, description: Only exact words were searched this time. } } }
-    DocumentList: { type: object, required: [documents], properties: { documents: { type: array, items: { $ref: "#/components/schemas/Document" } } } }
+    FileHit: { type: object, required: [passageId, fileId, name, page, text], properties: { passageId: { type: string, format: uuid }, fileId: { type: string, format: uuid }, name: { type: string }, page: { type: integer }, text: { type: string } } }
+    FileHits: { type: object, required: [hits, keywordOnly], properties: { hits: { type: array, items: { $ref: "#/components/schemas/FileHit" } }, keywordOnly: { type: boolean, description: Only exact words were searched this time. } } }
+    MatterFileList: { type: object, required: [files], properties: { files: { type: array, items: { $ref: "#/components/schemas/MatterFile" } } } }
     MatterList: { type: object, required: [matters], properties: { matters: { type: array, items: { $ref: "#/components/schemas/Matter" } } } }
     PersonInfo: { type: object, required: [id, name, email, isAdmin, isLibraryApprover, active, synced], properties: { isLibraryApprover: { type: boolean }, synced: { type: boolean, description: The firm's directory keeps this person. }, id: { type: string, format: uuid }, name: { type: string }, email: { type: string }, isAdmin: { type: boolean }, active: { type: boolean } } }
     PeopleList: { type: object, required: [people], properties: { people: { type: array, items: { $ref: "#/components/schemas/PersonInfo" } } } }
@@ -360,14 +360,14 @@ components:
     Access: { type: object, required: [people, groups], properties: { people: { type: array, items: { $ref: "#/components/schemas/AccessPerson" } }, groups: { type: array, items: { $ref: "#/components/schemas/AccessGroup" } } } }
     Orphan: { type: object, required: [id, name, clientName], properties: { id: { type: string, format: uuid }, name: { type: string }, clientName: { type: string } } }
     OrphanList: { type: object, required: [matters], properties: { matters: { type: array, items: { $ref: "#/components/schemas/Orphan" } } } }
-    NewWall: { type: object, required: [id, reason], properties: { id: { type: string, format: uuid }, personId: { type: string, format: uuid }, groupId: { type: string, format: uuid }, clientId: { type: string, format: uuid }, matterId: { type: string, format: uuid }, reason: { type: string, minLength: 1, maxLength: 500 } } }
-    Wall: { type: object, required: [id, who, target, clientName, reason, createdAt, createdBy], properties: { id: { type: string, format: uuid }, personId: { type: string, format: uuid }, groupId: { type: string, format: uuid }, who: { type: string }, clientId: { type: string, format: uuid }, matterId: { type: string, format: uuid }, target: { type: string }, clientName: { type: string }, reason: { type: string }, createdAt: { type: string, format: date-time }, createdBy: { type: string } } }
-    WallList: { type: object, required: [walls], properties: { walls: { type: array, items: { $ref: "#/components/schemas/Wall" } } } }
-    WallTarget: { type: object, required: [name, clientName], properties: { clientId: { type: string, format: uuid }, matterId: { type: string, format: uuid }, name: { type: string }, clientName: { type: string } } }
-    WallTargetList: { type: object, required: [targets], properties: { targets: { type: array, items: { $ref: "#/components/schemas/WallTarget" } } } }
-    LogKind: { type: string, enum: [signin, use, files, access, deletions, exports, library, decisions], x-enum-varnames: [LogSignin, LogUse, LogFiles, LogAccess, LogDeletions, LogExports, LogLibrary, LogDecisions] }
-    LogEntry: { type: object, required: [id, at, who, what, matter, client, restricted], properties: { id: { type: integer, format: int64 }, at: { type: string, format: date-time }, who: { type: string }, what: { type: string }, matter: { type: string }, client: { type: string }, restricted: { type: boolean, description: A matter that is closed to the person who asks. } } }
-    Log: { type: object, required: [entries, more], properties: { entries: { type: array, items: { $ref: "#/components/schemas/LogEntry" } }, more: { type: boolean } } }
+    NewEthicalWall: { type: object, required: [id, reason], properties: { id: { type: string, format: uuid }, personId: { type: string, format: uuid }, groupId: { type: string, format: uuid }, clientId: { type: string, format: uuid }, matterId: { type: string, format: uuid }, reason: { type: string, minLength: 1, maxLength: 500 } } }
+    EthicalWall: { type: object, required: [id, who, target, clientName, reason, createdAt, createdBy], properties: { id: { type: string, format: uuid }, personId: { type: string, format: uuid }, groupId: { type: string, format: uuid }, who: { type: string }, clientId: { type: string, format: uuid }, matterId: { type: string, format: uuid }, target: { type: string }, clientName: { type: string }, reason: { type: string }, createdAt: { type: string, format: date-time }, createdBy: { type: string } } }
+    EthicalWallList: { type: object, required: [walls], properties: { walls: { type: array, items: { $ref: "#/components/schemas/EthicalWall" } } } }
+    EthicalWallTarget: { type: object, required: [name, clientName], properties: { clientId: { type: string, format: uuid }, matterId: { type: string, format: uuid }, name: { type: string }, clientName: { type: string } } }
+    EthicalWallTargetList: { type: object, required: [targets], properties: { targets: { type: array, items: { $ref: "#/components/schemas/EthicalWallTarget" } } } }
+    ActivityKind: { type: string, enum: [signin, use, files, access, deletions, exports, library, decisions], x-enum-varnames: [ActivitySignin, ActivityUse, ActivityFiles, ActivityAccess, ActivityDeletions, ActivityExports, ActivityLibrary, ActivityDecisions] }
+    ActivityEntry: { type: object, required: [id, at, who, what, matter, client, restricted], properties: { id: { type: integer, format: int64 }, at: { type: string, format: date-time }, who: { type: string }, what: { type: string }, matter: { type: string }, client: { type: string }, restricted: { type: boolean, description: A matter that is closed to the person who asks. } } }
+    Activity: { type: object, required: [entries, more], properties: { entries: { type: array, items: { $ref: "#/components/schemas/ActivityEntry" } }, more: { type: boolean } } }
     Deletion: { type: object, required: [held, trashDays], properties: { held: { type: boolean, description: A legal hold applies. }, trashDays: { type: integer }, askedBy: { type: string }, askedAt: { type: string, format: date-time } } }
     TrashedFile: { type: object, required: [id, name, trashedBy, trashedAt, eraseAfter], properties: { id: { type: string, format: uuid }, name: { type: string }, trashedBy: { type: string }, trashedAt: { type: string, format: date-time }, eraseAfter: { type: string, format: date-time } } }
     FileTrash: { type: object, required: [files], properties: { files: { type: array, items: { $ref: "#/components/schemas/TrashedFile" } } } }
@@ -378,9 +378,9 @@ components:
       required: [id, state, isFile, matter, client, askedBy, askedAt, mine, held, counts]
       properties: { id: { type: string, format: uuid }, state: { type: string, enum: [asked, trash, erasing, erased], x-enum-varnames: [DeletionAsked, DeletionTrash, DeletionErasing, DeletionErased] }, isFile: { type: boolean, description: "One file, not the whole matter." }, matter: { type: string }, client: { type: string }, askedBy: { type: string }, askedAt: { type: string, format: date-time }, mine: { type: boolean, description: "This admin asked, so another one decides." }, decidedBy: { type: string }, decidedAt: { type: string, format: date-time }, eraseAfter: { type: string, format: date-time }, erasedAt: { type: string, format: date-time }, held: { type: boolean }, counts: { type: object, additionalProperties: { type: integer } } }
     DeletionList: { type: object, required: [deletions, trashDays], properties: { trashDays: { type: integer }, deletions: { type: array, items: { $ref: "#/components/schemas/DeletionRecord" } } } }
-    NewHold: { type: object, required: [id, reason], properties: { id: { type: string, format: uuid }, clientId: { type: string, format: uuid }, matterId: { type: string, format: uuid }, reason: { type: string, minLength: 1, maxLength: 500 } } }
-    Hold: { type: object, required: [id, name, clientName, reason, placedBy, placedAt, mine], properties: { id: { type: string, format: uuid }, clientId: { type: string, format: uuid }, matterId: { type: string, format: uuid }, name: { type: string }, clientName: { type: string }, reason: { type: string }, placedBy: { type: string }, placedAt: { type: string, format: date-time }, liftAskedBy: { type: string }, mine: { type: boolean, description: "This admin asked to lift it, so another one confirms." } } }
-    HoldList: { type: object, required: [holds], properties: { holds: { type: array, items: { $ref: "#/components/schemas/Hold" } } } }
+    NewLegalHold: { type: object, required: [id, reason], properties: { id: { type: string, format: uuid }, clientId: { type: string, format: uuid }, matterId: { type: string, format: uuid }, reason: { type: string, minLength: 1, maxLength: 500 } } }
+    LegalHold: { type: object, required: [id, name, clientName, reason, placedBy, placedAt, mine], properties: { id: { type: string, format: uuid }, clientId: { type: string, format: uuid }, matterId: { type: string, format: uuid }, name: { type: string }, clientName: { type: string }, reason: { type: string }, placedBy: { type: string }, placedAt: { type: string, format: date-time }, liftAskedBy: { type: string }, mine: { type: boolean, description: "This admin asked to lift it, so another one confirms." } } }
+    LegalHoldList: { type: object, required: [holds], properties: { holds: { type: array, items: { $ref: "#/components/schemas/LegalHold" } } } }
     UsageLine: { type: object, required: [name, client, restricted, calls, tokens], properties: { name: { type: string }, client: { type: string }, restricted: { type: boolean }, calls: { type: integer, format: int64 }, tokens: { type: integer, format: int64 } } }
     Usage:
       type: object

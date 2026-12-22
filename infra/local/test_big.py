@@ -68,7 +68,7 @@ _, matter = asha.call(
     "/api/core/v1/matters",
     {"clientId": client["id"], "name": f"Yards, {FILES * PAGES:,} pages", "kind": "due_diligence"},
 )
-docs, base = f"/api/core/v1/matters/{matter['id']}/documents", f"/api/agents/v1/matters/{matter['id']}"
+docs, base = f"/api/core/v1/matters/{matter['id']}/files", f"/api/agents/v1/matters/{matter['id']}"
 took = lambda began: f"{time.time() - began:,.0f}s"
 print(f"        {FILES} files of {PAGES} pages; matter {matter['id']}", flush=True)
 
@@ -84,13 +84,13 @@ began = time.time()
 with ThreadPoolExecutor(6) as many:
     list(many.map(lambda item: add(asha, docs, item[0], long_pdf(item[1])), files.items()))
 print(f"        uploaded in {took(began)}", flush=True)
-state = lambda: (b := get(docs)) and [d["status"] for d in b["documents"]] or None
+state = lambda: (b := get(docs)) and [d["status"] for d in b["files"]] or None
 wait("a third of the files", lambda: (s := state()) and s.count("ready") >= max(FILES // 3, 1) or None, 7200)
 crash("ingest")
 crash("docproc")
 wait("every file", lambda: (s := state()) and all(x in ("ready", "failed") for x in s) or None, 14400)
 read = time.time() - began
-got = get(docs)["documents"]
+got = get(docs)["files"]
 check(
     "every file is read after two crashes",
     len(got) == FILES and all(d["status"] == "ready" and d["pages"] == PAGES and not d["warnings"] for d in got),
@@ -113,32 +113,32 @@ wait("a third of the cells", lambda: (t := get(path)) and done(t) >= len(t["cell
 crash("agents")
 t = wait("the table", lambda: (t := get(path)) and not t["working"] and t or None, 7200)
 print(f"        {len(t['cells'])} cells, each a full reading, in {took(began)}", flush=True)
-names, titles = {r["documentId"]: r["name"] for r in t["rows"]}, {c["id"]: c["title"] for c in t["columns"]}
+names, titles = {r["fileId"]: r["name"] for r in t["rows"]}, {c["id"]: c["title"] for c in t["columns"]}
 bad = []
 for c in t["cells"]:
-    right = want[names[c["documentId"]]][titles[c["columnId"]]]
+    right = want[names[c["fileId"]]][titles[c["columnId"]]]
     if (c["status"], c["answer"]) != (("found", right[0]) if right else ("not_found", "")):
-        bad.append((names[c["documentId"]], titles[c["columnId"]], c["status"], c["answer"], right))
+        bad.append((names[c["fileId"]], titles[c["columnId"]], c["status"], c["answer"], right))
 check(
     "no cell is lost, doubled or wrong",
-    len(t["cells"]) == FILES * 3 == len({(c["documentId"], c["columnId"]) for c in t["cells"]}) and not bad,
+    len(t["cells"]) == FILES * 3 == len({(c["fileId"], c["columnId"]) for c in t["cells"]}) and not bad,
     (len(t["cells"]), bad[:5]),
 )
 
 
 def misplaced(c):
-    right = want[names[c["documentId"]]][titles[c["columnId"]]]
+    right = want[names[c["fileId"]]][titles[c["columnId"]]]
     d = get(f"/api/agents/v1/cells/{c['id']}")
     if len(d["points"]) != 1 or d["points"][0]["page"] != right[1]:
-        return names[c["documentId"]], titles[c["columnId"]], right, d["points"]
+        return names[c["fileId"]], titles[c["columnId"]], right, d["points"]
     p = d["points"][0]
     code, view = asha.call("GET", f"/api/research/v1/matters/{matter['id']}/file-passages/{p['passageId']}")
     here = (
         code == 200
-        and view["title"] == names[c["documentId"]]
+        and view["title"] == names[c["fileId"]]
         and any(x["id"] == p["passageId"] and p["quote"] in " ".join(x["text"].split()) for x in view["passages"])
     )
-    return None if here else (names[c["documentId"]], p, code)
+    return None if here else (names[c["fileId"]], p, code)
 
 
 with ThreadPoolExecutor(6) as many:

@@ -32,7 +32,7 @@ groups:
         labels: { severity: ticket }
         annotations: { summary: "The step {{ $labels.step }} keeps failing and is tried again", runbook: steps-repeat.md }
       - alert: FilesNotRead
-        expr: sum(increase(legalai_documents_read_total{outcome="again"}[30m])) > 5
+        expr: sum(increase(legalai_files_read_total{outcome="again"}[30m])) > 5
         for: 10m
         labels: { severity: ticket }
         annotations: { summary: "The document reader keeps stopping", runbook: steps-repeat.md }

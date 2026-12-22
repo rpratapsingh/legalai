@@ -11,7 +11,7 @@ LANGUAGE plpgsql SECURITY DEFINER SET search_path = pg_catalog, core AS $$
 BEGIN
   WITH u AS (SELECT firm_id, id FROM core.people WHERE lower(email) = lower(p_email) AND active),
   s AS (INSERT INTO core.sessions (token_hash, firm_id, person_id) SELECT p_hash, firm_id, id FROM u RETURNING firm_id, person_id)
-  INSERT INTO core.audit_events (firm_id, person_id, action) SELECT firm_id, person_id, 'session.started' FROM s;
+  INSERT INTO core.activity (firm_id, person_id, action) SELECT firm_id, person_id, 'session.started' FROM s;
   RETURN FOUND;
 END $$;
 -- +goose StatementEnd

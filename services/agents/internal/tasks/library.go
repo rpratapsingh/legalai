@@ -119,7 +119,7 @@ func pick(names []string, said string) (at int, several bool) {
 }
 
 // paper finds one file of the matter in the same way.
-func paper(docs []*corepb.ReadyDocument, said string) (*corepb.ReadyDocument, string) {
+func paper(docs []*corepb.ReadyFile, said string) (*corepb.ReadyFile, string) {
 	names := make([]string, len(docs))
 	for i, d := range docs {
 		names[i] = d.Name
@@ -195,12 +195,12 @@ func (a *Activities) draftProposal(ctx context.Context, t task, step string, in 
 		return out, nil, err
 	}
 	files := []file{}
-	if len(in.Documents) > 0 {
+	if len(in.Files) > 0 {
 		docs, err := a.ready(ctx, call{matter: t.matter, who: t.who})
 		if err != nil {
 			return "", nil, err
 		}
-		for _, name := range in.Documents {
+		for _, name := range in.Files {
 			d, why := paper(docs, name)
 			if d == nil {
 				return why, nil, nil
@@ -227,7 +227,7 @@ func (a *Activities) reviewProposal(ctx context.Context, t task, step string, in
 	if err != nil {
 		return "", nil, err
 	}
-	d, why := paper(docs, in.Document)
+	d, why := paper(docs, in.File)
 	if d == nil {
 		return why, nil, nil
 	}

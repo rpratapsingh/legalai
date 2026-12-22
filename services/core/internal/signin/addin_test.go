@@ -89,12 +89,12 @@ func TestTheAddinsKey(t *testing.T) {
 	check("the panel's matters", 200, "GET", matters, "", k)
 	check("a review", 200, "GET", "/api/agents/v1/contracts/"+id+"/word", "", k)
 	check("a decision", 200, "PUT", "/api/agents/v1/contract-rules/"+id+"/edit", "", k)
-	for _, no := range [][2]string{{"POST", matters}, {"GET", "/api/core/v1/me"}, {"GET", "/api/core/v1/matters/" + id}, {"GET", "/api/core/v1/log"}, {"GET", "/api/core/v1/people"}, {"GET", "/api/agents/v1/contracts/" + id}, {"DELETE", "/api/agents/v1/contracts/" + id + "/word"},
-		{"GET", matters + "/"}, {"GET", "/x" + matters}, {"GET", matters + "/../log"}, {"GET", "/api/research/v1/matters/" + id + "/threads"}, {"POST", "/api/core/v1/matters/" + id + "/documents"}} {
+	for _, no := range [][2]string{{"POST", matters}, {"GET", "/api/core/v1/me"}, {"GET", "/api/core/v1/matters/" + id}, {"GET", "/api/core/v1/activity"}, {"GET", "/api/core/v1/people"}, {"GET", "/api/agents/v1/contracts/" + id}, {"DELETE", "/api/agents/v1/contracts/" + id + "/word"},
+		{"GET", matters + "/"}, {"GET", "/x" + matters}, {"GET", matters + "/../activity"}, {"GET", "/api/research/v1/matters/" + id + "/threads"}, {"POST", "/api/core/v1/matters/" + id + "/documents"}} {
 		check("beyond the panel: "+no[0]+" "+no[1], 401, no[0], no[1], "", k)
 		check("a cookie does not widen it: "+no[1], 401, no[0], no[1], mine, k)
 	}
-	check("the session itself opens everything still", 200, "GET", "/api/core/v1/log", mine, "")
+	check("the session itself opens everything still", 200, "GET", "/api/core/v1/activity", mine, "")
 	check("a session is no key", 401, "GET", matters, "", mine)
 	check("a key is no session", 401, "GET", matters, k, "")
 	check("a made-up key", 401, "GET", matters, "", random())

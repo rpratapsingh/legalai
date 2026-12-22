@@ -231,7 +231,7 @@ func (WordReason) EnumDescriptor() ([]byte, []int) {
 type ReadParagraphsRequest struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
 	MatterId      string                 `protobuf:"bytes,1,opt,name=matter_id,json=matterId,proto3" json:"matter_id,omitempty"`
-	DocumentId    string                 `protobuf:"bytes,2,opt,name=document_id,json=documentId,proto3" json:"document_id,omitempty"`
+	FileId        string                 `protobuf:"bytes,2,opt,name=file_id,json=fileId,proto3" json:"file_id,omitempty"`
 	From          int32                  `protobuf:"varint,3,opt,name=from,proto3" json:"from,omitempty"` // the first paragraph to send; 0 is the same as 1
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
@@ -274,9 +274,9 @@ func (x *ReadParagraphsRequest) GetMatterId() string {
 	return ""
 }
 
-func (x *ReadParagraphsRequest) GetDocumentId() string {
+func (x *ReadParagraphsRequest) GetFileId() string {
 	if x != nil {
-		return x.DocumentId
+		return x.FileId
 	}
 	return ""
 }
@@ -457,12 +457,12 @@ func (x *WordParagraph) GetPlace() WordPlace {
 }
 
 type MakeEditedCopyRequest struct {
-	state      protoimpl.MessageState `protogen:"open.v1"`
-	MatterId   string                 `protobuf:"bytes,1,opt,name=matter_id,json=matterId,proto3" json:"matter_id,omitempty"`
-	DocumentId string                 `protobuf:"bytes,2,opt,name=document_id,json=documentId,proto3" json:"document_id,omitempty"`
+	state    protoimpl.MessageState `protogen:"open.v1"`
+	MatterId string                 `protobuf:"bytes,1,opt,name=matter_id,json=matterId,proto3" json:"matter_id,omitempty"`
+	FileId   string                 `protobuf:"bytes,2,opt,name=file_id,json=fileId,proto3" json:"file_id,omitempty"`
 	// A new document that has no file yet. Its copy waits in quarantine, like an upload:
 	// start the reading of the new document, which scans it before anyone can open it.
-	NewDocumentId string      `protobuf:"bytes,3,opt,name=new_document_id,json=newDocumentId,proto3" json:"new_document_id,omitempty"`
+	NewFileId     string      `protobuf:"bytes,3,opt,name=new_file_id,json=newFileId,proto3" json:"new_file_id,omitempty"`
 	Author        string      `protobuf:"bytes,4,opt,name=author,proto3" json:"author,omitempty"` // the name that the changes and comments carry
 	At            int64       `protobuf:"varint,5,opt,name=at,proto3" json:"at,omitempty"`        // the time they carry, in seconds since 1970
 	Edits         []*WordEdit `protobuf:"bytes,6,rep,name=edits,proto3" json:"edits,omitempty"`
@@ -507,16 +507,16 @@ func (x *MakeEditedCopyRequest) GetMatterId() string {
 	return ""
 }
 
-func (x *MakeEditedCopyRequest) GetDocumentId() string {
+func (x *MakeEditedCopyRequest) GetFileId() string {
 	if x != nil {
-		return x.DocumentId
+		return x.FileId
 	}
 	return ""
 }
 
-func (x *MakeEditedCopyRequest) GetNewDocumentId() string {
+func (x *MakeEditedCopyRequest) GetNewFileId() string {
 	if x != nil {
-		return x.NewDocumentId
+		return x.NewFileId
 	}
 	return ""
 }
@@ -726,11 +726,10 @@ var File_legalai_ingest_v1_word_proto protoreflect.FileDescriptor
 
 const file_legalai_ingest_v1_word_proto_rawDesc = "" +
 	"\n" +
-	"\x1clegalai/ingest/v1/word.proto\x12\x11legalai.ingest.v1\"i\n" +
+	"\x1clegalai/ingest/v1/word.proto\x12\x11legalai.ingest.v1\"a\n" +
 	"\x15ReadParagraphsRequest\x12\x1b\n" +
-	"\tmatter_id\x18\x01 \x01(\tR\bmatterId\x12\x1f\n" +
-	"\vdocument_id\x18\x02 \x01(\tR\n" +
-	"documentId\x12\x12\n" +
+	"\tmatter_id\x18\x01 \x01(\tR\bmatterId\x12\x17\n" +
+	"\afile_id\x18\x02 \x01(\tR\x06fileId\x12\x12\n" +
 	"\x04from\x18\x03 \x01(\x05R\x04from\"\xa8\x01\n" +
 	"\x16ReadParagraphsResponse\x128\n" +
 	"\aoutcome\x18\x01 \x01(\x0e2\x1e.legalai.ingest.v1.WordOutcomeR\aoutcome\x12@\n" +
@@ -748,12 +747,11 @@ const file_legalai_ingest_v1_word_proto_rawDesc = "" +
 	"\bin_table\x18\x06 \x01(\bR\ainTable\x12\x18\n" +
 	"\achanged\x18\a \x01(\bR\achanged\x12\x16\n" +
 	"\x06hidden\x18\b \x01(\bR\x06hidden\x122\n" +
-	"\x05place\x18\t \x01(\x0e2\x1c.legalai.ingest.v1.WordPlaceR\x05place\"\xd8\x01\n" +
+	"\x05place\x18\t \x01(\x0e2\x1c.legalai.ingest.v1.WordPlaceR\x05place\"\xc8\x01\n" +
 	"\x15MakeEditedCopyRequest\x12\x1b\n" +
-	"\tmatter_id\x18\x01 \x01(\tR\bmatterId\x12\x1f\n" +
-	"\vdocument_id\x18\x02 \x01(\tR\n" +
-	"documentId\x12&\n" +
-	"\x0fnew_document_id\x18\x03 \x01(\tR\rnewDocumentId\x12\x16\n" +
+	"\tmatter_id\x18\x01 \x01(\tR\bmatterId\x12\x17\n" +
+	"\afile_id\x18\x02 \x01(\tR\x06fileId\x12\x1e\n" +
+	"\vnew_file_id\x18\x03 \x01(\tR\tnewFileId\x12\x16\n" +
 	"\x06author\x18\x04 \x01(\tR\x06author\x12\x0e\n" +
 	"\x02at\x18\x05 \x01(\x03R\x02at\x121\n" +
 	"\x05edits\x18\x06 \x03(\v2\x1b.legalai.ingest.v1.WordEditR\x05edits\"f\n" +

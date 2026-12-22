@@ -73,7 +73,7 @@ func (s *server) CreateDraft(ctx context.Context, r CreateDraftRequestObject) (C
 	if t.Item.Kind != "template" || len(t.Sections) > s.Draft.Limits.Sections {
 		return nil, errInvalid
 	}
-	files, err := s.files(ctx, r.MatterId, r.Body.Documents, false)
+	files, err := s.files(ctx, r.MatterId, r.Body.FileIds, false)
 	if err != nil || len(files) > s.Draft.Limits.Files {
 		return nil, firstErr(err, errInvalid)
 	}
@@ -131,11 +131,11 @@ func (s *server) GetDraft(ctx context.Context, r GetDraftRequestObject) (GetDraf
 			Scan(&out.MatterId, &out.Title, &out.Template, &out.CreatedAt, &out.Ready, &out.Open, &out.Working, &out.Searching); err != nil {
 			return err
 		}
-		rows, err := tx.Query(ctx, `SELECT document_id, name FROM agents.draft_files WHERE draft_id=$1 ORDER BY lower(name), document_id`, r.DraftId)
+		rows, err := tx.Query(ctx, `SELECT file_id, name FROM agents.draft_files WHERE draft_id=$1 ORDER BY lower(name), file_id`, r.DraftId)
 		if err != nil {
 			return err
 		}
-		if out.Files, err = pgx.CollectRows(rows, func(row pgx.CollectableRow) (f DraftFile, err error) { return f, row.Scan(&f.DocumentId, &f.Name) }); err != nil {
+		if out.Files, err = pgx.CollectRows(rows, func(row pgx.CollectableRow) (f DraftFile, err error) { return f, row.Scan(&f.FileId, &f.Name) }); err != nil {
 			return err
 		}
 		if rows, err = tx.Query(ctx, `SELECT id, heading, template, ask, status, version, note, left_out FROM agents.draft_sections WHERE draft_id=$1 AND NOT removed ORDER BY position, id`, r.DraftId); err != nil {

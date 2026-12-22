@@ -18,7 +18,7 @@ _, client = asha.call("POST", "/api/core/v1/clients", {"name": "Proposal Test Cl
 _, matter = asha.call(
     "POST", "/api/core/v1/matters", {"clientId": client["id"], "name": "Loom supply", "kind": "contract"}
 )
-docs, base = f"/api/core/v1/matters/{matter['id']}/documents", f"/api/agents/v1/matters/{matter['id']}"
+docs, base = f"/api/core/v1/matters/{matter['id']}/files", f"/api/agents/v1/matters/{matter['id']}"
 add(
     asha,
     docs,
@@ -30,7 +30,7 @@ add(
         ]
     ),
 )
-wait("the file", lambda: all(d["status"] == "ready" for d in asha.call("GET", docs)[1]["documents"]) or None)
+wait("the file", lambda: all(d["status"] == "ready" for d in asha.call("GET", docs)[1]["files"]) or None)
 ASKS = {
     "draft": "Draft a notice to the tenant for the unpaid rent.",
     "contract": "Check the supply agreement against our playbook for the buyer.",
@@ -67,7 +67,7 @@ for kind, thread in threads.items():
     body = (
         {"id": card["id"], "title": card["title"], "templateId": card["templateId"]}
         if kind == "draft"
-        else {"id": card["id"], "documentId": card["file"]["id"], "playbookId": card["playbookId"]}
+        else {"id": card["id"], "fileId": card["file"]["id"], "playbookId": card["playbookId"]}
     )
     check(f"a colleague cannot make the {kind}", bilal.call("POST", base + path, body)[0] == 404)
     check(

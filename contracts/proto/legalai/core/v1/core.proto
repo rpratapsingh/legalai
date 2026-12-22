@@ -4,11 +4,11 @@ option go_package = "legalai.local/legalai/contracts/gen/go/corev1;corev1";
 
 // For background jobs. A job knows only a document's ID. It asks for the right
 // to continue at every step, so losing access stops the work.
-service DocumentJobService {
+service FileJobService {
   rpc OpenJob(OpenJobRequest) returns (OpenJobResponse);
   rpc ReportProgress(ReportProgressRequest) returns (ReportProgressResponse);
 }
-message OpenJobRequest { string document_id = 1; }
+message OpenJobRequest { string file_id = 1; }
 message OpenJobResponse {
   string scope = 1; // a signed identity that lasts one minute
   string firm_id = 2;
@@ -17,7 +17,7 @@ message OpenJobResponse {
   int64 bytes = 5;
 }
 message ReportProgressRequest {
-  string document_id = 1;
+  string file_id = 1;
   string status = 2;
   string problem = 3; // shown to the lawyer
   int32 pages = 4;
@@ -67,7 +67,7 @@ service DeletionService {
 message ListDueRequest {}
 message ListDueResponse { repeated string deletion_ids = 1; }
 message StartErasingRequest { string deletion_id = 1; }
-message StartErasingResponse { bool started = 1; string firm_id = 2; string matter_id = 3; string document_id = 4; }
+message StartErasingResponse { bool started = 1; string firm_id = 2; string matter_id = 3; string file_id = 4; }
 message SaveCountsRequest { string deletion_id = 1; int64 passages = 2; int64 stored = 3; int64 work = 4; }
 message SaveCountsResponse {}
 message FinishErasingRequest { string deletion_id = 1; }
@@ -76,7 +76,7 @@ message FinishErasingResponse {}
 // Every call here carries a signed identity.
 service MatterService {
   rpc StartWork(StartWorkRequest) returns (StartWorkResponse);
-  rpc ListReadyDocuments(ListReadyDocumentsRequest) returns (ListReadyDocumentsResponse);
+  rpc ListReadyFiles(ListReadyFilesRequest) returns (ListReadyFilesResponse);
   // Writes to the activity log that this person takes a file out of the matter. No file is given without it.
   rpc RecordExport(RecordExportRequest) returns (RecordExportResponse);
   // Adds a copy of a Word file to the matter, with changes that a lawyer accepted as
@@ -107,13 +107,13 @@ message RecordExportRequest {
 message RecordExportResponse {}
 message CopyWithChangesRequest {
   string matter_id = 1;
-  string document_id = 2;
-  string new_document_id = 3; // the same ID gives the same copy
+  string file_id = 2;
+  string new_file_id = 3; // the same ID gives the same copy
   repeated WordChange changes = 4;
 }
 message FindChangesRequest {
   string matter_id = 1;
-  string document_id = 2;
+  string file_id = 2;
   repeated WordChange changes = 3;
 }
 message FindChangesResponse {
@@ -143,9 +143,9 @@ message RefusedChange {
 // kind is what the activity log says was started: task, part, table, dates or problems.
 message StartWorkRequest { string work_id = 1; string matter_id = 2; string kind = 3; }
 message StartWorkResponse {}
-message ListReadyDocumentsRequest { string matter_id = 1; }
-message ListReadyDocumentsResponse { repeated ReadyDocument documents = 1; }
-message ReadyDocument {
+message ListReadyFilesRequest { string matter_id = 1; }
+message ListReadyFilesResponse { repeated ReadyFile files = 1; }
+message ReadyFile {
   string id = 1;
   string name = 2;
   int32 pages = 3;

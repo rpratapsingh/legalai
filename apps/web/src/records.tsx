@@ -17,7 +17,7 @@ import { Button, Eyebrow, Label, type Look, Problem, Waiting } from "./ui";
 export const mayReadRecord = (p: Matter) => p.role === "owner" || p.role === "editor";
 
 const works: Record<string, string> = {
-  document: "Reading a file",
+  file: "Reading a file",
   question: "Question",
   task: "Longer task",
   part_talk: "Part of a task",

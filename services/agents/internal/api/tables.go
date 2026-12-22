@@ -65,11 +65,11 @@ func (s *server) GetTable(ctx context.Context, r GetTableRequestObject) (GetTabl
 		}); err != nil {
 			return err
 		}
-		if rows, err = tx.Query(ctx, `SELECT document_id, name, pages FROM agents.table_rows WHERE table_id=$1 ORDER BY position`, r.TableId); err != nil {
+		if rows, err = tx.Query(ctx, `SELECT file_id, name, pages FROM agents.table_rows WHERE table_id=$1 ORDER BY position`, r.TableId); err != nil {
 			return err
 		}
 		if out.Rows, err = pgx.CollectRows(rows, func(row pgx.CollectableRow) (x TableRow, err error) {
-			return x, row.Scan(&x.DocumentId, &x.Name, &x.Pages)
+			return x, row.Scan(&x.FileId, &x.Name, &x.Pages)
 		}); err != nil {
 			return err
 		}
@@ -82,10 +82,10 @@ func (s *server) GetTable(ctx context.Context, r GetTableRequestObject) (GetTabl
 	return GetTable200JSONResponse(out), err
 }
 
-const cellSQL = `SELECT id, column_id, document_id, status, answer, value, edited, review='confirmed' FROM agents.table_cells `
+const cellSQL = `SELECT id, column_id, file_id, status, answer, value, edited, review='confirmed' FROM agents.table_cells `
 
 func scanCell(row pgx.CollectableRow) (c Cell, err error) {
-	return c, row.Scan(&c.Id, &c.ColumnId, &c.DocumentId, &c.Status, &c.Answer, &c.Value, &c.Edited, &c.Confirmed)
+	return c, row.Scan(&c.Id, &c.ColumnId, &c.FileId, &c.Status, &c.Answer, &c.Value, &c.Edited, &c.Confirmed)
 }
 
 // columns checks what a person typed. Each kind has its own rule in the database too.
@@ -122,22 +122,22 @@ func (s *server) columns(in []ColumnQuestion) ([]recipes.Question, error) {
 }
 
 // files picks the chosen files among those this person can read in the matter.
-func (s *server) files(ctx context.Context, matter uuid.UUID, want *[]uuid.UUID, all bool) ([]*corepb.ReadyDocument, error) {
+func (s *server) files(ctx context.Context, matter uuid.UUID, want *[]uuid.UUID, all bool) ([]*corepb.ReadyFile, error) {
 	if !all && (want == nil || len(*want) == 0) {
 		return nil, nil
 	}
-	r, err := s.Core.ListReadyDocuments(authz.Pass(ctx, authz.From(ctx)), &corepb.ListReadyDocumentsRequest{MatterId: matter.String()})
+	r, err := s.Core.ListReadyFiles(authz.Pass(ctx, authz.From(ctx)), &corepb.ListReadyFilesRequest{MatterId: matter.String()})
 	if err != nil {
 		return nil, err
 	}
 	if want == nil || len(*want) == 0 {
-		return r.Documents, nil
+		return r.Files, nil
 	}
-	byID := map[string]*corepb.ReadyDocument{}
-	for _, d := range r.Documents {
+	byID := map[string]*corepb.ReadyFile{}
+	for _, d := range r.Files {
 		byID[d.Id] = d
 	}
-	out := []*corepb.ReadyDocument{}
+	out := []*corepb.ReadyFile{}
 	for _, id := range *want {
 		d := byID[id.String()]
 		if d == nil {
@@ -153,7 +153,7 @@ func (s *server) CreateTable(ctx context.Context, r CreateTableRequestObject) (C
 	if err != nil || r.Body.Id == uuid.Nil || len(r.Body.Columns) == 0 {
 		return nil, errInvalid
 	}
-	return CreateTable202Response{}, s.fill(ctx, r.MatterId, r.Body.Id, r.Body.Id, title, r.Body.Columns, r.Body.Documents)
+	return CreateTable202Response{}, s.fill(ctx, r.MatterId, r.Body.Id, r.Body.Id, title, r.Body.Columns, r.Body.FileIds)
 }
 
 func (s *server) GrowTable(ctx context.Context, r GrowTableRequestObject) (GrowTableResponseObject, error) {
@@ -170,7 +170,7 @@ func (s *server) GrowTable(ctx context.Context, r GrowTableRequestObject) (GrowT
 	if r.Body.Columns != nil {
 		columns = *r.Body.Columns
 	}
-	return GrowTable202Response{}, s.fill(ctx, matter, r.TableId, r.Body.Id, "", columns, r.Body.Documents)
+	return GrowTable202Response{}, s.fill(ctx, matter, r.TableId, r.Body.Id, "", columns, r.Body.FileIds)
 }
 
 // fill makes the cells that are missing and starts reading them. A title means a
@@ -229,7 +229,7 @@ func (s *server) fill(ctx context.Context, matter, table, fill uuid.UUID, title 
 			for _, p := range d.UnreadPages {
 				unread = append(unread, fmt.Sprint(p))
 			}
-			if _, err := tx.Exec(ctx, `INSERT INTO agents.table_rows (table_id,firm_id,matter_id,document_id,position,name,pages,unread)
+			if _, err := tx.Exec(ctx, `INSERT INTO agents.table_rows (table_id,firm_id,matter_id,file_id,position,name,pages,unread)
 				SELECT $1,$2,$3,$4,coalesce(max(position),-1)+1,$5,$6,$7 FROM agents.table_rows WHERE table_id=$1 ON CONFLICT DO NOTHING`, table, who.FirmID(), matter, d.Id, d.Name, d.Pages, strings.Join(unread, ", ")); err != nil {
 				return err
 			}
@@ -241,9 +241,9 @@ func (s *server) fill(ctx context.Context, matter, table, fill uuid.UUID, title 
 		if l := s.Table.Limits; columnCount > l.Columns || rowCount > l.Files || columnCount*rowCount > l.Cells {
 			return errInvalid
 		}
-		cells, err := tx.Exec(ctx, `INSERT INTO agents.table_cells (id,firm_id,matter_id,table_id,column_id,document_id,fill_id,position)
-			SELECT md5(c.id::text||r.document_id::text)::uuid, $2, $3, $1, c.id, r.document_id, $4, r.position*100+c.position FROM agents.table_columns c JOIN agents.table_rows r ON r.table_id=c.table_id
-			WHERE c.table_id=$1 ON CONFLICT (column_id, document_id) DO NOTHING`, table, who.FirmID(), matter, fill)
+		cells, err := tx.Exec(ctx, `INSERT INTO agents.table_cells (id,firm_id,matter_id,table_id,column_id,file_id,fill_id,position)
+			SELECT md5(c.id::text||r.file_id::text)::uuid, $2, $3, $1, c.id, r.file_id, $4, r.position*100+c.position FROM agents.table_columns c JOIN agents.table_rows r ON r.table_id=c.table_id
+			WHERE c.table_id=$1 ON CONFLICT (column_id, file_id) DO NOTHING`, table, who.FirmID(), matter, fill)
 		if err != nil {
 			return err
 		}

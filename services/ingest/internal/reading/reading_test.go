@@ -41,7 +41,7 @@ func TestWorkflowEndings(t *testing.T) {
 		env.OnActivity("Store", mock.Anything, "d").Return(c.store).Maybe()
 		env.OnActivity("Remove", mock.Anything, "d").Return(errors.New("storage is away")).Maybe()
 		env.OnActivity("Fail", mock.Anything, "d", mock.Anything).Return(func(_ context.Context, _, reason string) error { failed = reason; return nil }).Maybe()
-		env.ExecuteWorkflow(ReadDocument, "d")
+		env.ExecuteWorkflow(ReadFile, "d")
 		if !env.IsWorkflowCompleted() || env.GetWorkflowError() != nil || failed != c.fails {
 			t.Errorf("%s: completed %v, error %v, failed with %q, want %q", name, env.IsWorkflowCompleted(), env.GetWorkflowError(), failed, c.fails)
 		}
@@ -79,7 +79,7 @@ func TestFilesAreInspectedNotTrusted(t *testing.T) {
 }
 
 type core struct {
-	corepb.DocumentJobServiceClient
+	corepb.FileJobServiceClient
 	said *corepb.ReportProgressRequest
 }
 

@@ -10,7 +10,7 @@ service UnlockService {
 }
 message UnlockRequest {
   string matter_id = 1;
-  string document_id = 2;
+  string file_id = 2;
   string password = 3;
 }
 message UnlockResponse {

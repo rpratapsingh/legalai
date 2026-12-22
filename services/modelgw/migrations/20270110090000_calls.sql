@@ -95,7 +95,7 @@ DECLARE n bigint; e record;
 BEGIN
   SELECT * INTO e FROM core.erasing(p_deletion);
   IF NOT FOUND THEN RETURN 0; END IF;
-  IF e.document IS NULL THEN
+  IF e.file IS NULL THEN
     SELECT count(*) INTO n FROM modelgw.calls WHERE firm_id = e.firm AND matter_id = e.matter;
     IF NOT p_count_only THEN DELETE FROM modelgw.calls WHERE firm_id = e.firm AND matter_id = e.matter; END IF;
     RETURN n;

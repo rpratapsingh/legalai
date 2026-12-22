@@ -4,12 +4,12 @@ import {
   type Deletion,
   type DeletionList,
   type DeletionRecord,
-  type Hold,
+  type LegalHold,
   type Matter,
   read,
   type TrashedFile,
   type TrashedMatter,
-  type WallTarget,
+  type EthicalWallTarget,
 } from "@legalai/api-client";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useRef, useState } from "react";
@@ -67,9 +67,9 @@ export function TrashFile({ matterId, id, name }: { matterId: string; id: string
   const [sure, setSure] = useState(false);
   const go = useMutation({
     mutationFn: () =>
-      read(core.PUT("/v1/matters/{matterId}/trash/{documentId}", { params: { path: { matterId, documentId: id } } })),
+      read(core.PUT("/v1/matters/{matterId}/trash/{fileId}", { params: { path: { matterId, fileId: id } } })),
     onSuccess: () =>
-      Promise.all(["documents", "file-trash"].map((k) => cache.invalidateQueries({ queryKey: [k, matterId] }))),
+      Promise.all(["files", "file-trash"].map((k) => cache.invalidateQueries({ queryKey: [k, matterId] }))),
   });
   if (!sure)
     return (
@@ -105,10 +105,10 @@ export function FilesInTrash({ matterId, canEdit }: { matterId: string; canEdit:
       (await read(core.GET("/v1/matters/{matterId}/trash", { params: { path: { matterId } } }))).files,
   });
   const back = useMutation({
-    mutationFn: (documentId: string) =>
-      read(core.DELETE("/v1/matters/{matterId}/trash/{documentId}", { params: { path: { matterId, documentId } } })),
+    mutationFn: (fileId: string) =>
+      read(core.DELETE("/v1/matters/{matterId}/trash/{fileId}", { params: { path: { matterId, fileId } } })),
     onSettled: () =>
-      Promise.all(["documents", "file-trash"].map((k) => cache.invalidateQueries({ queryKey: [k, matterId] }))),
+      Promise.all(["files", "file-trash"].map((k) => cache.invalidateQueries({ queryKey: [k, matterId] }))),
   });
   if (!list.data?.length) return null;
   return (
@@ -411,18 +411,18 @@ function Request({ d, days, onDone }: { d: DeletionRecord; days: number; onDone:
 
 export function Holds() {
   const cache = useQueryClient();
-  const holds = useQuery<Hold[]>({
+  const holds = useQuery<LegalHold[]>({
     queryKey: ["holds"],
-    queryFn: async () => (await read(core.GET("/v1/holds"))).holds,
+    queryFn: async () => (await read(core.GET("/v1/legal-holds"))).holds,
   });
   const settle = () => Promise.all(["holds", "deletions"].map((k) => cache.invalidateQueries({ queryKey: [k] })));
   const id = useRef(crypto.randomUUID());
-  const [target, setTarget] = useState<WallTarget | null>(null);
+  const [target, setTarget] = useState<EthicalWallTarget | null>(null);
   const [reason, setReason] = useState("");
   const place = useMutation({
     mutationFn: () =>
       read(
-        core.POST("/v1/holds", {
+        core.POST("/v1/legal-holds", {
           body: {
             id: id.current,
             ...(target?.matterId ? { matterId: target.matterId } : { clientId: target?.clientId }),
@@ -487,9 +487,9 @@ export function Holds() {
   );
 }
 
-function HoldLine({ hold: h, onDone }: { hold: Hold; onDone: () => Promise<unknown> }) {
+function HoldLine({ hold: h, onDone }: { hold: LegalHold; onDone: () => Promise<unknown> }) {
   const lift = useMutation({
-    mutationFn: () => read(core.DELETE("/v1/holds/{holdId}", { params: { path: { holdId: h.id } } })),
+    mutationFn: () => read(core.DELETE("/v1/legal-holds/{holdId}", { params: { path: { holdId: h.id } } })),
     onSuccess: onDone,
   });
   return (

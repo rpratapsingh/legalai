@@ -105,7 +105,7 @@ export function ProposedDraftCard({
               id: d.id,
               title: d.title,
               templateId: d.templateId,
-              ...(d.files.length ? { documents: d.files.map((f) => f.id) } : {}),
+              ...(d.files.length ? { fileIds: d.files.map((f) => f.id) } : {}),
             },
           }),
         )
@@ -149,7 +149,7 @@ export function ProposedReviewCard({
         read(
           agents.POST("/v1/matters/{matterId}/contracts", {
             params: { path: { matterId } },
-            body: { id: r.id, documentId: r.file.id, playbookId: r.playbookId },
+            body: { id: r.id, fileId: r.file.id, playbookId: r.playbookId },
           }),
         )
       }

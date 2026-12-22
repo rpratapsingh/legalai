@@ -288,7 +288,7 @@ BEGIN
   END IF;
   INSERT INTO core.ethical_walls (firm_id, person_id, client_id, matter_id, reason, created_by)
   VALUES (core.my_firm(), p_person, p_client, p_matter, p_reason, core.me());
-  INSERT INTO core.audit_events (firm_id, person_id, matter_id, action, detail)
+  INSERT INTO core.activity (firm_id, person_id, matter_id, action, detail)
   VALUES (core.my_firm(), core.me(), p_matter, 'wall.added', jsonb_build_object('person', p_person, 'client', p_client));
 END $$;
 -- +goose StatementEnd

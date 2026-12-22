@@ -81,7 +81,7 @@ func TestClaudeThinksThenCallsATool(t *testing.T) {
 		opens(0, `{"type":"thinking","thinking":"","signature":""}`), adds(0, `{"type":"signature_delta","signature":"sig"}`), closes(0),
 		opens(1, `{"type":"text","text":""}`), adds(1, `{"type":"text_delta","text":"Looking."}`), closes(1),
 		opens(2, `{"type":"tool_use","id":"c1","name":"search_files","input":{}}`), adds(2, `{"type":"input_json_delta","partial_json":"{\"query\":"}`), adds(2, `{"type":"input_json_delta","partial_json":"\"notice\"}"}`), closes(2),
-		opens(3, `{"type":"tool_use","id":"c2","name":"list_documents","input":{}}`), closes(3),
+		opens(3, `{"type":"tool_use","id":"c2","name":"list_files","input":{}}`), closes(3),
 		ends("tool_use"), over)
 	p := hello
 	p.Tools = []Tool{{Name: "search_files", Description: "Find.", Schema: json.RawMessage(`{"type":"object","properties":{"query":{"type":"string"}},"required":["query"],"additionalProperties":false}`)}}

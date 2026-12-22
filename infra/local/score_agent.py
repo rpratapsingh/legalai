@@ -32,10 +32,10 @@ _, client = asha.call("POST", "/api/core/v1/clients", {"name": "Agent Score Clie
 _, matter = asha.call(
     "POST", "/api/core/v1/matters", {"clientId": client["id"], "name": "Scored matter", "kind": "litigation"}
 )
-docs, base = f"/api/core/v1/matters/{matter['id']}/documents", f"/api/agents/v1/matters/{matter['id']}"
+docs, base = f"/api/core/v1/matters/{matter['id']}/files", f"/api/agents/v1/matters/{matter['id']}"
 for name, lines in wanted["files"].items():
     add(asha, docs, name, word(lines))
-wait("the files", lambda: all(d["status"] == "ready" for d in asha.call("GET", docs)[1]["documents"]) or None)
+wait("the files", lambda: all(d["status"] == "ready" for d in asha.call("GET", docs)[1]["files"]) or None)
 if not wanted["reviewed"]:
     print("This set has not been reviewed by a lawyer. Use the scores to compare versions only.\n")
 
