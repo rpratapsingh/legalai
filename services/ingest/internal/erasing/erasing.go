@@ -6,6 +6,7 @@ package erasing
 import (
 	"context"
 	"errors"
+	"legalai.local/legalai/libs/go/rpcerr"
 	"time"
 
 	"github.com/google/uuid"
@@ -13,8 +14,6 @@ import (
 	"go.temporal.io/sdk/client"
 	"go.temporal.io/sdk/temporal"
 	"go.temporal.io/sdk/workflow"
-	"google.golang.org/grpc/codes"
-	"google.golang.org/grpc/status"
 
 	corepb "legalai.local/legalai/contracts/gen/go/corev1"
 	spb "legalai.local/legalai/contracts/gen/go/searchv1"
@@ -136,7 +135,7 @@ func plain(what string, err error) error {
 	if err == nil {
 		return nil
 	}
-	if c := status.Code(err); c == codes.NotFound || c == codes.InvalidArgument {
+	if k := rpcerr.Of(err); k == rpcerr.NotFound || k == rpcerr.Invalid {
 		return temporal.NewNonRetryableApplicationError(what+": no such deletion", "Gone", nil)
 	}
 	return errors.New(what + " failed")

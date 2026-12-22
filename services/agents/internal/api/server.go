@@ -6,6 +6,7 @@ import (
 	"crypto/ed25519"
 	"encoding/json"
 	"errors"
+	"legalai.local/legalai/libs/go/rpcerr"
 	"log/slog"
 	"net/http"
 	"time"
@@ -13,9 +14,6 @@ import (
 	"github.com/go-chi/chi/v5"
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
-	"github.com/jackc/pgx/v5/pgconn"
-	"google.golang.org/grpc/codes"
-	"google.golang.org/grpc/status"
 
 	corepb "legalai.local/legalai/contracts/gen/go/corev1"
 	cpb "legalai.local/legalai/contracts/gen/go/corpusv1"
@@ -100,19 +98,17 @@ func problem(w http.ResponseWriter, code int, msg string) {
 }
 
 func fail(w http.ResponseWriter, r *http.Request, err error) {
-	var pg *pgconn.PgError
-	errors.As(err, &pg)
-	switch {
-	case errors.Is(err, pgx.ErrNoRows), pg != nil && pg.Code == "42501", status.Code(err) == codes.NotFound:
-		problem(w, http.StatusNotFound, "not found")
-	case status.Code(err) == codes.ResourceExhausted:
-		problem(w, http.StatusPaymentRequired, "your firm has used its limit for this month")
-	case errors.Is(err, errInvalid), pg != nil && (pg.Code == "23505" || pg.Code == "23514"):
+	if errors.Is(err, errInvalid) {
 		problem(w, http.StatusBadRequest, "the request is not valid")
-	default:
-		slog.ErrorContext(r.Context(), "request failed", "route", chi.RouteContext(r.Context()).RoutePattern())
-		problem(w, http.StatusInternalServerError, "something went wrong")
+		return
 	}
+	kind := rpcerr.Of(err)
+	if kind == rpcerr.Failed {
+		// The error may quote stored values, so only its kind is logged.
+		slog.ErrorContext(r.Context(), "request failed", "route", chi.RouteContext(r.Context()).RoutePattern(), "pg_code", rpcerr.Code(err))
+	}
+	code, words := rpcerr.HTTP(kind)
+	problem(w, code, words)
 }
 
 func (s *server) StartChronologyRun(ctx context.Context, r StartChronologyRunRequestObject) (StartChronologyRunResponseObject, error) {

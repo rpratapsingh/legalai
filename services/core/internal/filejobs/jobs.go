@@ -6,15 +6,11 @@ import (
 	"context"
 	"crypto/ed25519"
 	"encoding/json"
-	"errors"
-	"log/slog"
+	"legalai.local/legalai/libs/go/rpcerr"
 	"time"
 
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
-	"github.com/jackc/pgx/v5/pgconn"
-	"google.golang.org/grpc/codes"
-	"google.golang.org/grpc/status"
 
 	pb "legalai.local/legalai/contracts/gen/go/corev1"
 	"legalai.local/legalai/libs/go/authz"
@@ -55,19 +51,10 @@ func (s *Server) open(ctx context.Context, document string) (uuid.UUID, authz.Ac
 	})
 }
 
-func hide(ctx context.Context, err error) error {
-	var pg *pgconn.PgError
-	if errors.Is(err, pgx.ErrNoRows) || errors.As(err, &pg) && pg.Code == "P0002" {
-		return status.Error(codes.NotFound, "no such job")
-	}
-	slog.ErrorContext(ctx, "document job call failed")
-	return status.Error(codes.Unavailable, "try again")
-}
-
 func (s *Server) OpenJob(ctx context.Context, in *pb.OpenJobRequest) (*pb.OpenJobResponse, error) {
 	_, _, out, err := s.open(ctx, in.FileId)
 	if err != nil {
-		return nil, hide(ctx, err)
+		return nil, rpcerr.Status(ctx, "file job", err)
 	}
 	return out, nil
 }
@@ -75,7 +62,7 @@ func (s *Server) OpenJob(ctx context.Context, in *pb.OpenJobRequest) (*pb.OpenJo
 func (s *Server) ReportProgress(ctx context.Context, in *pb.ReportProgressRequest) (*pb.ReportProgressResponse, error) {
 	id, who, _, err := s.open(ctx, in.FileId)
 	if err != nil {
-		return nil, hide(ctx, err)
+		return nil, rpcerr.Status(ctx, "file job", err)
 	}
 	var warnings []byte
 	if in.Warnings != nil {
@@ -85,7 +72,7 @@ func (s *Server) ReportProgress(ctx context.Context, in *pb.ReportProgressReques
 		_, err := tx.Exec(ctx, `SELECT core.file_progress($1,$2,$3,$4,$5)`, id, in.Status, in.Problem, in.Pages, warnings)
 		return err
 	}); err != nil {
-		return nil, hide(ctx, err)
+		return nil, rpcerr.Status(ctx, "file job", err)
 	}
 	return &pb.ReportProgressResponse{}, nil
 }

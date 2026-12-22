@@ -6,6 +6,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"legalai.local/legalai/libs/go/rpcerr"
 	"log/slog"
 	"net/http"
 	"strconv"
@@ -16,7 +17,6 @@ import (
 	"github.com/go-chi/chi/v5"
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
-	"github.com/jackc/pgx/v5/pgconn"
 
 	cpb "legalai.local/legalai/contracts/gen/go/corpusv1"
 	mpb "legalai.local/legalai/contracts/gen/go/modelgwv1"
@@ -62,24 +62,17 @@ func problem(w http.ResponseWriter, code int, msg string) {
 }
 
 func fail(w http.ResponseWriter, r *http.Request, err error) {
-	var pg *pgconn.PgError
-	errors.As(err, &pg)
-	switch {
-	// 42501: the row rules refused it. Say the same as for something missing.
-	case errors.Is(err, pgx.ErrNoRows), pg != nil && pg.Code == "42501":
-		problem(w, http.StatusNotFound, "not found")
-	case pg != nil && pg.Code == "53400":
-		problem(w, http.StatusPaymentRequired, "your firm has used its limit for this month")
-	case errors.Is(err, errInvalid), pg != nil && pg.Code == "23505":
+	if errors.Is(err, errInvalid) {
 		problem(w, http.StatusBadRequest, "the request is not valid")
-	default:
-		code := ""
-		if pg != nil {
-			code = pg.Code
-		}
-		slog.ErrorContext(r.Context(), "request failed", "route", chi.RouteContext(r.Context()).RoutePattern(), "pg_code", code)
-		problem(w, http.StatusInternalServerError, "something went wrong")
+		return
 	}
+	kind := rpcerr.Of(err)
+	if kind == rpcerr.Failed {
+		// The error may quote stored values, so only its kind is logged.
+		slog.ErrorContext(r.Context(), "request failed", "route", chi.RouteContext(r.Context()).RoutePattern(), "pg_code", rpcerr.Code(err))
+	}
+	code, words := rpcerr.HTTP(kind)
+	problem(w, code, words)
 }
 
 func (s *server) Ask(ctx context.Context, r AskRequestObject) (AskResponseObject, error) {

@@ -3,7 +3,7 @@ package library
 import (
 	"context"
 	"errors"
-	"log/slog"
+	"legalai.local/legalai/libs/go/rpcerr"
 	"strings"
 	"time"
 	"unicode/utf8"
@@ -29,7 +29,7 @@ func (s *Server) SearchLaw(ctx context.Context, in *cpb.SearchLawRequest) (*cpb.
 	}
 	found, keywordOnly, closeness, err := s.Library.SearchLaw(ctx, s.Models, q, int(in.Limit), in.Method)
 	if err != nil {
-		return nil, hide(ctx, "search", err)
+		return nil, rpcerr.Status(ctx, "search", err)
 	}
 	return &cpb.SearchLawResponse{Passages: found, KeywordOnly: keywordOnly, Closeness: closeness}, nil
 }
@@ -40,7 +40,7 @@ func (s *Server) GetPassages(ctx context.Context, in *cpb.GetPassagesRequest) (*
 	}
 	found, err := s.Library.Passages(ctx, in.Ids)
 	if err != nil {
-		return nil, hide(ctx, "passages", err)
+		return nil, rpcerr.Status(ctx, "passages", err)
 	}
 	return &cpb.GetPassagesResponse{Passages: found}, nil
 }
@@ -52,11 +52,11 @@ func (s *Server) GetContext(ctx context.Context, in *cpb.GetContextRequest) (*cp
 	}
 	ids, err := s.Library.around(ctx, id)
 	if err != nil {
-		return nil, hide(ctx, "context", err)
+		return nil, rpcerr.Status(ctx, "context", err)
 	}
 	found, err := s.Library.Passages(ctx, ids)
 	if err != nil {
-		return nil, hide(ctx, "context", err)
+		return nil, rpcerr.Status(ctx, "context", err)
 	}
 	return &cpb.GetContextResponse{Passages: found}, nil
 }
@@ -73,7 +73,7 @@ func (s *Server) GetTreatment(ctx context.Context, in *cpb.GetTreatmentRequest) 
 	}
 	found, cover, err := s.Library.Treatment(ctx, ids)
 	if err != nil {
-		return nil, hide(ctx, "treatment", err)
+		return nil, rpcerr.Status(ctx, "treatment", err)
 	}
 	out := &cpb.GetTreatmentResponse{ByPassage: map[string]*cpb.Treatment{}, JudgmentsChecked: int32(cover.Judgments)}
 	if cover.Judgments > 0 {
@@ -107,7 +107,7 @@ func (s *Server) GetCounterparts(ctx context.Context, in *cpb.GetCounterpartsReq
 	case errors.Is(err, ErrNoSection):
 		return nil, status.Error(codes.InvalidArgument, "name at least one section")
 	case err != nil:
-		return nil, hide(ctx, "counterparts", err)
+		return nil, rpcerr.Status(ctx, "counterparts", err)
 	}
 	info := func(c CodeInfo) *cpb.Code {
 		return &cpb.Code{Code: c.Code, Title: c.Title, Act: c.Act, Source: c.Source, Edition: c.Edition}
@@ -123,14 +123,6 @@ func (s *Server) GetCounterparts(ctx context.Context, in *cpb.GetCounterpartsReq
 		out.Sections = append(out.Sections, x)
 	}
 	return out, nil
-}
-
-func hide(ctx context.Context, what string, err error) error {
-	if ctx.Err() != nil {
-		return status.FromContextError(ctx.Err()).Err()
-	}
-	slog.ErrorContext(ctx, "law library call failed", "call", what, "error", err.Error())
-	return status.Error(codes.Unavailable, "the law library is unavailable")
 }
 
 func (s *Server) GetSection(ctx context.Context, in *cpb.GetSectionRequest) (*cpb.GetSectionResponse, error) {
@@ -149,19 +141,19 @@ func (s *Server) GetSection(ctx context.Context, in *cpb.GetSectionRequest) (*cp
 	if errors.Is(err, ErrNoAct) || errors.Is(err, ErrTwoActs) {
 		held, lerr := s.Library.Acts(ctx)
 		if lerr != nil {
-			return nil, hide(ctx, "acts", lerr)
+			return nil, rpcerr.Status(ctx, "acts", lerr)
 		}
 		return nil, status.Error(codes.NotFound, actsHeld(held, errors.Is(err, ErrTwoActs)))
 	}
 	if err != nil {
-		return nil, hide(ctx, "act", err)
+		return nil, rpcerr.Status(ctx, "act", err)
 	}
 	v, err := s.Library.SectionOn(ctx, act.ID, in.Section, on)
 	if errors.Is(err, ErrNoNumber) {
 		return nil, status.Error(codes.NotFound, "Our copy of the "+act.Title+" has no section with that number.")
 	}
 	if err != nil {
-		return nil, hide(ctx, "section", err)
+		return nil, rpcerr.Status(ctx, "section", err)
 	}
 	return &cpb.GetSectionResponse{Act: actOut(act), Version: versionOut(v), On: on.Format(time.DateOnly)}, nil
 }
@@ -194,7 +186,7 @@ func (s *Server) GetSectionHistory(ctx context.Context, in *cpb.GetSectionHistor
 		return nil, status.Error(codes.NotFound, "no such section")
 	}
 	if err != nil {
-		return nil, hide(ctx, "section history", err)
+		return nil, rpcerr.Status(ctx, "section history", err)
 	}
 	out := &cpb.GetSectionHistoryResponse{Act: actOut(act), Cited: versionOut(cited), Corrected: corrected}
 	for _, v := range all {

@@ -4,7 +4,8 @@
 bin/
 dist/
 node_modules/
-.venv/
+# A folder, or a link to one in another checkout.
+.venv
 __pycache__/
 .pytest_cache/
 coverage*

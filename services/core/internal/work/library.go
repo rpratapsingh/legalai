@@ -2,6 +2,7 @@ package work
 
 import (
 	"context"
+	"legalai.local/legalai/libs/go/rpcerr"
 
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
@@ -34,7 +35,7 @@ func (l *Library) ListApproved(ctx context.Context, in *pb.ListApprovedRequest) 
 		})
 		return err
 	}); err != nil {
-		return nil, hide(ctx, err)
+		return nil, rpcerr.Status(ctx, "work", err)
 	}
 	return out, nil
 }
@@ -53,7 +54,7 @@ func (l *Library) ReadApproved(ctx context.Context, in *pb.ReadApprovedRequest) 
 	if err := l.DB.Write(ctx, authz.From(ctx), func(tx pgx.Tx) error {
 		return tx.QueryRow(ctx, `SELECT i.id::text, v.id::text, i.kind, v.title, v.about, v.number, v.body`+inUse+`AND i.id=$1`, id).Scan(&x.Id, &x.VersionId, &x.Kind, &x.Title, &x.About, &x.Number, &body)
 	}); err != nil {
-		return nil, hide(ctx, err)
+		return nil, rpcerr.Status(ctx, "work", err)
 	}
 	return &pb.ReadApprovedResponse{Item: x, Sections: body.Sections, Text: body.Text, Rules: body.Rules}, nil
 }

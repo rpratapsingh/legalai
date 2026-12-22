@@ -6,10 +6,10 @@ import (
 	"context"
 	"crypto/ed25519"
 	"errors"
+	"legalai.local/legalai/libs/go/rpcerr"
 
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
-	"github.com/jackc/pgx/v5/pgconn"
 	"go.temporal.io/sdk/temporal"
 	"google.golang.org/grpc/codes"
 	"google.golang.org/grpc/status"
@@ -39,11 +39,13 @@ func Plain(what string, err error) error {
 	if errors.As(err, &app) {
 		return err
 	}
-	var pg *pgconn.PgError
-	if errors.Is(err, pgx.ErrNoRows) || status.Code(err) == codes.NotFound || errors.As(err, &pg) && pg.Code == "42501" {
+	switch rpcerr.Of(err) {
+	case rpcerr.NotFound: // gone, or the person may no longer see it
 		return temporal.NewNonRetryableApplicationError("stopped", NoAccess, nil)
-	}
-	if errors.Is(err, context.Canceled) || status.Code(err) == codes.Canceled {
+	case rpcerr.Stopped:
+		if errors.Is(err, context.DeadlineExceeded) || status.Code(err) == codes.DeadlineExceeded {
+			break // out of time is a fault: try again
+		}
 		return context.Canceled
 	}
 	return errors.New(what + " failed")

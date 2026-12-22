@@ -7,6 +7,7 @@ import (
 	"crypto/ed25519"
 	"encoding/json"
 	"errors"
+	"legalai.local/legalai/libs/go/rpcerr"
 	"log/slog"
 	"net/http"
 	"strings"
@@ -59,8 +60,12 @@ func fail(w http.ResponseWriter, r *http.Request, err error) {
 	case errors.Is(err, errInvalid):
 		problem(w, http.StatusBadRequest, "the request is not valid")
 	default:
-		slog.ErrorContext(r.Context(), "request failed", "route", chi.RouteContext(r.Context()).RoutePattern())
-		problem(w, http.StatusInternalServerError, "something went wrong")
+		kind := rpcerr.Of(err)
+		if kind == rpcerr.Failed {
+			slog.ErrorContext(r.Context(), "request failed", "route", chi.RouteContext(r.Context()).RoutePattern(), "pg_code", rpcerr.Code(err))
+		}
+		code, words := rpcerr.HTTP(kind)
+		problem(w, code, words)
 	}
 }
 

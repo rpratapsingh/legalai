@@ -3,11 +3,10 @@ package threads
 import (
 	"context"
 	"errors"
-	"log/slog"
+	"legalai.local/legalai/libs/go/rpcerr"
 
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
-	"github.com/jackc/pgx/v5/pgconn"
 	"google.golang.org/grpc/codes"
 	"google.golang.org/grpc/status"
 
@@ -29,15 +28,6 @@ func title(text string) string {
 	return string(t)
 }
 
-func hide(ctx context.Context, err error) error {
-	var pg *pgconn.PgError
-	if errors.Is(err, pgx.ErrNoRows) || errors.As(err, &pg) && pg.Code == "42501" {
-		return status.Error(codes.NotFound, "not found")
-	}
-	slog.ErrorContext(ctx, "a thread call failed")
-	return status.Error(codes.Unavailable, "try again")
-}
-
 func (s *Server) OpenThread(ctx context.Context, in *pb.OpenThreadRequest) (*pb.OpenThreadResponse, error) {
 	id, e1 := uuid.Parse(in.ThreadId)
 	matter, e2 := uuid.Parse(in.MatterId)
@@ -52,7 +42,7 @@ func (s *Server) OpenThread(ctx context.Context, in *pb.OpenThreadRequest) (*pb.
 		var one int
 		return tx.QueryRow(ctx, `SELECT 1 FROM research.threads WHERE id=$1 AND matter_id=$2`, id, matter).Scan(&one)
 	}); err != nil {
-		return nil, hide(ctx, err)
+		return nil, rpcerr.Status(ctx, "thread", err)
 	}
 	return &pb.OpenThreadResponse{}, nil
 }
@@ -79,7 +69,7 @@ func (s *Server) ReadThread(ctx context.Context, in *pb.ReadThreadRequest) (*pb.
 		})
 		return err
 	}); err != nil {
-		return nil, hide(ctx, err)
+		return nil, rpcerr.Status(ctx, "thread", err)
 	}
 	return out, nil
 }
