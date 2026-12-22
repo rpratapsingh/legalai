@@ -143,23 +143,29 @@ func serve(ctx context.Context) error {
 	internal := http.NewServeMux()
 	internal.HandleFunc("/internal/session/", si.Check)
 
-	jobsAt, err := net.Listen("tcp", env("CORE_GRPC_ADDR"))
-	if err != nil {
-		return err
-	}
-	background := rpc.NewServer(grpc.UnaryInterceptor(work.Guard(key.Public().(ed25519.PublicKey)))) // reachable only inside the cluster
+	// Each caller reaches only its own port, so a service that is broken into
+	// cannot use another's powers: only ingest may have core sign for a file's
+	// uploader, and only modelgw may record usage.
+	guard := grpc.UnaryInterceptor(work.Guard(key.Public().(ed25519.PublicKey)))
+	forAgents, forIngest, forModels := rpc.NewServer(guard), rpc.NewServer(guard), rpc.NewServer(guard)
 	tasks := &work.Server{DB: db, Key: key, Word: ingestpb.NewWordServiceClient(ingest), Reader: jobs.Starter{Temporal: temporal}}
-	corepb.RegisterWorkServiceServer(background, tasks)
-	corepb.RegisterMatterServiceServer(background, tasks)
-	corepb.RegisterLibraryServiceServer(background, &work.Library{DB: db})
-	corepb.RegisterDeletionServiceServer(background, &work.Eraser{DB: db})
-	corepb.RegisterUsageServiceServer(background, &work.Usage{DB: db})
-	corepb.RegisterFileJobServiceServer(background, &filejobs.Server{DB: db, Key: key})
-	defer background.GracefulStop()
+	corepb.RegisterWorkServiceServer(forAgents, tasks)
+	corepb.RegisterMatterServiceServer(forAgents, tasks)
+	corepb.RegisterLibraryServiceServer(forAgents, &work.Library{DB: db})
+	corepb.RegisterFileJobServiceServer(forIngest, &filejobs.Server{DB: db, Key: key})
+	corepb.RegisterDeletionServiceServer(forIngest, &work.Eraser{DB: db})
+	corepb.RegisterUsageServiceServer(forModels, &work.Usage{DB: db})
 	go work.WatchErasing(ctx, db)
 
-	errs := make(chan error, 3)
-	go func() { errs <- background.Serve(jobsAt) }()
+	errs := make(chan error, 5)
+	for addr, server := range map[string]*grpc.Server{env("CORE_GRPC_ADDR"): forAgents, env("CORE_FILES_ADDR"): forIngest, env("CORE_USAGE_ADDR"): forModels} {
+		at, err := net.Listen("tcp", addr)
+		if err != nil {
+			return err
+		}
+		defer server.GracefulStop()
+		go func() { errs <- server.Serve(at) }()
+	}
 	var servers []*http.Server
 	for addr, h := range map[string]http.Handler{env("CORE_ADDR"): public, env("CORE_INTERNAL_ADDR"): internal} {
 		s := &http.Server{Addr: addr, Handler: h, ReadHeaderTimeout: 5 * time.Second, ReadTimeout: 15 * time.Second, WriteTimeout: 30 * time.Second, IdleTimeout: 2 * time.Minute}

@@ -83,7 +83,7 @@ func run() error {
 		providers["bedrock"] = provider.NewBedrock(aws)
 	}
 	g := rpc.NewServer(grpc.MaxRecvMsgSize(8 << 20))
-	core, err := rpc.Dial(os.Getenv("CORE_GRPC_ADDR"))
+	core, err := rpc.Dial(os.Getenv("CORE_USAGE_ADDR"))
 	if err != nil {
 		return err
 	}

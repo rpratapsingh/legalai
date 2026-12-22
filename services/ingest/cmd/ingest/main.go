@@ -87,7 +87,7 @@ func run(ctx context.Context) error {
 	dial := func(name string) (*grpc.ClientConn, error) {
 		return rpc.Dial(os.Getenv(name))
 	}
-	core, err := dial("CORE_GRPC_ADDR")
+	core, err := dial("CORE_FILES_ADDR")
 	if err != nil {
 		return err
 	}

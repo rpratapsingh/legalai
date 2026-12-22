@@ -57,7 +57,7 @@ spec:
 apiVersion: v1
 kind: Service
 metadata: { name: {{ if eq (len $s.ports) 1 }}{{ $name }}{{ else }}{{ $name }}-{{ $port }}{{ end }}, labels: { app: {{ $name }} } }
-spec: { clusterIP: None, selector: { app: {{ $name }} }, ports: [{ name: {{ $port }}, port: {{ $n }}, targetPort: {{ $port }}{{ if eq $port "grpc" }}, appProtocol: kubernetes.io/h2c{{ end }} }] }
+spec: { clusterIP: None, selector: { app: {{ $name }} }, ports: [{ name: {{ $port }}, port: {{ $n }}, targetPort: {{ $port }}{{ if hasPrefix "grpc" $port }}, appProtocol: kubernetes.io/h2c{{ end }} }] }
 {{- end }}
 {{- if gt (int $s.replicas) 1 }}
 ---

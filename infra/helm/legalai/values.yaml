@@ -11,7 +11,10 @@ healthPort: 9100
 monitoring:
   namespace: ""
   collector: {}   # { namespace: monitoring, host: collector.monitoring, port: 4318 }
-gateway: { enabled: true, className: envoy-gateway, host: "", service: {} }   # service: { name, type } of the gateway itself
+gateway: { enabled: true, className: envoy-gateway, host: "", service: {}, signinPerMinute: 120, trustedHops: 0 }
+# service: { name, type } of the gateway itself. signinPerMinute: sign-in and people
+# sync requests per client address. trustedHops: proxies in front of the gateway
+# that add X-Forwarded-For, such as 1 behind a load balancer; 0 uses the peer.
 scaleOnQueue: false       # needs KEDA in the cluster
 
 # Settings that are not secret, given to the services that ask for them.
@@ -25,6 +28,8 @@ settings:
   ANSWER_SOURCES: "8"
   SCANNING: "on"          # ingest then refuses to start without the cell's SCANNER_ADDR
   CORE_GRPC_ADDR: dns:///core-grpc:9089
+  CORE_FILES_ADDR: dns:///core-grpc-files:9090
+  CORE_USAGE_ADDR: dns:///core-grpc-usage:9091
   REQUESTS_PER_MINUTE: "600"   # by one person, counted by each copy of core
   SEARCH_ADDR: dns:///search:9085
   INGEST_ADDR: dns:///ingest:9084
@@ -37,9 +42,10 @@ settings:
 services:
   core:
     replicas: 2
-    ports: { http: 8081, session: 9081, grpc: 9089 }
-    listen: { CORE_ADDR: http, CORE_INTERNAL_ADDR: session, CORE_GRPC_ADDR: grpc }
-    callers: { http: [gateway], session: [gateway], grpc: [ingest, agents, agents-worker, modelgw] }
+    # One gRPC port per caller, so each can use only what it needs.
+    ports: { http: 8081, session: 9081, grpc: 9089, grpc-files: 9090, grpc-usage: 9091 }
+    listen: { CORE_ADDR: http, CORE_INTERNAL_ADDR: session, CORE_GRPC_ADDR: grpc, CORE_FILES_ADDR: grpc-files, CORE_USAGE_ADDR: grpc-usage }
+    callers: { http: [gateway], session: [gateway], grpc: [agents, agents-worker], grpc-files: [ingest], grpc-usage: [modelgw] }
     settings: [LEGALAI_ENV, PUBLIC_URL, HOME_URL, OIDC_ISSUER, OIDC_CLIENT_ID, S3_REGION, S3_ENDPOINT, S3_QUARANTINE_BUCKET, S3_DOCUMENTS_BUCKET, TEMPORAL_ADDR, SEARCH_ADDR, INGEST_ADDR, REQUESTS_PER_MINUTE, COGNITO_PASSWORD_POOL, COGNITO_CODE_POOL]
     secrets: [DB_WRITE_URL, DB_READ_URL, OIDC_CLIENT_SECRET, SIGNIN_PROVIDERS, SCOPE_SIGNING_SEED]   # SIGNIN_PROVIDERS is [] when no firm has its own login
     reaches: [postgres, temporal, storage, signin, search, ingest]
@@ -78,7 +84,7 @@ services:
     ports: { grpc: 9084 }
     listen: { INGEST_ADDR: grpc }
     callers: { grpc: [core] }   # carries a password while a locked file is opened
-    settings: [CORE_GRPC_ADDR, SEARCH_ADDR, TEMPORAL_ADDR, S3_REGION, S3_ENDPOINT, S3_QUARANTINE_BUCKET, S3_DOCUMENTS_BUCKET, SCOPE_PUBLIC_KEY, SCANNING, SCANNER_ADDR]
+    settings: [CORE_FILES_ADDR, SEARCH_ADDR, TEMPORAL_ADDR, S3_REGION, S3_ENDPOINT, S3_QUARANTINE_BUCKET, S3_DOCUMENTS_BUCKET, SCOPE_PUBLIC_KEY, SCANNING, SCANNER_ADDR]
     reaches: [core, search, temporal, storage, scanner]
     resources: { requests: { cpu: 100m, memory: 256Mi }, limits: { memory: 2Gi } }   # unlocking holds a whole file
     queue: { name: ingest, max: 20 }
@@ -104,7 +110,7 @@ services:
     ports: { grpc: 9086 }
     listen: { MODELGW_ADDR: grpc }
     callers: { grpc: [research, agents-worker, search, corpus] }
-    settings: [OLLAMA_URL, CORE_GRPC_ADDR, SCOPE_PUBLIC_KEY]
+    settings: [OLLAMA_URL, CORE_USAGE_ADDR, SCOPE_PUBLIC_KEY]
     # The record of each model call for a matter: no record, no call.
     secrets: [MODELGW_DB_WRITE_URL, MODELGW_DB_READ_URL]
     reaches: [models, core, postgres]
