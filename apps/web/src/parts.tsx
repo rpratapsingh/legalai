@@ -3,6 +3,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useEffect, useRef, useState } from "react";
 import { day } from "./format";
 import { Paragraphs } from "./thread";
+import { gone } from "./data";
 import { Button, ChevronRight, Eyebrow, Label, type Look, Panel, ErrorNote, Waiting } from "./ui";
 
 const states: Record<TaskPart["status"], { text: string; look: Look }> = {
@@ -94,7 +95,7 @@ function Part({ open, canEdit, onOpen, onSource, onClose, onChanged }: Props) {
   const part = useQuery<PartDetail>({
     queryKey: key,
     queryFn: () => read(agents.GET("/v1/parts/{partId}", { params: { path: { partId: open } } })),
-    refetchInterval: (q) => (q.state.data?.versions.some((v) => busy(v.status)) ? 1500 : false),
+    refetchInterval: (q) => (!gone(q.state.error) && q.state.data?.versions.some((v) => busy(v.status)) ? 1500 : false),
   });
   const [text, setText] = useState("");
   const attempt = useRef<{ key: string; id: string }>(undefined);

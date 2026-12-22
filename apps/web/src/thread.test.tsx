@@ -122,14 +122,57 @@ test.each([
   expect(screen.getByText(text)).toBeTruthy();
 });
 
-test("losing access is explained and leaves nothing spinning", () => {
-  show(question());
-  const s = Stream.all[0]!;
+const replies = (status: number) =>
+  vi.stubGlobal(
+    "fetch",
+    vi.fn(async () => new Response(null, { status })),
+  );
+const drop = (s: Stream) => {
   s.readyState = Stream.CLOSED;
   act(() => s.onerror?.());
-  expect(screen.getByText(/connection to this answer was closed/)).toBeTruthy();
+};
+
+test("losing access is explained and leaves nothing spinning", async () => {
+  replies(404);
+  show(question());
+  drop(Stream.all[0]!);
+  expect(await screen.findByText(/connection to this answer was closed/)).toBeTruthy();
   expect(screen.queryByText("Stop")).toBeNull();
 });
+
+test("a dropped connection is opened again and the answer goes on", async () => {
+  replies(502); // a service restarting
+  show(question());
+  Stream.all[0]!.send("paragraph", para(1, "First."));
+  drop(Stream.all[0]!);
+  await waitFor(() => expect(Stream.all).toHaveLength(2), { timeout: 3000 });
+  const again = Stream.all[1]!;
+  again.send("paragraph", para(1, "First."));
+  again.send("paragraph", para(2, "Second."));
+  expect(screen.getAllByText(/^(First|Second)\.$/).map((e) => e.textContent)).toEqual(["First.", "Second."]);
+  expect(screen.queryByText(/connection to this answer was closed/)).toBeNull();
+});
+
+test("an event that cannot be read is fetched again, not skipped", async () => {
+  replies(200);
+  show(question());
+  const s = Stream.all[0]!;
+  act(() => void s.dispatchEvent(new MessageEvent("paragraph", { data: '{"text":"cut off' })));
+  expect(s.readyState).toBe(Stream.CLOSED);
+  await waitFor(() => expect(Stream.all).toHaveLength(2), { timeout: 3000 });
+  Stream.all[1]!.send("paragraph", para(1, "First."));
+  expect(screen.getByText("First.")).toBeTruthy();
+});
+
+test("a stream that keeps sending what cannot be read is given up", async () => {
+  replies(200);
+  show(question());
+  for (let n = 0; n < 3; n++) {
+    await waitFor(() => expect(Stream.all.length).toBeGreaterThan(n), { timeout: 5000 });
+    act(() => void Stream.all[n]!.dispatchEvent(new MessageEvent("paragraph", { data: "{}" })));
+  }
+  expect(await screen.findByText(/connection to this answer was closed/)).toBeTruthy();
+}, 15000);
 
 test("a failed question keeps its text", async () => {
   render(<AskBox label="Ask" busy={false} error={null} onAsk={() => Promise.reject(new Error("offline"))} />);

@@ -14,7 +14,7 @@ import {
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Link, useNavigate } from "@tanstack/react-router";
 import { useState } from "react";
-import { canEdit } from "./data";
+import { canEdit, gone } from "./data";
 import { ExportButtons, SaveFile } from "./export";
 import { day } from "./format";
 import { SourcePanel } from "./thread";
@@ -30,7 +30,7 @@ export function Contracts({ matter }: { matter: Matter }) {
     queryFn: async () =>
       (await read(agents.GET("/v1/matters/{matterId}/contract-reviews", { params: { path: { matterId: matter.id } } })))
         .reviews,
-    refetchInterval: (q) => (q.state.data?.some((r) => r.working) ? 3000 : false),
+    refetchInterval: (q) => (!gone(q.state.error) && q.state.data?.some((r) => r.working) ? 3000 : false),
   });
   if (making) return <NewReview matter={matter} onCancel={() => setMaking(false)} />;
   return (
@@ -204,7 +204,7 @@ export function ContractView({ matter, reviewId }: { matter: Matter; reviewId: s
   const review = useQuery<ContractReview>({
     queryKey: key,
     queryFn: () => read(agents.GET("/v1/contract-reviews/{reviewId}", { params })),
-    refetchInterval: (q) => (q.state.data?.working ? 2000 : false),
+    refetchInterval: (q) => (!gone(q.state.error) && q.state.data?.working ? 2000 : false),
   });
   const [source, setSource] = useState<Source>();
   const [only, setOnly] = useState(false);
@@ -341,7 +341,7 @@ function Copy({ matter, review: c, accepted }: { matter: Matter; review: Contrac
       (await read(core.GET("/v1/matters/{matterId}/files", { params: { path: { matterId: matter.id } } }))).files,
     refetchInterval: (q) => {
       const f = q.state.data?.find((d) => d.id === made);
-      return f && (f.status === "ready" || f.status === "failed") ? false : 1500;
+      return gone(q.state.error) || (f && (f.status === "ready" || f.status === "failed")) ? false : 1500;
     },
   });
   const file = files.data?.find((d) => d.id === made);

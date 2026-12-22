@@ -131,8 +131,14 @@ const Frame = ({ children, onLeave }: { children: React.ReactNode; onLeave?: () 
   </main>
 );
 
-const fileName = () =>
-  decodeURIComponent((Office.context.document.url ?? "").split(/[\\/]/).pop()!.split("?")[0]!).toLowerCase();
+const fileName = () => {
+  const last = (Office.context.document.url ?? "").split(/[\\/]/).pop()?.split("?")[0] ?? "";
+  try {
+    return decodeURIComponent(last).toLowerCase();
+  } catch {
+    return last.toLowerCase(); // a name with a bare %, such as "Fee 100%.docx", is already plain
+  }
+};
 const named = (r: ContractReviewSummary) => r.fileName.toLowerCase() === fileName();
 
 function Choose({

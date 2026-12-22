@@ -1,5 +1,6 @@
 import {
   agents,
+  ApiError,
   type Client,
   core,
   type Me,
@@ -12,6 +13,11 @@ import {
   type WorkItem,
 } from "@legalai/api-client";
 import { useQuery } from "@tanstack/react-query";
+
+/** A refusal, such as lost access, does not change by asking again, so polling
+ *  stops on it. A 429 or a server that is restarting is worth asking again. */
+export const gone = (error: unknown) =>
+  error instanceof ApiError && error.status >= 400 && error.status < 500 && error.status !== 429;
 
 export const useMe = () => useQuery<Me>({ queryKey: ["me"], queryFn: () => read(core.GET("/v1/me")) });
 export const useClients = () =>
@@ -36,7 +42,7 @@ export const useWork = (matterId: string) =>
     queryKey: ["work", matterId],
     queryFn: async () =>
       (await read(agents.GET("/v1/matters/{matterId}/work", { params: { path: { matterId } } }))).work,
-    refetchInterval: (q) => (q.state.data?.some((w) => w.status === "working") ? 3000 : false),
+    refetchInterval: (q) => (!gone(q.state.error) && q.state.data?.some((w) => w.status === "working") ? 3000 : false),
   });
 export const useTasks = (matterId: string, threadId: string) =>
   useQuery<Task[]>({
