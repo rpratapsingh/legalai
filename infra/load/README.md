@@ -1,6 +1,130 @@
 # Load test
 `make load` signs in as a sample person and asks for what the app loads when a lawyer
 opens a matter. It refuses any address except this computer and the test cluster.
+`make load MIX=...` does the same for the invented large firm below.
+
+# Large firm test
+An invented firm in a database of its own, `legalai_load`, so the firms of `make dev`
+are never touched. Nothing in it is real.
+
+```
+make load-firm                          once: about 1.5 minutes, 1.1 GB
+LOAD_DB=legalai_load REQUESTS_PER_MINUTE=0 make dev
+make load MIX=reading                   or working, or admin
+make load-report                        the statements that took the time
+make load-firm-drop CONFIRM=yes         deletes legalai_load
+```
+
+| In the firm | |
+|---|---|
+| People | 2,000, five of them admins |
+| Groups | 150: one of 500 people, ten of 100, the rest of 5 to 40 |
+| Clients and matters | 2,000 and 20,000. Client 1 has 300 matters |
+| Teams | 3 to 15 people a matter. Twenty partners are on about 1,000 matters each |
+| Ethical walls | 294, each cutting off access someone had; 50 legal holds |
+| Files | 400,000 records, no bytes. Ten matters have 2,000 files |
+| Activity and usage | 2 million entries over a year; 300,000 daily usage totals |
+
+`make load-firm` checks the firm as it makes it: every matter has an owner who can open
+it, no admin can open a matter, and access matches a plain count from members, groups
+and walls. A walled member sees neither the matter nor its files, but sees the rest.
+
+Postgres keeps statistics for every statement, those inside functions too
+(`pg_stat_statements` in `infra/local/compose.yaml`). Each `make load MIX=` starts them
+afresh, so `make load-report` covers the last run.
+
+## 23 December 2026
+The same MacBook with an M3 and 16 GB, on mains power, running every service, the
+databases and the load tool. Each mix ran three times; the middle run is shown.
+
+**Reading.** 200 different invented people, through the gateway. 15 seconds a level.
+
+```
+at the same time    a second      half  19 of 20   slowest   failed
+1                          2      11ms     1.55s     1.56s        0
+10                       392    11.7ms    55.5ms     2.82s        0
+25                       520    40.6ms      83ms     2.47s        0
+50                       568    87.2ms   135.3ms     2.43s        0
+  list of matters         81   119.6ms     251ms   389.5ms        0
+  one matter              81    92.2ms   126.2ms   162.4ms        0
+  its files               81      93ms   122.3ms   159.3ms        0
+  its activity            81    96.2ms   128.3ms   161.6ms        0
+  its threads             81    47.7ms    71.5ms   100.5ms        0
+  its tables              81    50.4ms    74.3ms   104.5ms        0
+  who am I                81    88.9ms   119.6ms   148.1ms        0
+  usage (the admin)        -     2.24s     2.43s     2.43s        0
+100                      585   179.6ms   247.2ms     2.22s        0
+200                      563   391.5ms   490.6ms     2.38s        0
+```
+
+The slow "slowest" column is the admin's Usage screen at every level.
+
+**Working.** 20 people each make a matter, add a colleague, add a file, take it through
+every step of reading as ingest does, trash it and bring it back, while 50 read. 30 seconds.
+
+```
+                         half  19 of 20   failed
+new matter            170.6ms   310.3ms        0
+add a colleague       201.7ms   271.7ms        0
+add a file            183.3ms   243.9ms        0
+file job: fingerprint 329.5ms   399.1ms        0
+file job: progress    316.3ms   378.3ms        0
+trash a file          140.1ms   200.2ms        0
+bring it back         133.3ms   203.4ms        0
+reading meanwhile     166.9ms   261.7ms        0
+```
+
+**Admin changes** while 50 read.
+
+| Change | Took | Lock waits | Reading, 19 of 20 |
+|---|---|---|---|
+| Nothing changing | | | 143 ms |
+| Someone joins the 500-person group | 0.16 s | 0 | 145 ms |
+| They leave it | 0.16 s | 0 | 148 ms |
+| A wall: that group from a client of 300 matters | 7.3 s | 0 | 161 ms |
+| The wall is lifted | 6.3 s | 0 | 157 ms |
+
+Rebuilding the access of all 2,000 people at once takes 17 seconds.
+
+During each wall change 3 or 4 reads failed. They are most likely people losing a
+matter the moment the wall reached them, which is right; the tool does not yet say
+which request failed, so this is not checked.
+
+### What takes the time, most first
+1. **The list of matters, 43 ms each time, the most database time of anything.** The
+   clients rule (`visible` on `core.clients`) calls `core.can_see_client` for each row,
+   and that checks walls again: a million calls in one reading run, four million wall
+   checks inside them. A function with its owner's rights is never folded into the
+   query. For a partner on 1,099 matters the list takes 127 ms, and 121 ms of it is this
+   check. Access already leaves walled matters out, so the rule can be one set-based
+   condition. Tried and rolled back: the same 1,099 rows in 50 ms.
+2. **The admin's Usage screen, about 2 seconds.** `core.read_usage` checks walls for each
+   of 19,000 usage rows, and sends every person and every matter of the month, 14,264
+   lines, to one page. Adding up first, checking the admin's walls in one query, and
+   sending the top 50 of each kind took 13 ms. The screen then shows those 50 and the
+   export keeps the rest.
+3. **Every step of reading a file, 36 ms.** `core.file_job` finds the file by its ID
+   alone, while the table's key begins with the firm, so each call reads all 400,000
+   files. Ingest calls it at every step of every file. An index on the ID makes it
+   0.05 ms.
+4. **Walls and groups change access one person at a time.** `core.refresh_access`
+   deletes and writes all of a person's access, about 17 ms each; a wall on a group of
+   500 does it 440 times in one transaction, 6 to 8 seconds. Nothing waited on a lock and
+   reading slowed by a tenth, so it is slow, not harmful. Updating only the rows of the
+   matters concerned would make it a fraction of that.
+5. **Every read goes to the main database.** Core's API asks for the writer 36 times
+   and the reader never, so a replica would take none of this load. The plain lists can
+   use `db.Read`.
+
+What held: no request failed under 200 people at once, outside the walls above;
+nothing waited on a lock; the matter's files, activity, threads and tables stayed
+under 130 ms for 19 requests in 20 at 50 people; the session check costs half a
+millisecond a request.
+
+**What this does not say:** what Aurora on AWS can carry, with its own storage, a
+replica and more connections. One Mac runs everything here, so the numbers are low.
+What carries over is which statements dominate and how they grow. Search, reading
+files and model calls are not in it; they are not Postgres.
 
 ## 20 December 2026
 One MacBook with an M3 and 16 GB, on battery, running every service, the databases and

@@ -34,6 +34,16 @@ for line in pathlib.Path(".env").read_text().splitlines():
         ):  # these two can be set for one run
             env[name] = value.split(" #")[0].strip()
 
+# LOAD_DB=legalai_load serves the invented firm of infra/load/firm instead of the
+# local firms. Only the database name changes; the law library stays where it is.
+if load := os.environ.get("LOAD_DB"):
+    if load != "legalai_load":
+        sys.exit("LOAD_DB can only be legalai_load")
+    for name, value in env.items():
+        if name.endswith("_URL") and name != "CORPUS_DB_URL" and "/legalai?" in value:
+            env[name] = value.replace("/legalai?", f"/{load}?")
+    print(f"*** serving the invented load firm in {load}, not your local firms ***", flush=True)
+
 # Stand-ins for Microsoft's and Google's logins, so their buttons work here.
 logins = json.loads(env.get("SIGNIN_PROVIDERS") or "[]")
 if not {"microsoft", "google"} & {p["name"] for p in logins}:

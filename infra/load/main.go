@@ -55,8 +55,8 @@ func run(base string, each time.Duration) error {
 	}
 	// What the app asks for when a lawyer opens it, a matter, and its tabs.
 	paths := map[string]string{
-		"who am I": "/api/core/v1/me", "list of matters": "/api/core/v1/matters", "one matter": "/api/core/v1/matters/" + matter, "its files": "/api/core/v1/matters/" + matter + "/documents",
-		"its threads": "/api/research/v1/matters/" + matter + "/threads", "its tables": "/api/agents/v1/matters/" + matter + "/tables", "its log": "/api/core/v1/matters/" + matter + "/log",
+		"who am I": "/api/core/v1/me", "list of matters": "/api/core/v1/matters", "one matter": "/api/core/v1/matters/" + matter, "its files": "/api/core/v1/matters/" + matter + "/files",
+		"its threads": "/api/research/v1/matters/" + matter + "/threads", "its tables": "/api/agents/v1/matters/" + matter + "/tables", "its log": "/api/core/v1/matters/" + matter + "/activity",
 	}
 	names := make([]string, 0, len(paths))
 	for n := range paths {

@@ -4,7 +4,7 @@ SHELL := /bin/bash
 export PATH := /opt/homebrew/bin:$(PATH)
 COMPOSE := docker-compose -f infra/local/compose.yaml
 
-.PHONY: help lint format reset-firms check-names setup up down check-stack test dev restart test-flow test-signin load-sample evals evals-agent evals-contracts evals-drafts evals-tables evals-misleading pictures load index-law test-big word-manifest
+.PHONY: help lint format reset-firms load-firm load-report load-firm-drop check-names setup up down check-stack test dev restart test-flow test-signin load-sample evals evals-agent evals-contracts evals-drafts evals-tables evals-misleading pictures load index-law test-big word-manifest
 help:        ## Show commands
 	@grep -hE '^[a-z-]+:.*##' $(MAKEFILE_LIST) | sed 's/:.*##/\t/' | column -t -s $$'\t'
 setup:       ## Create .env and start the container engine
@@ -54,8 +54,14 @@ infra-check: ## Check the Terraform module and the chart. Nothing reaches AWS
 	helm template legalai infra/helm/legalai --set secretName=legalai >/dev/null
 	docker run --rm --entrypoint promtool -v "$(CURDIR)/infra/monitoring:/m:ro" -w /m prom/prometheus:v3.17.0 check rules alerts.yaml
 	docker run --rm --entrypoint promtool -v "$(CURDIR)/infra/monitoring:/m:ro" -w /m prom/prometheus:v3.17.0 test rules alerts.test.yaml
-load:        ## Send more and more requests and measure; only on a test system, with nothing else running
-	go run ./infra/load
+load:        ## Measure through the gateway, nothing else running. MIX=reading|working|admin uses the load firm
+	@if [ -n "$(MIX)" ]; then go run ./infra/load/firm run -mix $(MIX); else go run ./infra/load; fi
+load-firm:   ## Make legalai_load, an invented firm of 2,000 people, for make load MIX=...
+	go run ./infra/load/firm seed
+load-report: ## What took the load database's time in the last make load MIX=...
+	go run ./infra/load/firm report
+load-firm-drop: ## Delete legalai_load and everything in it: make load-firm-drop CONFIRM=yes
+	CONFIRM=$(CONFIRM) go run ./infra/load/firm drop
 test-flow:   ## Use the whole product through the real gateway (needs `make dev`)
 	python3 infra/local/test_signin.py && python3 infra/local/test_ways.py && python3 infra/local/test_firms.py && python3 infra/local/test_people.py && python3 infra/local/test_library.py && python3 infra/local/test_research.py
 	cd infra/local && MUST_ANSWER=1 ../../services/docproc/.venv/bin/python test_upload.py
