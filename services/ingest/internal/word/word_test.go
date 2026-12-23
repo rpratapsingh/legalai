@@ -138,7 +138,7 @@ func lease(t *testing.T, more ...docx.Block) []byte {
 	return b
 }
 
-// core answers the one question that the malware check asks it.
+// core answers the questions that the malware check asks it.
 type core struct {
 	corepb.FileJobServiceClient
 	job *corepb.OpenJobResponse
@@ -149,6 +149,9 @@ func (c core) OpenJob(context.Context, *corepb.OpenJobRequest, ...grpc.CallOptio
 }
 func (c core) ReportProgress(context.Context, *corepb.ReportProgressRequest, ...grpc.CallOption) (*corepb.ReportProgressResponse, error) {
 	return &corepb.ReportProgressResponse{}, nil
+}
+func (c core) NoteFingerprint(context.Context, *corepb.NoteFingerprintRequest, ...grpc.CallOption) (*corepb.NoteFingerprintResponse, error) {
+	return &corepb.NoteFingerprintResponse{}, nil
 }
 
 func TestACopyIsMadeAndWaitsForTheScan(t *testing.T) {

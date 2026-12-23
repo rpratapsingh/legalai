@@ -255,6 +255,13 @@ paths:
         "202": { description: "Unlocked, and being read." }
         "422": { description: It did not open., content: { application/json: { schema: { $ref: "#/components/schemas/StillLocked" } } } }
         "429": { description: "Too many wrong passwords. Nothing was tried.", content: { application/json: { schema: { $ref: "#/components/schemas/WaitToUnlock" } } } }
+  /v1/matters/{matterId}/files/{fileId}/read:
+    parameters: [{ $ref: "#/components/parameters/MatterId" }, { $ref: "#/components/parameters/FileId" }]
+    post:
+      operationId: readCopy
+      description: "Reads a file that was marked as a copy of another file in this matter, after all. For editors of an active matter."
+      responses:
+        "202": { description: "Being read." }
   /v1/matters/{matterId}/files/{fileId}/link:
     parameters: [{ $ref: "#/components/parameters/MatterId" }, { $ref: "#/components/parameters/FileId" }]
     post:
@@ -332,11 +339,12 @@ components:
       properties: { id: { type: string, format: uuid }, clientId: { type: string, format: uuid }, clientName: { type: string }, name: { type: string }, kind: { $ref: "#/components/schemas/Kind" }, status: { type: string }, role: { $ref: "#/components/schemas/Role" }, opposingParty: { type: string }, court: { type: string }, caseNumber: { type: string } }
     NewMatterFile: { type: object, required: [name, bytes], properties: { name: { type: string, minLength: 1, maxLength: 255 }, bytes: { type: integer, format: int64, minimum: 1 }, folderId: { type: string, format: uuid } } }
     Upload: { type: object, required: [id, uploadUrl], properties: { id: { type: string, format: uuid }, uploadUrl: { type: string } } }
-    FileStatus: { type: string, enum: [uploading, checking, reading, indexing, ready, failed, needs_password] }
+    FileStatus: { type: string, enum: [uploading, checking, reading, indexing, ready, failed, needs_password, duplicate] }
     MatterFile:
       type: object
       required: [id, name, bytes, status, problem, pages, warnings, createdAt]
-      properties: { id: { type: string, format: uuid }, name: { type: string }, bytes: { type: integer, format: int64 }, status: { $ref: "#/components/schemas/FileStatus" }, problem: { type: string }, pages: { type: integer }, warnings: { type: array, items: { type: string } }, createdAt: { type: string, format: date-time }, folderId: { type: string, format: uuid, description: Left out when the file is in no folder. } }
+      properties: { id: { type: string, format: uuid }, name: { type: string }, bytes: { type: integer, format: int64 }, status: { $ref: "#/components/schemas/FileStatus" }, problem: { type: string }, pages: { type: integer }, warnings: { type: array, items: { type: string } }, createdAt: { type: string, format: date-time }, folderId: { type: string, format: uuid, description: Left out when the file is in no folder. }, sameAs: { $ref: "#/components/schemas/SameAs" } }
+    SameAs: { type: object, required: [id, name], description: "For a duplicate: the file of this matter with the same bytes. Left out when that file is in the trash or erased.", properties: { id: { type: string, format: uuid }, name: { type: string } } }
     Folder: { type: object, required: [id, name], properties: { id: { type: string, format: uuid }, name: { type: string } } }
     FolderList: { type: object, required: [folders], properties: { folders: { type: array, items: { $ref: "#/components/schemas/Folder" } } } }
     FolderName: { type: object, required: [name], properties: { name: { type: string, minLength: 1, maxLength: 100 } } }

@@ -3,6 +3,7 @@ package reading
 import (
 	"bytes"
 	"context"
+	"crypto/sha256"
 	"io"
 	"log/slog"
 	"net/http"
@@ -64,6 +65,15 @@ type keeper struct {
 	job  *corepb.OpenJobResponse
 	mu   sync.Mutex
 	said []*corepb.ReportProgressRequest
+	copy string   // the file this one copies, as core would answer
+	sums [][]byte // the fingerprints it was given
+}
+
+func (k *keeper) NoteFingerprint(_ context.Context, in *corepb.NoteFingerprintRequest, _ ...grpc.CallOption) (*corepb.NoteFingerprintResponse, error) {
+	k.mu.Lock()
+	defer k.mu.Unlock()
+	k.sums = append(k.sums, in.Sha256)
+	return &corepb.NoteFingerprintResponse{SameAs: k.copy}, nil
 }
 
 func (k *keeper) OpenJob(context.Context, *corepb.OpenJobRequest, ...grpc.CallOption) (*corepb.OpenJobResponse, error) {
@@ -171,6 +181,28 @@ func TestMalwareIsDeletedAndNeverOpened(t *testing.T) {
 			w.stopped(malware)
 			w.gone()
 		})
+	}
+}
+
+// A copy of a file already in the matter is kept, scanned once, and never read.
+func TestACopyIsKeptButNotRead(t *testing.T) {
+	w := newWorld(t, clean, "q/original")
+	w.core.copy = uuid.NewString()
+	w.run()
+	want := sha256.Sum256(clean)
+	if len(w.core.sums) != 1 || !bytes.Equal(w.core.sums[0], want[:]) {
+		t.Errorf("core was given %x, want one fingerprint %x", w.core.sums, want)
+	}
+	if w.opened != nil || w.scanner.Scans() != 1 {
+		t.Errorf("docproc got %d bytes after %d scans", len(w.opened), w.scanner.Scans())
+	}
+	if !bytes.Equal(w.store.now[w.path("d/original")], clean) || w.store.now[w.path("q/original")] != nil {
+		t.Error("the copy was not kept as the file's original")
+	}
+	for _, said := range w.core.said {
+		if said.Status != "checking" {
+			t.Errorf("the lawyer was told %q", said.Status)
+		}
 	}
 }
 

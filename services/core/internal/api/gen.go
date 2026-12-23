@@ -101,6 +101,7 @@ func (e FileLinkKind) Valid() bool {
 // Defines values for FileStatus.
 const (
 	Checking      FileStatus = "checking"
+	Duplicate     FileStatus = "duplicate"
 	Failed        FileStatus = "failed"
 	Indexing      FileStatus = "indexing"
 	NeedsPassword FileStatus = "needs_password"
@@ -113,6 +114,8 @@ const (
 func (e FileStatus) Valid() bool {
 	switch e {
 	case Checking:
+		return true
+	case Duplicate:
 		return true
 	case Failed:
 		return true
@@ -660,8 +663,11 @@ type MatterFile struct {
 	Name     string              `json:"name"`
 	Pages    int                 `json:"pages"`
 	Problem  string              `json:"problem"`
-	Status   FileStatus          `json:"status"`
-	Warnings []string            `json:"warnings"`
+
+	// SameAs For a duplicate: the file of this matter with the same bytes. Left out when that file is in the trash or erased.
+	SameAs   *SameAs    `json:"sameAs,omitempty"`
+	Status   FileStatus `json:"status"`
+	Warnings []string   `json:"warnings"`
 }
 
 // MatterFileList defines model for MatterFileList.
@@ -807,6 +813,12 @@ type PersonInfo struct {
 
 // Role defines model for Role.
 type Role string
+
+// SameAs For a duplicate: the file of this matter with the same bytes. Left out when that file is in the trash or erased.
+type SameAs struct {
+	Id   openapi_types.UUID `json:"id"`
+	Name string             `json:"name"`
+}
 
 // SignIn defines model for SignIn.
 type SignIn struct {
@@ -1276,6 +1288,9 @@ type ServerInterface interface {
 	// (POST /v1/matters/{matterId}/files/{fileId}/link)
 	LinkFile(w http.ResponseWriter, r *http.Request, matterId MatterId, fileId FileId, params LinkFileParams)
 
+	// (POST /v1/matters/{matterId}/files/{fileId}/read)
+	ReadCopy(w http.ResponseWriter, r *http.Request, matterId MatterId, fileId FileId)
+
 	// (GET /v1/matters/{matterId}/files/{fileId}/template)
 	ReadAsTemplate(w http.ResponseWriter, r *http.Request, matterId MatterId, fileId FileId)
 
@@ -1575,6 +1590,11 @@ func (_ Unimplemented) SearchFiles(w http.ResponseWriter, r *http.Request, matte
 
 // (POST /v1/matters/{matterId}/files/{fileId}/link)
 func (_ Unimplemented) LinkFile(w http.ResponseWriter, r *http.Request, matterId MatterId, fileId FileId, params LinkFileParams) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// (POST /v1/matters/{matterId}/files/{fileId}/read)
+func (_ Unimplemented) ReadCopy(w http.ResponseWriter, r *http.Request, matterId MatterId, fileId FileId) {
 	w.WriteHeader(http.StatusNotImplemented)
 }
 
@@ -2949,6 +2969,41 @@ func (siw *ServerInterfaceWrapper) LinkFile(w http.ResponseWriter, r *http.Reque
 	handler.ServeHTTP(w, r)
 }
 
+// ReadCopy operation middleware
+func (siw *ServerInterfaceWrapper) ReadCopy(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "matterId" -------------
+	var matterId MatterId
+
+	err = runtime.BindStyledParameterWithOptions("simple", "matterId", chi.URLParam(r, "matterId"), &matterId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "matterId", Err: err})
+		return
+	}
+
+	// ------------- Path parameter "fileId" -------------
+	var fileId FileId
+
+	err = runtime.BindStyledParameterWithOptions("simple", "fileId", chi.URLParam(r, "fileId"), &fileId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "fileId", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ReadCopy(w, r, matterId, fileId)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
 // ReadAsTemplate operation middleware
 func (siw *ServerInterfaceWrapper) ReadAsTemplate(w http.ResponseWriter, r *http.Request) {
 
@@ -4073,6 +4128,9 @@ func HandlerWithOptions(si ServerInterface, options ChiServerOptions) http.Handl
 		r.Post(options.BaseURL+"/v1/matters/{matterId}/files/{fileId}/unlock", wrapper.UnlockFile)
 	})
 	r.Group(func(r chi.Router) {
+		r.Post(options.BaseURL+"/v1/matters/{matterId}/files/{fileId}/read", wrapper.ReadCopy)
+	})
+	r.Group(func(r chi.Router) {
 		r.Post(options.BaseURL+"/v1/matters/{matterId}/files/{fileId}/link", wrapper.LinkFile)
 	})
 	r.Group(func(r chi.Router) {
@@ -4939,6 +4997,23 @@ func (response LinkFile200JSONResponse) VisitLinkFileResponse(w http.ResponseWri
 	return err
 }
 
+type ReadCopyRequestObject struct {
+	MatterId MatterId `json:"matterId"`
+	FileId   FileId   `json:"fileId"`
+}
+
+type ReadCopyResponseObject interface {
+	VisitReadCopyResponse(w http.ResponseWriter) error
+}
+
+type ReadCopy202Response struct {
+}
+
+func (response ReadCopy202Response) VisitReadCopyResponse(w http.ResponseWriter) error {
+	w.WriteHeader(202)
+	return nil
+}
+
 type ReadAsTemplateRequestObject struct {
 	MatterId MatterId `json:"matterId"`
 	FileId   FileId   `json:"fileId"`
@@ -5721,6 +5796,9 @@ type StrictServerInterface interface {
 
 	// (POST /v1/matters/{matterId}/files/{fileId}/link)
 	LinkFile(ctx context.Context, request LinkFileRequestObject) (LinkFileResponseObject, error)
+
+	// (POST /v1/matters/{matterId}/files/{fileId}/read)
+	ReadCopy(ctx context.Context, request ReadCopyRequestObject) (ReadCopyResponseObject, error)
 
 	// (GET /v1/matters/{matterId}/files/{fileId}/template)
 	ReadAsTemplate(ctx context.Context, request ReadAsTemplateRequestObject) (ReadAsTemplateResponseObject, error)
@@ -7002,6 +7080,33 @@ func (sh *strictHandler) LinkFile(w http.ResponseWriter, r *http.Request, matter
 		sh.options.ResponseErrorHandlerFunc(w, r, err)
 	} else if validResponse, ok := response.(LinkFileResponseObject); ok {
 		if err := validResponse.VisitLinkFileResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// ReadCopy operation middleware
+func (sh *strictHandler) ReadCopy(w http.ResponseWriter, r *http.Request, matterId MatterId, fileId FileId) {
+	var request ReadCopyRequestObject
+
+	request.MatterId = matterId
+	request.FileId = fileId
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.ReadCopy(ctx, request.(ReadCopyRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "ReadCopy")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(ReadCopyResponseObject); ok {
+		if err := validResponse.VisitReadCopyResponse(w); err != nil {
 			sh.options.ResponseErrorHandlerFunc(w, r, err)
 		}
 	} else if response != nil {

@@ -38,3 +38,14 @@ func (s Starter) ReadUnlocked(ctx context.Context, document uuid.UUID) error {
 	}, ReadFile, document.String())
 	return err
 }
+
+// ReadCopy reads a file that was first marked as a copy of another. It is a run of
+// its own, because the first one ended there. It may be started again.
+func (s Starter) ReadCopy(ctx context.Context, file uuid.UUID) error {
+	_, err := s.Temporal.ExecuteWorkflow(ctx, client.StartWorkflowOptions{
+		ID: "document-" + file.String() + "-copy", TaskQueue: IngestQueue,
+		WorkflowIDReusePolicy:    enums.WORKFLOW_ID_REUSE_POLICY_ALLOW_DUPLICATE,
+		WorkflowIDConflictPolicy: enums.WORKFLOW_ID_CONFLICT_POLICY_USE_EXISTING,
+	}, ReadFile, file.String())
+	return err
+}

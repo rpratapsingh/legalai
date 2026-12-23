@@ -1,20 +1,24 @@
-// Package documents lets background jobs continue someone's upload, for as long
+// Package filejobs lets background jobs continue someone's upload, for as long
 // as that person still has access.
 package filejobs
 
 import (
 	"context"
 	"crypto/ed25519"
+	"crypto/sha256"
 	"encoding/json"
-	"legalai.local/legalai/libs/go/rpcerr"
+	"errors"
 	"time"
 
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
+	"google.golang.org/grpc/codes"
+	"google.golang.org/grpc/status"
 
 	pb "legalai.local/legalai/contracts/gen/go/corev1"
 	"legalai.local/legalai/libs/go/authz"
 	"legalai.local/legalai/libs/go/firmdb"
+	"legalai.local/legalai/libs/go/rpcerr"
 )
 
 type Server struct {
@@ -75,4 +79,31 @@ func (s *Server) ReportProgress(ctx context.Context, in *pb.ReportProgressReques
 		return nil, rpcerr.Status(ctx, "file job", err)
 	}
 	return &pb.ReportProgressResponse{}, nil
+}
+
+// NoteFingerprint keeps the SHA-256 of a file's bytes and says which file of the
+// same matter, if any, has the same bytes. The fingerprint is never logged.
+func (s *Server) NoteFingerprint(ctx context.Context, in *pb.NoteFingerprintRequest) (*pb.NoteFingerprintResponse, error) {
+	if len(in.Sha256) != sha256.Size {
+		return nil, status.Error(codes.InvalidArgument, "a fingerprint is 32 bytes")
+	}
+	id, who, _, err := s.open(ctx, in.FileId)
+	if err != nil {
+		return nil, rpcerr.Status(ctx, "file job", err)
+	}
+	out := &pb.NoteFingerprintResponse{}
+	if err := s.DB.Write(ctx, who, func(tx pgx.Tx) error {
+		var same *uuid.UUID
+		err := tx.QueryRow(ctx, `SELECT same_as FROM core.file_fingerprint($1,$2)`, id, in.Sha256).Scan(&same)
+		if errors.Is(err, pgx.ErrNoRows) {
+			return nil
+		}
+		if same != nil {
+			out.SameAs = same.String()
+		}
+		return err
+	}); err != nil {
+		return nil, rpcerr.Status(ctx, "file job", err)
+	}
+	return out, nil
 }

@@ -31,6 +31,7 @@ type Files interface {
 type Jobs interface {
 	ReadFile(ctx context.Context, document uuid.UUID) error
 	ReadUnlocked(ctx context.Context, document uuid.UUID) error
+	ReadCopy(ctx context.Context, file uuid.UUID) error
 }
 
 // Invites sends someone a first password. It is nil where no such service is set up.
@@ -228,13 +229,21 @@ func (s *server) ListFiles(ctx context.Context, r ListFilesRequestObject) (ListF
 		if err := tx.QueryRow(ctx, `SELECT 1 FROM core.matters WHERE id=$1`, r.MatterId).Scan(&one); err != nil {
 			return err
 		}
-		rows, err := tx.Query(ctx, `SELECT id, name, bytes, CASE WHEN late THEN 'failed' ELSE status END, CASE WHEN late THEN 'The upload didn''t finish. Upload the file again.' ELSE problem END, pages, warnings, created_at, folder_id
-			FROM (SELECT *, status='uploading' AND created_at < now() - interval '1 hour' AS late FROM core.files WHERE matter_id=$1) d ORDER BY created_at DESC, id`, r.MatterId)
+		// The file a copy copies is joined under the same rules, so one in the trash is left out.
+		rows, err := tx.Query(ctx, `SELECT d.id, d.name, d.bytes, CASE WHEN late THEN 'failed' ELSE d.status END, CASE WHEN late THEN 'The upload didn''t finish. Upload the file again.' ELSE d.problem END, d.pages, d.warnings, d.created_at, d.folder_id, o.id, o.name
+			FROM (SELECT *, status='uploading' AND created_at < now() - interval '1 hour' AS late FROM core.files WHERE matter_id=$1) d
+			LEFT JOIN core.files o ON o.firm_id = d.firm_id AND o.id = d.same_as ORDER BY d.created_at DESC, d.id`, r.MatterId)
 		if err != nil {
 			return err
 		}
 		out, err = pgx.CollectRows(rows, func(row pgx.CollectableRow) (d MatterFile, err error) {
-			return d, row.Scan(&d.Id, &d.Name, &d.Bytes, &d.Status, &d.Problem, &d.Pages, &d.Warnings, &d.CreatedAt, &d.FolderId)
+			var same *uuid.UUID
+			var sameName *string
+			err = row.Scan(&d.Id, &d.Name, &d.Bytes, &d.Status, &d.Problem, &d.Pages, &d.Warnings, &d.CreatedAt, &d.FolderId, &same, &sameName)
+			if same != nil && sameName != nil {
+				d.SameAs = &SameAs{Id: *same, Name: *sameName}
+			}
+			return d, err
 		})
 		return err
 	})

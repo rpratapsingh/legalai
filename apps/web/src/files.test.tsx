@@ -298,3 +298,41 @@ test("a wrong password says how many tries are left, and the box is cleared", as
   ]);
   expect(document.body.innerHTML).not.toMatch(/guess|the right one/);
 });
+
+test("a copy names the file it copies, and an editor can read it anyway", async () => {
+  const answers: Record<string, unknown> = {
+    "GET /files": {
+      files: [
+        doc({ id: "c", name: "notice.pdf", status: "duplicate", pages: 0, sameAs: { id: "d", name: "notice.pdf" } }),
+        doc({ id: "d", name: "notice.pdf", createdAt: "2026-12-19T00:00:00Z" }),
+        doc({ id: "e", name: "old.pdf", status: "duplicate", pages: 0 }),
+      ],
+    },
+    "GET /folders": { folders: [] },
+    "POST /files/c/read": new Response(null, { status: 202 }),
+  };
+  const sent = serve(answers);
+  await show("editor");
+  const copy = await screen.findByText(/Same as/);
+  expect(copy.textContent).toBe("Same as notice.pdf, not read");
+  expect(within(copy).getByRole("link", { name: "notice.pdf" }).getAttribute("href")).toContain("file=d");
+  expect(screen.getByText("Copy of a file that was removed, not read")).toBeTruthy();
+  // Two files of one name say when each came.
+  expect(screen.getByText(/^added 20 Dec 2026, 5:30\sAM$/i)).toBeTruthy();
+  expect(screen.getByText(/^added 19 Dec 2026, 5:30\sAM$/i)).toBeTruthy();
+  // A copy is waiting for a person, not for the system: no polling.
+  await new Promise((r) => setTimeout(r, 1600));
+  expect(sent.filter((s) => s.call === "GET /files")).toHaveLength(1);
+  await userEvent.click(screen.getByRole("button", { name: "Read notice.pdf anyway" }));
+  await waitFor(() => expect(sent.some((s) => s.call === "POST /files/c/read")).toBe(true));
+});
+
+test("a viewer cannot read a copy anyway", async () => {
+  serve({
+    "GET /files": { files: [doc({ status: "duplicate", sameAs: { id: "x", name: "b.pdf" } })] },
+    "GET /folders": { folders: [] },
+  });
+  await show("viewer");
+  expect(await screen.findByText(/Same as/)).toBeTruthy();
+  expect(screen.queryByRole("button", { name: /anyway/ })).toBeNull();
+});

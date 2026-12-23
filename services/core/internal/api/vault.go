@@ -306,3 +306,24 @@ func (s *server) UnlockFile(ctx context.Context, r UnlockFileRequestObject) (Unl
 	}
 	return UnlockFile202Response{}, nil
 }
+
+// ReadCopy reads a file that was marked as a copy of another file in its matter.
+func (s *server) ReadCopy(ctx context.Context, r ReadCopyRequestObject) (ReadCopyResponseObject, error) {
+	me := who(ctx)
+	var was *uuid.UUID
+	if err := s.db.Write(ctx, me, func(tx pgx.Tx) error {
+		if err := tx.QueryRow(ctx, `SELECT core.read_copy($1,$2)`, r.MatterId, r.FileId).Scan(&was); err != nil {
+			return err
+		}
+		return record(ctx, tx, r.MatterId, "file.read_anyway", "file", r.FileId)
+	}); err != nil {
+		return nil, err
+	}
+	if err := s.jobs.ReadCopy(ctx, r.FileId); err != nil {
+		return nil, errors.Join(err, s.db.Write(context.WithoutCancel(ctx), me, func(tx pgx.Tx) error {
+			_, err := tx.Exec(ctx, `SELECT core.copy_again($1,$2)`, r.FileId, was)
+			return err
+		}))
+	}
+	return ReadCopy202Response{}, nil
+}
