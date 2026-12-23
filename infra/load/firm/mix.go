@@ -29,6 +29,8 @@ type result struct {
 	what string
 	took time.Duration
 	code int
+	who  string // for a read that failed: whose, and of which matter
+	of   string
 }
 
 // person is one invented lawyer with a session of their own and the matters they can open.
@@ -175,14 +177,14 @@ func (l *load) post(p person, method, path string, body, out any) int {
 func timed(what string, call func() int) result {
 	began := time.Now()
 	code := call()
-	return result{what, time.Since(began), code}
+	return result{what: what, took: time.Since(began), code: code}
 }
 
 // reads are what a lawyer's screens ask for. The admin reads the firm's log and usage.
-func (l *load) reads(p person, i int) (string, string) {
+func (l *load) reads(p person, i int) (what, path, matter string) {
 	if p.admin {
 		all := [][2]string{{"firm activity", "/api/core/v1/activity"}, {"usage", "/api/core/v1/usage"}, {"list of matters", "/api/core/v1/matters"}}
-		return all[i%len(all)][0], all[i%len(all)][1]
+		return all[i%len(all)][0], all[i%len(all)][1], ""
 	}
 	m := p.matters[i%len(p.matters)]
 	all := [][2]string{
@@ -190,7 +192,14 @@ func (l *load) reads(p person, i int) (string, string) {
 		{"its files", "/api/core/v1/matters/" + m + "/files"}, {"its threads", "/api/research/v1/matters/" + m + "/threads"},
 		{"its tables", "/api/agents/v1/matters/" + m + "/tables"}, {"its activity", "/api/core/v1/matters/" + p.matters[0] + "/activity"},
 	}
-	return all[i%len(all)][0], all[i%len(all)][1]
+	switch k := i % len(all); k {
+	case 0, 1:
+		return all[k][0], all[k][1], ""
+	case len(all) - 1:
+		return all[k][0], all[k][1], p.matters[0]
+	default:
+		return all[k][0], all[k][1], m
+	}
 }
 
 // level has that many people read until the time is up. Every invented person
@@ -203,8 +212,12 @@ func (l *load) level(people int, until time.Time) (all []result) {
 		wg.Go(func() {
 			var mine []result
 			for i := n; time.Now().Before(until); i++ {
-				what, path := l.reads(p, i)
-				mine = append(mine, timed(what, func() int { _, code := l.get(p, path); return code }))
+				what, path, matter := l.reads(p, i)
+				r := timed(what, func() int { _, code := l.get(p, path); return code })
+				if r.code != http.StatusOK {
+					r.who, r.of = p.id, matter
+				}
+				mine = append(mine, r)
 			}
 			mu.Lock()
 			all = append(all, mine...)
@@ -340,7 +353,9 @@ func (l *load) adminChanges(ctx context.Context) error {
 		close(stop)
 		seen := <-waits
 		fmt.Printf("%s: %s (answer %d), %d lock waits seen\n", s.what, r.took.Round(time.Millisecond), r.code, seen)
-		line("  reading meanwhile", <-done, l.each)
+		reads := <-done
+		line("  reading meanwhile", reads, l.each)
+		l.explain(ctx, reads, group, client)
 	}
 	return nil
 }
@@ -403,4 +418,32 @@ func line(name string, all []result, each time.Duration) {
 		return all[min(len(all)-1, int(share*float64(len(all))))].took.Round(100 * time.Microsecond).String()
 	}
 	fmt.Printf("%-50s %9.0f %9s %9s %9s %8d\n", name, float64(len(all))/each.Seconds(), at(.5), at(.95), at(1), failed)
+}
+
+// explain says why reads failed during a change: a 404 for a person of the walled
+// group, of a matter of the walled client, is the wall working. Anything else is
+// listed as it came.
+func (l *load) explain(ctx context.Context, reads []result, group, client string) {
+	walled, other := 0, map[string]int{}
+	for _, r := range reads {
+		if r.code == http.StatusOK {
+			continue
+		}
+		var behind bool
+		if r.code == http.StatusNotFound && r.of != "" {
+			_ = l.db.QueryRow(ctx, `SELECT EXISTS (SELECT 1 FROM core.group_members WHERE group_id = $1 AND person_id = $2)
+				AND EXISTS (SELECT 1 FROM core.matters WHERE id = $3 AND client_id = $4)`, group, r.who, r.of, client).Scan(&behind)
+		}
+		if behind {
+			walled++
+		} else {
+			other[fmt.Sprintf("%d %s", r.code, r.what)]++
+		}
+	}
+	if walled > 0 {
+		fmt.Printf("  %d reads failed as they should: people of the walled group, opening a matter of the walled client\n", walled)
+	}
+	for why, n := range other {
+		fmt.Printf("  %d reads failed otherwise: %s\n", n, why)
+	}
 }

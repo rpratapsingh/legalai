@@ -86,9 +86,9 @@ reading meanwhile     166.9ms   261.7ms        0
 
 Rebuilding the access of all 2,000 people at once takes 17 seconds.
 
-During each wall change 3 or 4 reads failed. They are most likely people losing a
-matter the moment the wall reached them, which is right; the tool does not yet say
-which request failed, so this is not checked.
+During each wall change some reads failed. The tool now checks each one: all were
+people of the walled group opening a matter of the walled client, which is the wall
+working.
 
 ### What takes the time, most first
 1. **The list of matters, 43 ms each time, the most database time of anything.** The
@@ -108,7 +108,7 @@ which request failed, so this is not checked.
 4. **Walls and groups change access one person at a time.** `core.refresh_access`
    deletes and writes all of a person's access, about 17 ms each; a wall on a group of
    500 does it 440 times in one transaction, 6 to 8 seconds (4 to 5 with the indexes
-   of fix 3). Nothing waited on a lock and
+   of fix 3). **Fixed** in `20270116090000_access_diff.sql`; see below. Nothing waited on a lock and
    reading slowed by a tenth, so it is slow, not harmful. Updating only the rows of the
    matters concerned would make it a fraction of that.
 5. **Every read goes to the main database.** Core's API asks for the writer 36 times
@@ -164,6 +164,22 @@ small tables (people, clients, walls) inside hash joins, which is cheaper than a
 
 A partner's own rebuild barely changes, 44 ms to 42: writing their 1,100 rows of
 access is most of it, which is finding 4.
+
+**4. Walls change only what they reach** (`20270116090000_access_diff.sql`). A wall
+changes access only for its people (the person, or the group's members) and its
+matters (the matter, or the client's matters). Its trigger now compares and changes
+exactly those pairs in one statement, instead of rebuilding each person in full.
+Rebuilding a person also writes only the rows that differ, and checks walls and the
+trash as sets, not once a matter. Across the whole load firm the access afterwards is
+the same as the old way gives, row for row. Measured with the indexes of fix 3:
+
+| | Before | After |
+|---|---|---|
+| A wall on the 500-person group, in the database | 1.2 s | 20 ms |
+| Lifting it, in the database | 1.0 s | 23 ms |
+| The same wall through the gateway, while 50 read | 4.6 s | 237 ms |
+| Lifting it through the gateway | 3.8 s | 119 ms |
+| Reading at 50 people, 19 of 20 within, while walls change | 161 ms | 88 ms |
 
 **5. Lists from a reader.** Fifteen lists now use `db.Read`, which a replica can
 serve: in core the lists of matters, clients, files, folders, people, groups, walls,
