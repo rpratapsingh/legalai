@@ -23,7 +23,7 @@ The local models are tiny. They show that the parts work together, not how good 
 | Who can see what | `services/core/migrations`, then the row rules in each service's own migrations |
 | How an answer is written and checked | `services/research/internal/answer`, `internal/verifier` |
 | How a file is read | `services/ingest/internal/reading` (order of steps), `services/docproc` (text and OCR) |
-| Folders, search and passwords in Files | `services/core/internal/api/vault.go` (who may do it), `services/ingest/internal/unlock` (opening a locked file), `apps/web/src/documents.tsx` |
+| Folders, search and passwords in Files | `services/core/internal/api/vault.go` (who may do it), `services/ingest/internal/unlock` (opening a locked file), `apps/web/src/files.tsx` |
 | Word files: reading, tracked changes, drafts | `libs/go/docx` (the engine), `services/ingest/internal/word` (the service, in a process of its own) |
 | How a file is scanned for malware | `services/ingest/internal/scan` (the scanner), `reading.go` (what happens next) |
 | How a file is shown | `apps/web/src/viewer.tsx` (the page), `pdf.ts` (pdf.js), `marks.ts` (finding the cited words) |
@@ -32,7 +32,7 @@ The local models are tiny. They show that the parts work together, not how good 
 | The panel inside Word | `apps/word-addin` (`place.ts` decides where edits belong, `word.ts` makes them; `make dev` shows it beside a stand-in for Word at /word-addin/index.html), `services/core/internal/signin/addin.go` (its key) |
 | How the screens look | `libs/ts/ui` (colours, type, shared parts), then `apps/web/src/shell.tsx` (sidebar) and `matter.tsx` (tabs) |
 | Which model does a job | `config/models.*.yaml` |
-| What later judgments did to a case | `services/corpus/internal/citator` (the rules), `services/corpus/internal/review` and `apps/web/src/review.tsx` (the queue for our own lawyers; sign in as `reviewer@example.test`) |
+| What later judgments did to a case | `services/corpus/internal/citator` (the rules), `services/corpus/internal/lawreview` and `apps/web/src/lawreview.tsx` (the queue for our own lawyers; sign in as `reviewer@example.test`) |
 | What an old criminal law section became | `services/corpus/codes` (the rows), then `corpus load-codes` and `corpus score-codes`; `library/othercode.go` uses them in search |
 | What a section of an Act said on a day | `services/corpus/internal/acts` (what a file must hold), `library/acts.go` (the lookup), `evals/acts` (an invented Act). Load one with `corpus load-act` |
 | What one service says to another | `contracts/`, then `go generate ./...` and `pnpm run generate` |
