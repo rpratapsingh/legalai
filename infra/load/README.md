@@ -97,7 +97,7 @@ which request failed, so this is not checked.
    checks inside them. A function with its owner's rights is never folded into the
    query. For a partner on 1,099 matters the list takes 127 ms, and 121 ms of it is this
    check. Access already leaves walled matters out, so the rule can be one set-based
-   condition. Tried and rolled back: the same 1,099 rows in 50 ms.
+   condition. **Fixed** in `20270113090000_clients_rule.sql`; see below.
 2. **The admin's Usage screen, about 2 seconds.** `core.read_usage` checks walls for each
    of 19,000 usage rows, and sends every person and every matter of the month, 14,264
    lines, to one page. Adding up first, checking the admin's walls in one query, and
@@ -115,6 +115,21 @@ which request failed, so this is not checked.
 5. **Every read goes to the main database.** Core's API asks for the writer 36 times
    and the reader never, so a replica would take none of this load. The plain lists can
    use `db.Read`.
+
+### After the fixes
+**1. The clients rule** (same database, old and new rule timed in turn):
+
+| | Before | After |
+|---|---|---|
+| A partner's list, 1,099 matters | 127 ms | 50 ms |
+| A typical lawyer's list, 79 matters | 10 ms | 1.1 ms |
+| The list in the database, on average | 43 ms | 10 ms |
+| Reading at 50 people: a second | 568 | 792 |
+| Reading at 50 people: 19 of 20 within | 135 ms | 84 ms |
+| The list of matters through the gateway: 19 of 20 within | 251 ms | 126 ms |
+| Reading at 200 people: a second | 563 | 756 |
+
+The Usage screen is now the biggest cost, which is finding 2.
 
 What held: no request failed under 200 people at once, outside the walls above;
 nothing waited on a lock; the matter's files, activity, threads and tables stayed
