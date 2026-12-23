@@ -1,6 +1,6 @@
-import { core, read, type Usage, type UsageLine } from "@legalai/api-client";
+import { core, read, type Usage, type UsageLine, type UsageMore } from "@legalai/api-client";
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { Button, Eyebrow, Field, ErrorNote, Waiting } from "./ui";
 
 const jobs: Record<string, string> = {
@@ -17,12 +17,29 @@ const jobs: Record<string, string> = {
 /** Plain words for a kind of work. One we have no words for still reads well. */
 export const jobName = (job: string) => jobs[job] ?? job.replaceAll("_", " ").replace(/^./, (c) => c.toUpperCase());
 const whole = (n: number) => n.toLocaleString("en-IN");
-const useUsage = (month?: string) =>
+/** What the two long lists show: a search and a page each. */
+type Find = { people: string; peoplePage: number; matters: string; mattersPage: number };
+const everything: Find = { people: "", peoplePage: 1, matters: "", mattersPage: 1 };
+const useUsage = (month?: string, find: Find = everything) =>
   useQuery<Usage>({
-    queryKey: ["usage", month],
+    queryKey: ["usage", month, find],
     placeholderData: keepPreviousData,
-    queryFn: () => read(core.GET("/v1/usage", { params: { query: month ? { month } : {} } })),
+    queryFn: () =>
+      read(
+        core.GET("/v1/usage", {
+          params: {
+            query: {
+              ...(month ? { month } : {}),
+              ...(find.people ? { people: find.people } : {}),
+              ...(find.peoplePage > 1 ? { peoplePage: find.peoplePage } : {}),
+              ...(find.matters ? { matters: find.matters } : {}),
+              ...(find.mattersPage > 1 ? { mattersPage: find.mattersPage } : {}),
+            },
+          },
+        }),
+      ),
   });
+const PAGE = 50;
 const share = (u: Usage) => (u.limit ? u.thisMonth / u.limit : 0);
 
 /** Shown from 80% of the limit on, wherever an admin is in the control center. */
@@ -58,7 +75,8 @@ function months(now = new Date()) {
 
 export function ModelUsage() {
   const [month, setMonth] = useState<string>();
-  const u = useUsage(month);
+  const [find, setFind] = useState(everything);
+  const u = useUsage(month, find);
   return (
     <>
       <div className="mb-4 flex flex-wrap items-end justify-between gap-3">
@@ -70,7 +88,10 @@ export function ModelUsage() {
           Month
           <select
             value={month ?? ""}
-            onChange={(e) => setMonth(e.target.value || undefined)}
+            onChange={(e) => {
+              setMonth(e.target.value || undefined);
+              setFind(everything);
+            }}
             className="mt-1 block rounded border border-line bg-page px-2 py-1.5 text-ink"
           >
             {months().map((m, i) => (
@@ -98,9 +119,39 @@ export function ModelUsage() {
                 lines={u.data.jobs.map((l) => ({ ...l, name: jobName(l.name) }))}
                 all={u.data.tokens}
               />
-              <Lines title="By person" lines={u.data.people} all={u.data.tokens} />
+              <Lines
+                title="By person"
+                lines={u.data.people}
+                all={u.data.tokens}
+                more={u.data.morePeople}
+                many="people"
+                look={{
+                  label: "Find a person",
+                  words: find.people,
+                  page: find.peoplePage,
+                  found: u.data.peopleFound,
+                  none: "No one with that name used the models this month.",
+                  search: (people) => setFind((f) => ({ ...f, people, peoplePage: 1 })),
+                  turn: (peoplePage) => setFind((f) => ({ ...f, peoplePage })),
+                }}
+              />
               <div className="md:col-span-2">
-                <Lines title="By matter" lines={u.data.matters} all={u.data.tokens} />
+                <Lines
+                  title="By matter"
+                  lines={u.data.matters}
+                  all={u.data.tokens}
+                  more={u.data.moreMatters}
+                  many="matters"
+                  look={{
+                    label: "Find a matter or client",
+                    words: find.matters,
+                    page: find.mattersPage,
+                    found: u.data.mattersFound,
+                    none: "No matter or client with that name used the models this month.",
+                    search: (matters) => setFind((f) => ({ ...f, matters, mattersPage: 1 })),
+                    turn: (mattersPage) => setFind((f) => ({ ...f, mattersPage })),
+                  }}
+                />
               </div>
             </div>
           )}
@@ -110,10 +161,50 @@ export function ModelUsage() {
   );
 }
 
-function Lines({ title, lines, all }: { title: string; lines: UsageLine[]; all: number }) {
+/** How a long list is searched and turned, 50 lines a page. */
+type Look = {
+  label: string;
+  words: string;
+  page: number;
+  found: number;
+  none: string;
+  search: (words: string) => void;
+  turn: (page: number) => void;
+};
+
+/** The lines of one page, then what matches but is not on it, added up in one line. */
+function Lines({
+  title,
+  lines,
+  all,
+  more,
+  many,
+  look,
+}: {
+  title: string;
+  lines: UsageLine[];
+  all: number;
+  more?: UsageMore;
+  many?: string;
+  look?: Look;
+}) {
+  const rows = more
+    ? [
+        ...lines,
+        {
+          name: `${whole(more.count)} more ${many}`,
+          client: "",
+          restricted: false,
+          calls: more.calls,
+          tokens: more.tokens,
+        },
+      ]
+    : lines;
   return (
     <section>
       <Eyebrow className="mb-1">{title}</Eyebrow>
+      {look && <Search look={look} />}
+      {look?.words && look.found === 0 && <p className="m-0 py-2 text-[13px] text-soft">{look.none}</p>}
       <table className="w-full border-collapse text-[13px]">
         <thead className="sr-only">
           <tr>
@@ -123,7 +214,7 @@ function Lines({ title, lines, all }: { title: string; lines: UsageLine[]; all: 
           </tr>
         </thead>
         <tbody>
-          {lines.map((l, i) => (
+          {rows.map((l, i) => (
             <tr key={`${l.name}${l.client}${i}`} className="border-t border-line">
               <td className="py-2 pr-3">
                 <span className="block">{l.name}</span>
@@ -137,6 +228,7 @@ function Lines({ title, lines, all }: { title: string; lines: UsageLine[]; all: 
           ))}
         </tbody>
       </table>
+      {look && look.found > PAGE && <Pages look={look} />}
     </section>
   );
 }
@@ -195,5 +287,44 @@ function Limit({ u }: { u: Usage }) {
       )}
       {save.error && <ErrorNote error={save.error} />}
     </form>
+  );
+}
+
+/** A search box that asks once the typing stops. */
+function Search({ look }: { look: Look }) {
+  const [typed, setTyped] = useState(look.words);
+  const { search, words } = look;
+  useEffect(() => {
+    const t = setTimeout(() => typed.trim() !== words && search(typed.trim()), 300);
+    return () => clearTimeout(t);
+  }, [typed, words, search]);
+  return (
+    <input
+      type="search"
+      aria-label={look.label}
+      placeholder={look.label}
+      value={typed}
+      maxLength={100}
+      onChange={(e) => setTyped(e.target.value)}
+      className="mb-1 w-full max-w-[320px] rounded border border-line bg-page px-2 py-1.5 text-[13px]"
+    />
+  );
+}
+
+function Pages({ look }: { look: Look }) {
+  const from = (look.page - 1) * PAGE + 1;
+  const to = Math.min(look.page * PAGE, look.found);
+  return (
+    <div className="mt-2 flex items-center gap-2 text-[13px] text-soft">
+      <span className="tabular-nums">
+        {whole(from)}–{whole(to)} of {whole(look.found)}
+      </span>
+      <Button quiet disabled={look.page === 1} onClick={() => look.turn(look.page - 1)}>
+        Previous
+      </Button>
+      <Button quiet disabled={to >= look.found} onClick={() => look.turn(look.page + 1)}>
+        Next
+      </Button>
+    </div>
   );
 }
