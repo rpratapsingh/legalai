@@ -38,11 +38,10 @@ func record(ctx context.Context, tx pgx.Tx, matter uuid.UUID, action, what strin
 
 func (s *server) ListFolders(ctx context.Context, r ListFoldersRequestObject) (ListFoldersResponseObject, error) {
 	var out []Folder
-	err := s.db.Write(ctx, who(ctx), func(tx pgx.Tx) error {
-		var one int
-		if err := tx.QueryRow(ctx, `SELECT 1 FROM core.matters WHERE id=$1`, r.MatterId).Scan(&one); err != nil {
-			return err
-		}
+	if err := s.opens(ctx, r.MatterId); err != nil {
+		return nil, err
+	}
+	err := s.db.Read(ctx, who(ctx), func(tx pgx.Tx) error {
 		rows, err := tx.Query(ctx, `SELECT id, name FROM core.folders WHERE matter_id=$1 ORDER BY lower(name)`, r.MatterId)
 		if err != nil {
 			return err

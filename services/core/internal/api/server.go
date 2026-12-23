@@ -119,7 +119,7 @@ func (s *server) GetMe(ctx context.Context, _ GetMeRequestObject) (GetMeResponse
 // Lists and single items are permission decisions, so they use the writer.
 func (s *server) ListClients(ctx context.Context, _ ListClientsRequestObject) (ListClientsResponseObject, error) {
 	var out []Client
-	err := s.db.Write(ctx, who(ctx), func(tx pgx.Tx) error {
+	err := s.db.Read(ctx, who(ctx), func(tx pgx.Tx) error {
 		// Each field by name: the generated struct keeps its fields in alphabetical order.
 		rows, err := tx.Query(ctx, `SELECT c.id, c.name, (SELECT count(*) FROM core.matters m WHERE m.client_id=c.id) FROM core.clients c ORDER BY lower(c.name), c.id`)
 		if err != nil {
@@ -161,7 +161,7 @@ func scanMatter(row pgx.CollectableRow) (p Matter, err error) {
 
 func (s *server) ListMatters(ctx context.Context, _ ListMattersRequestObject) (ListMattersResponseObject, error) {
 	var out []Matter
-	err := s.db.Write(ctx, who(ctx), func(tx pgx.Tx) error {
+	err := s.db.Read(ctx, who(ctx), func(tx pgx.Tx) error {
 		rows, err := tx.Query(ctx, matterColumns+` ORDER BY lower(c.name), c.id, p.created_at DESC, p.id`)
 		if err != nil {
 			return err
@@ -224,11 +224,10 @@ const maxUpload = 200 << 20
 
 func (s *server) ListFiles(ctx context.Context, r ListFilesRequestObject) (ListFilesResponseObject, error) {
 	var out []MatterFile
-	err := s.db.Write(ctx, who(ctx), func(tx pgx.Tx) error {
-		var one int
-		if err := tx.QueryRow(ctx, `SELECT 1 FROM core.matters WHERE id=$1`, r.MatterId).Scan(&one); err != nil {
-			return err
-		}
+	if err := s.opens(ctx, r.MatterId); err != nil {
+		return nil, err
+	}
+	err := s.db.Read(ctx, who(ctx), func(tx pgx.Tx) error {
 		// The file a copy copies is joined under the same rules, so one in the trash is left out.
 		rows, err := tx.Query(ctx, `SELECT d.id, d.name, d.bytes, CASE WHEN late THEN 'failed' ELSE d.status END, CASE WHEN late THEN 'The upload didn''t finish. Upload the file again.' ELSE d.problem END, d.pages, d.warnings, d.created_at, d.folder_id, o.id, o.name
 			FROM (SELECT *, status='uploading' AND created_at < now() - interval '1 hour' AS late FROM core.files WHERE matter_id=$1) d
@@ -280,4 +279,14 @@ func (s *server) FileUploaded(ctx context.Context, r FileUploadedRequestObject) 
 		return nil, err
 	}
 	return FileUploaded202Response{}, s.jobs.ReadFile(ctx, r.FileId)
+}
+
+// opens checks, on the main database, that this person may open the matter. A
+// list of the matter's own things may then come from a reader that lags: a wall
+// or a removal still closes every one of them at once.
+func (s *server) opens(ctx context.Context, matter uuid.UUID) error {
+	return s.db.Write(ctx, who(ctx), func(tx pgx.Tx) error {
+		var one int
+		return tx.QueryRow(ctx, `SELECT 1 FROM core.matters WHERE id=$1`, matter).Scan(&one)
+	})
 }

@@ -113,7 +113,7 @@ working.
    matters concerned would make it a fraction of that.
 5. **Every read goes to the main database.** Core's API asks for the writer 36 times
    and the reader never, so a replica would take none of this load. The plain lists can
-   use `db.Read`.
+   use `db.Read`. **Done**; see below.
 
 ### After the fixes
 **1. The clients rule** (same database, old and new rule timed in turn):
@@ -180,6 +180,26 @@ the same as the old way gives, row for row. Measured with the indexes of fix 3:
 | The same wall through the gateway, while 50 read | 4.6 s | 237 ms |
 | Lifting it through the gateway | 3.8 s | 119 ms |
 | Reading at 50 people, 19 of 20 within, while walls change | 161 ms | 88 ms |
+
+**5. Lists from a reader.** Fifteen lists now use `db.Read`, which a replica can
+serve: in core the lists of matters, clients, files, folders, people, groups, walls,
+the trash, deletions, matters without an owner and who is on a matter, the activity
+log and usage; the threads list in research and the tables list in agents. Opening
+anything, the session check and every change stay on the main database.
+
+A replica lags. A list of the whole firm may show, for that moment, a matter someone
+was just walled off; that is the most it shows. A list inside a matter (its files,
+folders, trash, people, threads, tables, activity) first asks the main database
+whether the person may open that matter, one lookup by key, so a wall closes every
+one of them at once. Reading the activity log is itself logged: the entries come from
+the reader and the entry about reading them is written to the main database, and if
+that fails nothing is given.
+
+`TestALaggingReaderNeverOpensAWalledMatter` runs core against a writer and a reader
+that has not seen a new wall: the list of matters still names the matter, and the
+matter, its files, folders, trash, people and a file link all answer not found.
+There is no replica on this Mac, so this changes nothing measurable here; on AWS it
+lets readers carry the lists.
 
 **A finding on the way: JIT.** Postgres compiles a query it guesses to be costly
 (`jit_above_cost`). The first version of this function was guessed at 525,000 and spent
