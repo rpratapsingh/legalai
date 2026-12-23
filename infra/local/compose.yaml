@@ -3,6 +3,8 @@ name: legalai
 services:
   postgres:
     image: postgres:17.12-alpine
+    # Query statistics, statements inside functions included, for make load-report.
+    command: ["postgres", "-c", "shared_preload_libraries=pg_stat_statements", "-c", "pg_stat_statements.track=all"]
     environment: { POSTGRES_PASSWORD: local-only, POSTGRES_DB: legalai }
     ports: ["127.0.0.1:5432:5432"]
     volumes: ["pg:/var/lib/postgresql/data", "./postgres:/docker-entrypoint-initdb.d:ro"]
