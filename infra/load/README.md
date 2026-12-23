@@ -103,12 +103,14 @@ working.
    lines, to one page. **Fixed** in `20270114090000_usage_top.sql`; see below.
 3. **Every step of reading a file, 36 ms.** `core.file_job` finds the file by its ID
    alone, while the table's key begins with the firm, so each call reads all 400,000
-   files. Ingest calls it at every step of every file. An index on the ID makes it
-   0.05 ms.
+   files. Ingest calls it at every step of every file. **Fixed** in
+   `20270115090000_lookup_indexes.sql`; see below.
 4. **Walls and groups change access one person at a time.** `core.refresh_access`
    deletes and writes all of a person's access, about 17 ms each; a wall on a group of
-   500 does it 440 times in one transaction, 6 to 8 seconds. **Fixed** in
-   `20270116090000_access_diff.sql`; see below.
+   500 does it 440 times in one transaction, 6 to 8 seconds (4 to 5 with the indexes
+   of fix 3). **Fixed** in `20270116090000_access_diff.sql`; see below. Nothing waited on a lock and
+   reading slowed by a tenth, so it is slow, not harmful. Updating only the rows of the
+   matters concerned would make it a fraction of that.
 5. **Every read goes to the main database.** Core's API asks for the writer 36 times
    and the reader never, so a replica would take none of this load. The plain lists can
    use `db.Read`.
@@ -144,13 +146,32 @@ database.
 | Reading at 50 people: a second | 792 | 853 |
 | Reading at 50 people: slowest | 2.43 s | 196 ms |
 
+**3. Two indexes** (`20270115090000_lookup_indexes.sql`). The table statistics, reset
+and read after each mix, showed two lookups that read a whole table: a file by its ID
+alone, and a person's matters by person when access is rebuilt. Both now have an
+index, built without stopping writes. Other whole-table reads that remain are of
+small tables (people, clients, walls) inside hash joins, which is cheaper than an index.
+
+| | Before | After |
+|---|---|---|
+| A file job's lookup | 33 ms | 0.8 ms |
+| Rebuilding access for all 2,000 people | 16.2 s | 8.5 s |
+| File job steps while 50 read, half within | 316 to 330 ms | 169 to 187 ms |
+| Reading while 20 work: a second | 295 | 420 |
+| Reading while 20 work: 19 of 20 within | 262 ms | 182 ms |
+| A wall on the 500-person group | 7.3 s | 4.6 s |
+| Lifting it | 6.3 s | 3.8 s |
+
+A partner's own rebuild barely changes, 44 ms to 42: writing their 1,100 rows of
+access is most of it, which is finding 4.
+
 **4. Walls change only what they reach** (`20270116090000_access_diff.sql`). A wall
 changes access only for its people (the person, or the group's members) and its
 matters (the matter, or the client's matters). Its trigger now compares and changes
 exactly those pairs in one statement, instead of rebuilding each person in full.
 Rebuilding a person also writes only the rows that differ, and checks walls and the
 trash as sets, not once a matter. Across the whole load firm the access afterwards is
-the same as the old way gives, row for row. Measured with the indexes of PR 66 in place:
+the same as the old way gives, row for row. Measured with the indexes of fix 3:
 
 | | Before | After |
 |---|---|---|
