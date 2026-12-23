@@ -60,7 +60,7 @@ func Start(ctx context.Context, service string) (stop func()) {
 		if err != nil {
 			slog.Error("traces cannot be sent", "error", err.Error())
 		} else {
-			o = append(o, sdktrace.WithBatcher(send), sdktrace.WithSampler(sdktrace.ParentBased(sdktrace.TraceIDRatioBased(0.1))))
+			o = append(o, sdktrace.WithBatcher(send), sdktrace.WithSampler(sdktrace.ParentBased(sdktrace.TraceIDRatioBased(share()))))
 		}
 	}
 	p := sdktrace.NewTracerProvider(o...)
@@ -71,6 +71,15 @@ func Start(ctx context.Context, service string) (stop func()) {
 		defer cancel()
 		_ = p.Shutdown(bye)
 	}
+}
+
+// share is the part of requests whose traces are kept: 1 in 10, or
+// OTEL_TRACES_SAMPLER_ARG between 0 and 1, which make dev sets to 1 locally.
+func share() float64 {
+	if v, err := strconv.ParseFloat(os.Getenv("OTEL_TRACES_SAMPLER_ARG"), 64); err == nil && v >= 0 && v <= 1 {
+		return v
+	}
+	return 0.1
 }
 
 type withTrace struct{ slog.Handler }

@@ -1,0 +1,33 @@
+// Sends the services' log files in data/logs to Loki. Each line is JSON from
+// log/slog; its service and level become labels, and its trace (the request's
+// reference), route and status are kept with the line.
+local.file_match "services" {
+  path_targets = [{"__path__" = "/logs/{modelgw,corpus,core,research,search,ingest,docproc,agents,logins}.log"}]
+}
+
+loki.source.file "services" {
+  targets    = local.file_match.services.targets
+  forward_to = [loki.process.services.receiver]
+}
+
+loki.process "services" {
+  stage.json {
+    expressions = {service = "service", level = "level", trace = "trace", route = "route", status = "status"}
+  }
+
+  stage.labels {
+    values = {service = "", level = ""}
+  }
+
+  stage.structured_metadata {
+    values = {trace = "", route = "", status = ""}
+  }
+
+  forward_to = [loki.write.local.receiver]
+}
+
+loki.write "local" {
+  endpoint {
+    url = "http://loki:3100/loki/api/v1/push"
+  }
+}
