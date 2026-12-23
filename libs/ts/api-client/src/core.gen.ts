@@ -894,6 +894,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/matters/{matterId}/files/{fileId}/read": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                matterId: components["parameters"]["MatterId"];
+                fileId: components["parameters"]["FileId"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** @description Reads a file that was marked as a copy of another file in this matter, after all. For editors of an active matter. */
+        post: operations["readCopy"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/matters/{matterId}/files/{fileId}/link": {
         parameters: {
             query?: never;
@@ -1102,7 +1122,7 @@ export interface components {
             uploadUrl: string;
         };
         /** @enum {string} */
-        FileStatus: "uploading" | "checking" | "reading" | "indexing" | "ready" | "failed" | "needs_password";
+        FileStatus: "uploading" | "checking" | "reading" | "indexing" | "ready" | "failed" | "needs_password" | "duplicate";
         MatterFile: {
             /** Format: uuid */
             id: string;
@@ -1120,6 +1140,13 @@ export interface components {
              * @description Left out when the file is in no folder.
              */
             folderId?: string;
+            sameAs?: components["schemas"]["SameAs"];
+        };
+        /** @description For a duplicate: the file of this matter with the same bytes. Left out when that file is in the trash or erased. */
+        SameAs: {
+            /** Format: uuid */
+            id: string;
+            name: string;
         };
         Folder: {
             /** Format: uuid */
@@ -3053,6 +3080,27 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["WaitToUnlock"];
                 };
+            };
+        };
+    };
+    readCopy: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                matterId: components["parameters"]["MatterId"];
+                fileId: components["parameters"]["FileId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Being read. */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
         };
     };

@@ -137,6 +137,12 @@ for name, data in () if filled else LEASE.items():
     add(nina, f"{CORE}/matters/{lease}/files", name, data)
 for at in (docs, f"{CORE}/matters/{lease}/files"):
     wait("the files", lambda: all(d["status"] == "ready" for d in nina.call("GET", at)[1]["files"]) or None)
+# The same scan uploaded twice: the second is marked as a copy and not read.
+again = add(nina, docs, "notice scan.pdf", FILES["notice scan.pdf"])
+wait(
+    "the copy",
+    lambda: any(d["id"] == again and d["status"] == "duplicate" for d in nina.call("GET", docs)[1]["files"]) or None,
+)
 for mail, role in (("arjun@north.test", "editor"), ("kavya@north.test", "viewer")):
     nina.call("PUT", f"{CORE}/matters/{m}/members/{have[mail]}", {"role": role})
 teams = {g["name"]: g["id"] for g in nina.call("GET", CORE + "/groups")[1]["groups"]}

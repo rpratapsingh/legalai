@@ -122,6 +122,38 @@ check(
 )
 _, found = asha.call("POST", docs + "/search", {"query": "deposit of three months rent"})
 check("words inside the unlocked file are found", any(h["fileId"] == locked for h in found["hits"]), found)
+# The same bytes again are a copy, and are not read. In another matter they are.
+original = state["agreement.pdf"]["id"]
+copy = add(asha, docs, "agreement copy.pdf", FILES["agreement.pdf"][0])
+_, other = asha.call(
+    "POST", "/api/core/v1/matters", {"clientId": client["id"], "name": "Loom contract 2", "kind": "contract"}
+)
+elsewhere = add(asha, f"/api/core/v1/matters/{other['id']}/files", "agreement.pdf", FILES["agreement.pdf"][0])
+
+
+def settled(where, file, *ends):
+    give_up = time.time() + 120
+    while True:
+        d = next(d for d in asha.call("GET", where)[1]["files"] if d["id"] == file)
+        if d["status"] in ends or time.time() > give_up:
+            return d
+        time.sleep(0.5)
+
+
+d = settled(docs, copy, "ready", "failed", "duplicate")
+check(
+    f"an upload of the same bytes is a copy: {d['status']}",
+    d["status"] == "duplicate" and d.get("sameAs", {}).get("id") == original,
+    d,
+)
+_, found = asha.call("POST", docs + "/search", {"query": "sixty days written notice"})
+check("a copy's words are not searched", not any(h["fileId"] == copy for h in found["hits"]), found)
+d = settled(f"/api/core/v1/matters/{other['id']}/files", elsewhere, "ready", "failed", "duplicate")
+check(f"the same bytes in another matter are read: {d['status']}", d["status"] == "ready", d)
+check("a colleague cannot read a copy anyway", bilal.call("POST", f"{docs}/{copy}/read")[0] == 404)
+check("an editor can read a copy anyway", asha.call("POST", f"{docs}/{copy}/read")[0] == 202)
+d = settled(docs, copy, "ready", "failed")
+check(f"a copy read anyway: {d['status']}", d["status"] == "ready" and "sameAs" not in d, d)
 code, up = asha.call("POST", docs, {"name": "a.pdf", "bytes": 10})
 try:
     urllib.request.urlopen(urllib.request.Request(up["uploadUrl"], b"x" * 5000, method="PUT"), timeout=30)

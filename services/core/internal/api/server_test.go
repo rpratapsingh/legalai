@@ -4,6 +4,7 @@ import (
 	"context"
 	"crypto/ed25519"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"net/http/httptest"
 	"strings"
@@ -19,13 +20,22 @@ import (
 	"legalai.local/legalai/services/core/migrations"
 )
 
-type fakes struct{ started []uuid.UUID }
+type fakes struct {
+	started  []uuid.UUID
+	noCopies bool // ReadCopy fails, as when the queue is down
+}
 
 func (f *fakes) UploadURL(_ context.Context, key string, size int64) (string, error) {
 	return fmt.Sprintf("put %d %s", size, key), nil
 }
 func (f *fakes) OpenURL(_ context.Context, key string) (string, error) { return "get " + key, nil }
 func (f *fakes) ReadUnlocked(ctx context.Context, id uuid.UUID) error  { return f.ReadFile(ctx, id) }
+func (f *fakes) ReadCopy(ctx context.Context, id uuid.UUID) error {
+	if f.noCopies {
+		return errors.New("the queue is down")
+	}
+	return f.ReadFile(ctx, id)
+}
 func (f *fakes) ReadFile(_ context.Context, id uuid.UUID) error {
 	f.started = append(f.started, id)
 	return nil

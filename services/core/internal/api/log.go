@@ -267,6 +267,8 @@ func said(action, about string, detail logDetail) string {
 		return "Made a copy of a contract with tracked changes"
 	case "file.unlocked":
 		return "Unlocked a file with its password"
+	case "file.read_anyway":
+		return "Chose to read a copy of a file already in the matter"
 	case "file.moved":
 		if len(detail.Files) == 1 {
 			return "Moved a file"

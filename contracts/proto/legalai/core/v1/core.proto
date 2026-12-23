@@ -7,6 +7,9 @@ option go_package = "legalai.local/legalai/contracts/gen/go/corev1;corev1";
 service FileJobService {
   rpc OpenJob(OpenJobRequest) returns (OpenJobResponse);
   rpc ReportProgress(ReportProgressRequest) returns (ReportProgressResponse);
+  // Notes the file's fingerprint and says whether another file of the same matter
+  // has the same bytes. Files are never compared across matters.
+  rpc NoteFingerprint(NoteFingerprintRequest) returns (NoteFingerprintResponse);
 }
 message OpenJobRequest { string file_id = 1; }
 message OpenJobResponse {
@@ -24,6 +27,13 @@ message ReportProgressRequest {
   repeated string warnings = 5;
 }
 message ReportProgressResponse {}
+message NoteFingerprintRequest {
+  string file_id = 1;
+  bytes sha256 = 2; // of the bytes as they were scanned
+}
+message NoteFingerprintResponse {
+  string same_as = 1; // the file this one copies; empty when it copies none
+}
 
 // For the agents service. WorkService hands out the identity of the person who
 // started a task, and only for that task.

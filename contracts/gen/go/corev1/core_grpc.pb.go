@@ -19,8 +19,9 @@ import (
 const _ = grpc.SupportPackageIsVersion9
 
 const (
-	FileJobService_OpenJob_FullMethodName        = "/legalai.core.v1.FileJobService/OpenJob"
-	FileJobService_ReportProgress_FullMethodName = "/legalai.core.v1.FileJobService/ReportProgress"
+	FileJobService_OpenJob_FullMethodName         = "/legalai.core.v1.FileJobService/OpenJob"
+	FileJobService_ReportProgress_FullMethodName  = "/legalai.core.v1.FileJobService/ReportProgress"
+	FileJobService_NoteFingerprint_FullMethodName = "/legalai.core.v1.FileJobService/NoteFingerprint"
 )
 
 // FileJobServiceClient is the client API for FileJobService service.
@@ -32,6 +33,9 @@ const (
 type FileJobServiceClient interface {
 	OpenJob(ctx context.Context, in *OpenJobRequest, opts ...grpc.CallOption) (*OpenJobResponse, error)
 	ReportProgress(ctx context.Context, in *ReportProgressRequest, opts ...grpc.CallOption) (*ReportProgressResponse, error)
+	// Notes the file's fingerprint and says whether another file of the same matter
+	// has the same bytes. Files are never compared across matters.
+	NoteFingerprint(ctx context.Context, in *NoteFingerprintRequest, opts ...grpc.CallOption) (*NoteFingerprintResponse, error)
 }
 
 type fileJobServiceClient struct {
@@ -62,6 +66,16 @@ func (c *fileJobServiceClient) ReportProgress(ctx context.Context, in *ReportPro
 	return out, nil
 }
 
+func (c *fileJobServiceClient) NoteFingerprint(ctx context.Context, in *NoteFingerprintRequest, opts ...grpc.CallOption) (*NoteFingerprintResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(NoteFingerprintResponse)
+	err := c.cc.Invoke(ctx, FileJobService_NoteFingerprint_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
 // FileJobServiceServer is the server API for FileJobService service.
 // All implementations must embed UnimplementedFileJobServiceServer
 // for forward compatibility.
@@ -71,6 +85,9 @@ func (c *fileJobServiceClient) ReportProgress(ctx context.Context, in *ReportPro
 type FileJobServiceServer interface {
 	OpenJob(context.Context, *OpenJobRequest) (*OpenJobResponse, error)
 	ReportProgress(context.Context, *ReportProgressRequest) (*ReportProgressResponse, error)
+	// Notes the file's fingerprint and says whether another file of the same matter
+	// has the same bytes. Files are never compared across matters.
+	NoteFingerprint(context.Context, *NoteFingerprintRequest) (*NoteFingerprintResponse, error)
 	mustEmbedUnimplementedFileJobServiceServer()
 }
 
@@ -86,6 +103,9 @@ func (UnimplementedFileJobServiceServer) OpenJob(context.Context, *OpenJobReques
 }
 func (UnimplementedFileJobServiceServer) ReportProgress(context.Context, *ReportProgressRequest) (*ReportProgressResponse, error) {
 	return nil, status.Error(codes.Unimplemented, "method ReportProgress not implemented")
+}
+func (UnimplementedFileJobServiceServer) NoteFingerprint(context.Context, *NoteFingerprintRequest) (*NoteFingerprintResponse, error) {
+	return nil, status.Error(codes.Unimplemented, "method NoteFingerprint not implemented")
 }
 func (UnimplementedFileJobServiceServer) mustEmbedUnimplementedFileJobServiceServer() {}
 func (UnimplementedFileJobServiceServer) testEmbeddedByValue()                        {}
@@ -144,6 +164,24 @@ func _FileJobService_ReportProgress_Handler(srv interface{}, ctx context.Context
 	return interceptor(ctx, in, info, handler)
 }
 
+func _FileJobService_NoteFingerprint_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(NoteFingerprintRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(FileJobServiceServer).NoteFingerprint(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: FileJobService_NoteFingerprint_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(FileJobServiceServer).NoteFingerprint(ctx, req.(*NoteFingerprintRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
 // FileJobService_ServiceDesc is the grpc.ServiceDesc for FileJobService service.
 // It's only intended for direct use with grpc.RegisterService,
 // and not to be introspected or modified (even as a copy)
@@ -158,6 +196,10 @@ var FileJobService_ServiceDesc = grpc.ServiceDesc{
 		{
 			MethodName: "ReportProgress",
 			Handler:    _FileJobService_ReportProgress_Handler,
+		},
+		{
+			MethodName: "NoteFingerprint",
+			Handler:    _FileJobService_NoteFingerprint_Handler,
 		},
 	},
 	Streams:  []grpc.StreamDesc{},

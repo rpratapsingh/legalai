@@ -7,6 +7,7 @@ import (
 	"bytes"
 	"context"
 	"crypto/ed25519"
+	"crypto/sha256"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -41,6 +42,7 @@ const (
 	badFile  = "BadFile"  // the lawyer must act; the reason is a code below
 	noAccess = "NoAccess" // the person was removed; stop quietly
 	notYet   = "NotYet"   // the scanner gave no answer; the file waits
+	isCopy   = "IsCopy"   // the same bytes as another file of the matter; not read
 
 	needsPassword = "password" // docproc's word for a locked file
 	malware       = "malware"
@@ -100,8 +102,8 @@ func ReadFile(ctx workflow.Context, document string) error {
 	if err == nil {
 		return nil
 	}
-	if kind(err) == noAccess {
-		return nil
+	if kind(err) == noAccess || kind(err) == isCopy {
+		return nil // a copy waits for the lawyer, who sees it marked
 	}
 	reason := ""
 	var app *temporal.ApplicationError
@@ -201,9 +203,28 @@ func (a *Activities) Check(ctx context.Context, document string) error {
 	default:
 		return waits(ctx, document, errors.New("the malware scanner gave no result"))
 	}
+	// Only the matter's own files are compared, inside core. The fingerprint is
+	// of the bytes just scanned, and core keeps the first one a file gets.
+	sum := sha256.Sum256(data)
+	same, err := a.Core.NoteFingerprint(ctx, &corepb.NoteFingerprintRequest{FileId: document, Sha256: sum[:]})
+	if err != nil {
+		return stop(err)
+	}
+	if same.GetSameAs() != "" {
+		// Kept like any checked file, so it can be saved, trashed or read after all.
+		if err := a.keep(ctx, from, prefix, data); err != nil {
+			return err
+		}
+		return temporal.NewNonRetryableApplicationError("a copy", isCopy, nil)
+	}
 	if code := inspect(data); code != "" {
 		return bad(code)
 	}
+	return a.keep(ctx, from, prefix, data)
+}
+
+// keep makes checked bytes the file's original and clears the unchecked copy.
+func (a *Activities) keep(ctx context.Context, from place, prefix string, data []byte) error {
 	original := place{a.Files.Documents, prefix + "original"}
 	if from == original {
 		return nil

@@ -97,6 +97,7 @@ type vault struct {
 	search            *searcher
 	temporal          *queue
 	word              *wordReader
+	db                *firmdb.DB
 }
 
 // wordReader gives a Word file in two answers.
@@ -126,7 +127,7 @@ func newVault(t *testing.T) *vault {
 		t.Fatal(err)
 	}
 	t.Cleanup(db.Close)
-	v := &vault{t: t, firm: uuid.New(), asha: uuid.New(), vera: uuid.New(), bilal: uuid.New(), unlock: &unlocker{}, search: &searcher{}, temporal: &queue{}, word: &wordReader{outcome: ipb.WordOutcome_WORD_OUTCOME_DONE}}
+	v := &vault{db: db, t: t, firm: uuid.New(), asha: uuid.New(), vera: uuid.New(), bilal: uuid.New(), unlock: &unlocker{}, search: &searcher{}, temporal: &queue{}, word: &wordReader{outcome: ipb.WordOutcome_WORD_OUTCOME_DONE}}
 	if v.admin, err = pgx.Connect(ctx, adminURL); err != nil {
 		t.Fatal(err)
 	}

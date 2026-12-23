@@ -11,6 +11,9 @@ import { Button, Label, Paperclip, ErrorNote, Search, Waiting } from "./ui";
 
 const LIMIT = 200 * 1024 * 1024;
 
+// Files that share a name are told apart by when they came, to the minute.
+const added = new Intl.DateTimeFormat("en-IN", { dateStyle: "medium", timeStyle: "short", timeZone: "Asia/Kolkata" });
+
 /** Says what is wrong with a file before anything is sent. */
 export function refuse(file: { name: string; size: number }): string | undefined {
   if (!/\.(pdf|docx)$/i.test(file.name)) return "Only PDF and Word (.docx) files can be read.";
@@ -48,9 +51,26 @@ const busy: Partial<Record<MatterFile["status"], string>> = {
   indexing: "Making it searchable…",
 };
 
-export function Status({ d }: { d: MatterFile }) {
+export function Status({ d, matterId }: { d: MatterFile; matterId?: string }) {
   if (d.status === "failed") return <Label look="gap">{d.problem}</Label>;
   if (d.status === "needs_password") return <Label look="warn">Needs a password</Label>;
+  if (d.status === "duplicate") {
+    // The file it copies is left out once it is in the trash or erased.
+    if (!d.sameAs) return <Label look="warn">Copy of a file that was removed, not read</Label>;
+    return (
+      <Label look="warn">
+        Same as{" "}
+        {matterId ? (
+          <Link to="/matters/$matterId/file" params={{ matterId }} search={{ file: d.sameAs.id }} className="text-ink">
+            {d.sameAs.name}
+          </Link>
+        ) : (
+          d.sameAs.name
+        )}
+        , not read
+      </Label>
+    );
+  }
   if (d.status !== "ready") return <span className="text-sm text-soft">{busy[d.status]}</span>;
   if (d.warnings.length === 0) return <Label look="ok">Ready</Label>;
   return (
@@ -192,6 +212,8 @@ export function MatterFiles({ matter }: { matter: Matter }) {
     name = words.trim().toLowerCase();
   // A name is looked for in every folder. Files chosen but out of sight are never moved.
   const shown = name ? docs.filter((d) => d.name.toLowerCase().includes(name)) : inside(docs, shelf);
+  // Files may share a name; the day each was added tells them apart.
+  const twins = new Set(docs.map((d) => d.name).filter((n, i, all) => all.indexOf(n) !== i));
   const moving = chosen.filter((id) => shown.some((d) => d.id === id));
   const canMove = canAdd && !!folders.data?.length;
   const find = (e: FormEvent) => {
@@ -339,6 +361,9 @@ export function MatterFiles({ matter }: { matter: Matter }) {
                       d.name
                     )}
                   </span>
+                  {twins.has(d.name) && (
+                    <span className="shrink-0 text-sm text-soft">added {added.format(new Date(d.createdAt))}</span>
+                  )}
                   {d.pages > 0 && (
                     <span className="shrink-0 text-sm text-soft">
                       {d.pages} {d.pages === 1 ? "page" : "pages"}
@@ -351,8 +376,9 @@ export function MatterFiles({ matter }: { matter: Matter }) {
                   )}
                 </span>
                 <div className="flex flex-wrap items-start justify-end gap-x-3 gap-y-2">
-                  <Status d={d} />
+                  <Status d={d} matterId={matter.id} />
                   {canAdd && d.status === "needs_password" && <Unlock matterId={matter.id} d={d} />}
+                  {canAdd && d.status === "duplicate" && <ReadAnyway matterId={matter.id} d={d} />}
                   {d.status === "ready" && <SaveFile matterId={matter.id} id={d.id} name={d.name} />}
                   {canAdd && <TrashFile matterId={matter.id} id={d.id} name={d.name} />}
                 </div>
@@ -410,5 +436,23 @@ function Found({
         </ul>
       )}
     </section>
+  );
+}
+
+/** A copy is not read unless someone asks. Reading it puts its words in search twice. */
+function ReadAnyway({ matterId, d }: { matterId: string; d: MatterFile }) {
+  const cache = useQueryClient();
+  const go = useMutation({
+    mutationFn: () =>
+      read(core.POST("/v1/matters/{matterId}/files/{fileId}/read", { params: { path: { matterId, fileId: d.id } } })),
+    onSettled: () => cache.invalidateQueries({ queryKey: ["files", matterId] }),
+  });
+  return (
+    <>
+      <Button quiet aria-label={`Read ${d.name} anyway`} disabled={go.isPending} onClick={() => go.mutate()}>
+        Read it anyway
+      </Button>
+      {go.error && <ErrorNote error={go.error} />}
+    </>
   );
 }
