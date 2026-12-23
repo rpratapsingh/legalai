@@ -44,6 +44,14 @@ if load := os.environ.get("LOAD_DB"):
             env[name] = value.replace("/legalai?", f"/{load}?")
     print(f"*** serving the invented load firm in {load}, not your local firms ***", flush=True)
 
+# With the observe kit running (make observe), every request's trace goes to Jaeger.
+with socket.socket() as probe:
+    probe.settimeout(0.2)
+    if probe.connect_ex(("127.0.0.1", 4318)) == 0:
+        env.setdefault("OTEL_EXPORTER_OTLP_ENDPOINT", "http://127.0.0.1:4318")
+        env.setdefault("OTEL_TRACES_SAMPLER_ARG", "1")  # keep every trace here, not 1 in 10
+        print("traces go to Jaeger: http://127.0.0.1:16686", flush=True)
+
 # Stand-ins for Microsoft's and Google's logins, so their buttons work here.
 logins = json.loads(env.get("SIGNIN_PROVIDERS") or "[]")
 if not {"microsoft", "google"} & {p["name"] for p in logins}:

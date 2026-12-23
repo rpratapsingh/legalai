@@ -65,4 +65,70 @@ services:
     volumes: ["./scanner/clamd.conf:/etc/clamav/clamd.conf:ro", "viruses:/var/lib/clamav"]
     healthcheck: { test: ["CMD", "clamdcheck.sh"], interval: 5s, retries: 60 }
     mem_limit: 2g
-volumes: { pg: {}, os: {}, s3: {}, viruses: {} }
+  # The observe kit, for looking inside while you use the app: `make observe` starts
+  # it, `make observe-down` stops it. All on this computer only; the guide's
+  # Walkthrough tab lists every address and login.
+  prometheus:   # metrics of every service
+    profiles: [observe]
+    image: prom/prometheus:v3.17.0
+    command: ["--config.file=/etc/prometheus/prometheus.yml", "--storage.tsdb.retention.time=7d"]
+    ports: ["127.0.0.1:9095:9090"]
+    volumes: ["./observe/prometheus.yml:/etc/prometheus/prometheus.yml:ro", "../monitoring/alerts.yaml:/etc/prometheus/alerts.yaml:ro", "prom:/prometheus"]
+    mem_limit: 384m
+  loki:         # log lines of every service
+    profiles: [observe]
+    image: grafana/loki:3.5.0
+    command: ["-config.file=/etc/loki/loki.yaml"]
+    ports: ["127.0.0.1:3100:3100"]
+    volumes: ["./observe/loki.yaml:/etc/loki/loki.yaml:ro", "loki:/loki"]
+    mem_limit: 384m
+  alloy:        # carries data/logs into Loki
+    profiles: [observe]
+    image: grafana/alloy:v1.9.0
+    command: ["run", "/etc/alloy/config.alloy", "--storage.path=/var/lib/alloy", "--server.http.listen-addr=0.0.0.0:12345"]
+    ports: ["127.0.0.1:12345:12345"]
+    volumes: ["./observe/config.alloy:/etc/alloy/config.alloy:ro", "../../data/logs:/logs:ro", "alloy:/var/lib/alloy"]
+    mem_limit: 256m
+  jaeger:       # traces: one request through every service
+    profiles: [observe]
+    image: jaegertracing/jaeger:2.6.0
+    ports: ["127.0.0.1:16686:16686", "127.0.0.1:4318:4318"]
+    mem_limit: 512m
+  grafana:      # the four dashboards, and logs and traces side by side
+    profiles: [observe]
+    image: grafana/grafana-oss:12.0.0
+    environment:
+      GF_SECURITY_ADMIN_USER: admin
+      GF_SECURITY_ADMIN_PASSWORD: local-only   # this computer only
+      GF_USERS_DEFAULT_THEME: light
+      GF_ANALYTICS_REPORTING_ENABLED: "false"
+      GF_ANALYTICS_CHECK_FOR_UPDATES: "false"
+    ports: ["127.0.0.1:3000:3000"]
+    volumes:
+      - "./observe/grafana/datasources.yaml:/etc/grafana/provisioning/datasources/legalai.yaml:ro"
+      - "./observe/grafana/dashboards.yaml:/etc/grafana/provisioning/dashboards/legalai.yaml:ro"
+      - "../dashboards:/var/lib/grafana/dashboards:ro"
+    mem_limit: 384m
+  pgweb:        # the database, read only, as its superuser so every schema shows
+    profiles: [observe]
+    image: sosedoff/pgweb:0.16.2
+    command: ["pgweb", "--bind=0.0.0.0", "--listen=8081", "--readonly", "--url=postgres://postgres:local-only@postgres:5432/legalai?sslmode=disable"]
+    ports: ["127.0.0.1:8091:8081"]
+    mem_limit: 128m
+  search-ui:    # OpenSearch Dashboards: the indexes of files and of the law
+    profiles: [observe]
+    image: opensearchproject/opensearch-dashboards:2.19.2
+    environment:
+      OPENSEARCH_HOSTS: '["http://opensearch:9200"]'
+      DISABLE_SECURITY_DASHBOARDS_PLUGIN: "true"   # local only, as for opensearch
+    ports: ["127.0.0.1:5601:5601"]
+    mem_limit: 1g
+  api-docs:     # Swagger UI: every route of the four REST services
+    profiles: [observe]
+    image: swaggerapi/swagger-ui:v5.21.0
+    environment:
+      URLS: '[{"url":"/specs/core.yaml","name":"core"},{"url":"/specs/research.yaml","name":"research"},{"url":"/specs/agents.yaml","name":"agents"},{"url":"/specs/corpus.yaml","name":"corpus"}]'
+    ports: ["127.0.0.1:8092:8080"]
+    volumes: ["../../contracts/openapi:/usr/share/nginx/html/specs:ro"]
+    mem_limit: 128m
+volumes: { pg: {}, os: {}, s3: {}, viruses: {}, prom: {}, loki: {}, alloy: {} }
