@@ -57,9 +57,9 @@ func (s *Eraser) ErasePassages(ctx context.Context, in *pb.ErasePassagesRequest)
 		return nil, status.Error(codes.InvalidArgument, "send a deletion ID")
 	}
 	var firm, matter uuid.UUID
-	var document *uuid.UUID
+	var file *uuid.UUID
 	err = s.DB.BeforeSignIn(ctx, func(tx pgx.Tx) error {
-		return tx.QueryRow(ctx, `SELECT firm, matter, file FROM search.erasing($1)`, id).Scan(&firm, &matter, &document)
+		return tx.QueryRow(ctx, `SELECT firm, matter, file FROM search.erasing($1)`, id).Scan(&firm, &matter, &file)
 	})
 	if errors.Is(err, pgx.ErrNoRows) {
 		return &pb.ErasePassagesResponse{}, nil
@@ -68,8 +68,8 @@ func (s *Eraser) ErasePassages(ctx context.Context, in *pb.ErasePassagesRequest)
 		return nil, rpcerr.Status(ctx, "what to erase", err)
 	}
 	only := []any{map[string]any{"term": map[string]any{"firm_id": firm}}, map[string]any{"term": map[string]any{"matter_id": matter}}}
-	if document != nil {
-		only = append(only, map[string]any{"term": map[string]any{"file_id": document}})
+	if file != nil {
+		only = append(only, map[string]any{"term": map[string]any{"file_id": file}})
 	}
 	query := map[string]any{"query": map[string]any{"bool": map[string]any{"filter": only}}}
 	if err := s.Search.Do(ctx, http.MethodPost, "/"+s.Index+"/_refresh", nil, nil); err != nil {
