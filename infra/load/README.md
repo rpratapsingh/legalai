@@ -100,9 +100,7 @@ which request failed, so this is not checked.
    condition. **Fixed** in `20270113090000_clients_rule.sql`; see below.
 2. **The admin's Usage screen, about 2 seconds.** `core.read_usage` checks walls for each
    of 19,000 usage rows, and sends every person and every matter of the month, 14,264
-   lines, to one page. Adding up first, checking the admin's walls in one query, and
-   sending the top 50 of each kind took 13 ms. The screen then shows those 50 and the
-   export keeps the rest.
+   lines, to one page. **Fixed** in `20270114090000_usage_top.sql`; see below.
 3. **Every step of reading a file, 36 ms.** `core.file_job` finds the file by its ID
    alone, while the table's key begins with the firm, so each call reads all 400,000
    files. Ingest calls it at every step of every file. An index on the ID makes it
@@ -130,6 +128,28 @@ which request failed, so this is not checked.
 | Reading at 200 people: a second | 563 | 756 |
 
 The Usage screen is now the biggest cost, which is finding 2.
+
+**2. The Usage screen.** It now adds up first, finds the admin's walls as two hashed
+lists, and sends 50 people and 50 matters a page, most used first, with what is not on
+the page as one "more" line each, so the shares still add up. Each list can be
+searched: people by name or email, matters by their name or their client's. A
+restricted matter is never found by its name. Restricted and deleted matters keep a
+line of their own on the first page. A page or a search takes 32 to 45 ms in the
+database.
+
+| | Before | After |
+|---|---|---|
+| Usage in the database, on average | 1,985 ms | 44 ms |
+| Usage through the gateway, half within | 2.24 s | 118 ms |
+| Lines sent | 14,264 | 106 |
+| Reading at 50 people: a second | 792 | 853 |
+| Reading at 50 people: slowest | 2.43 s | 196 ms |
+
+**A finding on the way: JIT.** Postgres compiles a query it guesses to be costly
+(`jit_above_cost`). The first version of this function was guessed at 525,000 and spent
+478 ms of 618 compiling before it ran. With the hashed lists the guess falls to 12,000,
+and the function also says `SET jit = off`. Check this setting on Aurora too: a
+compile that long on a short query is pure waiting.
 
 What held: no request failed under 200 people at once, outside the walls above;
 nothing waited on a lock; the matter's files, activity, threads and tables stayed

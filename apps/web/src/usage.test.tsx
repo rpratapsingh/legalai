@@ -17,6 +17,8 @@ const usage = (to: Partial<Usage> = {}): Usage => ({
   jobs: [line("research_answer", 1234560), line("brand_new_job", 7)],
   people: [line("Asha", 1234567)],
   matters: [line("Mill dispute", 1234567, "Mills")],
+  peopleFound: 1,
+  mattersFound: 1,
   ...to,
 });
 function serve(answer: Usage) {
@@ -75,3 +77,43 @@ test("the warning starts at 80% and says what happens at 100%", async () => {
 });
 
 test("every kind of work has a readable name", () => expect(jobName("query_rewrite")).toBe("Query rewrite"));
+
+test("past the 50 that used most, the rest is one line, so the shares still add up", async () => {
+  serve(
+    usage({
+      tokens: 2000,
+      people: [line("Asha", 1500)],
+      peopleFound: 1946,
+      morePeople: { count: 1945, calls: 9, tokens: 500 },
+      matters: [line("Mill dispute", 2000, "Mills")],
+    }),
+  );
+  show(<ModelUsage />);
+  expect(await screen.findByText("1,945 more people")).toBeTruthy();
+  expect(screen.getByText("25%")).toBeTruthy();
+  expect(screen.queryByText(/more matters/)).toBeNull();
+});
+
+test("a long list can be searched and turned a page at a time", async () => {
+  const asked = serve(
+    usage({
+      people: Array.from({ length: 50 }, (_, i) => line(`Person ${i}`, 10)),
+      peopleFound: 120,
+      morePeople: { count: 70, calls: 70, tokens: 700 },
+    }),
+  );
+  show(<ModelUsage />);
+  expect(await screen.findByText("1–50 of 120")).toBeTruthy();
+  await userEvent.click(screen.getByRole("button", { name: "Next" })); // only people have a second page
+  await waitFor(() => expect(asked).toContain("?peoplePage=2"));
+  await userEvent.type(screen.getByLabelText("Find a matter or client"), "mill 50%");
+  await waitFor(() => expect(asked.some((q) => new URLSearchParams(q).get("matters") === "mill 50%")).toBe(true));
+  expect(new URLSearchParams(asked.at(-1)).get("mattersPage")).toBeNull();
+});
+
+test("a search that finds nothing says so", async () => {
+  serve(usage({ matters: [], mattersFound: 0 }));
+  show(<ModelUsage />);
+  await userEvent.type(await screen.findByLabelText("Find a matter or client"), "zzz");
+  expect(await screen.findByText(/No matter or client with that name/)).toBeTruthy();
+});

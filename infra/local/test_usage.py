@@ -1,6 +1,7 @@
 """Model use is counted for the right matter, and a used-up limit refuses new work while running work finishes."""
 
 import uuid
+from urllib.parse import urlencode
 from concurrent.futures import ThreadPoolExecutor
 
 from checks import check, finish, wait
@@ -16,7 +17,8 @@ docs = f"{CORE}/matters/{matter['id']}/files"
 
 
 def usage():
-    code, u = admin.call("GET", CORE + "/usage")
+    # The screen sends 50 lines a list, so it looks for this matter and for Asha by name.
+    code, u = admin.call("GET", CORE + "/usage?" + urlencode({"matters": name, "people": "asha"}))
     assert code == 200, (code, u)
     return u
 

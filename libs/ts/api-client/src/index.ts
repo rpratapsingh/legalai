@@ -24,6 +24,7 @@ export type SignIn = Core["schemas"]["SignIn"];
 export type NewSyncKey = Core["schemas"]["NewSyncKey"];
 export type Usage = Core["schemas"]["Usage"];
 export type UsageLine = Core["schemas"]["UsageLine"];
+export type UsageMore = Core["schemas"]["UsageMore"];
 export type LibraryItem = Core["schemas"]["LibraryItem"];
 export type LibraryKind = Core["schemas"]["LibraryKind"];
 export type LibraryLine = Core["schemas"]["LibraryLine"];

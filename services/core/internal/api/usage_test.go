@@ -3,6 +3,8 @@ package api
 import (
 	"context"
 	"encoding/json"
+	"fmt"
+	"slices"
 	"strings"
 	"testing"
 
@@ -76,5 +78,82 @@ func TestUsageAndItsLimit(t *testing.T) {
 	o.wall(204, o.boss, "personId", second, "clientId", o.client)
 	if got := o.ok(200, second, "GET", "/usage", ""); strings.Contains(got, `"Matter"`) || strings.Contains(got, `"Client"`) || !strings.Contains(got, "Restricted matters") {
 		t.Errorf("the admin behind a wall sees %s", got)
+	}
+}
+
+// A big month: the 50 that used most come one by one, the rest added up, and
+// nothing is lost. A wall through a group hides a matter as well as one on a person.
+func TestUsageSendsTheTopFiftyAndAddsUpTheRest(t *testing.T) {
+	o := newOffice(t)
+	total := 0
+	var walled uuid.UUID
+	for i := 1; i <= 60; i++ {
+		who, matter := uuid.New(), uuid.New()
+		o.sql("INSERT INTO core.people (id,firm_id,email,name) VALUES ($1,$2,$3,$4)", who, o.firm, fmt.Sprintf("p%d@f.test", i), fmt.Sprintf("Person %02d", i))
+		o.sql("INSERT INTO core.matters (id,firm_id,client_id,name,kind) VALUES ($1,$2,$3,$4,'contract')", matter, o.firm, o.client, fmt.Sprintf("Matter %02d", i))
+		o.used(o.firm, who, matter, "drafting", 100*i)
+		total += 100 * i
+		if i == 60 {
+			walled = matter
+		}
+	}
+	o.used(o.firm, o.asha, uuid.Nil, "embedding", 7) // outside any matter
+	total += 7
+	second := uuid.New()
+	o.sql("INSERT INTO core.people (id,firm_id,email,is_admin) VALUES ($1,$2,'second@f.test',true)", second, o.firm)
+	group := uuid.New()
+	o.sql("INSERT INTO core.groups (id,firm_id,name) VALUES ($1,$2,'Admins two')", group, o.firm)
+	o.sql("INSERT INTO core.group_members VALUES ($1,$2,$3)", o.firm, group, second)
+	o.wall(204, o.boss, "groupId", group, "matterId", walled)
+
+	at := func(who uuid.UUID, query string) (u Usage) {
+		t.Helper()
+		if err := json.Unmarshal([]byte(o.ok(200, who, "GET", "/usage"+query, "")), &u); err != nil {
+			t.Fatal(err)
+		}
+		return u
+	}
+	read := func(who uuid.UUID) Usage { return at(who, "") }
+	sum := func(lines []UsageLine, more *UsageMore) (n int64) {
+		for _, l := range lines {
+			n += l.Tokens
+		}
+		if more != nil {
+			n += more.Tokens
+		}
+		return n
+	}
+	for _, who := range []uuid.UUID{o.boss, second} {
+		u := read(who)
+		if u.Tokens != int64(total) || sum(u.People, u.MorePeople) != u.Tokens || sum(u.Matters, u.MoreMatters) != u.Tokens {
+			t.Errorf("the lines do not add up to %d: people %d, matters %d", u.Tokens, sum(u.People, u.MorePeople), sum(u.Matters, u.MoreMatters))
+		}
+		if len(u.People) != 50 || u.People[0].Name != "Person 60" || u.MorePeople == nil || u.MorePeople.Count != 11 {
+			t.Errorf("people: %d lines, first %q, more %+v", len(u.People), u.People[0].Name, u.MorePeople)
+		}
+	}
+	all := read(o.boss)
+	if all.Matters[0].Name != "Matter 60" || all.MoreMatters == nil || all.MoreMatters.Count != 10 || !slices.ContainsFunc(all.Matters, func(l UsageLine) bool { return strings.HasPrefix(l.Name, "Deleted matters") }) {
+		t.Errorf("the admin's matters: first %q, more %+v", all.Matters[0].Name, all.MoreMatters)
+	}
+	// The next page, and a search, each with what is left added up.
+	next := at(o.boss, "?peoplePage=2")
+	if len(next.People) != 11 || next.People[0].Name != "Person 10" || next.PeopleFound != 61 || next.MorePeople == nil || next.MorePeople.Count != 50 || sum(next.People, next.MorePeople) != next.Tokens {
+		t.Errorf("page two: %d people from %q, found %d, more %+v", len(next.People), next.People[0].Name, next.PeopleFound, next.MorePeople)
+	}
+	found := at(o.boss, "?matters=matter%200")
+	if len(found.Matters) != 9 || found.MattersFound != 9 || found.MoreMatters != nil || found.Matters[0].Name != "Matter 09" {
+		t.Errorf("a search for matter 0: %d lines, found %d, more %+v", len(found.Matters), found.MattersFound, found.MoreMatters)
+	}
+	if odd := at(o.boss, "?matters=%25&people=_"); len(odd.Matters) != 0 || len(odd.People) != 0 {
+		t.Errorf("%% and _ were taken as patterns: %d matters, %d people", len(odd.Matters), len(odd.People))
+	}
+	if hid := at(second, "?matters=Matter%2060"); len(hid.Matters) != 0 || hid.MattersFound != 0 {
+		t.Errorf("a walled matter was found by its name: %+v", hid.Matters)
+	}
+	walledOff := read(second)
+	if slices.ContainsFunc(walledOff.Matters, func(l UsageLine) bool { return l.Name == "Matter 60" }) ||
+		!slices.ContainsFunc(walledOff.Matters, func(l UsageLine) bool { return l.Name == "Restricted matters" && l.Tokens == 6000 }) {
+		t.Errorf("behind a group's wall the admin sees %+v", walledOff.Matters)
 	}
 }

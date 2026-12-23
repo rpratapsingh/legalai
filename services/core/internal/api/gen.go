@@ -885,8 +885,20 @@ type Usage struct {
 	Jobs    []UsageLine `json:"jobs"`
 	Limit   *int64      `json:"limit,omitempty"`
 	Matters []UsageLine `json:"matters"`
-	Month   string      `json:"month"`
-	People  []UsageLine `json:"people"`
+
+	// MattersFound How many named matters match. Restricted and deleted matters are lines of their own.
+	MattersFound int64  `json:"mattersFound"`
+	Month        string `json:"month"`
+
+	// MoreMatters The people or matters that match but are not on this page, added up. Left out when there are none.
+	MoreMatters *UsageMore `json:"moreMatters,omitempty"`
+
+	// MorePeople The people or matters that match but are not on this page, added up. Left out when there are none.
+	MorePeople *UsageMore  `json:"morePeople,omitempty"`
+	People     []UsageLine `json:"people"`
+
+	// PeopleFound How many people match.
+	PeopleFound int64 `json:"peopleFound"`
 
 	// ThisMonth What counts towards the limit now.
 	ThisMonth int64 `json:"thisMonth"`
@@ -902,6 +914,13 @@ type UsageLine struct {
 	Name       string `json:"name"`
 	Restricted bool   `json:"restricted"`
 	Tokens     int64  `json:"tokens"`
+}
+
+// UsageMore The people or matters that match but are not on this page, added up. Left out when there are none.
+type UsageMore struct {
+	Calls  int64 `json:"calls"`
+	Count  int64 `json:"count"`
+	Tokens int64 `json:"tokens"`
 }
 
 // WaitToUnlock defines model for WaitToUnlock.
@@ -1068,6 +1087,14 @@ type SetTrashDaysJSONBody struct {
 type GetUsageParams struct {
 	// Month YYYY-MM, this month when left out.
 	Month *string `form:"month,omitempty" json:"month,omitempty"`
+
+	// People Only people whose name or email holds these words.
+	People     *string `form:"people,omitempty" json:"people,omitempty"`
+	PeoplePage *int    `form:"peoplePage,omitempty" json:"peoplePage,omitempty"`
+
+	// Matters Only matters whose name, or whose client's, holds these words. A restricted matter is never found by name.
+	Matters     *string `form:"matters,omitempty" json:"matters,omitempty"`
+	MattersPage *int    `form:"mattersPage,omitempty" json:"mattersPage,omitempty"`
 }
 
 // SetUsageLimitJSONBody defines body for SetUsageLimit for application/json ContentType.
@@ -3762,6 +3789,58 @@ func (siw *ServerInterfaceWrapper) GetUsage(w http.ResponseWriter, r *http.Reque
 			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "month"})
 		} else {
 			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "month", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "people" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "people", r.URL.Query(), &params.People, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "people"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "people", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "peoplePage" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "peoplePage", r.URL.Query(), &params.PeoplePage, runtime.BindQueryParameterOptions{Type: "integer", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "peoplePage"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "peoplePage", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "matters" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "matters", r.URL.Query(), &params.Matters, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "matters"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "matters", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "mattersPage" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "mattersPage", r.URL.Query(), &params.MattersPage, runtime.BindQueryParameterOptions{Type: "integer", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "mattersPage"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "mattersPage", Err: err})
 		}
 		return
 	}

@@ -158,8 +158,13 @@ paths:
   /v1/usage:
     get:
       operationId: getUsage
-      description: For admins. How much the models were used in one month, by kind of work, person and matter.
-      parameters: [{ name: month, in: query, description: "YYYY-MM, this month when left out.", schema: { type: string, pattern: "^[0-9]{4}-[0-9]{2}$" } }]
+      description: "For admins. How much the models were used in one month, by kind of work, and by person and by matter, 50 to a page, most used first."
+      parameters:
+        - { name: month, in: query, description: "YYYY-MM, this month when left out.", schema: { type: string, pattern: "^[0-9]{4}-[0-9]{2}$" } }
+        - { name: people, in: query, description: Only people whose name or email holds these words., schema: { type: string, maxLength: 100 } }
+        - { name: peoplePage, in: query, schema: { type: integer, minimum: 1, maximum: 10000, default: 1 } }
+        - { name: matters, in: query, description: "Only matters whose name, or whose client's, holds these words. A restricted matter is never found by name.", schema: { type: string, maxLength: 100 } }
+        - { name: mattersPage, in: query, schema: { type: integer, minimum: 1, maximum: 10000, default: 1 } }
       responses: { "200": { description: ok, content: { application/json: { schema: { $ref: "#/components/schemas/Usage" } } } } }
   /v1/usage-limit:
     put:
@@ -392,8 +397,9 @@ components:
     UsageLine: { type: object, required: [name, client, restricted, calls, tokens], properties: { name: { type: string }, client: { type: string }, restricted: { type: boolean }, calls: { type: integer, format: int64 }, tokens: { type: integer, format: int64 } } }
     Usage:
       type: object
-      required: [month, tokens, thisMonth, jobs, people, matters]
-      properties: { month: { type: string }, tokens: { type: integer, format: int64, description: Read and written by the models in that month. }, thisMonth: { type: integer, format: int64, description: What counts towards the limit now. }, limit: { type: integer, format: int64 }, jobs: { type: array, items: { $ref: "#/components/schemas/UsageLine" } }, people: { type: array, items: { $ref: "#/components/schemas/UsageLine" } }, matters: { type: array, items: { $ref: "#/components/schemas/UsageLine" } } }
+      required: [month, tokens, thisMonth, jobs, people, matters, peopleFound, mattersFound]
+      properties: { month: { type: string }, tokens: { type: integer, format: int64, description: Read and written by the models in that month. }, thisMonth: { type: integer, format: int64, description: What counts towards the limit now. }, limit: { type: integer, format: int64 }, jobs: { type: array, items: { $ref: "#/components/schemas/UsageLine" } }, people: { type: array, items: { $ref: "#/components/schemas/UsageLine" } }, matters: { type: array, items: { $ref: "#/components/schemas/UsageLine" } }, peopleFound: { type: integer, format: int64, description: How many people match. }, mattersFound: { type: integer, format: int64, description: "How many named matters match. Restricted and deleted matters are lines of their own." }, morePeople: { $ref: "#/components/schemas/UsageMore" }, moreMatters: { $ref: "#/components/schemas/UsageMore" } }
+    UsageMore: { type: object, required: [count, calls, tokens], description: "The people or matters that match but are not on this page, added up. Left out when there are none.", properties: { count: { type: integer, format: int64 }, calls: { type: integer, format: int64 }, tokens: { type: integer, format: int64 } } }
     FirmLogin: { type: object, required: [domain, provider], properties: { domain: { type: string }, provider: { type: string } } }
     SyncKey: { type: object, required: [id, createdBy, createdAt], properties: { id: { type: string, format: uuid }, createdBy: { type: string }, createdAt: { type: string, format: date-time }, lastUsed: { type: string, format: date-time } } }
     NewSyncKey: { type: object, required: [id, key], properties: { id: { type: string, format: uuid }, key: { type: string } } }

@@ -570,7 +570,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** @description For admins. How much the models were used in one month, by kind of work, person and matter. */
+        /** @description For admins. How much the models were used in one month, by kind of work, and by person and by matter, 50 to a page, most used first. */
         get: operations["getUsage"];
         put?: never;
         post?: never;
@@ -1456,6 +1456,27 @@ export interface components {
             jobs: components["schemas"]["UsageLine"][];
             people: components["schemas"]["UsageLine"][];
             matters: components["schemas"]["UsageLine"][];
+            /**
+             * Format: int64
+             * @description How many people match.
+             */
+            peopleFound: number;
+            /**
+             * Format: int64
+             * @description How many named matters match. Restricted and deleted matters are lines of their own.
+             */
+            mattersFound: number;
+            morePeople?: components["schemas"]["UsageMore"];
+            moreMatters?: components["schemas"]["UsageMore"];
+        };
+        /** @description The people or matters that match but are not on this page, added up. Left out when there are none. */
+        UsageMore: {
+            /** Format: int64 */
+            count: number;
+            /** Format: int64 */
+            calls: number;
+            /** Format: int64 */
+            tokens: number;
         };
         FirmLogin: {
             domain: string;
@@ -2597,6 +2618,12 @@ export interface operations {
             query?: {
                 /** @description YYYY-MM, this month when left out. */
                 month?: string;
+                /** @description Only people whose name or email holds these words. */
+                people?: string;
+                peoplePage?: number;
+                /** @description Only matters whose name, or whose client's, holds these words. A restricted matter is never found by name. */
+                matters?: string;
+                mattersPage?: number;
             };
             header?: never;
             path?: never;
