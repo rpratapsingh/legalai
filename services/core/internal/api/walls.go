@@ -10,7 +10,7 @@ import (
 
 func (s *server) ListEthicalWalls(ctx context.Context, _ ListEthicalWallsRequestObject) (ListEthicalWallsResponseObject, error) {
 	var out []EthicalWall
-	err := s.db.Write(ctx, who(ctx), func(tx pgx.Tx) error {
+	err := s.db.Read(ctx, who(ctx), func(tx pgx.Tx) error {
 		rows, err := tx.Query(ctx, `SELECT id, person, team, who, client, matter, target, client_name, reason, created_at, created_by FROM core.list_walls()`)
 		if err != nil {
 			return err

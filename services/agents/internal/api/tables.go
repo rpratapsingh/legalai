@@ -32,10 +32,11 @@ const tableCounts = `(SELECT count(*) FROM agents.table_cells x WHERE x.table_id
 
 func (s *server) ListTables(ctx context.Context, r ListTablesRequestObject) (ListTablesResponseObject, error) {
 	out := TableList{Tables: []TableSummary{}}
-	err := s.DB.Write(ctx, authz.From(ctx), func(tx pgx.Tx) error {
-		if err := visible(ctx, tx, r.MatterId); err != nil {
-			return err
-		}
+	// Access is checked on the main database; the list may come from a reader that lags.
+	if err := s.DB.Write(ctx, authz.From(ctx), func(tx pgx.Tx) error { return visible(ctx, tx, r.MatterId) }); err != nil {
+		return nil, err
+	}
+	err := s.DB.Read(ctx, authz.From(ctx), func(tx pgx.Tx) error {
 		rows, err := tx.Query(ctx, `SELECT t.id, t.title, t.created_at, (SELECT count(*) FROM agents.table_rows x WHERE x.table_id=t.id), (SELECT count(*) FROM agents.table_columns x WHERE x.table_id=t.id), `+tableCounts+`
 			FROM agents.tables t WHERE t.matter_id=$1 ORDER BY t.created_at DESC LIMIT 100`, r.MatterId)
 		if err != nil {

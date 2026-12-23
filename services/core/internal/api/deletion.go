@@ -43,11 +43,10 @@ func (s *server) WithdrawDeletion(ctx context.Context, r WithdrawDeletionRequest
 
 func (s *server) ListTrashedFiles(ctx context.Context, r ListTrashedFilesRequestObject) (ListTrashedFilesResponseObject, error) {
 	out := FileTrash{}
-	err := s.db.Write(ctx, who(ctx), func(tx pgx.Tx) error {
-		var one int
-		if err := tx.QueryRow(ctx, `SELECT 1 FROM core.matters WHERE id=$1`, r.MatterId).Scan(&one); err != nil {
-			return err
-		}
+	if err := s.opens(ctx, r.MatterId); err != nil {
+		return nil, err
+	}
+	err := s.db.Read(ctx, who(ctx), func(tx pgx.Tx) error {
 		rows, err := tx.Query(ctx, `SELECT file, name, who, trashed_at, erase_after FROM core.file_trash($1)`, r.MatterId)
 		if err != nil {
 			return err
@@ -88,7 +87,7 @@ func (s *server) ListDeletions(ctx context.Context, _ ListDeletionsRequestObject
 		return nil, err
 	}
 	out := DeletionList{Deletions: all}
-	err = s.db.Write(ctx, who(ctx), func(tx pgx.Tx) error {
+	err = s.db.Read(ctx, who(ctx), func(tx pgx.Tx) error {
 		return tx.QueryRow(ctx, `SELECT trash_days FROM core.firms`).Scan(&out.TrashDays)
 	})
 	return ListDeletions200JSONResponse(out), err

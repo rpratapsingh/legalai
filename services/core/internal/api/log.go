@@ -56,7 +56,12 @@ func (s *server) readLog(ctx context.Context, filter logFilter, limit int, first
 		t := time.Date(d.Year(), d.Month(), d.Day()+add, 0, 0, 0, 0, india)
 		return &t
 	}
-	err = s.db.Write(ctx, who(ctx), func(tx pgx.Tx) error {
+	if filter.owner && filter.matter != nil {
+		if err := s.opens(ctx, *filter.matter); err != nil {
+			return nil, err
+		}
+	}
+	err = s.db.Read(ctx, who(ctx), func(tx pgx.Tx) error {
 		rows, err := tx.Query(ctx, `SELECT id, at, who, action, coalesce(matter,''), coalesce(client,''), restricted, coalesce(about,''), detail FROM core.read_log($1,$2,$3,$4,$5,$6,$7,$8)`,
 			filter.owner, filter.matter, filter.person, kinds, day(filter.from, 0), day(filter.to, 1), filter.before, limit)
 		if err != nil {
@@ -79,15 +84,26 @@ func (s *server) readLog(ctx context.Context, filter logFilter, limit int, first
 		}); err != nil {
 			return err
 		}
-		// Reading the log is an entry of its own, and no file is given without one.
+		return nil
+	})
+	if err != nil {
+		return nil, err
+	}
+	// Reading the log is an entry of its own, and no file is given without one. The
+	// entries may come from a reader; the entry about reading them is written to the
+	// main database, and if it cannot be, nothing is given.
+	err = s.db.Write(ctx, who(ctx), func(tx pgx.Tx) error {
 		if first == "log.exported" {
-			_, err = tx.Exec(ctx, `INSERT INTO core.activity (firm_id,person_id,matter_id,action,detail) VALUES ($1,$2,$3,$4,jsonb_build_object('entries',$5::int))`, who(ctx).FirmID(), who(ctx).PersonID(), ownMatter(filter), first, len(out))
-		} else {
-			_, err = tx.Exec(ctx, `SELECT core.log_use($1,$2,NULL)`, ownMatter(filter), first)
+			_, err := tx.Exec(ctx, `INSERT INTO core.activity (firm_id,person_id,matter_id,action,detail) VALUES ($1,$2,$3,$4,jsonb_build_object('entries',$5::int))`, who(ctx).FirmID(), who(ctx).PersonID(), ownMatter(filter), first, len(out))
+			return err
 		}
+		_, err := tx.Exec(ctx, `SELECT core.log_use($1,$2,NULL)`, ownMatter(filter), first)
 		return err
 	})
-	return out, err
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
 }
 
 func ownMatter(f logFilter) *uuid.UUID {

@@ -18,7 +18,7 @@ func (s *server) change(ctx context.Context, query string, args ...any) error {
 
 func (s *server) ListPeople(ctx context.Context, _ ListPeopleRequestObject) (ListPeopleResponseObject, error) {
 	var out []PersonInfo
-	err := s.db.Write(ctx, who(ctx), func(tx pgx.Tx) error {
+	err := s.db.Read(ctx, who(ctx), func(tx pgx.Tx) error {
 		rows, err := tx.Query(ctx, `SELECT u.id, u.name, u.email, u.is_admin, u.is_library_approver, u.active, u.synced FROM core.people u WHERE NOT u.is_reviewer
 			AND (u.active OR EXISTS (SELECT 1 FROM core.people m WHERE m.id=core.me() AND m.is_admin)) ORDER BY u.active DESC, lower(coalesce(nullif(u.name,''), u.email)), u.id`)
 		if err != nil {
@@ -55,7 +55,7 @@ func (s *server) ChangePerson(ctx context.Context, r ChangePersonRequestObject) 
 
 func (s *server) ListGroups(ctx context.Context, _ ListGroupsRequestObject) (ListGroupsResponseObject, error) {
 	var out []Group
-	err := s.db.Write(ctx, who(ctx), func(tx pgx.Tx) error {
+	err := s.db.Read(ctx, who(ctx), func(tx pgx.Tx) error {
 		rows, err := tx.Query(ctx, `SELECT g.id, g.name, ARRAY(SELECT m.person_id FROM core.group_members m WHERE m.group_id=g.id ORDER BY m.person_id), g.synced FROM core.groups g ORDER BY lower(g.name)`)
 		if err != nil {
 			return err
@@ -90,11 +90,10 @@ func (s *server) RemoveFromGroup(ctx context.Context, r RemoveFromGroupRequestOb
 
 func (s *server) GetAccess(ctx context.Context, r GetAccessRequestObject) (GetAccessResponseObject, error) {
 	out := Access{}
-	err := s.db.Write(ctx, who(ctx), func(tx pgx.Tx) error {
-		var one int
-		if err := tx.QueryRow(ctx, `SELECT 1 FROM core.matters WHERE id=$1`, r.MatterId).Scan(&one); err != nil {
-			return err
-		}
+	if err := s.opens(ctx, r.MatterId); err != nil {
+		return nil, err
+	}
+	err := s.db.Read(ctx, who(ctx), func(tx pgx.Tx) error {
 		rows, err := tx.Query(ctx, `SELECT u.id, u.name, u.email, m.role, u.id IN (SELECT core.kept_out($1)) FROM core.matter_members m JOIN core.people u ON u.firm_id=m.firm_id AND u.id=m.person_id
 			WHERE m.matter_id=$1 AND u.active ORDER BY array_position(ARRAY['owner','editor','viewer'], m.role), lower(coalesce(nullif(u.name,''), u.email))`, r.MatterId)
 		if err != nil {
@@ -127,7 +126,7 @@ func (s *server) RemoveGroupRole(ctx context.Context, r RemoveGroupRoleRequestOb
 
 func (s *server) ListOrphans(ctx context.Context, _ ListOrphansRequestObject) (ListOrphansResponseObject, error) {
 	var out []Orphan
-	err := s.db.Write(ctx, who(ctx), func(tx pgx.Tx) error {
+	err := s.db.Read(ctx, who(ctx), func(tx pgx.Tx) error {
 		rows, err := tx.Query(ctx, `SELECT matter, name, client FROM core.matters_without_owner()`)
 		if err != nil {
 			return err

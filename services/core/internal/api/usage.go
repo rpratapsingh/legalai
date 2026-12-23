@@ -18,7 +18,7 @@ func (s *server) GetUsage(ctx context.Context, r GetUsageRequestObject) (GetUsag
 		month = m
 	}
 	out := Usage{Month: month.Format("2006-01"), Jobs: []UsageLine{}, People: []UsageLine{}, Matters: []UsageLine{}}
-	err := s.db.Write(ctx, who(ctx), func(tx pgx.Tx) error {
+	err := s.db.Read(ctx, who(ctx), func(tx pgx.Tx) error {
 		rows, err := tx.Query(ctx, `SELECT by, coalesce(name,''), coalesce(client,''), restricted, calls, tokens, more FROM core.read_usage($1,$2,$3,$4,$5)`,
 			month.Format("2006-01")+"-01", searched(r.Params.People), pageOf(r.Params.PeoplePage), searched(r.Params.Matters), pageOf(r.Params.MattersPage))
 		if err != nil {

@@ -96,11 +96,14 @@ func (s *server) Stop(ctx context.Context, r StopRequestObject) (StopResponseObj
 
 func (s *server) ListThreads(ctx context.Context, r ListThreadsRequestObject) (ListThreadsResponseObject, error) {
 	var out []ThreadSummary
-	err := s.threads.DB.Write(ctx, authz.From(ctx), func(tx pgx.Tx) error {
+	// Access is checked on the main database; the list may come from a reader that lags.
+	if err := s.threads.DB.Write(ctx, authz.From(ctx), func(tx pgx.Tx) error {
 		var one int
-		if err := tx.QueryRow(ctx, `SELECT 1 FROM core.matter_access WHERE matter_id=$1`, r.MatterId).Scan(&one); err != nil {
-			return err
-		}
+		return tx.QueryRow(ctx, `SELECT 1 FROM core.matter_access WHERE matter_id=$1`, r.MatterId).Scan(&one)
+	}); err != nil {
+		return nil, err
+	}
+	err := s.threads.DB.Read(ctx, authz.From(ctx), func(tx pgx.Tx) error {
 		rows, err := tx.Query(ctx, `SELECT created_at, id, title FROM research.threads WHERE matter_id=$1 ORDER BY created_at DESC, id LIMIT 200`, r.MatterId)
 		if err != nil {
 			return err
