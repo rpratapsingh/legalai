@@ -65,6 +65,7 @@ const (
 var (
 	ErrNotFound  = &kindError{NotFound, "not found"}
 	ErrInvalid   = &kindError{Invalid, "not valid"}
+	ErrTaken     = &kindError{Taken, "already taken"}
 	ErrInUse     = &kindError{InUse, "kept as it is"}
 	ErrOverLimit = &kindError{OverLimit, "the monthly limit is used up"}
 )
