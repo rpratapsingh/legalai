@@ -99,8 +99,20 @@ func (h *Handler) key(next http.Handler) http.Handler {
 	})
 }
 
+// do runs one request's steps: core.sync_firm checks the key again and acts for
+// its firm, and the steps run as core_sync, which may do only what user sync does.
 func (h *Handler) do(r *http.Request, fn func(tx pgx.Tx, key []byte) error) error {
-	return h.db.BeforeSignIn(r.Context(), func(tx pgx.Tx) error { return fn(tx, r.Context().Value(keyHash{}).([]byte)) })
+	key := r.Context().Value(keyHash{}).([]byte)
+	return h.db.BeforeSignIn(r.Context(), func(tx pgx.Tx) error {
+		var firm uuid.UUID
+		if err := tx.QueryRow(r.Context(), `SELECT core.sync_firm($1)`, key).Scan(&firm); err != nil {
+			return err
+		}
+		if _, err := tx.Exec(r.Context(), `SET LOCAL ROLE core_sync`); err != nil {
+			return err
+		}
+		return fn(tx, key)
+	})
 }
 
 func answer(w http.ResponseWriter, code int, body any) {
@@ -237,7 +249,7 @@ func (u *user) check() error {
 }
 
 func (h *Handler) users(r *http.Request, tx pgx.Tx, key []byte, one *uuid.UUID, email, external string, skip, limit int) (all []user, total int64, err error) {
-	rows, err := tx.Query(r.Context(), `SELECT id, external_id, email, name, active, total FROM core.sync_people($1,$2,$3,$4,$5,$6)`, key, one, orNil(email), orNil(external), skip, limit)
+	rows, err := listPeople(r.Context(), tx, one, orNil(email), orNil(external), skip, limit)
 	if err != nil {
 		return nil, 0, err
 	}
@@ -344,7 +356,9 @@ func (h *Handler) store(r *http.Request, tx pgx.Tx, key []byte, who *uuid.UUID, 
 	if err := u.check(); err != nil {
 		return err
 	}
-	return tx.QueryRow(r.Context(), `SELECT core.sync_save_person($1,$2,$3,$4,$5,$6)`, key, who, u.external, u.email, u.name, u.active).Scan(&u.id)
+	var err error
+	u.id, err = savePerson(r.Context(), tx, who, u.external, u.email, u.name, u.active)
+	return err
 }
 
 func (h *Handler) saveUser(w http.ResponseWriter, r *http.Request) {

@@ -16,4 +16,7 @@ END $$;
 -- agents_stop stops the work of someone who may no longer edit the matter.
 CREATE ROLE agents_stop NOLOGIN NOSUPERUSER NOBYPASSRLS;
 GRANT agents_stop TO app_agents WITH INHERIT FALSE, SET TRUE;
+-- core_sync is user sync from a firm's directory, which signs in with a key, not as a person.
+CREATE ROLE core_sync NOLOGIN NOSUPERUSER NOBYPASSRLS;
+GRANT core_sync TO app_core WITH INHERIT FALSE, SET TRUE;
 REVOKE CREATE ON SCHEMA public FROM PUBLIC;

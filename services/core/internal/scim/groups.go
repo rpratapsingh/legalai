@@ -26,7 +26,7 @@ func (g group) json() any {
 }
 
 func (h *Handler) groups(r *http.Request, tx pgx.Tx, key []byte, one *uuid.UUID, name, external string, skip, limit int) (all []group, total int64, err error) {
-	rows, err := tx.Query(r.Context(), `SELECT id, external_id, name, members, total FROM core.sync_groups($1,$2,$3,$4,$5,$6)`, key, one, orNil(name), orNil(external), skip, limit)
+	rows, err := listGroups(r.Context(), tx, one, orNil(name), orNil(external), skip, limit)
 	if err != nil {
 		return nil, 0, err
 	}
@@ -138,10 +138,10 @@ func (h *Handler) saveGroup(w http.ResponseWriter, r *http.Request) {
 	}
 	if err == nil {
 		err = h.do(r, func(tx pgx.Tx, key []byte) (err error) {
-			if err := tx.QueryRow(r.Context(), `SELECT core.sync_save_group($1,$2,$3,$4)`, key, which, g.external, g.name).Scan(&g.id); err != nil {
+			if g.id, err = saveGroup(r.Context(), tx, which, g.external, g.name); err != nil {
 				return err
 			}
-			if _, err := tx.Exec(r.Context(), `SELECT core.sync_members($1,$2,$3,'replace')`, key, g.id, people); err != nil {
+			if err := setMembers(r.Context(), tx, g.id, people, "replace"); err != nil {
 				return err
 			}
 			g, err = h.oneGroup(r, tx, key, g.id)
@@ -183,8 +183,7 @@ func (h *Handler) patchGroup(w http.ResponseWriter, r *http.Request) {
 				if err != nil {
 					return err
 				}
-				_, err = tx.Exec(r.Context(), `SELECT core.sync_members($1,$2,$3,$4)`, key, which, people, how)
-				return err
+				return setMembers(r.Context(), tx, which, people, how)
 			}
 			for _, o := range p.Operations {
 				op, path := strings.ToLower(o.Op), strings.ToLower(o.Path)
@@ -227,7 +226,7 @@ func (h *Handler) patchGroup(w http.ResponseWriter, r *http.Request) {
 			if err := target.check(); err != nil {
 				return err
 			}
-			_, err = tx.Exec(r.Context(), `SELECT core.sync_save_group($1,$2,$3,$4)`, key, which, target.external, target.name)
+			_, err = saveGroup(r.Context(), tx, &which, target.external, target.name)
 			return err
 		})
 	}
@@ -242,8 +241,7 @@ func (h *Handler) removeGroup(w http.ResponseWriter, r *http.Request) {
 	which, err := id(r)
 	if err == nil {
 		err = h.do(r, func(tx pgx.Tx, key []byte) error {
-			_, err := tx.Exec(r.Context(), `SELECT core.sync_delete_group($1,$2)`, key, which)
-			return err
+			return deleteGroup(r.Context(), tx, which)
 		})
 	}
 	if err != nil {
