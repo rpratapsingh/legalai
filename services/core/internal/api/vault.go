@@ -16,6 +16,7 @@ import (
 	spb "legalai.local/legalai/contracts/gen/go/searchv1"
 	"legalai.local/legalai/libs/go/authz"
 	"legalai.local/legalai/libs/go/files"
+	"legalai.local/legalai/services/core/internal/filesteps"
 	"legalai.local/legalai/services/core/internal/wordfile"
 )
 
@@ -290,7 +291,7 @@ func (s *server) UnlockFile(ctx context.Context, r UnlockFileRequestObject) (Unl
 		return UnlockFile422JSONResponse{Reason: StillLockedReasonWrongPassword, TriesLeft: left}, nil
 	}
 	if err := s.db.Write(ctx, me, func(tx pgx.Tx) error {
-		if _, err := tx.Exec(ctx, `SELECT core.file_unlocked($1,$2,$3)`, r.MatterId, r.FileId, done.Bytes); err != nil {
+		if err := filesteps.Unlocked(ctx, tx, r.MatterId, r.FileId, done.Bytes); err != nil {
 			return err
 		}
 		return record(ctx, tx, r.MatterId, "file.unlocked", "file", r.FileId)
@@ -299,8 +300,7 @@ func (s *server) UnlockFile(ctx context.Context, r UnlockFileRequestObject) (Unl
 	}
 	if err := s.jobs.ReadUnlocked(ctx, r.FileId); err != nil {
 		return nil, errors.Join(err, s.db.Write(context.WithoutCancel(ctx), me, func(tx pgx.Tx) error {
-			_, err := tx.Exec(ctx, `SELECT core.file_locked_again($1)`, r.FileId)
-			return err
+			return filesteps.LockedAgain(ctx, tx, r.FileId)
 		}))
 	}
 	return UnlockFile202Response{}, nil
@@ -311,7 +311,8 @@ func (s *server) ReadCopy(ctx context.Context, r ReadCopyRequestObject) (ReadCop
 	me := who(ctx)
 	var was *uuid.UUID
 	if err := s.db.Write(ctx, me, func(tx pgx.Tx) error {
-		if err := tx.QueryRow(ctx, `SELECT core.read_copy($1,$2)`, r.MatterId, r.FileId).Scan(&was); err != nil {
+		var err error
+		if was, err = filesteps.ReadCopy(ctx, tx, r.MatterId, r.FileId); err != nil {
 			return err
 		}
 		return record(ctx, tx, r.MatterId, "file.read_anyway", "file", r.FileId)
@@ -320,8 +321,7 @@ func (s *server) ReadCopy(ctx context.Context, r ReadCopyRequestObject) (ReadCop
 	}
 	if err := s.jobs.ReadCopy(ctx, r.FileId); err != nil {
 		return nil, errors.Join(err, s.db.Write(context.WithoutCancel(ctx), me, func(tx pgx.Tx) error {
-			_, err := tx.Exec(ctx, `SELECT core.copy_again($1,$2)`, r.FileId, was)
-			return err
+			return filesteps.CopyAgain(ctx, tx, r.FileId, was)
 		}))
 	}
 	return ReadCopy202Response{}, nil
