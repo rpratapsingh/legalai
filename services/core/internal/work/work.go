@@ -7,6 +7,7 @@ import (
 	"crypto/ed25519"
 	"errors"
 	"legalai.local/legalai/libs/go/rpcerr"
+	"legalai.local/legalai/services/core/internal/usage"
 	"slices"
 	"strings"
 	"time"
@@ -38,7 +39,8 @@ func Guard(key ed25519.PublicKey) grpc.UnaryServerInterceptor {
 	need := authz.RequireGRPC(key)
 	return func(ctx context.Context, in any, info *grpc.UnaryServerInfo, next grpc.UnaryHandler) (any, error) {
 		service, _, _ := strings.Cut(strings.TrimPrefix(info.FullMethod, "/"), "/")
-		if service == pb.MatterService_ServiceDesc.ServiceName || service == pb.LibraryService_ServiceDesc.ServiceName {
+		if service == pb.MatterService_ServiceDesc.ServiceName || service == pb.LibraryService_ServiceDesc.ServiceName ||
+			service == pb.ActivityService_ServiceDesc.ServiceName || service == pb.DecisionService_ServiceDesc.ServiceName {
 			return need(ctx, in, info, next)
 		}
 		return next(ctx, in)
@@ -62,7 +64,7 @@ func (s *Server) StartWork(ctx context.Context, in *pb.StartWorkRequest) (*pb.St
 			return err
 		}
 		if done.RowsAffected() == 1 {
-			if _, err := tx.Exec(ctx, `SELECT core.check_usage()`); err != nil {
+			if err := usage.Check(ctx, tx); err != nil {
 				return err
 			}
 			_, err = tx.Exec(ctx, `INSERT INTO core.activity (firm_id,person_id,matter_id,action,detail) VALUES ($1,$2,$3,'work.started',jsonb_build_object('work',$4::uuid,'kind',$5::text))`, who.FirmID(), who.PersonID(), matter, id, in.Kind)

@@ -90,7 +90,7 @@ func (s *server) SaveNote(ctx context.Context, r SaveNoteRequestObject) (SaveNot
 		if proposed {
 			how = "saved"
 		}
-		return decided(ctx, tx, matter, "note", r.NoteId, how, nil)
+		return s.decided(ctx, matter, "note", r.NoteId, how, nil)
 	})
 }
 
@@ -100,6 +100,6 @@ func (s *server) DeleteNote(ctx context.Context, r DeleteNoteRequestObject) (Del
 		if err := tx.QueryRow(ctx, `DELETE FROM agents.notes WHERE id=$1 RETURNING matter_id`, r.NoteId).Scan(&matter); err != nil {
 			return err
 		}
-		return decided(ctx, tx, matter, "note", r.NoteId, "deleted", nil)
+		return s.decided(ctx, matter, "note", r.NoteId, "deleted", nil)
 	})
 }

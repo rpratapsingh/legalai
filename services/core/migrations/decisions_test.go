@@ -9,24 +9,26 @@ import (
 	"github.com/jackc/pgx/v5"
 
 	"legalai.local/legalai/libs/go/testdb"
+	"legalai.local/legalai/services/core/internal/activity"
 	"legalai.local/legalai/services/core/migrations"
 )
 
-// The agents log a lawyer's decision through core.log_decision, inside their own
-// transaction. Only the matter's owners and editors, only known kinds, IDs only.
+// The agents log a lawyer's decision through core's API, inside their own
+// transaction, and core writes it with activity.Decision. Only the matter's owners
+// and editors, only known kinds, IDs only.
 func TestADecisionIsLoggedByIDOnly(t *testing.T) {
 	ctx := context.Background()
-	admin, app := testdb.NewWith(t, "app_agents", testdb.Set{Schema: "core", Files: migrations.FS})
+	admin, app := testdb.NewWith(t, "app_core", testdb.Set{Schema: "core", Files: migrations.FS})
 	a, err := pgx.Connect(ctx, admin)
 	if err != nil {
 		t.Fatal(err)
 	}
 	defer a.Close(ctx)
-	agents, err := pgx.Connect(ctx, app)
+	core, err := pgx.Connect(ctx, app)
 	if err != nil {
 		t.Fatal(err)
 	}
-	defer agents.Close(ctx)
+	defer core.Close(ctx)
 	firm, other, owner, viewer, stranger, client, matter := uuid.New(), uuid.New(), uuid.New(), uuid.New(), uuid.New(), uuid.New(), uuid.New()
 	for _, q := range []struct {
 		sql  string
@@ -43,12 +45,12 @@ func TestADecisionIsLoggedByIDOnly(t *testing.T) {
 		}
 	}
 	decide := func(f, who uuid.UUID, on, how string) error {
-		return pgx.BeginFunc(ctx, agents, func(tx pgx.Tx) error {
+		return pgx.BeginFunc(ctx, core, func(tx pgx.Tx) error {
 			if _, err := tx.Exec(ctx, `SELECT set_config('app.firm_id',$1,true), set_config('app.person_id',$2,true)`, f.String(), who.String()); err != nil {
 				return err
 			}
-			_, err := tx.Exec(ctx, `SELECT core.log_decision($1,$2,$3,$4,$5)`, matter, on, uuid.New(), how, uuid.New())
-			return err
+			in := uuid.New()
+			return activity.Decision(ctx, tx, matter, on, uuid.New(), how, &in)
 		})
 	}
 	if err := decide(firm, owner, "edit", "accepted"); err != nil {

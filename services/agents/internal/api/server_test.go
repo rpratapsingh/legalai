@@ -132,7 +132,7 @@ func TestWhoCanDoWhat(t *testing.T) {
 	}
 	pub, key, _ := ed25519.GenerateKey(nil)
 	jobs := &log{}
-	srv := httptest.NewServer(New(Needs{DB: db, Core: core{}, Threads: threads{}, Law: law{}, Jobs: jobs, Recipes: known, Agents: agents, Key: pub}))
+	srv := httptest.NewServer(New(Needs{DB: db, Decisions: decisions{}, Core: core{}, Threads: threads{}, Law: law{}, Jobs: jobs, Recipes: known, Agents: agents, Key: pub}))
 	t.Cleanup(srv.Close)
 	call := func(who uuid.UUID, want int, method, path, body string) string {
 		t.Helper()
@@ -239,4 +239,11 @@ func TestWhoCanDoWhat(t *testing.T) {
 	if got := call(owner, 200, "GET", base+"/chronology-runs", ""); !strings.Contains(got, "did not start") {
 		t.Errorf("a lost start still looks busy: %s", got)
 	}
+}
+
+// decisions stands in for core's log of a lawyer's decisions.
+type decisions struct{}
+
+func (decisions) LogDecision(context.Context, *corepb.LogDecisionRequest, ...grpc.CallOption) (*corepb.LogDecisionResponse, error) {
+	return &corepb.LogDecisionResponse{}, nil
 }

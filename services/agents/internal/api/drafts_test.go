@@ -85,7 +85,7 @@ func TestWhoCanDraft(t *testing.T) {
 	files := []*corepb.ReadyFile{{Id: uuid.NewString(), Name: "lease.pdf", Pages: 4}}
 	pub, key, _ := ed25519.GenerateKey(nil)
 	jobs := &log{}
-	srv := httptest.NewServer(New(Needs{DB: db, Core: shelf{files: files, log: &exports{}}, Threads: threads{}, Law: law{}, Library: shelfOf, Jobs: jobs, Draft: recipe, Key: pub}))
+	srv := httptest.NewServer(New(Needs{DB: db, Decisions: decisions{}, Core: shelf{files: files, log: &exports{}}, Threads: threads{}, Law: law{}, Library: shelfOf, Jobs: jobs, Draft: recipe, Key: pub}))
 	t.Cleanup(srv.Close)
 	call := func(who uuid.UUID, want int, method, path, body string) string {
 		t.Helper()
