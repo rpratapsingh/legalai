@@ -1,10 +1,6 @@
 // Package people holds the admin's steps for the firm's people, groups,
 // password settings and user sync keys, and the owner's step for the groups on
-// a matter. They used to be the database functions core.add_person,
-// core.change_person, core.invite, core.save_group, core.delete_group,
-// core.set_group_member, core.set_group_role, core.password_rules,
-// core.set_password_code, core.add_sync_key, core.list_sync_keys and
-// core.revoke_sync_key.
+// a matter.
 //
 // The database still decides who may: only a firm's admins change people,
 // groups, password settings and sync keys, and only a matter's owner the groups

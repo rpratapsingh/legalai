@@ -10,8 +10,7 @@ import (
 )
 
 // eraseCalls erases, or counts, the records of a deleted matter, or the words of
-// one erased file inside them. It runs as modelgw_erase (see firmdb.Erase). This
-// used to be the function modelgw.erase.
+// one erased file inside them. It runs as modelgw_erase (see firmdb.Erase).
 func eraseCalls(ctx context.Context, tx pgx.Tx, e firmdb.Erased, passages []string, countOnly bool) (int64, error) {
 	var n int64
 	if e.File == nil {

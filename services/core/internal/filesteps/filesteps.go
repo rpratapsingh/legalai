@@ -1,7 +1,5 @@
 // Package filesteps holds the steps a lawyer takes on a file that is locked with a
-// password or is a copy of another file in its matter. They used to be the
-// database functions core.file_unlocked, core.file_locked_again, core.read_copy
-// and core.copy_again.
+// password or is a copy of another file in its matter.
 //
 // Each runs as the person, so the row rules decide whether they may: the file
 // must be in their firm, in a matter they may edit, and not in the trash. Core

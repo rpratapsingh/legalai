@@ -1,7 +1,5 @@
 // Package control holds what an admin does to keep matters apart and kept:
-// ethical walls and legal holds. These used to be the database functions
-// core.add_wall, core.lift_wall, core.list_walls, core.wall_targets,
-// core.place_hold, core.lift_hold and core.list_holds.
+// ethical walls and legal holds.
 //
 // The database still holds the rules, whatever this code sends
 // (core.keep_control_rules and the row rules): only an active admin puts up or
@@ -9,7 +7,7 @@
 // walled from them; lifting a hold takes two admins. A hold takes its names
 // from the database (core.fill_hold). Reading the activity log stays the
 // database function core.read_log, which hides from an admin every entry about a
-// matter walled from them; core.kept_out and core.log_decision stay too.
+// matter walled from them; core.kept_out stays too.
 package control
 
 import (

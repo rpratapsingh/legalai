@@ -1,10 +1,7 @@
 // Package deletion holds the trash and the requests to delete a matter: an
-// editor trashes and restores files, an owner asks for a matter to be deleted
-// or takes it back, an admin decides, and whoever owned a matter brings it back
-// from the trash before it is erased. These used to be the database functions
-// core.trash_file, core.restore_file, core.ask_deletion, core.withdraw_deletion,
-// core.decide_deletion, core.restore_matter, core.deletion_of, core.my_trash,
-// core.list_deletions and core.set_trash_days.
+// editor trashes and restores files, an owner asks for a matter to be deleted or
+// takes it back, an admin decides, and whoever owned a matter brings it back
+// from the trash before it is erased.
 //
 // The database still holds the rules, whatever this code sends
 // (core.keep_deletion_rules): only those people take those steps, an admin

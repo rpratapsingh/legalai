@@ -1,6 +1,5 @@
 // Package matters creates matters, changes who is on them, and lists for an
-// admin the matters nobody owns. These used to be the database functions
-// core.create_matter, core.set_member and core.matters_without_owner.
+// admin the matters nobody owns.
 //
 // The database still decides who may: a person creates a matter only for a
 // client they may see, and becomes its owner by a trigger; only an owner

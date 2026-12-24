@@ -1,9 +1,6 @@
 // Package library holds the steps of the firm library: suggesting a version of
 // a template, clause or playbook, withdrawing it, deciding on it, retiring an
-// item, handing it to another owner, and marking who may approve. They used to
-// be the database functions core.library_suggest, core.library_withdraw,
-// core.library_decide, core.library_retire, core.library_owner and
-// core.set_library_approver.
+// item, handing it to another owner, and marking who may approve.
 //
 // The database still holds the rules, whatever this code does: core.may_suggest
 // says who may add a version, core.keep_library_rules refuses a change by

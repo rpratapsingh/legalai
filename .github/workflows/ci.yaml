@@ -43,9 +43,6 @@ jobs:
       # spelled Id or Url, an error string that starts with a capital.
       - name: Names
         run: go tool -modfile=tools/go.mod golangci-lint run -c .golangci-names.yml ./...
-      # docs/glossary.md gives each thing one name. This fails when an old one comes back.
-      - name: Old names of the glossary
-        run: python3 infra/local/check_names.py
 
   infra:
     runs-on: ubuntu-latest

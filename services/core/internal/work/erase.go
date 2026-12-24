@@ -18,8 +18,7 @@ import (
 // gives none out. It runs as core_erase, a role that logs in as no one and that
 // core becomes for each step: the database lets it start only what is due and
 // not held, and remove only what is being erased (core.keep_erasing_rules,
-// core.erasing_in). These steps used to be the functions core.due_deletions,
-// start_erasing, count_erasing, finish_erasing and late_deletions.
+// core.erasing_in).
 type Eraser struct {
 	pb.UnimplementedDeletionServiceServer
 	DB *firmdb.DB

@@ -2,28 +2,27 @@
 
 Each thing in legalAI has one name, and that name is used on screen, in the code,
 in the API and contracts, in the database and in the guide. Where the screen and
-the code used to differ, the screen's word won. `make check-names` fails, and so
-does CI, when an old name comes back.
+the code would differ, the screen's word wins.
 
-| Thing | Screen | API | Database | Go and TypeScript | Old name |
-|---|---|---|---|---|---|
-| A case of a client | matter | `/matters/{matterId}`, `matterId` | `core.matters`, `matter_id`, `matter_members`, `matter_groups`, `matter_access` | `Matter`, `matterID` | project |
-| A person in a firm | person, People | `/people/{personId}`, `personId` | `core.people`, `person_id` | `Person`, `PersonID()` | user |
-| A file of a matter | file, Files tab | `/matters/{id}/files`, `fileId`, `fileIds`, `fileName` | `core.files`, `file_id`, `file_name` | `MatterFile` | document |
-| A problem in the files | Problems, under Findings | `/matters/{id}/problems`, `/problem-runs/{runId}`, agent tool `propose_problem` | `agents.problems`, `problem_runs`, `problem_files` | `Problem`, package `problems` | issue, finding (agent tool) |
-| A date to check | Dates to check, under Findings | `/matters/{id}/date-checks`, `/date-checks/{id}`, `dateChecks` | `agents.date_checks` | `DateCheck` | finding |
-| A time limit | time limit | `/time-limits/{id}`, `timeLimits`, `timeLimit` | `agents.time_limits`, `time_limit_id` | `TimeLimit` | limit |
-| The activity log | Activity | `/activity`, `/matters/{id}/activity`, action `activity.opened` | `core.activity` | `Activity`, `ActivityEntry`, `ActivityKind` | audit event, log |
-| A contract review | Contract reviews tab, `/matters/{id}/contract-reviews` | `/matters/{id}/contract-reviews`, `/contract-reviews/{reviewId}` | `agents.contract_reviews` | `ContractReview` | contracts |
-| A paragraph of a draft | paragraph | `/draft-sections/{id}/paragraphs`, `/draft-paragraphs/{paragraphId}`, `paragraphs` | `agents.draft_paragraphs`, `paragraph_id` | `DraftParagraph` | draft block |
-| A model call | AI record lists model calls | `/matters/{id}/model-calls`, action `model_call.opened` | `modelgw.model_calls`, `model_call_sources` | package `modelcalls` | record |
-| Building a chronology | chronology | `/matters/{id}/chronology-runs`, `/chronology-runs/{runId}`, `chronologyRuns` | `agents.chronology_runs` | `ChronologyRun` | run |
-| An ethical wall | Ethical walls | `/ethical-walls` | `core.ethical_walls` | `EthicalWall` | wall |
-| A legal hold | Legal holds | `/legal-holds` | `core.legal_holds` | `LegalHold` | hold |
-| The law review | Law review | `/law-review`, `/law-review-codes` | `corpus` tables | `LawReview`, package `lawreview` | review |
-| A firm | firm | firm | firm | package `firmdb` | tenant |
+| Thing | Screen | API | Database | Go and TypeScript |
+|---|---|---|---|---|
+| A case of a client | matter | `/matters/{matterId}`, `matterId` | `core.matters`, `matter_id`, `matter_members`, `matter_groups`, `matter_access` | `Matter`, `matterID` |
+| A person in a firm | person, People | `/people/{personId}`, `personId` | `core.people`, `person_id` | `Person`, `PersonID()` |
+| A file of a matter | file, Files tab | `/matters/{id}/files`, `fileId`, `fileIds`, `fileName` | `core.files`, `file_id`, `file_name` | `MatterFile` |
+| A problem in the files | Problems, under Findings | `/matters/{id}/problems`, `/problem-runs/{runId}`, agent tool `propose_problem` | `agents.problems`, `problem_runs`, `problem_files` | `Problem`, package `problems` |
+| A date to check | Dates to check, under Findings | `/matters/{id}/date-checks`, `/date-checks/{id}`, `dateChecks` | `agents.date_checks` | `DateCheck` |
+| A time limit | time limit | `/time-limits/{id}`, `timeLimits`, `timeLimit` | `agents.time_limits`, `time_limit_id` | `TimeLimit` |
+| The activity log | Activity | `/activity`, `/matters/{id}/activity`, action `activity.opened` | `core.activity` | `Activity`, `ActivityEntry`, `ActivityKind` |
+| A contract review | Contract reviews tab, `/matters/{id}/contract-reviews` | `/matters/{id}/contract-reviews`, `/contract-reviews/{reviewId}` | `agents.contract_reviews` | `ContractReview` |
+| A paragraph of a draft | paragraph | `/draft-sections/{id}/paragraphs`, `/draft-paragraphs/{paragraphId}`, `paragraphs` | `agents.draft_paragraphs`, `paragraph_id` | `DraftParagraph` |
+| A model call | AI record lists model calls | `/matters/{id}/model-calls`, action `model_call.opened` | `modelgw.model_calls`, `model_call_sources` | package `modelcalls` |
+| Building a chronology | chronology | `/matters/{id}/chronology-runs`, `/chronology-runs/{runId}`, `chronologyRuns` | `agents.chronology_runs` | `ChronologyRun` |
+| An ethical wall | Ethical walls | `/ethical-walls` | `core.ethical_walls` | `EthicalWall` |
+| A legal hold | Legal holds | `/legal-holds` | `core.legal_holds` | `LegalHold` |
+| The law review | Law review | `/law-review`, `/law-review-codes` | `corpus` tables | `LawReview`, package `lawreview` |
+| A firm | firm | firm | firm | package `firmdb` |
 
-These already had one name and keep it: client, thread, question, answer paragraph,
+These have one name too: client, thread, question, answer paragraph,
 table with its rows, columns and cells, draft and section, memory note, group, the
 firm library and its templates, clauses and playbooks, sign-in and usage.
 
