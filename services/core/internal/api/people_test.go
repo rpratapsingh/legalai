@@ -23,6 +23,7 @@ import (
 type testFirm struct {
 	t                                        *testing.T
 	admin                                    *pgx.Conn
+	db                                       *firmdb.DB
 	firm, other, asha, vera, omar, boss, eve uuid.UUID
 	matter, client                           uuid.UUID
 	call                                     func(person uuid.UUID, method, path, body string) (int, string)
@@ -41,7 +42,7 @@ func newOffice(t *testing.T) *testFirm {
 		t.Fatal(err)
 	}
 	t.Cleanup(func() { conn.Close(ctx) })
-	o := &testFirm{t: t, admin: conn, firm: uuid.New(), other: uuid.New(), asha: uuid.New(), vera: uuid.New(), omar: uuid.New(), boss: uuid.New(), eve: uuid.New(), matter: uuid.New(), client: uuid.New()}
+	o := &testFirm{t: t, admin: conn, db: db, firm: uuid.New(), other: uuid.New(), asha: uuid.New(), vera: uuid.New(), omar: uuid.New(), boss: uuid.New(), eve: uuid.New(), matter: uuid.New(), client: uuid.New()}
 	o.sql("INSERT INTO core.firms VALUES ($1,'F'),($2,'G')", o.firm, o.other)
 	o.sql(`INSERT INTO core.people (id,firm_id,email,name,is_admin) VALUES ($1,$6,'asha@f.test','Asha',false),($2,$6,'vera@f.test','Vera',false),($3,$6,'omar@f.test','Omar',false),($4,$6,'boss@f.test','Boss',true),($5,$7,'eve@g.test','Eve',true)`,
 		o.asha, o.vera, o.omar, o.boss, o.eve, o.firm, o.other)

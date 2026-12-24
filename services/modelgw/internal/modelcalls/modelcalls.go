@@ -305,7 +305,7 @@ func (s *Server) EraseRecords(ctx context.Context, in *pb.EraseRecordsRequest) (
 		return nil, status.Error(codes.InvalidArgument, "not a deletion")
 	}
 	var n int64
-	if err := s.Store.Write.QueryRow(ctx, `SELECT modelgw.erase($1,$2,$3)`, id, in.Passages, in.CountOnly).Scan(&n); err != nil {
+	if n, err = EraseCalls(ctx, s.Store.Write, id, in.Passages, in.CountOnly); err != nil {
 		return nil, status.Error(codes.Unavailable, "erasing the records failed")
 	}
 	return &pb.EraseRecordsResponse{Found: n}, nil

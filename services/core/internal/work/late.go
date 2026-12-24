@@ -17,9 +17,8 @@ func WatchErasing(ctx context.Context, db *firmdb.DB) {
 	tick := time.NewTicker(time.Minute)
 	defer tick.Stop()
 	for {
-		var late int64
 		look, cancel := context.WithTimeout(ctx, 10*time.Second)
-		err := db.BeforeSignIn(look, func(tx pgx.Tx) error { return tx.QueryRow(look, `SELECT core.late_deletions()`).Scan(&late) })
+		late, err := Late(look, db)
 		cancel()
 		if err == nil {
 			telemetry.ErasingLate.Set(float64(late))
@@ -33,4 +32,16 @@ func WatchErasing(ctx context.Context, db *firmdb.DB) {
 		case <-tick.C:
 		}
 	}
+}
+
+// Late counts the deletions overdue by more than a day that no legal hold keeps.
+func Late(ctx context.Context, db *firmdb.DB) (late int64, err error) {
+	err = db.BeforeSignIn(ctx, func(tx pgx.Tx) error {
+		if _, err := tx.Exec(ctx, `SET LOCAL ROLE core_erase`); err != nil {
+			return err
+		}
+		return tx.QueryRow(ctx, `SELECT count(*) FROM core.deletions d WHERE d.state IN ('trash', 'erasing') AND d.erase_after < now() - interval '1 day'
+			AND (d.state = 'erasing' OR NOT core.held(d.firm_id, d.client_id, d.matter_id))`).Scan(&late)
+	})
+	return late, err
 }
