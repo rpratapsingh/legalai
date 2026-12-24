@@ -6,25 +6,32 @@ import (
 
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
+
+	"legalai.local/legalai/services/core/internal/control"
+	"legalai.local/legalai/services/core/internal/people"
 )
 
+// admin answers not found unless the person asking is an admin, before anything
+// is said about what is wrong with their request.
+func (s *server) admin(ctx context.Context) error {
+	return s.db.Read(ctx, who(ctx), func(tx pgx.Tx) error { return people.Admin(ctx, tx) })
+}
+
 func (s *server) ListEthicalWalls(ctx context.Context, _ ListEthicalWallsRequestObject) (ListEthicalWallsResponseObject, error) {
-	var out []EthicalWall
+	out := []EthicalWall{}
 	err := s.db.Read(ctx, who(ctx), func(tx pgx.Tx) error {
-		rows, err := tx.Query(ctx, `SELECT id, person, team, who, client, matter, target, client_name, reason, created_at, created_by FROM core.list_walls()`)
-		if err != nil {
-			return err
+		walls, err := control.Walls(ctx, tx)
+		for _, w := range walls {
+			out = append(out, EthicalWall{Id: w.ID, PersonId: w.Person, GroupId: w.Group, Who: w.Who, ClientId: w.Client, MatterId: w.Matter,
+				Target: w.Target, ClientName: w.ClientName, Reason: w.Reason, CreatedAt: w.CreatedAt, CreatedBy: w.CreatedBy})
 		}
-		out, err = pgx.CollectRows(rows, func(row pgx.CollectableRow) (w EthicalWall, err error) {
-			return w, row.Scan(&w.Id, &w.PersonId, &w.GroupId, &w.Who, &w.ClientId, &w.MatterId, &w.Target, &w.ClientName, &w.Reason, &w.CreatedAt, &w.CreatedBy)
-		})
 		return err
 	})
 	return ListEthicalWalls200JSONResponse{Walls: out}, err
 }
 
 func (s *server) AddEthicalWall(ctx context.Context, r AddEthicalWallRequestObject) (AddEthicalWallResponseObject, error) {
-	if err := s.change(ctx, `SELECT core.must_be_admin()`); err != nil {
+	if err := s.admin(ctx); err != nil {
 		return nil, err
 	}
 	b := r.Body
@@ -32,30 +39,29 @@ func (s *server) AddEthicalWall(ctx context.Context, r AddEthicalWallRequestObje
 	if err != nil || b.Id == uuid.Nil || (b.PersonId == nil) == (b.GroupId == nil) || (b.ClientId == nil) == (b.MatterId == nil) {
 		return nil, errInvalid
 	}
-	return AddEthicalWall204Response{}, s.change(ctx, `SELECT core.add_wall($1,$2,$3,$4,$5,$6)`, b.Id, b.PersonId, b.GroupId, b.ClientId, b.MatterId, reason)
+	return AddEthicalWall204Response{}, s.db.Write(ctx, who(ctx), func(tx pgx.Tx) error {
+		return control.AddWall(ctx, tx, control.NewWall{ID: b.Id, Person: b.PersonId, Group: b.GroupId, Client: b.ClientId, Matter: b.MatterId, Reason: reason})
+	})
 }
 
 func (s *server) LiftEthicalWall(ctx context.Context, r LiftEthicalWallRequestObject) (LiftEthicalWallResponseObject, error) {
-	return LiftEthicalWall204Response{}, s.change(ctx, `SELECT core.lift_wall($1)`, r.WallId)
+	return LiftEthicalWall204Response{}, s.db.Write(ctx, who(ctx), func(tx pgx.Tx) error { return control.LiftWall(ctx, tx, r.WallId) })
 }
 
 func (s *server) FindEthicalWallTargets(ctx context.Context, r FindEthicalWallTargetsRequestObject) (FindEthicalWallTargetsResponseObject, error) {
-	if err := s.change(ctx, `SELECT core.must_be_admin()`); err != nil {
+	if err := s.admin(ctx); err != nil {
 		return nil, err
 	}
 	name, err := clean(&r.Params.Name, 200, true)
 	if err != nil || utf8.RuneCountInString(name) < 2 {
 		return nil, errInvalid
 	}
-	var out []EthicalWallTarget
-	err = s.db.Write(ctx, who(ctx), func(tx pgx.Tx) error {
-		rows, err := tx.Query(ctx, `SELECT client, matter, name, client_name FROM core.wall_targets($1)`, name)
-		if err != nil {
-			return err
+	out := []EthicalWallTarget{}
+	err = s.db.Read(ctx, who(ctx), func(tx pgx.Tx) error {
+		found, err := control.Targets(ctx, tx, name)
+		for _, t := range found {
+			out = append(out, EthicalWallTarget{ClientId: t.Client, MatterId: t.Matter, Name: t.Name, ClientName: t.ClientName})
 		}
-		out, err = pgx.CollectRows(rows, func(row pgx.CollectableRow) (w EthicalWallTarget, err error) {
-			return w, row.Scan(&w.ClientId, &w.MatterId, &w.Name, &w.ClientName)
-		})
 		return err
 	})
 	return FindEthicalWallTargets200JSONResponse{Targets: out}, err

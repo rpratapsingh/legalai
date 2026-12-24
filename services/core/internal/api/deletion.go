@@ -7,6 +7,7 @@ import (
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
 
+	"legalai.local/legalai/services/core/internal/control"
 	"legalai.local/legalai/services/core/internal/deletion"
 )
 
@@ -117,14 +118,20 @@ func (s *server) SetTrashDays(ctx context.Context, r SetTrashDaysRequestObject) 
 }
 
 func (s *server) ListLegalHolds(ctx context.Context, _ ListLegalHoldsRequestObject) (ListLegalHoldsResponseObject, error) {
-	out, err := list(ctx, s, func(row pgx.CollectableRow, h *LegalHold) error {
-		return row.Scan(&h.Id, &h.ClientId, &h.MatterId, &h.Name, &h.ClientName, &h.Reason, &h.PlacedBy, &h.PlacedAt, &h.LiftAskedBy, &h.Mine)
-	}, `SELECT id, client_id, matter_id, name, client, reason, coalesce(placed_by,''), placed_at, lift_asked_by, mine FROM core.list_holds()`)
+	out := []LegalHold{}
+	err := s.db.Read(ctx, who(ctx), func(tx pgx.Tx) error {
+		holds, err := control.Holds(ctx, tx)
+		for _, h := range holds {
+			out = append(out, LegalHold{Id: h.ID, ClientId: h.Client, MatterId: h.Matter, Name: h.Name, ClientName: h.ClientName, Reason: h.Reason,
+				PlacedBy: h.PlacedBy, PlacedAt: h.PlacedAt, LiftAskedBy: h.LiftAskedBy, Mine: h.Mine})
+		}
+		return err
+	})
 	return ListLegalHolds200JSONResponse{Holds: out}, err
 }
 
 func (s *server) PlaceLegalHold(ctx context.Context, r PlaceLegalHoldRequestObject) (PlaceLegalHoldResponseObject, error) {
-	if err := s.change(ctx, `SELECT core.must_be_admin()`); err != nil {
+	if err := s.admin(ctx); err != nil {
 		return nil, err
 	}
 	b := r.Body
@@ -132,9 +139,11 @@ func (s *server) PlaceLegalHold(ctx context.Context, r PlaceLegalHoldRequestObje
 	if err != nil || b.Id == uuid.Nil || (b.ClientId == nil) == (b.MatterId == nil) {
 		return nil, errInvalid
 	}
-	return PlaceLegalHold204Response{}, s.change(ctx, `SELECT core.place_hold($1,$2,$3,$4)`, b.Id, b.ClientId, b.MatterId, reason)
+	return PlaceLegalHold204Response{}, s.db.Write(ctx, who(ctx), func(tx pgx.Tx) error {
+		return control.PlaceHold(ctx, tx, b.Id, b.ClientId, b.MatterId, reason)
+	})
 }
 
 func (s *server) LiftLegalHold(ctx context.Context, r LiftLegalHoldRequestObject) (LiftLegalHoldResponseObject, error) {
-	return LiftLegalHold204Response{}, s.change(ctx, `SELECT core.lift_hold($1)`, r.HoldId)
+	return LiftLegalHold204Response{}, s.db.Write(ctx, who(ctx), func(tx pgx.Tx) error { return control.LiftHold(ctx, tx, r.HoldId) })
 }
