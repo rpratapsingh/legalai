@@ -12,6 +12,7 @@ import (
 	"legalai.local/legalai/libs/go/authz"
 	"legalai.local/legalai/libs/go/firmdb"
 	"legalai.local/legalai/libs/go/testdb"
+	"legalai.local/legalai/services/core/internal/control"
 	"legalai.local/legalai/services/core/internal/matters"
 	"legalai.local/legalai/services/core/migrations"
 )
@@ -97,6 +98,23 @@ func (w *world) setMember(by authz.AccessScope, matter, person uuid.UUID, role a
 	}
 	return w.db.Write(context.Background(), by, func(tx pgx.Tx) error { return matters.SetMember(context.Background(), tx, matter, person, r) })
 }
+
+// wall puts up a wall as the admin s, through the Go code the app uses.
+func (w *world) wall(s authz.AccessScope, person, group, client, matter any, reason string) error {
+	id := func(v any) *uuid.UUID {
+		switch x := v.(type) {
+		case uuid.UUID:
+			return &x
+		case *uuid.UUID:
+			return x
+		}
+		return nil
+	}
+	return w.db.Write(context.Background(), s, func(tx pgx.Tx) error {
+		return control.AddWall(context.Background(), tx, control.NewWall{ID: uuid.New(), Person: id(person), Group: id(group), Client: id(client), Matter: id(matter), Reason: reason})
+	})
+}
+
 func (w *world) member(by, who authz.AccessScope, role any) error {
 	return w.setMember(by, w.matter, who.PersonID(), role)
 }
@@ -137,14 +155,14 @@ func TestOneMatterDoesNotOpenTheClientsOthers(t *testing.T) {
 func TestWallsAlwaysWin(t *testing.T) {
 	w := setup(t)
 	w.must(w.member(w.asha, w.bilal, "editor"))
-	w.must(w.exec(w.boss, "SELECT core.add_wall(gen_random_uuid(),$1,NULL,$2,NULL,'worked for the other side')", w.bilal.PersonID(), w.client))
+	w.must(w.wall(w.boss, w.bilal.PersonID(), nil, w.client, nil, "worked for the other side"))
 	w.sees(w.bilal, 0, 0, "walled from the client")
 	w.must(w.member(w.asha, w.bilal, "owner"))
 	w.sees(w.bilal, 0, 0, "added again by mistake")
 	if err := w.create(w.bilal, uuid.New()); err == nil {
 		t.Error("a walled person created a matter for that client")
 	}
-	if err := w.exec(w.bilal, "SELECT core.add_wall(gen_random_uuid(),$1,NULL,$2,NULL,'x')", w.asha.PersonID(), w.client); err == nil {
+	if err := w.wall(w.bilal, w.asha.PersonID(), nil, w.client, nil, "x"); err == nil {
 		t.Error("someone who is not an admin added a wall")
 	}
 	w.sees(w.boss, 0, 0, "adding a wall gave the admin sight of the client")
@@ -157,7 +175,7 @@ func TestAWallOnOneMatterLeavesTheOthersOpen(t *testing.T) {
 	w.must(w.member(w.asha, w.bilal, "editor"))
 	w.must(w.setMember(w.asha, second, w.bilal.PersonID(), "editor"))
 	w.sees(w.bilal, 2, 1, "member of both matters")
-	w.must(w.exec(w.boss, "SELECT core.add_wall(gen_random_uuid(),$1,NULL,NULL,$2,'conflict on this case')", w.bilal.PersonID(), w.matter))
+	w.must(w.wall(w.boss, w.bilal.PersonID(), nil, nil, w.matter, "conflict on this case"))
 	w.sees(w.bilal, 1, 1, "walled from one matter")
 	var left uuid.UUID
 	w.must(w.db.Read(context.Background(), w.bilal, func(tx pgx.Tx) error {
@@ -194,7 +212,6 @@ func TestAccessCannotBeGrantedAroundTheRules(t *testing.T) {
 	for name, err := range map[string]error{
 		"write matter_access":      w.exec(w.bilal, "INSERT INTO core.matter_access VALUES ($1,$2,$3,'owner')", f, u, p),
 		"write members":            w.exec(w.bilal, "INSERT INTO core.matter_members VALUES ($1,$2,$3,'owner')", f, p, w.boss.PersonID()),
-		"read walls":               w.exec(w.bilal, "SELECT * FROM core.ethical_walls"),
 		"recompute another person": w.exec(w.bilal, "SELECT core.refresh_access($1,$2)", f, u),
 		"edit the audit log":       w.exec(w.asha, "UPDATE core.activity SET action='x'"),
 		"delete the audit log":     w.exec(w.asha, "DELETE FROM core.activity"),
@@ -205,6 +222,10 @@ func TestAccessCannotBeGrantedAroundTheRules(t *testing.T) {
 		if err == nil {
 			t.Errorf("%s was allowed", name)
 		}
+	}
+	// Core reads walls now, for admins: a lawyer sees none.
+	if n := w.count(w.bilal, "ethical_walls"); n != 0 {
+		t.Errorf("a lawyer sees %d walls", n)
 	}
 	// Core may change people now, for admins: for anyone else nothing changes.
 	if n := w.changed(w.bilal, "UPDATE core.people SET is_admin=true"); n != 0 {

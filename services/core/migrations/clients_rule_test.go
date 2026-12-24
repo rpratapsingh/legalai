@@ -42,7 +42,7 @@ func TestTheClientsRuleAgreesWithTheFullCheck(t *testing.T) {
 			id := who.PersonID()
 			p = &id
 		}
-		w.must(w.exec(w.boss, "SELECT core.add_wall(gen_random_uuid(),$1,$2,$3,$4,'an invented conflict')", p, group, client, matter))
+		w.must(w.wall(w.boss, p, group, client, matter, "an invented conflict"))
 	}
 
 	empty := client(w.bilal, "Empty, made by Bilal")     // seen by its maker through the rare branch
