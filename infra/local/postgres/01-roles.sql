@@ -11,4 +11,9 @@ BEGIN
     EXECUTE format('GRANT USAGE ON SCHEMA %I TO %I', s, 'app_'||s);
   END LOOP;
 END $$;
+-- Roles that log in as no one, for work no person may do. A service becomes one
+-- for a single transaction (SET LOCAL ROLE) and gains nothing from it otherwise.
+-- agents_stop stops the work of someone who may no longer edit the matter.
+CREATE ROLE agents_stop NOLOGIN NOSUPERUSER NOBYPASSRLS;
+GRANT agents_stop TO app_agents WITH INHERIT FALSE, SET TRUE;
 REVOKE CREATE ON SCHEMA public FROM PUBLIC;
