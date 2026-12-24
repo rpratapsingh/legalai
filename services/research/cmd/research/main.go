@@ -21,6 +21,7 @@ import (
 	"github.com/pressly/goose/v3"
 	"google.golang.org/grpc"
 
+	corepb "legalai.local/legalai/contracts/gen/go/corev1"
 	cpb "legalai.local/legalai/contracts/gen/go/corpusv1"
 	mpb "legalai.local/legalai/contracts/gen/go/modelgwv1"
 	rpb "legalai.local/legalai/contracts/gen/go/researchv1"
@@ -91,9 +92,16 @@ func serve(ctx context.Context) error {
 	}
 	defer search.Close()
 	files := spb.NewSearchServiceClient(search)
+	// core's door for research: the monthly limit and the log of what was asked.
+	core, err := rpc.Dial(os.Getenv("CORE_ACTIVITY_ADDR"))
+	if err != nil {
+		return err
+	}
+	defer core.Close()
 	sources, _ := strconv.Atoi(os.Getenv("ANSWER_SOURCES"))
 	library := cpb.NewCorpusServiceClient(law)
 	t := threads.New(db, &answer.Engine{Law: library, Files: files, Models: mpb.NewModelGatewayServiceClient(models), Sources: sources})
+	t.Activity = corepb.NewActivityServiceClient(core)
 	s := &http.Server{Addr: os.Getenv("RESEARCH_ADDR"), Handler: api.New(t, library, files, mpb.NewRecordServiceClient(models), key), ReadHeaderTimeout: 5 * time.Second, ReadTimeout: 15 * time.Second, WriteTimeout: 30 * time.Second, IdleTimeout: 2 * time.Minute}
 	// For the agents service only. No route from outside leads here.
 	l, err := net.Listen("tcp", os.Getenv("RESEARCH_GRPC_ADDR"))

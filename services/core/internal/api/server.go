@@ -6,6 +6,7 @@ import (
 	"encoding/json"
 	"errors"
 	"legalai.local/legalai/libs/go/rpcerr"
+	"legalai.local/legalai/services/core/internal/activity"
 	"log/slog"
 	"net/http"
 	"path/filepath"
@@ -184,8 +185,7 @@ func (s *server) GetMatter(ctx context.Context, r GetMatterRequestObject) (GetMa
 		if out, err = pgx.CollectExactlyOneRow(rows, scanMatter); err != nil {
 			return err
 		}
-		_, err = tx.Exec(ctx, `SELECT core.log_use($1,'matter.opened',NULL)`, r.MatterId)
-		return err
+		return activity.Use(ctx, tx, &r.MatterId, "matter.opened", nil)
 	})
 	return GetMatter200JSONResponse(out), err
 }

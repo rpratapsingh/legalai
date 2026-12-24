@@ -63,8 +63,10 @@ type Needs struct {
 	Draft    recipes.Draft
 	Contract recipes.Contract
 	Library  corepb.LibraryServiceClient
-	Problems recipes.Problems
-	Key      ed25519.PublicKey
+	// Decisions is core's: where a lawyer's decisions are logged.
+	Decisions corepb.DecisionServiceClient
+	Problems  recipes.Problems
+	Key       ed25519.PublicKey
 }
 
 func New(n Needs) http.Handler {
@@ -339,7 +341,7 @@ func (s *server) SetTimeLimitStart(ctx context.Context, r SetTimeLimitStartReque
 		if _, err := tx.Exec(ctx, `UPDATE agents.date_checks SET review='open', reviewed_by=NULL, reviewed_at=NULL WHERE time_limit_id=$1`, r.ItemId); err != nil {
 			return err
 		}
-		return decided(ctx, tx, matter, "time_limit", r.ItemId, "start_given", nil)
+		return s.decided(ctx, matter, "time_limit", r.ItemId, "start_given", nil)
 	})
 }
 
@@ -368,7 +370,7 @@ func (s *server) review(ctx context.Context, table string, id uuid.UUID, d Decis
 		if err := tx.QueryRow(ctx, `UPDATE agents.`+table+` SET review=$2, reviewed_by=$3, reviewed_at=now() WHERE id=$1 RETURNING matter_id`, id, d.Review, who.PersonID()).Scan(&matter); err != nil {
 			return err
 		}
-		return decided(ctx, tx, matter, map[string]string{"dates": "date", "time_limits": "time_limit", "date_checks": "date_check"}[table], id, again(string(d.Review)), nil)
+		return s.decided(ctx, matter, map[string]string{"dates": "date", "time_limits": "time_limit", "date_checks": "date_check"}[table], id, again(string(d.Review)), nil)
 	})
 }
 

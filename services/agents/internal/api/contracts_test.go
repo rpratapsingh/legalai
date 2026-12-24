@@ -103,7 +103,7 @@ func TestWhoCanReviewAContract(t *testing.T) {
 	files := []*corepb.ReadyFile{{Id: uuid.NewString(), Name: "supply.docx", Pages: 4, UnreadPages: []int32{2}}, {Id: uuid.NewString(), Name: "other.pdf", Pages: 1}}
 	pub, key, _ := ed25519.GenerateKey(nil)
 	jobs, written := &log{}, &exports{}
-	srv := httptest.NewServer(New(Needs{DB: db, Core: shelf{files: files, log: written}, Threads: threads{}, Law: law{}, Library: shelfOf, Jobs: jobs, Contract: recipe, Key: pub}))
+	srv := httptest.NewServer(New(Needs{DB: db, Decisions: decisions{}, Core: shelf{files: files, log: written}, Threads: threads{}, Law: law{}, Library: shelfOf, Jobs: jobs, Contract: recipe, Key: pub}))
 	t.Cleanup(srv.Close)
 	call := func(who uuid.UUID, want int, method, path, body string) string {
 		t.Helper()
@@ -195,7 +195,7 @@ func TestWhoCanReviewAContract(t *testing.T) {
 		t.Errorf("the report: %+v", r)
 	}
 	copies := &copier{core: shelf{files: files, log: written}}
-	srv.Config.Handler = New(Needs{DB: db, Core: copies, Threads: threads{}, Law: law{}, Library: shelfOf, Jobs: jobs, Contract: recipe, Key: pub})
+	srv.Config.Handler = New(Needs{DB: db, Decisions: decisions{}, Core: copies, Threads: threads{}, Law: law{}, Library: shelfOf, Jobs: jobs, Contract: recipe, Key: pub})
 	fresh := fmt.Sprintf(`{"id":%q}`, uuid.New())
 	for _, who := range []uuid.UUID{stranger, abroad} {
 		call(who, 404, "GET", one+"/word", "")

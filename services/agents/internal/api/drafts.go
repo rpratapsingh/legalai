@@ -176,7 +176,7 @@ func (s *server) edit(ctx context.Context, draft uuid.UUID, do func(tx pgx.Tx, m
 	})
 }
 
-func note(ctx context.Context, tx pgx.Tx, matter, draft uuid.UUID, section, paragraph *uuid.UUID, action, before string) error {
+func (s *server) note(ctx context.Context, tx pgx.Tx, matter, draft uuid.UUID, section, paragraph *uuid.UUID, action, before string) error {
 	who := authz.From(ctx)
 	if _, err := tx.Exec(ctx, `INSERT INTO agents.draft_edits (firm_id,matter_id,draft_id,section_id,paragraph_id,action,before,made_by) VALUES ($1,$2,$3,$4,$5,$6,$7,$8)`, who.FirmID(), matter, draft, section, paragraph, action, before, who.PersonID()); err != nil {
 		return err
@@ -188,7 +188,7 @@ func note(ctx context.Context, tx pgx.Tx, matter, draft uuid.UUID, section, para
 	case section != nil:
 		on, item = "section", *section
 	}
-	return decided(ctx, tx, matter, on, item, action, &draft)
+	return s.decided(ctx, matter, on, item, action, &draft)
 }
 
 func (s *server) SetDraftOutline(ctx context.Context, request SetDraftOutlineRequestObject) (SetDraftOutlineResponseObject, error) {
@@ -241,7 +241,7 @@ func (s *server) SetDraftOutline(ctx context.Context, request SetDraftOutlineReq
 				return err
 			}
 		}
-		return note(ctx, tx, matter, request.DraftId, nil, nil, "outline", "")
+		return s.note(ctx, tx, matter, request.DraftId, nil, nil, "outline", "")
 	})
 }
 
@@ -320,7 +320,7 @@ func (s *server) SetDraftReady(ctx context.Context, r SetDraftReadyRequestObject
 		if err != nil || n.RowsAffected() == 0 {
 			return err
 		}
-		return note(ctx, tx, matter, r.DraftId, nil, nil, action, "")
+		return s.note(ctx, tx, matter, r.DraftId, nil, nil, action, "")
 	})
 }
 
@@ -380,7 +380,7 @@ func (s *server) UseSectionVersion(ctx context.Context, r UseSectionVersionReque
 		if n.RowsAffected() == 0 {
 			return errGone
 		}
-		return note(ctx, tx, matter, draft, &r.SectionId, nil, "version", "")
+		return s.note(ctx, tx, matter, draft, &r.SectionId, nil, "version", "")
 	})
 }
 
@@ -423,7 +423,7 @@ func (s *server) AddDraftParagraph(ctx context.Context, r AddDraftParagraphReque
 			r.Body.Id, authz.From(ctx).FirmID(), matter, r.SectionId, version, after, kind, words, why); err != nil {
 			return err
 		}
-		return note(ctx, tx, matter, draft, &r.SectionId, &r.Body.Id, "added", "")
+		return s.note(ctx, tx, matter, draft, &r.SectionId, &r.Body.Id, "added", "")
 	})
 }
 
@@ -487,7 +487,7 @@ func (s *server) ChangeDraftParagraph(ctx context.Context, request ChangeDraftPa
 		if err != nil {
 			return err
 		}
-		return note(ctx, tx, matter, draft, &section, &request.ParagraphId, string(request.Body.Action), before)
+		return s.note(ctx, tx, matter, draft, &section, &request.ParagraphId, string(request.Body.Action), before)
 	})
 }
 

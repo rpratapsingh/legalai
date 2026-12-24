@@ -10,6 +10,8 @@ import (
 
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
+
+	"legalai.local/legalai/services/core/internal/usage"
 )
 
 func (o *testFirm) used(firm, person, matter uuid.UUID, job string, tokens int) {
@@ -51,8 +53,7 @@ func TestUsageAndItsLimit(t *testing.T) {
 			if _, err := tx.Exec(context.Background(), "SELECT set_config('app.firm_id',$1,true)", firm.String()); err != nil {
 				return err
 			}
-			_, err := tx.Exec(context.Background(), "SELECT core.check_usage()")
-			return err
+			return usage.Check(context.Background(), tx)
 		})
 		return err == nil
 	}

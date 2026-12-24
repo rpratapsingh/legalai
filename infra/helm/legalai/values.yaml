@@ -30,6 +30,7 @@ settings:
   CORE_GRPC_ADDR: dns:///core-grpc:9089
   CORE_FILES_ADDR: dns:///core-grpc-files:9090
   CORE_USAGE_ADDR: dns:///core-grpc-usage:9091
+  CORE_ACTIVITY_ADDR: dns:///core-grpc-activity:9092
   REQUESTS_PER_MINUTE: "600"   # by one person, counted by each copy of core
   SEARCH_ADDR: dns:///search:9085
   INGEST_ADDR: dns:///ingest:9084
@@ -43,9 +44,9 @@ services:
   core:
     replicas: 2
     # One gRPC port per caller, so each can use only what it needs.
-    ports: { http: 8081, session: 9081, grpc: 9089, grpc-files: 9090, grpc-usage: 9091 }
-    listen: { CORE_ADDR: http, CORE_INTERNAL_ADDR: session, CORE_GRPC_ADDR: grpc, CORE_FILES_ADDR: grpc-files, CORE_USAGE_ADDR: grpc-usage }
-    callers: { http: [gateway], session: [gateway], grpc: [agents, agents-worker], grpc-files: [ingest], grpc-usage: [modelgw] }
+    ports: { http: 8081, session: 9081, grpc: 9089, grpc-files: 9090, grpc-usage: 9091, grpc-activity: 9092 }
+    listen: { CORE_ADDR: http, CORE_INTERNAL_ADDR: session, CORE_GRPC_ADDR: grpc, CORE_FILES_ADDR: grpc-files, CORE_USAGE_ADDR: grpc-usage, CORE_ACTIVITY_ADDR: grpc-activity }
+    callers: { http: [gateway], session: [gateway], grpc: [agents, agents-worker], grpc-files: [ingest], grpc-usage: [modelgw], grpc-activity: [research] }
     settings: [LEGALAI_ENV, PUBLIC_URL, HOME_URL, OIDC_ISSUER, OIDC_CLIENT_ID, S3_REGION, S3_ENDPOINT, S3_QUARANTINE_BUCKET, S3_DOCUMENTS_BUCKET, TEMPORAL_ADDR, SEARCH_ADDR, INGEST_ADDR, REQUESTS_PER_MINUTE, COGNITO_PASSWORD_POOL, COGNITO_CODE_POOL]
     secrets: [DB_WRITE_URL, DB_READ_URL, OIDC_CLIENT_SECRET, SIGNIN_PROVIDERS, SCOPE_SIGNING_SEED]   # SIGNIN_PROVIDERS is [] when no firm has its own login
     reaches: [postgres, temporal, storage, signin, search, ingest]
@@ -55,9 +56,9 @@ services:
     ports: { http: 8082, grpc: 9082 }
     listen: { RESEARCH_ADDR: http, RESEARCH_GRPC_ADDR: grpc }
     callers: { http: [gateway], grpc: [agents, agents-worker] }
-    settings: [CORPUS_ADDR, MODELGW_ADDR, SEARCH_ADDR, ANSWER_SOURCES, SCOPE_PUBLIC_KEY]
+    settings: [CORPUS_ADDR, MODELGW_ADDR, SEARCH_ADDR, CORE_ACTIVITY_ADDR, ANSWER_SOURCES, SCOPE_PUBLIC_KEY]
     secrets: [RESEARCH_DB_WRITE_URL, RESEARCH_DB_READ_URL]
-    reaches: [postgres, corpus, modelgw, search]
+    reaches: [postgres, corpus, modelgw, search, core]
     migrate: true
     graceSeconds: 90      # lets an answer that is being written finish
     scale: { max: 10, cpu: 60 }

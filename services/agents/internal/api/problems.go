@@ -94,7 +94,7 @@ func (s *server) ReviewProblem(ctx context.Context, r ReviewProblemRequestObject
 		if err := tx.QueryRow(ctx, `UPDATE agents.problems SET review=$2, reviewed_by=CASE WHEN $2='open' THEN NULL ELSE $3::uuid END, reviewed_at=CASE WHEN $2='open' THEN NULL ELSE now() END WHERE id=$1 RETURNING matter_id`, r.ItemId, to, who.PersonID()).Scan(&matter); err != nil {
 			return err
 		}
-		return decided(ctx, tx, matter, "problem", r.ItemId, again(string(to)), nil)
+		return s.decided(ctx, matter, "problem", r.ItemId, again(string(to)), nil)
 	})
 }
 
