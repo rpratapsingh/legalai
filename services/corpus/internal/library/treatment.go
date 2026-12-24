@@ -163,7 +163,7 @@ func (l *Library) CheckTreatment(ctx context.Context) (Checked, error) {
 		if err := tx.QueryRow(ctx, `SELECT count(DISTINCT cited_id) FROM corpus.treatments WHERE kind = ANY($1) AND review<>'rejected'`, negative).Scan(&out.Negative); err != nil {
 			return err
 		}
-		if _, err := tx.Exec(ctx, `SELECT corpus.count_citations()`); err != nil {
+		if err := countCitations(ctx, tx); err != nil {
 			return err
 		}
 		_, err := tx.Exec(ctx, `INSERT INTO corpus.citator_runs (judgments, latest, rules) VALUES ($1,$2,$3)`, read, latest, rulesVersion)
