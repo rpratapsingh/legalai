@@ -10,6 +10,8 @@ import (
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
 	openapi_types "github.com/oapi-codegen/runtime/types"
+
+	"legalai.local/legalai/services/core/internal/library"
 )
 
 // libraryBody is what one version holds. Its kind says which part is used.
@@ -112,7 +114,8 @@ func (s *server) suggest(ctx context.Context, b *NewLibraryItem, isNew bool) err
 	if err != nil {
 		return err
 	}
-	return s.change(ctx, `SELECT core.library_suggest($1,$2,$3,$4,$5,$6,$7,$8)`, b.Id, b.VersionId, string(b.Kind), b.Title, b.About, raw, b.FromMatter, isNew)
+	v := library.Version{Item: b.Id, ID: b.VersionId, Kind: string(b.Kind), Title: b.Title, About: b.About, Body: raw, FromMatter: b.FromMatter, New: isNew}
+	return s.db.Write(ctx, who(ctx), func(tx pgx.Tx) error { return library.Suggest(ctx, tx, v) })
 }
 
 func (s *server) AddLibraryItem(ctx context.Context, r AddLibraryItemRequestObject) (AddLibraryItemResponseObject, error) {
@@ -179,7 +182,7 @@ func (s *server) GetLibraryItem(ctx context.Context, r GetLibraryItemRequestObje
 }
 
 func (s *server) WithdrawLibraryVersion(ctx context.Context, r WithdrawLibraryVersionRequestObject) (WithdrawLibraryVersionResponseObject, error) {
-	return WithdrawLibraryVersion204Response{}, s.change(ctx, `SELECT core.library_withdraw($1)`, r.VersionId)
+	return WithdrawLibraryVersion204Response{}, s.db.Write(ctx, who(ctx), func(tx pgx.Tx) error { return library.Withdraw(ctx, tx, r.VersionId) })
 }
 
 func (s *server) DecideLibraryVersion(ctx context.Context, r DecideLibraryVersionRequestObject) (DecideLibraryVersionResponseObject, error) {
@@ -191,17 +194,21 @@ func (s *server) DecideLibraryVersion(ctx context.Context, r DecideLibraryVersio
 	if b.ReviewBy != nil {
 		day = &b.ReviewBy.Time
 	}
-	return DecideLibraryVersion204Response{}, s.change(ctx, `SELECT core.library_decide($1,$2,$3,$4)`, r.VersionId, b.Approve, b.Note, day)
+	today := time.Now().In(india)
+	today = time.Date(today.Year(), today.Month(), today.Day(), 0, 0, 0, 0, time.UTC)
+	return DecideLibraryVersion204Response{}, s.db.Write(ctx, who(ctx), func(tx pgx.Tx) error {
+		return library.Decide(ctx, tx, r.VersionId, b.Approve, b.Note, day, today)
+	})
 }
 
 func (s *server) RetireLibraryItem(ctx context.Context, r RetireLibraryItemRequestObject) (RetireLibraryItemResponseObject, error) {
-	return RetireLibraryItem204Response{}, s.change(ctx, `SELECT core.library_retire($1,$2)`, r.ItemId, r.Body.Retired)
+	return RetireLibraryItem204Response{}, s.db.Write(ctx, who(ctx), func(tx pgx.Tx) error { return library.Retire(ctx, tx, r.ItemId, r.Body.Retired) })
 }
 
 func (s *server) SetLibraryOwner(ctx context.Context, r SetLibraryOwnerRequestObject) (SetLibraryOwnerResponseObject, error) {
-	return SetLibraryOwner204Response{}, s.change(ctx, `SELECT core.library_owner($1,$2)`, r.ItemId, r.Body.PersonId)
+	return SetLibraryOwner204Response{}, s.db.Write(ctx, who(ctx), func(tx pgx.Tx) error { return library.SetOwner(ctx, tx, r.ItemId, r.Body.PersonId) })
 }
 
 func (s *server) SetLibraryApprover(ctx context.Context, r SetLibraryApproverRequestObject) (SetLibraryApproverResponseObject, error) {
-	return SetLibraryApprover204Response{}, s.change(ctx, `SELECT core.set_library_approver($1,$2)`, r.PersonId, r.Body.Approver)
+	return SetLibraryApprover204Response{}, s.db.Write(ctx, who(ctx), func(tx pgx.Tx) error { return library.SetApprover(ctx, tx, r.PersonId, r.Body.Approver) })
 }

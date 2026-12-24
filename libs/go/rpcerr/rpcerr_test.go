@@ -136,7 +136,7 @@ func TestNothingStoredIsRepeated(t *testing.T) {
 }
 
 func TestGoRulesGetTheirKind(t *testing.T) {
-	for err, want := range map[error]Kind{ErrNotFound: NotFound, ErrInvalid: Invalid, ErrInUse: InUse, ErrOverLimit: OverLimit,
+	for err, want := range map[error]Kind{ErrNotFound: NotFound, ErrInvalid: Invalid, ErrTaken: Taken, ErrInUse: InUse, ErrOverLimit: OverLimit,
 		fmt.Errorf("usage: %w", ErrNotFound): NotFound} {
 		if got := Of(err); got != want {
 			t.Errorf("%v is %v, not %v", err, got, want)
