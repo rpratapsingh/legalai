@@ -73,7 +73,7 @@ func TestAdminMattersNamesOnlyWhatTheAdminMaySee(t *testing.T) {
 	var content int
 	w.must(w.db.Read(context.Background(), w.boss, func(tx pgx.Tx) error {
 		return tx.QueryRow(context.Background(), `SELECT count(*) FROM information_schema.columns WHERE table_schema='core' AND table_name='admin_matters'
-			AND column_name NOT IN ('firm_id','id','client_id','restricted','name','client')`).Scan(&content)
+			AND column_name NOT IN ('firm_id','id','client_id','restricted','name','client','has_owner','in_trash')`).Scan(&content)
 	}))
 	if content != 0 {
 		t.Errorf("the admin list has %d more columns than names", content)

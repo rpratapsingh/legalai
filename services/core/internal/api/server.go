@@ -21,6 +21,8 @@ import (
 	"legalai.local/legalai/libs/go/authz"
 	"legalai.local/legalai/libs/go/files"
 	"legalai.local/legalai/libs/go/firmdb"
+
+	"legalai.local/legalai/services/core/internal/matters"
 )
 
 // Files gives out short-lived links, and Jobs starts reading what was uploaded.
@@ -199,15 +201,16 @@ func (s *server) CreateMatter(ctx context.Context, r CreateMatterRequestObject) 
 	}
 	out := CreatedMatter{Id: uuid.Must(uuid.NewV7())}
 	err := s.db.Write(ctx, who(ctx), func(tx pgx.Tx) error {
-		return tx.QueryRow(ctx, `SELECT core.create_matter($1,$2,$3,$4,$5,$6,$7)`, out.Id, b.ClientId, name, string(b.Kind), opposing, court, number).Scan(&out.PossibleConflict)
+		var err error
+		out.PossibleConflict, err = matters.Create(ctx, tx, matters.Matter{ID: out.Id, Client: b.ClientId, Name: name, Kind: string(b.Kind), Opposing: opposing, Court: court, Case: number})
+		return err
 	})
 	return CreateMatter201JSONResponse(out), err
 }
 
 func (s *server) member(ctx context.Context, matter, person uuid.UUID, role *string) error {
 	return s.db.Write(ctx, who(ctx), func(tx pgx.Tx) error {
-		_, err := tx.Exec(ctx, `SELECT core.set_member($1,$2,$3)`, matter, person, role)
-		return err
+		return matters.SetMember(ctx, tx, matter, person, role)
 	})
 }
 

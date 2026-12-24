@@ -30,11 +30,11 @@ func TestTheClientsRuleAgreesWithTheFullCheck(t *testing.T) {
 	}
 	matter := func(by authz.AccessScope, of uuid.UUID) uuid.UUID {
 		id := uuid.New()
-		w.must(w.exec(by, "SELECT core.create_matter($1,$2,'A matter','contract','','','')", id, of))
+		w.must(w.newMatter(by, id, of, "A matter", "contract"))
 		return id
 	}
 	add := func(m uuid.UUID, who authz.AccessScope) {
-		w.must(w.exec(w.asha, "SELECT core.set_member($1,$2,'editor')", m, who.PersonID()))
+		w.must(w.setMember(w.asha, m, who.PersonID(), "editor"))
 	}
 	wall := func(who *authz.AccessScope, group *uuid.UUID, client, matter *uuid.UUID) {
 		var p *uuid.UUID
