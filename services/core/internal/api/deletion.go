@@ -2,9 +2,12 @@ package api
 
 import (
 	"context"
+	"encoding/json"
 
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
+
+	"legalai.local/legalai/services/core/internal/deletion"
 )
 
 // list runs one of the database functions that decide who sees what.
@@ -21,24 +24,23 @@ func list[T any](ctx context.Context, s *server, scan func(pgx.CollectableRow, *
 }
 
 func (s *server) GetDeletion(ctx context.Context, r GetDeletionRequestObject) (GetDeletionResponseObject, error) {
-	found, err := list(ctx, s, func(row pgx.CollectableRow, d *Deletion) error {
-		return row.Scan(&d.Held, &d.AskedBy, &d.AskedAt, &d.TrashDays)
-	}, `SELECT held, asked_by, asked_at, trash_days FROM core.deletion_of($1)`, r.MatterId)
-	if err != nil {
+	var d deletion.State
+	if err := s.db.Write(ctx, who(ctx), func(tx pgx.Tx) error {
+		var err error
+		d, err = deletion.Of(ctx, tx, r.MatterId)
+		return err
+	}); err != nil {
 		return nil, err
 	}
-	if len(found) == 0 {
-		return nil, pgx.ErrNoRows
-	}
-	return GetDeletion200JSONResponse(found[0]), nil
+	return GetDeletion200JSONResponse(Deletion{Held: d.Held, AskedBy: d.AskedBy, AskedAt: d.AskedAt, TrashDays: d.TrashDays}), nil
 }
 
 func (s *server) AskDeletion(ctx context.Context, r AskDeletionRequestObject) (AskDeletionResponseObject, error) {
-	return AskDeletion204Response{}, s.change(ctx, `SELECT core.ask_deletion($1)`, r.MatterId)
+	return AskDeletion204Response{}, s.db.Write(ctx, who(ctx), func(tx pgx.Tx) error { return deletion.Ask(ctx, tx, r.MatterId) })
 }
 
 func (s *server) WithdrawDeletion(ctx context.Context, r WithdrawDeletionRequestObject) (WithdrawDeletionResponseObject, error) {
-	return WithdrawDeletion204Response{}, s.change(ctx, `SELECT core.withdraw_deletion($1)`, r.MatterId)
+	return WithdrawDeletion204Response{}, s.db.Write(ctx, who(ctx), func(tx pgx.Tx) error { return deletion.Withdraw(ctx, tx, r.MatterId) })
 }
 
 func (s *server) ListTrashedFiles(ctx context.Context, r ListTrashedFilesRequestObject) (ListTrashedFilesResponseObject, error) {
@@ -60,45 +62,58 @@ func (s *server) ListTrashedFiles(ctx context.Context, r ListTrashedFilesRequest
 }
 
 func (s *server) TrashFile(ctx context.Context, r TrashFileRequestObject) (TrashFileResponseObject, error) {
-	return TrashFile204Response{}, s.change(ctx, `SELECT core.trash_file($1,$2)`, r.MatterId, r.FileId)
+	return TrashFile204Response{}, s.db.Write(ctx, who(ctx), func(tx pgx.Tx) error { return deletion.TrashFile(ctx, tx, r.MatterId, r.FileId) })
 }
 
 func (s *server) RestoreFile(ctx context.Context, r RestoreFileRequestObject) (RestoreFileResponseObject, error) {
-	return RestoreFile204Response{}, s.change(ctx, `SELECT core.restore_file($1,$2)`, r.MatterId, r.FileId)
+	return RestoreFile204Response{}, s.db.Write(ctx, who(ctx), func(tx pgx.Tx) error { return deletion.RestoreFile(ctx, tx, r.MatterId, r.FileId) })
 }
 
 func (s *server) ListTrashedMatters(ctx context.Context, _ ListTrashedMattersRequestObject) (ListTrashedMattersResponseObject, error) {
-	out, err := list(ctx, s, func(row pgx.CollectableRow, m *TrashedMatter) error {
-		return row.Scan(&m.Id, &m.Name, &m.ClientName, &m.EraseAfter)
-	},
-		`SELECT matter, matter_name, client, erase_after FROM core.my_trash()`)
+	out := []TrashedMatter{}
+	err := s.db.Read(ctx, who(ctx), func(tx pgx.Tx) error {
+		found, err := deletion.MyTrash(ctx, tx)
+		for _, t := range found {
+			out = append(out, TrashedMatter{Id: t.Matter, Name: t.Name, ClientName: t.Client, EraseAfter: t.EraseAfter})
+		}
+		return err
+	})
 	return ListTrashedMatters200JSONResponse{Matters: out}, err
 }
 
 func (s *server) RestoreMatter(ctx context.Context, r RestoreMatterRequestObject) (RestoreMatterResponseObject, error) {
-	return RestoreMatter204Response{}, s.change(ctx, `SELECT core.restore_matter($1)`, r.MatterId)
+	return RestoreMatter204Response{}, s.db.Write(ctx, who(ctx), func(tx pgx.Tx) error { return deletion.RestoreMatter(ctx, tx, r.MatterId) })
 }
 
 func (s *server) ListDeletions(ctx context.Context, _ ListDeletionsRequestObject) (ListDeletionsResponseObject, error) {
-	all, err := list(ctx, s, func(row pgx.CollectableRow, d *DeletionRecord) error {
-		return row.Scan(&d.Id, &d.State, &d.IsFile, &d.Matter, &d.Client, &d.AskedBy, &d.AskedAt, &d.Mine, &d.DecidedBy, &d.DecidedAt, &d.EraseAfter, &d.ErasedAt, &d.Held, &d.Counts)
-	}, `SELECT id, state, is_file, matter, client, coalesce(asked_by,''), asked_at, mine, decided_by, decided_at, erase_after, erased_at, held, counts FROM core.list_deletions()`)
-	if err != nil {
+	all := []DeletionRecord{}
+	if err := s.db.Read(ctx, who(ctx), func(tx pgx.Tx) error {
+		found, err := deletion.List(ctx, tx)
+		for _, d := range found {
+			r := DeletionRecord{Id: d.ID, State: DeletionRecordState(d.State), IsFile: d.IsFile, Matter: d.Matter, Client: d.Client, AskedBy: d.AskedBy, AskedAt: d.AskedAt,
+				Mine: d.Mine, DecidedBy: d.DecidedBy, DecidedAt: d.DecidedAt, EraseAfter: d.EraseAfter, ErasedAt: d.ErasedAt, Held: d.Held}
+			if err := json.Unmarshal(d.Counts, &r.Counts); err != nil {
+				return err
+			}
+			all = append(all, r)
+		}
+		return err
+	}); err != nil {
 		return nil, err
 	}
 	out := DeletionList{Deletions: all}
-	err = s.db.Read(ctx, who(ctx), func(tx pgx.Tx) error {
+	err := s.db.Read(ctx, who(ctx), func(tx pgx.Tx) error {
 		return tx.QueryRow(ctx, `SELECT trash_days FROM core.firms`).Scan(&out.TrashDays)
 	})
 	return ListDeletions200JSONResponse(out), err
 }
 
 func (s *server) DecideDeletion(ctx context.Context, r DecideDeletionRequestObject) (DecideDeletionResponseObject, error) {
-	return DecideDeletion204Response{}, s.change(ctx, `SELECT core.decide_deletion($1,$2)`, r.DeletionId, r.Body.Approve)
+	return DecideDeletion204Response{}, s.db.Write(ctx, who(ctx), func(tx pgx.Tx) error { return deletion.Decide(ctx, tx, r.DeletionId, r.Body.Approve) })
 }
 
 func (s *server) SetTrashDays(ctx context.Context, r SetTrashDaysRequestObject) (SetTrashDaysResponseObject, error) {
-	return SetTrashDays204Response{}, s.change(ctx, `SELECT core.set_trash_days($1)`, r.Body.Days)
+	return SetTrashDays204Response{}, s.db.Write(ctx, who(ctx), func(tx pgx.Tx) error { return deletion.SetTrashDays(ctx, tx, r.Body.Days) })
 }
 
 func (s *server) ListLegalHolds(ctx context.Context, _ ListLegalHoldsRequestObject) (ListLegalHoldsResponseObject, error) {
