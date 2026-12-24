@@ -503,7 +503,8 @@ func (a *Activities) Abandon(ctx context.Context, fill string) error {
 		return errors.New("the run has no ID")
 	}
 	return job.Plain("stopping the table", a.Base.DB.BeforeSignIn(ctx, func(tx pgx.Tx) error {
-		_, err := tx.Exec(ctx, `SELECT agents.abandon_table($1)`, id)
-		return err
+		return job.Stop(ctx, tx, id,
+			`UPDATE agents.table_cells SET status = 'stopped' WHERE fill_id = $1 AND status IN ('queued', 'reading')`,
+			`UPDATE agents.table_fills SET status = 'stopped' WHERE id = $1 AND status = 'working'`)
 	}))
 }
