@@ -11,4 +11,9 @@ BEGIN
     EXECUTE format('GRANT USAGE ON SCHEMA %I TO %I', s, 'app_'||s);
   END LOOP;
 END $$;
+-- Roles that log in as no one, for work no person may do. A service becomes one
+-- for a single transaction (SET LOCAL ROLE) and gains nothing from it otherwise.
+-- modelgw_record starts and finishes the record of a model call, with no one signed in.
+CREATE ROLE modelgw_record NOLOGIN NOSUPERUSER NOBYPASSRLS;
+GRANT modelgw_record TO app_modelgw WITH INHERIT FALSE, SET TRUE;
 REVOKE CREATE ON SCHEMA public FROM PUBLIC;
