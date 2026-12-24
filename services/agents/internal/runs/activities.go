@@ -414,7 +414,8 @@ func (a *Activities) Finish(ctx context.Context, run, state string) error {
 // Abandon is for a run nobody may continue.
 func (a *Activities) Abandon(ctx context.Context, run string) error {
 	return plain("stopping the task", a.DB.BeforeSignIn(ctx, func(tx pgx.Tx) error {
-		_, err := tx.Exec(ctx, `SELECT agents.abandon($1)`, run)
-		return err
+		return job.Stop(ctx, tx, run,
+			`UPDATE agents.parts SET status = 'stopped' WHERE run_id = $1 AND status IN ('waiting', 'reading', 'sorting')`,
+			`UPDATE agents.chronology_runs SET status = 'stopped' WHERE id = $1 AND status IN ('planning', 'waiting', 'working')`)
 	}))
 }

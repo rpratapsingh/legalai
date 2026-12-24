@@ -13,6 +13,12 @@ BEGIN
 END $$;
 -- Roles that log in as no one, for work no person may do. A service becomes one
 -- for a single transaction (SET LOCAL ROLE) and gains nothing from it otherwise.
+-- agents_stop stops the work of someone who may no longer edit the matter.
+CREATE ROLE agents_stop NOLOGIN NOSUPERUSER NOBYPASSRLS;
+GRANT agents_stop TO app_agents WITH INHERIT FALSE, SET TRUE;
+-- modelgw_record starts and finishes the record of a model call, with no one signed in.
+CREATE ROLE modelgw_record NOLOGIN NOSUPERUSER NOBYPASSRLS;
+GRANT modelgw_record TO app_modelgw WITH INHERIT FALSE, SET TRUE;
 -- core_usage adds the model gateway's usage reports, with no one signed in.
 CREATE ROLE core_usage NOLOGIN NOSUPERUSER NOBYPASSRLS;
 GRANT core_usage TO app_core WITH INHERIT FALSE, SET TRUE;

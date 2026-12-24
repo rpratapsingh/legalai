@@ -548,7 +548,8 @@ func (a *Activities) Abandon(ctx context.Context, run string) error {
 		return job.Plain("ending the draft", err)
 	}
 	return job.Plain("ending the draft", a.Base.DB.BeforeSignIn(ctx, func(tx pgx.Tx) error {
-		_, err := tx.Exec(ctx, `SELECT agents.abandon_draft($1)`, id)
-		return err
+		return job.Stop(ctx, tx, id,
+			`UPDATE agents.draft_sections SET status = 'stopped' WHERE run_id = $1 AND status IN ('queued', 'writing')`,
+			`UPDATE agents.draft_runs SET status = 'stopped' WHERE id = $1 AND status = 'working'`)
 	}))
 }
