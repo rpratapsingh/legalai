@@ -134,3 +134,15 @@ func TestNothingStoredIsRepeated(t *testing.T) {
 		t.Errorf("the unknown failure must be logged with its code: %s", log.String())
 	}
 }
+
+func TestGoRulesGetTheirKind(t *testing.T) {
+	for err, want := range map[error]Kind{ErrNotFound: NotFound, ErrInvalid: Invalid, ErrInUse: InUse, ErrOverLimit: OverLimit,
+		fmt.Errorf("usage: %w", ErrNotFound): NotFound} {
+		if got := Of(err); got != want {
+			t.Errorf("%v is %v, not %v", err, got, want)
+		}
+	}
+	if !Hidden(ErrNotFound) {
+		t.Error("ErrNotFound is not hidden")
+	}
+}

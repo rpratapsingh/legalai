@@ -6,6 +6,8 @@ import (
 	"time"
 
 	"github.com/jackc/pgx/v5"
+
+	"legalai.local/legalai/services/core/internal/usage"
 )
 
 func (s *server) GetUsage(ctx context.Context, r GetUsageRequestObject) (GetUsageResponseObject, error) {
@@ -19,17 +21,12 @@ func (s *server) GetUsage(ctx context.Context, r GetUsageRequestObject) (GetUsag
 	}
 	out := Usage{Month: month.Format("2006-01"), Jobs: []UsageLine{}, People: []UsageLine{}, Matters: []UsageLine{}}
 	err := s.db.Read(ctx, who(ctx), func(tx pgx.Tx) error {
-		rows, err := tx.Query(ctx, `SELECT by, coalesce(name,''), coalesce(client,''), restricted, calls, tokens, more FROM core.read_usage($1,$2,$3,$4,$5)`,
-			month.Format("2006-01")+"-01", searched(r.Params.People), pageOf(r.Params.PeoplePage), searched(r.Params.Matters), pageOf(r.Params.MattersPage))
-		if err != nil {
-			return err
-		}
-		var by string
-		var l UsageLine
-		var more int64
 		var rest, restMatters UsageMore
-		if _, err := pgx.ForEachRow(rows, []any{&by, &l.Name, &l.Client, &l.Restricted, &l.Calls, &l.Tokens, &more}, func() error {
-			switch by {
+		q := usage.Query{Month: month, People: searched(r.Params.People), PeoplePage: pageOf(r.Params.PeoplePage),
+			Matters: searched(r.Params.Matters), MattersPage: pageOf(r.Params.MattersPage)}
+		if err := usage.Report(ctx, tx, q, func(row usage.Row) error {
+			l, more := UsageLine{Name: row.Name, Client: row.Client, Restricted: row.Restricted, Calls: row.Calls, Tokens: row.Tokens}, row.More
+			switch row.By {
 			case "person-found":
 				out.PeopleFound, rest = more, UsageMore{Calls: l.Calls, Tokens: l.Tokens}
 				out.MorePeople = &rest
@@ -70,13 +67,15 @@ func (s *server) GetUsage(ctx context.Context, r GetUsageRequestObject) (GetUsag
 				out.MoreMatters = nil
 			}
 		}
-		return tx.QueryRow(ctx, `SELECT monthly_tokens, core.tokens_this_month() FROM core.firms`).Scan(&out.Limit, &out.ThisMonth)
+		var err error
+		out.Limit, out.ThisMonth, err = usage.ThisMonth(ctx, tx, time.Now())
+		return err
 	})
 	return GetUsage200JSONResponse(out), err
 }
 
 func (s *server) SetUsageLimit(ctx context.Context, r SetUsageLimitRequestObject) (SetUsageLimitResponseObject, error) {
-	return SetUsageLimit204Response{}, s.change(ctx, `SELECT core.set_usage_limit($1)`, r.Body.Tokens)
+	return SetUsageLimit204Response{}, s.db.Write(ctx, who(ctx), func(tx pgx.Tx) error { return usage.SetLimit(ctx, tx, r.Body.Tokens) })
 }
 
 // gone names the line for matters deleted since, and work outside any matter.

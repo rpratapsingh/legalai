@@ -59,6 +59,23 @@ const (
 	badKey       = "28000"
 )
 
+// Errors that Go code returns for a rule it decided itself, now that business
+// steps run in Go rather than in database functions. Wrap them freely:
+// Of finds them through any wrapping.
+var (
+	ErrNotFound  = &kindError{NotFound, "not found"}
+	ErrInvalid   = &kindError{Invalid, "not valid"}
+	ErrInUse     = &kindError{InUse, "kept as it is"}
+	ErrOverLimit = &kindError{OverLimit, "the monthly limit is used up"}
+)
+
+type kindError struct {
+	kind Kind
+	text string
+}
+
+func (e *kindError) Error() string { return e.text }
+
 // Of says which kind of failure err is. It reads database errors, gRPC answers
 // from other services and the context, through any wrapping.
 func Of(err error) Kind {
@@ -70,6 +87,10 @@ func Of(err error) Kind {
 	}
 	if errors.Is(err, pgx.ErrNoRows) {
 		return NotFound
+	}
+	var mine *kindError
+	if errors.As(err, &mine) {
+		return mine.kind
 	}
 	var pg *pgconn.PgError
 	if errors.As(err, &pg) {
