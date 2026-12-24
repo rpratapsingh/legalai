@@ -194,7 +194,6 @@ func TestAccessCannotBeGrantedAroundTheRules(t *testing.T) {
 	for name, err := range map[string]error{
 		"write matter_access":      w.exec(w.bilal, "INSERT INTO core.matter_access VALUES ($1,$2,$3,'owner')", f, u, p),
 		"write members":            w.exec(w.bilal, "INSERT INTO core.matter_members VALUES ($1,$2,$3,'owner')", f, p, w.boss.PersonID()),
-		"become admin":             w.exec(w.bilal, "UPDATE core.people SET is_admin=true"),
 		"read walls":               w.exec(w.bilal, "SELECT * FROM core.ethical_walls"),
 		"recompute another person": w.exec(w.bilal, "SELECT core.refresh_access($1,$2)", f, u),
 		"edit the audit log":       w.exec(w.asha, "UPDATE core.activity SET action='x'"),
@@ -206,6 +205,10 @@ func TestAccessCannotBeGrantedAroundTheRules(t *testing.T) {
 		if err == nil {
 			t.Errorf("%s was allowed", name)
 		}
+	}
+	// Core may change people now, for admins: for anyone else nothing changes.
+	if n := w.changed(w.bilal, "UPDATE core.people SET is_admin=true"); n != 0 {
+		t.Errorf("a lawyer made %d people admins", n)
 	}
 }
 

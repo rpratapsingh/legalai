@@ -9,6 +9,7 @@ import (
 	"github.com/jackc/pgx/v5"
 
 	"legalai.local/legalai/services/core/internal/matters"
+	"legalai.local/legalai/services/core/internal/people"
 )
 
 // The database functions decide who may do each of these. Someone who may not is
@@ -35,7 +36,7 @@ func (s *server) ListPeople(ctx context.Context, _ ListPeopleRequestObject) (Lis
 }
 
 func (s *server) AddPerson(ctx context.Context, r AddPersonRequestObject) (AddPersonResponseObject, error) {
-	if err := s.change(ctx, `SELECT core.must_be_admin()`); err != nil { // before saying what is wrong with the form
+	if err := s.db.Read(ctx, who(ctx), func(tx pgx.Tx) error { return people.Admin(ctx, tx) }); err != nil { // before saying what is wrong with the form
 		return nil, err
 	}
 	name, err := clean(&r.Body.Name, 100, false)
@@ -44,7 +45,7 @@ func (s *server) AddPerson(ctx context.Context, r AddPersonRequestObject) (AddPe
 	if err != nil || bad != nil || parsed.Address != address || len(address) > 254 || r.Body.Id == uuid.Nil {
 		return nil, errInvalid
 	}
-	return AddPerson204Response{}, s.change(ctx, `SELECT core.add_person($1,$2,$3,$4)`, r.Body.Id, address, name, r.Body.IsAdmin)
+	return AddPerson204Response{}, s.db.Write(ctx, who(ctx), func(tx pgx.Tx) error { return people.Add(ctx, tx, r.Body.Id, address, name, r.Body.IsAdmin) })
 }
 
 func (s *server) ChangePerson(ctx context.Context, r ChangePersonRequestObject) (ChangePersonResponseObject, error) {
@@ -52,7 +53,7 @@ func (s *server) ChangePerson(ctx context.Context, r ChangePersonRequestObject) 
 	if err != nil {
 		return nil, err
 	}
-	return ChangePerson204Response{}, s.change(ctx, `SELECT core.change_person($1,$2,$3,$4)`, r.PersonId, name, r.Body.IsAdmin, r.Body.Active)
+	return ChangePerson204Response{}, s.db.Write(ctx, who(ctx), func(tx pgx.Tx) error { return people.Change(ctx, tx, r.PersonId, name, r.Body.IsAdmin, r.Body.Active) })
 }
 
 func (s *server) ListGroups(ctx context.Context, _ ListGroupsRequestObject) (ListGroupsResponseObject, error) {
@@ -75,19 +76,19 @@ func (s *server) SaveGroup(ctx context.Context, r SaveGroupRequestObject) (SaveG
 	if err != nil {
 		return nil, err
 	}
-	return SaveGroup204Response{}, s.change(ctx, `SELECT core.save_group($1,$2)`, r.GroupId, name)
+	return SaveGroup204Response{}, s.db.Write(ctx, who(ctx), func(tx pgx.Tx) error { return people.SaveGroup(ctx, tx, r.GroupId, name) })
 }
 
 func (s *server) DeleteGroup(ctx context.Context, r DeleteGroupRequestObject) (DeleteGroupResponseObject, error) {
-	return DeleteGroup204Response{}, s.change(ctx, `SELECT core.delete_group($1)`, r.GroupId)
+	return DeleteGroup204Response{}, s.db.Write(ctx, who(ctx), func(tx pgx.Tx) error { return people.DeleteGroup(ctx, tx, r.GroupId) })
 }
 
 func (s *server) AddToGroup(ctx context.Context, r AddToGroupRequestObject) (AddToGroupResponseObject, error) {
-	return AddToGroup204Response{}, s.change(ctx, `SELECT core.set_group_member($1,$2,true)`, r.GroupId, r.PersonId)
+	return AddToGroup204Response{}, s.db.Write(ctx, who(ctx), func(tx pgx.Tx) error { return people.SetGroupMember(ctx, tx, r.GroupId, r.PersonId, true) })
 }
 
 func (s *server) RemoveFromGroup(ctx context.Context, r RemoveFromGroupRequestObject) (RemoveFromGroupResponseObject, error) {
-	return RemoveFromGroup204Response{}, s.change(ctx, `SELECT core.set_group_member($1,$2,false)`, r.GroupId, r.PersonId)
+	return RemoveFromGroup204Response{}, s.db.Write(ctx, who(ctx), func(tx pgx.Tx) error { return people.SetGroupMember(ctx, tx, r.GroupId, r.PersonId, false) })
 }
 
 func (s *server) GetAccess(ctx context.Context, r GetAccessRequestObject) (GetAccessResponseObject, error) {
@@ -119,11 +120,12 @@ func (s *server) GetAccess(ctx context.Context, r GetAccessRequestObject) (GetAc
 }
 
 func (s *server) SetGroupRole(ctx context.Context, r SetGroupRoleRequestObject) (SetGroupRoleResponseObject, error) {
-	return SetGroupRole204Response{}, s.change(ctx, `SELECT core.set_group_role($1,$2,$3)`, r.MatterId, r.GroupId, string(r.Body.Role))
+	role := string(r.Body.Role)
+	return SetGroupRole204Response{}, s.db.Write(ctx, who(ctx), func(tx pgx.Tx) error { return people.SetGroupRole(ctx, tx, r.MatterId, r.GroupId, &role) })
 }
 
 func (s *server) RemoveGroupRole(ctx context.Context, r RemoveGroupRoleRequestObject) (RemoveGroupRoleResponseObject, error) {
-	return RemoveGroupRole204Response{}, s.change(ctx, `SELECT core.set_group_role($1,$2,NULL)`, r.MatterId, r.GroupId)
+	return RemoveGroupRole204Response{}, s.db.Write(ctx, who(ctx), func(tx pgx.Tx) error { return people.SetGroupRole(ctx, tx, r.MatterId, r.GroupId, nil) })
 }
 
 func (s *server) ListOrphans(ctx context.Context, _ ListOrphansRequestObject) (ListOrphansResponseObject, error) {
