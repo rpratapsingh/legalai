@@ -293,7 +293,7 @@ func serve(ctx context.Context, web, work bool) error {
 	}
 	errs := make(chan error, 1)
 	if web {
-		s := &http.Server{Addr: os.Getenv("AGENTS_ADDR"), Handler: api.New(api.Needs{DB: db, Core: core, Threads: threads, Law: law, Jobs: starter{t}, Recipes: known, Agents: agents, Table: table, Problems: problemRecipe, Draft: draft, Contract: contract, Library: corepb.NewLibraryServiceClient(links["CORE_GRPC_ADDR"]), Key: key}), ReadHeaderTimeout: 5 * time.Second, ReadTimeout: 15 * time.Second, WriteTimeout: 30 * time.Second, IdleTimeout: 2 * time.Minute}
+		s := &http.Server{Addr: os.Getenv("AGENTS_ADDR"), Handler: api.New(api.Needs{DB: db, Core: core, Threads: threads, Law: law, Jobs: starter{t}, Recipes: known, Agents: agents, Table: table, Problems: problemRecipe, Draft: draft, Contract: contract, Library: corepb.NewLibraryServiceClient(links["CORE_GRPC_ADDR"]), Decisions: corepb.NewDecisionServiceClient(links["CORE_GRPC_ADDR"]), Key: key}), ReadHeaderTimeout: 5 * time.Second, ReadTimeout: 15 * time.Second, WriteTimeout: 30 * time.Second, IdleTimeout: 2 * time.Minute}
 		go func() { errs <- s.ListenAndServe() }()
 		defer func() {
 			bye, cancel := context.WithTimeout(context.Background(), 20*time.Second)

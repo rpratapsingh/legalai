@@ -11,6 +11,7 @@ import (
 	"google.golang.org/grpc/codes"
 	"google.golang.org/grpc/status"
 
+	corepb "legalai.local/legalai/contracts/gen/go/corev1"
 	mpb "legalai.local/legalai/contracts/gen/go/modelgwv1"
 	"legalai.local/legalai/libs/go/authz"
 )
@@ -74,10 +75,7 @@ func (s *server) GetModelCall(ctx context.Context, r GetModelCallRequestObject) 
 		return nil, hidden(err)
 	}
 	// Opening it is logged, by ID only, like opening a source.
-	if err := s.threads.DB.Write(ctx, authz.From(ctx), func(tx pgx.Tx) error {
-		_, err := tx.Exec(ctx, `SELECT core.log_use($1,'model_call.opened',$2)`, r.MatterId, r.CallId)
-		return err
-	}); err != nil {
+	if _, err := s.threads.Activity.LogUse(authz.Pass(ctx, authz.From(ctx)), &corepb.LogUseRequest{MatterId: r.MatterId.String(), Action: "model_call.opened", ItemId: r.CallId.String()}); err != nil {
 		return nil, err
 	}
 	out := ModelCall{Summary: summary(c.Summary), Instructions: c.Instructions, JsonSchema: c.JsonSchema, Reply: c.Reply, PromptSha256: c.PromptSha256, Sources: []ModelCallSource{}}

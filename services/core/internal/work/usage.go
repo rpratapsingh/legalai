@@ -12,6 +12,7 @@ import (
 
 	pb "legalai.local/legalai/contracts/gen/go/corev1"
 	"legalai.local/legalai/libs/go/firmdb"
+	"legalai.local/legalai/services/core/internal/usage"
 )
 
 // Usage takes the model gateway's reports. They hold numbers and IDs only.
@@ -40,8 +41,7 @@ func (s *Usage) RecordUsage(ctx context.Context, in *pb.RecordUsageRequest) (*pb
 		return nil, status.Error(codes.InvalidArgument, "an entry is not valid")
 	}
 	if err := s.DB.BeforeSignIn(ctx, func(tx pgx.Tx) error {
-		_, err := tx.Exec(ctx, `SELECT core.record_usage($1,$2)`, report, raw)
-		return err
+		return usage.Record(ctx, tx, report, raw)
 	}); err != nil {
 		slog.ErrorContext(ctx, "a usage report was not saved")
 		return nil, status.Error(codes.Unavailable, "try again")

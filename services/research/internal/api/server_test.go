@@ -14,6 +14,8 @@ import (
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
 
+	"google.golang.org/grpc"
+	corepb "legalai.local/legalai/contracts/gen/go/corev1"
 	"legalai.local/legalai/libs/go/authz"
 	"legalai.local/legalai/libs/go/firmdb"
 	"legalai.local/legalai/libs/go/testdb"
@@ -21,6 +23,7 @@ import (
 	"legalai.local/legalai/services/research/internal/answer"
 	"legalai.local/legalai/services/research/internal/threads"
 	"legalai.local/legalai/services/research/migrations"
+	"sync"
 )
 
 // engine writes one paragraph each time the test allows it.
@@ -53,6 +56,7 @@ type world struct {
 	key                     ed25519.PrivateKey
 	admin                   *pgx.Conn
 	svc                     *threads.Service
+	used                    *activity
 	firm, asha, bilal, proj uuid.UUID
 	e                       *engine
 	law                     *library
@@ -78,6 +82,8 @@ func setup(t *testing.T) *world {
 	w.sql("INSERT INTO core.matters (id,firm_id,client_id,name,kind) VALUES ($1,$2,$3,'P','litigation')", w.proj, w.firm, client)
 	w.member(w.asha, "owner")
 	w.svc = threads.New(db, w.e)
+	w.used = &activity{}
+	w.svc.Activity = w.used
 	w.svc.Beat = 20 * time.Millisecond
 	pub, key, _ := ed25519.GenerateKey(nil)
 	w.key = key
@@ -86,6 +92,23 @@ func setup(t *testing.T) *world {
 	t.Cleanup(func() { c, cancel := context.WithCancel(ctx); cancel(); w.svc.Close(c) })
 	w.url = srv.URL
 	return w
+}
+
+// activity stands in for core's: no limit, and it keeps what it was told.
+type activity struct {
+	mu   sync.Mutex
+	logs []string
+}
+
+func (a *activity) CheckUsage(context.Context, *corepb.CheckUsageRequest, ...grpc.CallOption) (*corepb.CheckUsageResponse, error) {
+	return &corepb.CheckUsageResponse{}, nil
+}
+
+func (a *activity) LogUse(_ context.Context, in *corepb.LogUseRequest, _ ...grpc.CallOption) (*corepb.LogUseResponse, error) {
+	a.mu.Lock()
+	defer a.mu.Unlock()
+	a.logs = append(a.logs, in.Action)
+	return &corepb.LogUseResponse{}, nil
 }
 
 func (w *world) sql(q string, a ...any) {
@@ -221,6 +244,11 @@ func TestADoubleClickAsksOnce(t *testing.T) {
 	if s.ThreadId.String() != thread {
 		t.Error("the second click started another thread")
 	}
+	w.used.mu.Lock()
+	if strings.Join(w.used.logs, ",") != "question.asked" {
+		t.Errorf("core was told %v, want the question asked once", w.used.logs)
+	}
+	w.used.mu.Unlock()
 	w.e.next <- "Once."
 	select {
 	case w.e.next <- "Twice.":

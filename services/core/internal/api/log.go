@@ -12,6 +12,7 @@ import (
 	openapi_types "github.com/oapi-codegen/runtime/types"
 
 	"legalai.local/legalai/libs/go/office"
+	"legalai.local/legalai/services/core/internal/activity"
 )
 
 // India has one time zone and no summer time.
@@ -97,8 +98,7 @@ func (s *server) readLog(ctx context.Context, filter logFilter, limit int, first
 			_, err := tx.Exec(ctx, `INSERT INTO core.activity (firm_id,person_id,matter_id,action,detail) VALUES ($1,$2,$3,$4,jsonb_build_object('entries',$5::int))`, who(ctx).FirmID(), who(ctx).PersonID(), ownMatter(filter), first, len(out))
 			return err
 		}
-		_, err := tx.Exec(ctx, `SELECT core.log_use($1,$2,NULL)`, ownMatter(filter), first)
-		return err
+		return activity.Use(ctx, tx, ownMatter(filter), first, nil)
 	})
 	if err != nil {
 		return nil, err

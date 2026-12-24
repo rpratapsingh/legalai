@@ -18,6 +18,7 @@ import (
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
 
+	corepb "legalai.local/legalai/contracts/gen/go/corev1"
 	cpb "legalai.local/legalai/contracts/gen/go/corpusv1"
 	mpb "legalai.local/legalai/contracts/gen/go/modelgwv1"
 	spb "legalai.local/legalai/contracts/gen/go/searchv1"
@@ -166,10 +167,7 @@ func (s *server) GetFilePassage(ctx context.Context, r GetFilePassageRequestObje
 	if len(found.Passages) == 0 {
 		return nil, pgx.ErrNoRows
 	}
-	if err := s.threads.DB.Write(ctx, authz.From(ctx), func(tx pgx.Tx) error {
-		_, err := tx.Exec(ctx, `SELECT core.log_use($1,'source.opened',$2)`, r.MatterId, r.PassageId)
-		return err
-	}); err != nil {
+	if _, err := s.threads.Activity.LogUse(authz.Pass(ctx, authz.From(ctx)), &corepb.LogUseRequest{MatterId: r.MatterId.String(), Action: "source.opened", ItemId: r.PassageId.String()}); err != nil {
 		return nil, err
 	}
 	out := PassageView{Title: found.Passages[0].FileName, Citations: []string{}}

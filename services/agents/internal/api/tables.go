@@ -367,6 +367,6 @@ func (s *server) ReviewCell(ctx context.Context, request ReviewCellRequestObject
 		if err := tx.QueryRow(ctx, `SELECT table_id FROM agents.table_cells WHERE id=$1`, request.CellId).Scan(&table); err != nil {
 			return err
 		}
-		return decided(ctx, tx, matter, "cell", request.CellId, string(request.Body.Action), &table)
+		return s.decided(ctx, matter, "cell", request.CellId, string(request.Body.Action), &table)
 	})
 }

@@ -461,6 +461,266 @@ var UsageService_ServiceDesc = grpc.ServiceDesc{
 }
 
 const (
+	ActivityService_CheckUsage_FullMethodName = "/legalai.core.v1.ActivityService/CheckUsage"
+	ActivityService_LogUse_FullMethodName     = "/legalai.core.v1.ActivityService/LogUse"
+)
+
+// ActivityServiceClient is the client API for ActivityService service.
+//
+// For semantics around ctx use and closing/ending streaming RPCs, please refer to https://pkg.go.dev/google.golang.org/grpc/?tab=doc#ClientConn.NewStream.
+//
+// For research, as the person asking: the monthly limit, and the log of what a
+// person opened or asked. These used to be core's database functions.
+type ActivityServiceClient interface {
+	// RESOURCE_EXHAUSTED when the firm's monthly limit is used up.
+	CheckUsage(ctx context.Context, in *CheckUsageRequest, opts ...grpc.CallOption) (*CheckUsageResponse, error)
+	// NOT_FOUND unless the person is on the matter. An entry repeated within the
+	// hour is written once.
+	LogUse(ctx context.Context, in *LogUseRequest, opts ...grpc.CallOption) (*LogUseResponse, error)
+}
+
+type activityServiceClient struct {
+	cc grpc.ClientConnInterface
+}
+
+func NewActivityServiceClient(cc grpc.ClientConnInterface) ActivityServiceClient {
+	return &activityServiceClient{cc}
+}
+
+func (c *activityServiceClient) CheckUsage(ctx context.Context, in *CheckUsageRequest, opts ...grpc.CallOption) (*CheckUsageResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(CheckUsageResponse)
+	err := c.cc.Invoke(ctx, ActivityService_CheckUsage_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *activityServiceClient) LogUse(ctx context.Context, in *LogUseRequest, opts ...grpc.CallOption) (*LogUseResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(LogUseResponse)
+	err := c.cc.Invoke(ctx, ActivityService_LogUse_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+// ActivityServiceServer is the server API for ActivityService service.
+// All implementations must embed UnimplementedActivityServiceServer
+// for forward compatibility.
+//
+// For research, as the person asking: the monthly limit, and the log of what a
+// person opened or asked. These used to be core's database functions.
+type ActivityServiceServer interface {
+	// RESOURCE_EXHAUSTED when the firm's monthly limit is used up.
+	CheckUsage(context.Context, *CheckUsageRequest) (*CheckUsageResponse, error)
+	// NOT_FOUND unless the person is on the matter. An entry repeated within the
+	// hour is written once.
+	LogUse(context.Context, *LogUseRequest) (*LogUseResponse, error)
+	mustEmbedUnimplementedActivityServiceServer()
+}
+
+// UnimplementedActivityServiceServer must be embedded to have
+// forward compatible implementations.
+//
+// NOTE: this should be embedded by value instead of pointer to avoid a nil
+// pointer dereference when methods are called.
+type UnimplementedActivityServiceServer struct{}
+
+func (UnimplementedActivityServiceServer) CheckUsage(context.Context, *CheckUsageRequest) (*CheckUsageResponse, error) {
+	return nil, status.Error(codes.Unimplemented, "method CheckUsage not implemented")
+}
+func (UnimplementedActivityServiceServer) LogUse(context.Context, *LogUseRequest) (*LogUseResponse, error) {
+	return nil, status.Error(codes.Unimplemented, "method LogUse not implemented")
+}
+func (UnimplementedActivityServiceServer) mustEmbedUnimplementedActivityServiceServer() {}
+func (UnimplementedActivityServiceServer) testEmbeddedByValue()                         {}
+
+// UnsafeActivityServiceServer may be embedded to opt out of forward compatibility for this service.
+// Use of this interface is not recommended, as added methods to ActivityServiceServer will
+// result in compilation errors.
+type UnsafeActivityServiceServer interface {
+	mustEmbedUnimplementedActivityServiceServer()
+}
+
+func RegisterActivityServiceServer(s grpc.ServiceRegistrar, srv ActivityServiceServer) {
+	// If the following call panics, it indicates UnimplementedActivityServiceServer was
+	// embedded by pointer and is nil.  This will cause panics if an
+	// unimplemented method is ever invoked, so we test this at initialization
+	// time to prevent it from happening at runtime later due to I/O.
+	if t, ok := srv.(interface{ testEmbeddedByValue() }); ok {
+		t.testEmbeddedByValue()
+	}
+	s.RegisterService(&ActivityService_ServiceDesc, srv)
+}
+
+func _ActivityService_CheckUsage_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(CheckUsageRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(ActivityServiceServer).CheckUsage(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: ActivityService_CheckUsage_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(ActivityServiceServer).CheckUsage(ctx, req.(*CheckUsageRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _ActivityService_LogUse_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(LogUseRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(ActivityServiceServer).LogUse(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: ActivityService_LogUse_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(ActivityServiceServer).LogUse(ctx, req.(*LogUseRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+// ActivityService_ServiceDesc is the grpc.ServiceDesc for ActivityService service.
+// It's only intended for direct use with grpc.RegisterService,
+// and not to be introspected or modified (even as a copy)
+var ActivityService_ServiceDesc = grpc.ServiceDesc{
+	ServiceName: "legalai.core.v1.ActivityService",
+	HandlerType: (*ActivityServiceServer)(nil),
+	Methods: []grpc.MethodDesc{
+		{
+			MethodName: "CheckUsage",
+			Handler:    _ActivityService_CheckUsage_Handler,
+		},
+		{
+			MethodName: "LogUse",
+			Handler:    _ActivityService_LogUse_Handler,
+		},
+	},
+	Streams:  []grpc.StreamDesc{},
+	Metadata: "legalai/core/v1/core.proto",
+}
+
+const (
+	DecisionService_LogDecision_FullMethodName = "/legalai.core.v1.DecisionService/LogDecision"
+)
+
+// DecisionServiceClient is the client API for DecisionService service.
+//
+// For semantics around ctx use and closing/ending streaming RPCs, please refer to https://pkg.go.dev/google.golang.org/grpc/?tab=doc#ClientConn.NewStream.
+//
+// For agents, as the lawyer deciding: what they did with the AI's work.
+type DecisionServiceClient interface {
+	// NOT_FOUND unless the person may edit the matter.
+	LogDecision(ctx context.Context, in *LogDecisionRequest, opts ...grpc.CallOption) (*LogDecisionResponse, error)
+}
+
+type decisionServiceClient struct {
+	cc grpc.ClientConnInterface
+}
+
+func NewDecisionServiceClient(cc grpc.ClientConnInterface) DecisionServiceClient {
+	return &decisionServiceClient{cc}
+}
+
+func (c *decisionServiceClient) LogDecision(ctx context.Context, in *LogDecisionRequest, opts ...grpc.CallOption) (*LogDecisionResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(LogDecisionResponse)
+	err := c.cc.Invoke(ctx, DecisionService_LogDecision_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+// DecisionServiceServer is the server API for DecisionService service.
+// All implementations must embed UnimplementedDecisionServiceServer
+// for forward compatibility.
+//
+// For agents, as the lawyer deciding: what they did with the AI's work.
+type DecisionServiceServer interface {
+	// NOT_FOUND unless the person may edit the matter.
+	LogDecision(context.Context, *LogDecisionRequest) (*LogDecisionResponse, error)
+	mustEmbedUnimplementedDecisionServiceServer()
+}
+
+// UnimplementedDecisionServiceServer must be embedded to have
+// forward compatible implementations.
+//
+// NOTE: this should be embedded by value instead of pointer to avoid a nil
+// pointer dereference when methods are called.
+type UnimplementedDecisionServiceServer struct{}
+
+func (UnimplementedDecisionServiceServer) LogDecision(context.Context, *LogDecisionRequest) (*LogDecisionResponse, error) {
+	return nil, status.Error(codes.Unimplemented, "method LogDecision not implemented")
+}
+func (UnimplementedDecisionServiceServer) mustEmbedUnimplementedDecisionServiceServer() {}
+func (UnimplementedDecisionServiceServer) testEmbeddedByValue()                         {}
+
+// UnsafeDecisionServiceServer may be embedded to opt out of forward compatibility for this service.
+// Use of this interface is not recommended, as added methods to DecisionServiceServer will
+// result in compilation errors.
+type UnsafeDecisionServiceServer interface {
+	mustEmbedUnimplementedDecisionServiceServer()
+}
+
+func RegisterDecisionServiceServer(s grpc.ServiceRegistrar, srv DecisionServiceServer) {
+	// If the following call panics, it indicates UnimplementedDecisionServiceServer was
+	// embedded by pointer and is nil.  This will cause panics if an
+	// unimplemented method is ever invoked, so we test this at initialization
+	// time to prevent it from happening at runtime later due to I/O.
+	if t, ok := srv.(interface{ testEmbeddedByValue() }); ok {
+		t.testEmbeddedByValue()
+	}
+	s.RegisterService(&DecisionService_ServiceDesc, srv)
+}
+
+func _DecisionService_LogDecision_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(LogDecisionRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(DecisionServiceServer).LogDecision(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: DecisionService_LogDecision_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(DecisionServiceServer).LogDecision(ctx, req.(*LogDecisionRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+// DecisionService_ServiceDesc is the grpc.ServiceDesc for DecisionService service.
+// It's only intended for direct use with grpc.RegisterService,
+// and not to be introspected or modified (even as a copy)
+var DecisionService_ServiceDesc = grpc.ServiceDesc{
+	ServiceName: "legalai.core.v1.DecisionService",
+	HandlerType: (*DecisionServiceServer)(nil),
+	Methods: []grpc.MethodDesc{
+		{
+			MethodName: "LogDecision",
+			Handler:    _DecisionService_LogDecision_Handler,
+		},
+	},
+	Streams:  []grpc.StreamDesc{},
+	Metadata: "legalai/core/v1/core.proto",
+}
+
+const (
 	DeletionService_ListDue_FullMethodName       = "/legalai.core.v1.DeletionService/ListDue"
 	DeletionService_StartErasing_FullMethodName  = "/legalai.core.v1.DeletionService/StartErasing"
 	DeletionService_SaveCounts_FullMethodName    = "/legalai.core.v1.DeletionService/SaveCounts"

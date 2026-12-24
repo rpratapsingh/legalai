@@ -145,20 +145,23 @@ func serve(ctx context.Context) error {
 
 	// Each caller reaches only its own port, so a service that is broken into
 	// cannot use another's powers: only ingest may have core sign for a file's
-	// uploader, and only modelgw may record usage.
+	// uploader, only modelgw may record usage, and only research logs what it
+	// was asked through its own port.
 	guard := grpc.UnaryInterceptor(work.Guard(key.Public().(ed25519.PublicKey)))
-	forAgents, forIngest, forModels := rpc.NewServer(guard), rpc.NewServer(guard), rpc.NewServer(guard)
+	forAgents, forIngest, forModels, forResearch := rpc.NewServer(guard), rpc.NewServer(guard), rpc.NewServer(guard), rpc.NewServer(guard)
 	tasks := &work.Server{DB: db, Key: key, Word: ingestpb.NewWordServiceClient(ingest), Reader: jobs.Starter{Temporal: temporal}}
 	corepb.RegisterWorkServiceServer(forAgents, tasks)
 	corepb.RegisterMatterServiceServer(forAgents, tasks)
 	corepb.RegisterLibraryServiceServer(forAgents, &work.Library{DB: db})
+	corepb.RegisterDecisionServiceServer(forAgents, &work.Decisions{DB: db})
+	corepb.RegisterActivityServiceServer(forResearch, &work.Activity{DB: db})
 	corepb.RegisterFileJobServiceServer(forIngest, &filejobs.Server{DB: db, Key: key})
 	corepb.RegisterDeletionServiceServer(forIngest, &work.Eraser{DB: db})
 	corepb.RegisterUsageServiceServer(forModels, &work.Usage{DB: db})
 	go work.WatchErasing(ctx, db)
 
-	errs := make(chan error, 5)
-	for addr, server := range map[string]*grpc.Server{env("CORE_GRPC_ADDR"): forAgents, env("CORE_FILES_ADDR"): forIngest, env("CORE_USAGE_ADDR"): forModels} {
+	errs := make(chan error, 6)
+	for addr, server := range map[string]*grpc.Server{env("CORE_GRPC_ADDR"): forAgents, env("CORE_FILES_ADDR"): forIngest, env("CORE_USAGE_ADDR"): forModels, env("CORE_ACTIVITY_ADDR"): forResearch} {
 		at, err := net.Listen("tcp", addr)
 		if err != nil {
 			return err
