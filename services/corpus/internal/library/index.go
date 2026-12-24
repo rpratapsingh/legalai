@@ -116,7 +116,7 @@ type wanted struct {
 // wanted lists the judgments to add, in order. A judgment counts once for each
 // other judgment that cites it, by any of the numbers we know it under.
 func (l *Library) wanted(ctx context.Context, most int) ([]wanted, error) {
-	if _, err := l.DB.Exec(ctx, `SELECT corpus.count_citations()`); err != nil {
+	if err := countCitations(ctx, l.DB); err != nil {
 		return nil, err
 	}
 	rows, err := l.DB.Query(ctx, `WITH sized AS (SELECT judgment_id, count(*) AS passages FROM corpus.passages WHERE current GROUP BY 1),
