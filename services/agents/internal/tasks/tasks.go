@@ -813,7 +813,9 @@ func (a *Activities) Finish(ctx context.Context, id, state string) error {
 // Abandon marks the task as stopped when nobody can act for the person any more.
 func (a *Activities) Abandon(ctx context.Context, id string) error {
 	return job.Plain("stopping the task", a.Base.DB.BeforeSignIn(ctx, func(tx pgx.Tx) error {
-		_, err := tx.Exec(ctx, `SELECT agents.abandon_task($1)`, id)
-		return err
+		return job.Stop(ctx, tx, id,
+			`UPDATE agents.part_versions v SET status = 'stopped' FROM agents.task_parts p
+				WHERE p.id = v.part_id AND (p.task_id = $1 AND v.kind = 'first' OR v.id = $1) AND v.status IN ('queued', 'working')`,
+			`UPDATE agents.tasks SET status = 'stopped' WHERE id = $1 AND status IN ('working', 'waiting')`)
 	}))
 }

@@ -500,7 +500,8 @@ func (a *Activities) Abandon(ctx context.Context, run string) error {
 		return errors.New("the run has no ID")
 	}
 	return job.Plain("stopping the review", a.Base.DB.BeforeSignIn(ctx, func(tx pgx.Tx) error {
-		_, err := tx.Exec(ctx, `SELECT agents.abandon_contract($1)`, id)
-		return err
+		return job.Stop(ctx, tx, id,
+			`UPDATE agents.contract_rules SET status = 'stopped' WHERE run_id = $1 AND status IN ('queued', 'reading')`,
+			`UPDATE agents.contract_runs SET status = 'stopped' WHERE id = $1 AND status = 'working'`)
 	}))
 }
