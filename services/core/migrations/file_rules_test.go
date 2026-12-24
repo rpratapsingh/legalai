@@ -30,7 +30,7 @@ func TestOnlyAnEditorChangesAFileAndNeverItsMatter(t *testing.T) {
 	if n := w.changed(w.asha, set, file); n != 1 {
 		t.Error("the owner could not change the file's status")
 	}
-	w.must(w.exec(w.asha, "SELECT core.create_matter($1,$2,'Another matter','litigation','','','')", other, w.client))
+	w.must(w.newMatter(w.asha, other, w.client, "Another matter", "litigation"))
 	for _, q := range []string{"UPDATE core.files SET matter_id = $2 WHERE id = $1", "UPDATE core.files SET firm_id = $2 WHERE id = $1",
 		"UPDATE core.files SET uploaded_by = $2 WHERE id = $1", "UPDATE core.files SET fingerprint = '\\x00' WHERE id = $1 AND $2::uuid IS NOT NULL"} {
 		if err := w.exec(w.asha, q, file, other); err == nil {

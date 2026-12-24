@@ -7,6 +7,8 @@ import (
 
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
+
+	"legalai.local/legalai/services/core/internal/matters"
 )
 
 // The database functions decide who may do each of these. Someone who may not is
@@ -125,13 +127,12 @@ func (s *server) RemoveGroupRole(ctx context.Context, r RemoveGroupRoleRequestOb
 }
 
 func (s *server) ListOrphans(ctx context.Context, _ ListOrphansRequestObject) (ListOrphansResponseObject, error) {
-	var out []Orphan
+	out := []Orphan{}
 	err := s.db.Read(ctx, who(ctx), func(tx pgx.Tx) error {
-		rows, err := tx.Query(ctx, `SELECT matter, name, client FROM core.matters_without_owner()`)
-		if err != nil {
-			return err
+		found, err := matters.WithoutOwner(ctx, tx)
+		for _, o := range found {
+			out = append(out, Orphan{Id: o.ID, Name: o.Name, ClientName: o.Client})
 		}
-		out, err = pgx.CollectRows(rows, func(row pgx.CollectableRow) (o Orphan, err error) { return o, row.Scan(&o.Id, &o.Name, &o.ClientName) })
 		return err
 	})
 	return ListOrphans200JSONResponse{Matters: out}, err

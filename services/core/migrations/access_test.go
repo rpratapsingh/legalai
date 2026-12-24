@@ -12,6 +12,7 @@ import (
 	"legalai.local/legalai/libs/go/authz"
 	"legalai.local/legalai/libs/go/firmdb"
 	"legalai.local/legalai/libs/go/testdb"
+	"legalai.local/legalai/services/core/internal/matters"
 	"legalai.local/legalai/services/core/migrations"
 )
 
@@ -79,10 +80,25 @@ func (w *world) exec(s authz.AccessScope, q string, a ...any) error {
 	return w.db.Write(context.Background(), s, func(tx pgx.Tx) error { _, err := tx.Exec(context.Background(), q, a...); return err })
 }
 func (w *world) create(s authz.AccessScope, id uuid.UUID) error {
-	return w.exec(s, "SELECT core.create_matter($1,$2,'Sample matter','litigation','','','')", id, w.client)
+	return w.newMatter(s, id, w.client, "Sample matter", "litigation")
+}
+
+// newMatter and setMember go through the same Go code as the API.
+func (w *world) newMatter(s authz.AccessScope, id, client uuid.UUID, name, kind string) error {
+	return w.db.Write(context.Background(), s, func(tx pgx.Tx) error {
+		_, err := matters.Create(context.Background(), tx, matters.Matter{ID: id, Client: client, Name: name, Kind: kind})
+		return err
+	})
+}
+func (w *world) setMember(by authz.AccessScope, matter, person uuid.UUID, role any) error {
+	var r *string
+	if s, ok := role.(string); ok {
+		r = &s
+	}
+	return w.db.Write(context.Background(), by, func(tx pgx.Tx) error { return matters.SetMember(context.Background(), tx, matter, person, r) })
 }
 func (w *world) member(by, who authz.AccessScope, role any) error {
-	return w.exec(by, "SELECT core.set_member($1,$2,$3)", w.matter, who.PersonID(), role)
+	return w.setMember(by, w.matter, who.PersonID(), role)
 }
 func (w *world) count(s authz.AccessScope, table string) (n int) {
 	w.t.Helper()
@@ -139,7 +155,7 @@ func TestAWallOnOneMatterLeavesTheOthersOpen(t *testing.T) {
 	second := uuid.New()
 	w.must(w.create(w.asha, second))
 	w.must(w.member(w.asha, w.bilal, "editor"))
-	w.must(w.exec(w.asha, "SELECT core.set_member($1,$2,'editor')", second, w.bilal.PersonID()))
+	w.must(w.setMember(w.asha, second, w.bilal.PersonID(), "editor"))
 	w.sees(w.bilal, 2, 1, "member of both matters")
 	w.must(w.exec(w.boss, "SELECT core.add_wall(gen_random_uuid(),$1,NULL,NULL,$2,'conflict on this case')", w.bilal.PersonID(), w.matter))
 	w.sees(w.bilal, 1, 1, "walled from one matter")
