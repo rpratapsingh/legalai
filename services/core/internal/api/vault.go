@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"legalai.local/legalai/libs/go/rpcerr"
+	"legalai.local/legalai/services/core/internal/activity"
 	"path/filepath"
 	"strings"
 	"time"
@@ -140,7 +141,7 @@ func (s *server) SearchFiles(ctx context.Context, r SearchFilesRequestObject) (S
 	if err != nil {
 		return nil, err
 	}
-	if err := s.change(ctx, `SELECT core.log_use($1,'files.searched',NULL)`, r.MatterId); err != nil {
+	if err := s.db.Write(ctx, who(ctx), func(tx pgx.Tx) error { return activity.Use(ctx, tx, &r.MatterId, "files.searched", nil) }); err != nil {
 		return nil, err
 	}
 	found, err := s.search.SearchMatter(authz.Pass(ctx, who(ctx)), &spb.SearchMatterRequest{MatterId: r.MatterId.String(), Query: q, Limit: 20})

@@ -71,6 +71,10 @@ CREATE POLICY erasing_only ON core.matters AS RESTRICTIVE TO core_erase USING (c
 GRANT INSERT (firm_id, person_id, matter_id, action) ON core.activity TO core_erase;
 CREATE POLICY erase_log ON core.activity FOR INSERT TO core_erase WITH CHECK (action IN ('file.erased', 'deletion.erased') AND core.erasing_in(firm_id, matter_id));
 
+-- User sync logs as the key's maker. It used the rule for everyone, which now
+-- names the services, so it gets one of its own.
+CREATE POLICY sync_log ON core.activity FOR INSERT TO core_sync WITH CHECK (firm_id = (SELECT core.my_firm()) AND person_id = (SELECT core.me()));
+
 DROP FUNCTION core.count_erasing(uuid,jsonb), core.due_deletions(), core.finish_erasing(uuid), core.late_deletions(), core.start_erasing(uuid);
 
 -- +goose Down
@@ -159,6 +163,7 @@ REVOKE ALL ON FUNCTION core.start_erasing(uuid) FROM PUBLIC;
 GRANT EXECUTE ON FUNCTION core.start_erasing(uuid) TO app_core;
 
 DROP POLICY erase_log ON core.activity;
+DROP POLICY sync_log ON core.activity;
 REVOKE INSERT ON core.activity FROM core_erase;
 DROP POLICY erasing_only ON core.matters;
 DROP POLICY erase ON core.matters;

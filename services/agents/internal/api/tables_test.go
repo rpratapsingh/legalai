@@ -90,7 +90,7 @@ func TestWhoCanUseATable(t *testing.T) {
 	files := []*corepb.ReadyFile{{Id: uuid.NewString(), Name: "lease.pdf", Pages: 4}, {Id: uuid.NewString(), Name: "scan.pdf", Pages: 3, UnreadPages: []int32{2, 3}}, {Id: uuid.NewString(), Name: "late.pdf", Pages: 1}}
 	pub, key, _ := ed25519.GenerateKey(nil)
 	jobs, written := &log{}, &exports{}
-	srv := httptest.NewServer(New(Needs{DB: db, Core: shelf{files: files, log: written}, Threads: threads{}, Law: law{}, Jobs: jobs, Table: recipe, Key: pub}))
+	srv := httptest.NewServer(New(Needs{DB: db, Decisions: decisions{}, Core: shelf{files: files, log: written}, Threads: threads{}, Law: law{}, Jobs: jobs, Table: recipe, Key: pub}))
 	t.Cleanup(srv.Close)
 	call := func(who uuid.UUID, want int, method, path, body string) string {
 		t.Helper()

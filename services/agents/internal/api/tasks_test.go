@@ -56,7 +56,7 @@ func TestTasksAreSeenOnlyByTheirMatter(t *testing.T) {
 	}
 	pub, key, _ := ed25519.GenerateKey(nil)
 	jobs := &log{}
-	srv := httptest.NewServer(New(Needs{DB: db, Core: core{}, Threads: threads{}, Law: law{}, Jobs: jobs, Agents: agents, Key: pub}))
+	srv := httptest.NewServer(New(Needs{DB: db, Decisions: decisions{}, Core: core{}, Threads: threads{}, Law: law{}, Jobs: jobs, Agents: agents, Key: pub}))
 	t.Cleanup(srv.Close)
 	send := func(who uuid.UUID, method, path, body, last string) *http.Response {
 		t.Helper()

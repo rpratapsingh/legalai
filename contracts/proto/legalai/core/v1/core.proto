@@ -63,6 +63,32 @@ message Used {
 message RecordUsageRequest { string report_id = 1; repeated Used used = 2; }
 message RecordUsageResponse {}
 
+// For research, as the person asking: the monthly limit, and the log of what a
+// person opened or asked. These used to be core's database functions.
+service ActivityService {
+  // RESOURCE_EXHAUSTED when the firm's monthly limit is used up.
+  rpc CheckUsage(CheckUsageRequest) returns (CheckUsageResponse);
+  // NOT_FOUND unless the person is on the matter. An entry repeated within the
+  // hour is written once.
+  rpc LogUse(LogUseRequest) returns (LogUseResponse);
+}
+message CheckUsageRequest {}
+message CheckUsageResponse {}
+// action: question.asked, source.opened or model_call.opened. item: the
+// question's, passage's or call's ID, when there is one.
+message LogUseRequest { string matter_id = 1; string action = 2; string item_id = 3; }
+message LogUseResponse {}
+
+// For agents, as the lawyer deciding: what they did with the AI's work.
+service DecisionService {
+  // NOT_FOUND unless the person may edit the matter.
+  rpc LogDecision(LogDecisionRequest) returns (LogDecisionResponse);
+}
+// on: the kind of item, such as date or cell. how: what was decided, such as
+// confirmed. in_id: the item's run or table, when there is one.
+message LogDecisionRequest { string matter_id = 1; string on = 2; string item_id = 3; string how = 4; string in_id = 5; }
+message LogDecisionResponse {}
+
 // Erasing what was approved and is due. No identity comes with these calls, and
 // none is needed: they only name a deletion, and core decides whether it may happen.
 service DeletionService {

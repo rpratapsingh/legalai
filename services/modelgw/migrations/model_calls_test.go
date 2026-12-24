@@ -78,11 +78,12 @@ func (w *world) record(matter uuid.UUID, passage string, reply string) uuid.UUID
 	w.t.Helper()
 	id, ctx := uuid.New(), context.Background()
 	sources := `[{"id":"S1","text":"` + reply + `","passageId":"` + passage + `"},{"id":"S2","text":"A judgment of the court."}]`
-	if _, err := w.app.Exec(ctx, `SELECT modelgw.start_call($1,$2,$3,$4,'generate','question:`+uuid.NewString()+`','','research_answer','ollama','qwen3:1.7b','{}','Answer from the sources.','[]','','[{"role":"user","text":"What stopped?"}]',$5,$6,'abc')`,
-		id, w.firm, matter, w.owner, sources, []string{passage}); err != nil {
+	if err := modelcalls.Begin(ctx, w.app, modelcalls.Record{ID: id, Firm: w.firm, Matter: matter, Person: w.owner, Kind: "generate", Work: "question:" + uuid.NewString(),
+		Job: "research_answer", Provider: "ollama", Model: "qwen3:1.7b", Settings: []byte("{}"), Instructions: "Answer from the sources.", Tools: []byte("[]"),
+		Turns: []byte(`[{"role":"user","text":"What stopped?"}]`), Sources: []byte(sources), Passages: []string{passage}, PromptSHA: "abc"}); err != nil {
 		w.t.Fatal(err)
 	}
-	if _, err := w.app.Exec(ctx, `SELECT modelgw.finish_call($1,'',$2,'[]',10,5,0,120,1,'ok')`, id, reply); err != nil {
+	if err := modelcalls.End(ctx, w.app, id, modelcalls.Result{Reply: reply, Calls: []byte("[]"), Input: 10, Output: 5, Ms: 120, Attempts: 1, Outcome: "ok"}); err != nil {
 		w.t.Fatal(err)
 	}
 	return id
@@ -126,8 +127,26 @@ func TestARecordCannotBeChanged(t *testing.T) {
 			t.Errorf("%s: %v", q, err)
 		}
 	}
-	if _, err := w.app.Exec(ctx, `SELECT modelgw.finish_call($1,'','Something else','[]',1,1,0,1,1,'ok')`, id); err != nil {
+	if err := modelcalls.End(ctx, w.app, id, modelcalls.Result{Reply: "Something else", Calls: []byte("[]"), Input: 1, Output: 1, Ms: 1, Attempts: 1, Outcome: "ok"}); err != nil {
 		t.Fatal(err)
+	}
+	// As the recorder, too: a finished record and its sources stay as they are.
+	for name, q := range map[string]string{
+		"rewrite what was asked":  "UPDATE modelgw.model_calls SET instructions = 'x'",
+		"read what was asked":     "SELECT instructions FROM modelgw.model_calls",
+		"add a source afterwards": "INSERT INTO modelgw.model_call_sources (call_id,ordinal,firm_id,matter_id,label,text) SELECT id,9,'" + w.firm.String() + "','" + w.matter.String() + "','S9','x' FROM modelgw.model_calls",
+		"delete a record":         "DELETE FROM modelgw.model_calls",
+	} {
+		err := pgx.BeginFunc(ctx, w.app, func(tx pgx.Tx) error {
+			if _, err := tx.Exec(ctx, "SET LOCAL ROLE modelgw_record"); err != nil {
+				return err
+			}
+			_, err := tx.Exec(ctx, q)
+			return err
+		})
+		if err == nil {
+			t.Errorf("the recorder could %s", name)
+		}
 	}
 	if w.number("SELECT count(*) FROM modelgw.model_calls WHERE reply='It stopped.' AND outcome='ok'") != 1 {
 		t.Error("a finished call was written again")

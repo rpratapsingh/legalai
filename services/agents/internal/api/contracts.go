@@ -226,7 +226,7 @@ func (s *server) rule(ctx context.Context, id uuid.UUID, do func(tx pgx.Tx, busy
 		if action == "settled" || action == "unsettled" {
 			on = "rule"
 		}
-		return decided(ctx, tx, matter, on, id, action, &review)
+		return s.decided(ctx, matter, on, id, action, &review)
 	})
 }
 

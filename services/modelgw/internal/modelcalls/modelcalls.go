@@ -30,8 +30,8 @@ import (
 	"legalai.local/legalai/libs/go/usage"
 )
 
-// Store writes with the gateway's own role, which may only call the two functions
-// that start and finish a record, and reads with the reader's identity.
+// Store writes as modelgw_record, which may only start and finish a record, and
+// reads with the reader's identity.
 type Store struct {
 	Write *pgxpool.Pool
 	Read  *firmdb.DB
@@ -85,8 +85,9 @@ func (s *Store) Start(ctx context.Context, kind, job, provider, model string, se
 	if err != nil {
 		return nil, err
 	}
-	_, err = s.Write.Exec(ctx, `SELECT modelgw.start_call($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17,$18)`,
-		c.id, who.Firm, who.Matter, who.Person, kind, usage.WorkFrom(ctx), telemetry.Reference(ctx), job, provider, model, route, instructions, tools, schema, turns, sources, passages, sum)
+	err = Begin(ctx, s.Write, Record{ID: c.id, Firm: who.Firm, Matter: who.Matter, Person: who.Person, Kind: kind, Work: usage.WorkFrom(ctx),
+		Reference: telemetry.Reference(ctx), Job: job, Provider: provider, Model: model, Settings: route, Instructions: instructions,
+		Tools: tools, Schema: schema, Turns: turns, Sources: sources, Passages: passages, PromptSHA: sum})
 	if err != nil {
 		return nil, errors.New("records: the call could not be recorded")
 	}
@@ -173,9 +174,8 @@ func (c *Call) Finish(model string, input, output, cached int64, outcome string)
 	if c.calls == nil {
 		calls = []byte("[]")
 	}
-	_, err = c.store.Write.Exec(ctx, `SELECT modelgw.finish_call($1,$2,$3,$4,$5,$6,$7,$8,$9,$10)`,
-		c.id, model, c.reply.String(), calls, input, output, cached, time.Since(c.began).Milliseconds(), c.tries, outcome)
-	return err
+	return End(ctx, c.store.Write, c.id, Result{Model: model, Reply: c.reply.String(), Calls: calls, Input: input, Output: output, Cached: cached,
+		Ms: time.Since(c.began).Milliseconds(), Attempts: c.tries, Outcome: outcome})
 }
 
 // Server answers the screens, through another service that passes the reader's

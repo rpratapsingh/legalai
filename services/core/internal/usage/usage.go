@@ -7,8 +7,8 @@
 // names a matter behind a wall against that admin. A search never finds such a
 // matter by its name, because the view gives it none.
 //
-// Usage is recorded by core.record_usage, which runs with no person signed in,
-// and core.check_usage, which research calls too; both stay in the database.
+// Usage is recorded by Record, which runs with no person signed in, and checked
+// against the limit by Check, which research reaches through core's API.
 package usage
 
 import (
@@ -16,6 +16,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
 
 	"legalai.local/legalai/libs/go/rpcerr"
@@ -136,4 +137,43 @@ var india = time.FixedZone("IST", 5*3600+1800)
 func like(s string) string {
 	s = strings.NewReplacer(`\`, `\\`, `%`, `\%`, `_`, `\_`).Replace(strings.TrimSpace(s))
 	return "%" + s + "%"
+}
+
+// Check answers rpcerr.ErrOverLimit when the firm has used up its monthly
+// limit. Anyone may ask: core.month_use says only the firm's total and limit,
+// never whose use it was. This used to be core.check_usage.
+func Check(ctx context.Context, tx pgx.Tx) error {
+	var over bool
+	if err := tx.QueryRow(ctx, `SELECT coalesce(used >= monthly_tokens, false) FROM core.month_use`).Scan(&over); err != nil {
+		return err
+	}
+	if over {
+		return rpcerr.ErrOverLimit
+	}
+	return nil
+}
+
+// Record adds the model gateway's report to the firm's usage, once for each
+// report ID. Nobody is signed in, so it runs as core_usage, a role that logs in
+// as no one and that core becomes for this transaction only. It may add to the
+// usage counts and the list of reports seen, and nothing else. An entry for a
+// person who is not of that firm is left out. This used to be core.record_usage.
+func Record(ctx context.Context, tx pgx.Tx, report uuid.UUID, used []byte) error {
+	if _, err := tx.Exec(ctx, `SET LOCAL ROLE core_usage`); err != nil {
+		return err
+	}
+	done, err := tx.Exec(ctx, `INSERT INTO core.usage_reports (id) VALUES ($1) ON CONFLICT DO NOTHING`, report)
+	if err != nil || done.RowsAffected() == 0 {
+		return err // seen before: it counts once
+	}
+	if _, err := tx.Exec(ctx, `DELETE FROM core.usage_reports WHERE at < now() - interval '7 days'`); err != nil {
+		return err
+	}
+	_, err = tx.Exec(ctx, `INSERT INTO core.usage (day, firm_id, matter_id, person_id, job, model, calls, input_tokens, output_tokens, cached_tokens)
+		SELECT (to_timestamp(u.at) AT TIME ZONE 'Asia/Kolkata')::date, u.firm, u.matter, u.person, u.job, u.model, sum(u.calls), sum(u.input), sum(u.output), sum(u.cached)
+		FROM jsonb_to_recordset($1::jsonb) u(at bigint, firm uuid, matter uuid, person uuid, job text, model text, calls bigint, input bigint, output bigint, cached bigint)
+		JOIN core.person_firms p ON p.firm_id = u.firm AND p.id = u.person GROUP BY 1, 2, 3, 4, 5, 6 ORDER BY 2, 1, 3, 4, 5, 6
+		ON CONFLICT (firm_id, day, matter_id, person_id, job, model) DO UPDATE SET calls = usage.calls + EXCLUDED.calls, input_tokens = usage.input_tokens + EXCLUDED.input_tokens,
+			output_tokens = usage.output_tokens + EXCLUDED.output_tokens, cached_tokens = usage.cached_tokens + EXCLUDED.cached_tokens`, used)
+	return err
 }

@@ -14,6 +14,7 @@ import (
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
 
+	corepb "legalai.local/legalai/contracts/gen/go/corev1"
 	"legalai.local/legalai/libs/go/authz"
 	"legalai.local/legalai/libs/go/firmdb"
 	"legalai.local/legalai/libs/go/telemetry"
@@ -57,6 +58,8 @@ const (
 type Service struct {
 	DB     *firmdb.DB
 	Engine Runner
+	// Activity is core's: the monthly limit, and the log of what was asked.
+	Activity corepb.ActivityServiceClient
 	// Grace is how long an answer goes on with nobody watching. Beat is how
 	// often the writer reports in; three missed beats mean it has died.
 	Grace, Beat, Limit time.Duration
@@ -107,7 +110,7 @@ func (s *Service) Start(ctx context.Context, who authz.AccessScope, a Ask) (thre
 		if !errors.Is(err, pgx.ErrNoRows) {
 			return err
 		}
-		if _, err := tx.Exec(ctx, `SELECT core.check_usage()`); err != nil {
+		if _, err := s.Activity.CheckUsage(authz.Pass(ctx, who), &corepb.CheckUsageRequest{}); err != nil {
 			return err
 		}
 		if a.Thread != nil {
@@ -122,7 +125,8 @@ func (s *Service) Start(ctx context.Context, who authz.AccessScope, a Ask) (thre
 		_, err = tx.Exec(ctx, `INSERT INTO research.questions (id,firm_id,matter_id,thread_id,asked_by,body,confirmed,look_in) VALUES ($1,$2,$3,$4,$5,$6,$7,$8)`,
 			a.ID, who.FirmID(), a.Matter, thread, who.PersonID(), a.Text, a.Confirmed, a.LookIn)
 		if err == nil {
-			_, err = tx.Exec(ctx, `SELECT core.log_use($1,'question.asked',$2)`, a.Matter, a.ID)
+			// Inside the transaction: no question is saved without its entry.
+			_, err = s.Activity.LogUse(authz.Pass(ctx, who), &corepb.LogUseRequest{MatterId: a.Matter.String(), Action: "question.asked", ItemId: a.ID.String()})
 		}
 		return err
 	})
