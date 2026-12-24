@@ -66,7 +66,10 @@ func TestTheLibraryRulesHoldWhateverCoreSends(t *testing.T) {
 	if n := w.changed(w.boss, "UPDATE core.people SET is_library_approver = true WHERE id = $1", w.asha.PersonID()); n != 1 {
 		t.Error("the admin could not mark an approver")
 	}
-	if err := w.exec(w.boss, "UPDATE core.people SET is_admin = true WHERE id = $1", w.asha.PersonID()); err == nil {
-		t.Error("the admin's new right reaches is_admin")
+	for _, q := range []string{"UPDATE core.people SET email = 'x@example.test' WHERE id = $1", "UPDATE core.people SET is_reviewer = true WHERE id = $1",
+		"UPDATE core.people SET firm_id = gen_random_uuid() WHERE id = $1"} {
+		if err := w.exec(w.boss, q, w.asha.PersonID()); err == nil {
+			t.Errorf("the admin may %s", q)
+		}
 	}
 }
