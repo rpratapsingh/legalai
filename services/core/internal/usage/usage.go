@@ -1,6 +1,5 @@
 // Package usage is a firm's use of the AI models: the admin's Usage screen and
-// the monthly limit. It used to be the database functions core.read_usage,
-// core.set_usage_limit and core.tokens_this_month.
+// the monthly limit.
 //
 // Who may see what is still decided by the database: only an admin of the firm
 // may read its usage rows or change its limit, and core.admin_matters never
@@ -141,7 +140,7 @@ func like(s string) string {
 
 // Check answers rpcerr.ErrOverLimit when the firm has used up its monthly
 // limit. Anyone may ask: core.month_use says only the firm's total and limit,
-// never whose use it was. This used to be core.check_usage.
+// never whose use it was.
 func Check(ctx context.Context, tx pgx.Tx) error {
 	var over bool
 	if err := tx.QueryRow(ctx, `SELECT coalesce(used >= monthly_tokens, false) FROM core.month_use`).Scan(&over); err != nil {
@@ -157,7 +156,7 @@ func Check(ctx context.Context, tx pgx.Tx) error {
 // report ID. Nobody is signed in, so it runs as core_usage, a role that logs in
 // as no one and that core becomes for this transaction only. It may add to the
 // usage counts and the list of reports seen, and nothing else. An entry for a
-// person who is not of that firm is left out. This used to be core.record_usage.
+// person who is not of that firm is left out.
 func Record(ctx context.Context, tx pgx.Tx, report uuid.UUID, used []byte) error {
 	if _, err := tx.Exec(ctx, `SET LOCAL ROLE core_usage`); err != nil {
 		return err

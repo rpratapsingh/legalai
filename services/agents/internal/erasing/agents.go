@@ -19,9 +19,8 @@ var Tables = []string{"contract_decisions", "contract_edits", "contract_quotes",
 	"parts", "chronology_runs", "part_points", "part_versions", "task_parts", "steps", "task_passages", "turns", "events", "tasks", "notes"}
 
 // eraseAgents erases, or counts, what the agents keep of a deleted matter or
-// file. It runs as agents_erase (see firmdb.Erase). This used to be the
-// database function agents.erase; agents.scrub, which blanks the words of an
-// erased file inside saved sources, stays a database function.
+// file. It runs as agents_erase (see firmdb.Erase). agents.scrub, which blanks
+// the words of an erased file inside saved sources, is a database function.
 func eraseAgents(ctx context.Context, tx pgx.Tx, what firmdb.Erased, passages []string, countOnly bool) (int64, error) {
 	var n int64
 	if what.File == nil {

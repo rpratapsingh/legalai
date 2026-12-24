@@ -42,10 +42,10 @@ func (e *Eraser) EraseThreads(ctx context.Context, in *pb.EraseThreadsRequest) (
 	return out, nil
 }
 
-// Erase erases, or counts, research's part of a deletion that is being erased:
-// a matter's threads, or an erased file's words inside saved answers. It runs as
-// research_erase, which may touch only a matter being erased. This used to be
-// the function research.erase; research.scrub stays a database function.
+// Erase erases, or counts, research's part of a deletion that is being erased: a
+// matter's threads, or an erased file's words inside saved answers. It runs as
+// research_erase, which may touch only a matter being erased. research.scrub
+// blanks an erased file's words inside saved answers.
 func Erase(ctx context.Context, db firmdb.Beginner, deletion uuid.UUID, passages []string, countOnly bool) (n int64, err error) {
 	_, err = firmdb.Erase(ctx, db, "research_erase", deletion, func(tx pgx.Tx, what firmdb.Erased) error {
 		if what.File == nil {

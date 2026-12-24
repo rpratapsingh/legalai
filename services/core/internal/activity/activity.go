@@ -51,7 +51,7 @@ var uses = map[string]bool{"matter.opened": true, "question.asked": true, "sourc
 
 // Use logs that the person opened or asked something. They must be on the
 // matter; the firm's own log, opened with no matter, is for admins. Something
-// opened again within the hour is logged once. This used to be core.log_use.
+// opened again within the hour is logged once.
 func Use(ctx context.Context, tx pgx.Tx, matter *uuid.UUID, action string, item *uuid.UUID) error {
 	if !uses[action] {
 		return rpcerr.ErrNotFound
@@ -93,7 +93,7 @@ var how = regexp.MustCompile(`^[a-z_]{1,20}$`)
 
 // Decision logs what a lawyer did with the AI's work: the kind of item, the
 // item, and a fixed word for what was decided. Only an owner or editor of the
-// matter decides. This used to be core.log_decision.
+// matter decides.
 func Decision(ctx context.Context, tx pgx.Tx, matter uuid.UUID, on string, item uuid.UUID, decided string, in *uuid.UUID) error {
 	if !decidedOn[on] || !how.MatchString(decided) || item == uuid.Nil {
 		return rpcerr.ErrNotFound

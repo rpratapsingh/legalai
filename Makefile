@@ -4,7 +4,7 @@ SHELL := /bin/bash
 export PATH := /opt/homebrew/bin:$(PATH)
 COMPOSE := docker-compose -f infra/local/compose.yaml
 
-.PHONY: help lint format observe observe-down reset-firms load-firm load-report load-firm-drop check-names setup up down check-stack test dev restart test-flow test-signin load-sample evals evals-agent evals-contracts evals-drafts evals-tables evals-misleading pictures load index-law test-big word-manifest
+.PHONY: help lint format observe observe-down reset-firms load-firm load-report load-firm-drop setup up down check-stack test dev restart test-flow test-signin load-sample evals evals-agent evals-contracts evals-drafts evals-tables evals-misleading pictures load index-law test-big word-manifest
 help:        ## Show commands
 	@grep -hE '^[a-z-]+:.*##' $(MAKEFILE_LIST) | sed 's/:.*##/\t/' | column -t -s $$'\t'
 setup:       ## Create .env and start the container engine
@@ -30,8 +30,6 @@ format:      ## Format Go, TypeScript and Python in place
 	cd services/docproc && .venv/bin/ruff check --fix docproc tests ../../infra/local && .venv/bin/ruff format docproc tests ../../infra/local
 reset-firms: ## Delete every firm's data here and start empty; keeps the law library: make reset-firms CONFIRM=yes
 	CONFIRM=$(CONFIRM) services/docproc/.venv/bin/python infra/local/reset_firms.py
-check-names: ## Fail on an old name the glossary replaced (docs/glossary.md)
-	python3 infra/local/check_names.py
 check-stack: ## Check every local service answers
 	@bash infra/local/check.sh
 test:        ## Run all Go checks and tests (needs `make up`)

@@ -34,9 +34,8 @@ type Result struct {
 // The gateway writes records with no one signed in, so it writes as
 // modelgw_record, a role that logs in as no one and that the gateway becomes for
 // one transaction. It may add a record and its sources, and finish a record that
-// is still running, and nothing else. The database adds sources only to a
-// record started in the same transaction (modelgw.keep_record). These used to
-// be the functions modelgw.start_call and modelgw.finish_call.
+// is still running, and nothing else. The database adds sources only to a record
+// started in the same transaction (modelgw.keep_record).
 func asRecorder(ctx context.Context, db Beginner, fn func(pgx.Tx) error) error {
 	return pgx.BeginFunc(ctx, db, func(tx pgx.Tx) error {
 		if _, err := tx.Exec(ctx, `SET LOCAL ROLE modelgw_record`); err != nil {

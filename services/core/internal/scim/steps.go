@@ -15,9 +15,7 @@ import (
 // The steps of user sync. They run as core_sync, in a transaction that
 // core.sync_firm opened for one firm with a real key (see do), so the database
 // lets them touch only that firm's people other than our reviewers, and only the
-// groups its directory keeps. They used to be the database functions
-// core.sync_people, sync_groups, sync_save_person, sync_save_group,
-// sync_members and sync_delete_group.
+// groups its directory keeps.
 
 // listPeople lists the firm's people, by address, with how many there are in all.
 func listPeople(ctx context.Context, tx pgx.Tx, one *uuid.UUID, email, external *string, skip, limit int) (pgx.Rows, error) {
