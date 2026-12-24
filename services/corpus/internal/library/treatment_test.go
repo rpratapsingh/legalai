@@ -59,6 +59,13 @@ func TestTreatmentFromLoadToReview(t *testing.T) {
 	if c := check(); c.Judgments != 3 || c.Aliases != 1 || c.Negative != 1 {
 		t.Fatalf("%+v", c)
 	}
+	// Each citing judgment counts once, under any number we know the cited one by.
+	for source, want := range map[string]int{"1989_1_100_110": 2, "1995_1_200_210": 1, "2001_1_300_310": 0} {
+		var n int
+		if err := db.QueryRow(ctx, `SELECT times_cited FROM corpus.judgments WHERE source_id=$1`, source).Scan(&n); err != nil || n != want {
+			t.Errorf("%s is cited %d times, want %d: %v", source, n, want, err)
+		}
+	}
 	var first uuid.UUID
 	if err := db.QueryRow(ctx, `SELECT p.id FROM corpus.passages p JOIN corpus.judgments j ON j.id=p.judgment_id WHERE j.source_id='1989_1_100_110'`).Scan(&first); err != nil {
 		t.Fatal(err)
