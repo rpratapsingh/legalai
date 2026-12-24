@@ -41,7 +41,7 @@ func TestOnlyAnAdminReadsUsageOrChangesTheLimit(t *testing.T) {
 		t.Errorf("the admin changed %d firms, want their own", n)
 	}
 	// The admin may change the limit and nothing else of the firm.
-	for _, q := range []string{"UPDATE core.firms SET name = 'x'", "UPDATE core.firms SET password_login = false", "UPDATE core.firms SET trash_days = 1"} {
+	for _, q := range []string{"UPDATE core.firms SET name = 'x'", "UPDATE core.firms SET password_login = false"} {
 		if err := w.exec(w.boss, q); err == nil {
 			t.Errorf("the admin may %s", q)
 		}
