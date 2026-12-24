@@ -22,4 +22,7 @@ GRANT modelgw_record TO app_modelgw WITH INHERIT FALSE, SET TRUE;
 -- core_usage adds the model gateway's usage reports, with no one signed in.
 CREATE ROLE core_usage NOLOGIN NOSUPERUSER NOBYPASSRLS;
 GRANT core_usage TO app_core WITH INHERIT FALSE, SET TRUE;
+-- core_sync is user sync from a firm's directory, which signs in with a key, not as a person.
+CREATE ROLE core_sync NOLOGIN NOSUPERUSER NOBYPASSRLS;
+GRANT core_sync TO app_core WITH INHERIT FALSE, SET TRUE;
 REVOKE CREATE ON SCHEMA public FROM PUBLIC;
