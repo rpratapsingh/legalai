@@ -36,8 +36,9 @@ func (s *Eraser) ListErasing(ctx context.Context, in *pb.ListErasingRequest) (*p
 		return nil, status.Error(codes.InvalidArgument, "send a deletion and a limit of 1 to 5000")
 	}
 	out := &pb.ListErasingResponse{}
-	if err := s.DB.BeforeSignIn(ctx, func(tx pgx.Tx) error {
-		rows, err := tx.Query(ctx, `SELECT p::text FROM search.list_erasing($1,$2,$3) p`, id, after, in.Limit)
+	if _, err := s.DB.Erase(ctx, "search_erase", id, func(tx pgx.Tx, what firmdb.Erased) error {
+		rows, err := tx.Query(ctx, `SELECT id::text FROM search.passages WHERE firm_id = $1 AND matter_id = $2 AND ($3::uuid IS NULL OR file_id = $3)
+			AND ($4::uuid IS NULL OR id > $4) ORDER BY id LIMIT $5`, what.Firm, what.Matter, what.File, after, in.Limit)
 		if err != nil {
 			return err
 		}
@@ -56,17 +57,15 @@ func (s *Eraser) ErasePassages(ctx context.Context, in *pb.ErasePassagesRequest)
 	if err != nil {
 		return nil, status.Error(codes.InvalidArgument, "send a deletion ID")
 	}
-	var firm, matter uuid.UUID
-	var file *uuid.UUID
-	err = s.DB.BeforeSignIn(ctx, func(tx pgx.Tx) error {
-		return tx.QueryRow(ctx, `SELECT firm, matter, file FROM search.erasing($1)`, id).Scan(&firm, &matter, &file)
-	})
-	if errors.Is(err, pgx.ErrNoRows) {
-		return &pb.ErasePassagesResponse{}, nil
-	}
+	var what firmdb.Erased
+	found, err := s.DB.Erase(ctx, "search_erase", id, func(_ pgx.Tx, e firmdb.Erased) error { what = e; return nil })
 	if err != nil {
 		return nil, rpcerr.Status(ctx, "what to erase", err)
 	}
+	if !found {
+		return &pb.ErasePassagesResponse{}, nil
+	}
+	firm, matter, file := what.Firm, what.Matter, what.File
 	only := []any{map[string]any{"term": map[string]any{"firm_id": firm}}, map[string]any{"term": map[string]any{"matter_id": matter}}}
 	if file != nil {
 		only = append(only, map[string]any{"term": map[string]any{"file_id": file}})
@@ -75,24 +74,30 @@ func (s *Eraser) ErasePassages(ctx context.Context, in *pb.ErasePassagesRequest)
 	if err := s.Search.Do(ctx, http.MethodPost, "/"+s.Index+"/_refresh", nil, nil); err != nil {
 		return nil, rpcerr.Status(ctx, "refresh", err)
 	}
-	var found struct{ Count, Deleted int64 }
-	if err := s.Search.Do(ctx, http.MethodPost, "/"+s.Index+"/_count", query, &found); err != nil {
+	var index struct{ Count, Deleted int64 }
+	if err := s.Search.Do(ctx, http.MethodPost, "/"+s.Index+"/_count", query, &index); err != nil {
 		return nil, rpcerr.Status(ctx, "count", err)
 	}
-	for left := found.Count; !in.CountOnly && left > 0; { // in pieces that fit the time one call gets
-		if err := s.Search.Do(ctx, http.MethodPost, "/"+s.Index+"/_delete_by_query?refresh=true&conflicts=proceed&max_docs=5000", query, &found); err != nil {
+	for left := index.Count; !in.CountOnly && left > 0; { // in pieces that fit the time one call gets
+		if err := s.Search.Do(ctx, http.MethodPost, "/"+s.Index+"/_delete_by_query?refresh=true&conflicts=proceed&max_docs=5000", query, &index); err != nil {
 			return nil, rpcerr.Status(ctx, "erase", err)
 		}
-		if found.Deleted == 0 {
+		if index.Deleted == 0 {
 			break // the count that follows will show it
 		}
-		left -= found.Deleted
+		left -= index.Deleted
 	}
 	var rows int64
-	if err := s.DB.BeforeSignIn(ctx, func(tx pgx.Tx) error {
-		return tx.QueryRow(ctx, `SELECT search.erase($1,$2)`, id, in.CountOnly).Scan(&rows)
+	if _, err := s.DB.Erase(ctx, "search_erase", id, func(tx pgx.Tx, e firmdb.Erased) error {
+		q := `DELETE FROM search.passages WHERE firm_id = $1 AND matter_id = $2 AND ($3::uuid IS NULL OR file_id = $3)`
+		if in.CountOnly {
+			return tx.QueryRow(ctx, `SELECT count(*) FROM search.passages WHERE firm_id = $1 AND matter_id = $2 AND ($3::uuid IS NULL OR file_id = $3)`, e.Firm, e.Matter, e.File).Scan(&rows)
+		}
+		done, err := tx.Exec(ctx, q, e.Firm, e.Matter, e.File)
+		rows = done.RowsAffected()
+		return err
 	}); err != nil {
 		return nil, rpcerr.Status(ctx, "erase rows", err)
 	}
-	return &pb.ErasePassagesResponse{Found: max(rows, found.Count)}, nil
+	return &pb.ErasePassagesResponse{Found: max(rows, index.Count)}, nil
 }

@@ -9,6 +9,7 @@ import (
 
 	"legalai.local/legalai/libs/go/testdb"
 	coredb "legalai.local/legalai/services/core/migrations"
+	"legalai.local/legalai/services/research/internal/threads"
 	"legalai.local/legalai/services/research/migrations"
 )
 
@@ -47,9 +48,17 @@ func TestErasingThreads(t *testing.T) {
 		sql("INSERT INTO core.deletions (id,firm_id,matter_id,client_id,file_id,matter,client,state,asked_by,decided_by,erase_after) VALUES ($1,$2,$3,$4,$5,'P','C','erasing',$6,$7,now())", id, firm, matter, client, document, asha, uuid.New())
 		return id
 	}
-	const erase = "SELECT research.erase($1,$2,$3)"
+	// erase runs research's part of erasing, as the erasing job does.
+	erase := func(deletion uuid.UUID, passages []string, countOnly bool) int {
+		t.Helper()
+		n, err := threads.Erase(ctx, db, deletion, passages, countOnly)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return int(n)
+	}
 	one, ids := deletion(&file), []string{passage.String()}
-	if a, b, c := number(erase, one, ids, true), number(erase, one, ids, false), number(erase, one, ids, true); a != 1 || b != 1 || c != 0 {
+	if a, b, c := erase(one, ids, true), erase(one, ids, false), erase(one, ids, true); a != 1 || b != 1 || c != 0 {
 		t.Errorf("counted %d, changed %d, left %d", a, b, c)
 	}
 	if number("SELECT count(*) FROM research.paragraphs WHERE matter_id=$1 AND body='The answer.' AND sources->0->>'title'='Erased file' AND sources->1->>'title'='A v B'", matter) != 1 {
@@ -59,7 +68,7 @@ func TestErasingThreads(t *testing.T) {
 		t.Error("another matter was touched")
 	}
 	whole := deletion(nil)
-	if a, b := number(erase, whole, []string{}, false), number(erase, whole, []string{}, true); a != 3 || b != 0 {
+	if a, b := erase(whole, []string{}, false), erase(whole, []string{}, true); a != 3 || b != 0 {
 		t.Errorf("erased %d, left %d", a, b)
 	}
 	for table, left := range map[string]int{"threads": 1, "questions": 1, "paragraphs": 1} {
@@ -68,6 +77,6 @@ func TestErasingThreads(t *testing.T) {
 		}
 	}
 	if number("SELECT count(*) FROM information_schema.columns WHERE table_schema='research' AND column_name='matter_id'") != 3 {
-		t.Error("a new table of a matter must be added to research.erase")
+		t.Error("a new table of a matter must be added to threads.Erase")
 	}
 }

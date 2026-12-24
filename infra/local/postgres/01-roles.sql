@@ -25,4 +25,15 @@ GRANT core_usage TO app_core WITH INHERIT FALSE, SET TRUE;
 -- core_sync is user sync from a firm's directory, which signs in with a key, not as a person.
 CREATE ROLE core_sync NOLOGIN NOSUPERUSER NOBYPASSRLS;
 GRANT core_sync TO app_core WITH INHERIT FALSE, SET TRUE;
+-- Each service's erasing role erases what an approved deletion covers, with no one signed in.
+CREATE ROLE core_erase NOLOGIN NOSUPERUSER NOBYPASSRLS;
+GRANT core_erase TO app_core WITH INHERIT FALSE, SET TRUE;
+CREATE ROLE agents_erase NOLOGIN NOSUPERUSER NOBYPASSRLS;
+GRANT agents_erase TO app_agents WITH INHERIT FALSE, SET TRUE;
+CREATE ROLE research_erase NOLOGIN NOSUPERUSER NOBYPASSRLS;
+GRANT research_erase TO app_research WITH INHERIT FALSE, SET TRUE;
+CREATE ROLE search_erase NOLOGIN NOSUPERUSER NOBYPASSRLS;
+GRANT search_erase TO app_search WITH INHERIT FALSE, SET TRUE;
+CREATE ROLE modelgw_erase NOLOGIN NOSUPERUSER NOBYPASSRLS;
+GRANT modelgw_erase TO app_modelgw WITH INHERIT FALSE, SET TRUE;
 REVOKE CREATE ON SCHEMA public FROM PUBLIC;

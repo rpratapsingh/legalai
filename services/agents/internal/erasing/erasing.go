@@ -40,8 +40,9 @@ func (e *Eraser) EraseWork(ctx context.Context, deletion string, countOnly bool)
 	if err != nil {
 		return 0, errors.New("listing the passages failed")
 	}
-	if err := e.DB.BeforeSignIn(ctx, func(tx pgx.Tx) error {
-		return tx.QueryRow(ctx, `SELECT agents.erase($1,$2,$3)`, id, passages, countOnly).Scan(&found)
+	if _, err := e.DB.Erase(ctx, "agents_erase", id, func(tx pgx.Tx, what firmdb.Erased) error {
+		found, err = eraseAgents(ctx, tx, what, passages, countOnly)
+		return err
 	}); err != nil {
 		return 0, errors.New("erasing the agents' work failed")
 	}

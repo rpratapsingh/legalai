@@ -9,6 +9,10 @@ import (
 	"testing"
 
 	"github.com/google/uuid"
+	"github.com/jackc/pgx/v5"
+
+	pb "legalai.local/legalai/contracts/gen/go/corev1"
+	"legalai.local/legalai/services/core/internal/work"
 )
 
 func (o *testFirm) file(name string) uuid.UUID {
@@ -27,10 +31,44 @@ func (o *testFirm) deletions(who uuid.UUID) (out []DeletionRecord) {
 	return l.Deletions
 }
 
-func (o *testFirm) due() (n int) {
+// eraser takes the erasing job's steps, as core does for it.
+func (o *testFirm) eraser() *work.Eraser { return &work.Eraser{DB: o.db} }
+
+func (o *testFirm) due() int {
 	o.t.Helper()
-	if err := o.admin.QueryRow(context.Background(), "SELECT count(*) FROM core.due_deletions()").Scan(&n); err != nil {
+	got, err := o.eraser().ListDue(context.Background(), &pb.ListDueRequest{})
+	if err != nil {
 		o.t.Fatal(err)
+	}
+	return len(got.DeletionIds)
+}
+
+// start starts erasing one deletion, and says 1 when it has begun.
+func (o *testFirm) start(id uuid.UUID) int {
+	o.t.Helper()
+	got, err := o.eraser().StartErasing(context.Background(), &pb.StartErasingRequest{DeletionId: id.String()})
+	if err != nil {
+		o.t.Fatal(err)
+	}
+	if got.Started {
+		return 1
+	}
+	return 0
+}
+
+// startTrash starts erasing every deletion in the trash, and counts those begun.
+func (o *testFirm) startTrash() (n int) {
+	o.t.Helper()
+	rows, err := o.admin.Query(context.Background(), "SELECT id FROM core.deletions WHERE state='trash'")
+	if err != nil {
+		o.t.Fatal(err)
+	}
+	ids, err := pgx.CollectRows(rows, pgx.RowTo[uuid.UUID])
+	if err != nil {
+		o.t.Fatal(err)
+	}
+	for _, id := range ids {
+		n += o.start(id)
 	}
 	return n
 }
@@ -173,13 +211,13 @@ func TestALegalHoldBlocksEveryStep(t *testing.T) {
 	}
 	id = o.hold(204, o.boss, "matterId", o.matter)
 	var started int
-	if err := o.admin.QueryRow(context.Background(), "SELECT count(*) FROM core.deletions d, core.start_erasing(d.id) WHERE d.state='trash'").Scan(&started); err != nil || started != 0 || o.due() != 0 {
-		t.Errorf("a held matter was started: %d, due %d, %v", started, o.due(), err)
+	if started = o.startTrash(); started != 0 || o.due() != 0 {
+		t.Errorf("a held matter was started: %d, due %d", started, o.due())
 	}
 	lift(204, o.boss, id)
 	lift(204, second, id)
-	if err := o.admin.QueryRow(context.Background(), "SELECT count(*) FROM core.deletions d, core.start_erasing(d.id) WHERE d.state='trash'").Scan(&started); err != nil || started != 1 {
-		t.Errorf("started %d, %v", started, err)
+	if started = o.startTrash(); started != 1 {
+		t.Errorf("started %d", started)
 	}
 	// Once it has begun, nothing can hold it or bring it back, and nobody is told otherwise.
 	o.hold(400, o.boss, "matterId", o.matter)
@@ -205,26 +243,31 @@ func TestErasingLeavesOnlyTheRecord(t *testing.T) {
 		}
 		return n
 	}
-	if run("SELECT count(*) FROM core.erasing($1)") != 0 || run("SELECT count(*) FROM core.start_erasing($1)") != 0 {
+	if run("SELECT count(*) FROM core.erasing($1)") != 0 || o.start(id) != 0 {
 		t.Error("only asked for, and it could be erased")
 	}
 	o.ok(204, o.boss, "POST", "/deletions/"+id.String(), yes)
-	if run("SELECT count(*) FROM core.start_erasing($1)") != 0 {
+	if o.start(id) != 0 {
 		t.Error("its time in the trash is not over, and it could be erased")
 	}
-	if _, err := o.admin.Exec(ctx, `SELECT core.finish_erasing($1)`, id); err == nil {
+	if _, err := o.eraser().FinishErasing(ctx, &pb.FinishErasingRequest{DeletionId: id.String()}); err == nil {
 		t.Error("it was finished before it began")
 	}
 	o.sql("UPDATE core.deletions SET erase_after=now() WHERE id=$1", id)
 	for range 2 {
-		if run("SELECT count(*) FROM core.start_erasing($1)") != 1 {
+		if o.start(id) != 1 {
 			t.Error("it did not start")
 		}
 	}
-	o.sql(`SELECT core.count_erasing($1,'{"passages":7}')`, id)
-	o.sql(`SELECT core.count_erasing($1,'{"passages":0}')`, id) // after a crash: the first count stays
+	for _, passages := range []int64{7, 0} { // after a crash: the first count stays
+		if _, err := o.eraser().SaveCounts(ctx, &pb.SaveCountsRequest{DeletionId: id.String(), Passages: passages}); err != nil {
+			t.Fatal(err)
+		}
+	}
 	for range 2 {
-		o.sql(`SELECT core.finish_erasing($1)`, id)
+		if _, err := o.eraser().FinishErasing(ctx, &pb.FinishErasingRequest{DeletionId: id.String()}); err != nil {
+			t.Fatal(err)
+		}
 	}
 	for _, table := range []string{"files", "folders", "work", "matter_members", "matter_access"} {
 		var n int
@@ -296,8 +339,8 @@ func TestOverdueDeletionsAreCounted(t *testing.T) {
 	o := newOffice(t)
 	late := func(want int, when string) {
 		t.Helper()
-		var n int
-		if err := o.admin.QueryRow(context.Background(), "SELECT core.late_deletions()").Scan(&n); err != nil || n != want {
+		n, err := work.Late(context.Background(), o.db)
+		if err != nil || n != int64(want) {
 			t.Errorf("%s: %d are late, want %d, %v", when, n, want, err)
 		}
 	}

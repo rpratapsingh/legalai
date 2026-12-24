@@ -2,13 +2,14 @@ package migrations_test
 
 import (
 	"context"
-	"strings"
+	"slices"
 	"testing"
 
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
 
 	"legalai.local/legalai/libs/go/testdb"
+	"legalai.local/legalai/services/agents/internal/erasing"
 	"legalai.local/legalai/services/agents/migrations"
 	coredb "legalai.local/legalai/services/core/migrations"
 )
@@ -42,6 +43,16 @@ func (w *world) sql(q string, a ...any) {
 	}
 }
 
+// erase runs the agents' part of erasing, as the erasing job does.
+func (w *world) erase(deletion uuid.UUID, passages []string, countOnly bool) int {
+	w.t.Helper()
+	n, err := erasing.Agents(context.Background(), w.db, deletion, passages, countOnly)
+	if err != nil {
+		w.t.Fatal(err)
+	}
+	return int(n)
+}
+
 func (w *world) number(q string, a ...any) (n int) {
 	w.t.Helper()
 	if err := w.db.QueryRow(context.Background(), q, a...).Scan(&n); err != nil {
@@ -58,14 +69,10 @@ func (w *world) deletion(document *uuid.UUID, state string) uuid.UUID {
 	return id
 }
 
-// A new table with a matter_id that the erase function does not name would
-// survive the deletion of its matter.
+// A new table with a matter_id that erasing does not name would survive the
+// deletion of its matter.
 func TestEveryTableOfAMatterIsErased(t *testing.T) {
 	w := setup(t)
-	var body string
-	if err := w.db.QueryRow(context.Background(), "SELECT prosrc FROM pg_proc WHERE oid='agents.erase(uuid,text[],boolean)'::regprocedure").Scan(&body); err != nil {
-		t.Fatal(err)
-	}
 	rows, err := w.db.Query(context.Background(), "SELECT table_name FROM information_schema.columns WHERE table_schema='agents' AND column_name='matter_id'")
 	if err != nil {
 		t.Fatal(err)
@@ -75,8 +82,8 @@ func TestEveryTableOfAMatterIsErased(t *testing.T) {
 		t.Fatalf("found %d tables, %v", len(names), err)
 	}
 	for _, n := range names {
-		if !strings.Contains(body, "'"+n+"'") {
-			t.Errorf("agents.%s is not erased with its matter", n)
+		if !slices.Contains(erasing.Tables, n) {
+			t.Errorf("agents.%s is not erased with its matter: add it to erasing.Tables", n)
 		}
 	}
 }
@@ -98,7 +105,7 @@ func TestErasingOneFileKeepsAnswersWithoutItsWords(t *testing.T) {
 	task := w.fill(w.matter, w.doc, passage)
 	untouched := w.fill(w.matter, otherDoc, otherPassage)
 	ids := []string{passage.String()}
-	erase := func(id uuid.UUID, count bool) int { return w.number("SELECT agents.erase($1,$2,$3)", id, ids, count) }
+	erase := func(id uuid.UUID, count bool) int { return w.erase(id, ids, count) }
 
 	for _, state := range []string{"trash", "restored"} {
 		if n := erase(w.deletion(&w.doc, state), false); n != 0 {
@@ -138,16 +145,16 @@ func TestErasingAMatterLeavesTheOthers(t *testing.T) {
 	w.fill(w.matter, w.doc, uuid.New())
 	w.fill(w.other, uuid.New(), uuid.New())
 	id := w.deletion(nil, "erasing")
-	if n := w.number("SELECT agents.erase($1,'{}',true)", id); n != 7 {
+	if n := w.erase(id, nil, true); n != 7 {
 		t.Errorf("counted %d rows", n)
 	}
-	w.sql("SELECT agents.erase($1,'{}',false)", id)
+	w.erase(id, nil, false)
 	for _, table := range []string{"tasks", "turns", "task_passages", "events", "dates"} {
 		if a, b := w.number("SELECT count(*) FROM agents."+table+" WHERE matter_id=$1", w.matter), w.number("SELECT count(*) FROM agents."+table+" WHERE matter_id=$1", w.other); a != 0 || b == 0 {
 			t.Errorf("%s: %d left here, %d in the other matter", table, a, b)
 		}
 	}
-	if w.number("SELECT agents.erase($1,'{}',false)", uuid.New()) != 0 {
+	if w.erase(uuid.New(), nil, false) != 0 {
 		t.Error("an unknown deletion erased something")
 	}
 }
@@ -165,16 +172,16 @@ func TestErasingAFileReopensTheDraftsThatUsedIt(t *testing.T) {
 	w.sql("INSERT INTO agents.draft_edits (firm_id,matter_id,draft_id,action,made_by) VALUES ($1,$2,$3,'ready',$4)", w.firm, w.matter, draft, w.asha)
 	w.sql("UPDATE agents.drafts SET ready_by=$1, ready_at=now()", w.asha)
 	id, ids := w.deletion(&w.doc, "erasing"), []string{passage.String()}
-	if n := w.number("SELECT agents.erase($1,$2,true)", id, ids); n != 2 {
+	if n := w.erase(id, ids, true); n != 2 {
 		t.Errorf("counted %d", n)
 	}
-	w.sql("SELECT agents.erase($1,$2,false)", id, ids)
-	if n := w.number("SELECT count(*) FROM agents.draft_paragraphs b, agents.drafts d WHERE d.ready_at IS NULL AND (b.kind='template' OR b.kind='check' AND b.text='The rent is due.' AND b.sources::text LIKE '%Erased file%' AND b.sources::text NOT LIKE '%zanzibar%')"); n != 2 || w.number("SELECT agents.erase($1,$2,true)", id, ids) != 0 {
+	w.erase(id, ids, false)
+	if n := w.number("SELECT count(*) FROM agents.draft_paragraphs b, agents.drafts d WHERE d.ready_at IS NULL AND (b.kind='template' OR b.kind='check' AND b.text='The rent is due.' AND b.sources::text LIKE '%Erased file%' AND b.sources::text NOT LIKE '%zanzibar%')"); n != 2 || w.erase(id, ids, true) != 0 {
 		t.Errorf("%d paragraphs are as they should be", n)
 	}
 	w.sql("DELETE FROM core.deletions")
 	whole := w.deletion(nil, "erasing")
-	w.sql("SELECT agents.erase($1,'{}',false)", whole)
+	w.erase(whole, nil, false)
 	if n := w.number("SELECT (SELECT count(*) FROM agents.drafts)+(SELECT count(*) FROM agents.draft_sections)+(SELECT count(*) FROM agents.draft_paragraphs)+(SELECT count(*) FROM agents.draft_runs)+(SELECT count(*) FROM agents.draft_edits)"); n != 0 {
 		t.Errorf("%d rows of the matter are left", n)
 	}
@@ -195,15 +202,15 @@ func TestErasingAContractRemovesItsReview(t *testing.T) {
 		return w.number("SELECT (SELECT count(*) FROM agents.contract_reviews)+(SELECT count(*) FROM agents.contract_runs)+(SELECT count(*) FROM agents.contract_rules)+(SELECT count(*) FROM agents.contract_quotes)+(SELECT count(*) FROM agents.contract_edits)+(SELECT count(*) FROM agents.contract_decisions)")
 	}
 	one := w.deletion(&w.doc, "erasing")
-	if n := w.number("SELECT agents.erase($1,'{}',true)", one); n != 1 {
+	if n := w.erase(one, nil, true); n != 1 {
 		t.Errorf("counted %d", n)
 	}
-	w.sql("SELECT agents.erase($1,'{}',false)", one)
+	w.erase(one, nil, false)
 	if left() != 6 { // the other contract keeps its review
 		t.Errorf("%d rows are left after one file", left())
 	}
 	w.sql("DELETE FROM core.deletions")
-	w.sql("SELECT agents.erase($1,'{}',false)", w.deletion(nil, "erasing"))
+	w.erase(w.deletion(nil, "erasing"), nil, false)
 	if left() != 0 {
 		t.Errorf("%d rows are left after the matter", left())
 	}

@@ -2,6 +2,7 @@ package migrations_test
 
 import (
 	"context"
+	"slices"
 	"strings"
 	"testing"
 
@@ -52,6 +53,16 @@ func (w *world) sql(q string, a ...any) {
 	if _, err := w.admin.Exec(context.Background(), q, a...); err != nil {
 		w.t.Fatal(err)
 	}
+}
+
+// erase runs the gateway's part of erasing, as the erasing job does.
+func (w *world) erase(deletion uuid.UUID, passages []string, countOnly bool) int {
+	w.t.Helper()
+	n, err := modelcalls.EraseCalls(context.Background(), w.admin, deletion, passages, countOnly)
+	if err != nil {
+		w.t.Fatal(err)
+	}
+	return int(n)
 }
 
 func (w *world) number(q string, a ...any) (n int) {
@@ -160,7 +171,7 @@ func TestErasingAFileTakesItsWordsOutOfEveryCall(t *testing.T) {
 	there := w.record(w.elsewhere, "p1", "The loom zanzibar stopped.")
 	doc := uuid.New()
 	id := w.deletion(&doc)
-	erase := func(count bool) int { return w.number("SELECT modelgw.erase($1,$2,$3)", id, []string{"p1"}, count) }
+	erase := func(count bool) int { return w.erase(id, []string{"p1"}, count) }
 	if a, b, c := erase(true), erase(false), erase(true); a != 1 || b != 1 || c != 0 {
 		t.Errorf("counted %d, erased %d, left %d", a, b, c)
 	}
@@ -185,25 +196,21 @@ func TestErasingAMatterTakesEveryCall(t *testing.T) {
 	w.record(w.matter, "p2", "b")
 	w.record(w.elsewhere, "p3", "c")
 	id := w.deletion(nil)
-	if n := w.number("SELECT modelgw.erase($1,'{}',false)", id); n != 2 {
+	if n := w.erase(id, nil, false); n != 2 {
 		t.Errorf("erased %d", n)
 	}
 	if w.number("SELECT count(*) FROM modelgw.model_calls")+w.number("SELECT count(*) FROM modelgw.model_call_sources") != 1+2 {
 		t.Error("the matter's calls or another matter's were wrong")
 	}
-	if w.number("SELECT modelgw.erase($1,'{}',false)", w.deletionOf(w.elsewhere, nil, "trash")) != 0 {
+	if w.erase(w.deletionOf(w.elsewhere, nil, "trash"), nil, false) != 0 {
 		t.Error("erased without core's leave")
 	}
 }
 
-// A new table with a matter_id that the erase function does not name would
-// survive the deletion of its matter.
+// A new table with a matter_id that erasing does not name would survive the
+// deletion of its matter.
 func TestEveryTableOfAMatterIsErased(t *testing.T) {
 	w := setup(t)
-	var body string
-	if err := w.admin.QueryRow(context.Background(), "SELECT prosrc FROM pg_proc WHERE oid='modelgw.erase(uuid,text[],boolean)'::regprocedure").Scan(&body); err != nil {
-		t.Fatal(err)
-	}
 	rows, err := w.admin.Query(context.Background(), "SELECT table_name FROM information_schema.columns WHERE table_schema='modelgw' AND column_name='matter_id'")
 	if err != nil {
 		t.Fatal(err)
@@ -213,9 +220,8 @@ func TestEveryTableOfAMatterIsErased(t *testing.T) {
 		t.Fatalf("found %v, %v", names, err)
 	}
 	for _, n := range names {
-		// call_sources goes with its call, or is blanked by its passage.
-		if !strings.Contains(body, "modelgw."+n) {
-			t.Errorf("modelgw.%s is not erased with its matter", n)
+		if !slices.Contains(modelcalls.Tables, n) {
+			t.Errorf("modelgw.%s is not erased with its matter: add it to modelcalls.Tables", n)
 		}
 	}
 }
