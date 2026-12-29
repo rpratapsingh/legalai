@@ -26,6 +26,11 @@ const matter = (role: Matter["role"] = "owner"): Matter => ({
   opposingParty: "",
   court: "",
   caseNumber: "",
+  clientGoal: "",
+  practiceAreas: [],
+  matterNumber: "",
+  description: "",
+  ourSide: "",
 });
 const rule = (id: string, over: Partial<ContractRule> = {}): ContractRule => ({
   id,

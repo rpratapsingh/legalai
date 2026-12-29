@@ -27,7 +27,7 @@ var logKinds = map[ActivityKind][]string{
 	ActivitySignin:    {"session"},
 	ActivityUse:       {"matter.opened", "question", "source", "files", "work", "record"},
 	ActivityFiles:     {"file", "folder"},
-	ActivityAccess:    {"matter.created", "client", "member", "group", "owner", "wall", "person", "sync", "usage"},
+	ActivityAccess:    {"matter.created", "matter.edited", "firm", "client", "member", "group", "owner", "wall", "person", "sync", "usage"},
 	ActivityDeletions: {"deletion", "hold"},
 	ActivityExports:   {"file", "log"},
 	ActivityLibrary:   {"library"},
@@ -116,6 +116,7 @@ func ownMatter(f logFilter) *uuid.UUID {
 type logDetail struct {
 	Gone                     bool
 	Admin, Active, In        *bool
+	Automatic                *bool // the firm's switch for work legalAI does by itself
 	What, Format, Kind, Role string
 	On, How                  string // a lawyer's decision on the AI's work
 	Files                    []uuid.UUID
@@ -224,6 +225,13 @@ func said(action, about string, detail logDetail) string {
 		return "Added a client"
 	case "matter.created":
 		return "Created the matter"
+	case "matter.edited":
+		return "Changed the matter's details"
+	case "firm.automatic_work":
+		if detail.Automatic != nil && *detail.Automatic {
+			return "Let legalAI work by itself after files are added"
+		}
+		return "Stopped legalAI working by itself after files are added"
 	case "matter.opened":
 		return "Opened the matter"
 	case "member.changed":
@@ -272,7 +280,7 @@ func said(action, about string, detail logDetail) string {
 	case "files.searched":
 		return "Searched the files"
 	case "work.started":
-		return map[string]string{"task": "Started a longer task", "part": "Asked a part of a task again", "table": "Started filling a table", "dates": "Started looking for dates", "problems": "Started looking for problems", "draft": "Started writing a draft", "contract": "Started reviewing a contract"}[detail.Kind] + map[bool]string{true: "Started work", false: ""}[detail.Kind == ""]
+		return map[string]string{"task": "Started a longer task", "part": "Asked a part of a task again", "table": "Started filling a table", "dates": "Started looking for dates", "problems": "Started looking for problems", "draft": "Started writing a draft", "contract": "Started reviewing a contract", "brief": "Asked legalAI to go over the matter"}[detail.Kind] + map[bool]string{true: "Started work", false: ""}[detail.Kind == ""]
 	case "file.added":
 		return "Uploaded a file"
 	case "file.opened":

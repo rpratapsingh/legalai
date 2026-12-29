@@ -971,6 +971,43 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/matters/{matterId}/brief": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                matterId: components["parameters"]["MatterId"];
+            };
+            cookie?: never;
+        };
+        /** @description The matter's dashboard: the case summary legalAI wrote the last time it went over the whole matter, the next deadlines, and what waits to be settled. */
+        get: operations["getBrief"];
+        put?: never;
+        /** @description For editors. Go over the whole matter now, once no file is still being read. Counts against the monthly limit, also when the firm has switched off work by itself. Sending the same id again asks once. */
+        post: operations["askBrief"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/matter-form": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** @description Proposes the fields of a new matter from a lawyer's own description of it. Nothing is saved; the lawyer checks the form. 429 when the monthly limit is used up. */
+        post: operations["fillMatterForm"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/problem-runs/{runId}/stop": {
         parameters: {
             query?: never;
@@ -1868,6 +1905,84 @@ export interface components {
             files: number;
             filesDone: number;
             notRead: string[];
+        };
+        BriefSource: {
+            /** Format: uuid */
+            fileId: string;
+            /** @description The file. */
+            title: string;
+            /** Format: uuid */
+            passageId: string;
+            page: number;
+            quote: string;
+        };
+        BriefParagraph: {
+            text: string;
+            sources: components["schemas"]["BriefSource"][];
+        };
+        Deadline: {
+            /** Format: uuid */
+            id: string;
+            /**
+             * @description date: written in a file as a deadline. time_limit: worked out by our code from a period such as fifteen days of receipt.
+             * @enum {string}
+             */
+            kind: "date" | "time_limit";
+            /** Format: date */
+            day: string;
+            sentence: string;
+            /** Format: uuid */
+            fileId: string;
+            fileName: string;
+            page: number;
+            /** Format: uuid */
+            passageId: string;
+            /** @enum {string} */
+            review: "open" | "confirmed";
+        };
+        BriefCounts: {
+            /** @description Open contradictions between files. */
+            disagreements: number;
+            /** @description Open papers the files name that the matter lacks. */
+            missing: number;
+            risks: number;
+            /** @description Dates found that were not dismissed. */
+            dates: number;
+            drafts: number;
+        };
+        Brief: {
+            /**
+             * @description The last time legalAI went over the matter. none: never yet.
+             * @enum {string}
+             */
+            state: "none" | "working" | "done" | "failed";
+            /** Format: date-time */
+            startedAt?: string;
+            /** Format: date-time */
+            finishedAt?: string;
+            /** @description A lawyer asked for it; otherwise it ran by itself after files were read. */
+            asked?: boolean;
+            paragraphs: components["schemas"]["BriefParagraph"][];
+            /** @description Paragraphs left out because they failed their checks. */
+            removed: number;
+            /** @description Paragraphs not shown because a file they quote is in the trash. */
+            hidden: number;
+            /** @description The next five, from today on. */
+            deadlines: components["schemas"]["Deadline"][];
+            counts: components["schemas"]["BriefCounts"];
+        };
+        MatterForm: {
+            name: string;
+            clientName: string;
+            /** @enum {string} */
+            kind: "litigation" | "due_diligence" | "contract" | "advisory";
+            opposingParty: string;
+            court: string;
+            caseNumber: string;
+            clientGoal: string;
+            practiceAreas: string[];
+            ourSide: string;
+            description: string;
         };
         ProblemList: {
             problems: components["schemas"]["Problem"][];
@@ -3287,6 +3402,81 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content?: never;
+            };
+        };
+    };
+    getBrief: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                matterId: components["parameters"]["MatterId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description ok */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Brief"];
+                };
+            };
+        };
+    };
+    askBrief: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                matterId: components["parameters"]["MatterId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    /** Format: uuid */
+                    id: string;
+                };
+            };
+        };
+        responses: {
+            /** @description asked */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    fillMatterForm: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    description: string;
+                };
+            };
+        };
+        responses: {
+            /** @description ok */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MatterForm"];
+                };
             };
         };
     };

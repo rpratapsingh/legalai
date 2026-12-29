@@ -20,6 +20,11 @@ const matter = (role: Matter["role"] = "owner"): Matter => ({
   opposingParty: "",
   court: "",
   caseNumber: "",
+  clientGoal: "",
+  practiceAreas: [],
+  matterNumber: "",
+  description: "",
+  ourSide: "",
 });
 const place = (title: string, quote: string) => ({ passageId: title, title, page: 1, quote });
 const problem = (over: Partial<Problem> = {}): Problem => ({

@@ -331,8 +331,9 @@ var FileJobService_ServiceDesc = grpc.ServiceDesc{
 }
 
 const (
-	WorkService_OpenWork_FullMethodName = "/legalai.core.v1.WorkService/OpenWork"
-	WorkService_EndWork_FullMethodName  = "/legalai.core.v1.WorkService/EndWork"
+	WorkService_OpenWork_FullMethodName   = "/legalai.core.v1.WorkService/OpenWork"
+	WorkService_EndWork_FullMethodName    = "/legalai.core.v1.WorkService/EndWork"
+	WorkService_BeginBrief_FullMethodName = "/legalai.core.v1.WorkService/BeginBrief"
 )
 
 // WorkServiceClient is the client API for WorkService service.
@@ -344,6 +345,11 @@ const (
 type WorkServiceClient interface {
 	OpenWork(ctx context.Context, in *OpenWorkRequest, opts ...grpc.CallOption) (*OpenWorkResponse, error)
 	EndWork(ctx context.Context, in *EndWorkRequest, opts ...grpc.CallOption) (*EndWorkResponse, error)
+	// Before legalAI goes over a whole matter by itself. may is false when the firm
+	// has switched that off or its monthly limit is used up. reading counts the
+	// files still being read; the work begins only when there are none, and from
+	// then on the next file read waits for new work.
+	BeginBrief(ctx context.Context, in *BeginBriefRequest, opts ...grpc.CallOption) (*BeginBriefResponse, error)
 }
 
 type workServiceClient struct {
@@ -374,6 +380,16 @@ func (c *workServiceClient) EndWork(ctx context.Context, in *EndWorkRequest, opt
 	return out, nil
 }
 
+func (c *workServiceClient) BeginBrief(ctx context.Context, in *BeginBriefRequest, opts ...grpc.CallOption) (*BeginBriefResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(BeginBriefResponse)
+	err := c.cc.Invoke(ctx, WorkService_BeginBrief_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
 // WorkServiceServer is the server API for WorkService service.
 // All implementations must embed UnimplementedWorkServiceServer
 // for forward compatibility.
@@ -383,6 +399,11 @@ func (c *workServiceClient) EndWork(ctx context.Context, in *EndWorkRequest, opt
 type WorkServiceServer interface {
 	OpenWork(context.Context, *OpenWorkRequest) (*OpenWorkResponse, error)
 	EndWork(context.Context, *EndWorkRequest) (*EndWorkResponse, error)
+	// Before legalAI goes over a whole matter by itself. may is false when the firm
+	// has switched that off or its monthly limit is used up. reading counts the
+	// files still being read; the work begins only when there are none, and from
+	// then on the next file read waits for new work.
+	BeginBrief(context.Context, *BeginBriefRequest) (*BeginBriefResponse, error)
 	mustEmbedUnimplementedWorkServiceServer()
 }
 
@@ -398,6 +419,9 @@ func (UnimplementedWorkServiceServer) OpenWork(context.Context, *OpenWorkRequest
 }
 func (UnimplementedWorkServiceServer) EndWork(context.Context, *EndWorkRequest) (*EndWorkResponse, error) {
 	return nil, status.Error(codes.Unimplemented, "method EndWork not implemented")
+}
+func (UnimplementedWorkServiceServer) BeginBrief(context.Context, *BeginBriefRequest) (*BeginBriefResponse, error) {
+	return nil, status.Error(codes.Unimplemented, "method BeginBrief not implemented")
 }
 func (UnimplementedWorkServiceServer) mustEmbedUnimplementedWorkServiceServer() {}
 func (UnimplementedWorkServiceServer) testEmbeddedByValue()                     {}
@@ -456,6 +480,24 @@ func _WorkService_EndWork_Handler(srv interface{}, ctx context.Context, dec func
 	return interceptor(ctx, in, info, handler)
 }
 
+func _WorkService_BeginBrief_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(BeginBriefRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(WorkServiceServer).BeginBrief(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: WorkService_BeginBrief_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(WorkServiceServer).BeginBrief(ctx, req.(*BeginBriefRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
 // WorkService_ServiceDesc is the grpc.ServiceDesc for WorkService service.
 // It's only intended for direct use with grpc.RegisterService,
 // and not to be introspected or modified (even as a copy)
@@ -470,6 +512,10 @@ var WorkService_ServiceDesc = grpc.ServiceDesc{
 		{
 			MethodName: "EndWork",
 			Handler:    _WorkService_EndWork_Handler,
+		},
+		{
+			MethodName: "BeginBrief",
+			Handler:    _WorkService_BeginBrief_Handler,
 		},
 	},
 	Streams:  []grpc.StreamDesc{},
@@ -1075,6 +1121,7 @@ var DeletionService_ServiceDesc = grpc.ServiceDesc{
 const (
 	MatterService_StartWork_FullMethodName       = "/legalai.core.v1.MatterService/StartWork"
 	MatterService_ListReadyFiles_FullMethodName  = "/legalai.core.v1.MatterService/ListReadyFiles"
+	MatterService_CheckLimit_FullMethodName      = "/legalai.core.v1.MatterService/CheckLimit"
 	MatterService_RecordExport_FullMethodName    = "/legalai.core.v1.MatterService/RecordExport"
 	MatterService_CopyWithChanges_FullMethodName = "/legalai.core.v1.MatterService/CopyWithChanges"
 	MatterService_FindChanges_FullMethodName     = "/legalai.core.v1.MatterService/FindChanges"
@@ -1088,6 +1135,9 @@ const (
 type MatterServiceClient interface {
 	StartWork(ctx context.Context, in *StartWorkRequest, opts ...grpc.CallOption) (*StartWorkResponse, error)
 	ListReadyFiles(ctx context.Context, in *ListReadyFilesRequest, opts ...grpc.CallOption) (*ListReadyFilesResponse, error)
+	// RESOURCE_EXHAUSTED when the firm's monthly limit is used up. For a model call
+	// that belongs to no matter yet, such as filling in a new matter.
+	CheckLimit(ctx context.Context, in *CheckLimitRequest, opts ...grpc.CallOption) (*CheckLimitResponse, error)
 	// Writes to the activity log that this person takes a file out of the matter. No file is given without it.
 	RecordExport(ctx context.Context, in *RecordExportRequest, opts ...grpc.CallOption) (*RecordExportResponse, error)
 	// Adds a copy of a Word file to the matter, with changes that a lawyer accepted as
@@ -1119,6 +1169,16 @@ func (c *matterServiceClient) ListReadyFiles(ctx context.Context, in *ListReadyF
 	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
 	out := new(ListReadyFilesResponse)
 	err := c.cc.Invoke(ctx, MatterService_ListReadyFiles_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *matterServiceClient) CheckLimit(ctx context.Context, in *CheckLimitRequest, opts ...grpc.CallOption) (*CheckLimitResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(CheckLimitResponse)
+	err := c.cc.Invoke(ctx, MatterService_CheckLimit_FullMethodName, in, out, cOpts...)
 	if err != nil {
 		return nil, err
 	}
@@ -1163,6 +1223,9 @@ func (c *matterServiceClient) FindChanges(ctx context.Context, in *FindChangesRe
 type MatterServiceServer interface {
 	StartWork(context.Context, *StartWorkRequest) (*StartWorkResponse, error)
 	ListReadyFiles(context.Context, *ListReadyFilesRequest) (*ListReadyFilesResponse, error)
+	// RESOURCE_EXHAUSTED when the firm's monthly limit is used up. For a model call
+	// that belongs to no matter yet, such as filling in a new matter.
+	CheckLimit(context.Context, *CheckLimitRequest) (*CheckLimitResponse, error)
 	// Writes to the activity log that this person takes a file out of the matter. No file is given without it.
 	RecordExport(context.Context, *RecordExportRequest) (*RecordExportResponse, error)
 	// Adds a copy of a Word file to the matter, with changes that a lawyer accepted as
@@ -1185,6 +1248,9 @@ func (UnimplementedMatterServiceServer) StartWork(context.Context, *StartWorkReq
 }
 func (UnimplementedMatterServiceServer) ListReadyFiles(context.Context, *ListReadyFilesRequest) (*ListReadyFilesResponse, error) {
 	return nil, status.Error(codes.Unimplemented, "method ListReadyFiles not implemented")
+}
+func (UnimplementedMatterServiceServer) CheckLimit(context.Context, *CheckLimitRequest) (*CheckLimitResponse, error) {
+	return nil, status.Error(codes.Unimplemented, "method CheckLimit not implemented")
 }
 func (UnimplementedMatterServiceServer) RecordExport(context.Context, *RecordExportRequest) (*RecordExportResponse, error) {
 	return nil, status.Error(codes.Unimplemented, "method RecordExport not implemented")
@@ -1248,6 +1314,24 @@ func _MatterService_ListReadyFiles_Handler(srv interface{}, ctx context.Context,
 	}
 	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
 		return srv.(MatterServiceServer).ListReadyFiles(ctx, req.(*ListReadyFilesRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _MatterService_CheckLimit_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(CheckLimitRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(MatterServiceServer).CheckLimit(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: MatterService_CheckLimit_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(MatterServiceServer).CheckLimit(ctx, req.(*CheckLimitRequest))
 	}
 	return interceptor(ctx, in, info, handler)
 }
@@ -1320,6 +1404,10 @@ var MatterService_ServiceDesc = grpc.ServiceDesc{
 		{
 			MethodName: "ListReadyFiles",
 			Handler:    _MatterService_ListReadyFiles_Handler,
+		},
+		{
+			MethodName: "CheckLimit",
+			Handler:    _MatterService_CheckLimit_Handler,
 		},
 		{
 			MethodName: "RecordExport",

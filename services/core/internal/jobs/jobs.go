@@ -3,19 +3,41 @@ package jobs
 
 import (
 	"context"
+	"time"
 
 	"github.com/google/uuid"
 	enums "go.temporal.io/api/enums/v1"
 	"go.temporal.io/sdk/client"
 )
 
-// Names shared with the ingest service; they are part of the contract.
+// Names shared with the ingest and agents services; they are part of the contract.
 const (
 	IngestQueue = "ingest"
 	ReadFile    = "ReadFile"
+	AgentsQueue = "agents"
+	BriefMatter = "BriefMatter"
+	BriefSignal = "files"
 )
 
-type Starter struct{ Temporal client.Client }
+type Starter struct {
+	Temporal client.Client
+	// BriefAfter is how long a matter must have no newly read file before it is
+	// gone over. Zero means three minutes.
+	BriefAfter time.Duration
+}
+
+// Brief hands the agents' run that goes over a matter the work to do it with,
+// starting the run if there is none. Each call starts its wait again.
+func (s Starter) Brief(ctx context.Context, matter, work uuid.UUID) error {
+	after := s.BriefAfter
+	if after <= 0 {
+		after = 3 * time.Minute
+	}
+	_, err := s.Temporal.SignalWithStartWorkflow(ctx, "brief-"+matter.String(), BriefSignal, work.String(), client.StartWorkflowOptions{
+		TaskQueue: AgentsQueue, WorkflowIDReusePolicy: enums.WORKFLOW_ID_REUSE_POLICY_ALLOW_DUPLICATE,
+	}, BriefMatter, matter.String(), int(after/time.Second))
+	return err
+}
 
 // ReadFile starts reading an upload. Starting it twice runs it once.
 func (s Starter) ReadFile(ctx context.Context, document uuid.UUID) error {

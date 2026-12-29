@@ -4,6 +4,7 @@ import { useState } from "react";
 import { Link, Outlet, useNavigate, useParams, useSearch } from "@tanstack/react-router";
 import { Dates, DateChecks } from "./chronology";
 import { canEdit, useThreads, useWaiting, useWork, waitsIn } from "./data";
+import { Dashboard } from "./dashboard";
 import { MatterFiles } from "./files";
 import { Contracts, ContractView } from "./contracts";
 import { Drafts, DraftView } from "./drafts";
@@ -45,7 +46,8 @@ export function MatterLayout() {
   const p = matter.data;
   const waits = waitsIn(waiting.data, matterId);
   const tabs = [
-    ["/matters/$matterId", "Threads"],
+    ["/matters/$matterId", "Dashboard"],
+    ["/matters/$matterId/threads", "Threads"],
     ["/matters/$matterId/work", "Work"],
     ["/matters/$matterId/tables", "Tables"],
     ["/matters/$matterId/drafts", "Drafts"],
@@ -112,6 +114,10 @@ export function MatterLayout() {
   );
 }
 
+export function DashboardTab() {
+  const matter = useQuery(matterQuery(useMatterId()));
+  return <Page>{matter.data && <Dashboard key={matter.data.id} matter={matter.data} />}</Page>;
+}
 export function FilesTab() {
   const matter = useQuery(matterQuery(useMatterId()));
   return <Page>{matter.data && <MatterFiles matter={matter.data} />}</Page>;

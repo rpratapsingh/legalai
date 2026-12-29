@@ -1,0 +1,15 @@
+# Written by lawyers and engineers. Raise the version with every change.
+# What legalAI does by itself once a matter's files are read: the chronology and
+# the problem finder run as they always do, and then this summary is written.
+name: case_summary
+version: 1
+job: research_answer
+limits:
+  files: 40          # the files it reads, newest first; the summary says when there are more
+  passages: 4        # from the start of each file
+  paragraphs: 6
+request: |
+  Write a short case summary of this legal matter for the lawyers working on it.
+  Say who the parties are, what the matter is about, what has happened so far and what is in dispute or open.
+  Write at most six short paragraphs of plain sentences. Each sentence states only what the sources say.
+  Do not give advice, and do not guess what is not written.

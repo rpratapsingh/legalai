@@ -67,9 +67,11 @@ load-firm-drop: ## Delete legalai_load and everything in it: make load-firm-drop
 	CONFIRM=$(CONFIRM) go run ./infra/load/firm drop
 test-flow:   ## Use the whole product through the real gateway (needs `make dev`)
 	python3 infra/local/test_signin.py && python3 infra/local/test_ways.py && python3 infra/local/test_firms.py && python3 infra/local/test_people.py && python3 infra/local/test_library.py && python3 infra/local/test_research.py
+	cd infra/local && python3 automatic.py off  # each flow looks at its own work; the two about it switch it on
 	cd infra/local && MUST_ANSWER=1 ../../services/docproc/.venv/bin/python test_upload.py
 	cd infra/local && ../../services/docproc/.venv/bin/python test_kinds.py
 	cd infra/local && ../../services/docproc/.venv/bin/python test_reading.py
+	cd infra/local && ../../services/docproc/.venv/bin/python test_dashboard.py
 	cd infra/local && ../../services/docproc/.venv/bin/python test_chronology.py
 	cd infra/local && ../../services/docproc/.venv/bin/python test_tables.py
 	cd infra/local && ../../services/docproc/.venv/bin/python test_drafts.py
@@ -84,6 +86,7 @@ test-flow:   ## Use the whole product through the real gateway (needs `make dev`
 	cd infra/local && ../../services/docproc/.venv/bin/python test_addin.py
 	cd infra/local && ../../services/docproc/.venv/bin/python test_reference.py
 	cd infra/local && ../../services/docproc/.venv/bin/python test_records.py
+	cd infra/local && python3 automatic.py on
 test-big:     ## Read 10,000 invented pages and check every answer (needs `MODEL_PROFILE=big make dev`)
 	cd infra/local && ../../services/docproc/.venv/bin/python -u test_big.py
 evals:       ## Measure search, guardrails and answers against evals/ (needs `make dev`)

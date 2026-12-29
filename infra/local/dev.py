@@ -44,6 +44,8 @@ if load := os.environ.get("LOAD_DB"):
             env[name] = value.replace("/legalai?", f"/{load}?")
     print(f"*** serving the invented load firm in {load}, not your local firms ***", flush=True)
 
+env.setdefault("BRIEF_AFTER", "1m")  # one person at one computer: go over a matter sooner
+
 # With the observe kit running (make observe), every request's trace goes to Jaeger.
 with socket.socket() as probe:
     probe.settimeout(0.2)

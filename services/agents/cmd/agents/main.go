@@ -42,6 +42,7 @@ import (
 	"legalai.local/legalai/libs/go/usage"
 	"legalai.local/legalai/recipes"
 	"legalai.local/legalai/services/agents/internal/api"
+	"legalai.local/legalai/services/agents/internal/brief"
 	"legalai.local/legalai/services/agents/internal/contracts"
 	"legalai.local/legalai/services/agents/internal/drafts"
 	"legalai.local/legalai/services/agents/internal/erasing"
@@ -198,6 +199,14 @@ func (s starter) StopContract(ctx context.Context, run uuid.UUID) error {
 	return err
 }
 
+// Brief goes over the matter as soon as no file is still being read.
+func (s starter) Brief(ctx context.Context, matter, work uuid.UUID) error {
+	_, err := s.SignalWithStartWorkflow(ctx, "brief-"+matter.String(), brief.Now, work.String(), client.StartWorkflowOptions{
+		TaskQueue: runs.Queue, WorkflowIDReusePolicy: enums.WORKFLOW_ID_REUSE_POLICY_ALLOW_DUPLICATE,
+	}, brief.WorkflowName, matter.String(), 0)
+	return err
+}
+
 func (s starter) Tell(ctx context.Context, task uuid.UUID, what string) error {
 	return s.SignalWorkflow(ctx, "task-"+task.String(), "", tasks.Signal, what)
 }
@@ -233,6 +242,13 @@ func serve(ctx context.Context, web, work bool) error {
 	problemRecipe, err := recipes.LoadProblems()
 	if err != nil {
 		return err
+	}
+	briefRecipe, err := recipes.LoadBrief()
+	if err != nil {
+		return err
+	}
+	if _, ok := known["chronology"]; !ok {
+		return errors.New("the chronology recipe is missing")
 	}
 	db, err := firmdb.Open(ctx, os.Getenv("AGENTS_DB_WRITE_URL"), os.Getenv("AGENTS_DB_READ_URL"))
 	if err != nil {
@@ -285,6 +301,9 @@ func serve(ctx context.Context, web, work bool) error {
 		w.RegisterWorkflowWithOptions(problems.FindProblems, workflow.RegisterOptions{Name: problems.WorkflowName})
 		w.RegisterActivityWithOptions(&problems.Activities{Base: job.Base{DB: db, Work: corepb.NewWorkServiceClient(links["CORE_GRPC_ADDR"]), Public: key}, Matters: core, Files: spb.NewSearchServiceClient(links["SEARCH_ADDR"]),
 			Models: mpb.NewModelGatewayServiceClient(links["MODELGW_ADDR"]), Recipe: problemRecipe, Batch: sources}, activity.RegisterOptions{Name: problems.Prefix})
+		w.RegisterWorkflowWithOptions(brief.BriefMatter, workflow.RegisterOptions{Name: brief.WorkflowName})
+		w.RegisterActivityWithOptions(&brief.Activities{Base: job.Base{DB: db, Work: corepb.NewWorkServiceClient(links["CORE_GRPC_ADDR"]), Public: key}, Matters: core, Files: spb.NewSearchServiceClient(links["SEARCH_ADDR"]),
+			Models: mpb.NewModelGatewayServiceClient(links["MODELGW_ADDR"]), Recipe: briefRecipe, Chronology: known["chronology"], Problems: problemRecipe}, activity.RegisterOptions{Name: brief.Prefix})
 		w.RegisterActivityWithOptions((&erasing.Eraser{DB: db, Files: spb.NewSearchEraseServiceClient(links["SEARCH_ADDR"]), Threads: rpb.NewThreadEraseServiceClient(links["RESEARCH_GRPC_ADDR"]), Records: mpb.NewRecordEraseServiceClient(links["MODELGW_ADDR"])}).EraseWork, activity.RegisterOptions{Name: erasing.Name})
 		if err := w.Start(); err != nil {
 			return err
@@ -293,7 +312,7 @@ func serve(ctx context.Context, web, work bool) error {
 	}
 	errs := make(chan error, 1)
 	if web {
-		s := &http.Server{Addr: os.Getenv("AGENTS_ADDR"), Handler: api.New(api.Needs{DB: db, Core: core, Threads: threads, Law: law, Jobs: starter{t}, Recipes: known, Agents: agents, Table: table, Problems: problemRecipe, Draft: draft, Contract: contract, Library: corepb.NewLibraryServiceClient(links["CORE_GRPC_ADDR"]), Decisions: corepb.NewDecisionServiceClient(links["CORE_GRPC_ADDR"]), Key: key}), ReadHeaderTimeout: 5 * time.Second, ReadTimeout: 15 * time.Second, WriteTimeout: 30 * time.Second, IdleTimeout: 2 * time.Minute}
+		s := &http.Server{Addr: os.Getenv("AGENTS_ADDR"), Handler: api.New(api.Needs{DB: db, Core: core, Threads: threads, Law: law, Jobs: starter{t}, Recipes: known, Agents: agents, Table: table, Problems: problemRecipe, Models: mpb.NewModelGatewayServiceClient(links["MODELGW_ADDR"]), Draft: draft, Contract: contract, Library: corepb.NewLibraryServiceClient(links["CORE_GRPC_ADDR"]), Decisions: corepb.NewDecisionServiceClient(links["CORE_GRPC_ADDR"]), Key: key}), ReadHeaderTimeout: 5 * time.Second, ReadTimeout: 15 * time.Second, WriteTimeout: 30 * time.Second, IdleTimeout: 2 * time.Minute}
 		go func() { errs <- s.ListenAndServe() }()
 		defer func() {
 			bye, cancel := context.WithTimeout(context.Background(), 20*time.Second)

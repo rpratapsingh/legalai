@@ -139,7 +139,9 @@ func serve(ctx context.Context) error {
 	public.Post("/v1/auth/logout", si.Logout)
 	public.Post("/v1/auth/addin", si.StartAddin)
 	public.Post("/v1/auth/addin/end", si.EndAddin)
-	public.Mount("/", api.New(db, store, jobs.Starter{Temporal: temporal}, searchpb.NewSearchServiceClient(search), ingestpb.NewUnlockServiceClient(ingest), ingestpb.NewWordServiceClient(ingest), invites, key.Public().(ed25519.PublicKey)))
+	after, _ := time.ParseDuration(os.Getenv("BRIEF_AFTER")) // empty: the default
+	starter := jobs.Starter{Temporal: temporal, BriefAfter: after}
+	public.Mount("/", api.New(db, store, starter, searchpb.NewSearchServiceClient(search), ingestpb.NewUnlockServiceClient(ingest), ingestpb.NewWordServiceClient(ingest), invites, key.Public().(ed25519.PublicKey)))
 	internal := http.NewServeMux()
 	internal.HandleFunc("/internal/session/", si.Check)
 
@@ -149,13 +151,13 @@ func serve(ctx context.Context) error {
 	// was asked through its own port.
 	guard := grpc.UnaryInterceptor(work.Guard(key.Public().(ed25519.PublicKey)))
 	forAgents, forIngest, forModels, forResearch := rpc.NewServer(guard), rpc.NewServer(guard), rpc.NewServer(guard), rpc.NewServer(guard)
-	tasks := &work.Server{DB: db, Key: key, Word: ingestpb.NewWordServiceClient(ingest), Reader: jobs.Starter{Temporal: temporal}}
+	tasks := &work.Server{DB: db, Key: key, Word: ingestpb.NewWordServiceClient(ingest), Reader: starter}
 	corepb.RegisterWorkServiceServer(forAgents, tasks)
 	corepb.RegisterMatterServiceServer(forAgents, tasks)
 	corepb.RegisterLibraryServiceServer(forAgents, &work.Library{DB: db})
 	corepb.RegisterDecisionServiceServer(forAgents, &work.Decisions{DB: db})
 	corepb.RegisterActivityServiceServer(forResearch, &work.Activity{DB: db})
-	corepb.RegisterFileJobServiceServer(forIngest, &filejobs.Server{DB: db, Key: key})
+	corepb.RegisterFileJobServiceServer(forIngest, &filejobs.Server{DB: db, Key: key, Briefs: starter})
 	corepb.RegisterDeletionServiceServer(forIngest, &work.Eraser{DB: db})
 	corepb.RegisterUsageServiceServer(forModels, &work.Usage{DB: db})
 	go work.WatchErasing(ctx, db)

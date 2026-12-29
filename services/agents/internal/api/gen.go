@@ -17,6 +17,30 @@ import (
 	openapi_types "github.com/oapi-codegen/runtime/types"
 )
 
+// Defines values for BriefState.
+const (
+	BriefStateDone    BriefState = "done"
+	BriefStateFailed  BriefState = "failed"
+	BriefStateNone    BriefState = "none"
+	BriefStateWorking BriefState = "working"
+)
+
+// Valid indicates whether the value is a known member of the BriefState enum.
+func (e BriefState) Valid() bool {
+	switch e {
+	case BriefStateDone:
+		return true
+	case BriefStateFailed:
+		return true
+	case BriefStateNone:
+		return true
+	case BriefStateWorking:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for CellEditAction.
 const (
 	CellEditActionConfirmed CellEditAction = "confirmed"
@@ -124,25 +148,25 @@ func (e ChronologyRunStatus) Valid() bool {
 
 // Defines values for ColumnKind.
 const (
-	Amount ColumnKind = "amount"
-	Choice ColumnKind = "choice"
-	Date   ColumnKind = "date"
-	Text   ColumnKind = "text"
-	YesNo  ColumnKind = "yes_no"
+	ColumnKindAmount ColumnKind = "amount"
+	ColumnKindChoice ColumnKind = "choice"
+	ColumnKindDate   ColumnKind = "date"
+	ColumnKindText   ColumnKind = "text"
+	ColumnKindYesNo  ColumnKind = "yes_no"
 )
 
 // Valid indicates whether the value is a known member of the ColumnKind enum.
 func (e ColumnKind) Valid() bool {
 	switch e {
-	case Amount:
+	case ColumnKindAmount:
 		return true
-	case Choice:
+	case ColumnKindChoice:
 		return true
-	case Date:
+	case ColumnKindDate:
 		return true
-	case Text:
+	case ColumnKindText:
 		return true
-	case YesNo:
+	case ColumnKindYesNo:
 		return true
 	default:
 		return false
@@ -215,6 +239,42 @@ func (e DateCheckKind) Valid() bool {
 	case DateCheckKindTimeLimit:
 		return true
 	case DateCheckKindYearMissing:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for DeadlineKind.
+const (
+	DeadlineKindDate      DeadlineKind = "date"
+	DeadlineKindTimeLimit DeadlineKind = "time_limit"
+)
+
+// Valid indicates whether the value is a known member of the DeadlineKind enum.
+func (e DeadlineKind) Valid() bool {
+	switch e {
+	case DeadlineKindDate:
+		return true
+	case DeadlineKindTimeLimit:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for DeadlineReview.
+const (
+	DeadlineReviewConfirmed DeadlineReview = "confirmed"
+	DeadlineReviewOpen      DeadlineReview = "open"
+)
+
+// Valid indicates whether the value is a known member of the DeadlineReview enum.
+func (e DeadlineReview) Valid() bool {
+	switch e {
+	case DeadlineReviewConfirmed:
+		return true
+	case DeadlineReviewOpen:
 		return true
 	default:
 		return false
@@ -445,22 +505,22 @@ func (e EditNotMadeReason) Valid() bool {
 
 // Defines values for FoundDateKind.
 const (
-	Deadline  FoundDateKind = "deadline"
-	Event     FoundDateKind = "event"
-	Reference FoundDateKind = "reference"
-	Unsorted  FoundDateKind = "unsorted"
+	FoundDateKindDeadline  FoundDateKind = "deadline"
+	FoundDateKindEvent     FoundDateKind = "event"
+	FoundDateKindReference FoundDateKind = "reference"
+	FoundDateKindUnsorted  FoundDateKind = "unsorted"
 )
 
 // Valid indicates whether the value is a known member of the FoundDateKind enum.
 func (e FoundDateKind) Valid() bool {
 	switch e {
-	case Deadline:
+	case FoundDateKindDeadline:
 		return true
-	case Event:
+	case FoundDateKindEvent:
 		return true
-	case Reference:
+	case FoundDateKindReference:
 		return true
-	case Unsorted:
+	case FoundDateKindUnsorted:
 		return true
 	default:
 		return false
@@ -494,6 +554,30 @@ func (e LaterKind) Valid() bool {
 	case Referred:
 		return true
 	case Superseded:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for MatterFormKind.
+const (
+	MatterFormKindAdvisory     MatterFormKind = "advisory"
+	MatterFormKindContract     MatterFormKind = "contract"
+	MatterFormKindDueDiligence MatterFormKind = "due_diligence"
+	MatterFormKindLitigation   MatterFormKind = "litigation"
+)
+
+// Valid indicates whether the value is a known member of the MatterFormKind enum.
+func (e MatterFormKind) Valid() bool {
+	switch e {
+	case MatterFormKindAdvisory:
+		return true
+	case MatterFormKindContract:
+		return true
+	case MatterFormKindDueDiligence:
+		return true
+	case MatterFormKindLitigation:
 		return true
 	default:
 		return false
@@ -1034,6 +1118,62 @@ func (e As) Valid() bool {
 	}
 }
 
+// Brief defines model for Brief.
+type Brief struct {
+	// Asked A lawyer asked for it; otherwise it ran by itself after files were read.
+	Asked  *bool       `json:"asked,omitempty"`
+	Counts BriefCounts `json:"counts"`
+
+	// Deadlines The next five, from today on.
+	Deadlines  []Deadline `json:"deadlines"`
+	FinishedAt *time.Time `json:"finishedAt,omitempty"`
+
+	// Hidden Paragraphs not shown because a file they quote is in the trash.
+	Hidden     int              `json:"hidden"`
+	Paragraphs []BriefParagraph `json:"paragraphs"`
+
+	// Removed Paragraphs left out because they failed their checks.
+	Removed   int        `json:"removed"`
+	StartedAt *time.Time `json:"startedAt,omitempty"`
+
+	// State The last time legalAI went over the matter. none: never yet.
+	State BriefState `json:"state"`
+}
+
+// BriefState The last time legalAI went over the matter. none: never yet.
+type BriefState string
+
+// BriefCounts defines model for BriefCounts.
+type BriefCounts struct {
+	// Dates Dates found that were not dismissed.
+	Dates int `json:"dates"`
+
+	// Disagreements Open contradictions between files.
+	Disagreements int `json:"disagreements"`
+	Drafts        int `json:"drafts"`
+
+	// Missing Open papers the files name that the matter lacks.
+	Missing int `json:"missing"`
+	Risks   int `json:"risks"`
+}
+
+// BriefParagraph defines model for BriefParagraph.
+type BriefParagraph struct {
+	Sources []BriefSource `json:"sources"`
+	Text    string        `json:"text"`
+}
+
+// BriefSource defines model for BriefSource.
+type BriefSource struct {
+	FileId    openapi_types.UUID `json:"fileId"`
+	Page      int                `json:"page"`
+	PassageId openapi_types.UUID `json:"passageId"`
+	Quote     string             `json:"quote"`
+
+	// Title The file.
+	Title string `json:"title"`
+}
+
 // Cell defines model for Cell.
 type Cell struct {
 	// Answer What the AI found. Dates are YYYY-MM-DD and amounts are written INR 250000.
@@ -1245,6 +1385,27 @@ type DateList struct {
 	TimeLimits []TimeLimit `json:"timeLimits"`
 }
 
+// Deadline defines model for Deadline.
+type Deadline struct {
+	Day      openapi_types.Date `json:"day"`
+	FileId   openapi_types.UUID `json:"fileId"`
+	FileName string             `json:"fileName"`
+	Id       openapi_types.UUID `json:"id"`
+
+	// Kind date: written in a file as a deadline. time_limit: worked out by our code from a period such as fifteen days of receipt.
+	Kind      DeadlineKind       `json:"kind"`
+	Page      int                `json:"page"`
+	PassageId openapi_types.UUID `json:"passageId"`
+	Review    DeadlineReview     `json:"review"`
+	Sentence  string             `json:"sentence"`
+}
+
+// DeadlineKind date: written in a file as a deadline. time_limit: worked out by our code from a period such as fifteen days of receipt.
+type DeadlineKind string
+
+// DeadlineReview defines model for Deadline.Review.
+type DeadlineReview string
+
 // Decision defines model for Decision.
 type Decision struct {
 	// Ends YYYY-MM-DD. The end date the lawyer saw. Needed to confirm a time limit that has one.
@@ -1454,6 +1615,23 @@ type LaterMark struct {
 	Confirmed *bool      `json:"confirmed,omitempty"`
 	Kind      *LaterKind `json:"kind,omitempty"`
 }
+
+// MatterForm defines model for MatterForm.
+type MatterForm struct {
+	CaseNumber    string         `json:"caseNumber"`
+	ClientGoal    string         `json:"clientGoal"`
+	ClientName    string         `json:"clientName"`
+	Court         string         `json:"court"`
+	Description   string         `json:"description"`
+	Kind          MatterFormKind `json:"kind"`
+	Name          string         `json:"name"`
+	OpposingParty string         `json:"opposingParty"`
+	OurSide       string         `json:"ourSide"`
+	PracticeAreas []string       `json:"practiceAreas"`
+}
+
+// MatterFormKind defines model for MatterForm.Kind.
+type MatterFormKind string
 
 // NewChronologyRun defines model for NewChronologyRun.
 type NewChronologyRun struct {
@@ -2111,6 +2289,16 @@ type ExportDraftParams struct {
 	Sources *bool `form:"sources,omitempty" json:"sources,omitempty"`
 }
 
+// FillMatterFormJSONBody defines body for FillMatterForm for application/json ContentType.
+type FillMatterFormJSONBody struct {
+	Description string `json:"description"`
+}
+
+// AskBriefJSONBody defines body for AskBrief for application/json ContentType.
+type AskBriefJSONBody struct {
+	Id openapi_types.UUID `json:"id"`
+}
+
 // ExportDatesParams defines parameters for ExportDates.
 type ExportDatesParams struct {
 	As As `form:"as" json:"as"`
@@ -2188,6 +2376,12 @@ type SetDraftReadyJSONRequestBody = DraftReady
 
 // WriteDraftJSONRequestBody defines body for WriteDraft for application/json ContentType.
 type WriteDraftJSONRequestBody = DraftWriting
+
+// FillMatterFormJSONRequestBody defines body for FillMatterForm for application/json ContentType.
+type FillMatterFormJSONRequestBody FillMatterFormJSONBody
+
+// AskBriefJSONRequestBody defines body for AskBrief for application/json ContentType.
+type AskBriefJSONRequestBody AskBriefJSONBody
 
 // StartChronologyRunJSONRequestBody defines body for StartChronologyRun for application/json ContentType.
 type StartChronologyRunJSONRequestBody = NewChronologyRun
@@ -2320,6 +2514,15 @@ type ServerInterface interface {
 
 	// (POST /v1/drafts/{draftId}/write)
 	WriteDraft(w http.ResponseWriter, r *http.Request, draftId DraftId)
+
+	// (POST /v1/matter-form)
+	FillMatterForm(w http.ResponseWriter, r *http.Request)
+
+	// (GET /v1/matters/{matterId}/brief)
+	GetBrief(w http.ResponseWriter, r *http.Request, matterId MatterId)
+
+	// (POST /v1/matters/{matterId}/brief)
+	AskBrief(w http.ResponseWriter, r *http.Request, matterId MatterId)
 
 	// (GET /v1/matters/{matterId}/chronology-runs)
 	ListChronologyRuns(w http.ResponseWriter, r *http.Request, matterId MatterId)
@@ -2573,6 +2776,21 @@ func (_ Unimplemented) StopDraft(w http.ResponseWriter, r *http.Request, draftId
 
 // (POST /v1/drafts/{draftId}/write)
 func (_ Unimplemented) WriteDraft(w http.ResponseWriter, r *http.Request, draftId DraftId) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// (POST /v1/matter-form)
+func (_ Unimplemented) FillMatterForm(w http.ResponseWriter, r *http.Request) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// (GET /v1/matters/{matterId}/brief)
+func (_ Unimplemented) GetBrief(w http.ResponseWriter, r *http.Request, matterId MatterId) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// (POST /v1/matters/{matterId}/brief)
+func (_ Unimplemented) AskBrief(w http.ResponseWriter, r *http.Request, matterId MatterId) {
 	w.WriteHeader(http.StatusNotImplemented)
 }
 
@@ -3521,6 +3739,72 @@ func (siw *ServerInterfaceWrapper) WriteDraft(w http.ResponseWriter, r *http.Req
 
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		siw.Handler.WriteDraft(w, r, draftId)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// FillMatterForm operation middleware
+func (siw *ServerInterfaceWrapper) FillMatterForm(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.FillMatterForm(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// GetBrief operation middleware
+func (siw *ServerInterfaceWrapper) GetBrief(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "matterId" -------------
+	var matterId MatterId
+
+	err = runtime.BindStyledParameterWithOptions("simple", "matterId", chi.URLParam(r, "matterId"), &matterId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "matterId", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.GetBrief(w, r, matterId)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// AskBrief operation middleware
+func (siw *ServerInterfaceWrapper) AskBrief(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "matterId" -------------
+	var matterId MatterId
+
+	err = runtime.BindStyledParameterWithOptions("simple", "matterId", chi.URLParam(r, "matterId"), &matterId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "matterId", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.AskBrief(w, r, matterId)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -4817,6 +5101,15 @@ func HandlerWithOptions(si ServerInterface, options ChiServerOptions) http.Handl
 		r.Post(options.BaseURL+"/v1/matters/{matterId}/problems", wrapper.FindProblems)
 	})
 	r.Group(func(r chi.Router) {
+		r.Get(options.BaseURL+"/v1/matters/{matterId}/brief", wrapper.GetBrief)
+	})
+	r.Group(func(r chi.Router) {
+		r.Post(options.BaseURL+"/v1/matters/{matterId}/brief", wrapper.AskBrief)
+	})
+	r.Group(func(r chi.Router) {
+		r.Post(options.BaseURL+"/v1/matter-form", wrapper.FillMatterForm)
+	})
+	r.Group(func(r chi.Router) {
 		r.Post(options.BaseURL+"/v1/problem-runs/{runId}/stop", wrapper.StopProblems)
 	})
 	r.Group(func(r chi.Router) {
@@ -5398,6 +5691,67 @@ type WriteDraft202Response struct {
 }
 
 func (response WriteDraft202Response) VisitWriteDraftResponse(w http.ResponseWriter) error {
+	w.WriteHeader(202)
+	return nil
+}
+
+type FillMatterFormRequestObject struct {
+	Body *FillMatterFormJSONRequestBody
+}
+
+type FillMatterFormResponseObject interface {
+	VisitFillMatterFormResponse(w http.ResponseWriter) error
+}
+
+type FillMatterForm200JSONResponse MatterForm
+
+func (response FillMatterForm200JSONResponse) VisitFillMatterFormResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetBriefRequestObject struct {
+	MatterId MatterId `json:"matterId"`
+}
+
+type GetBriefResponseObject interface {
+	VisitGetBriefResponse(w http.ResponseWriter) error
+}
+
+type GetBrief200JSONResponse Brief
+
+func (response GetBrief200JSONResponse) VisitGetBriefResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type AskBriefRequestObject struct {
+	MatterId MatterId `json:"matterId"`
+	Body     *AskBriefJSONRequestBody
+}
+
+type AskBriefResponseObject interface {
+	VisitAskBriefResponse(w http.ResponseWriter) error
+}
+
+type AskBrief202Response struct {
+}
+
+func (response AskBrief202Response) VisitAskBriefResponse(w http.ResponseWriter) error {
 	w.WriteHeader(202)
 	return nil
 }
@@ -6271,6 +6625,15 @@ type StrictServerInterface interface {
 
 	// (POST /v1/drafts/{draftId}/write)
 	WriteDraft(ctx context.Context, request WriteDraftRequestObject) (WriteDraftResponseObject, error)
+
+	// (POST /v1/matter-form)
+	FillMatterForm(ctx context.Context, request FillMatterFormRequestObject) (FillMatterFormResponseObject, error)
+
+	// (GET /v1/matters/{matterId}/brief)
+	GetBrief(ctx context.Context, request GetBriefRequestObject) (GetBriefResponseObject, error)
+
+	// (POST /v1/matters/{matterId}/brief)
+	AskBrief(ctx context.Context, request AskBriefRequestObject) (AskBriefResponseObject, error)
 
 	// (GET /v1/matters/{matterId}/chronology-runs)
 	ListChronologyRuns(ctx context.Context, request ListChronologyRunsRequestObject) (ListChronologyRunsResponseObject, error)
@@ -7247,6 +7610,96 @@ func (sh *strictHandler) WriteDraft(w http.ResponseWriter, r *http.Request, draf
 		sh.options.ResponseErrorHandlerFunc(w, r, err)
 	} else if validResponse, ok := response.(WriteDraftResponseObject); ok {
 		if err := validResponse.VisitWriteDraftResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// FillMatterForm operation middleware
+func (sh *strictHandler) FillMatterForm(w http.ResponseWriter, r *http.Request) {
+	var request FillMatterFormRequestObject
+
+	var body FillMatterFormJSONRequestBody
+	if err := runtime.BindJSONBody(r, &body); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.FillMatterForm(ctx, request.(FillMatterFormRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "FillMatterForm")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(FillMatterFormResponseObject); ok {
+		if err := validResponse.VisitFillMatterFormResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// GetBrief operation middleware
+func (sh *strictHandler) GetBrief(w http.ResponseWriter, r *http.Request, matterId MatterId) {
+	var request GetBriefRequestObject
+
+	request.MatterId = matterId
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.GetBrief(ctx, request.(GetBriefRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "GetBrief")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(GetBriefResponseObject); ok {
+		if err := validResponse.VisitGetBriefResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// AskBrief operation middleware
+func (sh *strictHandler) AskBrief(w http.ResponseWriter, r *http.Request, matterId MatterId) {
+	var request AskBriefRequestObject
+
+	request.MatterId = matterId
+
+	var body AskBriefJSONRequestBody
+	if err := runtime.BindJSONBody(r, &body); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.AskBrief(ctx, request.(AskBriefRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "AskBrief")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(AskBriefResponseObject); ok {
+		if err := validResponse.VisitAskBriefResponse(w); err != nil {
 			sh.options.ResponseErrorHandlerFunc(w, r, err)
 		}
 	} else if response != nil {

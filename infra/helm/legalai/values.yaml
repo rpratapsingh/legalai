@@ -70,7 +70,7 @@ services:
     callers: { http: [gateway] }
     settings: [CORE_GRPC_ADDR, SEARCH_ADDR, MODELGW_ADDR, CORPUS_ADDR, RESEARCH_GRPC_ADDR, TEMPORAL_ADDR, SCOPE_PUBLIC_KEY]
     secrets: [AGENTS_DB_WRITE_URL, AGENTS_DB_READ_URL]
-    reaches: [postgres, core, temporal, corpus, research]
+    reaches: [postgres, core, temporal, corpus, research, modelgw] # modelgw: a new matter's form from a description
     migrate: true
   agents-worker:
     image: agents
@@ -110,7 +110,7 @@ services:
     replicas: 2
     ports: { grpc: 9086 }
     listen: { MODELGW_ADDR: grpc }
-    callers: { grpc: [research, agents-worker, search, corpus, ingest] }
+    callers: { grpc: [research, agents, agents-worker, search, corpus, ingest] }
     settings: [OLLAMA_URL, CORE_USAGE_ADDR, SCOPE_PUBLIC_KEY]
     # The record of each model call for a matter: no record, no call.
     secrets: [MODELGW_DB_WRITE_URL, MODELGW_DB_READ_URL]

@@ -240,3 +240,32 @@ func LoadProblems() (r Problems, err error) {
 	}
 	return r, nil
 }
+
+//go:embed brief/case_summary.yaml
+var briefFile []byte
+
+// Brief is the recipe for the case summary written when legalAI goes over a whole
+// matter by itself.
+type Brief struct {
+	Name    string      `yaml:"name"`
+	Version int         `yaml:"version"`
+	Job     string      `yaml:"job"`
+	Request string      `yaml:"request"`
+	Limits  BriefLimits `yaml:"limits"`
+}
+
+type BriefLimits struct {
+	Files      int `yaml:"files"`
+	Passages   int `yaml:"passages"`
+	Paragraphs int `yaml:"paragraphs"`
+}
+
+func LoadBrief() (r Brief, err error) {
+	if err = yaml.UnmarshalWithOptions(briefFile, &r, yaml.Strict()); err != nil {
+		return r, fmt.Errorf("recipe case_summary: %w", err)
+	}
+	if r.Name != "case_summary" || r.Version < 1 || r.Job == "" || r.Request == "" || min(r.Limits.Files, r.Limits.Passages, r.Limits.Paragraphs) < 1 {
+		return r, errors.New("recipe case_summary has a missing setting")
+	}
+	return r, nil
+}

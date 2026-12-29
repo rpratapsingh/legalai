@@ -26,6 +26,11 @@ const matter = (role: Matter["role"] = "owner"): Matter => ({
   opposingParty: "",
   court: "",
   caseNumber: "",
+  clientGoal: "",
+  practiceAreas: [],
+  matterNumber: "",
+  description: "",
+  ourSide: "",
 });
 const cell = (id: string, over: Partial<TableCell> = {}): TableCell => ({
   id,

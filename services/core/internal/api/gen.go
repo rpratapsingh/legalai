@@ -472,6 +472,11 @@ type ActivityEntry struct {
 // ActivityKind defines model for ActivityKind.
 type ActivityKind string
 
+// AutomaticWork defines model for AutomaticWork.
+type AutomaticWork struct {
+	On bool `json:"on"`
+}
+
 // Client defines model for Client.
 type Client struct {
 	Id openapi_types.UUID `json:"id"`
@@ -801,15 +806,38 @@ type LibraryVersionState string
 // Matter defines model for Matter.
 type Matter struct {
 	CaseNumber    string             `json:"caseNumber"`
+	ClientGoal    string             `json:"clientGoal"`
 	ClientId      openapi_types.UUID `json:"clientId"`
 	ClientName    string             `json:"clientName"`
 	Court         string             `json:"court"`
+	Description   string             `json:"description"`
 	Id            openapi_types.UUID `json:"id"`
 	Kind          Kind               `json:"kind"`
+	MatterNumber  string             `json:"matterNumber"`
 	Name          string             `json:"name"`
 	OpposingParty string             `json:"opposingParty"`
+	OurSide       string             `json:"ourSide"`
+	PracticeAreas []string           `json:"practiceAreas"`
 	Role          Role               `json:"role"`
 	Status        string             `json:"status"`
+}
+
+// MatterDetails defines model for MatterDetails.
+type MatterDetails struct {
+	CaseNumber *string `json:"caseNumber,omitempty"`
+
+	// ClientGoal What the client wants from this matter.
+	ClientGoal  *string `json:"clientGoal,omitempty"`
+	Court       *string `json:"court,omitempty"`
+	Description *string `json:"description,omitempty"`
+
+	// MatterNumber The firm's own number for the matter.
+	MatterNumber  *string `json:"matterNumber,omitempty"`
+	OpposingParty *string `json:"opposingParty,omitempty"`
+
+	// OurSide The side the firm acts for, such as petitioner or buyer.
+	OurSide       *string   `json:"ourSide,omitempty"`
+	PracticeAreas *[]string `json:"practiceAreas,omitempty"`
 }
 
 // MatterFile defines model for MatterFile.
@@ -935,12 +963,23 @@ type NewLibraryItem struct {
 
 // NewMatter defines model for NewMatter.
 type NewMatter struct {
-	CaseNumber    *string            `json:"caseNumber,omitempty"`
-	ClientId      openapi_types.UUID `json:"clientId"`
-	Court         *string            `json:"court,omitempty"`
-	Kind          Kind               `json:"kind"`
-	Name          string             `json:"name"`
-	OpposingParty *string            `json:"opposingParty,omitempty"`
+	CaseNumber *string `json:"caseNumber,omitempty"`
+
+	// ClientGoal What the client wants from this matter.
+	ClientGoal  *string            `json:"clientGoal,omitempty"`
+	ClientId    openapi_types.UUID `json:"clientId"`
+	Court       *string            `json:"court,omitempty"`
+	Description *string            `json:"description,omitempty"`
+	Kind        Kind               `json:"kind"`
+
+	// MatterNumber The firm's own number for the matter.
+	MatterNumber  *string `json:"matterNumber,omitempty"`
+	Name          string  `json:"name"`
+	OpposingParty *string `json:"opposingParty,omitempty"`
+
+	// OurSide The side the firm acts for, such as petitioner or buyer.
+	OurSide       *string   `json:"ourSide,omitempty"`
+	PracticeAreas *[]string `json:"practiceAreas,omitempty"`
 }
 
 // NewMatterFile defines model for NewMatterFile.
@@ -1331,6 +1370,9 @@ type FindEthicalWallTargetsParams struct {
 	Name string `form:"name" json:"name"`
 }
 
+// SetAutomaticWorkJSONRequestBody defines body for SetAutomaticWork for application/json ContentType.
+type SetAutomaticWorkJSONRequestBody = AutomaticWork
+
 // CreateClientJSONRequestBody defines body for CreateClient for application/json ContentType.
 type CreateClientJSONRequestBody = NewClient
 
@@ -1366,6 +1408,9 @@ type CreateMatterJSONRequestBody = NewMatter
 
 // GiveOwnerJSONRequestBody defines body for GiveOwner for application/json ContentType.
 type GiveOwnerJSONRequestBody GiveOwnerJSONBody
+
+// ChangeMatterDetailsJSONRequestBody defines body for ChangeMatterDetails for application/json ContentType.
+type ChangeMatterDetailsJSONRequestBody = MatterDetails
 
 // CreateFileJSONRequestBody defines body for CreateFile for application/json ContentType.
 type CreateFileJSONRequestBody = NewMatterFile
@@ -1423,6 +1468,12 @@ type ServerInterface interface {
 
 	// (GET /v1/activity/export)
 	ExportActivity(w http.ResponseWriter, r *http.Request, params ExportActivityParams)
+
+	// (GET /v1/automatic-work)
+	GetAutomaticWork(w http.ResponseWriter, r *http.Request)
+
+	// (PUT /v1/automatic-work)
+	SetAutomaticWork(w http.ResponseWriter, r *http.Request)
 
 	// (GET /v1/clients)
 	ListClients(w http.ResponseWriter, r *http.Request)
@@ -1525,6 +1576,9 @@ type ServerInterface interface {
 
 	// (PUT /v1/matters/{matterId}/deletion)
 	AskDeletion(w http.ResponseWriter, r *http.Request, matterId MatterId)
+
+	// (PUT /v1/matters/{matterId}/details)
+	ChangeMatterDetails(w http.ResponseWriter, r *http.Request, matterId MatterId)
 
 	// (GET /v1/matters/{matterId}/files)
 	ListFiles(w http.ResponseWriter, r *http.Request, matterId MatterId)
@@ -1657,6 +1711,16 @@ func (_ Unimplemented) ReadActivity(w http.ResponseWriter, r *http.Request, para
 
 // (GET /v1/activity/export)
 func (_ Unimplemented) ExportActivity(w http.ResponseWriter, r *http.Request, params ExportActivityParams) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// (GET /v1/automatic-work)
+func (_ Unimplemented) GetAutomaticWork(w http.ResponseWriter, r *http.Request) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// (PUT /v1/automatic-work)
+func (_ Unimplemented) SetAutomaticWork(w http.ResponseWriter, r *http.Request) {
 	w.WriteHeader(http.StatusNotImplemented)
 }
 
@@ -1827,6 +1891,11 @@ func (_ Unimplemented) GetDeletion(w http.ResponseWriter, r *http.Request, matte
 
 // (PUT /v1/matters/{matterId}/deletion)
 func (_ Unimplemented) AskDeletion(w http.ResponseWriter, r *http.Request, matterId MatterId) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// (PUT /v1/matters/{matterId}/details)
+func (_ Unimplemented) ChangeMatterDetails(w http.ResponseWriter, r *http.Request, matterId MatterId) {
 	w.WriteHeader(http.StatusNotImplemented)
 }
 
@@ -2213,6 +2282,34 @@ func (siw *ServerInterfaceWrapper) ExportActivity(w http.ResponseWriter, r *http
 
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		siw.Handler.ExportActivity(w, r, params)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// GetAutomaticWork operation middleware
+func (siw *ServerInterfaceWrapper) GetAutomaticWork(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.GetAutomaticWork(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// SetAutomaticWork operation middleware
+func (siw *ServerInterfaceWrapper) SetAutomaticWork(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.SetAutomaticWork(w, r)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -3082,6 +3179,32 @@ func (siw *ServerInterfaceWrapper) AskDeletion(w http.ResponseWriter, r *http.Re
 
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		siw.Handler.AskDeletion(w, r, matterId)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// ChangeMatterDetails operation middleware
+func (siw *ServerInterfaceWrapper) ChangeMatterDetails(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "matterId" -------------
+	var matterId MatterId
+
+	err = runtime.BindStyledParameterWithOptions("simple", "matterId", chi.URLParam(r, "matterId"), &matterId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "matterId", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ChangeMatterDetails(w, r, matterId)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -4395,6 +4518,15 @@ func HandlerWithOptions(si ServerInterface, options ChiServerOptions) http.Handl
 		r.Get(options.BaseURL+"/v1/matters/{matterId}", wrapper.GetMatter)
 	})
 	r.Group(func(r chi.Router) {
+		r.Put(options.BaseURL+"/v1/matters/{matterId}/details", wrapper.ChangeMatterDetails)
+	})
+	r.Group(func(r chi.Router) {
+		r.Get(options.BaseURL+"/v1/automatic-work", wrapper.GetAutomaticWork)
+	})
+	r.Group(func(r chi.Router) {
+		r.Put(options.BaseURL+"/v1/automatic-work", wrapper.SetAutomaticWork)
+	})
+	r.Group(func(r chi.Router) {
 		r.Delete(options.BaseURL+"/v1/matters/{matterId}/members/{personId}", wrapper.RemoveMember)
 	})
 	r.Group(func(r chi.Router) {
@@ -4670,6 +4802,43 @@ func (response ExportActivity200ApplicationoctetStreamResponse) VisitExportActiv
 	}
 	_, err := io.Copy(w, response.Body)
 	return err
+}
+
+type GetAutomaticWorkRequestObject struct {
+}
+
+type GetAutomaticWorkResponseObject interface {
+	VisitGetAutomaticWorkResponse(w http.ResponseWriter) error
+}
+
+type GetAutomaticWork200JSONResponse AutomaticWork
+
+func (response GetAutomaticWork200JSONResponse) VisitGetAutomaticWorkResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type SetAutomaticWorkRequestObject struct {
+	Body *SetAutomaticWorkJSONRequestBody
+}
+
+type SetAutomaticWorkResponseObject interface {
+	VisitSetAutomaticWorkResponse(w http.ResponseWriter) error
+}
+
+type SetAutomaticWork204Response struct {
+}
+
+func (response SetAutomaticWork204Response) VisitSetAutomaticWorkResponse(w http.ResponseWriter) error {
+	w.WriteHeader(204)
+	return nil
 }
 
 type ListClientsRequestObject struct {
@@ -5331,6 +5500,23 @@ type AskDeletion204Response struct {
 }
 
 func (response AskDeletion204Response) VisitAskDeletionResponse(w http.ResponseWriter) error {
+	w.WriteHeader(204)
+	return nil
+}
+
+type ChangeMatterDetailsRequestObject struct {
+	MatterId MatterId `json:"matterId"`
+	Body     *ChangeMatterDetailsJSONRequestBody
+}
+
+type ChangeMatterDetailsResponseObject interface {
+	VisitChangeMatterDetailsResponse(w http.ResponseWriter) error
+}
+
+type ChangeMatterDetails204Response struct {
+}
+
+func (response ChangeMatterDetails204Response) VisitChangeMatterDetailsResponse(w http.ResponseWriter) error {
 	w.WriteHeader(204)
 	return nil
 }
@@ -6190,6 +6376,12 @@ type StrictServerInterface interface {
 	// (GET /v1/activity/export)
 	ExportActivity(ctx context.Context, request ExportActivityRequestObject) (ExportActivityResponseObject, error)
 
+	// (GET /v1/automatic-work)
+	GetAutomaticWork(ctx context.Context, request GetAutomaticWorkRequestObject) (GetAutomaticWorkResponseObject, error)
+
+	// (PUT /v1/automatic-work)
+	SetAutomaticWork(ctx context.Context, request SetAutomaticWorkRequestObject) (SetAutomaticWorkResponseObject, error)
+
 	// (GET /v1/clients)
 	ListClients(ctx context.Context, request ListClientsRequestObject) (ListClientsResponseObject, error)
 
@@ -6291,6 +6483,9 @@ type StrictServerInterface interface {
 
 	// (PUT /v1/matters/{matterId}/deletion)
 	AskDeletion(ctx context.Context, request AskDeletionRequestObject) (AskDeletionResponseObject, error)
+
+	// (PUT /v1/matters/{matterId}/details)
+	ChangeMatterDetails(ctx context.Context, request ChangeMatterDetailsRequestObject) (ChangeMatterDetailsResponseObject, error)
 
 	// (GET /v1/matters/{matterId}/files)
 	ListFiles(ctx context.Context, request ListFilesRequestObject) (ListFilesResponseObject, error)
@@ -6500,6 +6695,61 @@ func (sh *strictHandler) ExportActivity(w http.ResponseWriter, r *http.Request, 
 		sh.options.ResponseErrorHandlerFunc(w, r, err)
 	} else if validResponse, ok := response.(ExportActivityResponseObject); ok {
 		if err := validResponse.VisitExportActivityResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// GetAutomaticWork operation middleware
+func (sh *strictHandler) GetAutomaticWork(w http.ResponseWriter, r *http.Request) {
+	var request GetAutomaticWorkRequestObject
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.GetAutomaticWork(ctx, request.(GetAutomaticWorkRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "GetAutomaticWork")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(GetAutomaticWorkResponseObject); ok {
+		if err := validResponse.VisitGetAutomaticWorkResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// SetAutomaticWork operation middleware
+func (sh *strictHandler) SetAutomaticWork(w http.ResponseWriter, r *http.Request) {
+	var request SetAutomaticWorkRequestObject
+
+	var body SetAutomaticWorkJSONRequestBody
+	if err := runtime.BindJSONBody(r, &body); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.SetAutomaticWork(ctx, request.(SetAutomaticWorkRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "SetAutomaticWork")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(SetAutomaticWorkResponseObject); ok {
+		if err := validResponse.VisitSetAutomaticWorkResponse(w); err != nil {
 			sh.options.ResponseErrorHandlerFunc(w, r, err)
 		}
 	} else if response != nil {
@@ -7446,6 +7696,39 @@ func (sh *strictHandler) AskDeletion(w http.ResponseWriter, r *http.Request, mat
 		sh.options.ResponseErrorHandlerFunc(w, r, err)
 	} else if validResponse, ok := response.(AskDeletionResponseObject); ok {
 		if err := validResponse.VisitAskDeletionResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// ChangeMatterDetails operation middleware
+func (sh *strictHandler) ChangeMatterDetails(w http.ResponseWriter, r *http.Request, matterId MatterId) {
+	var request ChangeMatterDetailsRequestObject
+
+	request.MatterId = matterId
+
+	var body ChangeMatterDetailsJSONRequestBody
+	if err := runtime.BindJSONBody(r, &body); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.ChangeMatterDetails(ctx, request.(ChangeMatterDetailsRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "ChangeMatterDetails")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(ChangeMatterDetailsResponseObject); ok {
+		if err := validResponse.VisitChangeMatterDetailsResponse(w); err != nil {
 			sh.options.ResponseErrorHandlerFunc(w, r, err)
 		}
 	} else if response != nil {

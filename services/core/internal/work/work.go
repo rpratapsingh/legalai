@@ -54,12 +54,12 @@ func (s *Server) StartWork(ctx context.Context, in *pb.StartWorkRequest) (*pb.St
 	if errors.Join(e1, e2) != nil {
 		return nil, status.Error(codes.InvalidArgument, "send a work and a matter ID")
 	}
-	if in.Kind != "" && !slices.Contains([]string{"task", "part", "table", "dates", "problems", "draft", "contract"}, in.Kind) {
+	if in.Kind != "" && !slices.Contains([]string{"task", "part", "table", "dates", "problems", "draft", "contract", "brief"}, in.Kind) {
 		return nil, status.Error(codes.InvalidArgument, "say what is started")
 	}
 	who := authz.From(ctx)
 	if err := s.DB.Write(ctx, who, func(tx pgx.Tx) error {
-		done, err := tx.Exec(ctx, `INSERT INTO core.work (id,firm_id,matter_id,started_by) VALUES ($1,$2,$3,$4) ON CONFLICT DO NOTHING`, id, who.FirmID(), matter, who.PersonID())
+		done, err := tx.Exec(ctx, `INSERT INTO core.work (id,firm_id,matter_id,started_by,kind) VALUES ($1,$2,$3,$4,$5) ON CONFLICT DO NOTHING`, id, who.FirmID(), matter, who.PersonID(), in.Kind)
 		if err != nil {
 			return err
 		}
@@ -154,6 +154,49 @@ func (s *Server) OpenWork(ctx context.Context, in *pb.OpenWorkRequest) (*pb.Open
 		return nil, rpcerr.Status(ctx, "work", err)
 	}
 	return out, nil
+}
+
+// BeginBrief says whether legalAI may go over the whole matter now. A lawyer who
+// asked for it needs only the monthly limit; otherwise the firm must also let
+// legalAI work by itself. While files are still being read it does not begin.
+func (s *Server) BeginBrief(ctx context.Context, in *pb.BeginBriefRequest) (*pb.BeginBriefResponse, error) {
+	id, who, opened, err := s.open(ctx, in.WorkId)
+	if err != nil {
+		return nil, rpcerr.Status(ctx, "work", err)
+	}
+	out := &pb.BeginBriefResponse{}
+	err = s.DB.Write(ctx, who, func(tx pgx.Tx) error {
+		if err := tx.QueryRow(ctx, `SELECT $1 OR auto_work FROM core.firms WHERE id = core.my_firm()`, in.Asked).Scan(&out.May); err != nil || !out.May {
+			return err
+		}
+		if err := usage.Check(ctx, tx); err != nil {
+			out.May = false
+			if errors.Is(err, rpcerr.ErrOverLimit) {
+				return nil
+			}
+			return err
+		}
+		// A file whose upload never finished stops counting after an hour.
+		if err := tx.QueryRow(ctx, `SELECT count(*) FROM core.files WHERE matter_id = $1 AND (status IN ('checking','reading','indexing')
+			OR status = 'uploading' AND created_at > now() - interval '1 hour')`, opened.MatterId).Scan(&out.Reading); err != nil || out.Reading > 0 {
+			return err
+		}
+		done, err := tx.Exec(ctx, `UPDATE core.work SET begun = true WHERE id = $1 AND kind = 'brief'`, id)
+		out.Begun = err == nil && done.RowsAffected() == 1
+		return err
+	})
+	if err != nil {
+		return nil, rpcerr.Status(ctx, "work", err)
+	}
+	return out, nil
+}
+
+// CheckLimit is for a model call that belongs to no matter yet.
+func (s *Server) CheckLimit(ctx context.Context, _ *pb.CheckLimitRequest) (*pb.CheckLimitResponse, error) {
+	if err := s.DB.Read(ctx, authz.From(ctx), func(tx pgx.Tx) error { return usage.Check(ctx, tx) }); err != nil {
+		return nil, rpcerr.Status(ctx, "work", err)
+	}
+	return &pb.CheckLimitResponse{}, nil
 }
 
 // EndWork stops the identity being handed out again. Ending twice is fine.

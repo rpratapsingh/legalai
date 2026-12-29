@@ -41,6 +41,11 @@ const matter: Matter = {
   opposingParty: "",
   court: "",
   caseNumber: "",
+  clientGoal: "",
+  practiceAreas: [],
+  matterNumber: "",
+  description: "",
+  ourSide: "",
 };
 const record = (to: Partial<DeletionRecord>): DeletionRecord => ({
   id: "d",

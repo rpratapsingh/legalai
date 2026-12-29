@@ -17,6 +17,7 @@ import (
 
 	corepb "legalai.local/legalai/contracts/gen/go/corev1"
 	cpb "legalai.local/legalai/contracts/gen/go/corpusv1"
+	mpb "legalai.local/legalai/contracts/gen/go/modelgwv1"
 	rpb "legalai.local/legalai/contracts/gen/go/researchv1"
 	"legalai.local/legalai/libs/go/authz"
 	"legalai.local/legalai/libs/go/dates"
@@ -41,6 +42,7 @@ type Starter interface {
 	StopDraft(ctx context.Context, run uuid.UUID) error
 	ReviewContract(ctx context.Context, run uuid.UUID, parallel int) error
 	StopContract(ctx context.Context, run uuid.UUID) error
+	Brief(ctx context.Context, matter, work uuid.UUID) error
 }
 
 var (
@@ -66,7 +68,9 @@ type Needs struct {
 	// Decisions is core's: where a lawyer's decisions are logged.
 	Decisions corepb.DecisionServiceClient
 	Problems  recipes.Problems
-	Key       ed25519.PublicKey
+	// Models fills in a new matter's form from a lawyer's description.
+	Models mpb.ModelGatewayServiceClient
+	Key    ed25519.PublicKey
 }
 
 func New(n Needs) http.Handler {

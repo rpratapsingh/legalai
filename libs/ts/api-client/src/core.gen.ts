@@ -70,6 +70,43 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/matters/{matterId}/details": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                matterId: components["parameters"]["MatterId"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        /** @description For editors of the matter. Only the fields sent change. */
+        put: operations["changeMatterDetails"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/automatic-work": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** @description For admins. Whether legalAI works by itself after files are added: it titles and summarises each file and goes over the whole matter, within the monthly limit. */
+        get: operations["getAutomaticWork"];
+        /** @description For admins. Counts from the next file read. */
+        put: operations["setAutomaticWork"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/matters/{matterId}/members/{personId}": {
         parameters: {
             query?: never;
@@ -1147,6 +1184,30 @@ export interface components {
             opposingParty?: string;
             court?: string;
             caseNumber?: string;
+            /** @description What the client wants from this matter. */
+            clientGoal?: string;
+            practiceAreas?: string[];
+            /** @description The firm's own number for the matter. */
+            matterNumber?: string;
+            description?: string;
+            /** @description The side the firm acts for, such as petitioner or buyer. */
+            ourSide?: string;
+        };
+        MatterDetails: {
+            opposingParty?: string;
+            court?: string;
+            caseNumber?: string;
+            /** @description What the client wants from this matter. */
+            clientGoal?: string;
+            practiceAreas?: string[];
+            /** @description The firm's own number for the matter. */
+            matterNumber?: string;
+            description?: string;
+            /** @description The side the firm acts for, such as petitioner or buyer. */
+            ourSide?: string;
+        };
+        AutomaticWork: {
+            on: boolean;
         };
         CreatedMatter: {
             /** Format: uuid */
@@ -1167,6 +1228,11 @@ export interface components {
             opposingParty: string;
             court: string;
             caseNumber: string;
+            clientGoal: string;
+            practiceAreas: string[];
+            matterNumber: string;
+            description: string;
+            ourSide: string;
         };
         NewMatterFile: {
             name: string;
@@ -1900,6 +1966,72 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["Matter"];
                 };
+            };
+        };
+    };
+    changeMatterDetails: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                matterId: components["parameters"]["MatterId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["MatterDetails"];
+            };
+        };
+        responses: {
+            /** @description saved */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    getAutomaticWork: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description ok */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AutomaticWork"];
+                };
+            };
+        };
+    };
+    setAutomaticWork: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AutomaticWork"];
+            };
+        };
+        responses: {
+            /** @description saved */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
         };
     };

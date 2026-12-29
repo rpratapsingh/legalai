@@ -1,8 +1,9 @@
-import { ApiError, type Client, core, type Kind, type Matter, read } from "@legalai/api-client";
+import { ApiError, core, type Matter, read } from "@legalai/api-client";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { Link, useNavigate, useParams, useSearch } from "@tanstack/react-router";
-import { type FormEvent, useState } from "react";
+import { useState } from "react";
 import { MattersInTrash } from "./deletions";
+import { NewMatter, SeveralMatters } from "./matterform";
 import { canEdit, recent, useClients, useMatters, useWaiting } from "./data";
 import { kinds } from "./format";
 import { Page } from "./shell";
@@ -30,16 +31,28 @@ function MatterRow({ p }: { p: Matter }) {
 export function Workspaces() {
   const clients = useClients();
   const matters = useMatters();
-  const [adding, setAdding] = useState(false);
+  const [adding, setAdding] = useState<"client" | "matter" | "several">();
   const error = clients.error ?? matters.error;
   return (
     <Page>
-      <div className="flex items-center justify-between gap-4">
+      <div className="flex flex-wrap items-center justify-between gap-4">
         <h1 className="m-0 text-2xl font-semibold tracking-tight">Workspaces</h1>
-        {!adding && <Button onClick={() => setAdding(true)}>Add client</Button>}
+        {!adding && (
+          <div className="flex gap-2">
+            <Button quiet onClick={() => setAdding("client")}>
+              Add client
+            </Button>
+            <Button quiet onClick={() => setAdding("several")}>
+              Several matters at once
+            </Button>
+            <Button onClick={() => setAdding("matter")}>New matter</Button>
+          </div>
+        )}
       </div>
       <p className="mt-1 mb-6 text-soft">Your clients and their matters.</p>
-      {adding && <NewClient onDone={() => setAdding(false)} />}
+      {adding === "client" && <NewClient onDone={() => setAdding(undefined)} />}
+      {adding === "matter" && <NewMatter onCancel={() => setAdding(undefined)} />}
+      {adding === "several" && <SeveralMatters onCancel={() => setAdding(undefined)} />}
       <WaitingForYou matters={matters.data ?? []} />
       {error && (
         <ErrorNote
@@ -213,95 +226,6 @@ export function ClientPage() {
       )}
       <p className="mt-4 text-[13px] text-soft">You see only the matters you can open.</p>
     </Page>
-  );
-}
-
-function NewMatter({ client, onCancel }: { client: Client; onCancel: () => void }) {
-  const go = useNavigate();
-  const cache = useQueryClient();
-  const [kind, setKind] = useState<Kind>("litigation");
-  const [made, setMade] = useState<string>();
-  const open = (matterId: string) => go({ to: "/matters/$matterId", params: { matterId } });
-  const create = useMutation({
-    mutationFn: (f: FormData) => {
-      const v = (n: string) => String(f.get(n) ?? "");
-      return read(
-        core.POST("/v1/matters", {
-          body: {
-            clientId: client.id,
-            kind,
-            name: v("name"),
-            opposingParty: v("opposing"),
-            court: v("court"),
-            caseNumber: v("number"),
-          },
-        }),
-      );
-    },
-    onSuccess: async (r) => {
-      await Promise.all([
-        cache.invalidateQueries({ queryKey: ["matters"] }),
-        cache.invalidateQueries({ queryKey: ["clients"] }),
-      ]);
-      if (r.possibleConflict) setMade(r.id);
-      else await open(r.id);
-    },
-  });
-  if (made)
-    return (
-      <div role="alert" className="mb-6 rounded bg-warn-bg p-4 text-warn">
-        <p className="m-0 font-medium">Possible conflict with an existing client</p>
-        <p className="my-2 text-[13px]">
-          The matter was created and this was recorded. Ask your conflicts team before you add files.
-        </p>
-        <Button quiet onClick={() => void open(made)}>
-          Open matter
-        </Button>
-      </div>
-    );
-  return (
-    <form
-      onSubmit={(e: FormEvent<HTMLFormElement>) => {
-        e.preventDefault();
-        if (!create.isPending) create.mutate(new FormData(e.currentTarget));
-      }}
-      className="mb-6 grid grid-cols-2 gap-4 rounded border border-line p-4"
-    >
-      <fieldset className="col-span-2 m-0 border-0 p-0">
-        <legend className="mb-1 p-0 text-[13px] text-soft">Type</legend>
-        <div className="flex flex-wrap gap-2">
-          {(Object.keys(kinds) as Kind[]).map((k) => (
-            <label
-              key={k}
-              className={`cursor-pointer rounded border px-3 py-1.5 text-[13px] has-focus-visible:outline-2 ${k === kind ? "border-act font-medium" : "border-line text-soft"}`}
-            >
-              <input type="radio" name="kind" className="sr-only" checked={k === kind} onChange={() => setKind(k)} />
-              {kinds[k]}
-            </label>
-          ))}
-        </div>
-      </fieldset>
-      <div className="col-span-2">
-        <Field label="Matter name" name="name" required maxLength={200} autoFocus />
-      </div>
-      <Field label="Opposing party (optional)" name="opposing" maxLength={200} />
-      <Field label="Court (optional)" name="court" maxLength={200} />
-      <Field label="Case number (optional)" name="number" maxLength={100} />
-      <p className="col-span-2 m-0 text-[13px] text-soft">Only you can see the matter until people are added to it.</p>
-      {create.error && (
-        <div className="col-span-2">
-          <ErrorNote error={create.error} />
-        </div>
-      )}
-      <div className="col-span-2 flex justify-end gap-2">
-        <Button quiet onClick={onCancel}>
-          Cancel
-        </Button>
-        <Button type="submit" disabled={create.isPending}>
-          Create matter
-        </Button>
-      </div>
-    </form>
   );
 }
 

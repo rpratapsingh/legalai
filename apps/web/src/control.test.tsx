@@ -114,6 +114,11 @@ const matter = (role: Matter["role"]): Matter => ({
   opposingParty: "",
   court: "",
   caseNumber: "",
+  clientGoal: "",
+  practiceAreas: [],
+  matterNumber: "",
+  description: "",
+  ourSide: "",
 });
 const access: Access = {
   people: [{ id: "b", name: "Boss", email: "boss@f.test", role: "owner", keptOut: false }],
