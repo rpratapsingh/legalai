@@ -23,6 +23,8 @@ const (
 	FileJobService_ReportProgress_FullMethodName  = "/legalai.core.v1.FileJobService/ReportProgress"
 	FileJobService_NoteFingerprint_FullMethodName = "/legalai.core.v1.FileJobService/NoteFingerprint"
 	FileJobService_AddPart_FullMethodName         = "/legalai.core.v1.FileJobService/AddPart"
+	FileJobService_MayDescribe_FullMethodName     = "/legalai.core.v1.FileJobService/MayDescribe"
+	FileJobService_Describe_FullMethodName        = "/legalai.core.v1.FileJobService/Describe"
 )
 
 // FileJobServiceClient is the client API for FileJobService service.
@@ -40,6 +42,11 @@ type FileJobServiceClient interface {
 	// Adds a file that came out of a zip or an e-mail of the same matter. Its bytes
 	// are stored and read like an upload. The same part ID again changes nothing.
 	AddPart(ctx context.Context, in *AddPartRequest, opts ...grpc.CallOption) (*AddPartResponse, error)
+	// Says whether legalAI may describe a file by itself now: the firm has not
+	// switched that off, and its monthly limit is not used up.
+	MayDescribe(ctx context.Context, in *MayDescribeRequest, opts ...grpc.CallOption) (*MayDescribeResponse, error)
+	// Keeps a file's title, date, kind and summary, as drawn from the file.
+	Describe(ctx context.Context, in *DescribeRequest, opts ...grpc.CallOption) (*DescribeResponse, error)
 }
 
 type fileJobServiceClient struct {
@@ -90,6 +97,26 @@ func (c *fileJobServiceClient) AddPart(ctx context.Context, in *AddPartRequest, 
 	return out, nil
 }
 
+func (c *fileJobServiceClient) MayDescribe(ctx context.Context, in *MayDescribeRequest, opts ...grpc.CallOption) (*MayDescribeResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(MayDescribeResponse)
+	err := c.cc.Invoke(ctx, FileJobService_MayDescribe_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *fileJobServiceClient) Describe(ctx context.Context, in *DescribeRequest, opts ...grpc.CallOption) (*DescribeResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(DescribeResponse)
+	err := c.cc.Invoke(ctx, FileJobService_Describe_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
 // FileJobServiceServer is the server API for FileJobService service.
 // All implementations must embed UnimplementedFileJobServiceServer
 // for forward compatibility.
@@ -105,6 +132,11 @@ type FileJobServiceServer interface {
 	// Adds a file that came out of a zip or an e-mail of the same matter. Its bytes
 	// are stored and read like an upload. The same part ID again changes nothing.
 	AddPart(context.Context, *AddPartRequest) (*AddPartResponse, error)
+	// Says whether legalAI may describe a file by itself now: the firm has not
+	// switched that off, and its monthly limit is not used up.
+	MayDescribe(context.Context, *MayDescribeRequest) (*MayDescribeResponse, error)
+	// Keeps a file's title, date, kind and summary, as drawn from the file.
+	Describe(context.Context, *DescribeRequest) (*DescribeResponse, error)
 	mustEmbedUnimplementedFileJobServiceServer()
 }
 
@@ -126,6 +158,12 @@ func (UnimplementedFileJobServiceServer) NoteFingerprint(context.Context, *NoteF
 }
 func (UnimplementedFileJobServiceServer) AddPart(context.Context, *AddPartRequest) (*AddPartResponse, error) {
 	return nil, status.Error(codes.Unimplemented, "method AddPart not implemented")
+}
+func (UnimplementedFileJobServiceServer) MayDescribe(context.Context, *MayDescribeRequest) (*MayDescribeResponse, error) {
+	return nil, status.Error(codes.Unimplemented, "method MayDescribe not implemented")
+}
+func (UnimplementedFileJobServiceServer) Describe(context.Context, *DescribeRequest) (*DescribeResponse, error) {
+	return nil, status.Error(codes.Unimplemented, "method Describe not implemented")
 }
 func (UnimplementedFileJobServiceServer) mustEmbedUnimplementedFileJobServiceServer() {}
 func (UnimplementedFileJobServiceServer) testEmbeddedByValue()                        {}
@@ -220,6 +258,42 @@ func _FileJobService_AddPart_Handler(srv interface{}, ctx context.Context, dec f
 	return interceptor(ctx, in, info, handler)
 }
 
+func _FileJobService_MayDescribe_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(MayDescribeRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(FileJobServiceServer).MayDescribe(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: FileJobService_MayDescribe_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(FileJobServiceServer).MayDescribe(ctx, req.(*MayDescribeRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _FileJobService_Describe_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(DescribeRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(FileJobServiceServer).Describe(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: FileJobService_Describe_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(FileJobServiceServer).Describe(ctx, req.(*DescribeRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
 // FileJobService_ServiceDesc is the grpc.ServiceDesc for FileJobService service.
 // It's only intended for direct use with grpc.RegisterService,
 // and not to be introspected or modified (even as a copy)
@@ -242,6 +316,14 @@ var FileJobService_ServiceDesc = grpc.ServiceDesc{
 		{
 			MethodName: "AddPart",
 			Handler:    _FileJobService_AddPart_Handler,
+		},
+		{
+			MethodName: "MayDescribe",
+			Handler:    _FileJobService_MayDescribe_Handler,
+		},
+		{
+			MethodName: "Describe",
+			Handler:    _FileJobService_Describe_Handler,
 		},
 	},
 	Streams:  []grpc.StreamDesc{},
@@ -512,7 +594,7 @@ const (
 // For semantics around ctx use and closing/ending streaming RPCs, please refer to https://pkg.go.dev/google.golang.org/grpc/?tab=doc#ClientConn.NewStream.
 //
 // For research, as the person asking: the monthly limit, and the log of what a
-// person opened or asked. These used to be core's database functions.
+// person opened or asked.
 type ActivityServiceClient interface {
 	// RESOURCE_EXHAUSTED when the firm's monthly limit is used up.
 	CheckUsage(ctx context.Context, in *CheckUsageRequest, opts ...grpc.CallOption) (*CheckUsageResponse, error)
@@ -554,7 +636,7 @@ func (c *activityServiceClient) LogUse(ctx context.Context, in *LogUseRequest, o
 // for forward compatibility.
 //
 // For research, as the person asking: the monthly limit, and the log of what a
-// person opened or asked. These used to be core's database functions.
+// person opened or asked.
 type ActivityServiceServer interface {
 	// RESOURCE_EXHAUSTED when the firm's monthly limit is used up.
 	CheckUsage(context.Context, *CheckUsageRequest) (*CheckUsageResponse, error)

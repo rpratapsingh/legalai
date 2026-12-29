@@ -914,6 +914,65 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/matters/{matterId}/files/{fileId}/about": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                matterId: components["parameters"]["MatterId"];
+                fileId: components["parameters"]["FileId"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        /** @description Changes the title or the kind that reading gave a file. The file's own name never changes. For editors of an active matter. */
+        put: operations["changeAbout"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/matters/{matterId}/files/{fileId}/steps": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                matterId: components["parameters"]["MatterId"];
+                fileId: components["parameters"]["FileId"];
+            };
+            cookie?: never;
+        };
+        /** @description When the file reached each step of its reading. */
+        get: operations["fileSteps"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/matters/{matterId}/reading": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                matterId: components["parameters"]["MatterId"];
+            };
+            cookie?: never;
+        };
+        /** @description What happened to the matter's files, newest first: the last 100 steps any file reached. */
+        get: operations["readingFeed"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/matters/{matterId}/files/{fileId}/link": {
         parameters: {
             query?: never;
@@ -926,7 +985,7 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** @description A link that stops working after about a minute. With save, it is always the file itself, to keep a copy of. */
+        /** @description A link that stops working after about a minute. With save, it is always the file itself, to keep a copy of. With text, it is the text we read from the file, page by page, in contracts/document-format. */
         post: operations["linkFile"];
         delete?: never;
         options?: never;
@@ -1154,6 +1213,60 @@ export interface components {
              * @description The zip or e-mail it came out of.
              */
             partOf?: string;
+            /** @description A title drawn from what the file says, or one a lawyer gave it. Empty until then. */
+            title: string;
+            /**
+             * Format: date
+             * @description The date the paper bears
+             */
+            docDate?: string;
+            docType: components["schemas"]["DocType"];
+            /** @description A short summary drawn from the file; each sentence quotes it. */
+            summary: string;
+            summarySources: components["schemas"]["SummarySource"][];
+            /**
+             * @description checked: every figure was exact or read the same twice. partly: some were not, and wait in readings to check.
+             * @enum {string}
+             */
+            figures: "" | "checked" | "partly";
+        };
+        /**
+         * @description The kind of paper, from what it says. Empty until it has been read.
+         * @enum {string}
+         */
+        DocType: "" | "contract" | "correspondence" | "evidence" | "court_order" | "invoice" | "other";
+        FileAbout: {
+            title?: string;
+            docType?: components["schemas"]["DocType"];
+        };
+        SummarySource: {
+            /** Format: uuid */
+            passageId: string;
+            page: number;
+            quote: string;
+        };
+        Step: {
+            /** @enum {string} */
+            step: "checking" | "reading" | "indexing" | "ready" | "described" | "failed" | "needs_password" | "duplicate" | "unpacked";
+            /** Format: date-time */
+            at: string;
+        };
+        StepList: {
+            steps: components["schemas"]["Step"][];
+        };
+        FeedItem: {
+            /** Format: uuid */
+            fileId: string;
+            name: string;
+            title: string;
+            step: string;
+            /** Format: date-time */
+            at: string;
+        };
+        ReadingFeed: {
+            items: components["schemas"]["FeedItem"][];
+            /** @description How many files are still being read. */
+            reading: number;
         };
         /**
          * @description What the file really is
@@ -3149,10 +3262,81 @@ export interface operations {
             };
         };
     };
+    changeAbout: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                matterId: components["parameters"]["MatterId"];
+                fileId: components["parameters"]["FileId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["FileAbout"];
+            };
+        };
+        responses: {
+            /** @description changed */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    fileSteps: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                matterId: components["parameters"]["MatterId"];
+                fileId: components["parameters"]["FileId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description ok */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StepList"];
+                };
+            };
+        };
+    };
+    readingFeed: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                matterId: components["parameters"]["MatterId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description ok */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ReadingFeed"];
+                };
+            };
+        };
+    };
     linkFile: {
         parameters: {
             query?: {
                 save?: boolean;
+                text?: boolean;
             };
             header?: never;
             path: {

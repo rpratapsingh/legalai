@@ -20,6 +20,7 @@ import (
 	"legalai.local/legalai/libs/go/authz"
 	"legalai.local/legalai/libs/go/firmdb"
 	"legalai.local/legalai/libs/go/rpcerr"
+	"legalai.local/legalai/services/core/internal/usage"
 )
 
 type Server struct {
@@ -73,7 +74,10 @@ func (s *Server) ReportProgress(ctx context.Context, in *pb.ReportProgressReques
 		warnings, _ = json.Marshal(in.Warnings)
 	}
 	if err := s.DB.Write(ctx, who, func(tx pgx.Tx) error {
-		if _, err := tx.Exec(ctx, `SELECT core.file_progress($1,$2,$3,$4,$5)`, id, in.Status, in.Problem, in.Pages, warnings); err != nil || in.Kind == "" {
+		if _, err := tx.Exec(ctx, `SELECT core.file_progress($1,$2,$3,$4,$5)`, id, in.Status, in.Problem, in.Pages, warnings); err != nil {
+			return err
+		}
+		if err := figuresRead(ctx, tx, id, in); err != nil || in.Kind == "" {
 			return err
 		}
 		if !kinds[in.Kind] {
@@ -168,4 +172,110 @@ func (s *Server) AddPart(ctx context.Context, in *pb.AddPartRequest) (*pb.AddPar
 		return nil, rpcerr.Status(ctx, "file job", err)
 	}
 	return out, nil
+}
+
+// mostDoubts keeps one hard file from filling the list a lawyer works through.
+const mostDoubts = 200
+
+// figuresRead keeps whether a file's figures were read the same twice, and each
+// line that was not, for a lawyer to look at. Only a file just made ready has them.
+func figuresRead(ctx context.Context, tx pgx.Tx, file uuid.UUID, in *pb.ReportProgressRequest) error {
+	if in.Status != "ready" {
+		return nil
+	}
+	if in.Figures != "" && in.Figures != "checked" && in.Figures != "partly" {
+		return status.Error(codes.InvalidArgument, "figures are checked, partly checked, or not there")
+	}
+	if _, err := tx.Exec(ctx, `UPDATE core.files SET figures = $2 WHERE firm_id = core.my_firm() AND id = $1`, file, in.Figures); err != nil {
+		return err
+	}
+	for i, d := range in.Doubts {
+		if i == mostDoubts {
+			break
+		}
+		if d.Page < 1 || d.ReadAs == "" || len(d.ReadAs) > 2000 || len(d.Second) > 2000 {
+			continue
+		}
+		if _, err := tx.Exec(ctx, `INSERT INTO core.readings_to_check (firm_id, matter_id, file_id, page, read_as, second)
+			SELECT firm_id, matter_id, id, $2, $3, $4 FROM core.files WHERE firm_id = core.my_firm() AND id = $1
+			ON CONFLICT DO NOTHING`, file, d.Page, d.ReadAs, d.Second); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+// MayDescribe says whether legalAI may describe this file by itself now.
+func (s *Server) MayDescribe(ctx context.Context, in *pb.MayDescribeRequest) (*pb.MayDescribeResponse, error) {
+	_, who, _, err := s.open(ctx, in.FileId)
+	if err != nil {
+		return nil, rpcerr.Status(ctx, "file job", err)
+	}
+	out := &pb.MayDescribeResponse{}
+	err = s.DB.Write(ctx, who, func(tx pgx.Tx) error {
+		if err := tx.QueryRow(ctx, `SELECT auto_work FROM core.firms WHERE id = core.my_firm()`).Scan(&out.May); err != nil || !out.May {
+			return err
+		}
+		if err := usage.Check(ctx, tx); err != nil {
+			out.May = false
+			if errors.Is(err, rpcerr.ErrOverLimit) {
+				return nil // the limit is used up: the file is read, not described
+			}
+			return err
+		}
+		return nil
+	})
+	if err != nil {
+		return nil, rpcerr.Status(ctx, "file job", err)
+	}
+	return out, nil
+}
+
+var docTypes = map[string]bool{"contract": true, "correspondence": true, "evidence": true, "court_order": true, "invoice": true, "other": true}
+
+// Describe keeps what was drawn from a file: a title, the date it bears, its kind
+// and a short summary, with the passages the summary quotes. A lawyer can change
+// the title and the kind later; a description never overwrites their change.
+func (s *Server) Describe(ctx context.Context, in *pb.DescribeRequest) (*pb.DescribeResponse, error) {
+	title, summary := strings.TrimSpace(in.Title), strings.TrimSpace(in.Summary)
+	var date *time.Time
+	if in.Date != "" {
+		d, err := time.Parse(time.DateOnly, in.Date)
+		if err != nil || d.Year() < 1900 || d.Year() > 2200 {
+			return nil, status.Error(codes.InvalidArgument, "a date is YYYY-MM-DD")
+		}
+		date = &d
+	}
+	if !docTypes[in.DocType] || len([]rune(title)) > 200 || len([]rune(summary)) > 2000 || len(in.Sources) > 40 {
+		return nil, status.Error(codes.InvalidArgument, "send a short title, a known kind and a short summary")
+	}
+	sources := make([]map[string]any, 0, len(in.Sources))
+	for _, src := range in.Sources {
+		if _, err := uuid.Parse(src.PassageId); err != nil || src.Page < 1 || len(src.Quote) > 500 {
+			return nil, status.Error(codes.InvalidArgument, "a source is a passage, a page and a short quote")
+		}
+		sources = append(sources, map[string]any{"passageId": src.PassageId, "page": src.Page, "quote": src.Quote})
+	}
+	used, _ := json.Marshal(sources)
+	// A file is described while it is made searchable, before it is ready, so the
+	// job still has the uploader's identity. A ready file takes no job's changes.
+	id, who, _, err := s.open(ctx, in.FileId)
+	if err != nil {
+		return nil, rpcerr.Status(ctx, "file job", err)
+	}
+	if err := s.DB.Write(ctx, who, func(tx pgx.Tx) error {
+		_, err := tx.Exec(ctx, `UPDATE core.files SET title = CASE WHEN title = '' THEN $2 ELSE title END, doc_date = coalesce(doc_date, $3),
+				doc_type = CASE WHEN doc_type = '' THEN $4 ELSE doc_type END, summary = $5, summary_sources = $6
+			WHERE firm_id = core.my_firm() AND id = $1`, id, title, date, in.DocType, summary, used)
+		if err != nil {
+			return err
+		}
+		_, err = tx.Exec(ctx, `INSERT INTO core.file_steps (firm_id, matter_id, file_id, step)
+			SELECT firm_id, matter_id, id, 'described' FROM core.files WHERE firm_id = core.my_firm() AND id = $1
+			ON CONFLICT DO NOTHING`, id)
+		return err
+	}); err != nil {
+		return nil, rpcerr.Status(ctx, "file job", err)
+	}
+	return &pb.DescribeResponse{}, nil
 }

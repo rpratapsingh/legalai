@@ -77,6 +77,39 @@ func (e DeletionRecordState) Valid() bool {
 	}
 }
 
+// Defines values for DocType.
+const (
+	DocTypeContract       DocType = "contract"
+	DocTypeCorrespondence DocType = "correspondence"
+	DocTypeCourtOrder     DocType = "court_order"
+	DocTypeEmpty          DocType = ""
+	DocTypeEvidence       DocType = "evidence"
+	DocTypeInvoice        DocType = "invoice"
+	DocTypeOther          DocType = "other"
+)
+
+// Valid indicates whether the value is a known member of the DocType enum.
+func (e DocType) Valid() bool {
+	switch e {
+	case DocTypeContract:
+		return true
+	case DocTypeCorrespondence:
+		return true
+	case DocTypeCourtOrder:
+		return true
+	case DocTypeEmpty:
+		return true
+	case DocTypeEvidence:
+		return true
+	case DocTypeInvoice:
+		return true
+	case DocTypeOther:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for FileKind.
 const (
 	FileKindArchive    FileKind = "archive"
@@ -142,37 +175,37 @@ func (e FileLinkKind) Valid() bool {
 
 // Defines values for FileStatus.
 const (
-	Checking      FileStatus = "checking"
-	Duplicate     FileStatus = "duplicate"
-	Failed        FileStatus = "failed"
-	Indexing      FileStatus = "indexing"
-	NeedsPassword FileStatus = "needs_password"
-	Reading       FileStatus = "reading"
-	Ready         FileStatus = "ready"
-	Unpacked      FileStatus = "unpacked"
-	Uploading     FileStatus = "uploading"
+	FileStatusChecking      FileStatus = "checking"
+	FileStatusDuplicate     FileStatus = "duplicate"
+	FileStatusFailed        FileStatus = "failed"
+	FileStatusIndexing      FileStatus = "indexing"
+	FileStatusNeedsPassword FileStatus = "needs_password"
+	FileStatusReading       FileStatus = "reading"
+	FileStatusReady         FileStatus = "ready"
+	FileStatusUnpacked      FileStatus = "unpacked"
+	FileStatusUploading     FileStatus = "uploading"
 )
 
 // Valid indicates whether the value is a known member of the FileStatus enum.
 func (e FileStatus) Valid() bool {
 	switch e {
-	case Checking:
+	case FileStatusChecking:
 		return true
-	case Duplicate:
+	case FileStatusDuplicate:
 		return true
-	case Failed:
+	case FileStatusFailed:
 		return true
-	case Indexing:
+	case FileStatusIndexing:
 		return true
-	case NeedsPassword:
+	case FileStatusNeedsPassword:
 		return true
-	case Reading:
+	case FileStatusReading:
 		return true
-	case Ready:
+	case FileStatusReady:
 		return true
-	case Unpacked:
+	case FileStatusUnpacked:
 		return true
-	case Uploading:
+	case FileStatusUploading:
 		return true
 	default:
 		return false
@@ -199,22 +232,22 @@ func (e FirmWayWay) Valid() bool {
 
 // Defines values for Kind.
 const (
-	Advisory     Kind = "advisory"
-	Contract     Kind = "contract"
-	DueDiligence Kind = "due_diligence"
-	Litigation   Kind = "litigation"
+	KindAdvisory     Kind = "advisory"
+	KindContract     Kind = "contract"
+	KindDueDiligence Kind = "due_diligence"
+	KindLitigation   Kind = "litigation"
 )
 
 // Valid indicates whether the value is a known member of the Kind enum.
 func (e Kind) Valid() bool {
 	switch e {
-	case Advisory:
+	case KindAdvisory:
 		return true
-	case Contract:
+	case KindContract:
 		return true
-	case DueDiligence:
+	case KindDueDiligence:
 		return true
-	case Litigation:
+	case KindLitigation:
 		return true
 	default:
 		return false
@@ -266,6 +299,27 @@ func (e LibraryVersionState) Valid() bool {
 	}
 }
 
+// Defines values for MatterFileFigures.
+const (
+	MatterFileFiguresChecked MatterFileFigures = "checked"
+	MatterFileFiguresEmpty   MatterFileFigures = ""
+	MatterFileFiguresPartly  MatterFileFigures = "partly"
+)
+
+// Valid indicates whether the value is a known member of the MatterFileFigures enum.
+func (e MatterFileFigures) Valid() bool {
+	switch e {
+	case MatterFileFiguresChecked:
+		return true
+	case MatterFileFiguresEmpty:
+		return true
+	case MatterFileFiguresPartly:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for Role.
 const (
 	Editor Role = "editor"
@@ -281,6 +335,45 @@ func (e Role) Valid() bool {
 	case Owner:
 		return true
 	case Viewer:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for StepStep.
+const (
+	StepStepChecking      StepStep = "checking"
+	StepStepDescribed     StepStep = "described"
+	StepStepDuplicate     StepStep = "duplicate"
+	StepStepFailed        StepStep = "failed"
+	StepStepIndexing      StepStep = "indexing"
+	StepStepNeedsPassword StepStep = "needs_password"
+	StepStepReading       StepStep = "reading"
+	StepStepReady         StepStep = "ready"
+	StepStepUnpacked      StepStep = "unpacked"
+)
+
+// Valid indicates whether the value is a known member of the StepStep enum.
+func (e StepStep) Valid() bool {
+	switch e {
+	case StepStepChecking:
+		return true
+	case StepStepDescribed:
+		return true
+	case StepStepDuplicate:
+		return true
+	case StepStepFailed:
+		return true
+	case StepStepIndexing:
+		return true
+	case StepStepNeedsPassword:
+		return true
+	case StepStepReading:
+		return true
+	case StepStepReady:
+		return true
+	case StepStepUnpacked:
 		return true
 	default:
 		return false
@@ -442,6 +535,9 @@ type DeletionRecord struct {
 // DeletionRecordState defines model for DeletionRecord.State.
 type DeletionRecordState string
 
+// DocType The kind of paper, from what it says. Empty until it has been read.
+type DocType string
+
 // EthicalWall defines model for EthicalWall.
 type EthicalWall struct {
 	ClientId   *openapi_types.UUID `json:"clientId,omitempty"`
@@ -473,6 +569,22 @@ type EthicalWallTarget struct {
 // EthicalWallTargetList defines model for EthicalWallTargetList.
 type EthicalWallTargetList struct {
 	Targets []EthicalWallTarget `json:"targets"`
+}
+
+// FeedItem defines model for FeedItem.
+type FeedItem struct {
+	At     time.Time          `json:"at"`
+	FileId openapi_types.UUID `json:"fileId"`
+	Name   string             `json:"name"`
+	Step   string             `json:"step"`
+	Title  string             `json:"title"`
+}
+
+// FileAbout defines model for FileAbout.
+type FileAbout struct {
+	// DocType The kind of paper, from what it says. Empty until it has been read.
+	DocType *DocType `json:"docType,omitempty"`
+	Title   *string  `json:"title,omitempty"`
 }
 
 // FileHit defines model for FileHit.
@@ -705,6 +817,15 @@ type MatterFile struct {
 	Bytes     int64     `json:"bytes"`
 	CreatedAt time.Time `json:"createdAt"`
 
+	// DocDate The date the paper bears
+	DocDate *openapi_types.Date `json:"docDate,omitempty"`
+
+	// DocType The kind of paper, from what it says. Empty until it has been read.
+	DocType DocType `json:"docType"`
+
+	// Figures checked: every figure was exact or read the same twice. partly: some were not, and wait in readings to check.
+	Figures MatterFileFigures `json:"figures"`
+
 	// FolderId Left out when the file is in no folder.
 	FolderId *openapi_types.UUID `json:"folderId,omitempty"`
 	Id       openapi_types.UUID  `json:"id"`
@@ -725,9 +846,19 @@ type MatterFile struct {
 	SameAs *SameAs `json:"sameAs,omitempty"`
 
 	// Status unpacked: a zip whose files were added one by one; it is not read itself.
-	Status   FileStatus `json:"status"`
-	Warnings []string   `json:"warnings"`
+	Status FileStatus `json:"status"`
+
+	// Summary A short summary drawn from the file; each sentence quotes it.
+	Summary        string          `json:"summary"`
+	SummarySources []SummarySource `json:"summarySources"`
+
+	// Title A title drawn from what the file says, or one a lawyer gave it. Empty until then.
+	Title    string   `json:"title"`
+	Warnings []string `json:"warnings"`
 }
+
+// MatterFileFigures checked: every figure was exact or read the same twice. partly: some were not, and wait in readings to check.
+type MatterFileFigures string
 
 // MatterFileList defines model for MatterFileList.
 type MatterFileList struct {
@@ -873,6 +1004,14 @@ type PersonInfo struct {
 	Synced bool `json:"synced"`
 }
 
+// ReadingFeed defines model for ReadingFeed.
+type ReadingFeed struct {
+	Items []FeedItem `json:"items"`
+
+	// Reading How many files are still being read.
+	Reading int `json:"reading"`
+}
+
 // Role defines model for Role.
 type Role string
 
@@ -897,6 +1036,20 @@ type SignIn struct {
 	Ways         []FirmWay `json:"ways"`
 }
 
+// Step defines model for Step.
+type Step struct {
+	At   time.Time `json:"at"`
+	Step StepStep  `json:"step"`
+}
+
+// StepStep defines model for Step.Step.
+type StepStep string
+
+// StepList defines model for StepList.
+type StepList struct {
+	Steps []Step `json:"steps"`
+}
+
 // StillLocked defines model for StillLocked.
 type StillLocked struct {
 	Reason    StillLockedReason `json:"reason"`
@@ -905,6 +1058,13 @@ type StillLocked struct {
 
 // StillLockedReason defines model for StillLocked.Reason.
 type StillLockedReason string
+
+// SummarySource defines model for SummarySource.
+type SummarySource struct {
+	Page      int                `json:"page"`
+	PassageId openapi_types.UUID `json:"passageId"`
+	Quote     string             `json:"quote"`
+}
 
 // SyncKey defines model for SyncKey.
 type SyncKey struct {
@@ -1113,6 +1273,7 @@ type SearchFilesJSONBody struct {
 // LinkFileParams defines parameters for LinkFile.
 type LinkFileParams struct {
 	Save *bool `form:"save,omitempty" json:"save,omitempty"`
+	Text *bool `form:"text,omitempty" json:"text,omitempty"`
 }
 
 // SetGroupRoleJSONBody defines body for SetGroupRole for application/json ContentType.
@@ -1214,6 +1375,9 @@ type MoveFilesJSONRequestBody = Move
 
 // SearchFilesJSONRequestBody defines body for SearchFiles for application/json ContentType.
 type SearchFilesJSONRequestBody SearchFilesJSONBody
+
+// ChangeAboutJSONRequestBody defines body for ChangeAbout for application/json ContentType.
+type ChangeAboutJSONRequestBody = FileAbout
 
 // UnlockFileJSONRequestBody defines body for UnlockFile for application/json ContentType.
 type UnlockFileJSONRequestBody = Unlock
@@ -1374,11 +1538,17 @@ type ServerInterface interface {
 	// (POST /v1/matters/{matterId}/files/search)
 	SearchFiles(w http.ResponseWriter, r *http.Request, matterId MatterId)
 
+	// (PUT /v1/matters/{matterId}/files/{fileId}/about)
+	ChangeAbout(w http.ResponseWriter, r *http.Request, matterId MatterId, fileId FileId)
+
 	// (POST /v1/matters/{matterId}/files/{fileId}/link)
 	LinkFile(w http.ResponseWriter, r *http.Request, matterId MatterId, fileId FileId, params LinkFileParams)
 
 	// (POST /v1/matters/{matterId}/files/{fileId}/read)
 	ReadCopy(w http.ResponseWriter, r *http.Request, matterId MatterId, fileId FileId)
+
+	// (GET /v1/matters/{matterId}/files/{fileId}/steps)
+	FileSteps(w http.ResponseWriter, r *http.Request, matterId MatterId, fileId FileId)
 
 	// (GET /v1/matters/{matterId}/files/{fileId}/template)
 	ReadAsTemplate(w http.ResponseWriter, r *http.Request, matterId MatterId, fileId FileId)
@@ -1415,6 +1585,9 @@ type ServerInterface interface {
 
 	// (GET /v1/matters/{matterId}/passages/{passageId})
 	FindPassage(w http.ResponseWriter, r *http.Request, matterId MatterId, passageId openapi_types.UUID)
+
+	// (GET /v1/matters/{matterId}/reading)
+	ReadingFeed(w http.ResponseWriter, r *http.Request, matterId MatterId)
 
 	// (GET /v1/matters/{matterId}/trash)
 	ListTrashedFiles(w http.ResponseWriter, r *http.Request, matterId MatterId)
@@ -1677,6 +1850,11 @@ func (_ Unimplemented) SearchFiles(w http.ResponseWriter, r *http.Request, matte
 	w.WriteHeader(http.StatusNotImplemented)
 }
 
+// (PUT /v1/matters/{matterId}/files/{fileId}/about)
+func (_ Unimplemented) ChangeAbout(w http.ResponseWriter, r *http.Request, matterId MatterId, fileId FileId) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
 // (POST /v1/matters/{matterId}/files/{fileId}/link)
 func (_ Unimplemented) LinkFile(w http.ResponseWriter, r *http.Request, matterId MatterId, fileId FileId, params LinkFileParams) {
 	w.WriteHeader(http.StatusNotImplemented)
@@ -1684,6 +1862,11 @@ func (_ Unimplemented) LinkFile(w http.ResponseWriter, r *http.Request, matterId
 
 // (POST /v1/matters/{matterId}/files/{fileId}/read)
 func (_ Unimplemented) ReadCopy(w http.ResponseWriter, r *http.Request, matterId MatterId, fileId FileId) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// (GET /v1/matters/{matterId}/files/{fileId}/steps)
+func (_ Unimplemented) FileSteps(w http.ResponseWriter, r *http.Request, matterId MatterId, fileId FileId) {
 	w.WriteHeader(http.StatusNotImplemented)
 }
 
@@ -1744,6 +1927,11 @@ func (_ Unimplemented) SetMember(w http.ResponseWriter, r *http.Request, matterI
 
 // (GET /v1/matters/{matterId}/passages/{passageId})
 func (_ Unimplemented) FindPassage(w http.ResponseWriter, r *http.Request, matterId MatterId, passageId openapi_types.UUID) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// (GET /v1/matters/{matterId}/reading)
+func (_ Unimplemented) ReadingFeed(w http.ResponseWriter, r *http.Request, matterId MatterId) {
 	w.WriteHeader(http.StatusNotImplemented)
 }
 
@@ -3007,6 +3195,41 @@ func (siw *ServerInterfaceWrapper) SearchFiles(w http.ResponseWriter, r *http.Re
 	handler.ServeHTTP(w, r)
 }
 
+// ChangeAbout operation middleware
+func (siw *ServerInterfaceWrapper) ChangeAbout(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "matterId" -------------
+	var matterId MatterId
+
+	err = runtime.BindStyledParameterWithOptions("simple", "matterId", chi.URLParam(r, "matterId"), &matterId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "matterId", Err: err})
+		return
+	}
+
+	// ------------- Path parameter "fileId" -------------
+	var fileId FileId
+
+	err = runtime.BindStyledParameterWithOptions("simple", "fileId", chi.URLParam(r, "fileId"), &fileId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "fileId", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ChangeAbout(w, r, matterId, fileId)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
 // LinkFile operation middleware
 func (siw *ServerInterfaceWrapper) LinkFile(w http.ResponseWriter, r *http.Request) {
 
@@ -3043,6 +3266,19 @@ func (siw *ServerInterfaceWrapper) LinkFile(w http.ResponseWriter, r *http.Reque
 			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "save"})
 		} else {
 			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "save", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "text" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "text", r.URL.Query(), &params.Text, runtime.BindQueryParameterOptions{Type: "boolean", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "text"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "text", Err: err})
 		}
 		return
 	}
@@ -3084,6 +3320,41 @@ func (siw *ServerInterfaceWrapper) ReadCopy(w http.ResponseWriter, r *http.Reque
 
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		siw.Handler.ReadCopy(w, r, matterId, fileId)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// FileSteps operation middleware
+func (siw *ServerInterfaceWrapper) FileSteps(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "matterId" -------------
+	var matterId MatterId
+
+	err = runtime.BindStyledParameterWithOptions("simple", "matterId", chi.URLParam(r, "matterId"), &matterId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "matterId", Err: err})
+		return
+	}
+
+	// ------------- Path parameter "fileId" -------------
+	var fileId FileId
+
+	err = runtime.BindStyledParameterWithOptions("simple", "fileId", chi.URLParam(r, "fileId"), &fileId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "fileId", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.FileSteps(w, r, matterId, fileId)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -3486,6 +3757,32 @@ func (siw *ServerInterfaceWrapper) FindPassage(w http.ResponseWriter, r *http.Re
 
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		siw.Handler.FindPassage(w, r, matterId, passageId)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// ReadingFeed operation middleware
+func (siw *ServerInterfaceWrapper) ReadingFeed(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "matterId" -------------
+	var matterId MatterId
+
+	err = runtime.BindStyledParameterWithOptions("simple", "matterId", chi.URLParam(r, "matterId"), &matterId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "matterId", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ReadingFeed(w, r, matterId)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -4270,6 +4567,15 @@ func HandlerWithOptions(si ServerInterface, options ChiServerOptions) http.Handl
 	})
 	r.Group(func(r chi.Router) {
 		r.Post(options.BaseURL+"/v1/matters/{matterId}/files/{fileId}/read", wrapper.ReadCopy)
+	})
+	r.Group(func(r chi.Router) {
+		r.Put(options.BaseURL+"/v1/matters/{matterId}/files/{fileId}/about", wrapper.ChangeAbout)
+	})
+	r.Group(func(r chi.Router) {
+		r.Get(options.BaseURL+"/v1/matters/{matterId}/files/{fileId}/steps", wrapper.FileSteps)
+	})
+	r.Group(func(r chi.Router) {
+		r.Get(options.BaseURL+"/v1/matters/{matterId}/reading", wrapper.ReadingFeed)
 	})
 	r.Group(func(r chi.Router) {
 		r.Post(options.BaseURL+"/v1/matters/{matterId}/files/{fileId}/link", wrapper.LinkFile)
@@ -5114,6 +5420,24 @@ func (response SearchFiles200JSONResponse) VisitSearchFilesResponse(w http.Respo
 	return err
 }
 
+type ChangeAboutRequestObject struct {
+	MatterId MatterId `json:"matterId"`
+	FileId   FileId   `json:"fileId"`
+	Body     *ChangeAboutJSONRequestBody
+}
+
+type ChangeAboutResponseObject interface {
+	VisitChangeAboutResponse(w http.ResponseWriter) error
+}
+
+type ChangeAbout204Response struct {
+}
+
+func (response ChangeAbout204Response) VisitChangeAboutResponse(w http.ResponseWriter) error {
+	w.WriteHeader(204)
+	return nil
+}
+
 type LinkFileRequestObject struct {
 	MatterId MatterId `json:"matterId"`
 	FileId   FileId   `json:"fileId"`
@@ -5153,6 +5477,29 @@ type ReadCopy202Response struct {
 func (response ReadCopy202Response) VisitReadCopyResponse(w http.ResponseWriter) error {
 	w.WriteHeader(202)
 	return nil
+}
+
+type FileStepsRequestObject struct {
+	MatterId MatterId `json:"matterId"`
+	FileId   FileId   `json:"fileId"`
+}
+
+type FileStepsResponseObject interface {
+	VisitFileStepsResponse(w http.ResponseWriter) error
+}
+
+type FileSteps200JSONResponse StepList
+
+func (response FileSteps200JSONResponse) VisitFileStepsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
 }
 
 type ReadAsTemplateRequestObject struct {
@@ -5441,6 +5788,28 @@ type FindPassageResponseObject interface {
 type FindPassage200JSONResponse FileHit
 
 func (response FindPassage200JSONResponse) VisitFindPassageResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ReadingFeedRequestObject struct {
+	MatterId MatterId `json:"matterId"`
+}
+
+type ReadingFeedResponseObject interface {
+	VisitReadingFeedResponse(w http.ResponseWriter) error
+}
+
+type ReadingFeed200JSONResponse ReadingFeed
+
+func (response ReadingFeed200JSONResponse) VisitReadingFeedResponse(w http.ResponseWriter) error {
 
 	var buf bytes.Buffer
 	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
@@ -5935,11 +6304,17 @@ type StrictServerInterface interface {
 	// (POST /v1/matters/{matterId}/files/search)
 	SearchFiles(ctx context.Context, request SearchFilesRequestObject) (SearchFilesResponseObject, error)
 
+	// (PUT /v1/matters/{matterId}/files/{fileId}/about)
+	ChangeAbout(ctx context.Context, request ChangeAboutRequestObject) (ChangeAboutResponseObject, error)
+
 	// (POST /v1/matters/{matterId}/files/{fileId}/link)
 	LinkFile(ctx context.Context, request LinkFileRequestObject) (LinkFileResponseObject, error)
 
 	// (POST /v1/matters/{matterId}/files/{fileId}/read)
 	ReadCopy(ctx context.Context, request ReadCopyRequestObject) (ReadCopyResponseObject, error)
+
+	// (GET /v1/matters/{matterId}/files/{fileId}/steps)
+	FileSteps(ctx context.Context, request FileStepsRequestObject) (FileStepsResponseObject, error)
 
 	// (GET /v1/matters/{matterId}/files/{fileId}/template)
 	ReadAsTemplate(ctx context.Context, request ReadAsTemplateRequestObject) (ReadAsTemplateResponseObject, error)
@@ -5976,6 +6351,9 @@ type StrictServerInterface interface {
 
 	// (GET /v1/matters/{matterId}/passages/{passageId})
 	FindPassage(ctx context.Context, request FindPassageRequestObject) (FindPassageResponseObject, error)
+
+	// (GET /v1/matters/{matterId}/reading)
+	ReadingFeed(ctx context.Context, request ReadingFeedRequestObject) (ReadingFeedResponseObject, error)
 
 	// (GET /v1/matters/{matterId}/trash)
 	ListTrashedFiles(ctx context.Context, request ListTrashedFilesRequestObject) (ListTrashedFilesResponseObject, error)
@@ -7200,6 +7578,40 @@ func (sh *strictHandler) SearchFiles(w http.ResponseWriter, r *http.Request, mat
 	}
 }
 
+// ChangeAbout operation middleware
+func (sh *strictHandler) ChangeAbout(w http.ResponseWriter, r *http.Request, matterId MatterId, fileId FileId) {
+	var request ChangeAboutRequestObject
+
+	request.MatterId = matterId
+	request.FileId = fileId
+
+	var body ChangeAboutJSONRequestBody
+	if err := runtime.BindJSONBody(r, &body); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.ChangeAbout(ctx, request.(ChangeAboutRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "ChangeAbout")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(ChangeAboutResponseObject); ok {
+		if err := validResponse.VisitChangeAboutResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
 // LinkFile operation middleware
 func (sh *strictHandler) LinkFile(w http.ResponseWriter, r *http.Request, matterId MatterId, fileId FileId, params LinkFileParams) {
 	var request LinkFileRequestObject
@@ -7248,6 +7660,33 @@ func (sh *strictHandler) ReadCopy(w http.ResponseWriter, r *http.Request, matter
 		sh.options.ResponseErrorHandlerFunc(w, r, err)
 	} else if validResponse, ok := response.(ReadCopyResponseObject); ok {
 		if err := validResponse.VisitReadCopyResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// FileSteps operation middleware
+func (sh *strictHandler) FileSteps(w http.ResponseWriter, r *http.Request, matterId MatterId, fileId FileId) {
+	var request FileStepsRequestObject
+
+	request.MatterId = matterId
+	request.FileId = fileId
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.FileSteps(ctx, request.(FileStepsRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "FileSteps")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(FileStepsResponseObject); ok {
+		if err := validResponse.VisitFileStepsResponse(w); err != nil {
 			sh.options.ResponseErrorHandlerFunc(w, r, err)
 		}
 	} else if response != nil {
@@ -7605,6 +8044,32 @@ func (sh *strictHandler) FindPassage(w http.ResponseWriter, r *http.Request, mat
 		sh.options.ResponseErrorHandlerFunc(w, r, err)
 	} else if validResponse, ok := response.(FindPassageResponseObject); ok {
 		if err := validResponse.VisitFindPassageResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// ReadingFeed operation middleware
+func (sh *strictHandler) ReadingFeed(w http.ResponseWriter, r *http.Request, matterId MatterId) {
+	var request ReadingFeedRequestObject
+
+	request.MatterId = matterId
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.ReadingFeed(ctx, request.(ReadingFeedRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "ReadingFeed")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(ReadingFeedResponseObject); ok {
+		if err := validResponse.VisitReadingFeedResponse(w); err != nil {
 			sh.options.ResponseErrorHandlerFunc(w, r, err)
 		}
 	} else if response != nil {

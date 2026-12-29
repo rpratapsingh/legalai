@@ -131,6 +131,23 @@ export function FileView({ matter, place, onPage }: { matter: Matter; place: Pla
   });
   const { file, error, again } = useFile(matterId, place.file ?? cited.data?.fileId);
   const [zoom, setZoom] = useState(1);
+  const [view, setView] = useState<"original" | "text" | "both">("original");
+  const fileId = place.file ?? cited.data?.fileId;
+  const transcript = useQuery<{ number: number; text: string; method: string }[]>({
+    queryKey: ["transcript", matterId, fileId],
+    enabled: !!fileId && view !== "original",
+    staleTime: Infinity,
+    queryFn: async () => {
+      const link = await read(
+        core.POST("/v1/matters/{matterId}/files/{fileId}/link", {
+          params: { path: { matterId, fileId: fileId! }, query: { text: true } },
+        }),
+      );
+      const got = await fetch(link.url, { credentials: "omit", referrerPolicy: "no-referrer", cache: "no-store" });
+      if (!got.ok) throw new Error("the text could not be fetched");
+      return ((await got.json()) as { pages: { number: number; text: string; method: string }[] }).pages;
+    },
+  });
   const pages = file?.kind === "pdf" ? file.pdf.pages : file?.kind === "sheet" ? Math.max(file.sheets.length, 1) : 1;
   const page = Math.min(place.page ?? cited.data?.page ?? 1, pages);
   const words = file?.kind === "text" || cited.data?.page === page ? cited.data?.text : undefined; // a Word file has no pages
@@ -158,6 +175,19 @@ export function FileView({ matter, place, onPage }: { matter: Matter; place: Pla
         )}
         {file?.kind === "pdf" && (
           <div className="flex flex-wrap items-center gap-2 text-[13px]">
+            <div role="group" aria-label="Show" className="flex gap-1">
+              {(
+                [
+                  ["original", "Original"],
+                  ["text", "Transcription"],
+                  ["both", "Side by side"],
+                ] as const
+              ).map(([v, label]) => (
+                <Button key={v} quiet aria-pressed={view === v} onClick={() => setView(v)}>
+                  {label}
+                </Button>
+              ))}
+            </div>
             {pages > 1 && (
               <>
                 <Button quiet disabled={page <= 1} onClick={() => onPage(page - 1)}>
@@ -188,7 +218,23 @@ export function FileView({ matter, place, onPage }: { matter: Matter; place: Pla
         {cited.error && <ErrorNote error={cited.error} retry={() => void cited.refetch()} />}
         {error ? <ErrorNote error={error} retry={again} /> : null}
         {!file && !error && !cited.error && <Waiting>Opening the file…</Waiting>}
-        {file?.kind === "pdf" && <PdfSheet pdf={file.pdf} page={page} zoom={zoom} cited={words} />}
+        {file?.kind === "pdf" && (
+          <div className={view === "both" ? "grid gap-4 md:grid-cols-2" : undefined}>
+            {view !== "text" && (
+              <div className={view === "both" ? "min-w-0 overflow-auto" : undefined}>
+                <PdfSheet pdf={file.pdf} page={page} zoom={zoom} cited={words} />
+              </div>
+            )}
+            {view !== "original" && (
+              <PageText
+                page={transcript.data?.find((p) => p.number === page)}
+                pending={transcript.isPending}
+                error={transcript.error}
+                cited={words}
+              />
+            )}
+          </div>
+        )}
         {file?.kind === "text" && <WordText text={file.text} cited={words} />}
         {file?.kind === "sheet" && <SheetView sheet={file.sheets[page - 1]} cited={words} />}
         {file?.kind === "image" && (
@@ -280,7 +326,40 @@ function PdfSheet({ pdf, page, zoom, cited }: { pdf: Pdf; page: number; zoom: nu
   );
 }
 
-/** A Word file opens as plain text. It is only ever text, so nothing in it can load or run. */
+/** The text we read from one page: from its text layer, or by OCR from the scan. */
+function PageText({
+  page,
+  pending,
+  error,
+  cited,
+}: {
+  page?: { text: string; method: string };
+  pending: boolean;
+  error: unknown;
+  cited?: string;
+}) {
+  if (error) return <ErrorNote error={error} />;
+  if (pending) return <Waiting>Opening the text…</Waiting>;
+  if (!page?.text) return <p className="m-0 text-soft">No text could be read from this page.</p>;
+  const span = cited ? findCited(page.text, cited) : undefined;
+  return (
+    <article className="rounded border border-line bg-page px-6 py-5 text-[14px] whitespace-pre-wrap wrap-anywhere">
+      <p className="mt-0 mb-3 text-[12px] text-soft">
+        {page.method === "ocr" ? "Read from the scan. Check figures against the page." : "From the file's own text."}
+      </p>
+      {span ? (
+        <>
+          {page.text.slice(0, span[0])}
+          <mark className="bg-wait/35 text-ink">{page.text.slice(...span)}</mark>
+          {page.text.slice(span[1])}
+        </>
+      ) : (
+        page.text
+      )}
+    </article>
+  );
+}
+
 /** One sheet of a workbook, as the cells were last saved. The cited row is marked. */
 function SheetView({ sheet, cited }: { sheet?: Tab; cited?: string }) {
   const mark = useRef<HTMLTableRowElement>(null);
@@ -312,6 +391,7 @@ function SheetView({ sheet, cited }: { sheet?: Tab; cited?: string }) {
   );
 }
 
+/** A Word file opens as plain text. It is only ever text, so nothing in it can load or run. */
 function WordText({ text, cited }: { text: string; cited?: string }) {
   const mark = useRef<HTMLElement>(null);
   useEffect(() => {

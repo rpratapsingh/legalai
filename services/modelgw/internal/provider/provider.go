@@ -112,44 +112,48 @@ var firstSource = regexp.MustCompile(`<source id="([^"]+)">\n(?:\([^)\n]*\)\n)?(
 
 // played fills the two forms an answer needs, so tests cover the whole path: a
 // paragraph quoting the first source, and a check that accepts it.
-func played(p Prompt) string {
-	if strings.Contains(string(p.Schema), `"verdict"`) {
+func played(prompt Prompt) string {
+	if strings.Contains(string(prompt.Schema), `"verdict"`) {
 		return `{"verdict":"supported","answers_question":true}`
 	}
-	m := firstSource.FindStringSubmatch(p.System)
+	m := firstSource.FindStringSubmatch(prompt.System)
 	if m == nil {
 		return "{}"
 	}
 	quote := strings.TrimSpace(m[2])
-	if strings.Contains(string(p.Schema), `"answers"`) { // one cell of a review table
+	if strings.Contains(string(prompt.Schema), `"court_order"`) { // what a file is: its title from its first words, no date
+		b, _ := json.Marshal(map[string]string{"title": strings.Join(strings.Fields(quote)[:min(6, len(strings.Fields(quote)))], " "), "date": "", "kind": "other"})
+		return string(b)
+	}
+	if strings.Contains(string(prompt.Schema), `"answers"`) { // one cell of a review table
 		b, _ := json.Marshal(map[string]any{"answers": []map[string]string{{"answer": "Yes, it begins: " + quote, "source": m[1], "quote": quote}}})
 		return string(b)
 	}
-	if strings.Contains(string(p.Schema), `"places"`) { // what a contract says on one topic
+	if strings.Contains(string(prompt.Schema), `"places"`) { // what a contract says on one topic
 		b, _ := json.Marshal(map[string]any{"places": []map[string]string{{"source": m[1], "quote": quote}}})
 		return string(b)
 	}
-	if strings.Contains(string(p.Schema), `"fallback"`) { // one rule of a playbook held against it: always differs, so a test sees an edit
+	if strings.Contains(string(prompt.Schema), `"fallback"`) { // one rule of a playbook held against it: always differs, so a test sees an edit
 		b, _ := json.Marshal(map[string]string{"result": "differs", "reason": "The contract begins with these words: " + quote, "source": m[1], "quote": quote})
 		return string(b)
 	}
-	if strings.Contains(string(p.Schema), `"old"`) { // the change that would make it meet the rule
+	if strings.Contains(string(prompt.Schema), `"old"`) { // the change that would make it meet the rule
 		b, _ := json.Marshal(map[string]string{"old": quote, "new": "Other words"})
 		return string(b)
 	}
-	if strings.Contains(string(p.Schema), `"gaps"`) { // the gaps of one section of a draft: the first is filled, the others stay open
+	if strings.Contains(string(prompt.Schema), `"gaps"`) { // the gaps of one section of a draft: the first is filled, the others stay open
 		b, _ := json.Marshal(map[string]any{"gaps": []map[string]any{{"gap": 1, "value": quote, "source": m[1], "quote": quote}}})
 		return string(b)
 	}
-	if strings.Contains(string(p.Schema), `"source"`) && strings.Contains(string(p.Schema), `"required":["source","quote"]`) && !strings.Contains(string(p.Schema), `"problems"`) { // a source for one paragraph
+	if strings.Contains(string(prompt.Schema), `"source"`) && strings.Contains(string(prompt.Schema), `"required":["source","quote"]`) && !strings.Contains(string(prompt.Schema), `"problems"`) { // a source for one paragraph
 		b, _ := json.Marshal(map[string]string{"source": m[1], "quote": quote})
 		return string(b)
 	}
-	if strings.Contains(string(p.Schema), `"problems"`) { // one reading of the search for problems
+	if strings.Contains(string(prompt.Schema), `"problems"`) { // one reading of the search for problems
 		b, _ := json.Marshal(map[string]any{"problems": []map[string]string{{"kind": "risk", "title": "The file begins with words worth a look.", "serious": "low", "source": m[1], "quote": quote}}, "statements": []map[string]string{{"source": m[1], "quote": quote}}})
 		return string(b)
 	}
-	if !strings.Contains(string(p.Schema), `"paragraphs"`) {
+	if !strings.Contains(string(prompt.Schema), `"paragraphs"`) {
 		return "{}"
 	}
 	b, _ := json.Marshal(map[string]any{"paragraphs": []map[string]any{{"text": "The source begins with these words: " + quote, "sources": []string{m[1]}, "quote": quote}}})

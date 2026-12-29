@@ -14,8 +14,20 @@
         "number": { "type": "integer", "minimum": 1 },
         "method": { "enum": ["text_layer", "ocr", "unreadable"] },
         "text": { "type": "string" },
-        "confidence": { "type": "number", "minimum": 0, "maximum": 1 }
+        "confidence": { "type": "number", "minimum": 0, "maximum": 1 },
+        "figures": { "enum": ["", "checked", "partly"], "description": "checked: every figure on the page is exact or was read the same twice. partly: some were read differently the second time (see doubts). Empty: the page has no figures." },
+        "sheet": { "type": "string", "description": "For a workbook: the sheet's name. Each sheet is one page." },
+        "rows": { "type": "array", "items": { "type": "array", "items": { "type": "string" } }, "description": "For a workbook: the sheet's cells as last saved, row by row." }
       } } },
-    "warnings": { "type": "array", "items": { "type": "string" } }
+    "warnings": { "type": "array", "items": { "type": "string" } },
+    "doubts": { "type": "array", "description": "Lines of scanned pages whose figures were read differently the second time. The first reading stays the page's text.", "items": {
+      "type": "object",
+      "required": ["page", "read_as", "second"],
+      "properties": {
+        "page": { "type": "integer", "minimum": 1 },
+        "read_as": { "type": "string" },
+        "second": { "type": "string" },
+        "figures": { "type": "array", "items": { "type": "string" } }
+      } } }
   }
 }

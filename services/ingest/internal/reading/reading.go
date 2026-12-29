@@ -23,6 +23,7 @@ import (
 	"google.golang.org/grpc/status"
 
 	corepb "legalai.local/legalai/contracts/gen/go/corev1"
+	mpb "legalai.local/legalai/contracts/gen/go/modelgwv1"
 	searchpb "legalai.local/legalai/contracts/gen/go/searchv1"
 	"legalai.local/legalai/libs/go/authz"
 	"legalai.local/legalai/libs/go/files"
@@ -113,7 +114,19 @@ func ReadFile(ctx workflow.Context, document string) error {
 		// A 10,000 page scan takes hours. The heartbeat notices a dead worker in half a minute.
 		err = workflow.ExecuteActivity(step(12*time.Hour, temporalx.DeadAfter, ExtractQueue), ExtractName, prefix).Get(ctx, &found)
 	}
-	if err == nil {
+	if err == nil && workflow.GetVersion(ctx, "describe", workflow.DefaultVersion, 1) == 1 {
+		// Described while it is made searchable, so the lawyer opens it with its title.
+		err = workflow.ExecuteActivity(step(6*time.Hour, temporalx.DeadAfter, Queue), activities.StoreText, document).Get(ctx, nil)
+		if err == nil {
+			// Describing is a help, never a condition: a failure leaves the file untitled.
+			describe := workflow.WithActivityOptions(ctx, workflow.ActivityOptions{TaskQueue: Queue, StartToCloseTimeout: 15 * time.Minute, HeartbeatTimeout: temporalx.DeadAfter,
+				RetryPolicy: &temporal.RetryPolicy{InitialInterval: time.Second, MaximumInterval: time.Minute, MaximumAttempts: 3, NonRetryableErrorTypes: []string{badFile, noAccess}}})
+			if kind(workflow.ExecuteActivity(describe, activities.Describe, document).Get(ctx, nil)) == noAccess {
+				return nil
+			}
+			err = workflow.ExecuteActivity(step(temporalx.DeadAfter, 0, Queue), activities.Finish, document).Get(ctx, nil)
+		}
+	} else if err == nil {
 		err = workflow.ExecuteActivity(step(6*time.Hour, temporalx.DeadAfter, Queue), activities.Store, document).Get(ctx, nil)
 	}
 	if err == nil {
@@ -165,6 +178,7 @@ func kind(err error) string {
 }
 
 type Activities struct {
+	Models  mpb.ModelGatewayServiceClient // describes files; none leaves them undescribed
 	Core    corepb.FileJobServiceClient
 	Search  searchpb.SearchServiceClient
 	Files   *files.Store
@@ -400,26 +414,53 @@ func (a *Activities) Place(ctx context.Context, document string) (string, error)
 	return prefix, a.report(ctx, &corepb.ReportProgressRequest{FileId: document, Status: "reading"})
 }
 
-// Store splits the extracted text and hands it to search in small batches.
+// Store splits the extracted text, hands it to search, and makes the file ready.
+// Runs that began before files were described use it; new ones use StoreText,
+// Describe and Finish.
 func (a *Activities) Store(ctx context.Context, document string) error {
-	defer temporalx.KeepAlive(ctx)()
-	_, prefix, err := a.open(ctx, document)
-	if err != nil {
+	if err := a.StoreText(ctx, document); err != nil {
 		return err
+	}
+	return a.Finish(ctx, document)
+}
+
+// extracted is the text docproc wrote, in contracts/document-format.
+type extracted struct {
+	Pages []struct {
+		Number  int    `json:"number"`
+		Text    string `json:"text"`
+		Figures string `json:"figures"`
+	} `json:"pages"`
+	Warnings []string `json:"warnings"`
+	Doubts   []struct {
+		Page   int32  `json:"page"`
+		ReadAs string `json:"read_as"`
+		Second string `json:"second"`
+	} `json:"doubts"`
+}
+
+func (a *Activities) text(ctx context.Context, document string) (*corepb.OpenJobResponse, *extracted, error) {
+	job, prefix, err := a.open(ctx, document)
+	if err != nil {
+		return nil, nil, err
 	}
 	raw, err := a.Files.Get(ctx, a.Files.Documents, prefix+"text.json", 1<<30)
 	if err != nil {
-		return errors.New("the extracted text is missing")
+		return nil, nil, errors.New("the extracted text is missing")
 	}
-	var doc struct {
-		Pages []struct {
-			Number int    `json:"number"`
-			Text   string `json:"text"`
-		} `json:"pages"`
-		Warnings []string `json:"warnings"`
+	doc := &extracted{}
+	if err := json.Unmarshal(raw, doc); err != nil {
+		return nil, nil, errors.New("the extracted text is not readable")
 	}
-	if err := json.Unmarshal(raw, &doc); err != nil {
-		return errors.New("the extracted text is not readable")
+	return job, doc, nil
+}
+
+// StoreText splits the extracted text and hands it to search in small batches.
+func (a *Activities) StoreText(ctx context.Context, document string) error {
+	defer temporalx.KeepAlive(ctx)()
+	_, doc, err := a.text(ctx, document)
+	if err != nil {
+		return err
 	}
 	var all []*searchpb.NewPassage
 	for _, p := range doc.Pages {
@@ -448,11 +489,33 @@ func (a *Activities) Store(ctx context.Context, document string) error {
 			return stop(err)
 		}
 	}
+	return nil
+}
+
+// Finish makes the file ready, with whether its figures were read the same twice
+// and which lines were not. They are read again from the stored text, so the
+// file's words never pass through the workflow.
+func (a *Activities) Finish(ctx context.Context, document string) error {
+	_, doc, err := a.text(ctx, document)
+	if err != nil {
+		return err
+	}
+	figures := ""
+	for _, p := range doc.Pages {
+		// One page read differently the second time makes the whole file partly checked.
+		if p.Figures == "partly" || p.Figures == "checked" && figures == "" {
+			figures = p.Figures
+		}
+	}
+	var doubts []*corepb.Doubt
+	for _, d := range doc.Doubts {
+		doubts = append(doubts, &corepb.Doubt{Page: d.Page, ReadAs: d.ReadAs, Second: d.Second})
+	}
 	warnings := doc.Warnings
 	if len(warnings) > 200 {
 		warnings = append(warnings[:200], fmt.Sprintf("and %d more pages", len(doc.Warnings)-200))
 	}
-	return a.report(ctx, &corepb.ReportProgressRequest{FileId: document, Status: "ready", Pages: int32(len(doc.Pages)), Warnings: append([]string{}, warnings...)})
+	return a.report(ctx, &corepb.ReportProgressRequest{FileId: document, Status: "ready", Pages: int32(len(doc.Pages)), Warnings: append([]string{}, warnings...), Figures: figures, Doubts: doubts})
 }
 
 func (a *Activities) Fail(ctx context.Context, document, reason string) error {

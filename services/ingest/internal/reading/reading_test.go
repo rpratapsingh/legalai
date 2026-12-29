@@ -16,6 +16,7 @@ import (
 	"google.golang.org/grpc"
 
 	corepb "legalai.local/legalai/contracts/gen/go/corev1"
+	"legalai.local/legalai/libs/go/writer"
 )
 
 func TestWorkflowEndings(t *testing.T) {
@@ -40,7 +41,9 @@ func TestWorkflowEndings(t *testing.T) {
 		env.OnActivity("Unpack", mock.Anything, "d").Return(Unpacked{}, nil).Maybe()
 		env.OnActivity("Place", mock.Anything, "d").Return("a/b/d/", nil).Maybe()
 		env.OnActivity(ExtractName, mock.Anything, "a/b/d/").Return(Extracted{Pages: 2}, c.extract).Maybe()
-		env.OnActivity("Store", mock.Anything, "d").Return(c.store).Maybe()
+		env.OnActivity("StoreText", mock.Anything, "d").Return(c.store).Maybe()
+		env.OnActivity("Describe", mock.Anything, "d").Return(errors.New("the model is away")).Maybe() // never stops the reading
+		env.OnActivity("Finish", mock.Anything, "d").Return(nil).Maybe()
 		env.OnActivity("Remove", mock.Anything, "d").Return(errors.New("storage is away")).Maybe()
 		env.OnActivity("Fail", mock.Anything, "d", mock.Anything).Return(func(_ context.Context, _, reason string) error { failed = reason; return nil }).Maybe()
 		env.ExecuteWorkflow(ReadFile, "d")
@@ -73,7 +76,9 @@ func TestZipsAndEmailsAreReadPartByPart(t *testing.T) {
 		placed, stored := false, false
 		env.OnActivity("Place", mock.Anything, "d").Return(func(context.Context, string) (string, error) { placed = true; return "a/b/d/", nil }).Maybe()
 		env.OnActivity(ExtractName, mock.Anything, "a/b/d/").Return(Extracted{Pages: 1}, nil).Maybe()
-		env.OnActivity("Store", mock.Anything, "d").Return(func(context.Context, string) error { stored = true; return nil }).Maybe()
+		env.OnActivity("StoreText", mock.Anything, "d").Return(func(context.Context, string) error { stored = true; return nil }).Maybe()
+		env.OnActivity("Describe", mock.Anything, "d").Return(nil).Maybe()
+		env.OnActivity("Finish", mock.Anything, "d").Return(nil).Maybe()
 		env.ExecuteWorkflow(ReadFile, "d")
 		if !env.IsWorkflowCompleted() || env.GetWorkflowError() != nil {
 			t.Fatalf("%s: completed %v, error %v", name, env.IsWorkflowCompleted(), env.GetWorkflowError())
@@ -141,5 +146,17 @@ func TestALockedFileWaitsInsteadOfFailing(t *testing.T) {
 		if err := (&Activities{Core: c}).Fail(context.Background(), "d", reason); err != nil || c.said.Status != want[0] || c.said.Problem != want[1] {
 			t.Errorf("%s: said %v, error %v, want %v", reason, c.said, err, want)
 		}
+	}
+}
+
+func TestADateIsKeptOnlyWhenTheFileSaysIt(t *testing.T) {
+	says := []writer.Source{{Text: "Invented letter dated 12th December 2024 about the late lot."}, {Text: "Ref. 05/01/2025"}}
+	for given, want := range map[string]string{"2024-12-12": "2024-12-12", "2025-01-05": "2025-01-05", "2024-12-13": "", "soon": "", "": ""} {
+		if got := tidyDate(given, says); got != want {
+			t.Errorf("%q: got %q, want %q", given, got, want)
+		}
+	}
+	if got := tidyTitle(`  "Letter from   X to Y."  `); got != "Letter from X to Y" {
+		t.Errorf("title %q", got)
 	}
 }

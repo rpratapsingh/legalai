@@ -13,7 +13,7 @@ from pathlib import Path
 
 import pypdfium2 as pdfium
 
-from docproc import ocr
+from docproc import figures, ocr
 
 FORMAT_VERSION = 1
 OCR_DPI = 200
@@ -31,23 +31,34 @@ def usable(text: str) -> bool:
     return letters / len(visible) > 0.55 and broken / len(visible) < 0.02
 
 
-def scan(page: pdfium.PdfPage) -> ocr.Reading:
+def scan(page: pdfium.PdfPage, number: int = 0) -> tuple[ocr.Reading, str, list[dict]]:
+    """Reads a page by OCR, then its figures a second time (see figures.py)."""
     width, height = page.get_size()
     scale = min(OCR_DPI / 72, MAX_SIDE / max(width, height, 1))
-    return ocr.engine().read(page.render(scale=scale).to_numpy()[:, :, :3])
+    image = page.render(scale=scale).to_numpy()[:, :, :3]
+    reading = ocr.engine().read(image)
+    if not usable(reading.text):
+        return reading, "", []
+    state, doubts = figures.check(image, reading, ocr.engine(), number)
+    return reading, state, doubts
+
+
+def exact(text: str) -> str:
+    """A text layer gives each figure as it was typed, so there is nothing to doubt."""
+    return "checked" if figures.figures(text) else ""
 
 
 def extract(data: bytes, use_ocr: bool = True) -> dict:
-    pages, warnings = [], []
+    pages, warnings, doubts = [], [], []
     pdf = pdfium.PdfDocument(data)
     try:
         for number, page in enumerate(pdf, 1):
             text = page.get_textpage().get_text_range()
             text = unicodedata.normalize("NFC", text.replace("\r\n", "\n").replace("\x00", ""))
             if usable(text):
-                pages.append({"number": number, "method": "text_layer", "text": text})
+                pages.append({"number": number, "method": "text_layer", "text": text, "figures": exact(text)})
                 continue
-            reading = scan(page) if use_ocr else ocr.Reading("", 0.0)
+            reading, checked, doubted = scan(page, number) if use_ocr else (ocr.Reading("", 0.0), "", [])
             if usable(reading.text):
                 pages.append(
                     {
@@ -55,8 +66,10 @@ def extract(data: bytes, use_ocr: bool = True) -> dict:
                         "method": "ocr",
                         "text": reading.text,
                         "confidence": round(reading.confidence, 3),
+                        "figures": checked,
                     }
                 )
+                doubts += doubted
                 # The Hindi engine claims far more confidence than it earns: on public
                 # judgments it matched 38% of words while reporting about 0.9.
                 if reading.hindi or reading.confidence < DOUBTFUL:
@@ -71,6 +84,7 @@ def extract(data: bytes, use_ocr: bool = True) -> dict:
         "source_sha256": hashlib.sha256(data).hexdigest(),
         "pages": pages,
         "warnings": warnings,
+        "doubts": doubts,
     }
 
 

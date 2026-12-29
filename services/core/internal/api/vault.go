@@ -223,6 +223,9 @@ func (s *server) LinkFile(ctx context.Context, r LinkFileRequestObject) (LinkFil
 			out.Kind, part = FileLinkKindText, "text.json"
 		}
 	}
+	if r.Params.Text != nil && *r.Params.Text && !save {
+		out.Kind, part = FileLinkKindText, "text.json"
+	}
 	var err error
 	out.Url, err = s.files.OpenURL(ctx, files.Key(me.FirmID(), r.MatterId, r.FileId, part))
 	return LinkFile200JSONResponse(out), err

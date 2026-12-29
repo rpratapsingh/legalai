@@ -13,6 +13,8 @@ class Reading:
     text: str
     confidence: float  # 0 to 1, weighted by the length of each line
     hindi: bool = False
+    # Each line with where it is on the image: (text, left, top, right, bottom).
+    lines: tuple[tuple[str, float, float, float, float], ...] = ()
 
 
 class Engine(Protocol):
@@ -39,7 +41,7 @@ class Rapid:
         if out.txts is None or len(out.txts) == 0:
             return Reading("", 0.0)
         rows = [
-            (box[:, 1].mean(), box[:, 0].min(), box[:, 1].max() - box[:, 1].min(), text, score)
+            (box[:, 1].mean(), box[:, 0].min(), box[:, 1].max() - box[:, 1].min(), text, score, box)
             for box, text, score in zip(out.boxes, out.txts, out.scores, strict=False)
         ]
         rows.sort(key=lambda r: r[0])
@@ -50,9 +52,21 @@ class Rapid:
                 lines[-1].append(row)
             else:
                 lines.append([row])
-        text = "\n".join(" ".join(r[3] for r in sorted(line, key=lambda r: r[1])) for line in lines)
+        lines = [sorted(line, key=lambda r: r[1]) for line in lines]
+        placed = tuple(
+            (
+                " ".join(r[3] for r in line),
+                float(min(r[5][:, 0].min() for r in line)),
+                float(min(r[5][:, 1].min() for r in line)),
+                float(max(r[5][:, 0].max() for r in line)),
+                float(max(r[5][:, 1].max() for r in line)),
+            )
+            for line in lines
+        )
         weight = sum(len(r[3]) for r in rows) or 1
-        return Reading(text, float(sum(r[4] * len(r[3]) for r in rows) / weight))
+        return Reading(
+            "\n".join(p[0] for p in placed), float(sum(r[4] * len(r[3]) for r in rows) / weight), lines=placed
+        )
 
 
 def foreign(text: str) -> float:
