@@ -10,7 +10,7 @@ import hashlib
 import io
 import unicodedata
 
-from docproc.extract import DOUBTFUL, FORMAT_VERSION, MAX_SIDE, exact, usable
+from docproc.extract import DOUBTFUL, FORMAT_VERSION, MAX_SIDE, exact, well_read
 
 MAX_ROWS, MAX_COLUMNS = 5_000, 60  # a sheet can claim a million rows
 
@@ -105,7 +105,7 @@ def image(data: bytes) -> dict:
     image = np.asarray(picture)
     reading = ocr.engine().read(image)
     warnings, doubts = [], []
-    if usable(reading.text):
+    if well_read(reading):
         checked, doubts = figures.check(image, reading, ocr.engine(), 1)
         page = {"number": 1, "method": "ocr", "text": reading.text, "confidence": round(reading.confidence, 3)}
         page["figures"] = checked
