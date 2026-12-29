@@ -35,6 +35,11 @@ const doc = (over: Partial<MatterFile> = {}): MatterFile => ({
   status: "ready",
   kind: "pdf",
   path: "",
+  title: "",
+  docType: "",
+  summary: "",
+  summarySources: [],
+  figures: "",
   problem: "",
   pages: 2,
   warnings: [],
@@ -96,6 +101,36 @@ test("a zip says how many files came out of it, and a file the folder it came in
   const inFolder = Object.assign(new File(["x"], "claim.pdf"), { path: "/Invented papers/02 Letters/claim.pdf" });
   expect(folderOf(inFolder)).toBe("Invented papers/02 Letters");
   expect(folderOf(new File(["x"], "claim.pdf"))).toBe("");
+});
+
+test("legalAI's folders sort files by what they are, and show their title and date", async () => {
+  serve({
+    "GET /files": {
+      files: [
+        doc({
+          id: "a",
+          name: "scan0042.pdf",
+          title: "Invented claim letter",
+          docType: "correspondence",
+          docDate: "2024-11-18",
+        }),
+        doc({ id: "b", name: "agreement.pdf", title: "Invented supply agreement", docType: "contract" }),
+      ],
+    },
+    "GET /folders": { folders: [] },
+  });
+  await show("owner");
+  expect(await screen.findByText("Invented claim letter")).toBeTruthy();
+  expect(screen.getByText("scan0042.pdf")).toBeTruthy(); // its own name stays beside the title
+  expect(screen.getByText("18 Nov 2024")).toBeTruthy();
+  await userEvent.click(screen.getByRole("button", { name: /^Contracts and agreements/ }));
+  expect(screen.getByText("Invented supply agreement")).toBeTruthy();
+  expect(screen.queryByText("Invented claim letter")).toBeNull();
+});
+
+test("a file whose figures were read differently twice says so", () => {
+  render(<Status d={doc({ figures: "partly" })} />);
+  expect(screen.getByText("Ready, figures partly checked")).toBeTruthy();
 });
 
 test("pages to check are named, not hidden behind Ready", () => {
@@ -190,6 +225,7 @@ test("a folder shows its own files, and only an empty one can be deleted", async
     "GET /folders": { folders },
   });
   await show("owner");
+  await userEvent.click(await screen.findByRole("button", { name: "Your folders" }));
   await userEvent.click(await screen.findByRole("button", { name: /^Orders/ }));
   expect(screen.getByText("order.pdf")).toBeTruthy();
   expect(screen.queryByText("loose.pdf")).toBeNull();
@@ -224,12 +260,14 @@ test("the usual folders fit the type of matter, and a viewer is offered nothing"
     "POST /folders": { id: "x", name: "Signed copies" },
   });
   await show("owner");
+  await userEvent.click(await screen.findByRole("button", { name: "Your folders" }));
   expect(await screen.findByRole("button", { name: "Add folder Signed copies" })).toBeTruthy();
   expect(screen.queryByRole("button", { name: "Add folder Drafts" })).toBeNull(); // already there
   await userEvent.click(screen.getByRole("button", { name: "Add folder Signed copies" }));
   await waitFor(() => expect(sent.find((s) => s.call === "POST /folders")?.body).toBe('{"name":"Signed copies"}'));
   cleanup();
   await show("viewer");
+  await userEvent.click(await screen.findByRole("button", { name: "Your folders" }));
   expect(await screen.findByRole("button", { name: /^drafts/ })).toBeTruthy();
   for (const name of ["New folder", "Enter password", "Add files", /^Add folder/])
     expect(screen.queryByRole("button", { name })).toBeNull();

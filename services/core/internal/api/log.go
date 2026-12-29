@@ -281,6 +281,8 @@ func said(action, about string, detail logDetail) string {
 		return "Saved a file to their computer"
 	case "file.edited":
 		return "Made a copy of a contract with tracked changes"
+	case "file.retitled":
+		return "Changed a file's title or kind"
 	case "file.unlocked":
 		return "Unlocked a file with its password"
 	case "file.read_anyway":

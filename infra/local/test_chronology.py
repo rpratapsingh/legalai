@@ -59,7 +59,9 @@ time.sleep(3)
 before = state("ledger.pdf")["status"]
 crash("docproc")
 check("the file reader was killed in the middle of a file", before == "reading", before)
-ledger = wait("recovery", lambda: (d := state("ledger.pdf"))["status"] in ("ready", "failed") and d or None)
+# 14 scanned pages are read again from the start, then described by the model, which
+# on this computer's small model takes about a minute more.
+ledger = wait("recovery", lambda: (d := state("ledger.pdf"))["status"] in ("ready", "failed") and d or None, 480)
 check("the file is finished after the crash", ledger["status"] == "ready" and ledger["pages"] == PAGES, ledger)
 wait("the other files", lambda: all(state(n)["status"] == "ready" for n in ("letter.docx", "notice scan.pdf")) or None)
 

@@ -5,6 +5,7 @@ import { type DragEvent, type FormEvent, useRef, useState } from "react";
 import { FolderHead, Folders, inside, MoveBar, type Shelf, useFolders } from "./folders";
 import { FilesInTrash, TrashFile } from "./deletions";
 import { SaveFile } from "./export";
+import { Details, KindShelves, kindName, WhatHappened } from "./reading";
 import { Unlock } from "./unlock";
 import { gone } from "./data";
 import { Button, Label, Paperclip, ErrorNote, Search, Waiting } from "./ui";
@@ -13,6 +14,7 @@ const LIMIT = 200 * 1024 * 1024;
 
 // Files that share a name are told apart by when they came, to the minute.
 const added = new Intl.DateTimeFormat("en-IN", { dateStyle: "medium", timeStyle: "short", timeZone: "Asia/Kolkata" });
+const dated = new Intl.DateTimeFormat("en-IN", { dateStyle: "medium", timeZone: "Asia/Kolkata" });
 
 /** What can be added. The name is a first sieve only: each file is checked for what it really is. */
 export const ACCEPT = ".pdf,.docx,.xlsx,.pptx,.jpg,.jpeg,.png,.eml,.zip";
@@ -113,7 +115,12 @@ export function Status({ d, matterId, parts }: { d: MatterFile; matterId?: strin
     );
   }
   if (d.status !== "ready") return <span className="text-sm text-soft">{busy[d.status]}</span>;
-  if (d.warnings.length === 0) return <Label look="ok">Ready</Label>;
+  if (d.warnings.length === 0)
+    return d.figures === "partly" ? (
+      <Label look="warn">Ready, figures partly checked</Label>
+    ) : (
+      <Label look="ok">Ready</Label>
+    );
   return (
     <details className="text-sm">
       <summary className="cursor-pointer">
@@ -207,6 +214,9 @@ export function MatterFiles({ matter }: { matter: Matter }) {
   const next = useRef(0);
   const folders = useFolders(matter.id);
   const [open, setOpen] = useState<Shelf>("all");
+  const [byKind, setByKind] = useState(true); // legalAI's folders, or the lawyer's own
+  const [kind, setKind] = useState<MatterFile["docType"] | "all">("all");
+  const [feed, setFeed] = useState(false);
   const [chosen, setChosen] = useState<string[]>([]);
   const [words, setWords] = useState("");
   const look = useMutation<FileHits, Error, string>({
@@ -255,7 +265,15 @@ export function MatterFiles({ matter }: { matter: Matter }) {
   const docs = list.data ?? [],
     name = words.trim().toLowerCase();
   // A name is looked for in every folder. Files chosen but out of sight are never moved.
-  const shown = name ? docs.filter((d) => d.name.toLowerCase().includes(name)) : inside(docs, shelf);
+  const sorted = byKind && docs.length > 0; // an empty matter shows its own folders, to make one
+  const named = (d: MatterFile) => d.name.toLowerCase().includes(name) || d.title.toLowerCase().includes(name);
+  const shown = name
+    ? docs.filter(named)
+    : sorted
+      ? kind === "all"
+        ? docs
+        : docs.filter((d) => d.status === "ready" && d.docType === kind)
+      : inside(docs, shelf);
   // Files may share a name; the day each was added tells them apart.
   const twins = new Set(docs.map((d) => d.name).filter((n, i, all) => all.indexOf(n) !== i));
   const moving = chosen.filter((id) => shown.some((d) => d.id === id));
@@ -298,6 +316,11 @@ export function MatterFiles({ matter }: { matter: Matter }) {
               </Button>
             </form>
           )}
+          {docs.length > 0 && (
+            <Button quiet aria-expanded={feed} onClick={() => setFeed((f) => !f)}>
+              What happened
+            </Button>
+          )}
           {canAdd && (
             <>
               <input
@@ -334,9 +357,31 @@ export function MatterFiles({ matter }: { matter: Matter }) {
           )}
         </div>
       </div>
+      {feed && <WhatHappened matterId={matter.id} />}
       {(look.isPending || look.error || look.data) && <Found matterId={matter.id} look={look} docs={docs} />}
+      {docs.length > 0 && (
+        <div role="group" aria-label="How files are grouped" className="mb-3 flex gap-1 text-[13px]">
+          <Button quiet aria-pressed={sorted} onClick={() => setByKind(true)}>
+            legalAI's folders
+          </Button>
+          <Button quiet aria-pressed={!sorted} onClick={() => setByKind(false)}>
+            Your folders
+          </Button>
+        </div>
+      )}
       <div className="flex gap-x-8 gap-y-4 max-md:flex-col">
-        {folders.data && (
+        {sorted && docs.length > 0 && (
+          <KindShelves
+            docs={docs}
+            open={kind}
+            onOpen={(t) => {
+              setKind(t);
+              setWords("");
+              look.reset();
+            }}
+          />
+        )}
+        {!sorted && folders.data && (
           <Folders
             matter={matter}
             docs={docs}
@@ -353,7 +398,7 @@ export function MatterFiles({ matter }: { matter: Matter }) {
         )}
         <div className="min-w-0 flex-1">
           {folders.error && <ErrorNote error={folders.error} retry={() => void folders.refetch()} />}
-          {!name && folder && (
+          {!name && !sorted && folder && (
             <FolderHead
               key={folder.id}
               matterId={matter.id}
@@ -397,7 +442,7 @@ export function MatterFiles({ matter }: { matter: Matter }) {
                 key={d.id}
                 className="flex flex-wrap items-start justify-between gap-x-4 gap-y-2 border-t border-line py-2.5"
               >
-                <span className="flex min-w-0 items-baseline gap-2.5">
+                <span className="flex min-w-0 flex-wrap items-baseline gap-x-2.5 gap-y-0.5">
                   {canMove && (
                     <input
                       type="checkbox"
@@ -416,12 +461,21 @@ export function MatterFiles({ matter }: { matter: Matter }) {
                         search={{ file: d.id }}
                         className="text-ink no-underline hover:underline"
                       >
-                        {d.name}
+                        {d.title || d.name}
                       </Link>
                     ) : (
-                      d.name
+                      d.title || d.name
                     )}
                   </span>
+                  {d.title && d.title !== d.name && (
+                    <span className="shrink-0 truncate text-sm text-soft" title={d.name}>
+                      {d.name}
+                    </span>
+                  )}
+                  {d.docDate && <span className="shrink-0 text-sm text-soft">{dated.format(new Date(d.docDate))}</span>}
+                  {sorted && kind === "all" && d.docType && (
+                    <span className="shrink-0 text-sm text-soft">{kindName(d.docType)}</span>
+                  )}
                   {twins.has(d.name) && (
                     <span className="shrink-0 text-sm text-soft">added {added.format(new Date(d.createdAt))}</span>
                   )}
@@ -448,6 +502,9 @@ export function MatterFiles({ matter }: { matter: Matter }) {
                   {d.status === "ready" && <SaveFile matterId={matter.id} id={d.id} name={d.name} />}
                   {canAdd && <TrashFile matterId={matter.id} id={d.id} name={d.name} />}
                 </div>
+                {(d.status === "ready" || d.status in busy) && (
+                  <Details matterId={matter.id} d={d} canEdit={canAdd && matter.status === "active"} />
+                )}
               </li>
             ))}
           </ul>

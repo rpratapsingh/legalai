@@ -267,12 +267,31 @@ paths:
       description: "Reads a file that was marked as a copy of another file in this matter, after all. For editors of an active matter."
       responses:
         "202": { description: "Being read." }
+  /v1/matters/{matterId}/files/{fileId}/about:
+    parameters: [{ $ref: "#/components/parameters/MatterId" }, { $ref: "#/components/parameters/FileId" }]
+    put:
+      operationId: changeAbout
+      description: "Changes the title or the kind that reading gave a file. The file's own name never changes. For editors of an active matter."
+      requestBody: { required: true, content: { application/json: { schema: { $ref: "#/components/schemas/FileAbout" } } } }
+      responses: { "204": { description: changed } }
+  /v1/matters/{matterId}/files/{fileId}/steps:
+    parameters: [{ $ref: "#/components/parameters/MatterId" }, { $ref: "#/components/parameters/FileId" }]
+    get:
+      operationId: fileSteps
+      description: "When the file reached each step of its reading."
+      responses: { "200": { description: ok, content: { application/json: { schema: { $ref: "#/components/schemas/StepList" } } } } }
+  /v1/matters/{matterId}/reading:
+    parameters: [{ $ref: "#/components/parameters/MatterId" }]
+    get:
+      operationId: readingFeed
+      description: "What happened to the matter's files, newest first: the last 100 steps any file reached."
+      responses: { "200": { description: ok, content: { application/json: { schema: { $ref: "#/components/schemas/ReadingFeed" } } } } }
   /v1/matters/{matterId}/files/{fileId}/link:
     parameters: [{ $ref: "#/components/parameters/MatterId" }, { $ref: "#/components/parameters/FileId" }]
     post:
       operationId: linkFile
-      description: "A link that stops working after about a minute. With save, it is always the file itself, to keep a copy of."
-      parameters: [{ name: save, in: query, schema: { type: boolean } }]
+      description: "A link that stops working after about a minute. With save, it is always the file itself, to keep a copy of. With text, it is the text we read from the file, page by page, in contracts/document-format."
+      parameters: [{ name: save, in: query, schema: { type: boolean } }, { name: text, in: query, schema: { type: boolean } }]
       responses: { "200": { description: ok, content: { application/json: { schema: { $ref: "#/components/schemas/FileLink" } } } } }
   /v1/matters/{matterId}/files/{fileId}/template:
     parameters: [{ $ref: "#/components/parameters/MatterId" }, { $ref: "#/components/parameters/FileId" }]
@@ -347,8 +366,15 @@ components:
     FileStatus: { type: string, enum: [uploading, checking, reading, indexing, ready, failed, needs_password, duplicate, unpacked], description: "unpacked: a zip whose files were added one by one; it is not read itself." }
     MatterFile:
       type: object
-      required: [id, name, bytes, status, problem, pages, warnings, createdAt, kind, path]
-      properties: { id: { type: string, format: uuid }, name: { type: string }, bytes: { type: integer, format: int64 }, status: { $ref: "#/components/schemas/FileStatus" }, problem: { type: string }, pages: { type: integer }, warnings: { type: array, items: { type: string } }, createdAt: { type: string, format: date-time }, folderId: { type: string, format: uuid, description: Left out when the file is in no folder. }, sameAs: { $ref: "#/components/schemas/SameAs" }, kind: { $ref: "#/components/schemas/FileKind" }, path: { type: string, description: The folders it came in. Empty when it came alone. }, partOf: { type: string, format: uuid, description: The zip or e-mail it came out of. } }
+      required: [id, name, bytes, status, problem, pages, warnings, createdAt, kind, path, title, docType, summary, summarySources, figures]
+      properties: { id: { type: string, format: uuid }, name: { type: string }, bytes: { type: integer, format: int64 }, status: { $ref: "#/components/schemas/FileStatus" }, problem: { type: string }, pages: { type: integer }, warnings: { type: array, items: { type: string } }, createdAt: { type: string, format: date-time }, folderId: { type: string, format: uuid, description: Left out when the file is in no folder. }, sameAs: { $ref: "#/components/schemas/SameAs" }, kind: { $ref: "#/components/schemas/FileKind" }, path: { type: string, description: The folders it came in. Empty when it came alone. }, partOf: { type: string, format: uuid, description: The zip or e-mail it came out of. }, title: { type: string, description: "A title drawn from what the file says, or one a lawyer gave it. Empty until then." }, docDate: { type: string, format: date, description: The date the paper bears, when it gives one. }, docType: { $ref: "#/components/schemas/DocType" }, summary: { type: string, description: "A short summary drawn from the file; each sentence quotes it." }, summarySources: { type: array, items: { $ref: "#/components/schemas/SummarySource" } }, figures: { type: string, enum: ["", checked, partly], description: "checked: every figure was exact or read the same twice. partly: some were not, and wait in readings to check." } }
+    DocType: { type: string, enum: ["", contract, correspondence, evidence, court_order, invoice, other], description: "The kind of paper, from what it says. Empty until it has been read." }
+    FileAbout: { type: object, properties: { title: { type: string, maxLength: 200 }, docType: { $ref: "#/components/schemas/DocType" } } }
+    SummarySource: { type: object, required: [passageId, page, quote], properties: { passageId: { type: string, format: uuid }, page: { type: integer }, quote: { type: string } } }
+    Step: { type: object, required: [step, at], properties: { step: { type: string, enum: [checking, reading, indexing, ready, described, failed, needs_password, duplicate, unpacked] }, at: { type: string, format: date-time } } }
+    StepList: { type: object, required: [steps], properties: { steps: { type: array, items: { $ref: "#/components/schemas/Step" } } } }
+    FeedItem: { type: object, required: [fileId, name, title, step, at], properties: { fileId: { type: string, format: uuid }, name: { type: string }, title: { type: string }, step: { type: string }, at: { type: string, format: date-time } } }
+    ReadingFeed: { type: object, required: [items, reading], properties: { items: { type: array, items: { $ref: "#/components/schemas/FeedItem" } }, reading: { type: integer, description: How many files are still being read. } } }
     FileKind: { type: string, enum: ["", pdf, word, excel, powerpoint, image, email, archive], description: What the file really is, once checked. Empty before. }
     SameAs: { type: object, required: [id, name], description: "For a duplicate: the file of this matter with the same bytes. Left out when that file is in the trash or erased.", properties: { id: { type: string, format: uuid }, name: { type: string } } }
     Folder: { type: object, required: [id, name], properties: { id: { type: string, format: uuid }, name: { type: string } } }

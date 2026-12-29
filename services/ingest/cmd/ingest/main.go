@@ -21,6 +21,7 @@ import (
 
 	corepb "legalai.local/legalai/contracts/gen/go/corev1"
 	ingestpb "legalai.local/legalai/contracts/gen/go/ingestv1"
+	mpb "legalai.local/legalai/contracts/gen/go/modelgwv1"
 	searchpb "legalai.local/legalai/contracts/gen/go/searchv1"
 	"legalai.local/legalai/libs/go/authz"
 	"legalai.local/legalai/libs/go/files"
@@ -98,6 +99,12 @@ func run(ctx context.Context) error {
 		return err
 	}
 	defer search.Close()
+	// Its calls say which file they read, so the record of each call names it.
+	models, err := rpc.Dial(os.Getenv("MODELGW_ADDR"), usage.DialWork()...)
+	if err != nil {
+		return err
+	}
+	defer models.Close()
 	t, err := temporalx.Connect(ctx, os.Getenv("TEMPORAL_ADDR"))
 	if err != nil {
 		return err
@@ -105,7 +112,7 @@ func run(ctx context.Context) error {
 	defer t.Close()
 	w := worker.New(t, reading.Queue, worker.Options{MaxConcurrentActivityExecutionSize: 4, WorkerStopTimeout: 20 * time.Second, Interceptors: []interceptor.WorkerInterceptor{&temporalx.Measured{}}})
 	w.RegisterWorkflowWithOptions(reading.ReadFile, workflow.RegisterOptions{Name: reading.WorkflowName})
-	w.RegisterActivity(&reading.Activities{Core: corepb.NewFileJobServiceClient(core), Search: searchpb.NewSearchServiceClient(search), Files: store, Scanner: scanner, Public: key})
+	w.RegisterActivity(&reading.Activities{Models: mpb.NewModelGatewayServiceClient(models), Core: corepb.NewFileJobServiceClient(core), Search: searchpb.NewSearchServiceClient(search), Files: store, Scanner: scanner, Public: key})
 	w.RegisterWorkflowWithOptions(erasing.EraseDue, workflow.RegisterOptions{Name: erasing.DueName})
 	w.RegisterWorkflowWithOptions(erasing.Erase, workflow.RegisterOptions{Name: erasing.WorkflowName})
 	w.RegisterActivityWithOptions(&erasing.Activities{Core: corepb.NewDeletionServiceClient(core), Search: searchpb.NewSearchEraseServiceClient(search), Files: store}, activity.RegisterOptions{Name: erasing.Prefix})

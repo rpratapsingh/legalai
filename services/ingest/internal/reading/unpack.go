@@ -3,6 +3,8 @@ package reading
 import (
 	"bytes"
 	"context"
+	"crypto/sha256"
+	"encoding/hex"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -108,10 +110,13 @@ func (a *Activities) storeBody(ctx context.Context, document, prefix string, tex
 	if len(bytes.TrimSpace(text)) == 0 {
 		method, warnings = "unreadable", []string{"page 1: the e-mail has no text"}
 	}
+	sum := sha256.Sum256(text)
 	doc, err := json.Marshal(map[string]any{
 		"format_version": textFormat,
-		"pages":          []map[string]any{{"number": 1, "method": method, "text": string(text)}},
+		"source_sha256":  hex.EncodeToString(sum[:]),
+		"pages":          []map[string]any{{"number": 1, "method": method, "text": string(text), "figures": ""}},
 		"warnings":       warnings,
+		"doubts":         []any{},
 	})
 	if err != nil {
 		return err

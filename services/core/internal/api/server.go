@@ -16,6 +16,7 @@ import (
 	"github.com/go-chi/chi/v5"
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
+	openapi_types "github.com/oapi-codegen/runtime/types"
 
 	ipb "legalai.local/legalai/contracts/gen/go/ingestv1"
 	spb "legalai.local/legalai/contracts/gen/go/searchv1"
@@ -232,7 +233,7 @@ func (s *server) ListFiles(ctx context.Context, r ListFilesRequestObject) (ListF
 	}
 	err := s.db.Read(ctx, who(ctx), func(tx pgx.Tx) error {
 		// The file a copy copies is joined under the same rules, so one in the trash is left out.
-		rows, err := tx.Query(ctx, `SELECT d.id, d.name, d.bytes, CASE WHEN late THEN 'failed' ELSE d.status END, CASE WHEN late THEN 'The upload didn''t finish. Upload the file again.' ELSE d.problem END, d.pages, d.warnings, d.created_at, d.folder_id, o.id, o.name, d.kind, d.path, d.part_of
+		rows, err := tx.Query(ctx, `SELECT d.id, d.name, d.bytes, CASE WHEN late THEN 'failed' ELSE d.status END, CASE WHEN late THEN 'The upload didn''t finish. Upload the file again.' ELSE d.problem END, d.pages, d.warnings, d.created_at, d.folder_id, o.id, o.name, d.kind, d.path, d.part_of, d.title, d.doc_date, d.doc_type, d.summary, d.summary_sources, d.figures
 			FROM (SELECT *, status='uploading' AND created_at < now() - interval '1 hour' AS late FROM core.files WHERE matter_id=$1) d
 			LEFT JOIN core.files o ON o.firm_id = d.firm_id AND o.id = d.same_as ORDER BY d.created_at DESC, d.id`, r.MatterId)
 		if err != nil {
@@ -241,7 +242,11 @@ func (s *server) ListFiles(ctx context.Context, r ListFilesRequestObject) (ListF
 		out, err = pgx.CollectRows(rows, func(row pgx.CollectableRow) (d MatterFile, err error) {
 			var same *uuid.UUID
 			var sameName *string
-			err = row.Scan(&d.Id, &d.Name, &d.Bytes, &d.Status, &d.Problem, &d.Pages, &d.Warnings, &d.CreatedAt, &d.FolderId, &same, &sameName, &d.Kind, &d.Path, &d.PartOf)
+			var date *time.Time
+			err = row.Scan(&d.Id, &d.Name, &d.Bytes, &d.Status, &d.Problem, &d.Pages, &d.Warnings, &d.CreatedAt, &d.FolderId, &same, &sameName, &d.Kind, &d.Path, &d.PartOf, &d.Title, &date, &d.DocType, &d.Summary, &d.SummarySources, &d.Figures)
+			if date != nil {
+				d.DocDate = &openapi_types.Date{Time: *date}
+			}
 			if same != nil && sameName != nil {
 				d.SameAs = &SameAs{Id: *same, Name: *sameName}
 			}

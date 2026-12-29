@@ -85,8 +85,8 @@ services:
     ports: { grpc: 9084 }
     listen: { INGEST_ADDR: grpc }
     callers: { grpc: [core] }   # carries a password while a locked file is opened
-    settings: [CORE_FILES_ADDR, SEARCH_ADDR, TEMPORAL_ADDR, S3_REGION, S3_ENDPOINT, S3_QUARANTINE_BUCKET, S3_DOCUMENTS_BUCKET, SCOPE_PUBLIC_KEY, SCANNING, SCANNER_ADDR]
-    reaches: [core, search, temporal, storage, scanner]
+    settings: [CORE_FILES_ADDR, SEARCH_ADDR, MODELGW_ADDR, TEMPORAL_ADDR, S3_REGION, S3_ENDPOINT, S3_QUARANTINE_BUCKET, S3_DOCUMENTS_BUCKET, SCOPE_PUBLIC_KEY, SCANNING, SCANNER_ADDR]
+    reaches: [core, search, modelgw, temporal, storage, scanner]
     resources: { requests: { cpu: 100m, memory: 256Mi }, limits: { memory: 2Gi } }   # unlocking holds a whole file
     queue: { name: ingest, max: 20 }
   docproc:
@@ -110,7 +110,7 @@ services:
     replicas: 2
     ports: { grpc: 9086 }
     listen: { MODELGW_ADDR: grpc }
-    callers: { grpc: [research, agents-worker, search, corpus] }
+    callers: { grpc: [research, agents-worker, search, corpus, ingest] }
     settings: [OLLAMA_URL, CORE_USAGE_ADDR, SCOPE_PUBLIC_KEY]
     # The record of each model call for a matter: no record, no call.
     secrets: [MODELGW_DB_WRITE_URL, MODELGW_DB_READ_URL]

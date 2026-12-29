@@ -10,7 +10,7 @@ import hashlib
 import io
 import unicodedata
 
-from docproc.extract import DOUBTFUL, FORMAT_VERSION, MAX_SIDE, usable
+from docproc.extract import DOUBTFUL, FORMAT_VERSION, MAX_SIDE, exact, usable
 
 MAX_ROWS, MAX_COLUMNS = 5_000, 60  # a sheet can claim a million rows
 
@@ -22,12 +22,15 @@ def _clean(value) -> str:
     return text.strip()
 
 
-def _done(data: bytes, pages: list[dict], warnings: list[str]) -> dict:
+def _done(data: bytes, pages: list[dict], warnings: list[str], doubts: list[dict] | None = None) -> dict:
+    for page in pages:
+        page.setdefault("figures", exact(page["text"]))
     return {
         "format_version": FORMAT_VERSION,
         "source_sha256": hashlib.sha256(data).hexdigest(),
         "pages": pages,
         "warnings": warnings,
+        "doubts": doubts or [],
     }
 
 
@@ -92,20 +95,23 @@ def image(data: bytes) -> dict:
     import numpy as np
     from PIL import Image, ImageOps
 
-    from docproc import ocr
+    from docproc import figures, ocr
 
     Image.MAX_IMAGE_PIXELS = MAX_SIDE * MAX_SIDE  # a small file can claim any size
     pil.simplefilter("error", Image.DecompressionBombWarning)
     picture = ImageOps.exif_transpose(Image.open(io.BytesIO(data))).convert("RGB")
     if max(picture.size) > MAX_SIDE:
         picture.thumbnail((MAX_SIDE, MAX_SIDE))
-    reading = ocr.engine().read(np.asarray(picture))
-    warnings = []
+    image = np.asarray(picture)
+    reading = ocr.engine().read(image)
+    warnings, doubts = [], []
     if usable(reading.text):
+        checked, doubts = figures.check(image, reading, ocr.engine(), 1)
         page = {"number": 1, "method": "ocr", "text": reading.text, "confidence": round(reading.confidence, 3)}
+        page["figures"] = checked
         if reading.hindi or reading.confidence < DOUBTFUL:
             warnings.append("page 1: hard to read, please check")
     else:
         page = {"number": 1, "method": "unreadable", "text": ""}
         warnings.append("page 1: could not be read")
-    return _done(data, [page], warnings)
+    return _done(data, [page], warnings, doubts)

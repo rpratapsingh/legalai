@@ -13,6 +13,11 @@ service FileJobService {
   // Adds a file that came out of a zip or an e-mail of the same matter. Its bytes
   // are stored and read like an upload. The same part ID again changes nothing.
   rpc AddPart(AddPartRequest) returns (AddPartResponse);
+  // Says whether legalAI may describe a file by itself now: the firm has not
+  // switched that off, and its monthly limit is not used up.
+  rpc MayDescribe(MayDescribeRequest) returns (MayDescribeResponse);
+  // Keeps a file's title, date, kind and summary, as drawn from the file.
+  rpc Describe(DescribeRequest) returns (DescribeResponse);
 }
 message OpenJobRequest { string file_id = 1; }
 message OpenJobResponse {
@@ -31,6 +36,13 @@ message ReportProgressRequest {
   int32 pages = 4;
   repeated string warnings = 5;
   string kind = 6; // set once, by the check: pdf, word, excel, powerpoint, image, email or archive
+  string figures = 7; // with ready: checked, partly, or empty for a file with no figures
+  repeated Doubt doubts = 8; // with ready: figures read differently the second time
+}
+message Doubt {
+  int32 page = 1;
+  string read_as = 2;
+  string second = 3;
 }
 message ReportProgressResponse {}
 message NoteFingerprintRequest {
@@ -50,6 +62,22 @@ message AddPartRequest {
 message AddPartResponse {
   bool added = 1; // false when the part is too deep, or the file is no zip or e-mail
 }
+message MayDescribeRequest { string file_id = 1; }
+message MayDescribeResponse { bool may = 1; }
+message DescribeRequest {
+  string file_id = 1;
+  string title = 2;
+  string date = 3; // YYYY-MM-DD, or empty when the file gives none
+  string doc_type = 4; // contract, correspondence, evidence, court_order, invoice or other
+  string summary = 5;
+  repeated SummarySource sources = 6; // the passages each sentence of the summary quotes
+}
+message SummarySource {
+  string passage_id = 1;
+  int32 page = 2;
+  string quote = 3;
+}
+message DescribeResponse {}
 
 // For the agents service. WorkService hands out the identity of the person who
 // started a task, and only for that task.
@@ -80,7 +108,7 @@ message RecordUsageRequest { string report_id = 1; repeated Used used = 2; }
 message RecordUsageResponse {}
 
 // For research, as the person asking: the monthly limit, and the log of what a
-// person opened or asked. These used to be core's database functions.
+// person opened or asked.
 service ActivityService {
   // RESOURCE_EXHAUSTED when the firm's monthly limit is used up.
   rpc CheckUsage(CheckUsageRequest) returns (CheckUsageResponse);
