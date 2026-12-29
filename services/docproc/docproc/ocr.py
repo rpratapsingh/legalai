@@ -36,6 +36,11 @@ class Rapid:
             }
         self._engine = RapidOCR(params=params)
 
+    def read_line(self, image: np.ndarray) -> str:
+        """Reads an image already cut to one line, without looking for text first."""
+        out = self._engine(image, use_det=False, use_cls=False)
+        return " ".join(out.txts or ())
+
     def read(self, image: np.ndarray) -> Reading:
         out = self._engine(image)
         if out.txts is None or len(out.txts) == 0:
@@ -85,6 +90,9 @@ class EnglishAndHindi:
     def __init__(self) -> None:
         self._english = Rapid()
         self._hindi: Rapid | None = None
+
+    def read_line(self, image: np.ndarray) -> str:
+        return self._english.read_line(image)  # figures are the same in both scripts here
 
     def read(self, image: np.ndarray) -> Reading:
         first = self._english.read(image)

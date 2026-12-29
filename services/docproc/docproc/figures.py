@@ -39,7 +39,9 @@ def check(image: np.ndarray, reading, engine, page: int) -> tuple[str, list[dict
             continue
         crop = image[y0:y1, x0:x1]
         larger = np.repeat(np.repeat(crop, SCALE, axis=0), SCALE, axis=1)
-        second = engine.read(larger).text.replace("\n", " ").strip()
+        # Only the line is read, so finding where text is would be wasted time.
+        line = getattr(engine, "read_line", None)
+        second = (line(larger) if line else engine.read(larger).text).replace("\n", " ").strip()
         if figures(second) != figures(text):
             doubts.append({"page": page, "read_as": text, "second": second, "figures": figures(text)})
     return ("partly" if doubts else "checked"), doubts
