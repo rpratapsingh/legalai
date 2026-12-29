@@ -154,12 +154,14 @@ func (s *server) CreateClient(ctx context.Context, r CreateClientRequestObject) 
 	return CreateClient201JSONResponse(c), err
 }
 
-const matterColumns = `SELECT p.id, p.client_id, c.name, p.name, p.kind, p.status, a.role, p.opposing_party, p.court, p.case_number
+const matterColumns = `SELECT p.id, p.client_id, c.name, p.name, p.kind, p.status, a.role, p.opposing_party, p.court, p.case_number,
+	p.client_goal, p.practice_areas, p.matter_number, p.description, p.our_side
 	FROM core.matters p JOIN core.clients c ON c.firm_id=p.firm_id AND c.id=p.client_id
 	JOIN core.matter_access a ON a.firm_id=p.firm_id AND a.matter_id=p.id AND a.person_id=core.me()`
 
 func scanMatter(row pgx.CollectableRow) (p Matter, err error) {
-	err = row.Scan(&p.Id, &p.ClientId, &p.ClientName, &p.Name, &p.Kind, &p.Status, &p.Role, &p.OpposingParty, &p.Court, &p.CaseNumber)
+	err = row.Scan(&p.Id, &p.ClientId, &p.ClientName, &p.Name, &p.Kind, &p.Status, &p.Role, &p.OpposingParty, &p.Court, &p.CaseNumber,
+		&p.ClientGoal, &p.PracticeAreas, &p.MatterNumber, &p.Description, &p.OurSide)
 	return p, err
 }
 
@@ -197,13 +199,14 @@ func (s *server) CreateMatter(ctx context.Context, r CreateMatterRequestObject) 
 	opposing, e2 := clean(b.OpposingParty, 200, false)
 	court, e3 := clean(b.Court, 200, false)
 	number, e4 := clean(b.CaseNumber, 100, false)
-	if err := errors.Join(e1, e2, e3, e4); err != nil {
+	details, e5 := tidyDetails(b.ClientGoal, b.MatterNumber, b.Description, b.OurSide, b.PracticeAreas)
+	if err := errors.Join(e1, e2, e3, e4, e5); err != nil {
 		return nil, err
 	}
 	out := CreatedMatter{Id: uuid.Must(uuid.NewV7())}
 	err := s.db.Write(ctx, who(ctx), func(tx pgx.Tx) error {
 		var err error
-		out.PossibleConflict, err = matters.Create(ctx, tx, matters.Matter{ID: out.Id, Client: b.ClientId, Name: name, Kind: string(b.Kind), Opposing: opposing, Court: court, Case: number})
+		out.PossibleConflict, err = matters.Create(ctx, tx, matters.Matter{ID: out.Id, Client: b.ClientId, Name: name, Kind: string(b.Kind), Opposing: opposing, Court: court, Case: number, Details: details})
 		return err
 	})
 	return CreateMatter201JSONResponse(out), err

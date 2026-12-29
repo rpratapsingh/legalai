@@ -73,6 +73,10 @@ func (l *log) StopContract(context.Context, uuid.UUID) error {
 	l.lines = append(l.lines, "stop contract")
 	return nil
 }
+func (l *log) Brief(_ context.Context, matter, _ uuid.UUID) error {
+	l.lines = append(l.lines, "brief "+matter.String())
+	return nil
+}
 func (l *log) FindProblems(context.Context, uuid.UUID, int) error {
 	l.lines = append(l.lines, "problems")
 	return nil

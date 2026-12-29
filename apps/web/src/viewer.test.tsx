@@ -49,6 +49,11 @@ const matter: Matter = {
   opposingParty: "",
   court: "",
   caseNumber: "",
+  clientGoal: "",
+  practiceAreas: [],
+  matterNumber: "",
+  description: "",
+  ourSide: "",
 };
 const cited = { passageId: "x", fileId: "d", name: "lease.pdf", page: 4, text: "on sixty days notice" };
 const json = (body: unknown, status = 200) =>

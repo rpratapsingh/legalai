@@ -22,7 +22,9 @@ def check(name, ok, detail=""):
     print(("ok    " if ok else "FAIL  ") + name + ("" if ok else f": {detail}"), flush=True)
 
 
-asha, bilal = Person().sign_in("asha"), Person().sign_in("bilal")
+asha, bilal, admin = Person().sign_in("asha"), Person().sign_in("bilal"), Person().sign_in("admin")
+# Titles and summaries are work legalAI does by itself, so the firm lets it for this flow.
+admin.call("PUT", "/api/core/v1/automatic-work", {"on": True})
 _, client = asha.call("POST", "/api/core/v1/clients", {"name": "Reading Test Client"})
 _, matter = asha.call(
     "POST", "/api/core/v1/matters", {"clientId": client["id"], "name": "Explained", "kind": "litigation"}
@@ -107,5 +109,6 @@ check(
 )
 check("nor change a file", bilal.call("PUT", f"{docs}/{ids['agreement.pdf']}/about", {"title": "x"})[0] == 404)
 
+admin.call("PUT", "/api/core/v1/automatic-work", {"on": False})
 print(f"\n{len(failures)} failed")
 sys.exit(1 if failures else 0)

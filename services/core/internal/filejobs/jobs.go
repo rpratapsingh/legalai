@@ -8,6 +8,7 @@ import (
 	"crypto/sha256"
 	"encoding/json"
 	"errors"
+	"log/slog"
 	"strings"
 	"time"
 
@@ -25,8 +26,14 @@ import (
 
 type Server struct {
 	pb.UnimplementedFileJobServiceServer
-	DB  *firmdb.DB
-	Key ed25519.PrivateKey
+	DB     *firmdb.DB
+	Key    ed25519.PrivateKey
+	Briefs Briefer // nil: nothing goes over the matter after its files are read
+}
+
+// Briefer starts, or nudges, the work of going over a whole matter.
+type Briefer interface {
+	Brief(ctx context.Context, matter, work uuid.UUID) error
 }
 
 func (s *Server) open(ctx context.Context, document string) (uuid.UUID, authz.AccessScope, *pb.OpenJobResponse, error) {
@@ -89,7 +96,51 @@ func (s *Server) ReportProgress(ctx context.Context, in *pb.ReportProgressReques
 	}); err != nil {
 		return nil, rpcerr.Status(ctx, "file job", err)
 	}
+	if in.Status == "ready" {
+		s.nudge(ctx, who, id)
+	}
 	return &pb.ReportProgressResponse{}, nil
+}
+
+// nudge asks for the matter to be gone over once its files are read, as the
+// person whose file was just read. One piece of work waits for each person until
+// it begins, so a folder of files starts it once. It never stops the file.
+func (s *Server) nudge(ctx context.Context, who authz.AccessScope, file uuid.UUID) {
+	if s.Briefs == nil {
+		return
+	}
+	var matter, work uuid.UUID
+	err := s.DB.Write(ctx, who, func(tx pgx.Tx) error {
+		var on bool
+		if err := tx.QueryRow(ctx, `SELECT f.matter_id, m.auto_work FROM core.files f JOIN core.firms m ON m.id = f.firm_id WHERE f.firm_id = core.my_firm() AND f.id = $1`, file).Scan(&matter, &on); err != nil || !on {
+			matter = uuid.Nil
+			return err
+		}
+		err := tx.QueryRow(ctx, `SELECT id FROM core.work WHERE firm_id = core.my_firm() AND matter_id = $1 AND started_by = core.me()
+			AND kind = 'brief' AND NOT ended AND NOT begun AND expires_at > now() + interval '1 day' ORDER BY created_at DESC LIMIT 1`, matter).Scan(&work)
+		if !errors.Is(err, pgx.ErrNoRows) {
+			return err
+		}
+		if err := usage.Check(ctx, tx); err != nil {
+			matter = uuid.Nil
+			if errors.Is(err, rpcerr.ErrOverLimit) {
+				return nil
+			}
+			return err
+		}
+		work = uuid.Must(uuid.NewV7())
+		if _, err := tx.Exec(ctx, `INSERT INTO core.work (id, firm_id, matter_id, started_by, kind) VALUES ($1, core.my_firm(), $2, core.me(), 'brief')`, work, matter); err != nil {
+			return err
+		}
+		_, err = tx.Exec(ctx, `INSERT INTO core.activity (firm_id, person_id, matter_id, action, detail) VALUES (core.my_firm(), core.me(), $1, 'work.started', jsonb_build_object('work', $2::uuid, 'kind', 'brief'))`, matter, work)
+		return err
+	})
+	if err == nil && matter != uuid.Nil {
+		err = s.Briefs.Brief(ctx, matter, work)
+	}
+	if err != nil {
+		slog.WarnContext(ctx, "the matter will not be gone over by itself", "file", file, "error", err.Error())
+	}
 }
 
 // NoteFingerprint keeps the SHA-256 of a file's bytes and says which file of the

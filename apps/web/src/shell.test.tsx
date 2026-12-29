@@ -24,6 +24,11 @@ const matter = (n: number, clientName = "Example Client"): Matter => ({
   opposingParty: "",
   court: "",
   caseNumber: "",
+  clientGoal: "",
+  practiceAreas: [],
+  matterNumber: "",
+  description: "",
+  ourSide: "",
 });
 beforeEach(() => {
   document.documentElement.removeAttribute("data-theme");

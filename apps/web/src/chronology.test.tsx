@@ -20,6 +20,11 @@ const matter = (role: Matter["role"]): Matter => ({
   opposingParty: "",
   court: "",
   caseNumber: "",
+  clientGoal: "",
+  practiceAreas: [],
+  matterNumber: "",
+  description: "",
+  ourSide: "",
 });
 const date = (over: Partial<FoundDate> = {}): FoundDate => ({
   id: "d",

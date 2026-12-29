@@ -73,12 +73,46 @@ function months(now = new Date()) {
   });
 }
 
+/** The firm's switch for the work legalAI does by itself after files are added. */
+export function AutomaticWork() {
+  const cache = useQueryClient();
+  const on = useQuery({ queryKey: ["automatic-work"], queryFn: () => read(core.GET("/v1/automatic-work")) });
+  const save = useMutation({
+    mutationFn: (v: boolean) => read(core.PUT("/v1/automatic-work", { body: { on: v } })),
+    onSuccess: () => cache.invalidateQueries({ queryKey: ["automatic-work"] }),
+  });
+  if (!on.data) return on.error ? <ErrorNote error={on.error} /> : null;
+  return (
+    <div className="mb-6 rounded border border-line p-4">
+      <label className="flex cursor-pointer items-start gap-3">
+        <input
+          type="checkbox"
+          className="mt-1"
+          checked={on.data.on}
+          disabled={save.isPending}
+          onChange={(e) => save.mutate(e.target.checked)}
+        />
+        <span>
+          <span className="block font-medium">Let legalAI work by itself after files are added</span>
+          <span className="block text-[13px] text-soft">
+            It titles and summarises each file, and a few minutes after a matter's files are read it goes over the whole
+            matter: dates, problems and a case summary. This uses tokens within the monthly limit. Lawyers can still ask
+            for it on a matter's dashboard when this is off.
+          </span>
+        </span>
+      </label>
+      {save.error && <ErrorNote error={save.error} />}
+    </div>
+  );
+}
+
 export function ModelUsage() {
   const [month, setMonth] = useState<string>();
   const [find, setFind] = useState(everything);
   const u = useUsage(month, find);
   return (
     <>
+      <AutomaticWork />
       <div className="mb-4 flex flex-wrap items-end justify-between gap-3">
         <p className="m-0 max-w-[620px] text-soft">
           How much the AI models read and wrote for your firm, counted in tokens. A token is about three quarters of an

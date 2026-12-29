@@ -42,6 +42,11 @@ function show(notes: Note[], role: Matter["role"] = "owner", most = 50) {
     opposingParty: "",
     court: "",
     caseNumber: "",
+    clientGoal: "",
+    practiceAreas: [],
+    matterNumber: "",
+    description: "",
+    ourSide: "",
   };
   render(
     <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>

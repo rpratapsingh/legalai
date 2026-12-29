@@ -16,7 +16,7 @@ var Tables = []string{"contract_decisions", "contract_edits", "contract_quotes",
 	"draft_edits", "draft_paragraphs", "draft_runs", "draft_sections", "draft_files", "drafts",
 	"cell_edits", "cell_points", "table_cells", "table_rows", "table_columns", "table_fills", "tables",
 	"date_checks", "dates", "time_limits", "statements", "problem_files", "problem_runs", "problems",
-	"parts", "chronology_runs", "part_points", "part_versions", "task_parts", "steps", "task_passages", "turns", "events", "tasks", "notes"}
+	"parts", "chronology_runs", "part_points", "part_versions", "task_parts", "steps", "task_passages", "turns", "events", "tasks", "notes", "briefs"}
 
 // eraseAgents erases, or counts, what the agents keep of a deleted matter or
 // file. It runs as agents_erase (see firmdb.Erase). agents.scrub, which blanks
@@ -59,7 +59,8 @@ func eraseAgents(ctx context.Context, tx pgx.Tx, what firmdb.Erased, passages []
 		+ (SELECT count(*) FROM agents.problems WHERE firm_id = $1 AND matter_id = $2 AND sources <> agents.scrub(sources, $6, $4))
 		+ (SELECT count(*) FROM agents.contract_reviews WHERE firm_id = $1 AND matter_id = $2 AND file_id = $3)
 		+ (SELECT count(*) FROM agents.draft_files WHERE firm_id = $1 AND matter_id = $2 AND file_id = $3)
-		+ (SELECT count(*) FROM agents.draft_paragraphs WHERE firm_id = $1 AND matter_id = $2 AND sources <> agents.scrub(sources, $6, $4))`,
+		+ (SELECT count(*) FROM agents.draft_paragraphs WHERE firm_id = $1 AND matter_id = $2 AND sources <> agents.scrub(sources, $6, $4))
+		+ (SELECT count(*) FROM agents.briefs WHERE firm_id = $1 AND matter_id = $2 AND paragraphs <> agents.scrub(paragraphs, $6, $4))`,
 		what.Firm, what.Matter, *what.File, passages, readIt, file).Scan(&n); err != nil {
 		return 0, err
 	}
@@ -86,6 +87,8 @@ func eraseAgents(ctx context.Context, tx pgx.Tx, what firmdb.Erased, passages []
 			confirmed_by = NULL, confirmed_at = NULL, note = 'A file this rests on was erased.'
 			WHERE firm_id = $1 AND matter_id = $2 AND sources <> agents.scrub(sources, $3, $4)`, scrub},
 		{`DELETE FROM agents.draft_files WHERE firm_id = $1 AND matter_id = $2 AND file_id = $3`, ofFile},
+		// A case summary is read as a whole, so one that quotes the file goes.
+		{`DELETE FROM agents.briefs WHERE firm_id = $1 AND matter_id = $2 AND paragraphs <> agents.scrub(paragraphs, $3, $4)`, scrub},
 		{`DELETE FROM agents.date_checks WHERE firm_id = $1 AND matter_id = $2 AND (date_id IN (SELECT id FROM agents.dates WHERE file_id = $3) OR time_limit_id IN (SELECT id FROM agents.time_limits WHERE file_id = $3))`, ofFile},
 		{`DELETE FROM agents.dates WHERE firm_id = $1 AND matter_id = $2 AND file_id = $3`, ofFile},
 		{`DELETE FROM agents.time_limits WHERE firm_id = $1 AND matter_id = $2 AND file_id = $3`, ofFile},

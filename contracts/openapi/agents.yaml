@@ -265,6 +265,20 @@ paths:
       description: Reads every file and compares them. 400 while another run works. Sending the same id again starts it once.
       requestBody: { required: true, content: { application/json: { schema: { type: object, required: [id], properties: { id: { type: string, format: uuid } } } } } }
       responses: { "202": { description: started } }
+  /v1/matters/{matterId}/brief:
+    parameters: [{ $ref: "#/components/parameters/MatterId" }]
+    get: { operationId: getBrief, description: "The matter's dashboard: the case summary legalAI wrote the last time it went over the whole matter, the next deadlines, and what waits to be settled.", responses: { "200": { description: ok, content: { application/json: { schema: { $ref: "#/components/schemas/Brief" } } } } } }
+    post:
+      operationId: askBrief
+      description: "For editors. Go over the whole matter now, once no file is still being read. Counts against the monthly limit, also when the firm has switched off work by itself. Sending the same id again asks once."
+      requestBody: { required: true, content: { application/json: { schema: { type: object, required: [id], properties: { id: { type: string, format: uuid } } } } } }
+      responses: { "202": { description: asked } }
+  /v1/matter-form:
+    post:
+      operationId: fillMatterForm
+      description: "Proposes the fields of a new matter from a lawyer's own description of it. Nothing is saved; the lawyer checks the form. 429 when the monthly limit is used up."
+      requestBody: { required: true, content: { application/json: { schema: { type: object, required: [description], properties: { description: { type: string, minLength: 1, maxLength: 4000 } } } } } }
+      responses: { "200": { description: ok, content: { application/json: { schema: { $ref: "#/components/schemas/MatterForm" } } } } }
   /v1/problem-runs/{runId}/stop:
     parameters: [{ $ref: "#/components/parameters/RunId" }]
     post: { operationId: stopProblems, responses: { "202": { description: stopping } } }
@@ -458,6 +472,30 @@ components:
     ProblemSource: { type: object, required: [passageId, title, page, quote], properties: { passageId: { type: string }, title: { type: string, description: The file. }, page: { type: integer }, quote: { type: string } } }
     Problem: { type: object, required: [id, kind, serious, title, sources, foundBy, review], properties: { id: { type: string, format: uuid }, kind: { type: string, enum: [risk, missing_paper, contradiction] }, serious: { type: string, enum: [high, medium, low] }, title: { type: string }, sources: { type: array, description: A contradiction has two or more., items: { $ref: "#/components/schemas/ProblemSource" } }, foundBy: { type: string, enum: [run, agent] }, review: { $ref: "#/components/schemas/ProblemReview" } } }
     ProblemRun: { type: object, required: [id, status, problem, leftOut, createdAt, files, filesDone, notRead], properties: { id: { type: string, format: uuid }, status: { type: string, enum: [working, done, stopped, failed] }, problem: { type: string }, leftOut: { type: integer, description: Statements that were not compared because there were too many. }, createdAt: { type: string, format: date-time }, files: { type: integer }, filesDone: { type: integer }, notRead: { type: array, items: { type: string } } } }
+    BriefSource: { type: object, required: [fileId, title, passageId, page, quote], properties: { fileId: { type: string, format: uuid }, title: { type: string, description: The file. }, passageId: { type: string, format: uuid }, page: { type: integer }, quote: { type: string } } }
+    BriefParagraph: { type: object, required: [text, sources], properties: { text: { type: string }, sources: { type: array, items: { $ref: "#/components/schemas/BriefSource" } } } }
+    Deadline:
+      type: object
+      required: [id, kind, day, sentence, fileId, fileName, page, passageId, review]
+      properties: { id: { type: string, format: uuid }, kind: { type: string, enum: [date, time_limit], description: "date: written in a file as a deadline. time_limit: worked out by our code from a period such as fifteen days of receipt." }, day: { type: string, format: date }, sentence: { type: string }, fileId: { type: string, format: uuid }, fileName: { type: string }, page: { type: integer }, passageId: { type: string, format: uuid }, review: { type: string, enum: [open, confirmed] } }
+    BriefCounts: { type: object, required: [disagreements, missing, risks, dates, drafts], properties: { disagreements: { type: integer, description: Open contradictions between files. }, missing: { type: integer, description: Open papers the files name that the matter lacks. }, risks: { type: integer }, dates: { type: integer, description: Dates found that were not dismissed. }, drafts: { type: integer } } }
+    Brief:
+      type: object
+      required: [state, paragraphs, removed, deadlines, counts, hidden]
+      properties:
+        state: { type: string, enum: [none, working, done, failed], description: "The last time legalAI went over the matter. none: never yet." }
+        startedAt: { type: string, format: date-time }
+        finishedAt: { type: string, format: date-time }
+        asked: { type: boolean, description: A lawyer asked for it; otherwise it ran by itself after files were read. }
+        paragraphs: { type: array, items: { $ref: "#/components/schemas/BriefParagraph" } }
+        removed: { type: integer, description: Paragraphs left out because they failed their checks. }
+        hidden: { type: integer, description: "Paragraphs not shown because a file they quote is in the trash." }
+        deadlines: { type: array, description: "The next five, from today on.", items: { $ref: "#/components/schemas/Deadline" } }
+        counts: { $ref: "#/components/schemas/BriefCounts" }
+    MatterForm:
+      type: object
+      required: [name, clientName, kind, opposingParty, court, caseNumber, clientGoal, practiceAreas, ourSide, description]
+      properties: { name: { type: string }, clientName: { type: string }, kind: { type: string, enum: [litigation, due_diligence, contract, advisory] }, opposingParty: { type: string }, court: { type: string }, caseNumber: { type: string }, clientGoal: { type: string }, practiceAreas: { type: array, items: { type: string } }, ourSide: { type: string }, description: { type: string } }
     ProblemList: { type: object, required: [problems], properties: { problems: { type: array, items: { $ref: "#/components/schemas/Problem" } }, run: { $ref: "#/components/schemas/ProblemRun" } } }
     Note: { type: object, required: [id, text, state, fromAgent, mine, changedAt], properties: { id: { type: string, format: uuid }, text: { type: string }, state: { type: string, enum: [proposed, saved] }, fromAgent: { type: boolean }, mine: { type: boolean, description: This person saved it last. }, changedAt: { type: string, format: date-time } } }
     NoteList: { type: object, required: [notes, most], properties: { notes: { type: array, items: { $ref: "#/components/schemas/Note" } }, most: { type: integer, description: How many a matter can keep. } } }

@@ -27,6 +27,11 @@ const matter = (role: Matter["role"]): Matter => ({
   opposingParty: "",
   court: "",
   caseNumber: "",
+  clientGoal: "",
+  practiceAreas: [],
+  matterNumber: "",
+  description: "",
+  ourSide: "",
 });
 const doc = (over: Partial<MatterFile> = {}): MatterFile => ({
   id: "d",
