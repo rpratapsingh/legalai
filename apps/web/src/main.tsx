@@ -23,6 +23,7 @@ import {
   ThreadsTab,
   DashboardTab,
   FactsTab,
+  ReviewTab,
   WorkTab,
 } from "./matter";
 import { LawReview } from "./lawreview";
@@ -96,6 +97,7 @@ const matter = createRoute({ getParentRoute: () => root, path: "/matters/$matter
 const dashboard = createRoute({ getParentRoute: () => matter, path: "/", component: DashboardTab });
 const threads = createRoute({ getParentRoute: () => matter, path: "/threads", component: ThreadsTab });
 const files = createRoute({ getParentRoute: () => matter, path: "/files", component: FilesTab });
+const review = createRoute({ getParentRoute: () => matter, path: "/review", component: ReviewTab });
 const facts = createRoute({ getParentRoute: () => matter, path: "/facts", component: FactsTab });
 const dates = createRoute({ getParentRoute: () => matter, path: "/dates", component: DatesTab });
 const findings = createRoute({ getParentRoute: () => matter, path: "/findings", component: FindingsTab });
@@ -139,6 +141,7 @@ const router = createRouter({
     matter.addChildren([
       dashboard,
       facts,
+      review,
       threads,
       work,
       tables,

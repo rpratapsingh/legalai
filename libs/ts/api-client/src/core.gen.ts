@@ -1010,6 +1010,45 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/matters/{matterId}/readings": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                matterId: components["parameters"]["MatterId"];
+            };
+            cookie?: never;
+        };
+        /** @description Lines of scanned pages whose figures were read differently the second time. The ones still to decide come first. */
+        get: operations["listReadings"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/matters/{matterId}/readings/{readingId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                matterId: components["parameters"]["MatterId"];
+                readingId: string;
+            };
+            cookie?: never;
+        };
+        get?: never;
+        /** @description Says the first reading is right, corrects it, or opens it again. A correction also goes into the words that search and answers use. For editors of an active matter. */
+        put: operations["decideReading"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/matters/{matterId}/files/{fileId}/link": {
         parameters: {
             query?: never;
@@ -1328,6 +1367,34 @@ export interface components {
             step: string;
             /** Format: date-time */
             at: string;
+        };
+        /** @enum {string} */
+        ReadingState: "open" | "right" | "corrected";
+        ReadingDecision: {
+            decision: components["schemas"]["ReadingState"];
+            /** @description The whole line as the page has it. Only with corrected. */
+            corrected?: string;
+        };
+        UnsureReading: {
+            /** Format: uuid */
+            id: string;
+            /** Format: uuid */
+            fileId: string;
+            fileName: string;
+            page: number;
+            readAs: string;
+            /** @description What the second reading gave. */
+            second: string;
+            decision: components["schemas"]["ReadingState"];
+            corrected: string;
+            /** @description False when a correction could not be put into the words that search and answers use, because its line is not on the page exactly once. */
+            used: boolean;
+        };
+        ReadingList: {
+            /** @description How many wait for a lawyer. */
+            open: number;
+            /** @description The first 500. */
+            readings: components["schemas"]["UnsureReading"][];
         };
         ReadingFeed: {
             items: components["schemas"]["FeedItem"][];
@@ -3461,6 +3528,53 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["ReadingFeed"];
                 };
+            };
+        };
+    };
+    listReadings: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                matterId: components["parameters"]["MatterId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description ok */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ReadingList"];
+                };
+            };
+        };
+    };
+    decideReading: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                matterId: components["parameters"]["MatterId"];
+                readingId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ReadingDecision"];
+            };
+        };
+        responses: {
+            /** @description saved */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
         };
     };

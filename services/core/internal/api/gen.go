@@ -320,6 +320,27 @@ func (e MatterFileFigures) Valid() bool {
 	}
 }
 
+// Defines values for ReadingState.
+const (
+	Corrected ReadingState = "corrected"
+	Open      ReadingState = "open"
+	Right     ReadingState = "right"
+)
+
+// Valid indicates whether the value is a known member of the ReadingState enum.
+func (e ReadingState) Valid() bool {
+	switch e {
+	case Corrected:
+		return true
+	case Open:
+		return true
+	case Right:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for Role.
 const (
 	Editor Role = "editor"
@@ -1043,6 +1064,13 @@ type PersonInfo struct {
 	Synced bool `json:"synced"`
 }
 
+// ReadingDecision defines model for ReadingDecision.
+type ReadingDecision struct {
+	// Corrected The whole line as the page has it. Only with corrected.
+	Corrected *string      `json:"corrected,omitempty"`
+	Decision  ReadingState `json:"decision"`
+}
+
 // ReadingFeed defines model for ReadingFeed.
 type ReadingFeed struct {
 	Items []FeedItem `json:"items"`
@@ -1050,6 +1078,18 @@ type ReadingFeed struct {
 	// Reading How many files are still being read.
 	Reading int `json:"reading"`
 }
+
+// ReadingList defines model for ReadingList.
+type ReadingList struct {
+	// Open How many wait for a lawyer.
+	Open int `json:"open"`
+
+	// Readings The first 500.
+	Readings []UnsureReading `json:"readings"`
+}
+
+// ReadingState defines model for ReadingState.
+type ReadingState string
 
 // Role defines model for Role.
 type Role string
@@ -1133,6 +1173,23 @@ type TrashedMatter struct {
 // Unlock defines model for Unlock.
 type Unlock struct {
 	Password string `json:"password"`
+}
+
+// UnsureReading defines model for UnsureReading.
+type UnsureReading struct {
+	Corrected string             `json:"corrected"`
+	Decision  ReadingState       `json:"decision"`
+	FileId    openapi_types.UUID `json:"fileId"`
+	FileName  string             `json:"fileName"`
+	Id        openapi_types.UUID `json:"id"`
+	Page      int                `json:"page"`
+	ReadAs    string             `json:"readAs"`
+
+	// Second What the second reading gave.
+	Second string `json:"second"`
+
+	// Used False when a correction could not be put into the words that search and answers use, because its line is not on the page exactly once.
+	Used bool `json:"used"`
 }
 
 // Upload defines model for Upload.
@@ -1439,6 +1496,9 @@ type SetGroupRoleJSONRequestBody SetGroupRoleJSONBody
 // SetMemberJSONRequestBody defines body for SetMember for application/json ContentType.
 type SetMemberJSONRequestBody SetMemberJSONBody
 
+// DecideReadingJSONRequestBody defines body for DecideReading for application/json ContentType.
+type DecideReadingJSONRequestBody = ReadingDecision
+
 // AddPersonJSONRequestBody defines body for AddPerson for application/json ContentType.
 type AddPersonJSONRequestBody = NewPerson
 
@@ -1642,6 +1702,12 @@ type ServerInterface interface {
 
 	// (GET /v1/matters/{matterId}/reading)
 	ReadingFeed(w http.ResponseWriter, r *http.Request, matterId MatterId)
+
+	// (GET /v1/matters/{matterId}/readings)
+	ListReadings(w http.ResponseWriter, r *http.Request, matterId MatterId)
+
+	// (PUT /v1/matters/{matterId}/readings/{readingId})
+	DecideReading(w http.ResponseWriter, r *http.Request, matterId MatterId, readingId openapi_types.UUID)
 
 	// (GET /v1/matters/{matterId}/trash)
 	ListTrashedFiles(w http.ResponseWriter, r *http.Request, matterId MatterId)
@@ -2001,6 +2067,16 @@ func (_ Unimplemented) FindPassage(w http.ResponseWriter, r *http.Request, matte
 
 // (GET /v1/matters/{matterId}/reading)
 func (_ Unimplemented) ReadingFeed(w http.ResponseWriter, r *http.Request, matterId MatterId) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// (GET /v1/matters/{matterId}/readings)
+func (_ Unimplemented) ListReadings(w http.ResponseWriter, r *http.Request, matterId MatterId) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// (PUT /v1/matters/{matterId}/readings/{readingId})
+func (_ Unimplemented) DecideReading(w http.ResponseWriter, r *http.Request, matterId MatterId, readingId openapi_types.UUID) {
 	w.WriteHeader(http.StatusNotImplemented)
 }
 
@@ -3915,6 +3991,67 @@ func (siw *ServerInterfaceWrapper) ReadingFeed(w http.ResponseWriter, r *http.Re
 	handler.ServeHTTP(w, r)
 }
 
+// ListReadings operation middleware
+func (siw *ServerInterfaceWrapper) ListReadings(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "matterId" -------------
+	var matterId MatterId
+
+	err = runtime.BindStyledParameterWithOptions("simple", "matterId", chi.URLParam(r, "matterId"), &matterId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "matterId", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ListReadings(w, r, matterId)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// DecideReading operation middleware
+func (siw *ServerInterfaceWrapper) DecideReading(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "matterId" -------------
+	var matterId MatterId
+
+	err = runtime.BindStyledParameterWithOptions("simple", "matterId", chi.URLParam(r, "matterId"), &matterId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "matterId", Err: err})
+		return
+	}
+
+	// ------------- Path parameter "readingId" -------------
+	var readingId openapi_types.UUID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "readingId", chi.URLParam(r, "readingId"), &readingId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "readingId", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.DecideReading(w, r, matterId, readingId)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
 // ListTrashedFiles operation middleware
 func (siw *ServerInterfaceWrapper) ListTrashedFiles(w http.ResponseWriter, r *http.Request) {
 
@@ -4708,6 +4845,12 @@ func HandlerWithOptions(si ServerInterface, options ChiServerOptions) http.Handl
 	})
 	r.Group(func(r chi.Router) {
 		r.Get(options.BaseURL+"/v1/matters/{matterId}/reading", wrapper.ReadingFeed)
+	})
+	r.Group(func(r chi.Router) {
+		r.Get(options.BaseURL+"/v1/matters/{matterId}/readings", wrapper.ListReadings)
+	})
+	r.Group(func(r chi.Router) {
+		r.Put(options.BaseURL+"/v1/matters/{matterId}/readings/{readingId}", wrapper.DecideReading)
 	})
 	r.Group(func(r chi.Router) {
 		r.Post(options.BaseURL+"/v1/matters/{matterId}/files/{fileId}/link", wrapper.LinkFile)
@@ -6007,6 +6150,46 @@ func (response ReadingFeed200JSONResponse) VisitReadingFeedResponse(w http.Respo
 	return err
 }
 
+type ListReadingsRequestObject struct {
+	MatterId MatterId `json:"matterId"`
+}
+
+type ListReadingsResponseObject interface {
+	VisitListReadingsResponse(w http.ResponseWriter) error
+}
+
+type ListReadings200JSONResponse ReadingList
+
+func (response ListReadings200JSONResponse) VisitListReadingsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type DecideReadingRequestObject struct {
+	MatterId  MatterId           `json:"matterId"`
+	ReadingId openapi_types.UUID `json:"readingId"`
+	Body      *DecideReadingJSONRequestBody
+}
+
+type DecideReadingResponseObject interface {
+	VisitDecideReadingResponse(w http.ResponseWriter) error
+}
+
+type DecideReading204Response struct {
+}
+
+func (response DecideReading204Response) VisitDecideReadingResponse(w http.ResponseWriter) error {
+	w.WriteHeader(204)
+	return nil
+}
+
 type ListTrashedFilesRequestObject struct {
 	MatterId MatterId `json:"matterId"`
 }
@@ -6549,6 +6732,12 @@ type StrictServerInterface interface {
 
 	// (GET /v1/matters/{matterId}/reading)
 	ReadingFeed(ctx context.Context, request ReadingFeedRequestObject) (ReadingFeedResponseObject, error)
+
+	// (GET /v1/matters/{matterId}/readings)
+	ListReadings(ctx context.Context, request ListReadingsRequestObject) (ListReadingsResponseObject, error)
+
+	// (PUT /v1/matters/{matterId}/readings/{readingId})
+	DecideReading(ctx context.Context, request DecideReadingRequestObject) (DecideReadingResponseObject, error)
 
 	// (GET /v1/matters/{matterId}/trash)
 	ListTrashedFiles(ctx context.Context, request ListTrashedFilesRequestObject) (ListTrashedFilesResponseObject, error)
@@ -8353,6 +8542,66 @@ func (sh *strictHandler) ReadingFeed(w http.ResponseWriter, r *http.Request, mat
 		sh.options.ResponseErrorHandlerFunc(w, r, err)
 	} else if validResponse, ok := response.(ReadingFeedResponseObject); ok {
 		if err := validResponse.VisitReadingFeedResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// ListReadings operation middleware
+func (sh *strictHandler) ListReadings(w http.ResponseWriter, r *http.Request, matterId MatterId) {
+	var request ListReadingsRequestObject
+
+	request.MatterId = matterId
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.ListReadings(ctx, request.(ListReadingsRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "ListReadings")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(ListReadingsResponseObject); ok {
+		if err := validResponse.VisitListReadingsResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// DecideReading operation middleware
+func (sh *strictHandler) DecideReading(w http.ResponseWriter, r *http.Request, matterId MatterId, readingId openapi_types.UUID) {
+	var request DecideReadingRequestObject
+
+	request.MatterId = matterId
+	request.ReadingId = readingId
+
+	var body DecideReadingJSONRequestBody
+	if err := runtime.BindJSONBody(r, &body); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.DecideReading(ctx, request.(DecideReadingRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "DecideReading")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(DecideReadingResponseObject); ok {
+		if err := validResponse.VisitDecideReadingResponse(w); err != nil {
 			sh.options.ResponseErrorHandlerFunc(w, r, err)
 		}
 	} else if response != nil {

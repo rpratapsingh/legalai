@@ -23,6 +23,7 @@ const (
 	SearchService_SearchMatter_FullMethodName = "/legalai.search.v1.SearchService/SearchMatter"
 	SearchService_GetContext_FullMethodName   = "/legalai.search.v1.SearchService/GetContext"
 	SearchService_ListPassages_FullMethodName = "/legalai.search.v1.SearchService/ListPassages"
+	SearchService_CorrectPage_FullMethodName  = "/legalai.search.v1.SearchService/CorrectPage"
 )
 
 // SearchServiceClient is the client API for SearchService service.
@@ -38,6 +39,9 @@ type SearchServiceClient interface {
 	GetContext(ctx context.Context, in *GetContextRequest, opts ...grpc.CallOption) (*GetContextResponse, error)
 	// One document's passages in reading order, a page of results at a time.
 	ListPassages(ctx context.Context, in *ListPassagesRequest, opts ...grpc.CallOption) (*ListPassagesResponse, error)
+	// Puts a lawyer's corrections into one page's passages, in place of the words
+	// first read. Send every correction of the page: one that is left out is taken back.
+	CorrectPage(ctx context.Context, in *CorrectPageRequest, opts ...grpc.CallOption) (*CorrectPageResponse, error)
 }
 
 type searchServiceClient struct {
@@ -88,6 +92,16 @@ func (c *searchServiceClient) ListPassages(ctx context.Context, in *ListPassages
 	return out, nil
 }
 
+func (c *searchServiceClient) CorrectPage(ctx context.Context, in *CorrectPageRequest, opts ...grpc.CallOption) (*CorrectPageResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(CorrectPageResponse)
+	err := c.cc.Invoke(ctx, SearchService_CorrectPage_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
 // SearchServiceServer is the server API for SearchService service.
 // All implementations must embed UnimplementedSearchServiceServer
 // for forward compatibility.
@@ -101,6 +115,9 @@ type SearchServiceServer interface {
 	GetContext(context.Context, *GetContextRequest) (*GetContextResponse, error)
 	// One document's passages in reading order, a page of results at a time.
 	ListPassages(context.Context, *ListPassagesRequest) (*ListPassagesResponse, error)
+	// Puts a lawyer's corrections into one page's passages, in place of the words
+	// first read. Send every correction of the page: one that is left out is taken back.
+	CorrectPage(context.Context, *CorrectPageRequest) (*CorrectPageResponse, error)
 	mustEmbedUnimplementedSearchServiceServer()
 }
 
@@ -122,6 +139,9 @@ func (UnimplementedSearchServiceServer) GetContext(context.Context, *GetContextR
 }
 func (UnimplementedSearchServiceServer) ListPassages(context.Context, *ListPassagesRequest) (*ListPassagesResponse, error) {
 	return nil, status.Error(codes.Unimplemented, "method ListPassages not implemented")
+}
+func (UnimplementedSearchServiceServer) CorrectPage(context.Context, *CorrectPageRequest) (*CorrectPageResponse, error) {
+	return nil, status.Error(codes.Unimplemented, "method CorrectPage not implemented")
 }
 func (UnimplementedSearchServiceServer) mustEmbedUnimplementedSearchServiceServer() {}
 func (UnimplementedSearchServiceServer) testEmbeddedByValue()                       {}
@@ -216,6 +236,24 @@ func _SearchService_ListPassages_Handler(srv interface{}, ctx context.Context, d
 	return interceptor(ctx, in, info, handler)
 }
 
+func _SearchService_CorrectPage_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(CorrectPageRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(SearchServiceServer).CorrectPage(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: SearchService_CorrectPage_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(SearchServiceServer).CorrectPage(ctx, req.(*CorrectPageRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
 // SearchService_ServiceDesc is the grpc.ServiceDesc for SearchService service.
 // It's only intended for direct use with grpc.RegisterService,
 // and not to be introspected or modified (even as a copy)
@@ -238,6 +276,10 @@ var SearchService_ServiceDesc = grpc.ServiceDesc{
 		{
 			MethodName: "ListPassages",
 			Handler:    _SearchService_ListPassages_Handler,
+		},
+		{
+			MethodName: "CorrectPage",
+			Handler:    _SearchService_CorrectPage_Handler,
 		},
 	},
 	Streams:  []grpc.StreamDesc{},

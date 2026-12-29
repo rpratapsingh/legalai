@@ -300,6 +300,19 @@ paths:
       operationId: readingFeed
       description: "What happened to the matter's files, newest first: the last 100 steps any file reached."
       responses: { "200": { description: ok, content: { application/json: { schema: { $ref: "#/components/schemas/ReadingFeed" } } } } }
+  /v1/matters/{matterId}/readings:
+    parameters: [{ $ref: "#/components/parameters/MatterId" }]
+    get:
+      operationId: listReadings
+      description: "Lines of scanned pages whose figures were read differently the second time. The ones still to decide come first."
+      responses: { "200": { description: ok, content: { application/json: { schema: { $ref: "#/components/schemas/ReadingList" } } } } }
+  /v1/matters/{matterId}/readings/{readingId}:
+    parameters: [{ $ref: "#/components/parameters/MatterId" }, { name: readingId, in: path, required: true, schema: { type: string, format: uuid } }]
+    put:
+      operationId: decideReading
+      description: "Says the first reading is right, corrects it, or opens it again. A correction also goes into the words that search and answers use. For editors of an active matter."
+      requestBody: { required: true, content: { application/json: { schema: { $ref: "#/components/schemas/ReadingDecision" } } } }
+      responses: { "204": { description: saved } }
   /v1/matters/{matterId}/files/{fileId}/link:
     parameters: [{ $ref: "#/components/parameters/MatterId" }, { $ref: "#/components/parameters/FileId" }]
     post:
@@ -390,6 +403,10 @@ components:
     Step: { type: object, required: [step, at], properties: { step: { type: string, enum: [checking, reading, indexing, ready, described, failed, needs_password, duplicate, unpacked] }, at: { type: string, format: date-time } } }
     StepList: { type: object, required: [steps], properties: { steps: { type: array, items: { $ref: "#/components/schemas/Step" } } } }
     FeedItem: { type: object, required: [fileId, name, title, step, at], properties: { fileId: { type: string, format: uuid }, name: { type: string }, title: { type: string }, step: { type: string }, at: { type: string, format: date-time } } }
+    ReadingState: { type: string, enum: [open, right, corrected] }
+    ReadingDecision: { type: object, required: [decision], properties: { decision: { $ref: "#/components/schemas/ReadingState" }, corrected: { type: string, maxLength: 500, description: The whole line as the page has it. Only with corrected. } } }
+    UnsureReading: { type: object, required: [id, fileId, fileName, page, readAs, second, decision, corrected, used], properties: { id: { type: string, format: uuid }, fileId: { type: string, format: uuid }, fileName: { type: string }, page: { type: integer }, readAs: { type: string }, second: { type: string, description: What the second reading gave. }, decision: { $ref: "#/components/schemas/ReadingState" }, corrected: { type: string }, used: { type: boolean, description: "False when a correction could not be put into the words that search and answers use, because its line is not on the page exactly once." } } }
+    ReadingList: { type: object, required: [open, readings], properties: { open: { type: integer, description: How many wait for a lawyer. }, readings: { type: array, description: The first 500., items: { $ref: "#/components/schemas/UnsureReading" } } } }
     ReadingFeed: { type: object, required: [items, reading], properties: { items: { type: array, items: { $ref: "#/components/schemas/FeedItem" } }, reading: { type: integer, description: How many files are still being read. } } }
     FileKind: { type: string, enum: ["", pdf, word, excel, powerpoint, image, email, archive], description: What the file really is, once checked. Empty before. }
     SameAs: { type: object, required: [id, name], description: "For a duplicate: the file of this matter with the same bytes. Left out when that file is in the trash or erased.", properties: { id: { type: string, format: uuid }, name: { type: string } } }

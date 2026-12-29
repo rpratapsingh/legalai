@@ -162,6 +162,31 @@ func TestDocumentsStayInTheirMatter(t *testing.T) {
 		t.Errorf("a call without an identity: %v", err)
 	}
 
+	// A lawyer corrects a line: search finds the new words and not the old, under
+	// the same passage, and leaving the correction out brings the old ones back.
+	correction := func(u uuid.UUID, says ...*pb.Correction) (*pb.CorrectPageResponse, error) {
+		return c.CorrectPage(as(u), &pb.CorrectPageRequest{MatterId: p2.String(), FileId: uuid.NewSHA1(p2, []byte("notice.pdf")).String(), Page: 1, Corrections: says})
+	}
+	march := &pb.Correction{ReadAs: "the fourth of  March", Corrected: "the fifth of March"}
+	if _, err := correction(bilal, march); status.Code(err) != codes.NotFound {
+		t.Errorf("a viewer corrected a page: %v", err)
+	}
+	for range 2 {
+		if r, err := correction(asha, march, &pb.Correction{ReadAs: "not on this page", Corrected: "x"}); err != nil || !r.Applied[0] || r.Applied[1] {
+			t.Errorf("correcting: %v %v", r, err)
+		}
+	}
+	before := find(asha, p2, "fifth march")[0]
+	if before.Text != "The notice was served under section 138 on the fifth of March." {
+		t.Errorf("after a correction: %v", before)
+	}
+	if _, err := correction(asha); err != nil {
+		t.Error(err)
+	}
+	if got := find(asha, p2, "fourth march")[0]; !strings.Contains(got.Text, "fourth of March") || got.Id != before.Id {
+		t.Errorf("after taking it back: %v", got)
+	}
+
 	// A file in the trash is gone from every read at once, and comes back whole.
 	letter, deletion := uuid.NewSHA1(p1, []byte("letter.pdf")), uuid.New()
 	sql("INSERT INTO core.deletions (id,firm_id,matter_id,client_id,file_id,matter,client,state,asked_by,erase_after) VALUES ($1,$2,$3,$4,$5,'P','C','trash',$6,now())", deletion, firm, p1, client, letter, asha)

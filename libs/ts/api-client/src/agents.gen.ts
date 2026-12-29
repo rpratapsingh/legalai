@@ -1082,6 +1082,25 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/problems/{itemId}/settle": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                itemId: components["parameters"]["ItemId"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        /** @description Settles papers that disagree: one source is right, both are, or it is open again. */
+        put: operations["settleProblem"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/matters/{matterId}/notes": {
         parameters: {
             query?: never;
@@ -1947,6 +1966,13 @@ export interface components {
             /** @enum {string} */
             foundBy: "run" | "agent";
             review: components["schemas"]["ProblemReview"];
+            /**
+             * @description How a lawyer settled papers that disagree.
+             * @enum {string}
+             */
+            settled?: "one" | "both";
+            /** @description With one: the place of the right source, from 0. */
+            rightSource?: number;
         };
         ProblemRun: {
             /** Format: uuid */
@@ -3619,6 +3645,35 @@ export interface operations {
             content: {
                 "application/json": {
                     review: components["schemas"]["ProblemReview"];
+                };
+            };
+        };
+        responses: {
+            /** @description saved */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    settleProblem: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                itemId: components["parameters"]["ItemId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    /** @enum {string} */
+                    settled: "open" | "one" | "both";
+                    /** @description With one: the place of the right source in sources, from 0. */
+                    source?: number;
                 };
             };
         };

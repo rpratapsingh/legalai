@@ -2,7 +2,9 @@ import { core, type FileHit, type Matter, read } from "@legalai/api-client";
 import { useQuery } from "@tanstack/react-query";
 import { Link, useNavigate, useParams, useSearch } from "@tanstack/react-router";
 import { type FormEvent, useEffect, useRef, useState } from "react";
+import { withCorrections } from "./differ";
 import { findCited } from "./marks";
+import { readingsQuery } from "./review";
 import type { Pdf, Sheet } from "./pdf";
 import { Page } from "./shell";
 import { matterQuery } from "./thread";
@@ -148,6 +150,7 @@ export function FileView({ matter, place, onPage }: { matter: Matter; place: Pla
       return ((await got.json()) as { pages: { number: number; text: string; method: string }[] }).pages;
     },
   });
+  const readings = useQuery({ ...readingsQuery(matterId), enabled: view !== "original" });
   const pages = file?.kind === "pdf" ? file.pdf.pages : file?.kind === "sheet" ? Math.max(file.sheets.length, 1) : 1;
   const page = Math.min(place.page ?? cited.data?.page ?? 1, pages);
   const words = file?.kind === "text" || cited.data?.page === page ? cited.data?.text : undefined; // a Word file has no pages
@@ -231,6 +234,9 @@ export function FileView({ matter, place, onPage }: { matter: Matter; place: Pla
                 pending={transcript.isPending}
                 error={transcript.error}
                 cited={words}
+                corrections={(readings.data?.readings ?? []).filter(
+                  (r) => r.fileId === fileId && r.page === page && r.decision === "corrected",
+                )}
               />
             )}
           </div>
@@ -332,7 +338,9 @@ function PageText({
   pending,
   error,
   cited,
+  corrections,
 }: {
+  corrections: { readAs: string; corrected: string }[];
   page?: { text: string; method: string };
   pending: boolean;
   error: unknown;
@@ -341,20 +349,22 @@ function PageText({
   if (error) return <ErrorNote error={error} />;
   if (pending) return <Waiting>Opening the text…</Waiting>;
   if (!page?.text) return <p className="m-0 text-soft">No text could be read from this page.</p>;
-  const span = cited ? findCited(page.text, cited) : undefined;
+  const [text, corrected] = withCorrections(page.text, corrections);
+  const span = cited ? findCited(text, cited) : undefined;
   return (
     <article className="rounded border border-line bg-page px-6 py-5 text-[14px] whitespace-pre-wrap wrap-anywhere">
       <p className="mt-0 mb-3 text-[12px] text-soft">
         {page.method === "ocr" ? "Read from the scan. Check figures against the page." : "From the file's own text."}
+        {corrected > 0 && ` ${corrected === 1 ? "1 line was" : `${corrected} lines were`} corrected by a lawyer.`}
       </p>
       {span ? (
         <>
-          {page.text.slice(0, span[0])}
-          <mark className="bg-wait/35 text-ink">{page.text.slice(...span)}</mark>
-          {page.text.slice(span[1])}
+          {text.slice(0, span[0])}
+          <mark className="bg-wait/35 text-ink">{text.slice(...span)}</mark>
+          {text.slice(span[1])}
         </>
       ) : (
-        page.text
+        text
       )}
     </article>
   );

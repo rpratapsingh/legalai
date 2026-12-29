@@ -71,6 +71,20 @@ type searcher struct {
 	spb.SearchServiceClient
 	passages []*spb.Passage
 	asked    *spb.SearchMatterRequest
+	pages    []*spb.CorrectPageRequest
+	broken   bool
+}
+
+func (s *searcher) CorrectPage(_ context.Context, in *spb.CorrectPageRequest, _ ...grpc.CallOption) (*spb.CorrectPageResponse, error) {
+	if s.broken {
+		return nil, status.Error(codes.Unavailable, "down")
+	}
+	s.pages = append(s.pages, in)
+	out := &spb.CorrectPageResponse{}
+	for _, c := range in.Corrections {
+		out.Applied = append(out.Applied, c.ReadAs != "twice 40")
+	}
+	return out, nil
 }
 
 func (s *searcher) SearchMatter(_ context.Context, in *spb.SearchMatterRequest, _ ...grpc.CallOption) (*spb.SearchMatterResponse, error) {

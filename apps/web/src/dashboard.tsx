@@ -108,7 +108,7 @@ export function Dashboard({ matter }: { matter: Matter }) {
           <Eyebrow as="h2">In this matter</Eyebrow>
           <div className="mt-2 grid grid-cols-2 gap-3 sm:grid-cols-3">
             <Tile
-              to="/matters/$matterId/findings"
+              to="/matters/$matterId/review"
               matterId={matter.id}
               n={b.counts.disagreements}
               what="Papers that disagree"
