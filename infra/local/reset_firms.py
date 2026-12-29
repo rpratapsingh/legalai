@@ -1,8 +1,6 @@
 """Deletes every firm's data on this computer and leaves empty firm tables behind.
 
-The renames of docs/glossary.md change the migration files themselves, so a
-database made from the old ones has to be made again. This removes the five firm
-schemas (core, research, agents, search, modelgw) with all their rows, the firm
+This removes the five firm schemas (core, research, agents, search, modelgw) with all their rows, the firm
 search index, the stored firm files and the open long tasks. The law library,
 its index and the judgments stay. `make dev` then makes the tables again and adds
 the sample firms and people.
