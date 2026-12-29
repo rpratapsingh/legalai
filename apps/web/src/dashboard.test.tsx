@@ -151,8 +151,8 @@ test("a pasted list becomes matters, and a bad line is named", () => {
     problem: "",
   });
   expect(got[1]).toMatchObject({ client: "Sample Mills", kind: "advisory", problem: "" });
-  expect(got[2].problem).toMatch(/Give a client/);
-  expect(got[3].problem).toMatch(/not a type/);
+  expect(got[2]?.problem).toMatch(/Give a client/);
+  expect(got[3]?.problem).toMatch(/not a type/);
 });
 
 test("a description fills the form, and a new client is made with the matter", async () => {
