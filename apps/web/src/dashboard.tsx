@@ -150,7 +150,7 @@ function Tile({ to, matterId, n, what }: { to: string; matterId: string; n: numb
   );
 }
 
-function Summary({ b, reading, onSource }: { b: Brief; reading: number; onSource: (s: Source) => void }) {
+export function Summary({ b, reading, onSource }: { b: Brief; reading: number; onSource: (s: Source) => void }) {
   let state: ReactNode;
   if (b.state === "working")
     state =

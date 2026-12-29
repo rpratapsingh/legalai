@@ -16,7 +16,7 @@ var Tables = []string{"contract_decisions", "contract_edits", "contract_quotes",
 	"draft_edits", "draft_paragraphs", "draft_runs", "draft_sections", "draft_files", "drafts",
 	"cell_edits", "cell_points", "table_cells", "table_rows", "table_columns", "table_fills", "tables",
 	"date_checks", "dates", "time_limits", "statements", "problem_files", "problem_runs", "problems",
-	"parts", "chronology_runs", "part_points", "part_versions", "task_parts", "steps", "task_passages", "turns", "events", "tasks", "notes", "briefs"}
+	"parts", "chronology_runs", "part_points", "part_versions", "task_parts", "steps", "task_passages", "turns", "events", "tasks", "notes", "briefs", "added_dates"}
 
 // eraseAgents erases, or counts, what the agents keep of a deleted matter or
 // file. It runs as agents_erase (see firmdb.Erase). agents.scrub, which blanks

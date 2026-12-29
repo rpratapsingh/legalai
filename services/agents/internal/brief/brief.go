@@ -170,8 +170,8 @@ func (a *Activities) Start(ctx context.Context, work string, asked bool) (Round,
 	}
 	id := uuid.MustParse(work)
 	r := Round{Chronology: uuid.NewSHA1(id, []byte("chronology")).String(), Problems: uuid.NewSHA1(id, []byte("problems")).String(), Parallel: a.Problems.Limits.Parallel}
-	for run, kind := range map[string]string{r.Chronology: "dates", r.Problems: "problems"} {
-		if _, err := a.Matters.StartWork(authz.Pass(ctx, who), &corepb.StartWorkRequest{WorkId: run, MatterId: matter.String(), Kind: kind}); err != nil {
+	for _, run := range []struct{ id, kind string }{{r.Chronology, "dates"}, {r.Problems, "problems"}} { // always in this order
+		if _, err := a.Matters.StartWork(authz.Pass(ctx, who), &corepb.StartWorkRequest{WorkId: run.id, MatterId: matter.String(), Kind: run.kind}); err != nil {
 			return Round{}, job.Plain("starting the runs", err)
 		}
 	}

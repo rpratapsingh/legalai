@@ -81,7 +81,9 @@ export function AskBox({
   error,
   matter,
   plain,
+  start = "",
 }: {
+  start?: string;
   label: string;
   onAsk: (text: string, lookIn: LookIn, work: boolean) => Promise<unknown>;
   busy: boolean;
@@ -89,7 +91,7 @@ export function AskBox({
   matter?: Matter;
   plain?: boolean;
 }) {
-  const [text, setText] = useState("");
+  const [text, setText] = useState(start);
   const [lookIn, setLookIn] = useState<LookIn>("both");
   const [work, setWork] = useState(false);
   const send = async (e?: FormEvent) => {

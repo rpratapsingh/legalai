@@ -235,7 +235,7 @@ func dateInto(d *FoundDate, day *time.Time) []any {
 func readDate(row pgx.CollectableRow, d *FoundDate, first ...any) error {
 	var day time.Time
 	err := row.Scan(append(first, dateInto(d, &day)...)...)
-	d.Day, d.Warning = day.Format(time.DateOnly), ordered(d.Sentence)
+	d.Day, d.Warning, d.Topic = day.Format(time.DateOnly), ordered(d.Sentence), topicOf(d.Sentence)
 	return err
 }
 
@@ -284,7 +284,10 @@ func (s *server) ListDates(ctx context.Context, r ListDatesRequestObject) (ListD
 		if rows, err = tx.Query(ctx, `SELECT `+limitColumns+` FROM agents.time_limits l WHERE l.matter_id=$1 ORDER BY l.ends NULLS LAST, l.file_name, l.position`, r.MatterId); err != nil {
 			return err
 		}
-		out.TimeLimits, err = pgx.CollectRows(rows, func(row pgx.CollectableRow) (l TimeLimit, err error) { return l, readLimit(row, &l) })
+		if out.TimeLimits, err = pgx.CollectRows(rows, func(row pgx.CollectableRow) (l TimeLimit, err error) { return l, readLimit(row, &l) }); err != nil {
+			return err
+		}
+		out.Added, err = s.addedDates(ctx, tx, r.MatterId)
 		return err
 	})
 	return ListDates200JSONResponse(out), err
