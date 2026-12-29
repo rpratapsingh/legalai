@@ -15,7 +15,8 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
 import { ExportButtons } from "./export";
 import { day } from "./format";
-import { SourcePanel, Warning } from "./thread";
+import { Warning } from "./answer";
+import { SourcePanel } from "./thread";
 import { gone } from "./data";
 import { ArrowUpDown, Button, Eyebrow, Flag, Label, ErrorNote, Search, Waiting } from "./ui";
 

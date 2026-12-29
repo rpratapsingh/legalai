@@ -631,22 +631,26 @@ var UsageService_ServiceDesc = grpc.ServiceDesc{
 }
 
 const (
-	ActivityService_CheckUsage_FullMethodName = "/legalai.core.v1.ActivityService/CheckUsage"
-	ActivityService_LogUse_FullMethodName     = "/legalai.core.v1.ActivityService/LogUse"
+	ActivityService_CheckUsage_FullMethodName         = "/legalai.core.v1.ActivityService/CheckUsage"
+	ActivityService_LogUse_FullMethodName             = "/legalai.core.v1.ActivityService/LogUse"
+	ActivityService_ListUnsureReadings_FullMethodName = "/legalai.core.v1.ActivityService/ListUnsureReadings"
 )
 
 // ActivityServiceClient is the client API for ActivityService service.
 //
 // For semantics around ctx use and closing/ending streaming RPCs, please refer to https://pkg.go.dev/google.golang.org/grpc/?tab=doc#ClientConn.NewStream.
 //
-// For research, as the person asking: the monthly limit, and the log of what a
-// person opened or asked.
+// For research, as the person asking: the monthly limit, the log of what a person
+// opened or asked, and which lines of the matter's scans are not settled.
 type ActivityServiceClient interface {
 	// RESOURCE_EXHAUSTED when the firm's monthly limit is used up.
 	CheckUsage(ctx context.Context, in *CheckUsageRequest, opts ...grpc.CallOption) (*CheckUsageResponse, error)
 	// NOT_FOUND unless the person is on the matter. An entry repeated within the
 	// hour is written once.
 	LogUse(ctx context.Context, in *LogUseRequest, opts ...grpc.CallOption) (*LogUseResponse, error)
+	// Lines that were read two ways and that no lawyer has settled. Empty when the
+	// person is not on the matter.
+	ListUnsureReadings(ctx context.Context, in *ListUnsureReadingsRequest, opts ...grpc.CallOption) (*ListUnsureReadingsResponse, error)
 }
 
 type activityServiceClient struct {
@@ -677,18 +681,31 @@ func (c *activityServiceClient) LogUse(ctx context.Context, in *LogUseRequest, o
 	return out, nil
 }
 
+func (c *activityServiceClient) ListUnsureReadings(ctx context.Context, in *ListUnsureReadingsRequest, opts ...grpc.CallOption) (*ListUnsureReadingsResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(ListUnsureReadingsResponse)
+	err := c.cc.Invoke(ctx, ActivityService_ListUnsureReadings_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
 // ActivityServiceServer is the server API for ActivityService service.
 // All implementations must embed UnimplementedActivityServiceServer
 // for forward compatibility.
 //
-// For research, as the person asking: the monthly limit, and the log of what a
-// person opened or asked.
+// For research, as the person asking: the monthly limit, the log of what a person
+// opened or asked, and which lines of the matter's scans are not settled.
 type ActivityServiceServer interface {
 	// RESOURCE_EXHAUSTED when the firm's monthly limit is used up.
 	CheckUsage(context.Context, *CheckUsageRequest) (*CheckUsageResponse, error)
 	// NOT_FOUND unless the person is on the matter. An entry repeated within the
 	// hour is written once.
 	LogUse(context.Context, *LogUseRequest) (*LogUseResponse, error)
+	// Lines that were read two ways and that no lawyer has settled. Empty when the
+	// person is not on the matter.
+	ListUnsureReadings(context.Context, *ListUnsureReadingsRequest) (*ListUnsureReadingsResponse, error)
 	mustEmbedUnimplementedActivityServiceServer()
 }
 
@@ -704,6 +721,9 @@ func (UnimplementedActivityServiceServer) CheckUsage(context.Context, *CheckUsag
 }
 func (UnimplementedActivityServiceServer) LogUse(context.Context, *LogUseRequest) (*LogUseResponse, error) {
 	return nil, status.Error(codes.Unimplemented, "method LogUse not implemented")
+}
+func (UnimplementedActivityServiceServer) ListUnsureReadings(context.Context, *ListUnsureReadingsRequest) (*ListUnsureReadingsResponse, error) {
+	return nil, status.Error(codes.Unimplemented, "method ListUnsureReadings not implemented")
 }
 func (UnimplementedActivityServiceServer) mustEmbedUnimplementedActivityServiceServer() {}
 func (UnimplementedActivityServiceServer) testEmbeddedByValue()                         {}
@@ -762,6 +782,24 @@ func _ActivityService_LogUse_Handler(srv interface{}, ctx context.Context, dec f
 	return interceptor(ctx, in, info, handler)
 }
 
+func _ActivityService_ListUnsureReadings_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(ListUnsureReadingsRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(ActivityServiceServer).ListUnsureReadings(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: ActivityService_ListUnsureReadings_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(ActivityServiceServer).ListUnsureReadings(ctx, req.(*ListUnsureReadingsRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
 // ActivityService_ServiceDesc is the grpc.ServiceDesc for ActivityService service.
 // It's only intended for direct use with grpc.RegisterService,
 // and not to be introspected or modified (even as a copy)
@@ -776,6 +814,10 @@ var ActivityService_ServiceDesc = grpc.ServiceDesc{
 		{
 			MethodName: "LogUse",
 			Handler:    _ActivityService_LogUse_Handler,
+		},
+		{
+			MethodName: "ListUnsureReadings",
+			Handler:    _ActivityService_ListUnsureReadings_Handler,
 		},
 	},
 	Streams:  []grpc.StreamDesc{},

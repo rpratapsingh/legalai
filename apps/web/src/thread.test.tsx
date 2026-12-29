@@ -48,6 +48,11 @@ const question = (over: Partial<Question> = {}): Question => ({
   removed: 0,
   keywordOnly: false,
   paragraphs: [],
+  lookIn: "both",
+  sourcesRead: [],
+  removedWhy: [],
+  retried: false,
+  askNext: [],
   ...over,
 });
 const show = (q: Question, over = {}) =>

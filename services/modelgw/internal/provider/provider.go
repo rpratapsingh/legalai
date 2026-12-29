@@ -116,25 +116,25 @@ func played(prompt Prompt) string {
 	if strings.Contains(string(prompt.Schema), `"verdict"`) {
 		return `{"verdict":"supported","answers_question":true}`
 	}
-	m := firstSource.FindStringSubmatch(prompt.System)
-	if m == nil {
+	found := firstSource.FindStringSubmatch(prompt.System)
+	if found == nil {
 		return "{}"
 	}
-	quote := strings.TrimSpace(m[2])
+	quote := strings.TrimSpace(found[2])
 	if strings.Contains(string(prompt.Schema), `"court_order"`) { // what a file is: its title from its first words, no date
 		b, _ := json.Marshal(map[string]string{"title": strings.Join(strings.Fields(quote)[:min(6, len(strings.Fields(quote)))], " "), "date": "", "kind": "other"})
 		return string(b)
 	}
 	if strings.Contains(string(prompt.Schema), `"answers"`) { // one cell of a review table
-		b, _ := json.Marshal(map[string]any{"answers": []map[string]string{{"answer": "Yes, it begins: " + quote, "source": m[1], "quote": quote}}})
+		b, _ := json.Marshal(map[string]any{"answers": []map[string]string{{"answer": "Yes, it begins: " + quote, "source": found[1], "quote": quote}}})
 		return string(b)
 	}
 	if strings.Contains(string(prompt.Schema), `"places"`) { // what a contract says on one topic
-		b, _ := json.Marshal(map[string]any{"places": []map[string]string{{"source": m[1], "quote": quote}}})
+		b, _ := json.Marshal(map[string]any{"places": []map[string]string{{"source": found[1], "quote": quote}}})
 		return string(b)
 	}
 	if strings.Contains(string(prompt.Schema), `"fallback"`) { // one rule of a playbook held against it: always differs, so a test sees an edit
-		b, _ := json.Marshal(map[string]string{"result": "differs", "reason": "The contract begins with these words: " + quote, "source": m[1], "quote": quote})
+		b, _ := json.Marshal(map[string]string{"result": "differs", "reason": "The contract begins with these words: " + quote, "source": found[1], "quote": quote})
 		return string(b)
 	}
 	if strings.Contains(string(prompt.Schema), `"old"`) { // the change that would make it meet the rule
@@ -142,21 +142,58 @@ func played(prompt Prompt) string {
 		return string(b)
 	}
 	if strings.Contains(string(prompt.Schema), `"gaps"`) { // the gaps of one section of a draft: the first is filled, the others stay open
-		b, _ := json.Marshal(map[string]any{"gaps": []map[string]any{{"gap": 1, "value": quote, "source": m[1], "quote": quote}}})
+		b, _ := json.Marshal(map[string]any{"gaps": []map[string]any{{"gap": 1, "value": quote, "source": found[1], "quote": quote}}})
 		return string(b)
 	}
 	if strings.Contains(string(prompt.Schema), `"source"`) && strings.Contains(string(prompt.Schema), `"required":["source","quote"]`) && !strings.Contains(string(prompt.Schema), `"problems"`) { // a source for one paragraph
-		b, _ := json.Marshal(map[string]string{"source": m[1], "quote": quote})
+		b, _ := json.Marshal(map[string]string{"source": found[1], "quote": quote})
 		return string(b)
 	}
 	if strings.Contains(string(prompt.Schema), `"problems"`) { // one reading of the search for problems
-		b, _ := json.Marshal(map[string]any{"problems": []map[string]string{{"kind": "risk", "title": "The file begins with words worth a look.", "serious": "low", "source": m[1], "quote": quote}}, "statements": []map[string]string{{"source": m[1], "quote": quote}}})
+		b, _ := json.Marshal(map[string]any{"problems": []map[string]string{{"kind": "risk", "title": "The file begins with words worth a look.", "serious": "low", "source": found[1], "quote": quote}}, "statements": []map[string]string{{"source": found[1], "quote": quote}}})
 		return string(b)
 	}
 	if !strings.Contains(string(prompt.Schema), `"paragraphs"`) {
 		return "{}"
 	}
-	b, _ := json.Marshal(map[string]any{"paragraphs": []map[string]any{{"text": "The source begins with these words: " + quote, "sources": []string{m[1]}, "quote": quote}}})
+	if strings.Contains(string(prompt.Schema), `"ask_next"`) {
+		return composed(prompt, found[1], quote)
+	}
+	b, _ := json.Marshal(map[string]any{"paragraphs": []map[string]any{{"text": "The source begins with these words: " + quote, "sources": []string{found[1]}, "quote": quote}}})
+	return string(b)
+}
+
+var (
+	eachSource = regexp.MustCompile(`(?s)<source id="([^"]+)">\n(.*?)</source>`)
+	inRupees   = regexp.MustCompile(`((?:\p{L}+ ){1,3})[^.\d]{0,20}(Rs\. [\d,]*\d)`)
+)
+
+// composed plays an answer with a section and questions to go on with. Asked to "add
+// up" or for a "table", it also uses the amounts the sources give.
+func composed(prompt Prompt, label, quote string) string {
+	asked := ""
+	for _, m := range prompt.Messages {
+		asked += strings.ToLower(m.Text())
+	}
+	figures, rows := []map[string]string{}, [][]map[string]string{}
+	for _, source := range eachSource.FindAllStringSubmatch(prompt.System, -1) {
+		if m := inRupees.FindStringSubmatch(source[2]); m != nil {
+			what := strings.TrimSpace(m[1])
+			figures = append(figures, map[string]string{"what": what, "value": m[2], "source": source[1]})
+			rows = append(rows, []map[string]string{{"text": what, "source": source[1], "quote": what}, {"text": m[2], "source": source[1], "quote": m[2]}})
+		}
+	}
+	paragraphs := []map[string]any{{"section": "conclusion", "text": "The source begins with these words: " + quote, "sources": []string{label}, "quote": quote}}
+	if strings.Contains(asked, "add up") && len(figures) > 1 {
+		paragraphs = append(paragraphs, map[string]any{"text": "Total of the amounts", "sources": []string{}, "quote": "", "calculation": map[string]any{"kind": "sum", "figures": figures}})
+	}
+	if strings.Contains(asked, "table") && len(rows) > 0 {
+		paragraphs = append(paragraphs, map[string]any{"text": "Amounts in the files", "sources": []string{}, "quote": "", "table": map[string]any{"columns": []string{"Item", "Amount"}, "rows": rows, "total": "Amount"}})
+	}
+	b, _ := json.Marshal(struct { // in this order: the paragraphs are read first
+		Paragraphs []map[string]any `json:"paragraphs"`
+		AskNext    []string         `json:"ask_next"`
+	}{paragraphs, []string{"What else does this file say?"}})
 	return string(b)
 }
 

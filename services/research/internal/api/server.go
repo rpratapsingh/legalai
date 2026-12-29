@@ -123,13 +123,17 @@ func (s *server) GetThread(ctx context.Context, r GetThreadRequestObject) (GetTh
 		if err := tx.QueryRow(ctx, `SELECT matter_id, title FROM research.threads WHERE id=$1`, r.ThreadId).Scan(&out.MatterId, &out.Title); err != nil {
 			return err
 		}
-		rows, err := tx.Query(ctx, `SELECT q.id, q.body, q.asked_at, q.status, q.removed, q.keyword_only, COALESCE((SELECT jsonb_agg(jsonb_build_object('number',p.ordinal,'text',p.body,'sources',p.sources,'warning',nullif(p.warning,'')) ORDER BY p.ordinal)
+		rows, err := tx.Query(ctx, `SELECT q.id, q.body, q.asked_at, q.status, q.removed, q.keyword_only, q.look_in, q.sources_read, q.removed_why, q.retried, q.ask_next, COALESCE((SELECT jsonb_agg(jsonb_build_object('number',p.ordinal,'text',p.body,'sources',p.sources,'warning',nullif(p.warning,''),
+				'section',nullif(p.section,''),'quoted',p.quoted,'calculation',p.calculation,'table',p.answer_table) ORDER BY p.ordinal)
 			FROM research.paragraphs p WHERE p.question_id=q.id),'[]') FROM research.questions q WHERE q.thread_id=$1 ORDER BY q.asked_at, q.id`, r.ThreadId)
 		if err != nil {
 			return err
 		}
 		out.Questions, err = pgx.CollectRows(rows, func(row pgx.CollectableRow) (q Question, err error) {
-			return q, row.Scan(&q.Id, &q.Text, &q.AskedAt, &q.Status, &q.Removed, &q.KeywordOnly, &q.Paragraphs)
+			points := map[string]int{}
+			err = row.Scan(&q.Id, &q.Text, &q.AskedAt, &q.Status, &q.Removed, &q.KeywordOnly, &q.LookIn, &q.SourcesRead, &points, &q.Retried, &q.AskNext, &q.Paragraphs)
+			q.RemovedWhy = removedWhy(points)
+			return q, err
 		})
 		return err
 	})
@@ -138,6 +142,7 @@ func (s *server) GetThread(ctx context.Context, r GetThreadRequestObject) (GetTh
 	}
 	for i := range out.Questions { // after the transaction has ended
 		s.addLater(ctx, out.Questions[i].Paragraphs)
+		out.Questions[i].Confidence = confidence(out.Questions[i])
 	}
 	return GetThread200JSONResponse(out), nil
 }
@@ -177,6 +182,27 @@ func (s *server) GetFilePassage(ctx context.Context, r GetFilePassageRequestObje
 	return GetFilePassage200JSONResponse(out), nil
 }
 
+// paragraphs gives saved paragraphs the shape of the contract, which is the shape
+// they are saved in.
+func paragraphs(saved []threads.Paragraph) (out []Paragraph, err error) {
+	raw, err := json.Marshal(saved)
+	if err != nil {
+		return nil, err
+	}
+	if err := json.Unmarshal(raw, &out); err != nil {
+		return nil, err
+	}
+	for i := range out {
+		if out[i].Warning != nil && *out[i].Warning == "" {
+			out[i].Warning = nil
+		}
+		if out[i].Section != nil && *out[i].Section == "" {
+			out[i].Section = nil
+		}
+	}
+	return out, nil
+}
+
 func (s *server) stream(w http.ResponseWriter, r *http.Request) {
 	id, err := uuid.Parse(chi.URLParam(r, "questionId"))
 	if err != nil {
@@ -207,15 +233,10 @@ func (s *server) stream(w http.ResponseWriter, r *http.Request) {
 			w.WriteHeader(http.StatusOK)
 			fmt.Fprint(w, ": connected\n\n")
 		}
-		shown := make([]Paragraph, len(ps))
-		for i, p := range ps {
-			shown[i] = Paragraph{Number: p.Number, Text: p.Text, Sources: make([]Source, len(p.Sources))}
-			if p.Warning != "" {
-				shown[i].Warning = &p.Warning
-			}
-			for j, x := range p.Sources {
-				shown[i].Sources[j] = Source{Kind: SourceKind(x.Kind), PassageId: x.PassageID, Title: x.Title, Citations: x.Citations, Decided: x.Decided, Paragraph: x.Paragraph, Page: x.Page}
-			}
+		shown, err := paragraphs(ps)
+		if err != nil {
+			slog.ErrorContext(r.Context(), "a saved paragraph could not be read")
+			return
 		}
 		s.addLater(r.Context(), shown)
 		for _, p := range shown {

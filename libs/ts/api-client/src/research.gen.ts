@@ -376,9 +376,62 @@ export interface components {
             followedBy: number;
             distinguishedBy: number;
         };
+        /** @enum {string} */
+        AnswerSection: "conclusion" | "next_steps" | "not_settled";
+        /** @description A sum our code did. The model named the figures, and each was found again in its source. */
+        Calculation: {
+            label: string;
+            result: string;
+            working: string;
+            notes: string[];
+            figures: components["schemas"]["CalculationFigure"][];
+        };
+        CalculationFigure: {
+            what: string;
+            written: string;
+            /** @description Its place in the paragraph's sources, from 1. 0 for today's date. */
+            source: number;
+            warning?: string;
+        };
+        AnswerTable: {
+            title: string;
+            columns: string[];
+            rows: components["schemas"]["AnswerCell"][][];
+            total?: components["schemas"]["AnswerTotal"];
+        };
+        AnswerCell: {
+            /** @description Empty when no source was found for it. */
+            text: string;
+            /** @description Its place in the paragraph's sources, from 1. 0 when the cell is empty. */
+            source: number;
+            warning?: string;
+        };
+        AnswerTotal: {
+            /** @description Which column was added up, from 1. */
+            column: number;
+            result: string;
+            working: string;
+            warning?: string;
+        };
+        /** @description How well the points are backed, worked out by our code from the checks each one passed. It does not say that the answer is right. */
+        Confidence: {
+            /** @enum {string} */
+            level: "high" | "medium" | "low";
+            reasons: ("no_quote" | "look_first" | "removed" | "later_treatment" | "exact_words_only")[];
+        };
+        RemovedWhy: {
+            why: string;
+            points: number;
+        };
         Paragraph: {
             number: number;
+            /** @description All of it in plain words, also for a sum or a table. */
             text: string;
+            section?: components["schemas"]["AnswerSection"];
+            /** @description It rests on words that stand in the source exactly. Left out for older answers. */
+            quoted?: boolean;
+            calculation?: components["schemas"]["Calculation"];
+            table?: components["schemas"]["AnswerTable"];
             /** @description Why a lawyer should look at it first. Left out when there is no reason. */
             warning?: string;
             sources: components["schemas"]["Source"][];
@@ -390,6 +443,16 @@ export interface components {
             keywordOnly: boolean;
         };
         Question: {
+            confidence?: components["schemas"]["Confidence"];
+            /** @enum {string} */
+            lookIn: "both" | "files" | "law";
+            /** @description Every passage the model was given. */
+            sourcesRead: components["schemas"]["Source"][];
+            removedWhy: components["schemas"]["RemovedWhy"][];
+            /** @description The first reply failed its checks, so this is the second. */
+            retried: boolean;
+            /** @description Up to three questions to go on with. */
+            askNext: string[];
             /** Format: uuid */
             id: string;
             text: string;

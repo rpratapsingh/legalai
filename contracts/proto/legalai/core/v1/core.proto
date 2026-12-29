@@ -114,15 +114,21 @@ message Used {
 message RecordUsageRequest { string report_id = 1; repeated Used used = 2; }
 message RecordUsageResponse {}
 
-// For research, as the person asking: the monthly limit, and the log of what a
-// person opened or asked.
+// For research, as the person asking: the monthly limit, the log of what a person
+// opened or asked, and which lines of the matter's scans are not settled.
 service ActivityService {
   // RESOURCE_EXHAUSTED when the firm's monthly limit is used up.
   rpc CheckUsage(CheckUsageRequest) returns (CheckUsageResponse);
   // NOT_FOUND unless the person is on the matter. An entry repeated within the
   // hour is written once.
   rpc LogUse(LogUseRequest) returns (LogUseResponse);
+  // Lines that were read two ways and that no lawyer has settled. Empty when the
+  // person is not on the matter.
+  rpc ListUnsureReadings(ListUnsureReadingsRequest) returns (ListUnsureReadingsResponse);
 }
+message ListUnsureReadingsRequest { string matter_id = 1; }
+message ListUnsureReadingsResponse { repeated UnsureLine lines = 1; }
+message UnsureLine { string file_id = 1; int32 page = 2; string read_as = 3; string second = 4; }
 message CheckUsageRequest {}
 message CheckUsageResponse {}
 // action: question.asked, source.opened or model_call.opened. item: the

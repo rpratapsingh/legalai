@@ -11,9 +11,11 @@ import (
 
 	"google.golang.org/grpc"
 
+	corepb "legalai.local/legalai/contracts/gen/go/corev1"
 	cpb "legalai.local/legalai/contracts/gen/go/corpusv1"
 	mpb "legalai.local/legalai/contracts/gen/go/modelgwv1"
 	spb "legalai.local/legalai/contracts/gen/go/searchv1"
+	"legalai.local/legalai/libs/go/doubt"
 )
 
 type law struct {
@@ -75,8 +77,8 @@ func run(t *testing.T, l law, question string, confirmed bool, say func(*mpb.Gen
 	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
 	defer cancel()
 	e := Engine{Law: l, Models: model{say: say}}
-	r, err = e.Run(ctx, Question{Text: question, Confirmed: confirmed}, Out{Status: func(string) error { return nil }, Paragraph: func(text string, s []Source, _ string) error {
-		shown = append(shown, text+" ["+s[0].ID+"]")
+	r, err = e.Run(ctx, Question{Text: question, Confirmed: confirmed}, Out{Status: func(string) error { return nil }, Paragraph: func(b Block) error {
+		shown = append(shown, b.Text+" ["+b.Sources[0].ID+"]")
 		return nil
 	}})
 	return shown, r, err
@@ -122,8 +124,8 @@ func TestTheFirstParagraphIsShownWhileTheSecondIsWritten(t *testing.T) {
 	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
 	defer cancel()
 	var shown []string
-	_, err := e.Run(ctx, Question{Text: question}, Out{Status: func(string) error { return nil }, Paragraph: func(text string, _ []Source, _ string) error {
-		if shown = append(shown, text); len(shown) == 1 {
+	_, err := e.Run(ctx, Question{Text: question}, Out{Status: func(string) error { return nil }, Paragraph: func(b Block) error {
+		if shown = append(shown, b.Text); len(shown) == 1 {
 			close(firstShown) // the model cannot go on until this has happened
 		}
 		return nil
@@ -219,7 +221,7 @@ func (c caseFiles) SearchMatter(_ context.Context, in *spb.SearchMatterRequest, 
 	if c.err != nil || in.MatterId != "matter-1" {
 		return nil, errors.Join(c.err, errors.New("wrong matter"))
 	}
-	return &spb.SearchMatterResponse{Passages: []*spb.Passage{{Id: "f", FileName: "letter.pdf", Page: 3, Text: "The loom stopped on 2 February."}}}, nil
+	return &spb.SearchMatterResponse{Passages: []*spb.Passage{{Id: "f", FileName: "letter.pdf", Page: 3, FileId: "file-1", Text: "The loom stopped on 2 February."}}}, nil
 }
 
 func TestCaseFilesAndLaw(t *testing.T) {
@@ -232,8 +234,8 @@ func TestCaseFilesAndLaw(t *testing.T) {
 	for look, want := range map[string]string{"both": "file law", "files": "file file", "law": "law law"} {
 		var kinds []string
 		e := Engine{Law: found, Files: caseFiles{}, Models: model{say: say}}
-		r, err := e.Run(context.Background(), Question{Text: question, LookIn: look, Matter: "matter-1"}, Out{Status: func(string) error { return nil }, Paragraph: func(_ string, s []Source, _ string) error {
-			kinds = append(kinds, string(s[0].Kind))
+		r, err := e.Run(context.Background(), Question{Text: question, LookIn: look, Matter: "matter-1"}, Out{Status: func(string) error { return nil }, Paragraph: func(b Block) error {
+			kinds = append(kinds, string(b.Sources[0].Kind))
 			return nil
 		}})
 		if err != nil || r.Outcome != Answered || strings.Join(kinds, " ") != want {
@@ -243,6 +245,43 @@ func TestCaseFilesAndLaw(t *testing.T) {
 	e := Engine{Law: found, Files: caseFiles{err: errors.New("down")}, Models: model{say: say}}
 	if _, err := e.Run(context.Background(), Question{Text: question, Matter: "matter-1"}, Out{Status: func(string) error { return nil }}); err == nil {
 		t.Error("the case files were left out without saying so")
+	}
+}
+
+// readings stands in for core: the lines of scans nobody has settled.
+type readings struct {
+	corepb.ActivityServiceClient
+	err error
+}
+
+func (r readings) ListUnsureReadings(_ context.Context, in *corepb.ListUnsureReadingsRequest, _ ...grpc.CallOption) (*corepb.ListUnsureReadingsResponse, error) {
+	if in.MatterId != "matter-1" {
+		return nil, errors.New("wrong matter")
+	}
+	return &corepb.ListUnsureReadingsResponse{Lines: []*corepb.UnsureLine{{FileId: "file-1", Page: 3, ReadAs: "The loom stopped on 2 February.", Second: "The loom stopped on 7 February."}}}, r.err
+}
+
+func TestAFigureOnAnUnsettledLineIsMarked(t *testing.T) {
+	say := func(in *mpb.GenerateRequest) ([]any, error) {
+		if in.Job == "claim_support" {
+			return []any{`{"verdict":"supported","answers_question":true}`}, nil
+		}
+		return []any{`{"paragraphs":[` + para("The loom stopped on 2 February.", "S1", "") + `],"ask_next":["Why did the loom stop?"]}`}, nil
+	}
+	var warnings []string
+	ask := func(r readings) (Result, error) {
+		e := Engine{Files: caseFiles{}, Readings: r, Models: model{say: say}}
+		return e.Run(context.Background(), Question{Text: "When did the loom stop, for our client's claim?", Confirmed: true, LookIn: "files", Matter: "matter-1"}, Out{Status: func(string) error { return nil }, Paragraph: func(b Block) error {
+			warnings = append(warnings, b.Warning)
+			return nil
+		}})
+	}
+	r, err := ask(readings{})
+	if err != nil || len(warnings) != 1 || warnings[0] != doubt.Unread || len(r.Read) != 1 || len(r.AskNext) != 1 {
+		t.Errorf("%q %+v %v", warnings, r, err)
+	}
+	if _, err := ask(readings{err: errors.New("down")}); err == nil {
+		t.Error("a figure in doubt could have passed for a plain one")
 	}
 }
 

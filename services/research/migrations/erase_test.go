@@ -40,7 +40,7 @@ func TestErasingThreads(t *testing.T) {
 	for _, p := range []uuid.UUID{matter, other} {
 		thread, question := uuid.New(), uuid.New()
 		sql("INSERT INTO research.threads (id,firm_id,matter_id,title,created_by) VALUES ($1,$2,$3,'T',$4)", thread, firm, p, asha)
-		sql("INSERT INTO research.questions (id,firm_id,matter_id,thread_id,asked_by,body,confirmed,look_in) VALUES ($1,$2,$3,$4,$5,'Q',false,'both')", question, firm, p, thread, asha)
+		sql("INSERT INTO research.questions (id,firm_id,matter_id,thread_id,asked_by,body,confirmed,look_in,sources_read) VALUES ($1,$2,$3,$4,$5,'Q',false,'both',jsonb_build_array(jsonb_build_object('kind','file','title','zanzibar.pdf','passageId',$6::text)))", question, firm, p, thread, asha, passage)
 		sql(`INSERT INTO research.paragraphs (question_id,ordinal,firm_id,matter_id,body,sources) VALUES ($1,1,$2,$3,'The answer.',jsonb_build_array(jsonb_build_object('kind','file','title','zanzibar.pdf','passageId',$4::text),jsonb_build_object('kind','law','title','A v B','passageId','x')))`, question, firm, p, passage)
 	}
 	deletion := func(document *uuid.UUID) uuid.UUID {
@@ -58,11 +58,14 @@ func TestErasingThreads(t *testing.T) {
 		return int(n)
 	}
 	one, ids := deletion(&file), []string{passage.String()}
-	if a, b, c := erase(one, ids, true), erase(one, ids, false), erase(one, ids, true); a != 1 || b != 1 || c != 0 {
+	if a, b, c := erase(one, ids, true), erase(one, ids, false), erase(one, ids, true); a != 2 || b != 2 || c != 0 {
 		t.Errorf("counted %d, changed %d, left %d", a, b, c)
 	}
 	if number("SELECT count(*) FROM research.paragraphs WHERE matter_id=$1 AND body='The answer.' AND sources->0->>'title'='Erased file' AND sources->1->>'title'='A v B'", matter) != 1 {
 		t.Error("the answer should stay, with only the file's source marked as erased")
+	}
+	if number("SELECT count(*) FROM research.questions WHERE matter_id=$1 AND sources_read->0->>'title'='Erased file'", matter) != 1 {
+		t.Error("what was read for the answer still names the file")
 	}
 	if number("SELECT count(*) FROM research.paragraphs WHERE matter_id=$1 AND sources->0->>'title'='zanzibar.pdf'", other) != 1 {
 		t.Error("another matter was touched")

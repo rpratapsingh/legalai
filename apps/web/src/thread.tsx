@@ -16,7 +16,8 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
 import { type FormEvent, type KeyboardEvent, type ReactNode, useEffect, useRef, useState } from "react";
 import { canEdit, useTasks, useThreads } from "./data";
-import { caseTitle, citation, day, laterLabel, laterMark, place } from "./format";
+import { caseTitle, citation, day, laterLabel, place } from "./format";
+import { AskNext, Confidence, CopyAnswer, HowItGotThere, Paragraphs, PickWords } from "./answer";
 import { ActPanel } from "./act";
 import { SectionNotesView } from "./sections";
 import { AttachFiles } from "./files";
@@ -82,8 +83,11 @@ export function AskBox({
   matter,
   plain,
   start = "",
+  add,
 }: {
   start?: string;
+  /** Words to put in the box, after what is there. A new number puts them in again. */
+  add?: { n: number; text: string };
   label: string;
   onAsk: (text: string, lookIn: LookIn, work: boolean) => Promise<unknown>;
   busy: boolean;
@@ -94,6 +98,14 @@ export function AskBox({
   const [text, setText] = useState(start);
   const [lookIn, setLookIn] = useState<LookIn>("both");
   const [work, setWork] = useState(false);
+  const area = useRef<HTMLTextAreaElement>(null);
+  const put = useRef(0);
+  useEffect(() => {
+    if (!add || put.current === add.n) return;
+    put.current = add.n;
+    setText((t) => (t.trim() ? `${t.trimEnd()}\n${add.text}` : add.text).slice(0, 2000));
+    area.current?.focus();
+  }, [add]);
   const send = async (e?: FormEvent) => {
     e?.preventDefault();
     if (!text.trim() || busy) return;
@@ -115,6 +127,7 @@ export function AskBox({
       {error ? <ErrorNote error={error} /> : null}
       <div className="rounded border border-line bg-page p-3 focus-within:border-soft">
         <textarea
+          ref={area}
           aria-label={label}
           placeholder={`${label}…`}
           rows={2}
@@ -161,63 +174,6 @@ export function AskBox({
         </div>
       </div>
     </form>
-  );
-}
-
-/** Checked paragraphs, each with the sources it rests on. */
-export function Paragraphs({
-  all,
-  onSource,
-}: {
-  all: { number: number; text: string; sources: Source[]; warning?: string }[];
-  onSource: (s: Source) => void;
-}) {
-  return all.map((p) => (
-    <div key={p.number} className="mb-4">
-      <p className="m-0">{p.text}</p>
-      <Warning text={p.warning} />
-      <ul className="mt-2 flex list-none flex-wrap gap-2 p-0">
-        {p.sources.map((s) => (
-          <li key={s.passageId}>
-            <SourceButton s={s} onOpen={onSource} />
-          </li>
-        ))}
-      </ul>
-    </div>
-  ));
-}
-
-/** Why a lawyer should look at something first. */
-export function Warning({ text }: { text?: string }) {
-  return text ? (
-    <p className="m-0 mt-1 flex items-start gap-1.5 text-[13px] font-medium text-warn">
-      <TriangleAlert size={14} className="mt-0.5 shrink-0" aria-hidden />
-      {text}
-    </p>
-  ) : null;
-}
-
-export function SourceButton({ s, onOpen }: { s: Source; onOpen: (s: Source) => void }) {
-  return (
-    <button
-      type="button"
-      onClick={() => onOpen(s)}
-      className="cursor-pointer rounded border border-line bg-page px-2 py-1 text-left text-xs text-ink hover:bg-side"
-    >
-      {s.kind === "act"
-        ? `${s.title}, as on ${day(s.decided)}`
-        : s.kind === "file"
-          ? `${s.title}, ${place(s)}`
-          : `${caseTitle(s.title)}, ${citation(s.citations[0] ?? "")}, ${place(s)}`}
-      {laterMark(s.later) && (
-        <span
-          className={s.later?.checked ? "mt-1 flex items-center gap-1 font-medium text-warn" : "mt-1 block text-soft"}
-        >
-          {s.later?.checked && <TriangleAlert size={12} aria-hidden />}
-          {laterMark(s.later)}
-        </span>
-      )}
-    </button>
   );
 }
 
@@ -273,17 +229,29 @@ export function QuestionBlock({
   onConfirm,
   onEnd,
   onStop,
+  onPick,
+  next,
 }: {
   question: Question;
   onSource: (s: Source) => void;
   onConfirm: () => void;
   onEnd: () => void;
   onStop: () => void;
+  /** Puts words in the reply box. Left out for someone who can only read. */
+  onPick?: (text: string) => void;
+  /** The questions to go on with, under the last answer only. */
+  next?: ReactNode;
 }) {
   const a = useAnswer(question, onEnd);
   return (
     <Turn asked={question.text}>
-      <Paragraphs all={a.paragraphs} onSource={onSource} />
+      {onPick ? (
+        <PickWords onPick={onPick}>
+          <Paragraphs all={a.paragraphs} onSource={onSource} />
+        </PickWords>
+      ) : (
+        <Paragraphs all={a.paragraphs} onSource={onSource} />
+      )}
       <div role="status" className="text-sm text-soft">
         {a.lost && <p>The connection to this answer was closed. Reload the page to check your access.</p>}
         {!a.lost && a.status === "running" && (
@@ -306,6 +274,14 @@ export function QuestionBlock({
           <p className="mt-1">Only exact words were searched this time, so some cases may be missing.</p>
         )}
       </div>
+      {question.status !== "running" && question.paragraphs.length > 0 && (
+        <div className="mt-3 flex flex-wrap items-start gap-x-5 gap-y-2">
+          {question.confidence && <Confidence of={question.confidence} />}
+          <HowItGotThere q={question} onSource={onSource} />
+          <CopyAnswer q={question} />
+        </div>
+      )}
+      {next}
     </Turn>
   );
 }
@@ -478,9 +454,12 @@ export function ThreadView({ matter, threadId }: { matter: Matter; threadId: str
   useEffect(() => {
     setSource(undefined);
     setPart(undefined);
+    setAdded(undefined);
   }, [threadId]);
   const title = threads.data?.find((t) => t.id === threadId)?.title ?? thread.data?.title ?? "Thread";
   const running = thread.data?.questions.some((q) => q.status === "running") ?? false;
+  const [added, setAdded] = useState<{ n: number; text: string }>();
+  const pick = (text: string) => setAdded((was) => ({ n: (was?.n ?? 0) + 1, text }));
   const active = tasks.data?.find((x) => x.status === "working" || x.status === "waiting");
   // The agent says when it asks something or goes on, before the list is read again.
   const [asks, setAsks] = useState<string>();
@@ -538,6 +517,16 @@ export function ThreadView({ matter, threadId }: { matter: Matter; threadId: str
                     onEnd={refresh}
                     onStop={() => stop.mutate(q.id)}
                     onConfirm={() => ask.mutate({ text: q.text, confirmed: true })}
+                    onPick={canEdit(matter) ? pick : undefined}
+                    next={
+                      canEdit(matter) && q === turns.at(-1)?.q && q.status === "answered" ? (
+                        <AskNext
+                          all={q.askNext}
+                          busy={ask.isPending}
+                          onAsk={(text) => ask.mutate({ text, lookIn: q.lookIn })}
+                        />
+                      ) : null
+                    }
                   />
                   {q.status !== "running" && (
                     <div className="-mt-3 mb-6 pl-8">
@@ -573,21 +562,25 @@ export function ThreadView({ matter, threadId }: { matter: Matter; threadId: str
               {active ? (
                 <AskBox
                   key="tell"
+                  add={added}
                   plain
                   matter={matter}
                   label={asks ? "Answer the question above" : "Add something while it works"}
                   busy={tell.isPending}
                   error={tell.error}
-                  onAsk={(text) => tell.mutateAsync({ text, questionId: asks })}
+                  onAsk={(text) => tell.mutateAsync({ text, questionId: asks }).then(() => setAdded(undefined))}
                 />
               ) : (
                 <AskBox
                   key="ask"
+                  add={added}
                   matter={matter}
                   label="Reply in this thread"
                   busy={ask.isPending || running}
                   error={ask.error}
-                  onAsk={(text, lookIn, work) => ask.mutateAsync({ text, lookIn, work })}
+                  onAsk={(text, lookIn, work) =>
+                    ask.mutateAsync({ text, lookIn, work }).then(() => setAdded(undefined))
+                  }
                 />
               )}
             </div>

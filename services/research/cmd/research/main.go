@@ -100,8 +100,9 @@ func serve(ctx context.Context) error {
 	defer core.Close()
 	sources, _ := strconv.Atoi(os.Getenv("ANSWER_SOURCES"))
 	library := cpb.NewCorpusServiceClient(law)
-	t := threads.New(db, &answer.Engine{Law: library, Files: files, Models: mpb.NewModelGatewayServiceClient(models), Sources: sources})
-	t.Activity = corepb.NewActivityServiceClient(core)
+	activity := corepb.NewActivityServiceClient(core)
+	t := threads.New(db, &answer.Engine{Law: library, Files: files, Models: mpb.NewModelGatewayServiceClient(models), Readings: activity, Sources: sources})
+	t.Activity = activity
 	s := &http.Server{Addr: os.Getenv("RESEARCH_ADDR"), Handler: api.New(t, library, files, mpb.NewRecordServiceClient(models), key), ReadHeaderTimeout: 5 * time.Second, ReadTimeout: 15 * time.Second, WriteTimeout: 30 * time.Second, IdleTimeout: 2 * time.Minute}
 	// For the agents service only. No route from outside leads here.
 	l, err := net.Listen("tcp", os.Getenv("RESEARCH_GRPC_ADDR"))

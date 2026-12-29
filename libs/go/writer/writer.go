@@ -37,6 +37,7 @@ type Source struct {
 	Decided         string
 	Paragraph, Page int
 	SourceID        string // the judgment's name in the open dataset, for evaluations
+	InFile          string // the file's ID, when it comes from one
 }
 
 // FileID is the passage's ID when it comes from a file of the matter, so the record
@@ -60,6 +61,7 @@ type Result struct {
 	Reasons        map[verifier.Reason]int // why paragraphs were removed; never their text
 	BadReply       bool                    // the model did not keep to the agreed shape
 	Retried        bool                    // the first reply failed its checks, so this is the second
+	AskNext        []string                // questions to go on with; only from Compose
 }
 
 type Writer struct {
@@ -69,6 +71,9 @@ type Writer struct {
 	// Unsourced receives wording that has no source but names none either. Only a
 	// draft keeps it, marked for a lawyer to check. Without it, it is removed.
 	Unsourced func(text string) error
+	// Unsure lists the lines of scans that were read two ways and that nobody has
+	// settled. A figure that rests on one is shown with a warning.
+	Unsure []Unsure
 }
 
 const rules = `You help lawyers in India research the law and work on their case files.
@@ -84,6 +89,16 @@ const schema = `{"type":"object","properties":{"paragraphs":{"type":"array","max
 // more only when nothing was shown and the fault was in the form. Asking again
 // after "not supported" would push the model to insist.
 func (w Writer) Write(ctx context.Context, question string, passages []Source, show Show) (Result, error) {
+	return w.write(ctx, question, passages, form{cmp.Or(w.Rules, rules), schema, func(b Block) error { return show(b.Text, b.Sources, b.Warning) }})
+}
+
+// form is what the model is asked for, and who gets what passed.
+type form struct {
+	rules, schema string
+	show          func(Block) error
+}
+
+func (w Writer) write(ctx context.Context, question string, passages []Source, show form) (Result, error) {
 	first, err := w.once(ctx, question, passages, show, "")
 	if err != nil || first.Shown > 0 || w.Unsourced != nil || !badForm(first.Reasons) {
 		return first, err
@@ -106,7 +121,7 @@ func badForm(why map[verifier.Reason]int) bool {
 	return why[verifier.QuoteMissing]+why[verifier.UnknownSource]+why[verifier.NoSource]+why[verifier.WroteCitation]+why[verifier.Empty] > 0
 }
 
-func (w Writer) once(ctx context.Context, question string, passages []Source, show Show, more string) (Result, error) {
+func (w Writer) once(ctx context.Context, question string, passages []Source, form form, more string) (Result, error) {
 	res := Result{Reasons: map[verifier.Reason]int{}}
 	given, byLabel := map[string]string{}, map[string]Source{}
 	var sources []*mpb.Source
@@ -124,17 +139,19 @@ func (w Writer) once(ctx context.Context, question string, passages []Source, sh
 
 	group, gctx := errgroup.WithContext(ctx)
 	reader, pw := io.Pipe()
-	written := make(chan verifier.Paragraph, maxParagraphs)
+	written := make(chan item, maxParagraphs)
 	badReply := false       // written by step 2, read after every step has ended
+	var next []string       // the same
 	group.Go(func() error { // 1. the model writes
-		err := stream(gctx, w.Models, &mpb.GenerateRequest{Job: cmp.Or(w.Job, "research_answer"), Rules: cmp.Or(w.Rules, rules), Sources: sources, JsonSchema: schema,
+		err := stream(gctx, w.Models, &mpb.GenerateRequest{Job: cmp.Or(w.Job, "research_answer"), Rules: form.rules, Sources: sources, JsonSchema: form.schema,
 			Turns: []*mpb.Turn{{Role: mpb.Turn_ROLE_USER, Text: "Question:\n" + question + more}}}, pw)
 		pw.CloseWithError(err)
 		return err
 	})
 	group.Go(func() error { // 2. paragraphs are picked up as soon as each is complete
 		defer close(written)
-		err := paragraphs(reader, func(p verifier.Paragraph) error {
+		var err error
+		next, err = paragraphs(reader, func(p item) error {
 			select {
 			case written <- p:
 				return nil
@@ -154,16 +171,32 @@ func (w Writer) once(ctx context.Context, question string, passages []Source, sh
 		return err
 	})
 	group.Go(func() error { // 3. each is checked, then shown
-		for p := range written {
-			slices.Sort(p.Sources)
-			p.Sources = slices.Compact(p.Sources)
-			p.Text = verifier.WithoutLabels(p.Text, given) // before the check, so what is checked is what is shown
-			why, err := verifier.Check(gctx, p, given, support)
+		for sent := range written {
+			if sent.Calculation != nil || sent.Table != nil {
+				made, why, err := w.worked(gctx, sent, &res, given, byLabel, files, support)
+				if err != nil {
+					return err
+				}
+				if why != verifier.OK {
+					res.Removed++
+					res.Reasons[why]++
+					continue
+				}
+				if err := form.show(made); err != nil {
+					return err
+				}
+				res.Shown++
+				continue
+			}
+			slices.Sort(sent.Sources)
+			sent.Sources = slices.Compact(sent.Sources)
+			sent.Text = verifier.WithoutLabels(sent.Text, given) // before the check, so what is checked is what is shown
+			why, err := verifier.Check(gctx, sent.Paragraph, given, support)
 			if err != nil {
 				return err
 			}
-			if w.Unsourced != nil && (why == verifier.NoSource || why == verifier.NotSupported || why == verifier.CouldNotVerify) && verifier.MayStand(p.Text) {
-				if err := w.Unsourced(strings.TrimSpace(p.Text)); err != nil {
+			if w.Unsourced != nil && (why == verifier.NoSource || why == verifier.NotSupported || why == verifier.CouldNotVerify) && verifier.MayStand(sent.Text) {
+				if err := w.Unsourced(strings.TrimSpace(sent.Text)); err != nil {
 					return err
 				}
 				continue
@@ -175,19 +208,23 @@ func (w Writer) once(ctx context.Context, question string, passages []Source, sh
 			}
 			var used []Source
 			var read []string
-			for _, s := range p.Sources {
+			for _, s := range sent.Sources {
 				used = append(used, byLabel[s])
 				if byLabel[s].Kind == File {
 					read = append(read, byLabel[s].Text)
 				}
 			}
 			// Judgments and Acts are public and hold no orders to us; a file may.
-			quoted := p.Quote
+			quoted := sent.Quote
 			if len(read) < len(used) && !verifier.Contains(texts(read), quoted) {
 				quoted = "" // the quote is from a judgment
 				read = nil
 			}
-			if err := show(strings.TrimSpace(p.Text), used, doubt.Paragraph(question, p.Text, quoted, read, files)); err != nil {
+			warning := doubt.Paragraph(question, sent.Text, quoted, read, files)
+			if warning == "" && slices.ContainsFunc(used, func(s Source) bool { return w.unsure(s, sent.Text) }) {
+				warning = doubt.Unread
+			}
+			if err := form.show(Block{Section: section(sent.Section), Text: strings.TrimSpace(sent.Text), Sources: used, Warning: warning, Quoted: strings.TrimSpace(sent.Quote) != ""}); err != nil {
 				return err
 			}
 			res.Shown++
@@ -197,6 +234,9 @@ func (w Writer) once(ctx context.Context, question string, passages []Source, sh
 	err := group.Wait()
 	_ = reader.Close() // everything was read; closing the reader loses nothing
 	res.BadReply = badReply
+	if res.Shown > 0 {
+		res.AskNext = goodQuestions(next, question, given)
+	}
 	return res, err
 }
 
@@ -210,24 +250,29 @@ func texts(all []string) map[string]string {
 
 var errUnreadable = errors.New("writer: the model's reply was not in the agreed shape")
 
-// paragraphs reads {"paragraphs":[...]} and hands over each item when it ends.
-func paragraphs(r io.Reader, each func(verifier.Paragraph) error) error {
+// paragraphs reads {"paragraphs":[...]} and hands over each item when it ends. The
+// questions that may follow are extra: a reply that ends before them is still good.
+func paragraphs(r io.Reader, each func(item) error) (next []string, err error) {
 	d := json.NewDecoder(r)
 	for _, want := range []json.Token{json.Delim('{'), "paragraphs", json.Delim('[')} {
 		if tok, err := d.Token(); err != nil || tok != want {
-			return errUnreadable
+			return nil, errUnreadable
 		}
 	}
 	for n := 0; d.More(); n++ {
-		var p verifier.Paragraph
+		var p item
 		if n >= maxParagraphs || d.Decode(&p) != nil {
-			return errUnreadable
+			return nil, errUnreadable
 		}
 		if err := each(p); err != nil {
-			return err
+			return nil, err
 		}
 	}
-	return nil
+	_, _ = d.Token() // the end of the list
+	if key, err := d.Token(); err != nil || key != "ask_next" || d.Decode(&next) != nil {
+		return nil, nil
+	}
+	return next, nil
 }
 
 func stream(ctx context.Context, models mpb.ModelGatewayServiceClient, in *mpb.GenerateRequest, w io.Writer) error {

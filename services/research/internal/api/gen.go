@@ -46,6 +46,75 @@ func (e ActVersionState) Valid() bool {
 	}
 }
 
+// Defines values for AnswerSection.
+const (
+	Conclusion AnswerSection = "conclusion"
+	NextSteps  AnswerSection = "next_steps"
+	NotSettled AnswerSection = "not_settled"
+)
+
+// Valid indicates whether the value is a known member of the AnswerSection enum.
+func (e AnswerSection) Valid() bool {
+	switch e {
+	case Conclusion:
+		return true
+	case NextSteps:
+		return true
+	case NotSettled:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for ConfidenceLevel.
+const (
+	High   ConfidenceLevel = "high"
+	Low    ConfidenceLevel = "low"
+	Medium ConfidenceLevel = "medium"
+)
+
+// Valid indicates whether the value is a known member of the ConfidenceLevel enum.
+func (e ConfidenceLevel) Valid() bool {
+	switch e {
+	case High:
+		return true
+	case Low:
+		return true
+	case Medium:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for ConfidenceReasons.
+const (
+	ConfidenceReasonsExactWordsOnly ConfidenceReasons = "exact_words_only"
+	ConfidenceReasonsLaterTreatment ConfidenceReasons = "later_treatment"
+	ConfidenceReasonsLookFirst      ConfidenceReasons = "look_first"
+	ConfidenceReasonsNoQuote        ConfidenceReasons = "no_quote"
+	ConfidenceReasonsRemoved        ConfidenceReasons = "removed"
+)
+
+// Valid indicates whether the value is a known member of the ConfidenceReasons enum.
+func (e ConfidenceReasons) Valid() bool {
+	switch e {
+	case ConfidenceReasonsExactWordsOnly:
+		return true
+	case ConfidenceReasonsLaterTreatment:
+		return true
+	case ConfidenceReasonsLookFirst:
+		return true
+	case ConfidenceReasonsNoQuote:
+		return true
+	case ConfidenceReasonsRemoved:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for LaterKind.
 const (
 	Disapproved     LaterKind = "disapproved"
@@ -145,6 +214,27 @@ func (e NewQuestionLookIn) Valid() bool {
 	}
 }
 
+// Defines values for QuestionLookIn.
+const (
+	QuestionLookInBoth  QuestionLookIn = "both"
+	QuestionLookInFiles QuestionLookIn = "files"
+	QuestionLookInLaw   QuestionLookIn = "law"
+)
+
+// Valid indicates whether the value is a known member of the QuestionLookIn enum.
+func (e QuestionLookIn) Valid() bool {
+	switch e {
+	case QuestionLookInBoth:
+		return true
+	case QuestionLookInFiles:
+		return true
+	case QuestionLookInLaw:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for SourceKind.
 const (
 	SourceKindAct  SourceKind = "act"
@@ -235,6 +325,54 @@ type ActVersion struct {
 // ActVersionState defines model for ActVersion.State.
 type ActVersionState string
 
+// AnswerCell defines model for AnswerCell.
+type AnswerCell struct {
+	// Source Its place in the paragraph's sources, from 1. 0 when the cell is empty.
+	Source int `json:"source"`
+
+	// Text Empty when no source was found for it.
+	Text    string  `json:"text"`
+	Warning *string `json:"warning,omitempty"`
+}
+
+// AnswerSection defines model for AnswerSection.
+type AnswerSection string
+
+// AnswerTable defines model for AnswerTable.
+type AnswerTable struct {
+	Columns []string       `json:"columns"`
+	Rows    [][]AnswerCell `json:"rows"`
+	Title   string         `json:"title"`
+	Total   *AnswerTotal   `json:"total,omitempty"`
+}
+
+// AnswerTotal defines model for AnswerTotal.
+type AnswerTotal struct {
+	// Column Which column was added up, from 1.
+	Column  int     `json:"column"`
+	Result  string  `json:"result"`
+	Warning *string `json:"warning,omitempty"`
+	Working string  `json:"working"`
+}
+
+// Calculation A sum our code did. The model named the figures, and each was found again in its source.
+type Calculation struct {
+	Figures []CalculationFigure `json:"figures"`
+	Label   string              `json:"label"`
+	Notes   []string            `json:"notes"`
+	Result  string              `json:"result"`
+	Working string              `json:"working"`
+}
+
+// CalculationFigure defines model for CalculationFigure.
+type CalculationFigure struct {
+	// Source Its place in the paragraph's sources, from 1. 0 for today's date.
+	Source  int     `json:"source"`
+	Warning *string `json:"warning,omitempty"`
+	What    string  `json:"what"`
+	Written string  `json:"written"`
+}
+
 // CodeRule defines model for CodeRule.
 type CodeRule struct {
 	Confirmed bool   `json:"confirmed"`
@@ -244,6 +382,18 @@ type CodeRule struct {
 	// Rule Which cases stay under the old code. Empty when a lawyer rejected the rule, and it is then not settled.
 	Rule string `json:"rule"`
 }
+
+// Confidence How well the points are backed, worked out by our code from the checks each one passed. It does not say that the answer is right.
+type Confidence struct {
+	Level   ConfidenceLevel     `json:"level"`
+	Reasons []ConfidenceReasons `json:"reasons"`
+}
+
+// ConfidenceLevel defines model for Confidence.Level.
+type ConfidenceLevel string
+
+// ConfidenceReasons defines model for Confidence.Reasons.
+type ConfidenceReasons string
 
 // Judgment defines model for Judgment.
 type Judgment struct {
@@ -388,9 +538,18 @@ type OtherSection struct {
 
 // Paragraph defines model for Paragraph.
 type Paragraph struct {
-	Number  int      `json:"number"`
-	Sources []Source `json:"sources"`
-	Text    string   `json:"text"`
+	// Calculation A sum our code did. The model named the figures, and each was found again in its source.
+	Calculation *Calculation `json:"calculation,omitempty"`
+	Number      int          `json:"number"`
+
+	// Quoted It rests on words that stand in the source exactly. Left out for older answers.
+	Quoted  *bool          `json:"quoted,omitempty"`
+	Section *AnswerSection `json:"section,omitempty"`
+	Sources []Source       `json:"sources"`
+	Table   *AnswerTable   `json:"table,omitempty"`
+
+	// Text All of it in plain words, also for a sum or a table.
+	Text string `json:"text"`
 
 	// Warning Why a lawyer should look at it first. Left out when there is no reason.
 	Warning *string `json:"warning,omitempty"`
@@ -418,13 +577,35 @@ type PassageView struct {
 
 // Question defines model for Question.
 type Question struct {
-	AskedAt     time.Time          `json:"askedAt"`
+	// AskNext Up to three questions to go on with.
+	AskNext []string  `json:"askNext"`
+	AskedAt time.Time `json:"askedAt"`
+
+	// Confidence How well the points are backed, worked out by our code from the checks each one passed. It does not say that the answer is right.
+	Confidence  *Confidence        `json:"confidence,omitempty"`
 	Id          openapi_types.UUID `json:"id"`
 	KeywordOnly bool               `json:"keywordOnly"`
+	LookIn      QuestionLookIn     `json:"lookIn"`
 	Paragraphs  []Paragraph        `json:"paragraphs"`
 	Removed     int                `json:"removed"`
-	Status      Status             `json:"status"`
-	Text        string             `json:"text"`
+	RemovedWhy  []RemovedWhy       `json:"removedWhy"`
+
+	// Retried The first reply failed its checks, so this is the second.
+	Retried bool `json:"retried"`
+
+	// SourcesRead Every passage the model was given.
+	SourcesRead []Source `json:"sourcesRead"`
+	Status      Status   `json:"status"`
+	Text        string   `json:"text"`
+}
+
+// QuestionLookIn defines model for Question.LookIn.
+type QuestionLookIn string
+
+// RemovedWhy defines model for RemovedWhy.
+type RemovedWhy struct {
+	Points int    `json:"points"`
+	Why    string `json:"why"`
 }
 
 // SectionNote defines model for SectionNote.

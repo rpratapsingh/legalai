@@ -4,7 +4,6 @@ package threads
 
 import (
 	"context"
-	"encoding/json"
 	"errors"
 	"go.opentelemetry.io/otel/trace"
 	"log/slog"
@@ -19,6 +18,7 @@ import (
 	"legalai.local/legalai/libs/go/firmdb"
 	"legalai.local/legalai/libs/go/telemetry"
 	"legalai.local/legalai/libs/go/usage"
+	"legalai.local/legalai/libs/go/writer"
 	"legalai.local/legalai/services/research/internal/answer"
 )
 
@@ -41,6 +41,11 @@ type Paragraph struct {
 	Text    string   `json:"text"`
 	Sources []Source `json:"sources"`
 	Warning string   `json:"warning"`
+	Section string   `json:"section"`
+	Quoted  *bool    `json:"quoted"`
+	// As the writer made them. A source in them is a place in Sources, from 1.
+	Calculation *writer.Calculation `json:"calculation"`
+	Table       *writer.Table       `json:"table"`
 }
 
 type Ending struct {
@@ -149,20 +154,12 @@ func (s *Service) run(from trace.SpanContext, who authz.AccessScope, ask Ask) {
 	began := time.Now()
 	r, err := s.Engine.Run(ctx, answer.Question{Text: ask.Text, Confirmed: ask.Confirmed, LookIn: ask.LookIn, Matter: ask.Matter.String(), Who: who}, answer.Out{
 		Status: func(string) error { return nil },
-		Paragraph: func(text string, used []answer.Source, warning string) error {
-			sources := make([]Source, len(used))
-			for i, p := range used {
-				sources[i] = Source{string(p.Kind), p.ID, p.Title, append([]string{}, p.Citations...), p.Decided, p.Paragraph, p.Page}
-			}
-			raw, err := json.Marshal(sources)
-			if err != nil {
-				return err
-			}
+		Paragraph: func(b answer.Block) error {
 			n++
 			// The row rules check access again here, before anyone can see it.
 			return s.DB.Write(ctx, who, func(tx pgx.Tx) error {
-				_, err := tx.Exec(ctx, `INSERT INTO research.paragraphs (question_id,ordinal,firm_id,matter_id,body,sources,warning) VALUES ($1,$2,$3,$4,$5,$6,$7)`,
-					ask.ID, n, who.FirmID(), ask.Matter, text, raw, warning)
+				_, err := tx.Exec(ctx, `INSERT INTO research.paragraphs (question_id,ordinal,firm_id,matter_id,body,sources,warning,section,quoted,calculation,answer_table) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11)`,
+					ask.ID, n, who.FirmID(), ask.Matter, b.Text, stored(b.Sources), b.Warning, b.Section, b.Quoted, b.Calculation, b.Table)
 				return err
 			})
 		},
@@ -176,14 +173,28 @@ func (s *Service) run(from trace.SpanContext, who authz.AccessScope, ask Ask) {
 	telemetry.Paragraphs.WithLabelValues("shown").Add(float64(n))
 	telemetry.Paragraphs.WithLabelValues("removed").Add(float64(r.Removed))
 	slog.InfoContext(ctx, "answer finished", "status", status, "shown", n, "removed", r.Reasons, "bad_reply", r.BadReply, "retried", r.Retried, "ms", time.Since(began).Milliseconds())
+	why := map[string]int{}
+	for reason, count := range r.Reasons {
+		why[string(reason)] = count
+	}
 	end, done := context.WithTimeout(context.Background(), 10*time.Second)
 	defer done()
 	if err := s.DB.Write(end, who, func(tx pgx.Tx) error {
-		_, err := tx.Exec(end, `UPDATE research.questions SET status=$2, removed=$3, keyword_only=$4, finished_at=clock_timestamp() WHERE id=$1 AND status='running'`, ask.ID, status, r.Removed, r.KeywordOnly)
+		_, err := tx.Exec(end, `UPDATE research.questions SET status=$2, removed=$3, keyword_only=$4, sources_read=$5, removed_why=$6, retried=$7, ask_next=$8, finished_at=clock_timestamp() WHERE id=$1 AND status='running'`,
+			ask.ID, status, r.Removed, r.KeywordOnly, stored(r.Read), why, r.Retried, append([]string{}, r.AskNext...))
 		return err
 	}); err != nil {
 		slog.ErrorContext(ctx, "could not save the end of an answer")
 	}
+}
+
+// stored is what is kept of each source: where it is, never its text.
+func stored(all []answer.Source) []Source {
+	out := make([]Source, len(all))
+	for i, p := range all {
+		out[i] = Source{string(p.Kind), p.ID, p.Title, append([]string{}, p.Citations...), p.Decided, p.Paragraph, p.Page}
+	}
+	return out
 }
 
 // watch reports that the writer is alive, and cancels it when the person
@@ -230,7 +241,7 @@ func (s *Service) Next(ctx context.Context, who authz.AccessScope, id uuid.UUID,
 			id, 3*s.Beat+5*time.Second).Scan(&e.Status, &e.Removed, &e.KeywordOnly); err != nil {
 			return err
 		}
-		rows, err := tx.Query(ctx, `SELECT ordinal, body, sources, warning FROM research.paragraphs WHERE question_id=$1 AND ordinal>$2 ORDER BY ordinal`, id, after)
+		rows, err := tx.Query(ctx, `SELECT ordinal, body, sources, warning, section, quoted, calculation, answer_table FROM research.paragraphs WHERE question_id=$1 AND ordinal>$2 ORDER BY ordinal`, id, after)
 		if err != nil {
 			return err
 		}
