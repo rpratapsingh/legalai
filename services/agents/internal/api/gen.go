@@ -1100,6 +1100,36 @@ func (e TimeLimitStartFrom) Valid() bool {
 	}
 }
 
+// Defines values for Topic.
+const (
+	Agreement Topic = "agreement"
+	Delivery  Topic = "delivery"
+	Hearing   Topic = "hearing"
+	Notice    Topic = "notice"
+	Other     Topic = "other"
+	Payment   Topic = "payment"
+)
+
+// Valid indicates whether the value is a known member of the Topic enum.
+func (e Topic) Valid() bool {
+	switch e {
+	case Agreement:
+		return true
+	case Delivery:
+		return true
+	case Hearing:
+		return true
+	case Notice:
+		return true
+	case Other:
+		return true
+	case Payment:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for As.
 const (
 	Excel As = "excel"
@@ -1116,6 +1146,18 @@ func (e As) Valid() bool {
 	default:
 		return false
 	}
+}
+
+// AddedDate defines model for AddedDate.
+type AddedDate struct {
+	AddedAt  time.Time          `json:"addedAt"`
+	Day      string             `json:"day"`
+	Id       openapi_types.UUID `json:"id"`
+	Mine     bool               `json:"mine"`
+	Sentence string             `json:"sentence"`
+
+	// Topic What the date is about, from the words of its sentence. Our code decides it, not a model.
+	Topic Topic `json:"topic"`
 }
 
 // Brief defines model for Brief.
@@ -1381,6 +1423,8 @@ type DateCheckList struct {
 
 // DateList defines model for DateList.
 type DateList struct {
+	// Added Dates lawyers added themselves.
+	Added      []AddedDate `json:"added"`
 	Dates      []FoundDate `json:"dates"`
 	TimeLimits []TimeLimit `json:"timeLimits"`
 }
@@ -1597,6 +1641,9 @@ type FoundDate struct {
 	PassageId openapi_types.UUID `json:"passageId"`
 	Review    Review             `json:"review"`
 	Sentence  string             `json:"sentence"`
+
+	// Topic What the date is about, from the words of its sentence. Our code decides it, not a model.
+	Topic Topic `json:"topic"`
 
 	// Warning Why a lawyer should look at it first. Left out when there is no reason.
 	Warning *string `json:"warning,omitempty"`
@@ -2210,6 +2257,9 @@ type TimeLimitStart struct {
 	Day string `json:"day"`
 }
 
+// Topic What the date is about, from the words of its sentence. Our code decides it, not a model.
+type Topic string
+
 // WaitingList defines model for WaitingList.
 type WaitingList struct {
 	ChronologyRuns []ChronologyRun `json:"chronologyRuns"`
@@ -2292,6 +2342,14 @@ type ExportDraftParams struct {
 // FillMatterFormJSONBody defines body for FillMatterForm for application/json ContentType.
 type FillMatterFormJSONBody struct {
 	Description string `json:"description"`
+}
+
+// AddDateJSONBody defines body for AddDate for application/json ContentType.
+type AddDateJSONBody struct {
+	// Day YYYY-MM-DD
+	Day      string             `json:"day"`
+	Id       openapi_types.UUID `json:"id"`
+	Sentence string             `json:"sentence"`
 }
 
 // AskBriefJSONBody defines body for AskBrief for application/json ContentType.
@@ -2380,6 +2438,9 @@ type WriteDraftJSONRequestBody = DraftWriting
 // FillMatterFormJSONRequestBody defines body for FillMatterForm for application/json ContentType.
 type FillMatterFormJSONRequestBody FillMatterFormJSONBody
 
+// AddDateJSONRequestBody defines body for AddDate for application/json ContentType.
+type AddDateJSONRequestBody AddDateJSONBody
+
 // AskBriefJSONRequestBody defines body for AskBrief for application/json ContentType.
 type AskBriefJSONRequestBody AskBriefJSONBody
 
@@ -2430,6 +2491,9 @@ type SetTimeLimitStartJSONRequestBody = TimeLimitStart
 
 // ServerInterface represents all server handlers.
 type ServerInterface interface {
+
+	// (DELETE /v1/added-dates/{itemId})
+	RemoveAddedDate(w http.ResponseWriter, r *http.Request, itemId ItemId)
 
 	// (GET /v1/cells/{cellId})
 	GetCell(w http.ResponseWriter, r *http.Request, cellId openapi_types.UUID)
@@ -2517,6 +2581,9 @@ type ServerInterface interface {
 
 	// (POST /v1/matter-form)
 	FillMatterForm(w http.ResponseWriter, r *http.Request)
+
+	// (POST /v1/matters/{matterId}/added-dates)
+	AddDate(w http.ResponseWriter, r *http.Request, matterId MatterId)
 
 	// (GET /v1/matters/{matterId}/brief)
 	GetBrief(w http.ResponseWriter, r *http.Request, matterId MatterId)
@@ -2638,6 +2705,11 @@ type ServerInterface interface {
 
 // Unimplemented server implementation that returns http.StatusNotImplemented for each endpoint.
 type Unimplemented struct{}
+
+// (DELETE /v1/added-dates/{itemId})
+func (_ Unimplemented) RemoveAddedDate(w http.ResponseWriter, r *http.Request, itemId ItemId) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
 
 // (GET /v1/cells/{cellId})
 func (_ Unimplemented) GetCell(w http.ResponseWriter, r *http.Request, cellId openapi_types.UUID) {
@@ -2781,6 +2853,11 @@ func (_ Unimplemented) WriteDraft(w http.ResponseWriter, r *http.Request, draftI
 
 // (POST /v1/matter-form)
 func (_ Unimplemented) FillMatterForm(w http.ResponseWriter, r *http.Request) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// (POST /v1/matters/{matterId}/added-dates)
+func (_ Unimplemented) AddDate(w http.ResponseWriter, r *http.Request, matterId MatterId) {
 	w.WriteHeader(http.StatusNotImplemented)
 }
 
@@ -2987,6 +3064,32 @@ type ServerInterfaceWrapper struct {
 }
 
 type MiddlewareFunc func(http.Handler) http.Handler
+
+// RemoveAddedDate operation middleware
+func (siw *ServerInterfaceWrapper) RemoveAddedDate(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "itemId" -------------
+	var itemId ItemId
+
+	err = runtime.BindStyledParameterWithOptions("simple", "itemId", chi.URLParam(r, "itemId"), &itemId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "itemId", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.RemoveAddedDate(w, r, itemId)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
 
 // GetCell operation middleware
 func (siw *ServerInterfaceWrapper) GetCell(w http.ResponseWriter, r *http.Request) {
@@ -3753,6 +3856,32 @@ func (siw *ServerInterfaceWrapper) FillMatterForm(w http.ResponseWriter, r *http
 
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		siw.Handler.FillMatterForm(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// AddDate operation middleware
+func (siw *ServerInterfaceWrapper) AddDate(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "matterId" -------------
+	var matterId MatterId
+
+	err = runtime.BindStyledParameterWithOptions("simple", "matterId", chi.URLParam(r, "matterId"), &matterId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "matterId", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.AddDate(w, r, matterId)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -4945,6 +5074,12 @@ func HandlerWithOptions(si ServerInterface, options ChiServerOptions) http.Handl
 		r.Get(options.BaseURL+"/v1/matters/{matterId}/dates", wrapper.ListDates)
 	})
 	r.Group(func(r chi.Router) {
+		r.Post(options.BaseURL+"/v1/matters/{matterId}/added-dates", wrapper.AddDate)
+	})
+	r.Group(func(r chi.Router) {
+		r.Delete(options.BaseURL+"/v1/added-dates/{itemId}", wrapper.RemoveAddedDate)
+	})
+	r.Group(func(r chi.Router) {
 		r.Put(options.BaseURL+"/v1/dates/{itemId}/review", wrapper.ReviewDate)
 	})
 	r.Group(func(r chi.Router) {
@@ -5129,6 +5264,22 @@ func HandlerWithOptions(si ServerInterface, options ChiServerOptions) http.Handl
 	})
 
 	return r
+}
+
+type RemoveAddedDateRequestObject struct {
+	ItemId ItemId `json:"itemId"`
+}
+
+type RemoveAddedDateResponseObject interface {
+	VisitRemoveAddedDateResponse(w http.ResponseWriter) error
+}
+
+type RemoveAddedDate204Response struct {
+}
+
+func (response RemoveAddedDate204Response) VisitRemoveAddedDateResponse(w http.ResponseWriter) error {
+	w.WriteHeader(204)
+	return nil
 }
 
 type GetCellRequestObject struct {
@@ -5715,6 +5866,23 @@ func (response FillMatterForm200JSONResponse) VisitFillMatterFormResponse(w http
 	w.WriteHeader(200)
 	_, err := buf.WriteTo(w)
 	return err
+}
+
+type AddDateRequestObject struct {
+	MatterId MatterId `json:"matterId"`
+	Body     *AddDateJSONRequestBody
+}
+
+type AddDateResponseObject interface {
+	VisitAddDateResponse(w http.ResponseWriter) error
+}
+
+type AddDate204Response struct {
+}
+
+func (response AddDate204Response) VisitAddDateResponse(w http.ResponseWriter) error {
+	w.WriteHeader(204)
+	return nil
 }
 
 type GetBriefRequestObject struct {
@@ -6542,6 +6710,9 @@ func (response ListWaiting200JSONResponse) VisitListWaitingResponse(w http.Respo
 // StrictServerInterface represents all server handlers.
 type StrictServerInterface interface {
 
+	// (DELETE /v1/added-dates/{itemId})
+	RemoveAddedDate(ctx context.Context, request RemoveAddedDateRequestObject) (RemoveAddedDateResponseObject, error)
+
 	// (GET /v1/cells/{cellId})
 	GetCell(ctx context.Context, request GetCellRequestObject) (GetCellResponseObject, error)
 
@@ -6628,6 +6799,9 @@ type StrictServerInterface interface {
 
 	// (POST /v1/matter-form)
 	FillMatterForm(ctx context.Context, request FillMatterFormRequestObject) (FillMatterFormResponseObject, error)
+
+	// (POST /v1/matters/{matterId}/added-dates)
+	AddDate(ctx context.Context, request AddDateRequestObject) (AddDateResponseObject, error)
 
 	// (GET /v1/matters/{matterId}/brief)
 	GetBrief(ctx context.Context, request GetBriefRequestObject) (GetBriefResponseObject, error)
@@ -6787,6 +6961,32 @@ type strictHandler struct {
 	ssi         StrictServerInterface
 	middlewares []StrictMiddlewareFunc
 	options     StrictHTTPServerOptions
+}
+
+// RemoveAddedDate operation middleware
+func (sh *strictHandler) RemoveAddedDate(w http.ResponseWriter, r *http.Request, itemId ItemId) {
+	var request RemoveAddedDateRequestObject
+
+	request.ItemId = itemId
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.RemoveAddedDate(ctx, request.(RemoveAddedDateRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "RemoveAddedDate")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(RemoveAddedDateResponseObject); ok {
+		if err := validResponse.VisitRemoveAddedDateResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
 }
 
 // GetCell operation middleware
@@ -7641,6 +7841,39 @@ func (sh *strictHandler) FillMatterForm(w http.ResponseWriter, r *http.Request) 
 		sh.options.ResponseErrorHandlerFunc(w, r, err)
 	} else if validResponse, ok := response.(FillMatterFormResponseObject); ok {
 		if err := validResponse.VisitFillMatterFormResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// AddDate operation middleware
+func (sh *strictHandler) AddDate(w http.ResponseWriter, r *http.Request, matterId MatterId) {
+	var request AddDateRequestObject
+
+	request.MatterId = matterId
+
+	var body AddDateJSONRequestBody
+	if err := runtime.BindJSONBody(r, &body); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.AddDate(ctx, request.(AddDateRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "AddDate")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(AddDateResponseObject); ok {
+		if err := validResponse.VisitAddDateResponse(w); err != nil {
 			sh.options.ResponseErrorHandlerFunc(w, r, err)
 		}
 	} else if response != nil {

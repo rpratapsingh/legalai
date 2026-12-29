@@ -114,6 +114,44 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/matters/{matterId}/added-dates": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                matterId: components["parameters"]["MatterId"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** @description For editors. A date the lawyer adds to the timeline. It is marked as theirs. Sending the same id again adds it once. */
+        post: operations["addDate"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/added-dates/{itemId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                itemId: components["parameters"]["ItemId"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /** @description For editors. */
+        delete: operations["removeAddedDate"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/dates/{itemId}/review": {
         parameters: {
             query?: never;
@@ -1362,10 +1400,28 @@ export interface components {
             /** Format: uuid */
             passageId: string;
             page: number;
+            topic: components["schemas"]["Topic"];
+        };
+        /**
+         * @description What the date is about, from the words of its sentence. Our code decides it, not a model.
+         * @enum {string}
+         */
+        Topic: "payment" | "hearing" | "notice" | "delivery" | "agreement" | "other";
+        AddedDate: {
+            /** Format: uuid */
+            id: string;
+            day: string;
+            sentence: string;
+            topic: components["schemas"]["Topic"];
+            mine: boolean;
+            /** Format: date-time */
+            addedAt: string;
         };
         DateList: {
             dates: components["schemas"]["FoundDate"][];
             timeLimits: components["schemas"]["TimeLimit"][];
+            /** @description Dates lawyers added themselves. */
+            added: components["schemas"]["AddedDate"][];
         };
         TimeLimitStart: {
             /** @description YYYY-MM-DD */
@@ -2174,6 +2230,56 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["DateList"];
                 };
+            };
+        };
+    };
+    addDate: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                matterId: components["parameters"]["MatterId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    /** Format: uuid */
+                    id: string;
+                    /** @description YYYY-MM-DD */
+                    day: string;
+                    sentence: string;
+                };
+            };
+        };
+        responses: {
+            /** @description added */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    removeAddedDate: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                itemId: components["parameters"]["ItemId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description removed */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
         };
     };

@@ -37,6 +37,7 @@ const date = (over: Partial<FoundDate> = {}): FoundDate => ({
   fileName: "notice.pdf",
   passageId: "x",
   page: 2,
+  topic: "other",
   ...over,
 });
 const limit = (over: Partial<TimeLimit> = {}): TimeLimit => ({
@@ -111,7 +112,7 @@ test("a missing year is said, never guessed", () => {
 test("a large task waits, and starts only when the lawyer agrees", async () => {
   const sent = serve({
     "/matters/p/chronology-runs": { chronologyRuns: [run({ status: "waiting", filesDone: 0 })] },
-    "/matters/p/dates": { dates: [], timeLimits: [] },
+    "/matters/p/dates": { dates: [], timeLimits: [], added: [] },
     "/chronology-runs/r": { run: run({ status: "waiting", filesDone: 0 }), parts: [] },
   });
   show(<Dates matter={matter("editor")} />);
@@ -156,7 +157,7 @@ test("dates show the document's words, and reference dates are folded but counte
 test("viewers see dates and findings but cannot decide or start anything", async () => {
   serve({
     "/matters/p/chronology-runs": { chronologyRuns: [] },
-    "/matters/p/dates": { dates: [date()], timeLimits: [limit(), counted()] },
+    "/matters/p/dates": { dates: [date()], timeLimits: [limit(), counted()], added: [] },
     "/matters/p/date-checks": {
       dateChecks: [
         { id: "f", kind: "possible_deadline", review: "open", date: date() },
@@ -226,7 +227,7 @@ test("a worked-out date is marked, says how it was counted, and stands in order"
 test("without a certain start the lawyer types it, and cannot confirm before", async () => {
   const sent = serve({
     "/matters/p/chronology-runs": { chronologyRuns: [] },
-    "/matters/p/dates": { dates: [], timeLimits: [limit()] },
+    "/matters/p/dates": { dates: [], timeLimits: [limit()], added: [] },
     "/matters/p/date-checks": { dateChecks: [{ id: "g", kind: "time_limit", review: "open", timeLimit: limit() }] },
   });
   for (const tab of [
@@ -249,7 +250,7 @@ test("a limit we must not count says why and takes no starting date", async () =
   const hours = limit({ canCount: false, note: "This limit is in hours. Work it out from the exact time." });
   serve({
     "/matters/p/chronology-runs": { chronologyRuns: [] },
-    "/matters/p/dates": { dates: [], timeLimits: [hours] },
+    "/matters/p/dates": { dates: [], timeLimits: [hours], added: [] },
   });
   show(<Dates matter={matter("owner")} />);
   expect(await screen.findByText(hours.note)).toBeTruthy();

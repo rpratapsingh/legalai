@@ -26,6 +26,16 @@ paths:
   /v1/matters/{matterId}/dates:
     parameters: [{ $ref: "#/components/parameters/MatterId" }]
     get: { operationId: listDates, responses: { "200": { description: ok, content: { application/json: { schema: { $ref: "#/components/schemas/DateList" } } } } } }
+  /v1/matters/{matterId}/added-dates:
+    parameters: [{ $ref: "#/components/parameters/MatterId" }]
+    post:
+      operationId: addDate
+      description: For editors. A date the lawyer adds to the timeline. It is marked as theirs. Sending the same id again adds it once.
+      requestBody: { required: true, content: { application/json: { schema: { type: object, required: [id, day, sentence], properties: { id: { type: string, format: uuid }, day: { type: string, description: YYYY-MM-DD }, sentence: { type: string, minLength: 1, maxLength: 500 } } } } } }
+      responses: { "204": { description: added } }
+  /v1/added-dates/{itemId}:
+    parameters: [{ $ref: "#/components/parameters/ItemId" }]
+    delete: { operationId: removeAddedDate, description: For editors., responses: { "204": { description: removed } } }
   /v1/dates/{itemId}/review:
     parameters: [{ $ref: "#/components/parameters/ItemId" }]
     put: { operationId: reviewDate, requestBody: { required: true, content: { application/json: { schema: { $ref: "#/components/schemas/Decision" } } } }, responses: { "204": { description: saved } } }
@@ -393,9 +403,11 @@ components:
     FoundDate:
       type: object
       description: The date and the sentence are exactly as the document has them.
-      required: [id, day, noYear, written, sentence, kind, review, fileName, passageId, page]
-      properties: { id: { type: string, format: uuid }, day: { type: string, description: "YYYY-MM-DD. When noYear is true the year here means nothing." }, noYear: { type: boolean }, written: { type: string }, sentence: { type: string }, warning: { type: string, description: Why a lawyer should look at it first. Left out when there is no reason. }, kind: { type: string, enum: [unsorted, event, deadline, reference] }, review: { $ref: "#/components/schemas/Review" }, fileName: { type: string }, passageId: { type: string, format: uuid }, page: { type: integer } }
-    DateList: { type: object, required: [dates, timeLimits], properties: { dates: { type: array, items: { $ref: "#/components/schemas/FoundDate" } }, timeLimits: { type: array, items: { $ref: "#/components/schemas/TimeLimit" } } } }
+      required: [id, day, noYear, written, sentence, kind, review, fileName, passageId, page, topic]
+      properties: { id: { type: string, format: uuid }, day: { type: string, description: "YYYY-MM-DD. When noYear is true the year here means nothing." }, noYear: { type: boolean }, written: { type: string }, sentence: { type: string }, warning: { type: string, description: Why a lawyer should look at it first. Left out when there is no reason. }, kind: { type: string, enum: [unsorted, event, deadline, reference] }, review: { $ref: "#/components/schemas/Review" }, fileName: { type: string }, passageId: { type: string, format: uuid }, page: { type: integer }, topic: { $ref: "#/components/schemas/Topic" } }
+    Topic: { type: string, enum: [payment, hearing, notice, delivery, agreement, other], description: "What the date is about, from the words of its sentence. Our code decides it, not a model." }
+    AddedDate: { type: object, required: [id, day, sentence, topic, mine, addedAt], properties: { id: { type: string, format: uuid }, day: { type: string }, sentence: { type: string }, topic: { $ref: "#/components/schemas/Topic" }, mine: { type: boolean }, addedAt: { type: string, format: date-time } } }
+    DateList: { type: object, required: [dates, timeLimits, added], properties: { dates: { type: array, items: { $ref: "#/components/schemas/FoundDate" } }, timeLimits: { type: array, items: { $ref: "#/components/schemas/TimeLimit" } }, added: { type: array, description: Dates lawyers added themselves., items: { $ref: "#/components/schemas/AddedDate" } } } }
     TimeLimitStart: { type: object, required: [day], properties: { day: { type: string, description: YYYY-MM-DD } } }
     TimeLimit:
       type: object

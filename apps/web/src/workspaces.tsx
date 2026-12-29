@@ -3,6 +3,7 @@ import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { Link, useNavigate, useParams, useSearch } from "@tanstack/react-router";
 import { useState } from "react";
 import { MattersInTrash } from "./deletions";
+import { takeAsked } from "./facts";
 import { NewMatter, SeveralMatters } from "./matterform";
 import { canEdit, recent, useClients, useMatters, useWaiting } from "./data";
 import { kinds } from "./format";
@@ -232,6 +233,7 @@ export function ClientPage() {
 /** A thread always belongs to a matter, so the matter is chosen first. */
 export function NewThread() {
   const { matter } = useSearch({ strict: false });
+  const [first] = useState(takeAsked);
   const matters = useMatters();
   const go = useNavigate();
   const choices = recent(matters.data ?? [], matter, Infinity).filter(canEdit);
@@ -274,6 +276,7 @@ export function NewThread() {
             </label>
             <AskBox
               key={chosen.id}
+              start={first}
               matter={chosen}
               label={`Ask about ${chosen.name}`}
               busy={ask.isPending}
