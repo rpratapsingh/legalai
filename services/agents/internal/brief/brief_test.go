@@ -260,7 +260,7 @@ func TestTheSummaryQuotesTheFilesAndLeavesOutWhatIsNotThere(t *testing.T) {
 	if err := admin.QueryRow(ctx, `SELECT (SELECT count(*) FROM agents.chronology_runs WHERE id=$1 AND NOT ask_first), (SELECT count(*) FROM agents.problem_runs WHERE id=$2)`, r.Chronology, r.Problems).Scan(&runs, &problemRuns); err != nil || runs != 1 || problemRuns != 1 {
 		t.Errorf("runs %d %d %v", runs, problemRuns, err)
 	}
-	if strings.Join(w.started, " ") != "dates problems dates problems" && strings.Join(w.started, " ") != "problems dates problems dates" {
+	if strings.Join(w.started, " ") != "dates problems dates problems" {
 		t.Errorf("work started: %v", w.started)
 	}
 	step(nil, "Summarize", work)
