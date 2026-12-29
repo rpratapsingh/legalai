@@ -36,7 +36,7 @@ func (s *server) ChangeAbout(ctx context.Context, r ChangeAboutRequestObject) (C
 		if done.RowsAffected() == 0 {
 			return pgx.ErrNoRows
 		}
-		return record(ctx, tx, r.MatterId, "file.edited", "file", r.FileId)
+		return record(ctx, tx, r.MatterId, "file.retitled", "file", r.FileId)
 	})
 	return ChangeAbout204Response{}, err
 }
