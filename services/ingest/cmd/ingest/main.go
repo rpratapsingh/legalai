@@ -31,6 +31,7 @@ import (
 	"legalai.local/legalai/libs/go/usage"
 	"legalai.local/legalai/services/ingest/internal/child"
 	"legalai.local/legalai/services/ingest/internal/erasing"
+	"legalai.local/legalai/services/ingest/internal/parts"
 	"legalai.local/legalai/services/ingest/internal/reading"
 	"legalai.local/legalai/services/ingest/internal/scan"
 	"legalai.local/legalai/services/ingest/internal/unlock"
@@ -39,7 +40,7 @@ import (
 
 func main() {
 	if len(os.Args) > 1 {
-		if one := map[string]func(io.Reader, io.Writer) int{unlock.ChildArg: unlock.One, word.ChildArg: word.One}[os.Args[1]]; one != nil {
+		if one := map[string]func(io.Reader, io.Writer) int{unlock.ChildArg: unlock.One, word.ChildArg: word.One, parts.ChildArg: parts.One}[os.Args[1]]; one != nil {
 			child.Limit()
 			os.Exit(one(os.Stdin, os.Stdout))
 		}

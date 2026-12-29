@@ -12,6 +12,7 @@ import (
 	"go.temporal.io/sdk/activity"
 	"go.temporal.io/sdk/temporal"
 	"go.temporal.io/sdk/testsuite"
+	"go.temporal.io/sdk/workflow"
 	"google.golang.org/grpc"
 
 	corepb "legalai.local/legalai/contracts/gen/go/corev1"
@@ -36,6 +37,7 @@ func TestWorkflowEndings(t *testing.T) {
 		env.RegisterActivityWithOptions(func(context.Context, string) (Extracted, error) { return Extracted{}, nil }, activity.RegisterOptions{Name: ExtractName})
 		failed := "-"
 		env.OnActivity("Check", mock.Anything, "d").Return(c.check)
+		env.OnActivity("Unpack", mock.Anything, "d").Return(Unpacked{}, nil).Maybe()
 		env.OnActivity("Place", mock.Anything, "d").Return("a/b/d/", nil).Maybe()
 		env.OnActivity(ExtractName, mock.Anything, "a/b/d/").Return(Extracted{Pages: 2}, c.extract).Maybe()
 		env.OnActivity("Store", mock.Anything, "d").Return(c.store).Maybe()
@@ -44,6 +46,40 @@ func TestWorkflowEndings(t *testing.T) {
 		env.ExecuteWorkflow(ReadFile, "d")
 		if !env.IsWorkflowCompleted() || env.GetWorkflowError() != nil || failed != c.fails {
 			t.Errorf("%s: completed %v, error %v, failed with %q, want %q", name, env.IsWorkflowCompleted(), env.GetWorkflowError(), failed, c.fails)
+		}
+	}
+}
+
+func TestZipsAndEmailsAreReadPartByPart(t *testing.T) {
+	for name, c := range map[string]struct {
+		opened      Unpacked
+		readsItsOwn bool // the file's own text goes on to be stored
+		usesDocproc bool
+	}{
+		"a zip ends once its parts are started":     {Unpacked{Parts: []string{"p1", "p2"}, Done: true}, false, false},
+		"an e-mail stores its text without docproc": {Unpacked{Parts: []string{"p1"}, Body: true}, true, false},
+		"any other file goes on as before":          {Unpacked{}, true, true},
+	} {
+		var suite testsuite.WorkflowTestSuite
+		env := suite.NewTestWorkflowEnvironment()
+		env.RegisterActivity(&Activities{})
+		env.RegisterActivityWithOptions(func(context.Context, string) (Extracted, error) { return Extracted{}, nil }, activity.RegisterOptions{Name: ExtractName})
+		env.RegisterWorkflowWithOptions(ReadFile, workflow.RegisterOptions{Name: WorkflowName})
+		var started []string
+		env.OnWorkflow(WorkflowName, mock.Anything, "d").Return(ReadFile) // the run under test is the real one
+		env.OnWorkflow(WorkflowName, mock.Anything, mock.MatchedBy(func(id string) bool { return id != "d" })).Return(func(_ workflow.Context, part string) error { started = append(started, part); return nil })
+		env.OnActivity("Check", mock.Anything, "d").Return(nil)
+		env.OnActivity("Unpack", mock.Anything, "d").Return(c.opened, nil)
+		placed, stored := false, false
+		env.OnActivity("Place", mock.Anything, "d").Return(func(context.Context, string) (string, error) { placed = true; return "a/b/d/", nil }).Maybe()
+		env.OnActivity(ExtractName, mock.Anything, "a/b/d/").Return(Extracted{Pages: 1}, nil).Maybe()
+		env.OnActivity("Store", mock.Anything, "d").Return(func(context.Context, string) error { stored = true; return nil }).Maybe()
+		env.ExecuteWorkflow(ReadFile, "d")
+		if !env.IsWorkflowCompleted() || env.GetWorkflowError() != nil {
+			t.Fatalf("%s: completed %v, error %v", name, env.IsWorkflowCompleted(), env.GetWorkflowError())
+		}
+		if len(started) != len(c.opened.Parts) || stored != c.readsItsOwn || placed != c.usesDocproc {
+			t.Errorf("%s: started %v, stored %v, placed %v", name, started, stored, placed)
 		}
 	}
 }
@@ -59,24 +95,32 @@ func TestFilesAreInspectedNotTrusted(t *testing.T) {
 		z.Close()
 		return b.Bytes()
 	}
+	mail := "From: Meera Example <meera@example.test>\r\nTo: Seller <seller@example.test>\r\nSubject: Invented letter\r\nDate: Mon, 2 Dec 2024 10:00:00 +0530\r\nMIME-Version: 1.0\r\n\r\nThe looms were late.\r\n"
 	for name, c := range map[string]struct {
-		data []byte
-		want string
+		data       []byte
+		kind, want string
 	}{
-		"pdf":          {[]byte("%PDF-1.7 ..."), ""},
-		"word":         {pack(map[string]string{"word/document.xml": "<w/>"}), ""},
-		"program":      {[]byte("MZ\x90\x00 pretending to be x.pdf"), "type"},
-		"web page":     {[]byte("<html><script>"), "type"},
-		"other zip":    {pack(map[string]string{"run.sh": "echo"}), "type"},
-		"archive bomb": {pack(map[string]string{"word/document.xml": strings.Repeat("0", 64<<20)}), "too_big"},
-		"half a zip":   {[]byte("PK\x03\x04 and nothing else"), "damaged"},
+		"pdf":          {[]byte("%PDF-1.7 ..."), "pdf", ""},
+		"word":         {pack(map[string]string{"word/document.xml": "<w/>"}), "word", ""},
+		"excel":        {pack(map[string]string{"xl/workbook.xml": "<w/>"}), "excel", ""},
+		"powerpoint":   {pack(map[string]string{"ppt/presentation.xml": "<p/>"}), "powerpoint", ""},
+		"photo":        {[]byte("\xff\xd8\xff\xe0 jpeg"), "image", ""},
+		"png":          {[]byte("\x89PNG\r\n\x1a\n rest"), "image", ""},
+		"e-mail":       {[]byte(mail), "email", ""},
+		"other zip":    {pack(map[string]string{"run.sh": "echo"}), "archive", ""},
+		"program":      {[]byte("MZ\x90\x00 pretending to be x.pdf"), "", "type"},
+		"web page":     {[]byte("<html><script>"), "", "type"},
+		"plain notes":  {[]byte("From the desk of nobody\n\nSome notes."), "", "type"},
+		"archive bomb": {pack(map[string]string{"word/document.xml": strings.Repeat("0", 64<<20)}), "", "too_big"},
+		"zip of bombs": {pack(map[string]string{"a.txt": strings.Repeat("0", 64<<20)}), "", "too_big"},
+		"half a zip":   {[]byte("PK\x03\x04 and nothing else"), "", "damaged"},
 		// A zip that says %PDF- near its start must not skip the zip checks.
-		"zip posing as a pdf":  {pack(map[string]string{"%PDF-1.7": strings.Repeat("0", 64<<20)}), "too_big"},
-		"pdf after some bytes": {[]byte("\x00\x01junk %PDF-1.4 ..."), ""},
-		"empty":                {nil, "type"},
+		"zip posing as a pdf":  {pack(map[string]string{"%PDF-1.7": strings.Repeat("0", 64<<20)}), "", "too_big"},
+		"pdf after some bytes": {[]byte("\x00\x01junk %PDF-1.4 ..."), "pdf", ""},
+		"empty":                {nil, "", "type"},
 	} {
-		if got := inspect(c.data); got != c.want {
-			t.Errorf("%s: got %q, want %q", name, got, c.want)
+		if kind, got := inspect(c.data); got != c.want || kind != c.kind {
+			t.Errorf("%s: got %q %q, want %q %q", name, kind, got, c.kind, c.want)
 		}
 	}
 }

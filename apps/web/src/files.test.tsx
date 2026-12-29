@@ -10,7 +10,7 @@ import {
   RouterProvider,
 } from "@tanstack/react-router";
 import { afterEach, expect, test, vi } from "vitest";
-import { AttachFiles, MatterFiles, refuse, Status } from "./files";
+import { AttachFiles, folderOf, MatterFiles, refuse, Status } from "./files";
 
 afterEach(() => {
   cleanup();
@@ -33,6 +33,8 @@ const doc = (over: Partial<MatterFile> = {}): MatterFile => ({
   name: "a.pdf",
   bytes: 1,
   status: "ready",
+  kind: "pdf",
+  path: "",
   problem: "",
   pages: 2,
   warnings: [],
@@ -80,9 +82,20 @@ const json = (body: unknown, status = 200) =>
 test("files that cannot be read are refused before sending", () => {
   expect(refuse({ name: "Claim.PDF", size: 10 })).toBeUndefined();
   expect(refuse({ name: "letter.docx", size: 10 })).toBeUndefined();
-  expect(refuse({ name: "old.doc", size: 10 })).toMatch(/Only PDF and Word/);
+  for (const name of ["ledger.xlsx", "deck.pptx", "photo.JPG", "scan.png", "mail.eml", "papers.zip"])
+    expect(refuse({ name, size: 10 })).toBeUndefined();
+  expect(refuse({ name: "old.doc", size: 10 })).toMatch(/Only PDF, Word, Excel/);
+  expect(refuse({ name: "run.exe", size: 10 })).toMatch(/Only PDF, Word, Excel/);
   expect(refuse({ name: "a.pdf", size: 0 })).toMatch(/empty/);
   expect(refuse({ name: "a.pdf", size: 201 * 1024 * 1024 })).toMatch(/200 MB/);
+});
+
+test("a zip says how many files came out of it, and a file the folder it came in", () => {
+  render(<Status d={doc({ status: "unpacked", kind: "archive" })} parts={3} />);
+  expect(screen.getByText("Opened: 3 files added from it")).toBeTruthy();
+  const inFolder = Object.assign(new File(["x"], "claim.pdf"), { path: "/Invented papers/02 Letters/claim.pdf" });
+  expect(folderOf(inFolder)).toBe("Invented papers/02 Letters");
+  expect(folderOf(new File(["x"], "claim.pdf"))).toBe("");
 });
 
 test("pages to check are named, not hidden behind Ready", () => {

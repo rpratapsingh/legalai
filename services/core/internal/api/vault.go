@@ -191,9 +191,10 @@ func (s *server) FindPassage(ctx context.Context, r FindPassageRequestObject) (F
 // LinkFile gives a link to one file, for someone who may open it now. The
 // link lasts about a minute, so a copied one is soon worthless.
 func (s *server) LinkFile(ctx context.Context, r LinkFileRequestObject) (LinkFileResponseObject, error) {
-	out, me, save := FileLink{Kind: Pdf}, who(ctx), r.Params.Save != nil && *r.Params.Save
+	out, me, save := FileLink{Kind: FileLinkKindPdf}, who(ctx), r.Params.Save != nil && *r.Params.Save
+	var kind string
 	if err := s.db.Write(ctx, me, func(tx pgx.Tx) error {
-		if err := tx.QueryRow(ctx, `SELECT name FROM core.files WHERE id=$1 AND matter_id=$2 AND status='ready'`, r.FileId, r.MatterId).Scan(&out.Name); err != nil {
+		if err := tx.QueryRow(ctx, `SELECT name, kind FROM core.files WHERE id=$1 AND matter_id=$2 AND status='ready'`, r.FileId, r.MatterId).Scan(&out.Name, &kind); err != nil {
 			return err
 		}
 		if save {
@@ -203,10 +204,23 @@ func (s *server) LinkFile(ctx context.Context, r LinkFileRequestObject) (LinkFil
 	}); err != nil {
 		return nil, err
 	}
+	if kind == "" && strings.EqualFold(filepath.Ext(out.Name), ".docx") {
+		kind = "word" // read before files had a kind
+	}
+	// A download is always the file as it came. To look at, a PDF and a photo open
+	// as they are, a workbook as its sheets, and the rest as the text we read.
 	part := "original"
-	if strings.EqualFold(filepath.Ext(out.Name), ".docx") {
-		if out.Kind = Word; !save {
-			out.Kind, part = Text, "text.json"
+	switch kind {
+	case "", "pdf":
+	case "image":
+		out.Kind = FileLinkKindImage
+	case "excel":
+		if out.Kind = FileLinkKindSheet; !save {
+			part = "text.json"
+		}
+	default:
+		if out.Kind = FileLinkKindWord; !save {
+			out.Kind, part = FileLinkKindText, "text.json"
 		}
 	}
 	var err error
