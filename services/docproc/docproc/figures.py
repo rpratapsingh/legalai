@@ -13,7 +13,7 @@ import numpy as np
 
 FIGURE = re.compile(r"\d[\d,./:-]*\d|\d")
 PAD, SCALE = 6, 2  # pixels around a line, and how much larger it is read again
-MOST_LINES = 200  # a page of nothing but numbers is not read again line by line
+MOST_LINES = 200  # lines past this are not read again, so one page cannot take all the time
 
 
 def figures(text: str) -> list[str]:
