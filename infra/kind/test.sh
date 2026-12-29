@@ -35,6 +35,17 @@ network() {
   check "an outsider cannot go around the API gateway" "$(reach deps person core-http.legalai 8081)" blocked
   check "the API gateway is open" "$(reach deps person legalai-gateway.envoy-gateway-system 80)" open
 }
+# A copy that Kubernetes had to start again, and why. Looked at before the update
+# too: the update replaces every copy, and the count of its restarts goes with it.
+crashed() {
+  local list
+  list=$(kubectl -n legalai get pods -o jsonpath='{range .items[*]}{.metadata.name}{" "}{.status.containerStatuses[0].restartCount}{" "}{.status.containerStatuses[0].lastState.terminated.reason}{" "}{.status.containerStatuses[0].lastState.terminated.exitCode}{"\n"}{end}' | awk '$2 > 0')
+  check "no service crashed by itself $1" "$(printf '%s' "$list" | grep -c .)" 0
+  [ -z "$list" ] || printf '%s\n' "$list" | while read -r p n why; do
+    echo "      $p restarted $n times ($why). Its last words:"
+    kubectl -n legalai logs "$p" --previous </dev/null | tail -5 | cut -c1-400
+  done
+}
 # The newest scripts, every time.
 tar -C infra/local -cf - person.py samples.py checks.py test_signin.py test_firms.py test_people.py test_library.py test_research.py test_upload.py test_chronology.py test_tables.py test_drafts.py test_contracts.py test_proposals.py test_addin.py test_walls.py test_log.py test_deletion.py test_usage.py test_problems.py test_agent.py automatic.py test_dashboard.py test_facts.py test_review.py test_requisitions.py | kubectl -n deps exec -i person -- sh -c 'mkdir -p /tmp/flow && tar -C /tmp/flow -xf -'
 flow() { person env MUST_PROPOSE=1 python "/tmp/flow/test_$1.py" > "$out/$1.txt" 2>&1; echo $? > "$out/$1.code"; }
@@ -72,6 +83,8 @@ busy=0
 for p in $(kubectl -n legalai get pods -l app=modelgw -o name); do [ "$(kubectl -n legalai logs "$p" | grep -c '"model call"')" -gt 0 ] && busy=$((busy + 1)); done
 check "both copies of the model gateway got work" "$busy" 2
 
+crashed "in the flows"
+
 kubectl -n deps exec -i person -- sh -c 'cat > /tmp/test_update.py' < infra/kind/test_update.py
 kubectl -n deps exec person -- sh -c 'PYTHONPATH=/tmp/flow python /tmp/test_update.py' > "$out/update.txt" 2>&1 & user=$!
 until grep -qE "started|Error" "$out/update.txt" 2>/dev/null; do sleep 0.2; done
@@ -82,11 +95,5 @@ kubectl -n deps exec person -- touch /tmp/update-finished
 wait $user; code=$?
 check "every service replaced while in use: $(grep -hE "requests:|Error" "$out/update.txt" | tail -1)" "$code" 0
 
-crashes=$(kubectl -n legalai get pods -o jsonpath='{range .items[*]}{.status.containerStatuses[0].restartCount}{"\n"}{end}' | paste -sd+ - | bc)
-check "no service crashed by itself" "$crashes" 0
-if [ "$crashes" != 0 ]; then
-  kubectl -n legalai get pods -o jsonpath='{range .items[*]}{.metadata.name}{" "}{.status.containerStatuses[0].restartCount}{"\n"}{end}' | while read -r p n; do
-    [ "$n" = 0 ] || { echo "      $p restarted $n times. Its last words:"; kubectl -n legalai logs "$p" --previous </dev/null | tail -5 | cut -c1-400; }
-  done
-fi
+crashed "in the update"
 exit $failed
