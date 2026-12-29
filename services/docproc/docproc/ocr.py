@@ -35,10 +35,18 @@ class Rapid:
                 "Rec.model_type": ModelType.MOBILE,
             }
         self._engine = RapidOCR(params=params)
+        self._params = params
+        self._lines = None
 
     def read_line(self, image: np.ndarray) -> str:
         """Reads an image already cut to one line, without looking for text first."""
-        out = self._engine(image, use_det=False, use_cls=False)
+        # An engine of its own: asking the page engine not to look for text changes
+        # it for every later page too.
+        if self._lines is None:
+            from rapidocr import RapidOCR
+
+            self._lines = RapidOCR(params=self._params | {"Global.use_det": False, "Global.use_cls": False})
+        out = self._lines(image)
         return " ".join(out.txts or ())
 
     def read(self, image: np.ndarray) -> Reading:
