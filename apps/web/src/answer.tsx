@@ -217,11 +217,11 @@ export function Confidence({ of }: { of: Sure }) {
       <summary className="cursor-pointer">
         <Label look={levels[of.level].look}>{levels[of.level].words}</Label>
       </summary>
-      <div className="mt-2 text-soft">
+      <div className="mt-2 pl-5 text-soft">
         {of.reasons.length === 0 ? (
           <p className="m-0">Every point quotes its source word for word and passed every check.</p>
         ) : (
-          <ul className="m-0 pl-5">
+          <ul className="m-0 p-0">
             {of.reasons.map((r) => (
               <li key={r}>{reasons[r]}</li>
             ))}
@@ -351,7 +351,7 @@ export function PickWords({ onPick, children }: { onPick: (text: string) => void
       setPicked({
         words: words.length > longest ? `${words.slice(0, longest)}…` : words,
         x: Math.min(at?.left ?? 0, window.innerWidth - 300),
-        y: (at?.bottom ?? 0) + 6,
+        y: Math.min((at?.bottom ?? 0) + 6, window.innerHeight - 60),
       });
     };
     const away = () => setPicked(undefined); // the words have moved
@@ -384,7 +384,7 @@ export function PickWords({ onPick, children }: { onPick: (text: string) => void
           <Button
             quiet
             onClick={() =>
-              use(`This looks wrong: “${picked.words}”. Check it against the sources. What I think is wrong: `)
+              use(`This looks wrong: “${picked.words}” Check it against the sources. What I think is wrong: `)
             }
           >
             Say what&apos;s wrong
