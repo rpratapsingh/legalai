@@ -19,14 +19,14 @@ func (s *server) ListProblems(ctx context.Context, r ListProblemsRequestObject) 
 		if err := visible(ctx, tx, r.MatterId); err != nil {
 			return err
 		}
-		rows, err := tx.Query(ctx, `SELECT id, kind, serious, title, sources, found_by, review FROM agents.problems WHERE matter_id=$1
+		rows, err := tx.Query(ctx, `SELECT id, kind, serious, title, sources, found_by, review, nullif(settled, ''), right_source FROM agents.problems WHERE matter_id=$1
 			ORDER BY CASE serious WHEN 'high' THEN 0 WHEN 'medium' THEN 1 ELSE 2 END, kind, created_at, id LIMIT 500`, r.MatterId)
 		if err != nil {
 			return err
 		}
 		if out.Problems, err = pgx.CollectRows(rows, func(row pgx.CollectableRow) (x Problem, err error) {
 			var raw []byte
-			if err := row.Scan(&x.Id, &x.Kind, &x.Serious, &x.Title, &raw, &x.FoundBy, &x.Review); err != nil {
+			if err := row.Scan(&x.Id, &x.Kind, &x.Serious, &x.Title, &raw, &x.FoundBy, &x.Review, &x.Settled, &x.RightSource); err != nil {
 				return x, err
 			}
 			return x, json.Unmarshal(raw, &x.Sources)
@@ -91,10 +91,37 @@ func (s *server) ReviewProblem(ctx context.Context, r ReviewProblemRequestObject
 	who := authz.From(ctx)
 	return ReviewProblem204Response{}, s.DB.Write(ctx, who, func(tx pgx.Tx) error {
 		var matter uuid.UUID
-		if err := tx.QueryRow(ctx, `UPDATE agents.problems SET review=$2, reviewed_by=CASE WHEN $2='open' THEN NULL ELSE $3::uuid END, reviewed_at=CASE WHEN $2='open' THEN NULL ELSE now() END WHERE id=$1 RETURNING matter_id`, r.ItemId, to, who.PersonID()).Scan(&matter); err != nil {
+		if err := tx.QueryRow(ctx, `UPDATE agents.problems SET review=$2, settled='', right_source=NULL, reviewed_by=CASE WHEN $2='open' THEN NULL ELSE $3::uuid END, reviewed_at=CASE WHEN $2='open' THEN NULL ELSE now() END WHERE id=$1 RETURNING matter_id`, r.ItemId, to, who.PersonID()).Scan(&matter); err != nil {
 			return err
 		}
 		return s.decided(ctx, matter, "problem", r.ItemId, again(string(to)), nil)
+	})
+}
+
+// SettleProblem says how papers that disagree are to be read. When one is right
+// they do disagree, so the finding is accepted; when both are, it is dismissed.
+func (s *server) SettleProblem(ctx context.Context, r SettleProblemRequestObject) (SettleProblemResponseObject, error) {
+	settled, source := r.Body.Settled, r.Body.Source
+	how, ok := map[SettleProblemJSONBodySettled]struct{ review, settled, log string }{
+		"open": {"open", "", "reopened"}, "one": {"accepted", "one", "one_right"}, "both": {"dismissed", "both", "both_right"}}[settled]
+	if !ok || (settled == "one") != (source != nil) || source != nil && *source < 0 {
+		return nil, errInvalid
+	}
+	who := authz.From(ctx)
+	return SettleProblem204Response{}, s.DB.Write(ctx, who, func(tx pgx.Tx) error {
+		var matter uuid.UUID
+		var sources int
+		if err := tx.QueryRow(ctx, `SELECT matter_id, jsonb_array_length(sources) FROM agents.problems WHERE id=$1 AND kind='contradiction' AND core.can_edit(matter_id) FOR UPDATE`, r.ItemId).Scan(&matter, &sources); err != nil {
+			return err
+		}
+		if source != nil && *source >= sources {
+			return errInvalid
+		}
+		if _, err := tx.Exec(ctx, `UPDATE agents.problems SET review=$2, settled=$3, right_source=$4, reviewed_by=CASE WHEN $2='open' THEN NULL ELSE $5::uuid END, reviewed_at=CASE WHEN $2='open' THEN NULL ELSE now() END WHERE id=$1`,
+			r.ItemId, how.review, how.settled, source, who.PersonID()); err != nil {
+			return err
+		}
+		return s.decided(ctx, matter, "problem", r.ItemId, how.log, nil)
 	})
 }
 
@@ -118,6 +145,9 @@ func problemGrid(all []Problem) (g office.Grid, left int) {
 				where += "\n"
 			}
 			where += "“" + p.Quote + "” (" + p.Title + ", page " + itoa(p.Page) + ")"
+			if x.RightSource != nil && *x.RightSource == i {
+				where += ", right according to a lawyer"
+			}
 		}
 		g.Rows = append(g.Rows, []office.Cell{office.Text(x.Title), office.Text(problemKinds[x.Kind]), office.Text(problemLevels[x.Serious]), office.Text(where), office.Text(problemReviews[x.Review])})
 	}

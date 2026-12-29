@@ -298,6 +298,13 @@ paths:
       operationId: reviewProblem
       requestBody: { required: true, content: { application/json: { schema: { type: object, required: [review], properties: { review: { $ref: "#/components/schemas/ProblemReview" } } } } } }
       responses: { "204": { description: saved } }
+  /v1/problems/{itemId}/settle:
+    parameters: [{ $ref: "#/components/parameters/ItemId" }]
+    put:
+      operationId: settleProblem
+      description: "Settles papers that disagree: one source is right, both are, or it is open again."
+      requestBody: { required: true, content: { application/json: { schema: { type: object, required: [settled], properties: { settled: { type: string, enum: [open, one, both] }, source: { type: integer, minimum: 0, description: "With one: the place of the right source in sources, from 0." } } } } } }
+      responses: { "204": { description: saved } }
   /v1/matters/{matterId}/notes:
     parameters: [{ $ref: "#/components/parameters/MatterId" }]
     get: { operationId: listNotes, description: "What the AI keeps in mind about this matter: proposed notes first, then the saved ones.", responses: { "200": { description: ok, content: { application/json: { schema: { $ref: "#/components/schemas/NoteList" } } } } } }
@@ -482,7 +489,7 @@ components:
     ProposedFile: { type: object, required: [id, name], properties: { id: { type: string, format: uuid }, name: { type: string } } }
     ProblemReview: { type: string, enum: [open, accepted, dismissed] }
     ProblemSource: { type: object, required: [passageId, title, page, quote], properties: { passageId: { type: string }, title: { type: string, description: The file. }, page: { type: integer }, quote: { type: string } } }
-    Problem: { type: object, required: [id, kind, serious, title, sources, foundBy, review], properties: { id: { type: string, format: uuid }, kind: { type: string, enum: [risk, missing_paper, contradiction] }, serious: { type: string, enum: [high, medium, low] }, title: { type: string }, sources: { type: array, description: A contradiction has two or more., items: { $ref: "#/components/schemas/ProblemSource" } }, foundBy: { type: string, enum: [run, agent] }, review: { $ref: "#/components/schemas/ProblemReview" } } }
+    Problem: { type: object, required: [id, kind, serious, title, sources, foundBy, review], properties: { id: { type: string, format: uuid }, kind: { type: string, enum: [risk, missing_paper, contradiction] }, serious: { type: string, enum: [high, medium, low] }, title: { type: string }, sources: { type: array, description: A contradiction has two or more., items: { $ref: "#/components/schemas/ProblemSource" } }, foundBy: { type: string, enum: [run, agent] }, review: { $ref: "#/components/schemas/ProblemReview" }, settled: { type: string, enum: [one, both], description: "How a lawyer settled papers that disagree." }, rightSource: { type: integer, description: "With one: the place of the right source, from 0." } } }
     ProblemRun: { type: object, required: [id, status, problem, leftOut, createdAt, files, filesDone, notRead], properties: { id: { type: string, format: uuid }, status: { type: string, enum: [working, done, stopped, failed] }, problem: { type: string }, leftOut: { type: integer, description: Statements that were not compared because there were too many. }, createdAt: { type: string, format: date-time }, files: { type: integer }, filesDone: { type: integer }, notRead: { type: array, items: { type: string } } } }
     BriefSource: { type: object, required: [fileId, title, passageId, page, quote], properties: { fileId: { type: string, format: uuid }, title: { type: string, description: The file. }, passageId: { type: string, format: uuid }, page: { type: integer }, quote: { type: string } } }
     BriefParagraph: { type: object, required: [text, sources], properties: { text: { type: string }, sources: { type: array, items: { $ref: "#/components/schemas/BriefSource" } } } }

@@ -277,12 +277,47 @@ func TestWhoCanUseATable(t *testing.T) {
 	if got := call(viewer, 200, "GET", hunt, ""); !strings.Contains(got, `"review":"accepted"`) || strings.Count(got, `"quote"`) != 2 || !strings.Contains(got, `"status":"working"`) {
 		t.Errorf("the problems: %s", got)
 	}
+	settle := "/problems/" + problem.String() + "/settle"
+	settled := func() string {
+		t.Helper()
+		var is string
+		if err := admin.QueryRow(ctx, "SELECT review||' '||settled||' '||coalesce(right_source::text,'-')||' '||(reviewed_by IS NOT NULL) FROM agents.problems WHERE id=$1", problem).Scan(&is); err != nil {
+			t.Fatal(err)
+		}
+		return is
+	}
+	call(viewer, 404, "PUT", settle, `{"settled":"both"}`)
+	call(stranger, 404, "PUT", settle, `{"settled":"both"}`)
+	for _, bad := range []string{`{"settled":"one"}`, `{"settled":"one","source":2}`, `{"settled":"one","source":-1}`, `{"settled":"both","source":0}`, `{"settled":"neither"}`} {
+		call(owner, 400, "PUT", settle, bad)
+	}
+	call(owner, 204, "PUT", settle, `{"settled":"both"}`)
+	if got := settled(); got != "dismissed both - true" {
+		t.Errorf("both are right: %s", got)
+	}
+	call(owner, 204, "PUT", settle, `{"settled":"open"}`)
+	if got := settled(); got != "open  - false" {
+		t.Errorf("opened again: %s", got)
+	}
+	call(owner, 204, "PUT", settle, `{"settled":"one","source":0}`)
+	call(owner, 204, "PUT", decide, `{"review":"dismissed"}`) // deciding under Findings takes its place
+	if got := settled(); got != "dismissed  - true" {
+		t.Errorf("dismissed under Findings: %s", got)
+	}
+	risk := uuid.New()
+	sql("INSERT INTO agents.problems (id,firm_id,matter_id,kind,serious,title,sources,found_by) VALUES ($1,$2,$3,'risk','low','A risk.','[{}]','run')", risk, firm, matter)
+	call(owner, 404, "PUT", "/problems/"+risk.String()+"/settle", `{"settled":"both"}`)
+	sql("DELETE FROM agents.problems WHERE id=$1", risk)
+	call(owner, 204, "PUT", settle, `{"settled":"one","source":1}`)
+	if got := call(viewer, 200, "GET", hunt, ""); !strings.Contains(got, `"settled":"one"`) || !strings.Contains(got, `"rightSource":1`) {
+		t.Errorf("the settled problem: %s", got)
+	}
 	written.down = false
 	if book, err := excelize.OpenReader(strings.NewReader(call(viewer, 200, "GET", "/matters/"+matter.String()+"/findings/export?as=excel", ""))); err != nil {
 		t.Error(err)
 	} else if dates, _ := book.GetRows("Dates to check"); len(dates) != 2 || dates[1][1] != "Ends 29 March 2024 (worked out by us)" {
 		t.Errorf("the dates to check are %q", dates)
-	} else if rows, _ := book.GetRows("Problems"); len(rows) != 6 || rows[5][4] != "Accepted by a lawyer" || !strings.Contains(rows[5][3], "“Rs. 20,000” (scan.pdf, page 1)") {
+	} else if rows, _ := book.GetRows("Problems"); len(rows) != 6 || rows[5][4] != "Accepted by a lawyer" || !strings.Contains(rows[5][3], "“Rs. 20,000” (scan.pdf, page 1), right according to a lawyer") {
 		t.Errorf("the export holds %q", rows)
 	}
 

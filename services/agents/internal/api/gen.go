@@ -770,6 +770,24 @@ func (e ProblemSerious) Valid() bool {
 	}
 }
 
+// Defines values for ProblemSettled.
+const (
+	ProblemSettledBoth ProblemSettled = "both"
+	ProblemSettledOne  ProblemSettled = "one"
+)
+
+// Valid indicates whether the value is a known member of the ProblemSettled enum.
+func (e ProblemSettled) Valid() bool {
+	switch e {
+	case ProblemSettledBoth:
+		return true
+	case ProblemSettledOne:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for ProblemReview.
 const (
 	ProblemReviewAccepted  ProblemReview = "accepted"
@@ -1142,6 +1160,27 @@ func (e As) Valid() bool {
 	case Excel:
 		return true
 	case Word:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for SettleProblemJSONBodySettled.
+const (
+	SettleProblemJSONBodySettledBoth SettleProblemJSONBodySettled = "both"
+	SettleProblemJSONBodySettledOne  SettleProblemJSONBodySettled = "one"
+	SettleProblemJSONBodySettledOpen SettleProblemJSONBodySettled = "open"
+)
+
+// Valid indicates whether the value is a known member of the SettleProblemJSONBodySettled enum.
+func (e SettleProblemJSONBodySettled) Valid() bool {
+	switch e {
+	case SettleProblemJSONBodySettledBoth:
+		return true
+	case SettleProblemJSONBodySettledOne:
+		return true
+	case SettleProblemJSONBodySettledOpen:
 		return true
 	default:
 		return false
@@ -1872,7 +1911,13 @@ type Problem struct {
 	Id      openapi_types.UUID `json:"id"`
 	Kind    ProblemKind        `json:"kind"`
 	Review  ProblemReview      `json:"review"`
-	Serious ProblemSerious     `json:"serious"`
+
+	// RightSource With one: the place of the right source, from 0.
+	RightSource *int           `json:"rightSource,omitempty"`
+	Serious     ProblemSerious `json:"serious"`
+
+	// Settled How a lawyer settled papers that disagree.
+	Settled *ProblemSettled `json:"settled,omitempty"`
 
 	// Sources A contradiction has two or more.
 	Sources []ProblemSource `json:"sources"`
@@ -1887,6 +1932,9 @@ type ProblemKind string
 
 // ProblemSerious defines model for Problem.Serious.
 type ProblemSerious string
+
+// ProblemSettled How a lawyer settled papers that disagree.
+type ProblemSettled string
 
 // ProblemList defines model for ProblemList.
 type ProblemList struct {
@@ -2388,6 +2436,17 @@ type ReviewProblemJSONBody struct {
 	Review ProblemReview `json:"review"`
 }
 
+// SettleProblemJSONBody defines body for SettleProblem for application/json ContentType.
+type SettleProblemJSONBody struct {
+	Settled SettleProblemJSONBodySettled `json:"settled"`
+
+	// Source With one: the place of the right source in sources, from 0.
+	Source *int `json:"source,omitempty"`
+}
+
+// SettleProblemJSONBodySettled defines model for SettleProblemJSONBody.Settled.
+type SettleProblemJSONBodySettled string
+
 // ExportTableParams defines parameters for ExportTable.
 type ExportTableParams struct {
 	As As `form:"as" json:"as"`
@@ -2473,6 +2532,9 @@ type AskPartJSONRequestBody = NewPartVersion
 
 // ReviewProblemJSONRequestBody defines body for ReviewProblem for application/json ContentType.
 type ReviewProblemJSONRequestBody ReviewProblemJSONBody
+
+// SettleProblemJSONRequestBody defines body for SettleProblem for application/json ContentType.
+type SettleProblemJSONRequestBody SettleProblemJSONBody
 
 // GrowTableJSONRequestBody defines body for GrowTable for application/json ContentType.
 type GrowTableJSONRequestBody = TableGrowth
@@ -2665,6 +2727,9 @@ type ServerInterface interface {
 
 	// (PUT /v1/problems/{itemId}/review)
 	ReviewProblem(w http.ResponseWriter, r *http.Request, itemId ItemId)
+
+	// (PUT /v1/problems/{itemId}/settle)
+	SettleProblem(w http.ResponseWriter, r *http.Request, itemId ItemId)
 
 	// (GET /v1/steps/{stepId})
 	GetStep(w http.ResponseWriter, r *http.Request, stepId openapi_types.UUID)
@@ -2993,6 +3058,11 @@ func (_ Unimplemented) StopProblems(w http.ResponseWriter, r *http.Request, runI
 
 // (PUT /v1/problems/{itemId}/review)
 func (_ Unimplemented) ReviewProblem(w http.ResponseWriter, r *http.Request, itemId ItemId) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// (PUT /v1/problems/{itemId}/settle)
+func (_ Unimplemented) SettleProblem(w http.ResponseWriter, r *http.Request, itemId ItemId) {
 	w.WriteHeader(http.StatusNotImplemented)
 }
 
@@ -4634,6 +4704,32 @@ func (siw *ServerInterfaceWrapper) ReviewProblem(w http.ResponseWriter, r *http.
 	handler.ServeHTTP(w, r)
 }
 
+// SettleProblem operation middleware
+func (siw *ServerInterfaceWrapper) SettleProblem(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "itemId" -------------
+	var itemId ItemId
+
+	err = runtime.BindStyledParameterWithOptions("simple", "itemId", chi.URLParam(r, "itemId"), &itemId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "itemId", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.SettleProblem(w, r, itemId)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
 // GetStep operation middleware
 func (siw *ServerInterfaceWrapper) GetStep(w http.ResponseWriter, r *http.Request) {
 
@@ -5249,6 +5345,9 @@ func HandlerWithOptions(si ServerInterface, options ChiServerOptions) http.Handl
 	})
 	r.Group(func(r chi.Router) {
 		r.Put(options.BaseURL+"/v1/problems/{itemId}/review", wrapper.ReviewProblem)
+	})
+	r.Group(func(r chi.Router) {
+		r.Put(options.BaseURL+"/v1/problems/{itemId}/settle", wrapper.SettleProblem)
 	})
 	r.Group(func(r chi.Router) {
 		r.Get(options.BaseURL+"/v1/matters/{matterId}/notes", wrapper.ListNotes)
@@ -6461,6 +6560,23 @@ func (response ReviewProblem204Response) VisitReviewProblemResponse(w http.Respo
 	return nil
 }
 
+type SettleProblemRequestObject struct {
+	ItemId ItemId `json:"itemId"`
+	Body   *SettleProblemJSONRequestBody
+}
+
+type SettleProblemResponseObject interface {
+	VisitSettleProblemResponse(w http.ResponseWriter) error
+}
+
+type SettleProblem204Response struct {
+}
+
+func (response SettleProblem204Response) VisitSettleProblemResponse(w http.ResponseWriter) error {
+	w.WriteHeader(204)
+	return nil
+}
+
 type GetStepRequestObject struct {
 	StepId openapi_types.UUID `json:"stepId"`
 }
@@ -6883,6 +6999,9 @@ type StrictServerInterface interface {
 
 	// (PUT /v1/problems/{itemId}/review)
 	ReviewProblem(ctx context.Context, request ReviewProblemRequestObject) (ReviewProblemResponseObject, error)
+
+	// (PUT /v1/problems/{itemId}/settle)
+	SettleProblem(ctx context.Context, request SettleProblemRequestObject) (SettleProblemResponseObject, error)
 
 	// (GET /v1/steps/{stepId})
 	GetStep(ctx context.Context, request GetStepRequestObject) (GetStepResponseObject, error)
@@ -8656,6 +8775,39 @@ func (sh *strictHandler) ReviewProblem(w http.ResponseWriter, r *http.Request, i
 		sh.options.ResponseErrorHandlerFunc(w, r, err)
 	} else if validResponse, ok := response.(ReviewProblemResponseObject); ok {
 		if err := validResponse.VisitReviewProblemResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// SettleProblem operation middleware
+func (sh *strictHandler) SettleProblem(w http.ResponseWriter, r *http.Request, itemId ItemId) {
+	var request SettleProblemRequestObject
+
+	request.ItemId = itemId
+
+	var body SettleProblemJSONRequestBody
+	if err := runtime.BindJSONBody(r, &body); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.SettleProblem(ctx, request.(SettleProblemRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "SettleProblem")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(SettleProblemResponseObject); ok {
+		if err := validResponse.VisitSettleProblemResponse(w); err != nil {
 			sh.options.ResponseErrorHandlerFunc(w, r, err)
 		}
 	} else if response != nil {

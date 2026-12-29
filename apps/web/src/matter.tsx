@@ -14,6 +14,7 @@ import { MatterPeople } from "./access";
 import { ActivityLog } from "./log";
 import { mayReadRecord, ModelRecord } from "./records";
 import { Problems } from "./problems";
+import { Review } from "./review";
 import { Memory } from "./memory";
 import { Page } from "./shell";
 import { Tables, TableView } from "./tables";
@@ -49,6 +50,7 @@ export function MatterLayout() {
   const tabs = [
     ["/matters/$matterId", "Dashboard"],
     ["/matters/$matterId/facts", "Case facts"],
+    ["/matters/$matterId/review", "Review"],
     ["/matters/$matterId/threads", "Threads"],
     ["/matters/$matterId/work", "Work"],
     ["/matters/$matterId/tables", "Tables"],
@@ -123,6 +125,10 @@ export function DashboardTab() {
 export function FactsTab() {
   const matter = useQuery(matterQuery(useMatterId()));
   return <Page>{matter.data && <CaseFacts key={matter.data.id} matter={matter.data} />}</Page>;
+}
+export function ReviewTab() {
+  const matter = useQuery(matterQuery(useMatterId()));
+  return <Page>{matter.data && <Review key={matter.data.id} matter={matter.data} />}</Page>;
 }
 export function FilesTab() {
   const matter = useQuery(matterQuery(useMatterId()));

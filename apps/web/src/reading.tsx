@@ -113,11 +113,15 @@ function About({ matterId, d, canEdit }: { matterId: string; d: MatterFile; canE
       {d.figures === "partly" && (
         <p className="mt-1.5 mb-0">
           <Label look="warn">Figures partly checked</Label> Some figures read differently the second time. They wait for
-          you under Review.
+          you under{" "}
+          <Link to="/matters/$matterId/review" params={{ matterId }}>
+            Review
+          </Link>
+          .
         </p>
       )}
       {d.figures === "checked" && (
-        <p className="mt-1.5 mb-0 text-soft">Every figure was exact or read the same twice.</p>
+        <p className="mt-1.5 mb-0 text-soft">Every figure was exact, read the same twice, or checked by a lawyer.</p>
       )}
       {canEdit && d.status === "ready" && !changing && (
         <Button quiet onClick={() => setChanging(true)}>

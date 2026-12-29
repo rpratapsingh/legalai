@@ -31,7 +31,7 @@ var logKinds = map[ActivityKind][]string{
 	ActivityDeletions: {"deletion", "hold"},
 	ActivityExports:   {"file", "log"},
 	ActivityLibrary:   {"library"},
-	ActivityDecisions: {"decision"},
+	ActivityDecisions: {"decision", "reading"},
 }
 
 type logFilter struct {
@@ -291,6 +291,12 @@ func said(action, about string, detail logDetail) string {
 		return "Made a copy of a contract with tracked changes"
 	case "file.retitled":
 		return "Changed a file's title or kind"
+	case "reading.right":
+		return "Said a figure read from a scan is right"
+	case "reading.corrected":
+		return "Corrected a line read from a scan"
+	case "reading.reopened":
+		return "Opened a line read from a scan again for checking"
 	case "file.unlocked":
 		return "Unlocked a file with its password"
 	case "file.read_anyway":
@@ -389,6 +395,10 @@ func decision(on, how string) string {
 	thing := map[string]string{"date": "a date the AI found", "time_limit": "a time limit the AI found", "date_check": "a date to check", "problem": "a problem the AI found",
 		"cell": "a cell of a table", "edit": "an edit the AI proposed in a contract review", "rule": "a rule of a contract review", "note": "a note for the agent"}[on]
 	switch on + "/" + how {
+	case "problem/one_right":
+		return "Settled papers that disagree: one of them is right"
+	case "problem/both_right":
+		return "Settled papers that disagree: both are right"
 	case "time_limit/start_given":
 		return "Gave the starting date of a time limit"
 	case "cell/corrected":
