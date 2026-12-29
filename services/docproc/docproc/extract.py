@@ -6,6 +6,7 @@ marked `unreadable`. It is never passed on as if it were good.
 
 import hashlib
 import json
+import re
 import sys
 import unicodedata
 from concurrent.futures import ProcessPoolExecutor
@@ -21,14 +22,39 @@ DOUBTFUL = 0.85  # below this a lawyer is asked to check the page
 MAX_SIDE = 5000  # pixels; a page can claim any size
 
 
+# An amount, a date or a count of two digits or more, with the marks that belong to
+# it: ₹4,34,192.50/- or 14/10/2024 or 18%. Loose digits and stray marks are not figures.
+WHOLE_FIGURE = re.compile(r"[₹$€£]?(?=\d[,./:-]?\d)\d+(?:[,./:-]\d+)*(?:/-|%)?")
+
+
 def usable(text: str) -> bool:
-    """True when a page's text reads like real words in any script."""
+    """True when a page's text reads like real words in any script, or like a
+    schedule or an account: words and whole figures, with little else."""
     visible = [c for c in text if not c.isspace()]
     if len(visible) < 40:
         return False
-    letters = sum(unicodedata.category(c)[0] in "LM" for c in visible)
     broken = sum(c == "\ufffd" or unicodedata.category(c) in ("Co", "Cn", "Cc") for c in visible)
-    return letters / len(visible) > 0.55 and broken / len(visible) < 0.02
+    if broken / len(visible) >= 0.02:
+        return False
+    return _words(text) / len(visible) > 0.55 or _words_and_figures(text) / len(visible) > 0.75
+
+
+def _words(text: str) -> int:
+    return sum(unicodedata.category(c)[0] in "LM" for c in text)
+
+
+def _words_and_figures(text: str) -> int:
+    return _words(text) + sum(len(f) for f in WHOLE_FIGURE.findall(text))
+
+
+def well_read(reading: ocr.Reading) -> bool:
+    """True when an OCR result may be used. A wrong word shows itself to a reader
+    and a wrong figure does not, so a page that passes only because of its figures
+    must also have been read with confidence."""
+    if not usable(reading.text):
+        return False
+    visible = sum(not c.isspace() for c in reading.text)
+    return _words(reading.text) / visible > 0.55 or reading.confidence >= DOUBTFUL
 
 
 def scan(page: pdfium.PdfPage, number: int = 0) -> tuple[ocr.Reading, str, list[dict]]:
@@ -37,7 +63,7 @@ def scan(page: pdfium.PdfPage, number: int = 0) -> tuple[ocr.Reading, str, list[
     scale = min(OCR_DPI / 72, MAX_SIDE / max(width, height, 1))
     image = page.render(scale=scale).to_numpy()[:, :, :3]
     reading = ocr.engine().read(image)
-    if not usable(reading.text):
+    if not well_read(reading):
         return reading, "", []
     state, doubts = figures.check(image, reading, ocr.engine(), number)
     return reading, state, doubts
@@ -59,7 +85,7 @@ def extract(data: bytes, use_ocr: bool = True) -> dict:
                 pages.append({"number": number, "method": "text_layer", "text": text, "figures": exact(text)})
                 continue
             reading, checked, doubted = scan(page, number) if use_ocr else (ocr.Reading("", 0.0), "", [])
-            if usable(reading.text):
+            if well_read(reading):
                 pages.append(
                     {
                         "number": number,
