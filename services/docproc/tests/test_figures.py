@@ -70,10 +70,12 @@ def test_a_typed_page_is_exact_and_a_real_scan_is_read_twice():
     ):
         draw.text((140, 200 + n * 70), line, fill=20, font=font)
     out = io.BytesIO()
-    page.save(out, "PDF", resolution=200)
+    # Two pages: reading the first one's lines again must not change how the next page is read.
+    page.save(out, "PDF", resolution=200, save_all=True, append_images=[page.copy()])
     doc = extract.extract(out.getvalue())
     first = doc["pages"][0]
     assert first["method"] == "ocr" and first["figures"] in ("checked", "partly")
+    assert doc["pages"][1]["figures"] in ("checked", "partly") and "4,32,000" in doc["pages"][1]["text"]
     assert all(d["page"] == 1 for d in doc["doubts"])
     assert extract.exact("Payment falls due within 45 days") == "checked"
     assert extract.exact("no figures at all") == ""
