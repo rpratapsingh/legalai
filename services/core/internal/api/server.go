@@ -232,7 +232,7 @@ func (s *server) ListFiles(ctx context.Context, r ListFilesRequestObject) (ListF
 	}
 	err := s.db.Read(ctx, who(ctx), func(tx pgx.Tx) error {
 		// The file a copy copies is joined under the same rules, so one in the trash is left out.
-		rows, err := tx.Query(ctx, `SELECT d.id, d.name, d.bytes, CASE WHEN late THEN 'failed' ELSE d.status END, CASE WHEN late THEN 'The upload didn''t finish. Upload the file again.' ELSE d.problem END, d.pages, d.warnings, d.created_at, d.folder_id, o.id, o.name
+		rows, err := tx.Query(ctx, `SELECT d.id, d.name, d.bytes, CASE WHEN late THEN 'failed' ELSE d.status END, CASE WHEN late THEN 'The upload didn''t finish. Upload the file again.' ELSE d.problem END, d.pages, d.warnings, d.created_at, d.folder_id, o.id, o.name, d.kind, d.path, d.part_of
 			FROM (SELECT *, status='uploading' AND created_at < now() - interval '1 hour' AS late FROM core.files WHERE matter_id=$1) d
 			LEFT JOIN core.files o ON o.firm_id = d.firm_id AND o.id = d.same_as ORDER BY d.created_at DESC, d.id`, r.MatterId)
 		if err != nil {
@@ -241,7 +241,7 @@ func (s *server) ListFiles(ctx context.Context, r ListFilesRequestObject) (ListF
 		out, err = pgx.CollectRows(rows, func(row pgx.CollectableRow) (d MatterFile, err error) {
 			var same *uuid.UUID
 			var sameName *string
-			err = row.Scan(&d.Id, &d.Name, &d.Bytes, &d.Status, &d.Problem, &d.Pages, &d.Warnings, &d.CreatedAt, &d.FolderId, &same, &sameName)
+			err = row.Scan(&d.Id, &d.Name, &d.Bytes, &d.Status, &d.Problem, &d.Pages, &d.Warnings, &d.CreatedAt, &d.FolderId, &same, &sameName, &d.Kind, &d.Path, &d.PartOf)
 			if same != nil && sameName != nil {
 				d.SameAs = &SameAs{Id: *same, Name: *sameName}
 			}
@@ -254,7 +254,8 @@ func (s *server) ListFiles(ctx context.Context, r ListFilesRequestObject) (ListF
 
 func (s *server) CreateFile(ctx context.Context, r CreateFileRequestObject) (CreateFileResponseObject, error) {
 	name, err := clean(&r.Body.Name, 255, true)
-	if ext := strings.ToLower(filepath.Ext(name)); err != nil || ext != ".pdf" && ext != ".docx" || r.Body.Bytes < 1 || r.Body.Bytes > maxUpload {
+	path, perr := folderPath(r.Body.Path)
+	if err != nil || perr != nil || !uploadable[strings.ToLower(filepath.Ext(name))] || r.Body.Bytes < 1 || r.Body.Bytes > maxUpload {
 		return nil, errInvalid
 	}
 	id, me := uuid.Must(uuid.NewV7()), who(ctx)
@@ -262,7 +263,7 @@ func (s *server) CreateFile(ctx context.Context, r CreateFileRequestObject) (Cre
 		if err := inMatter(ctx, tx, r.MatterId, r.Body.FolderId); err != nil {
 			return err
 		}
-		_, err := tx.Exec(ctx, `INSERT INTO core.files (id,firm_id,matter_id,name,bytes,uploaded_by,folder_id) VALUES ($1,$2,$3,$4,$5,$6,$7)`, id, me.FirmID(), r.MatterId, name, r.Body.Bytes, me.PersonID(), r.Body.FolderId)
+		_, err := tx.Exec(ctx, `INSERT INTO core.files (id,firm_id,matter_id,name,bytes,uploaded_by,folder_id,path) VALUES ($1,$2,$3,$4,$5,$6,$7,$8)`, id, me.FirmID(), r.MatterId, name, r.Body.Bytes, me.PersonID(), r.Body.FolderId, path)
 		if err == nil {
 			_, err = tx.Exec(ctx, `INSERT INTO core.activity (firm_id,person_id,matter_id,action,detail) VALUES ($1,$2,$3,'file.added',jsonb_build_object('file',$4::uuid))`, me.FirmID(), me.PersonID(), r.MatterId, id)
 		}
@@ -272,6 +273,36 @@ func (s *server) CreateFile(ctx context.Context, r CreateFileRequestObject) (Cre
 	}
 	url, err := s.files.UploadURL(ctx, files.Key(me.FirmID(), r.MatterId, id, "original"), r.Body.Bytes)
 	return CreateFile201JSONResponse{Id: id, UploadUrl: url}, err
+}
+
+// uploadable are the names a file may have. The name is only a first sieve: the
+// check reads what each file really is, and refuses one that is something else.
+var uploadable = map[string]bool{".pdf": true, ".docx": true, ".xlsx": true, ".pptx": true, ".jpg": true, ".jpeg": true, ".png": true, ".eml": true, ".zip": true}
+
+// folderPath tidies the folders a file came in when a whole folder was added.
+func folderPath(p *string) (string, error) {
+	if p == nil {
+		return "", nil
+	}
+	parts := []string{}
+	for _, part := range strings.Split(strings.ReplaceAll(*p, "\\", "/"), "/") {
+		part = strings.TrimSpace(part)
+		switch {
+		case part == "" || part == ".":
+		case part == ".." || strings.ContainsRune(part, 0) || len([]rune(part)) > 100:
+			return "", errInvalid
+		default:
+			parts = append(parts, part)
+		}
+	}
+	if len(parts) > 20 {
+		return "", errInvalid
+	}
+	out := strings.Join(parts, "/")
+	if len(out) > 500 {
+		return "", errInvalid
+	}
+	return out, nil
 }
 
 func (s *server) FileUploaded(ctx context.Context, r FileUploadedRequestObject) (FileUploadedResponseObject, error) {

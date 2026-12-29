@@ -10,6 +10,9 @@ service FileJobService {
   // Notes the file's fingerprint and says whether another file of the same matter
   // has the same bytes. Files are never compared across matters.
   rpc NoteFingerprint(NoteFingerprintRequest) returns (NoteFingerprintResponse);
+  // Adds a file that came out of a zip or an e-mail of the same matter. Its bytes
+  // are stored and read like an upload. The same part ID again changes nothing.
+  rpc AddPart(AddPartRequest) returns (AddPartResponse);
 }
 message OpenJobRequest { string file_id = 1; }
 message OpenJobResponse {
@@ -18,6 +21,8 @@ message OpenJobResponse {
   string matter_id = 3;
   string name = 4;
   int64 bytes = 5;
+  string kind = 6; // what the file really is, once checked; empty before
+  string path = 7; // the folder it came in, such as "Orvane papers/02 Letters"
 }
 message ReportProgressRequest {
   string file_id = 1;
@@ -25,6 +30,7 @@ message ReportProgressRequest {
   string problem = 3; // shown to the lawyer
   int32 pages = 4;
   repeated string warnings = 5;
+  string kind = 6; // set once, by the check: pdf, word, excel, powerpoint, image, email or archive
 }
 message ReportProgressResponse {}
 message NoteFingerprintRequest {
@@ -33,6 +39,16 @@ message NoteFingerprintRequest {
 }
 message NoteFingerprintResponse {
   string same_as = 1; // the file this one copies; empty when it copies none
+}
+message AddPartRequest {
+  string file_id = 1; // the zip or e-mail it came out of
+  string part_id = 2;
+  string name = 3;
+  string path = 4; // folders inside the zip, if any
+  int64 bytes = 5;
+}
+message AddPartResponse {
+  bool added = 1; // false when the part is too deep, or the file is no zip or e-mail
 }
 
 // For the agents service. WorkService hands out the identity of the person who

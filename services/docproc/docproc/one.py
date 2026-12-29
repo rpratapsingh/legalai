@@ -33,6 +33,26 @@ def zip_fits(data: bytes) -> bool:
     return len(entries) <= MAX_ENTRIES and total <= MAX_UNPACKED and not too_dense
 
 
+def office_kind(data: bytes) -> str:
+    """Which Office file a zip is, from the part that only that kind has."""
+    try:
+        names = set(zipfile.ZipFile(io.BytesIO(data)).namelist())
+    except zipfile.BadZipFile:
+        return ""
+    for part, kind in (
+        ("word/document.xml", "word"),
+        ("xl/workbook.xml", "excel"),
+        ("ppt/presentation.xml", "powerpoint"),
+    ):
+        if part in names:
+            return kind
+    return ""
+
+
+def is_image(data: bytes) -> bool:
+    return data.startswith(b"\xff\xd8\xff") or data.startswith(b"\x89PNG\r\n\x1a\n")
+
+
 def main(source: str, target: str) -> int:
     resource.setrlimit(resource.RLIMIT_CPU, (CPU_SECONDS, CPU_SECONDS))
     resource.setrlimit(resource.RLIMIT_CORE, (0, 0))  # a crash must not write the file's text to disk
@@ -46,12 +66,37 @@ def main(source: str, target: str) -> int:
 
         from docproc import word
 
+        from docproc import office
+
         if not zip_fits(data):
             return DAMAGED
+        kind = office_kind(data)
+        read = {"word": word.extract, "excel": office.excel, "powerpoint": office.powerpoint}.get(kind)
+        if read is None:
+            return DAMAGED  # ingest lets no other zip through
         try:
-            doc = word.extract(data)
-        except (ConversionError, zipfile.BadZipFile, MemoryError) as error:
+            doc = read(data)
+        except (ConversionError, zipfile.BadZipFile, MemoryError, KeyError, ValueError) as error:
             print(type(error).__name__, file=sys.stderr)  # the message may quote the file
+            return DAMAGED
+    elif is_image(data):
+        from PIL import Image, UnidentifiedImageError
+
+        from docproc import ocr, office
+
+        if os.environ.get("OCR_ENGINE", "rapidocr") not in ocr.ENGINES:
+            print("unknown OCR engine", file=sys.stderr)
+            return 1
+        try:
+            doc = office.image(data)
+        except (
+            UnidentifiedImageError,
+            Image.DecompressionBombError,
+            Image.DecompressionBombWarning,
+            OSError,
+            MemoryError,
+        ) as error:
+            print(type(error).__name__, file=sys.stderr)
             return DAMAGED
     else:
         import pypdfium2 as pdfium

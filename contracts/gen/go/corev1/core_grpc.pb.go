@@ -22,6 +22,7 @@ const (
 	FileJobService_OpenJob_FullMethodName         = "/legalai.core.v1.FileJobService/OpenJob"
 	FileJobService_ReportProgress_FullMethodName  = "/legalai.core.v1.FileJobService/ReportProgress"
 	FileJobService_NoteFingerprint_FullMethodName = "/legalai.core.v1.FileJobService/NoteFingerprint"
+	FileJobService_AddPart_FullMethodName         = "/legalai.core.v1.FileJobService/AddPart"
 )
 
 // FileJobServiceClient is the client API for FileJobService service.
@@ -36,6 +37,9 @@ type FileJobServiceClient interface {
 	// Notes the file's fingerprint and says whether another file of the same matter
 	// has the same bytes. Files are never compared across matters.
 	NoteFingerprint(ctx context.Context, in *NoteFingerprintRequest, opts ...grpc.CallOption) (*NoteFingerprintResponse, error)
+	// Adds a file that came out of a zip or an e-mail of the same matter. Its bytes
+	// are stored and read like an upload. The same part ID again changes nothing.
+	AddPart(ctx context.Context, in *AddPartRequest, opts ...grpc.CallOption) (*AddPartResponse, error)
 }
 
 type fileJobServiceClient struct {
@@ -76,6 +80,16 @@ func (c *fileJobServiceClient) NoteFingerprint(ctx context.Context, in *NoteFing
 	return out, nil
 }
 
+func (c *fileJobServiceClient) AddPart(ctx context.Context, in *AddPartRequest, opts ...grpc.CallOption) (*AddPartResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(AddPartResponse)
+	err := c.cc.Invoke(ctx, FileJobService_AddPart_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
 // FileJobServiceServer is the server API for FileJobService service.
 // All implementations must embed UnimplementedFileJobServiceServer
 // for forward compatibility.
@@ -88,6 +102,9 @@ type FileJobServiceServer interface {
 	// Notes the file's fingerprint and says whether another file of the same matter
 	// has the same bytes. Files are never compared across matters.
 	NoteFingerprint(context.Context, *NoteFingerprintRequest) (*NoteFingerprintResponse, error)
+	// Adds a file that came out of a zip or an e-mail of the same matter. Its bytes
+	// are stored and read like an upload. The same part ID again changes nothing.
+	AddPart(context.Context, *AddPartRequest) (*AddPartResponse, error)
 	mustEmbedUnimplementedFileJobServiceServer()
 }
 
@@ -106,6 +123,9 @@ func (UnimplementedFileJobServiceServer) ReportProgress(context.Context, *Report
 }
 func (UnimplementedFileJobServiceServer) NoteFingerprint(context.Context, *NoteFingerprintRequest) (*NoteFingerprintResponse, error) {
 	return nil, status.Error(codes.Unimplemented, "method NoteFingerprint not implemented")
+}
+func (UnimplementedFileJobServiceServer) AddPart(context.Context, *AddPartRequest) (*AddPartResponse, error) {
+	return nil, status.Error(codes.Unimplemented, "method AddPart not implemented")
 }
 func (UnimplementedFileJobServiceServer) mustEmbedUnimplementedFileJobServiceServer() {}
 func (UnimplementedFileJobServiceServer) testEmbeddedByValue()                        {}
@@ -182,6 +202,24 @@ func _FileJobService_NoteFingerprint_Handler(srv interface{}, ctx context.Contex
 	return interceptor(ctx, in, info, handler)
 }
 
+func _FileJobService_AddPart_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(AddPartRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(FileJobServiceServer).AddPart(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: FileJobService_AddPart_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(FileJobServiceServer).AddPart(ctx, req.(*AddPartRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
 // FileJobService_ServiceDesc is the grpc.ServiceDesc for FileJobService service.
 // It's only intended for direct use with grpc.RegisterService,
 // and not to be introspected or modified (even as a copy)
@@ -200,6 +238,10 @@ var FileJobService_ServiceDesc = grpc.ServiceDesc{
 		{
 			MethodName: "NoteFingerprint",
 			Handler:    _FileJobService_NoteFingerprint_Handler,
+		},
+		{
+			MethodName: "AddPart",
+			Handler:    _FileJobService_AddPart_Handler,
 		},
 	},
 	Streams:  []grpc.StreamDesc{},

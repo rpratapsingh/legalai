@@ -1115,14 +1115,19 @@ export interface components {
             bytes: number;
             /** Format: uuid */
             folderId?: string;
+            /** @description The folders it came in, when a whole folder is added, such as Orvane papers/02 Letters. */
+            path?: string;
         };
         Upload: {
             /** Format: uuid */
             id: string;
             uploadUrl: string;
         };
-        /** @enum {string} */
-        FileStatus: "uploading" | "checking" | "reading" | "indexing" | "ready" | "failed" | "needs_password" | "duplicate";
+        /**
+         * @description unpacked: a zip whose files were added one by one; it is not read itself.
+         * @enum {string}
+         */
+        FileStatus: "uploading" | "checking" | "reading" | "indexing" | "ready" | "failed" | "needs_password" | "duplicate" | "unpacked";
         MatterFile: {
             /** Format: uuid */
             id: string;
@@ -1141,7 +1146,20 @@ export interface components {
              */
             folderId?: string;
             sameAs?: components["schemas"]["SameAs"];
+            kind: components["schemas"]["FileKind"];
+            /** @description The folders it came in. Empty when it came alone. */
+            path: string;
+            /**
+             * Format: uuid
+             * @description The zip or e-mail it came out of.
+             */
+            partOf?: string;
         };
+        /**
+         * @description What the file really is
+         * @enum {string}
+         */
+        FileKind: "" | "pdf" | "word" | "excel" | "powerpoint" | "image" | "email" | "archive";
         /** @description For a duplicate: the file of this matter with the same bytes. Left out when that file is in the trash or erased. */
         SameAs: {
             /** Format: uuid */
@@ -1181,10 +1199,10 @@ export interface components {
         FileLink: {
             url: string;
             /**
-             * @description A Word file opens as the text we read from it, in contracts/document-format.
+             * @description A Word file, a deck or an e-mail opens as the text we read from it, in contracts/document-format. A workbook opens as its sheets, and a photo as the picture.
              * @enum {string}
              */
-            kind: "pdf" | "text" | "word";
+            kind: "pdf" | "text" | "word" | "sheet" | "image";
             name: string;
         };
         FileHit: {

@@ -77,21 +77,63 @@ func (e DeletionRecordState) Valid() bool {
 	}
 }
 
+// Defines values for FileKind.
+const (
+	FileKindArchive    FileKind = "archive"
+	FileKindEmail      FileKind = "email"
+	FileKindEmpty      FileKind = ""
+	FileKindExcel      FileKind = "excel"
+	FileKindImage      FileKind = "image"
+	FileKindPdf        FileKind = "pdf"
+	FileKindPowerpoint FileKind = "powerpoint"
+	FileKindWord       FileKind = "word"
+)
+
+// Valid indicates whether the value is a known member of the FileKind enum.
+func (e FileKind) Valid() bool {
+	switch e {
+	case FileKindArchive:
+		return true
+	case FileKindEmail:
+		return true
+	case FileKindEmpty:
+		return true
+	case FileKindExcel:
+		return true
+	case FileKindImage:
+		return true
+	case FileKindPdf:
+		return true
+	case FileKindPowerpoint:
+		return true
+	case FileKindWord:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for FileLinkKind.
 const (
-	Pdf  FileLinkKind = "pdf"
-	Text FileLinkKind = "text"
-	Word FileLinkKind = "word"
+	FileLinkKindImage FileLinkKind = "image"
+	FileLinkKindPdf   FileLinkKind = "pdf"
+	FileLinkKindSheet FileLinkKind = "sheet"
+	FileLinkKindText  FileLinkKind = "text"
+	FileLinkKindWord  FileLinkKind = "word"
 )
 
 // Valid indicates whether the value is a known member of the FileLinkKind enum.
 func (e FileLinkKind) Valid() bool {
 	switch e {
-	case Pdf:
+	case FileLinkKindImage:
 		return true
-	case Text:
+	case FileLinkKindPdf:
 		return true
-	case Word:
+	case FileLinkKindSheet:
+		return true
+	case FileLinkKindText:
+		return true
+	case FileLinkKindWord:
 		return true
 	default:
 		return false
@@ -107,6 +149,7 @@ const (
 	NeedsPassword FileStatus = "needs_password"
 	Reading       FileStatus = "reading"
 	Ready         FileStatus = "ready"
+	Unpacked      FileStatus = "unpacked"
 	Uploading     FileStatus = "uploading"
 )
 
@@ -126,6 +169,8 @@ func (e FileStatus) Valid() bool {
 	case Reading:
 		return true
 	case Ready:
+		return true
+	case Unpacked:
 		return true
 	case Uploading:
 		return true
@@ -447,18 +492,21 @@ type FileHits struct {
 	KeywordOnly bool `json:"keywordOnly"`
 }
 
+// FileKind What the file really is
+type FileKind string
+
 // FileLink defines model for FileLink.
 type FileLink struct {
-	// Kind A Word file opens as the text we read from it, in contracts/document-format.
+	// Kind A Word file, a deck or an e-mail opens as the text we read from it, in contracts/document-format. A workbook opens as its sheets, and a photo as the picture.
 	Kind FileLinkKind `json:"kind"`
 	Name string       `json:"name"`
 	Url  string       `json:"url"`
 }
 
-// FileLinkKind A Word file opens as the text we read from it, in contracts/document-format.
+// FileLinkKind A Word file, a deck or an e-mail opens as the text we read from it, in contracts/document-format. A workbook opens as its sheets, and a photo as the picture.
 type FileLinkKind string
 
-// FileStatus defines model for FileStatus.
+// FileStatus unpacked: a zip whose files were added one by one; it is not read itself.
 type FileStatus string
 
 // FileTrash defines model for FileTrash.
@@ -660,12 +708,23 @@ type MatterFile struct {
 	// FolderId Left out when the file is in no folder.
 	FolderId *openapi_types.UUID `json:"folderId,omitempty"`
 	Id       openapi_types.UUID  `json:"id"`
-	Name     string              `json:"name"`
-	Pages    int                 `json:"pages"`
-	Problem  string              `json:"problem"`
+
+	// Kind What the file really is
+	Kind  FileKind `json:"kind"`
+	Name  string   `json:"name"`
+	Pages int      `json:"pages"`
+
+	// PartOf The zip or e-mail it came out of.
+	PartOf *openapi_types.UUID `json:"partOf,omitempty"`
+
+	// Path The folders it came in. Empty when it came alone.
+	Path    string `json:"path"`
+	Problem string `json:"problem"`
 
 	// SameAs For a duplicate: the file of this matter with the same bytes. Left out when that file is in the trash or erased.
-	SameAs   *SameAs    `json:"sameAs,omitempty"`
+	SameAs *SameAs `json:"sameAs,omitempty"`
+
+	// Status unpacked: a zip whose files were added one by one; it is not read itself.
 	Status   FileStatus `json:"status"`
 	Warnings []string   `json:"warnings"`
 }
@@ -758,6 +817,9 @@ type NewMatterFile struct {
 	Bytes    int64               `json:"bytes"`
 	FolderId *openapi_types.UUID `json:"folderId,omitempty"`
 	Name     string              `json:"name"`
+
+	// Path The folders it came in, when a whole folder is added, such as Orvane papers/02 Letters.
+	Path *string `json:"path,omitempty"`
 }
 
 // NewPerson defines model for NewPerson.

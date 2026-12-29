@@ -342,13 +342,14 @@ components:
       type: object
       required: [id, clientId, clientName, name, kind, status, role, opposingParty, court, caseNumber]
       properties: { id: { type: string, format: uuid }, clientId: { type: string, format: uuid }, clientName: { type: string }, name: { type: string }, kind: { $ref: "#/components/schemas/Kind" }, status: { type: string }, role: { $ref: "#/components/schemas/Role" }, opposingParty: { type: string }, court: { type: string }, caseNumber: { type: string } }
-    NewMatterFile: { type: object, required: [name, bytes], properties: { name: { type: string, minLength: 1, maxLength: 255 }, bytes: { type: integer, format: int64, minimum: 1 }, folderId: { type: string, format: uuid } } }
+    NewMatterFile: { type: object, required: [name, bytes], properties: { name: { type: string, minLength: 1, maxLength: 255 }, bytes: { type: integer, format: int64, minimum: 1 }, folderId: { type: string, format: uuid }, path: { type: string, maxLength: 500, description: "The folders it came in, when a whole folder is added, such as Orvane papers/02 Letters." } } }
     Upload: { type: object, required: [id, uploadUrl], properties: { id: { type: string, format: uuid }, uploadUrl: { type: string } } }
-    FileStatus: { type: string, enum: [uploading, checking, reading, indexing, ready, failed, needs_password, duplicate] }
+    FileStatus: { type: string, enum: [uploading, checking, reading, indexing, ready, failed, needs_password, duplicate, unpacked], description: "unpacked: a zip whose files were added one by one; it is not read itself." }
     MatterFile:
       type: object
-      required: [id, name, bytes, status, problem, pages, warnings, createdAt]
-      properties: { id: { type: string, format: uuid }, name: { type: string }, bytes: { type: integer, format: int64 }, status: { $ref: "#/components/schemas/FileStatus" }, problem: { type: string }, pages: { type: integer }, warnings: { type: array, items: { type: string } }, createdAt: { type: string, format: date-time }, folderId: { type: string, format: uuid, description: Left out when the file is in no folder. }, sameAs: { $ref: "#/components/schemas/SameAs" } }
+      required: [id, name, bytes, status, problem, pages, warnings, createdAt, kind, path]
+      properties: { id: { type: string, format: uuid }, name: { type: string }, bytes: { type: integer, format: int64 }, status: { $ref: "#/components/schemas/FileStatus" }, problem: { type: string }, pages: { type: integer }, warnings: { type: array, items: { type: string } }, createdAt: { type: string, format: date-time }, folderId: { type: string, format: uuid, description: Left out when the file is in no folder. }, sameAs: { $ref: "#/components/schemas/SameAs" }, kind: { $ref: "#/components/schemas/FileKind" }, path: { type: string, description: The folders it came in. Empty when it came alone. }, partOf: { type: string, format: uuid, description: The zip or e-mail it came out of. } }
+    FileKind: { type: string, enum: ["", pdf, word, excel, powerpoint, image, email, archive], description: What the file really is, once checked. Empty before. }
     SameAs: { type: object, required: [id, name], description: "For a duplicate: the file of this matter with the same bytes. Left out when that file is in the trash or erased.", properties: { id: { type: string, format: uuid }, name: { type: string } } }
     Folder: { type: object, required: [id, name], properties: { id: { type: string, format: uuid }, name: { type: string } } }
     FolderList: { type: object, required: [folders], properties: { folders: { type: array, items: { $ref: "#/components/schemas/Folder" } } } }
@@ -357,7 +358,7 @@ components:
     Unlock: { type: object, required: [password], properties: { password: { type: string, minLength: 1, maxLength: 500 } } }
     StillLocked: { type: object, required: [reason, triesLeft], properties: { reason: { type: string, enum: [wrong_password, unreadable] }, triesLeft: { type: integer } } }
     WaitToUnlock: { type: object, required: [minutes], properties: { minutes: { type: integer } } }
-    FileLink: { type: object, required: [url, kind, name], properties: { url: { type: string }, kind: { type: string, enum: [pdf, text, word], description: "A Word file opens as the text we read from it, in contracts/document-format." }, name: { type: string } } }
+    FileLink: { type: object, required: [url, kind, name], properties: { url: { type: string }, kind: { type: string, enum: [pdf, text, word, sheet, image], description: "A Word file, a deck or an e-mail opens as the text we read from it, in contracts/document-format. A workbook opens as its sheets, and a photo as the picture." }, name: { type: string } } }
     FileHit: { type: object, required: [passageId, fileId, name, page, text], properties: { passageId: { type: string, format: uuid }, fileId: { type: string, format: uuid }, name: { type: string }, page: { type: integer }, text: { type: string } } }
     FileHits: { type: object, required: [hits, keywordOnly], properties: { hits: { type: array, items: { $ref: "#/components/schemas/FileHit" } }, keywordOnly: { type: boolean, description: Only exact words were searched this time. } } }
     MatterFileList: { type: object, required: [files], properties: { files: { type: array, items: { $ref: "#/components/schemas/MatterFile" } } } }

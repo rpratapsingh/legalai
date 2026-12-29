@@ -16,6 +16,7 @@ import (
 	"time"
 
 	"github.com/google/uuid"
+	enumspb "go.temporal.io/api/enums/v1"
 	"go.temporal.io/sdk/temporal"
 	"go.temporal.io/sdk/workflow"
 	"google.golang.org/grpc/codes"
@@ -51,7 +52,8 @@ const (
 // Problems are codes in Temporal and plain words only in our own database.
 var problems = map[string]string{
 	"size":        "The upload didn't finish. Upload the file again.",
-	"type":        "This isn't a real PDF or Word file.",
+	"type":        "This isn't a file we can read: a PDF, Word, Excel or PowerPoint file, a photo, an e-mail or a zip.",
+	"too_many":    "This zip or e-mail holds more files than we take from one. Split it and add the parts.",
 	"too_big":     "This file unpacks to more than we can read safely.",
 	needsPassword: "", // a state of its own, not a failure
 	malware:       "This file was stopped because it contains malware. Nobody can open it.",
@@ -87,12 +89,27 @@ func ReadFile(ctx workflow.Context, document string) error {
 			return workflow.NewContinueAsNewError(ctx, WorkflowName, document) // a long wait fills the history
 		}
 	}
+	// A zip or an e-mail is taken apart, and each part is read on its own. Runs
+	// that began before files had kinds go on as they were.
+	var opened Unpacked
+	if err == nil && workflow.GetVersion(ctx, "parts", workflow.DefaultVersion, 1) == 1 {
+		err = workflow.ExecuteActivity(step(30*time.Minute, temporalx.DeadAfter, Queue), activities.Unpack, document).Get(ctx, &opened)
+		for _, part := range opened.Parts {
+			if err != nil {
+				break
+			}
+			err = readPart(ctx, part)
+		}
+		if err == nil && opened.Done {
+			return nil
+		}
+	}
 	var prefix string
-	if err == nil {
+	if err == nil && !opened.Body {
 		err = workflow.ExecuteActivity(step(temporalx.DeadAfter, 0, Queue), activities.Place, document).Get(ctx, &prefix)
 	}
 	var found Extracted
-	if err == nil {
+	if err == nil && !opened.Body {
 		// A 10,000 page scan takes hours. The heartbeat notices a dead worker in half a minute.
 		err = workflow.ExecuteActivity(step(12*time.Hour, temporalx.DeadAfter, ExtractQueue), ExtractName, prefix).Get(ctx, &found)
 	}
@@ -121,6 +138,21 @@ func ReadFile(ctx workflow.Context, document string) error {
 		}
 	}
 	return workflow.ExecuteActivity(step(temporalx.DeadAfter, 0, Queue), activities.Fail, document, reason).Get(ctx, nil)
+}
+
+// readPart starts the reading of a part as a run of its own, which goes on when
+// this one ends. A part already being read is left to that run.
+func readPart(ctx workflow.Context, part string) error {
+	child := workflow.WithChildOptions(ctx, workflow.ChildWorkflowOptions{
+		WorkflowID:        "document-" + part,
+		TaskQueue:         Queue,
+		ParentClosePolicy: enumspb.PARENT_CLOSE_POLICY_ABANDON,
+	})
+	err := workflow.ExecuteChildWorkflow(child, WorkflowName, part).GetChildWorkflowExecution().Get(ctx, nil)
+	if temporal.IsWorkflowExecutionAlreadyStartedError(err) {
+		return nil
+	}
+	return err
 }
 
 // kind is our own name for why a step ended, if it has one.
@@ -217,10 +249,14 @@ func (a *Activities) Check(ctx context.Context, document string) error {
 		}
 		return temporal.NewNonRetryableApplicationError("a copy", isCopy, nil)
 	}
-	if code := inspect(data); code != "" {
+	kind, code := inspect(data)
+	if code != "" {
 		return bad(code)
 	}
-	return a.keep(ctx, from, prefix, data)
+	if err := a.keep(ctx, from, prefix, data); err != nil {
+		return err
+	}
+	return a.report(ctx, &corepb.ReportProgressRequest{FileId: document, Status: "checking", Kind: kind})
 }
 
 // keep makes checked bytes the file's original and clears the unchecked copy.
@@ -288,33 +324,71 @@ func (a *Activities) Remove(ctx context.Context, document string) error {
 
 const maxUnpacked, maxEntries, maxRatio = 1 << 30, 10_000, 200
 
-func inspect(data []byte) (problem string) {
-	// docproc opens anything that starts as a zip as a Word file, so a zip is
-	// always checked as one, whatever text it holds. Only then may a PDF's
-	// header sit a little way into the file, as readers allow.
-	if !bytes.HasPrefix(data, []byte("PK\x03\x04")) {
+// inspect says what a file really is, from its bytes. The name is never trusted.
+// A zip is read only as an Office file or as an archive to take apart, and its
+// size is checked either way, whatever its name or its parts.
+func inspect(data []byte) (kind, problem string) {
+	switch {
+	case bytes.HasPrefix(data, []byte("\xff\xd8\xff")), bytes.HasPrefix(data, []byte("\x89PNG\r\n\x1a\n")):
+		return "image", ""
+	case !bytes.HasPrefix(data, []byte("PK\x03\x04")):
+		// A PDF's header may sit a little way into the file, as readers allow.
 		if bytes.Contains(data[:min(len(data), 1024)], []byte("%PDF-")) {
-			return ""
+			return "pdf", ""
 		}
-		return "type"
+		if email(data) {
+			return "email", ""
+		}
+		return "", "type"
 	}
 	z, err := zip.NewReader(bytes.NewReader(data), int64(len(data)))
 	if err != nil {
-		return "damaged"
+		return "", "damaged"
 	}
 	var total uint64
-	word := false
+	office := ""
 	for _, f := range z.File {
 		total += f.UncompressedSize64
-		word = word || f.Name == "word/document.xml"
+		switch f.Name {
+		case "word/document.xml":
+			office = "word"
+		case "xl/workbook.xml":
+			office = "excel"
+		case "ppt/presentation.xml":
+			office = "powerpoint"
+		}
 	}
 	if len(z.File) > maxEntries || total > maxUnpacked || total > 1<<20 && total/uint64(len(data)) > maxRatio {
-		return "too_big"
+		return "", "too_big"
 	}
-	if !word {
-		return "type"
+	if office != "" {
+		return office, ""
 	}
-	return ""
+	return "archive", ""
+}
+
+// email is true for a message saved from a mail program: plain text that starts
+// with headers, among them who it is from and a date or a subject.
+func email(data []byte) bool {
+	head := data[:min(len(data), 16<<10)]
+	if bytes.IndexByte(head, 0) >= 0 {
+		return false
+	}
+	end := bytes.Index(head, []byte("\n\n"))
+	if alt := bytes.Index(head, []byte("\r\n\r\n")); alt >= 0 && (end < 0 || alt < end) {
+		end = alt
+	}
+	if end <= 0 {
+		return false
+	}
+	seen := map[string]bool{}
+	for _, line := range bytes.Split(head[:end], []byte("\n")) {
+		name, _, ok := bytes.Cut(bytes.TrimRight(line, "\r"), []byte(":"))
+		if ok && len(name) > 0 && !bytes.ContainsAny(name, " \t") {
+			seen[strings.ToLower(string(name))] = true
+		}
+	}
+	return seen["from"] && (seen["date"] || seen["subject"]) && (seen["mime-version"] || seen["to"] || seen["message-id"])
 }
 
 // Place tells docproc where the file is. docproc gets a location, no identity.

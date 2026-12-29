@@ -45,7 +45,13 @@ export function FilePage() {
   );
 }
 
-type Opened = { name: string } & ({ kind: "pdf"; pdf: Pdf } | { kind: "text"; text: string });
+type Tab = { name: string; rows: string[][] };
+type Opened = { name: string } & (
+  | { kind: "pdf"; pdf: Pdf }
+  | { kind: "text"; text: string }
+  | { kind: "sheet"; sheets: Tab[] }
+  | { kind: "image"; url: string }
+);
 
 /** The link lasts a minute, so it is used at once, without our cookies, and forgotten. */
 async function open(matterId: string, fileId: string, signal: AbortSignal): Promise<Opened> {
@@ -63,6 +69,15 @@ async function open(matterId: string, fileId: string, signal: AbortSignal): Prom
       kind: "text",
       text: ((await got.json()) as { pages: { text: string }[] }).pages.map((p) => p.text).join("\n\n"),
     };
+  if (link.kind === "sheet") {
+    const pages = ((await got.json()) as { pages: { sheet?: string; rows?: string[][]; number: number }[] }).pages;
+    return {
+      name: link.name,
+      kind: "sheet",
+      sheets: pages.map((p) => ({ name: p.sheet ?? `Sheet ${p.number}`, rows: p.rows ?? [] })),
+    };
+  }
+  if (link.kind === "image") return { name: link.name, kind: "image", url: URL.createObjectURL(await got.blob()) };
   const { openPdf } = await import("./pdf"); // large, so it loads only when a file is opened
   return { name: link.name, kind: "pdf", pdf: await openPdf(new Uint8Array(await got.arrayBuffer())) };
 }
@@ -77,6 +92,7 @@ function useFile(matterId: string, fileId: string | undefined) {
     let mine: Opened | undefined;
     const close = () => {
       if (mine?.kind === "pdf") mine.pdf.close();
+      if (mine?.kind === "image") URL.revokeObjectURL(mine.url);
     };
     setFile(undefined);
     setError(undefined);
@@ -115,7 +131,7 @@ export function FileView({ matter, place, onPage }: { matter: Matter; place: Pla
   });
   const { file, error, again } = useFile(matterId, place.file ?? cited.data?.fileId);
   const [zoom, setZoom] = useState(1);
-  const pages = file?.kind === "pdf" ? file.pdf.pages : 1;
+  const pages = file?.kind === "pdf" ? file.pdf.pages : file?.kind === "sheet" ? Math.max(file.sheets.length, 1) : 1;
   const page = Math.min(place.page ?? cited.data?.page ?? 1, pages);
   const words = file?.kind === "text" || cited.data?.page === page ? cited.data?.text : undefined; // a Word file has no pages
   const step = zooms.indexOf(zoom);
@@ -131,6 +147,15 @@ export function FileView({ matter, place, onPage }: { matter: Matter; place: Pla
           </span>{" "}
           <span className="font-semibold">{file?.name ?? cited.data?.name ?? "File"}</span>
         </p>
+        {file?.kind === "sheet" && pages > 1 && (
+          <nav aria-label="Sheets" className="flex flex-wrap items-center gap-2 text-[13px]">
+            {file.sheets.map((sheet, i) => (
+              <Button key={sheet.name + String(i)} quiet aria-current={page === i + 1} onClick={() => onPage(i + 1)}>
+                {sheet.name}
+              </Button>
+            ))}
+          </nav>
+        )}
         {file?.kind === "pdf" && (
           <div className="flex flex-wrap items-center gap-2 text-[13px]">
             {pages > 1 && (
@@ -165,6 +190,17 @@ export function FileView({ matter, place, onPage }: { matter: Matter; place: Pla
         {!file && !error && !cited.error && <Waiting>Opening the file…</Waiting>}
         {file?.kind === "pdf" && <PdfSheet pdf={file.pdf} page={page} zoom={zoom} cited={words} />}
         {file?.kind === "text" && <WordText text={file.text} cited={words} />}
+        {file?.kind === "sheet" && <SheetView sheet={file.sheets[page - 1]} cited={words} />}
+        {file?.kind === "image" && (
+          <figure className="m-0 mx-auto max-w-[1100px]">
+            <img
+              src={file.url}
+              alt={file.name}
+              className="block h-auto max-w-full rounded border border-line bg-page"
+            />
+            {words && <Unmarked cited={words} why="The words read from this photo:" />}
+          </figure>
+        )}
       </main>
     </div>
   );
@@ -245,6 +281,37 @@ function PdfSheet({ pdf, page, zoom, cited }: { pdf: Pdf; page: number; zoom: nu
 }
 
 /** A Word file opens as plain text. It is only ever text, so nothing in it can load or run. */
+/** One sheet of a workbook, as the cells were last saved. The cited row is marked. */
+function SheetView({ sheet, cited }: { sheet?: Tab; cited?: string }) {
+  const mark = useRef<HTMLTableRowElement>(null);
+  const hit = cited ? sheet?.rows.findIndex((r) => r.some((c) => c && cited.includes(c))) : -1;
+  useEffect(() => {
+    mark.current?.scrollIntoView?.({ block: "center" });
+  }, [sheet, cited]);
+  if (!sheet || sheet.rows.length === 0) return <p className="m-0 text-soft">This sheet is empty.</p>;
+  const width = Math.max(...sheet.rows.map((r) => r.length));
+  return (
+    <div className="mx-auto max-w-full overflow-auto rounded border border-line bg-page">
+      <table className="border-collapse text-[13px]">
+        <tbody>
+          {sheet.rows.map((row, i) => (
+            <tr key={i} ref={i === hit ? mark : undefined} className={i === hit ? "bg-wait/35" : undefined}>
+              <th scope="row" className="border border-line px-2 py-1 text-right font-normal text-soft tabular-nums">
+                {i + 1}
+              </th>
+              {Array.from({ length: width }, (_, j) => (
+                <td key={j} className="border border-line px-2 py-1 align-top whitespace-pre-wrap">
+                  {row[j] ?? ""}
+                </td>
+              ))}
+            </tr>
+          ))}
+        </tbody>
+      </table>
+    </div>
+  );
+}
+
 function WordText({ text, cited }: { text: string; cited?: string }) {
   const mark = useRef<HTMLElement>(null);
   useEffect(() => {
@@ -257,7 +324,7 @@ function WordText({ text, cited }: { text: string; cited?: string }) {
         <Unmarked cited={cited} why="The exact place of the cited words couldn't be marked. They read:" />
       )}
       <article className="mx-auto max-w-[820px] rounded border border-line bg-page px-6 py-6 whitespace-pre-wrap wrap-anywhere md:px-10">
-        <p className="mt-0 mb-4 text-[13px] text-soft">This is the text of the Word file, without its layout.</p>
+        <p className="mt-0 mb-4 text-[13px] text-soft">This is the text we read from the file, without its layout.</p>
         {span ? (
           <>
             {text.slice(0, span[0])}

@@ -14,20 +14,24 @@ const LIMIT = 200 * 1024 * 1024;
 // Files that share a name are told apart by when they came, to the minute.
 const added = new Intl.DateTimeFormat("en-IN", { dateStyle: "medium", timeStyle: "short", timeZone: "Asia/Kolkata" });
 
+/** What can be added. The name is a first sieve only: each file is checked for what it really is. */
+export const ACCEPT = ".pdf,.docx,.xlsx,.pptx,.jpg,.jpeg,.png,.eml,.zip";
+
 /** Says what is wrong with a file before anything is sent. */
 export function refuse(file: { name: string; size: number }): string | undefined {
-  if (!/\.(pdf|docx)$/i.test(file.name)) return "Only PDF and Word (.docx) files can be read.";
+  if (!/\.(pdf|docx|xlsx|pptx|jpe?g|png|eml|zip)$/i.test(file.name))
+    return "Only PDF, Word, Excel and PowerPoint files, photos (JPG, PNG), e-mails (.eml) and zip files can be added.";
   if (file.size === 0) return "This file is empty.";
   if (file.size > LIMIT) return "This file is larger than 200 MB.";
 }
 
 /** The file goes straight to storage with a link that works once, for this size. */
-export async function upload(matterId: string, file: File, folderId?: string): Promise<void> {
+export async function upload(matterId: string, file: File, folderId?: string, path?: string): Promise<void> {
   const params = { path: { matterId } };
   const made = await read(
     core.POST("/v1/matters/{matterId}/files", {
       params,
-      body: { name: file.name, bytes: file.size, ...(folderId ? { folderId } : {}) },
+      body: { name: file.name, bytes: file.size, ...(folderId ? { folderId } : {}), ...(path ? { path } : {}) },
     }),
   );
   const sent = await fetch(made.uploadUrl, {
@@ -51,8 +55,45 @@ const busy: Partial<Record<MatterFile["status"], string>> = {
   indexing: "Making it searchable…",
 };
 
-export function Status({ d, matterId }: { d: MatterFile; matterId?: string }) {
+/** The folders a file came in, from a folder that was chosen or dropped whole. */
+export function folderOf(file: File & { path?: string }): string {
+  const whole = file.webkitRelativePath || file.path || "";
+  const cut = whole.replace(/^\/+/, "").lastIndexOf("/");
+  return cut > 0 ? whole.replace(/^\/+/, "").slice(0, cut) : "";
+}
+
+/** Every file in what was dropped, folders included, each with the folders it sat in. */
+export async function dropped(e: DragEvent): Promise<{ file: File; path: string }[]> {
+  const entries = [...e.dataTransfer.items].map((i) => i.webkitGetAsEntry?.()).filter((x) => !!x);
+  if (entries.length === 0) return [...e.dataTransfer.files].map((file) => ({ file, path: "" }));
+  const out: { file: File; path: string }[] = [];
+  const walk = async (entry: FileSystemEntry, path: string): Promise<void> => {
+    if (out.length >= 2000) return;
+    if (entry.isFile) {
+      const file = await new Promise<File>((ok, no) => (entry as FileSystemFileEntry).file(ok, no));
+      out.push({ file, path });
+      return;
+    }
+    const reader = (entry as FileSystemDirectoryEntry).createReader();
+    const inside = path ? `${path}/${entry.name}` : entry.name;
+    for (;;) {
+      const batch = await new Promise<FileSystemEntry[]>((ok, no) => reader.readEntries(ok, no));
+      if (batch.length === 0) return;
+      for (const child of batch) await walk(child, inside);
+    }
+  };
+  for (const entry of entries) await walk(entry, "");
+  return out;
+}
+
+export function Status({ d, matterId, parts }: { d: MatterFile; matterId?: string; parts?: number }) {
   if (d.status === "failed") return <Label look="gap">{d.problem}</Label>;
+  if (d.status === "unpacked")
+    return (
+      <Label look="ok">
+        Opened: {parts ?? 0} {parts === 1 ? "file" : "files"} added from it
+      </Label>
+    );
   if (d.status === "needs_password") return <Label look="warn">Needs a password</Label>;
   if (d.status === "duplicate") {
     // The file it copies is left out once it is in the trash or erased.
@@ -118,7 +159,7 @@ export function AttachFiles({ matterId }: { matterId: string }) {
         ref={picker}
         type="file"
         multiple
-        accept=".pdf,.docx"
+        accept={ACCEPT}
         aria-label="Choose files"
         className="hidden"
         onChange={(e) => {
@@ -162,6 +203,7 @@ export function MatterFiles({ matter }: { matter: Matter }) {
   const [sending, setSending] = useState<Sending[]>([]);
   const [over, setOver] = useState(false);
   const picker = useRef<HTMLInputElement>(null);
+  const whole = useRef<HTMLInputElement | null>(null);
   const next = useRef(0);
   const folders = useFolders(matter.id);
   const [open, setOpen] = useState<Shelf>("all");
@@ -179,8 +221,10 @@ export function MatterFiles({ matter }: { matter: Matter }) {
   const canAdd = matter.role !== "viewer" && matter.status === "active";
 
   const folder = folders.data?.find((f) => f.id === open);
-  const add = async (files: File[]) => {
-    const jobs = files.map((file) => ({ file, key: next.current++, problem: refuse(file) }));
+  const add = async (files: { file: File; path: string }[]) => {
+    const jobs = files
+      .filter(({ file }) => !/(^|\/)(\.|__MACOSX)/.test(file.name) && file.name !== "Thumbs.db")
+      .map(({ file, path }) => ({ file, path, key: next.current++, problem: refuse(file) }));
     setSending((s) => [
       ...s.filter((x) => !x.problem),
       ...jobs.map(({ file, key, problem }) => ({ key, name: file.name, problem })),
@@ -188,9 +232,9 @@ export function MatterFiles({ matter }: { matter: Matter }) {
     const queue = jobs.filter((j) => !j.problem);
     const worker = async () => {
       for (let j = queue.shift(); j; j = queue.shift()) {
-        const { key: k, file } = j;
+        const { key: k, file, path } = j;
         try {
-          await upload(matter.id, file, folder?.id);
+          await upload(matter.id, file, folder?.id, path);
           setSending((s) => s.filter((x) => x.key !== k));
         } catch {
           setSending((s) =>
@@ -205,7 +249,7 @@ export function MatterFiles({ matter }: { matter: Matter }) {
   const drop = (e: DragEvent) => {
     e.preventDefault();
     setOver(false);
-    if (canAdd) void add([...e.dataTransfer.files]);
+    if (canAdd) void dropped(e).then(add);
   };
   const shelf: Shelf = open === "all" || (open === "none" && folders.data?.length) || folder ? open : "all"; // the open folder may have been deleted
   const docs = list.data ?? [],
@@ -260,14 +304,31 @@ export function MatterFiles({ matter }: { matter: Matter }) {
                 ref={picker}
                 type="file"
                 multiple
-                accept=".pdf,.docx"
+                accept={ACCEPT}
                 aria-label="Choose files"
                 className="hidden"
                 onChange={(e) => {
-                  void add([...(e.target.files ?? [])]);
+                  void add([...(e.target.files ?? [])].map((file) => ({ file, path: "" })));
                   e.target.value = "";
                 }}
               />
+              <input
+                ref={(el) => {
+                  whole.current = el;
+                  el?.setAttribute("webkitdirectory", "");
+                }}
+                type="file"
+                multiple
+                aria-label="Choose a folder"
+                className="hidden"
+                onChange={(e) => {
+                  void add([...(e.target.files ?? [])].map((file) => ({ file, path: folderOf(file) })));
+                  e.target.value = "";
+                }}
+              />
+              <Button quiet onClick={() => whole.current?.click()}>
+                Add a folder
+              </Button>
               <Button onClick={() => picker.current?.click()}>Add files</Button>
             </>
           )}
@@ -326,7 +387,7 @@ export function MatterFiles({ matter }: { matter: Matter }) {
                 : docs.length
                   ? "Nothing is in here yet."
                   : canAdd
-                    ? "Add PDF or Word files, or drop them here. Scanned pages are read too."
+                    ? "Add PDF, Word, Excel or PowerPoint files, photos, e-mails or zips, or drop them or a whole folder here. Scanned pages are read too."
                     : "No files have been added yet."}
             </p>
           )}
@@ -369,6 +430,11 @@ export function MatterFiles({ matter }: { matter: Matter }) {
                       {d.pages} {d.pages === 1 ? "page" : "pages"}
                     </span>
                   )}
+                  {d.path && (
+                    <span className="shrink-0 truncate text-sm text-soft" title={d.path}>
+                      {d.path}
+                    </span>
+                  )}
                   {(name || shelf === "all") && d.folderId && (
                     <span className="shrink-0 text-sm text-soft">
                       {folders.data?.find((f) => f.id === d.folderId)?.name}
@@ -376,7 +442,7 @@ export function MatterFiles({ matter }: { matter: Matter }) {
                   )}
                 </span>
                 <div className="flex flex-wrap items-start justify-end gap-x-3 gap-y-2">
-                  <Status d={d} matterId={matter.id} />
+                  <Status d={d} matterId={matter.id} parts={docs.filter((x) => x.partOf === d.id).length} />
                   {canAdd && d.status === "needs_password" && <Unlock matterId={matter.id} d={d} />}
                   {canAdd && d.status === "duplicate" && <ReadAnyway matterId={matter.id} d={d} />}
                   {d.status === "ready" && <SaveFile matterId={matter.id} id={d.id} name={d.name} />}
