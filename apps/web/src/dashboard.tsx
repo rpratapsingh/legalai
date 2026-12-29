@@ -114,7 +114,7 @@ export function Dashboard({ matter }: { matter: Matter }) {
               what="Papers that disagree"
             />
             <Tile
-              to="/matters/$matterId/findings"
+              to="/matters/$matterId/requisitions"
               matterId={matter.id}
               n={b.counts.missing}
               what="Papers named but missing"

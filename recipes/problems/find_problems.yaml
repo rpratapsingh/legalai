@@ -1,6 +1,6 @@
 # Written by lawyers and engineers. Raise the version with every change.
 name: find_problems
-version: 1
+version: 2
 job: bulk_review
 limits:
   files: 200
@@ -13,6 +13,7 @@ read: |
     risk: a term or fact that exposes someone, such as a penalty, a short deadline, an admission or an unlimited liability.
     missing_paper: the text says that another paper exists, such as an annexure, a receipt, a reply or an earlier notice. Name that paper in the title.
   Give each problem a title of one plain sentence, and how serious it is: high, medium or low.
+  For a missing paper, high means the matter cannot be judged without it, such as the agreement sued on; low means it is only mentioned in passing.
   statements: facts that another document could contradict, such as a date, an amount, who did something, or whether something happened. Give only the label and the quote.
   If there is nothing to report, return empty lists. Do not invent problems.
 compare: |

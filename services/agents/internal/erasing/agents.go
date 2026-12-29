@@ -56,7 +56,7 @@ func eraseAgents(ctx context.Context, tx pgx.Tx, what firmdb.Erased, passages []
 		+ (SELECT count(*) FROM agents.parts WHERE firm_id = $1 AND matter_id = $2 AND file_id = $3)
 		+ (SELECT count(*) FROM agents.problem_files WHERE firm_id = $1 AND matter_id = $2 AND file_id = $3)
 		+ (SELECT count(*) FROM agents.table_rows WHERE firm_id = $1 AND matter_id = $2 AND file_id = $3)
-		+ (SELECT count(*) FROM agents.problems WHERE firm_id = $1 AND matter_id = $2 AND sources <> agents.scrub(sources, $6, $4))
+		+ (SELECT count(*) FROM agents.problems WHERE firm_id = $1 AND matter_id = $2 AND (answered_by = $3 OR sources <> agents.scrub(sources, $6, $4)))
 		+ (SELECT count(*) FROM agents.contract_reviews WHERE firm_id = $1 AND matter_id = $2 AND file_id = $3)
 		+ (SELECT count(*) FROM agents.draft_files WHERE firm_id = $1 AND matter_id = $2 AND file_id = $3)
 		+ (SELECT count(*) FROM agents.draft_paragraphs WHERE firm_id = $1 AND matter_id = $2 AND sources <> agents.scrub(sources, $6, $4))
@@ -95,6 +95,8 @@ func eraseAgents(ctx context.Context, tx pgx.Tx, what firmdb.Erased, passages []
 		{`DELETE FROM agents.parts WHERE firm_id = $1 AND matter_id = $2 AND file_id = $3`, ofFile},
 		{`DELETE FROM agents.statements WHERE firm_id = $1 AND matter_id = $2 AND file_id = $3`, ofFile},
 		{`DELETE FROM agents.problem_files WHERE firm_id = $1 AND matter_id = $2 AND file_id = $3`, ofFile},
+		// A paper it was given for is missing again.
+		{`UPDATE agents.problems SET answered_by = NULL WHERE firm_id = $1 AND matter_id = $2 AND answered_by = $3`, ofFile},
 		{`UPDATE agents.problems SET sources = agents.scrub(sources, $3, $4) WHERE firm_id = $1 AND matter_id = $2 AND sources <> agents.scrub(sources, $3, $4)`, scrub},
 		{`DELETE FROM agents.cell_edits WHERE firm_id = $1 AND matter_id = $2 AND cell_id IN (SELECT id FROM agents.table_cells WHERE file_id = $3)`, ofFile},
 		{`DELETE FROM agents.cell_points WHERE firm_id = $1 AND matter_id = $2 AND cell_id IN (SELECT id FROM agents.table_cells WHERE file_id = $3)`, ofFile},

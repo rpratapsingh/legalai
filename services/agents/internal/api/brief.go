@@ -22,6 +22,7 @@ import (
 func (s *server) GetBrief(ctx context.Context, req GetBriefRequestObject) (GetBriefResponseObject, error) {
 	who := authz.From(ctx)
 	out := Brief{State: BriefStateNone, Paragraphs: []BriefParagraph{}, Deadlines: []Deadline{}}
+	var given []string // files given for papers that were missing
 	err := s.DB.Write(ctx, who, func(tx pgx.Tx) error {
 		if err := visible(ctx, tx, req.MatterId); err != nil {
 			return err
@@ -65,30 +66,31 @@ func (s *server) GetBrief(ctx context.Context, req GetBriefRequestObject) (GetBr
 		}); err != nil {
 			return err
 		}
-		return tx.QueryRow(ctx, `SELECT count(*) FILTER (WHERE kind='contradiction'), count(*) FILTER (WHERE kind='missing_paper'), count(*) FILTER (WHERE kind='risk'),
-			(SELECT count(*) FROM agents.dates WHERE matter_id=$1 AND review<>'dismissed'), (SELECT count(*) FROM agents.drafts WHERE matter_id=$1)
-			FROM agents.problems WHERE matter_id=$1 AND review='open'`, req.MatterId).Scan(&out.Counts.Disagreements, &out.Counts.Missing, &out.Counts.Risks, &out.Counts.Dates, &out.Counts.Drafts)
+		return tx.QueryRow(ctx, `SELECT count(*) FILTER (WHERE kind='contradiction' AND review='open'), count(*) FILTER (WHERE kind='missing_paper'), count(*) FILTER (WHERE kind='risk' AND review='open'),
+			(SELECT count(*) FROM agents.dates WHERE matter_id=$1 AND review<>'dismissed'), (SELECT count(*) FROM agents.drafts WHERE matter_id=$1), coalesce(array_agg(answered_by::text) FILTER (WHERE answered_by IS NOT NULL), '{}')
+			FROM agents.problems WHERE matter_id=$1 AND review<>'dismissed'`, req.MatterId).Scan(&out.Counts.Disagreements, &out.Counts.Missing, &out.Counts.Risks, &out.Counts.Dates, &out.Counts.Drafts, &given)
 	})
 	if err != nil {
 		return nil, err
 	}
-	if len(out.Paragraphs) > 0 { // a file in the trash is gone from every source at once
-		files, err := s.Core.ListReadyFiles(authz.Pass(ctx, who), &corepb.ListReadyFilesRequest{MatterId: req.MatterId.String()})
-		if err != nil {
-			return nil, err
-		}
-		ready := map[string]bool{}
-		for _, f := range files.Files {
-			ready[f.Id] = true
-		}
-		out.Paragraphs = slices.DeleteFunc(out.Paragraphs, func(p BriefParagraph) bool {
-			gone := slices.ContainsFunc(p.Sources, func(s BriefSource) bool { return !ready[s.FileId.String()] })
-			if gone {
-				out.Hidden++
-			}
-			return gone
-		})
+	// A file in the trash is gone from every source at once, and a paper it was
+	// given for is missing again.
+	ready, err := s.usable(ctx, req.MatterId, len(out.Paragraphs)+len(given) > 0)
+	if err != nil {
+		return nil, err
 	}
+	for _, f := range given {
+		if ready[f] {
+			out.Counts.Missing--
+		}
+	}
+	out.Paragraphs = slices.DeleteFunc(out.Paragraphs, func(p BriefParagraph) bool {
+		gone := slices.ContainsFunc(p.Sources, func(s BriefSource) bool { return !ready[s.FileId.String()] })
+		if gone {
+			out.Hidden++
+		}
+		return gone
+	})
 	return GetBrief200JSONResponse(out), nil
 }
 
