@@ -120,7 +120,9 @@ export function ModelRecord({ matter, work }: { matter: Matter; work?: string })
       {list.isPending && <Waiting>Loading the record…</Waiting>}
       {list.error && <ErrorNote error={list.error} retry={() => void list.refetch()} />}
       {!list.isPending && !list.error && calls.length === 0 && (
-        <p className="text-soft">No model call has been made for this yet.</p>
+        <p className="text-soft">
+          No model call to show for this. The calls that wrote somebody's own document are shown only to them.
+        </p>
       )}
       {calls.length > 0 && (
         <table className="w-full border-collapse text-[13px]">

@@ -21,6 +21,7 @@ import (
 	"legalai.local/legalai/libs/go/firmdb"
 	"legalai.local/legalai/libs/go/testdb"
 	"legalai.local/legalai/recipes"
+	"legalai.local/legalai/services/agents/internal/tasks"
 	"legalai.local/legalai/services/agents/migrations"
 	coredb "legalai.local/legalai/services/core/migrations"
 )
@@ -289,6 +290,14 @@ func TestOnlyRequestsForADocumentGetItsTools(t *testing.T) {
 		if recipeFor(q) != documents {
 			t.Errorf("%q did not get the tools for documents", q)
 		}
+	}
+	for _, q := range []string{"Write a letter to the supplier as a Word file", "Please draft a reply to their notice, without a template", "Prepare a legal notice in Word"} {
+		if recipeFor(q) != tasks.Document {
+			t.Errorf("%q does not write a document", q)
+		}
+	}
+	if q := "Check the agreement against our playbook and write a letter as a Word file"; recipeFor(q) != documents {
+		t.Errorf("%q does not check the contract", q)
 	}
 	known, err := recipes.LoadAgents()
 	if err != nil || known[documents].Version < 1 {

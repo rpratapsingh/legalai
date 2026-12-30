@@ -6,6 +6,7 @@ import { afterEach, beforeEach, expect, test, vi } from "vitest";
 import { sameAs } from "./ask";
 import { TaskBlock, took } from "./task";
 import { view } from "./useTask";
+import { DocumentCard } from "./writtendocuments";
 
 class Stream extends EventTarget {
   static CLOSED = 2;
@@ -95,6 +96,7 @@ function show(t: Task, over: Partial<Parameters<typeof TaskBlock>[0]> = {}) {
     onEnd: vi.fn(),
     onAsks: vi.fn(),
     onPart: vi.fn(),
+    onDocument: vi.fn(),
     ...over,
   };
   render(
@@ -334,4 +336,32 @@ test("asking again keeps the wish for a plan, so nothing starts without a yes", 
     planFirst: true,
     kind: "counterview",
   });
+});
+
+test("a document it wrote opens from the thread, and only for who may open it", async () => {
+  const wrote: TaskEvent = { number: 3, kind: "written_document", writtenDocument: { id: "w1" } };
+  show(task({ kind: "document", status: "answered", events: [wrote] }));
+  vi.stubGlobal(
+    "fetch",
+    vi.fn(async () => new Response(null, { status: 404 })),
+  );
+  cleanup();
+  render(
+    <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
+      <DocumentCard documentId="w1" onOpen={vi.fn()} />
+    </QueryClientProvider>,
+  );
+  expect(await screen.findByText(/Only the person who asked for it can open it/)).toBeTruthy();
+  expect(view([wrote]).document).toBe("w1");
+});
+
+test("when no template was chosen, the document can be written without one", async () => {
+  const looked: TaskEvent = {
+    number: 1,
+    kind: "step",
+    step: { id: "a", tool: "search_library", now: "Looking", done: "Looked", status: "done" },
+  };
+  const { onWrite } = show(task({ status: "answered", events: [looked, answer] }), { onWrite: vi.fn() });
+  await userEvent.click(screen.getByRole("button", { name: "Write it without a template" }));
+  expect(onWrite).toHaveBeenCalled();
 });

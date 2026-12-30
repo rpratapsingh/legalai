@@ -206,12 +206,17 @@ func (a *Activities) planChecks(ctx context.Context, t task, files []*corepb.Rea
 		return nil, job.Plain("reading the limit", err)
 	}
 	l := t.recipe.Limits
+	changes, stands := "Sends nothing and changes nothing. What it proposes waits for you.", "Shows no point without a source you can open, and a second reader checks the whole answer."
+	if t.writesDocument() {
+		changes = "Sends nothing and changes nothing else. It writes one document that only you can open until you add it to the matter."
+		stands = "Marks everything in the document that has no source, and a second reader checks the rest."
+	}
 	return []PlanCheck{
 		reads,
 		{"Looks only in sources that are switched on: this matter, the law library and the firm library. Nothing on the internet.", judged},
-		{"Sends nothing and changes nothing. What it proposes waits for you.", judged},
+		{changes, judged},
 		{fmt.Sprintf("Stops by itself after %d turns, %d lookups or %d minutes of work.", l.Turns, l.Calls, l.Minutes), l.Turns > 0 && l.Calls > 0 && l.Minutes > 0},
-		{"Shows no point without a source you can open, and a second reader checks the whole answer.", true},
+		{stands, true},
 		limit,
 	}, nil
 }

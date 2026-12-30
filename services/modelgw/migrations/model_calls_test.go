@@ -118,6 +118,21 @@ func TestOnlyOwnersAndEditorsReadARecord(t *testing.T) {
 	}
 }
 
+// The calls that wrote a document hold its words, so only its author reads them.
+func TestOnlyItsAuthorReadsTheRecordOfADocument(t *testing.T) {
+	w := setup(t)
+	id := w.record(w.matter, "p1", "Dear Sir.")
+	w.sql("UPDATE modelgw.model_calls SET work='task:'||gen_random_uuid()||'/written', person_id=$2 WHERE id=$1", id, w.editor)
+	for who, want := range map[uuid.UUID]int{w.owner: 0, w.editor: 1, w.viewer: 0, w.boss: 0} {
+		if got := w.as(w.firm, who, "SELECT count(*) FROM modelgw.model_calls"); got != want {
+			t.Errorf("%v sees %d calls", who, got)
+		}
+		if got := w.as(w.firm, who, "SELECT count(*) FROM modelgw.model_call_sources"); got != 2*want {
+			t.Errorf("%v sees %d sources", who, got)
+		}
+	}
+}
+
 func TestARecordCannotBeChanged(t *testing.T) {
 	w := setup(t)
 	id := w.record(w.matter, "p1", "It stopped.")

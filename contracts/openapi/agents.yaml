@@ -189,6 +189,36 @@ paths:
       description: "400 while something is open. Any later change takes it back."
       requestBody: { required: true, content: { application/json: { schema: { $ref: "#/components/schemas/DraftReady" } } } }
       responses: { "204": { description: saved } }
+  /v1/matters/{matterId}/written-documents:
+    parameters: [{ $ref: "#/components/parameters/MatterId" }]
+    get: { operationId: listWrittenDocuments, description: "Documents written without a template, newest first: the person's own, and those added to the matter.", responses: { "200": { description: ok, content: { application/json: { schema: { $ref: "#/components/schemas/WrittenDocumentList" } } } } } }
+  /v1/written-documents/{documentId}:
+    parameters: [{ $ref: "#/components/parameters/WrittenDocumentId" }, { name: version, in: query, description: "An earlier version. The one in use when left out.", schema: { type: integer, minimum: 1 } }]
+    get: { operationId: getWrittenDocument, description: "404 for everyone but the person it was written for, until it is added to the matter.", responses: { "200": { description: ok, content: { application/json: { schema: { $ref: "#/components/schemas/WrittenDocument" } } } } } }
+  /v1/written-documents/{documentId}/versions:
+    parameters: [{ $ref: "#/components/parameters/WrittenDocumentId" }]
+    get: { operationId: listWrittenVersions, responses: { "200": { description: ok, content: { application/json: { schema: { $ref: "#/components/schemas/WrittenVersionList" } } } } } }
+    post:
+      operationId: saveWrittenVersion
+      description: "Saves the words as a new version, or brings an earlier one back as a new one. 409 when somebody saved since the version it was based on. Sending the same id again saves once. Our code decides what still rests on its sources: a paragraph with other words is the lawyer's own."
+      requestBody: { required: true, content: { application/json: { schema: { $ref: "#/components/schemas/NewWrittenVersion" } } } }
+      responses: { "204": { description: saved } }
+  /v1/written-documents/{documentId}/ready:
+    parameters: [{ $ref: "#/components/parameters/WrittenDocumentId" }]
+    put:
+      operationId: setWrittenDocumentReady
+      description: "400 while something is open, 409 when somebody saved since. Any later save takes it back."
+      requestBody: { required: true, content: { application/json: { schema: { $ref: "#/components/schemas/WrittenReady" } } } }
+      responses: { "204": { description: saved } }
+  /v1/written-documents/{documentId}/add:
+    parameters: [{ $ref: "#/components/parameters/WrittenDocumentId" }]
+    post: { operationId: addWrittenDocument, description: "Adds it to the matter, for everyone on it. This cannot be taken back.", responses: { "204": { description: added } } }
+  /v1/written-documents/{documentId}/export:
+    parameters: [{ $ref: "#/components/parameters/WrittenDocumentId" }, { name: sources, in: query, description: "The working copy, with the sources and with what is still to be checked.", schema: { type: boolean, default: false } }]
+    get:
+      operationId: exportWrittenDocument
+      description: "The saved version in use as a Word file. One that is not ready says so at the top. Written to the activity log first."
+      responses: { "200": { description: the file, headers: { Content-Disposition: { schema: { type: string } } }, content: { application/octet-stream: { schema: { type: string, format: binary } } } } }
   /v1/draft-sections/{sectionId}/versions:
     parameters: [{ $ref: "#/components/parameters/SectionId" }]
     get: { operationId: listSectionVersions, responses: { "200": { description: ok, content: { application/json: { schema: { $ref: "#/components/schemas/SectionVersions" } } } } } }
@@ -370,6 +400,7 @@ components:
     ReviewId: { name: reviewId, in: path, required: true, schema: { type: string, format: uuid } }
     RuleId: { name: ruleId, in: path, required: true, schema: { type: string, format: uuid } }
     DraftId: { name: draftId, in: path, required: true, schema: { type: string, format: uuid } }
+    WrittenDocumentId: { name: documentId, in: path, required: true, schema: { type: string, format: uuid } }
     SectionId: { name: sectionId, in: path, required: true, schema: { type: string, format: uuid } }
     ParagraphId: { name: paragraphId, in: path, required: true, schema: { type: string, format: uuid } }
     PartId: { name: partId, in: path, required: true, schema: { type: string, format: uuid } }
@@ -397,7 +428,7 @@ components:
       type: object
       required: [id, text]
       properties: { id: { type: string, format: uuid }, threadId: { type: string, format: uuid, description: Leave out to start a new thread. }, text: { type: string, minLength: 1, maxLength: 4000 }, confirmed: { type: boolean, description: The person said this is for their matter. }, fileIds: { type: array, maxItems: 1000, description: "Read only these files of the matter. Every file when left out.", items: { type: string, format: uuid } }, readThreads: { type: array, maxItems: 3, description: "Other threads of this matter to take into account. What was asked and answered there is context; it is never a source.", items: { type: string, format: uuid } }, length: { $ref: "#/components/schemas/Length" }, planFirst: { type: boolean, description: Show the plan and wait for the lawyer before any work starts. }, kind: { $ref: "#/components/schemas/TaskKind" } }
-    TaskKind: { type: string, enum: [answer, counterview], description: "A counterview is what the other side could argue, with our reply to each point." }
+    TaskKind: { type: string, enum: [answer, counterview, document], description: "A counterview is what the other side could argue, with our reply to each point. A document is written without a template, for the person who asked." }
     NewPlanDecision: { type: object, required: [planId, how], properties: { planId: { type: string, format: uuid }, how: { $ref: "#/components/schemas/PlanDecisionHow" }, text: { type: string, maxLength: 1000, description: "What to change. Only for change." } } }
     PlanDecisionHow: { type: string, enum: [approve, change, reject] }
     PlanDecision: { type: object, required: [how], properties: { how: { $ref: "#/components/schemas/PlanDecisionHow" }, text: { type: string } } }
@@ -429,7 +460,8 @@ components:
       required: [number, kind]
       properties:
         number: { type: integer }
-        kind: { type: string, enum: [step, note, plan, message, question, reply, paragraph, part, table, draft, contract, proposed_plan, plan_decision, counterpoint, second_reading] }
+        kind: { type: string, enum: [step, note, plan, message, question, reply, paragraph, part, table, draft, contract, proposed_plan, plan_decision, counterpoint, second_reading, written_document] }
+        writtenDocument: { type: object, description: "Which one was written. Its title and words are only for who may open it.", required: [id], properties: { id: { type: string, format: uuid } } }
         table: { $ref: "#/components/schemas/ProposedTable" }
         draft: { $ref: "#/components/schemas/ProposedDraft" }
         contract: { $ref: "#/components/schemas/ProposedReview" }
@@ -516,6 +548,17 @@ components:
     DraftSection: { type: object, required: [id, heading, template, ask, status, version, note, leftOut, paragraphs], properties: { id: { type: string, format: uuid }, heading: { type: string }, template: { type: string }, ask: { type: string }, status: { type: string, enum: [planned, queued, writing, written, failed, stopped] }, version: { type: integer }, note: { type: string }, leftOut: { type: integer, description: What was removed because it did not hold up. }, paragraphs: { type: array, items: { $ref: "#/components/schemas/DraftParagraph" } } } }
     DraftFile: { type: object, required: [fileId, name], properties: { fileId: { type: string, format: uuid }, name: { type: string } } }
     Draft: { type: object, required: [id, matterId, title, template, createdAt, working, ready, open, files, sections], properties: { id: { type: string, format: uuid }, matterId: { type: string, format: uuid }, title: { type: string }, template: { type: string }, createdAt: { type: string, format: date-time }, working: { type: boolean }, searching: { type: string, format: uuid, description: The block a source is being looked for. }, ready: { type: boolean }, open: { type: integer }, files: { type: array, items: { $ref: "#/components/schemas/DraftFile" } }, sections: { type: array, items: { $ref: "#/components/schemas/DraftSection" } } } }
+    WrittenDocumentSummary: { type: object, required: [id, threadId, title, mine, added, ready, open, madeAt], properties: { id: { type: string, format: uuid }, threadId: { type: string, format: uuid }, title: { type: string }, mine: { type: boolean, description: "Written for this person." }, added: { type: boolean, description: "In the matter, for everyone on it. Before that only its own person can open it." }, ready: { type: boolean }, open: { type: integer, description: How much must be settled before it is ready. }, madeAt: { type: string, format: date-time } } }
+    WrittenDocumentList: { type: object, required: [documents], properties: { documents: { type: array, items: { $ref: "#/components/schemas/WrittenDocumentSummary" } } } }
+    WrittenBlockKind: { type: string, enum: [paragraph, heading, numbered, bullet] }
+    WrittenRun: { type: object, description: Words with one look., required: [text], properties: { text: { type: string, maxLength: 20000 }, bold: { type: boolean }, italic: { type: boolean }, underline: { type: boolean } } }
+    WrittenBlock: { type: object, description: "One paragraph, heading or point of a list. Sourced passed the checks, check is open until a lawyer settles it, lawyer was written by a person.", required: [id, kind, level, runs, state, note, confirmed, sources], properties: { id: { type: string, format: uuid }, kind: { $ref: "#/components/schemas/WrittenBlockKind" }, level: { type: integer, description: "1 to 3 for a heading or a point of a list, 0 for a paragraph." }, runs: { type: array, items: { $ref: "#/components/schemas/WrittenRun" } }, state: { type: string, enum: [sourced, check, lawyer] }, note: { type: string }, confirmed: { type: boolean }, sources: { type: array, items: { $ref: "#/components/schemas/DraftSource" } } } }
+    WrittenDocument: { type: object, required: [summary, matterId, version, latest, blocks], properties: { summary: { $ref: "#/components/schemas/WrittenDocumentSummary" }, matterId: { type: string, format: uuid }, version: { type: integer, description: The version these words are from. }, latest: { type: integer, description: The version in use. }, blocks: { type: array, items: { $ref: "#/components/schemas/WrittenBlock" } } } }
+    WrittenVersion: { type: object, required: [version, mine, madeAt], properties: { version: { type: integer }, copyOf: { type: integer, description: The earlier version it brought back. }, mine: { type: boolean }, madeAt: { type: string, format: date-time } } }
+    WrittenVersionList: { type: object, required: [versions], properties: { versions: { type: array, items: { $ref: "#/components/schemas/WrittenVersion" } } } }
+    WrittenBlockEdit: { type: object, required: [kind, runs], properties: { id: { type: string, format: uuid, description: The block these words were in. Left out for a new one. }, kind: { $ref: "#/components/schemas/WrittenBlockKind" }, level: { type: integer }, runs: { type: array, maxItems: 500, items: { $ref: "#/components/schemas/WrittenRun" } }, confirmed: { type: boolean, description: "The lawyer says that a marked block is right. A block with a gap cannot be confirmed." } } }
+    NewWrittenVersion: { type: object, description: "Either title and blocks, or bringBack.", required: [id, basedOn], properties: { id: { type: string, format: uuid }, basedOn: { type: integer, description: The version that was open while editing. }, title: { type: string, maxLength: 200 }, blocks: { type: array, maxItems: 1000, items: { $ref: "#/components/schemas/WrittenBlockEdit" } }, bringBack: { type: integer, description: The earlier version to use again. } } }
+    WrittenReady: { type: object, required: [ready, version], properties: { ready: { type: boolean }, version: { type: integer, description: The version the lawyer saw. } } }
     OutlineSection: { type: object, required: [id, heading, ask], properties: { id: { type: string, format: uuid }, heading: { type: string, maxLength: 200 }, ask: { type: string, maxLength: 2000, description: What it should hold beyond the template's words. } } }
     DraftOutline: { type: object, required: [sections], properties: { sections: { type: array, minItems: 1, maxItems: 60, items: { $ref: "#/components/schemas/OutlineSection" } } } }
     DraftWriting: { type: object, required: [id], properties: { id: { type: string, format: uuid }, sections: { type: array, maxItems: 60, items: { type: string, format: uuid } } } }

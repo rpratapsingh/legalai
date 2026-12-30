@@ -67,12 +67,15 @@ export function ExportButtons({
   service = "agents",
   query = "",
   only,
+  label,
 }: {
   path: string;
   name: string;
   service?: "agents" | "core";
   query?: string;
   only?: keyof typeof kinds;
+  /** What the button says, when "Word" is not enough. */
+  label?: string;
 }) {
   const save = useMutation({
     mutationFn: async (as: keyof typeof kinds) => {
@@ -90,11 +93,11 @@ export function ExportButtons({
             key={k}
             quiet
             disabled={save.isPending}
-            aria-label={`Save as ${kinds[k].label}`}
+            aria-label={label ? `${label}, as ${kinds[k].label}` : `Save as ${kinds[k].label}`}
             onClick={() => save.mutate(k)}
           >
             <Download size={13} aria-hidden />
-            {kinds[k].label}
+            {label ?? kinds[k].label}
           </Button>
         ))}
       {save.error && <ErrorNote error={save.error} />}

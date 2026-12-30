@@ -155,13 +155,15 @@ var draftFile []byte
 // Draft is the recipe that writes a draft from a template: one rule for filling
 // its gaps, one for a section without fixed wording, and one for finding a source.
 type Draft struct {
-	Name    string      `yaml:"name"`
-	Version int         `yaml:"version"`
-	Job     string      `yaml:"job"`
-	Fill    string      `yaml:"fill"`
-	Write   string      `yaml:"write"`
-	Find    string      `yaml:"find"`
-	Limits  DraftLimits `yaml:"limits"`
+	Name    string `yaml:"name"`
+	Version int    `yaml:"version"`
+	Job     string `yaml:"job"`
+	Fill    string `yaml:"fill"`
+	Write   string `yaml:"write"`
+	Find    string `yaml:"find"`
+	// Document is for a whole document without a template.
+	Document string      `yaml:"document"`
+	Limits   DraftLimits `yaml:"limits"`
 }
 
 type DraftLimits struct {
@@ -177,7 +179,7 @@ func LoadDraft() (d Draft, err error) {
 		return d, fmt.Errorf("recipe write_draft: %w", err)
 	}
 	l := d.Limits
-	if d.Name != "write_draft" || d.Version < 1 || d.Job == "" || d.Fill == "" || d.Write == "" || d.Find == "" || min(l.Files, l.Sections, l.Paragraphs, l.Parallel, l.Sources) < 1 {
+	if d.Name != "write_draft" || d.Version < 1 || d.Job == "" || d.Fill == "" || d.Write == "" || d.Find == "" || d.Document == "" || min(l.Files, l.Sections, l.Paragraphs, l.Parallel, l.Sources) < 1 {
 		return d, errors.New("recipe write_draft has a missing setting")
 	}
 	return d, nil

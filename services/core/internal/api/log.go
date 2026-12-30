@@ -379,7 +379,7 @@ func said(action, about string, detail logDetail) string {
 		if detail.Format == "addin" {
 			return "Put edits of a contract review into Word"
 		}
-		return "Saved " + orElse(map[string]string{"table": "a table", "chronology": "the chronology", "findings": "the findings", "draft": "a draft", "contract": "a contract review"}[detail.What], "a file") + " as " + orElse(map[string]string{"excel": "Excel", "word": "Word"}[detail.Format], "a file")
+		return "Saved " + orElse(map[string]string{"table": "a table", "chronology": "the chronology", "findings": "the findings", "draft": "a draft", "contract": "a contract review", "written_document": "a document legalAI wrote"}[detail.What], "a file") + " as " + orElse(map[string]string{"excel": "Excel", "word": "Word"}[detail.Format], "a file")
 	case "activity.opened":
 		return "Opened the activity log"
 	case "log.exported":
@@ -429,6 +429,12 @@ func decision(on, how string) string {
 		return "Marked a draft as not ready after all"
 	case "draft/outline":
 		return "Changed the outline of a draft"
+	case "written_document/ready":
+		return "Marked a document legalAI wrote as ready"
+	case "written_document/not_ready":
+		return "Marked a document legalAI wrote as not ready after all"
+	case "written_document/added":
+		return "Added a document legalAI wrote to the matter"
 	case "section/version":
 		return "Went back to another version of a section of a draft"
 	case "paragraph/confirmed":

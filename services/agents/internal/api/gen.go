@@ -1150,21 +1150,22 @@ func (e SettledFactHow) Valid() bool {
 
 // Defines values for TaskEventKind.
 const (
-	TaskEventKindContract      TaskEventKind = "contract"
-	TaskEventKindCounterpoint  TaskEventKind = "counterpoint"
-	TaskEventKindDraft         TaskEventKind = "draft"
-	TaskEventKindMessage       TaskEventKind = "message"
-	TaskEventKindNote          TaskEventKind = "note"
-	TaskEventKindParagraph     TaskEventKind = "paragraph"
-	TaskEventKindPart          TaskEventKind = "part"
-	TaskEventKindPlan          TaskEventKind = "plan"
-	TaskEventKindPlanDecision  TaskEventKind = "plan_decision"
-	TaskEventKindProposedPlan  TaskEventKind = "proposed_plan"
-	TaskEventKindQuestion      TaskEventKind = "question"
-	TaskEventKindReply         TaskEventKind = "reply"
-	TaskEventKindSecondReading TaskEventKind = "second_reading"
-	TaskEventKindStep          TaskEventKind = "step"
-	TaskEventKindTable         TaskEventKind = "table"
+	TaskEventKindContract        TaskEventKind = "contract"
+	TaskEventKindCounterpoint    TaskEventKind = "counterpoint"
+	TaskEventKindDraft           TaskEventKind = "draft"
+	TaskEventKindMessage         TaskEventKind = "message"
+	TaskEventKindNote            TaskEventKind = "note"
+	TaskEventKindParagraph       TaskEventKind = "paragraph"
+	TaskEventKindPart            TaskEventKind = "part"
+	TaskEventKindPlan            TaskEventKind = "plan"
+	TaskEventKindPlanDecision    TaskEventKind = "plan_decision"
+	TaskEventKindProposedPlan    TaskEventKind = "proposed_plan"
+	TaskEventKindQuestion        TaskEventKind = "question"
+	TaskEventKindReply           TaskEventKind = "reply"
+	TaskEventKindSecondReading   TaskEventKind = "second_reading"
+	TaskEventKindStep            TaskEventKind = "step"
+	TaskEventKindTable           TaskEventKind = "table"
+	TaskEventKindWrittenDocument TaskEventKind = "written_document"
 )
 
 // Valid indicates whether the value is a known member of the TaskEventKind enum.
@@ -1200,6 +1201,8 @@ func (e TaskEventKind) Valid() bool {
 		return true
 	case TaskEventKindTable:
 		return true
+	case TaskEventKindWrittenDocument:
+		return true
 	default:
 		return false
 	}
@@ -1209,6 +1212,7 @@ func (e TaskEventKind) Valid() bool {
 const (
 	Answer      TaskKind = "answer"
 	Counterview TaskKind = "counterview"
+	Document    TaskKind = "document"
 )
 
 // Valid indicates whether the value is a known member of the TaskKind enum.
@@ -1217,6 +1221,8 @@ func (e TaskKind) Valid() bool {
 	case Answer:
 		return true
 	case Counterview:
+		return true
+	case Document:
 		return true
 	default:
 		return false
@@ -1346,6 +1352,51 @@ func (e Topic) Valid() bool {
 	case Other:
 		return true
 	case Payment:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for WrittenBlockState.
+const (
+	WrittenBlockStateCheck   WrittenBlockState = "check"
+	WrittenBlockStateLawyer  WrittenBlockState = "lawyer"
+	WrittenBlockStateSourced WrittenBlockState = "sourced"
+)
+
+// Valid indicates whether the value is a known member of the WrittenBlockState enum.
+func (e WrittenBlockState) Valid() bool {
+	switch e {
+	case WrittenBlockStateCheck:
+		return true
+	case WrittenBlockStateLawyer:
+		return true
+	case WrittenBlockStateSourced:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for WrittenBlockKind.
+const (
+	WrittenBlockKindBullet    WrittenBlockKind = "bullet"
+	WrittenBlockKindHeading   WrittenBlockKind = "heading"
+	WrittenBlockKindNumbered  WrittenBlockKind = "numbered"
+	WrittenBlockKindParagraph WrittenBlockKind = "paragraph"
+)
+
+// Valid indicates whether the value is a known member of the WrittenBlockKind enum.
+func (e WrittenBlockKind) Valid() bool {
+	switch e {
+	case WrittenBlockKindBullet:
+		return true
+	case WrittenBlockKindHeading:
+		return true
+	case WrittenBlockKindNumbered:
+		return true
+	case WrittenBlockKindParagraph:
 		return true
 	default:
 		return false
@@ -2111,7 +2162,7 @@ type NewTask struct {
 	FileIds *[]openapi_types.UUID `json:"fileIds,omitempty"`
 	Id      openapi_types.UUID    `json:"id"`
 
-	// Kind A counterview is what the other side could argue, with our reply to each point.
+	// Kind A counterview is what the other side could argue, with our reply to each point. A document is written without a template, for the person who asked.
 	Kind *TaskKind `json:"kind,omitempty"`
 
 	// Length How much to write. Medium when left out.
@@ -2126,6 +2177,18 @@ type NewTask struct {
 
 	// ThreadId Leave out to start a new thread.
 	ThreadId *openapi_types.UUID `json:"threadId,omitempty"`
+}
+
+// NewWrittenVersion Either title and blocks, or bringBack.
+type NewWrittenVersion struct {
+	// BasedOn The version that was open while editing.
+	BasedOn int                 `json:"basedOn"`
+	Blocks  *[]WrittenBlockEdit `json:"blocks,omitempty"`
+
+	// BringBack The earlier version to use again.
+	BringBack *int               `json:"bringBack,omitempty"`
+	Id        openapi_types.UUID `json:"id"`
+	Title     *string            `json:"title,omitempty"`
 }
 
 // OutlineSection defines model for OutlineSection.
@@ -2543,7 +2606,7 @@ type Task struct {
 	FileIds []openapi_types.UUID `json:"fileIds"`
 	Id      openapi_types.UUID   `json:"id"`
 
-	// Kind A counterview is what the other side could argue, with our reply to each point.
+	// Kind A counterview is what the other side could argue, with our reply to each point. A document is written without a template, for the person who asked.
 	Kind TaskKind `json:"kind"`
 
 	// Length How much to write. Medium when left out.
@@ -2594,12 +2657,17 @@ type TaskEvent struct {
 
 	// Warning Why a lawyer should look at this paragraph first.
 	Warning *string `json:"warning,omitempty"`
+
+	// WrittenDocument Which one was written. Its title and words are only for who may open it.
+	WrittenDocument *struct {
+		Id openapi_types.UUID `json:"id"`
+	} `json:"writtenDocument,omitempty"`
 }
 
 // TaskEventKind defines model for TaskEvent.Kind.
 type TaskEventKind string
 
-// TaskKind A counterview is what the other side could argue, with our reply to each point.
+// TaskKind A counterview is what the other side could argue, with our reply to each point. A document is written without a template, for the person who asked.
 type TaskKind string
 
 // TaskList defines model for TaskList.
@@ -2738,6 +2806,103 @@ type WorkList struct {
 	Work []WorkItem `json:"work"`
 }
 
+// WrittenBlock One paragraph, heading or point of a list. Sourced passed the checks, check is open until a lawyer settles it, lawyer was written by a person.
+type WrittenBlock struct {
+	Confirmed bool               `json:"confirmed"`
+	Id        openapi_types.UUID `json:"id"`
+	Kind      WrittenBlockKind   `json:"kind"`
+
+	// Level 1 to 3 for a heading or a point of a list, 0 for a paragraph.
+	Level   int               `json:"level"`
+	Note    string            `json:"note"`
+	Runs    []WrittenRun      `json:"runs"`
+	Sources []DraftSource     `json:"sources"`
+	State   WrittenBlockState `json:"state"`
+}
+
+// WrittenBlockState defines model for WrittenBlock.State.
+type WrittenBlockState string
+
+// WrittenBlockEdit defines model for WrittenBlockEdit.
+type WrittenBlockEdit struct {
+	// Confirmed The lawyer says that a marked block is right. A block with a gap cannot be confirmed.
+	Confirmed *bool `json:"confirmed,omitempty"`
+
+	// Id The block these words were in. Left out for a new one.
+	Id    *openapi_types.UUID `json:"id,omitempty"`
+	Kind  WrittenBlockKind    `json:"kind"`
+	Level *int                `json:"level,omitempty"`
+	Runs  []WrittenRun        `json:"runs"`
+}
+
+// WrittenBlockKind defines model for WrittenBlockKind.
+type WrittenBlockKind string
+
+// WrittenDocument defines model for WrittenDocument.
+type WrittenDocument struct {
+	Blocks []WrittenBlock `json:"blocks"`
+
+	// Latest The version in use.
+	Latest   int                    `json:"latest"`
+	MatterId openapi_types.UUID     `json:"matterId"`
+	Summary  WrittenDocumentSummary `json:"summary"`
+
+	// Version The version these words are from.
+	Version int `json:"version"`
+}
+
+// WrittenDocumentList defines model for WrittenDocumentList.
+type WrittenDocumentList struct {
+	Documents []WrittenDocumentSummary `json:"documents"`
+}
+
+// WrittenDocumentSummary defines model for WrittenDocumentSummary.
+type WrittenDocumentSummary struct {
+	// Added In the matter, for everyone on it. Before that only its own person can open it.
+	Added  bool               `json:"added"`
+	Id     openapi_types.UUID `json:"id"`
+	MadeAt time.Time          `json:"madeAt"`
+
+	// Mine Written for this person.
+	Mine bool `json:"mine"`
+
+	// Open How much must be settled before it is ready.
+	Open     int                `json:"open"`
+	Ready    bool               `json:"ready"`
+	ThreadId openapi_types.UUID `json:"threadId"`
+	Title    string             `json:"title"`
+}
+
+// WrittenReady defines model for WrittenReady.
+type WrittenReady struct {
+	Ready bool `json:"ready"`
+
+	// Version The version the lawyer saw.
+	Version int `json:"version"`
+}
+
+// WrittenRun Words with one look.
+type WrittenRun struct {
+	Bold      *bool  `json:"bold,omitempty"`
+	Italic    *bool  `json:"italic,omitempty"`
+	Text      string `json:"text"`
+	Underline *bool  `json:"underline,omitempty"`
+}
+
+// WrittenVersion defines model for WrittenVersion.
+type WrittenVersion struct {
+	// CopyOf The earlier version it brought back.
+	CopyOf  *int      `json:"copyOf,omitempty"`
+	MadeAt  time.Time `json:"madeAt"`
+	Mine    bool      `json:"mine"`
+	Version int       `json:"version"`
+}
+
+// WrittenVersionList defines model for WrittenVersionList.
+type WrittenVersionList struct {
+	Versions []WrittenVersion `json:"versions"`
+}
+
 // As defines model for As.
 type As string
 
@@ -2776,6 +2941,9 @@ type TableId = openapi_types.UUID
 
 // TaskId defines model for TaskId.
 type TaskId = openapi_types.UUID
+
+// WrittenDocumentId defines model for WrittenDocumentId.
+type WrittenDocumentId = openapi_types.UUID
 
 // ExportContractReviewParams defines parameters for ExportContractReview.
 type ExportContractReviewParams struct {
@@ -2882,6 +3050,18 @@ type SettleProblemJSONBodySettled string
 // ExportTableParams defines parameters for ExportTable.
 type ExportTableParams struct {
 	As As `form:"as" json:"as"`
+}
+
+// GetWrittenDocumentParams defines parameters for GetWrittenDocument.
+type GetWrittenDocumentParams struct {
+	// Version An earlier version. The one in use when left out.
+	Version *int `form:"version,omitempty" json:"version,omitempty"`
+}
+
+// ExportWrittenDocumentParams defines parameters for ExportWrittenDocument.
+type ExportWrittenDocumentParams struct {
+	// Sources The working copy, with the sources and with what is still to be checked.
+	Sources *bool `form:"sources,omitempty" json:"sources,omitempty"`
 }
 
 // ReviewCellJSONRequestBody defines body for ReviewCell for application/json ContentType.
@@ -2991,6 +3171,12 @@ type ReviewTimeLimitJSONRequestBody = Decision
 
 // SetTimeLimitStartJSONRequestBody defines body for SetTimeLimitStart for application/json ContentType.
 type SetTimeLimitStartJSONRequestBody = TimeLimitStart
+
+// SetWrittenDocumentReadyJSONRequestBody defines body for SetWrittenDocumentReady for application/json ContentType.
+type SetWrittenDocumentReadyJSONRequestBody = WrittenReady
+
+// SaveWrittenVersionJSONRequestBody defines body for SaveWrittenVersion for application/json ContentType.
+type SaveWrittenVersionJSONRequestBody = NewWrittenVersion
 
 // ServerInterface represents all server handlers.
 type ServerInterface interface {
@@ -3169,6 +3355,9 @@ type ServerInterface interface {
 	// (GET /v1/matters/{matterId}/work)
 	ListWork(w http.ResponseWriter, r *http.Request, matterId MatterId)
 
+	// (GET /v1/matters/{matterId}/written-documents)
+	ListWrittenDocuments(w http.ResponseWriter, r *http.Request, matterId MatterId)
+
 	// (PUT /v1/papers/{itemId})
 	MarkPaper(w http.ResponseWriter, r *http.Request, itemId ItemId)
 
@@ -3225,6 +3414,24 @@ type ServerInterface interface {
 
 	// (GET /v1/waiting)
 	ListWaiting(w http.ResponseWriter, r *http.Request)
+
+	// (GET /v1/written-documents/{documentId})
+	GetWrittenDocument(w http.ResponseWriter, r *http.Request, documentId WrittenDocumentId, params GetWrittenDocumentParams)
+
+	// (POST /v1/written-documents/{documentId}/add)
+	AddWrittenDocument(w http.ResponseWriter, r *http.Request, documentId WrittenDocumentId)
+
+	// (GET /v1/written-documents/{documentId}/export)
+	ExportWrittenDocument(w http.ResponseWriter, r *http.Request, documentId WrittenDocumentId, params ExportWrittenDocumentParams)
+
+	// (PUT /v1/written-documents/{documentId}/ready)
+	SetWrittenDocumentReady(w http.ResponseWriter, r *http.Request, documentId WrittenDocumentId)
+
+	// (GET /v1/written-documents/{documentId}/versions)
+	ListWrittenVersions(w http.ResponseWriter, r *http.Request, documentId WrittenDocumentId)
+
+	// (POST /v1/written-documents/{documentId}/versions)
+	SaveWrittenVersion(w http.ResponseWriter, r *http.Request, documentId WrittenDocumentId)
 }
 
 // Unimplemented server implementation that returns http.StatusNotImplemented for each endpoint.
@@ -3520,6 +3727,11 @@ func (_ Unimplemented) ListWork(w http.ResponseWriter, r *http.Request, matterId
 	w.WriteHeader(http.StatusNotImplemented)
 }
 
+// (GET /v1/matters/{matterId}/written-documents)
+func (_ Unimplemented) ListWrittenDocuments(w http.ResponseWriter, r *http.Request, matterId MatterId) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
 // (PUT /v1/papers/{itemId})
 func (_ Unimplemented) MarkPaper(w http.ResponseWriter, r *http.Request, itemId ItemId) {
 	w.WriteHeader(http.StatusNotImplemented)
@@ -3612,6 +3824,36 @@ func (_ Unimplemented) SetTimeLimitStart(w http.ResponseWriter, r *http.Request,
 
 // (GET /v1/waiting)
 func (_ Unimplemented) ListWaiting(w http.ResponseWriter, r *http.Request) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// (GET /v1/written-documents/{documentId})
+func (_ Unimplemented) GetWrittenDocument(w http.ResponseWriter, r *http.Request, documentId WrittenDocumentId, params GetWrittenDocumentParams) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// (POST /v1/written-documents/{documentId}/add)
+func (_ Unimplemented) AddWrittenDocument(w http.ResponseWriter, r *http.Request, documentId WrittenDocumentId) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// (GET /v1/written-documents/{documentId}/export)
+func (_ Unimplemented) ExportWrittenDocument(w http.ResponseWriter, r *http.Request, documentId WrittenDocumentId, params ExportWrittenDocumentParams) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// (PUT /v1/written-documents/{documentId}/ready)
+func (_ Unimplemented) SetWrittenDocumentReady(w http.ResponseWriter, r *http.Request, documentId WrittenDocumentId) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// (GET /v1/written-documents/{documentId}/versions)
+func (_ Unimplemented) ListWrittenVersions(w http.ResponseWriter, r *http.Request, documentId WrittenDocumentId) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// (POST /v1/written-documents/{documentId}/versions)
+func (_ Unimplemented) SaveWrittenVersion(w http.ResponseWriter, r *http.Request, documentId WrittenDocumentId) {
 	w.WriteHeader(http.StatusNotImplemented)
 }
 
@@ -5227,6 +5469,32 @@ func (siw *ServerInterfaceWrapper) ListWork(w http.ResponseWriter, r *http.Reque
 	handler.ServeHTTP(w, r)
 }
 
+// ListWrittenDocuments operation middleware
+func (siw *ServerInterfaceWrapper) ListWrittenDocuments(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "matterId" -------------
+	var matterId MatterId
+
+	err = runtime.BindStyledParameterWithOptions("simple", "matterId", chi.URLParam(r, "matterId"), &matterId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "matterId", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ListWrittenDocuments(w, r, matterId)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
 // MarkPaper operation middleware
 func (siw *ServerInterfaceWrapper) MarkPaper(w http.ResponseWriter, r *http.Request) {
 
@@ -5713,6 +5981,194 @@ func (siw *ServerInterfaceWrapper) ListWaiting(w http.ResponseWriter, r *http.Re
 	handler.ServeHTTP(w, r)
 }
 
+// GetWrittenDocument operation middleware
+func (siw *ServerInterfaceWrapper) GetWrittenDocument(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "documentId" -------------
+	var documentId WrittenDocumentId
+
+	err = runtime.BindStyledParameterWithOptions("simple", "documentId", chi.URLParam(r, "documentId"), &documentId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "documentId", Err: err})
+		return
+	}
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params GetWrittenDocumentParams
+
+	// ------------- Optional query parameter "version" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "version", r.URL.Query(), &params.Version, runtime.BindQueryParameterOptions{Type: "integer", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "version"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "version", Err: err})
+		}
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.GetWrittenDocument(w, r, documentId, params)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// AddWrittenDocument operation middleware
+func (siw *ServerInterfaceWrapper) AddWrittenDocument(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "documentId" -------------
+	var documentId WrittenDocumentId
+
+	err = runtime.BindStyledParameterWithOptions("simple", "documentId", chi.URLParam(r, "documentId"), &documentId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "documentId", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.AddWrittenDocument(w, r, documentId)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// ExportWrittenDocument operation middleware
+func (siw *ServerInterfaceWrapper) ExportWrittenDocument(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "documentId" -------------
+	var documentId WrittenDocumentId
+
+	err = runtime.BindStyledParameterWithOptions("simple", "documentId", chi.URLParam(r, "documentId"), &documentId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "documentId", Err: err})
+		return
+	}
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params ExportWrittenDocumentParams
+
+	// ------------- Optional query parameter "sources" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "sources", r.URL.Query(), &params.Sources, runtime.BindQueryParameterOptions{Type: "boolean", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "sources"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "sources", Err: err})
+		}
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ExportWrittenDocument(w, r, documentId, params)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// SetWrittenDocumentReady operation middleware
+func (siw *ServerInterfaceWrapper) SetWrittenDocumentReady(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "documentId" -------------
+	var documentId WrittenDocumentId
+
+	err = runtime.BindStyledParameterWithOptions("simple", "documentId", chi.URLParam(r, "documentId"), &documentId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "documentId", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.SetWrittenDocumentReady(w, r, documentId)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// ListWrittenVersions operation middleware
+func (siw *ServerInterfaceWrapper) ListWrittenVersions(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "documentId" -------------
+	var documentId WrittenDocumentId
+
+	err = runtime.BindStyledParameterWithOptions("simple", "documentId", chi.URLParam(r, "documentId"), &documentId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "documentId", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ListWrittenVersions(w, r, documentId)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// SaveWrittenVersion operation middleware
+func (siw *ServerInterfaceWrapper) SaveWrittenVersion(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "documentId" -------------
+	var documentId WrittenDocumentId
+
+	err = runtime.BindStyledParameterWithOptions("simple", "documentId", chi.URLParam(r, "documentId"), &documentId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "documentId", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.SaveWrittenVersion(w, r, documentId)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
 type UnescapedCookieParamError struct {
 	ParamName string
 	Err       error
@@ -5949,6 +6405,27 @@ func HandlerWithOptions(si ServerInterface, options ChiServerOptions) http.Handl
 	})
 	r.Group(func(r chi.Router) {
 		r.Put(options.BaseURL+"/v1/drafts/{draftId}/ready", wrapper.SetDraftReady)
+	})
+	r.Group(func(r chi.Router) {
+		r.Get(options.BaseURL+"/v1/matters/{matterId}/written-documents", wrapper.ListWrittenDocuments)
+	})
+	r.Group(func(r chi.Router) {
+		r.Get(options.BaseURL+"/v1/written-documents/{documentId}", wrapper.GetWrittenDocument)
+	})
+	r.Group(func(r chi.Router) {
+		r.Get(options.BaseURL+"/v1/written-documents/{documentId}/versions", wrapper.ListWrittenVersions)
+	})
+	r.Group(func(r chi.Router) {
+		r.Post(options.BaseURL+"/v1/written-documents/{documentId}/versions", wrapper.SaveWrittenVersion)
+	})
+	r.Group(func(r chi.Router) {
+		r.Put(options.BaseURL+"/v1/written-documents/{documentId}/ready", wrapper.SetWrittenDocumentReady)
+	})
+	r.Group(func(r chi.Router) {
+		r.Post(options.BaseURL+"/v1/written-documents/{documentId}/add", wrapper.AddWrittenDocument)
+	})
+	r.Group(func(r chi.Router) {
+		r.Get(options.BaseURL+"/v1/written-documents/{documentId}/export", wrapper.ExportWrittenDocument)
 	})
 	r.Group(func(r chi.Router) {
 		r.Get(options.BaseURL+"/v1/draft-sections/{sectionId}/versions", wrapper.ListSectionVersions)
@@ -7271,6 +7748,28 @@ func (response ListWork200JSONResponse) VisitListWorkResponse(w http.ResponseWri
 	return err
 }
 
+type ListWrittenDocumentsRequestObject struct {
+	MatterId MatterId `json:"matterId"`
+}
+
+type ListWrittenDocumentsResponseObject interface {
+	VisitListWrittenDocumentsResponse(w http.ResponseWriter) error
+}
+
+type ListWrittenDocuments200JSONResponse WrittenDocumentList
+
+func (response ListWrittenDocuments200JSONResponse) VisitListWrittenDocumentsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
 type MarkPaperRequestObject struct {
 	ItemId ItemId `json:"itemId"`
 	Body   *MarkPaperJSONRequestBody
@@ -7640,6 +8139,144 @@ func (response ListWaiting200JSONResponse) VisitListWaitingResponse(w http.Respo
 	return err
 }
 
+type GetWrittenDocumentRequestObject struct {
+	DocumentId WrittenDocumentId `json:"documentId"`
+	Params     GetWrittenDocumentParams
+}
+
+type GetWrittenDocumentResponseObject interface {
+	VisitGetWrittenDocumentResponse(w http.ResponseWriter) error
+}
+
+type GetWrittenDocument200JSONResponse WrittenDocument
+
+func (response GetWrittenDocument200JSONResponse) VisitGetWrittenDocumentResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type AddWrittenDocumentRequestObject struct {
+	DocumentId WrittenDocumentId `json:"documentId"`
+}
+
+type AddWrittenDocumentResponseObject interface {
+	VisitAddWrittenDocumentResponse(w http.ResponseWriter) error
+}
+
+type AddWrittenDocument204Response struct {
+}
+
+func (response AddWrittenDocument204Response) VisitAddWrittenDocumentResponse(w http.ResponseWriter) error {
+	w.WriteHeader(204)
+	return nil
+}
+
+type ExportWrittenDocumentRequestObject struct {
+	DocumentId WrittenDocumentId `json:"documentId"`
+	Params     ExportWrittenDocumentParams
+}
+
+type ExportWrittenDocumentResponseObject interface {
+	VisitExportWrittenDocumentResponse(w http.ResponseWriter) error
+}
+
+type ExportWrittenDocument200ResponseHeaders struct {
+	ContentDisposition *string
+}
+
+type ExportWrittenDocument200ApplicationoctetStreamResponse struct {
+	Body          io.Reader
+	Headers       ExportWrittenDocument200ResponseHeaders
+	ContentLength int64
+}
+
+func (response ExportWrittenDocument200ApplicationoctetStreamResponse) VisitExportWrittenDocumentResponse(w http.ResponseWriter) error {
+
+	w.Header().Set("Content-Type", "application/octet-stream")
+	if response.ContentLength != 0 {
+		w.Header().Set("Content-Length", fmt.Sprint(response.ContentLength))
+	}
+	if response.Headers.ContentDisposition != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "Content-Disposition", *response.Headers.ContentDisposition, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header Content-Disposition: %w", err)
+			}
+			w.Header().Set("Content-Disposition", v)
+		}
+	}
+	w.WriteHeader(200)
+
+	if closer, ok := response.Body.(io.ReadCloser); ok {
+		defer closer.Close()
+	}
+	_, err := io.Copy(w, response.Body)
+	return err
+}
+
+type SetWrittenDocumentReadyRequestObject struct {
+	DocumentId WrittenDocumentId `json:"documentId"`
+	Body       *SetWrittenDocumentReadyJSONRequestBody
+}
+
+type SetWrittenDocumentReadyResponseObject interface {
+	VisitSetWrittenDocumentReadyResponse(w http.ResponseWriter) error
+}
+
+type SetWrittenDocumentReady204Response struct {
+}
+
+func (response SetWrittenDocumentReady204Response) VisitSetWrittenDocumentReadyResponse(w http.ResponseWriter) error {
+	w.WriteHeader(204)
+	return nil
+}
+
+type ListWrittenVersionsRequestObject struct {
+	DocumentId WrittenDocumentId `json:"documentId"`
+}
+
+type ListWrittenVersionsResponseObject interface {
+	VisitListWrittenVersionsResponse(w http.ResponseWriter) error
+}
+
+type ListWrittenVersions200JSONResponse WrittenVersionList
+
+func (response ListWrittenVersions200JSONResponse) VisitListWrittenVersionsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type SaveWrittenVersionRequestObject struct {
+	DocumentId WrittenDocumentId `json:"documentId"`
+	Body       *SaveWrittenVersionJSONRequestBody
+}
+
+type SaveWrittenVersionResponseObject interface {
+	VisitSaveWrittenVersionResponse(w http.ResponseWriter) error
+}
+
+type SaveWrittenVersion204Response struct {
+}
+
+func (response SaveWrittenVersion204Response) VisitSaveWrittenVersionResponse(w http.ResponseWriter) error {
+	w.WriteHeader(204)
+	return nil
+}
+
 // StrictServerInterface represents all server handlers.
 type StrictServerInterface interface {
 
@@ -7817,6 +8454,9 @@ type StrictServerInterface interface {
 	// (GET /v1/matters/{matterId}/work)
 	ListWork(ctx context.Context, request ListWorkRequestObject) (ListWorkResponseObject, error)
 
+	// (GET /v1/matters/{matterId}/written-documents)
+	ListWrittenDocuments(ctx context.Context, request ListWrittenDocumentsRequestObject) (ListWrittenDocumentsResponseObject, error)
+
 	// (PUT /v1/papers/{itemId})
 	MarkPaper(ctx context.Context, request MarkPaperRequestObject) (MarkPaperResponseObject, error)
 
@@ -7873,6 +8513,24 @@ type StrictServerInterface interface {
 
 	// (GET /v1/waiting)
 	ListWaiting(ctx context.Context, request ListWaitingRequestObject) (ListWaitingResponseObject, error)
+
+	// (GET /v1/written-documents/{documentId})
+	GetWrittenDocument(ctx context.Context, request GetWrittenDocumentRequestObject) (GetWrittenDocumentResponseObject, error)
+
+	// (POST /v1/written-documents/{documentId}/add)
+	AddWrittenDocument(ctx context.Context, request AddWrittenDocumentRequestObject) (AddWrittenDocumentResponseObject, error)
+
+	// (GET /v1/written-documents/{documentId}/export)
+	ExportWrittenDocument(ctx context.Context, request ExportWrittenDocumentRequestObject) (ExportWrittenDocumentResponseObject, error)
+
+	// (PUT /v1/written-documents/{documentId}/ready)
+	SetWrittenDocumentReady(ctx context.Context, request SetWrittenDocumentReadyRequestObject) (SetWrittenDocumentReadyResponseObject, error)
+
+	// (GET /v1/written-documents/{documentId}/versions)
+	ListWrittenVersions(ctx context.Context, request ListWrittenVersionsRequestObject) (ListWrittenVersionsResponseObject, error)
+
+	// (POST /v1/written-documents/{documentId}/versions)
+	SaveWrittenVersion(ctx context.Context, request SaveWrittenVersionRequestObject) (SaveWrittenVersionResponseObject, error)
 }
 
 // StrictHandlerFunc and StrictMiddlewareFunc are type aliases rather than
@@ -9613,6 +10271,32 @@ func (sh *strictHandler) ListWork(w http.ResponseWriter, r *http.Request, matter
 	}
 }
 
+// ListWrittenDocuments operation middleware
+func (sh *strictHandler) ListWrittenDocuments(w http.ResponseWriter, r *http.Request, matterId MatterId) {
+	var request ListWrittenDocumentsRequestObject
+
+	request.MatterId = matterId
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.ListWrittenDocuments(ctx, request.(ListWrittenDocumentsRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "ListWrittenDocuments")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(ListWrittenDocumentsResponseObject); ok {
+		if err := validResponse.VisitListWrittenDocumentsResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
 // MarkPaper operation middleware
 func (sh *strictHandler) MarkPaper(w http.ResponseWriter, r *http.Request, itemId ItemId) {
 	var request MarkPaperRequestObject
@@ -10167,6 +10851,178 @@ func (sh *strictHandler) ListWaiting(w http.ResponseWriter, r *http.Request) {
 		sh.options.ResponseErrorHandlerFunc(w, r, err)
 	} else if validResponse, ok := response.(ListWaitingResponseObject); ok {
 		if err := validResponse.VisitListWaitingResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// GetWrittenDocument operation middleware
+func (sh *strictHandler) GetWrittenDocument(w http.ResponseWriter, r *http.Request, documentId WrittenDocumentId, params GetWrittenDocumentParams) {
+	var request GetWrittenDocumentRequestObject
+
+	request.DocumentId = documentId
+	request.Params = params
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.GetWrittenDocument(ctx, request.(GetWrittenDocumentRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "GetWrittenDocument")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(GetWrittenDocumentResponseObject); ok {
+		if err := validResponse.VisitGetWrittenDocumentResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// AddWrittenDocument operation middleware
+func (sh *strictHandler) AddWrittenDocument(w http.ResponseWriter, r *http.Request, documentId WrittenDocumentId) {
+	var request AddWrittenDocumentRequestObject
+
+	request.DocumentId = documentId
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.AddWrittenDocument(ctx, request.(AddWrittenDocumentRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "AddWrittenDocument")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(AddWrittenDocumentResponseObject); ok {
+		if err := validResponse.VisitAddWrittenDocumentResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// ExportWrittenDocument operation middleware
+func (sh *strictHandler) ExportWrittenDocument(w http.ResponseWriter, r *http.Request, documentId WrittenDocumentId, params ExportWrittenDocumentParams) {
+	var request ExportWrittenDocumentRequestObject
+
+	request.DocumentId = documentId
+	request.Params = params
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.ExportWrittenDocument(ctx, request.(ExportWrittenDocumentRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "ExportWrittenDocument")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(ExportWrittenDocumentResponseObject); ok {
+		if err := validResponse.VisitExportWrittenDocumentResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// SetWrittenDocumentReady operation middleware
+func (sh *strictHandler) SetWrittenDocumentReady(w http.ResponseWriter, r *http.Request, documentId WrittenDocumentId) {
+	var request SetWrittenDocumentReadyRequestObject
+
+	request.DocumentId = documentId
+
+	var body SetWrittenDocumentReadyJSONRequestBody
+	if err := runtime.BindJSONBody(r, &body); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.SetWrittenDocumentReady(ctx, request.(SetWrittenDocumentReadyRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "SetWrittenDocumentReady")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(SetWrittenDocumentReadyResponseObject); ok {
+		if err := validResponse.VisitSetWrittenDocumentReadyResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// ListWrittenVersions operation middleware
+func (sh *strictHandler) ListWrittenVersions(w http.ResponseWriter, r *http.Request, documentId WrittenDocumentId) {
+	var request ListWrittenVersionsRequestObject
+
+	request.DocumentId = documentId
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.ListWrittenVersions(ctx, request.(ListWrittenVersionsRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "ListWrittenVersions")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(ListWrittenVersionsResponseObject); ok {
+		if err := validResponse.VisitListWrittenVersionsResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// SaveWrittenVersion operation middleware
+func (sh *strictHandler) SaveWrittenVersion(w http.ResponseWriter, r *http.Request, documentId WrittenDocumentId) {
+	var request SaveWrittenVersionRequestObject
+
+	request.DocumentId = documentId
+
+	var body SaveWrittenVersionJSONRequestBody
+	if err := runtime.BindJSONBody(r, &body); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.SaveWrittenVersion(ctx, request.(SaveWrittenVersionRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "SaveWrittenVersion")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(SaveWrittenVersionResponseObject); ok {
+		if err := validResponse.VisitSaveWrittenVersionResponse(w); err != nil {
 			sh.options.ResponseErrorHandlerFunc(w, r, err)
 		}
 	} else if response != nil {

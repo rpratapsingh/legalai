@@ -28,6 +28,7 @@ const shots = [
   ["part", `${m}/threads/${d.threads.agent}`, null, ["text:letter from the supplier.docx"]],
   ["plan", `${m}/threads/${d.threads.plan}`, "Approve and start"],
   ["counterview", `${m}/threads/${d.threads.counterview}`, "What the other side could argue"],
+  ["document", `${m}/threads/${d.threads.document}`, null, ["text:Open#last"]],
   ["work", `${m}/work`, "looms"],
   ["files", `${m}/files`, "notice scan.pdf"],
   ["dates", `${m}/dates`, "2024"],

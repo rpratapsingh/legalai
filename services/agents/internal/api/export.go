@@ -47,7 +47,7 @@ func (s *server) logged(ctx context.Context, matter uuid.UUID, what string, item
 		return nil, 0, "", err
 	}
 	// The name is ours. A title could hold anything, and it goes into a header.
-	return bytes.NewReader(raw), int64(len(raw)), fmt.Sprintf(`attachment; filename="%s-%s.%s"`, what, time.Now().Format(time.DateOnly), end), nil
+	return bytes.NewReader(raw), int64(len(raw)), fmt.Sprintf(`attachment; filename="%s-%s.%s"`, fileWord(what), time.Now().Format(time.DateOnly), end), nil
 }
 
 const madeBy = "Made with legalAI on %s. It lists what the files say, which may be wrong or disputed."

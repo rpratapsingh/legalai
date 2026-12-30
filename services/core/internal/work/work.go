@@ -121,7 +121,7 @@ func (s *Server) GetSides(ctx context.Context, in *pb.GetSidesRequest) (*pb.GetS
 // RecordExport is for anyone who can see the matter, viewers too.
 func (s *Server) RecordExport(ctx context.Context, in *pb.RecordExportRequest) (*pb.RecordExportResponse, error) {
 	matter, err := uuid.Parse(in.MatterId)
-	known := (in.What == "table" || in.What == "chronology" || in.What == "findings" || in.What == "contract") && (in.Format == "excel" || in.Format == "word") || in.What == "draft" && in.Format == "word" || in.What == "contract" && in.Format == "addin"
+	known := (in.What == "table" || in.What == "chronology" || in.What == "findings" || in.What == "contract") && (in.Format == "excel" || in.Format == "word") || (in.What == "draft" || in.What == "written_document") && in.Format == "word" || in.What == "contract" && in.Format == "addin"
 	if _, bad := uuid.Parse(in.ItemId); err != nil || !known || in.ItemId != "" && bad != nil {
 		return nil, status.Error(codes.InvalidArgument, "say which matter, what and in which format")
 	}

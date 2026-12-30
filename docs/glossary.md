@@ -28,6 +28,7 @@ the code would differ, the screen's word wins.
 | A rule of the firm for every answer | Review rules, in the Control center | `/review-rules`, `reviewRules` | `core.review_rules` | `ReviewRule`, package `reviewrules` |
 | What the other side could argue | Counterview | `kind: counterview`, `counterpoint` | event `counterpoint`, recipe `counterview` | `Counterpoint`, `writer.Against` |
 | The check of a whole answer by another model | a second reader | `secondReading` | event `second_reading`, model job `second_reader` | `SecondReading`, `writer.Reread` |
+| A document written without a template | document, Made by legalAI | `kind: document`, `/matters/{id}/written-documents`, `/written-documents/{documentId}`, `writtenDocument` | `agents.written_documents`, `written_versions`, event and recipe `written_document` | `WrittenDocument`, package `written` |
 | The law review | Law review | `/law-review`, `/law-review-codes` | `corpus` tables | `LawReview`, package `lawreview` |
 | A firm | firm | firm | firm | package `firmdb` |
 
@@ -55,6 +56,8 @@ firm library and its templates, clauses and playbooks, sign-in and usage.
   parts of a `.docx`, a draft as a legal document, the `documents` agent recipe that
   writes them, and `contracts/document-format`, the shape of a file's text after reading.
   The storage bucket keeps its name, `S3_DOCUMENTS_BUCKET`, until the cloud set-up is made.
+- On screen, a document legalAI wrote without a template is a document, because that is what a
+  lawyer calls a letter. Everywhere else its full name is written document.
 - Words sent to a model may say "document", as a lawyer would; the screen says file.
 - A new thing gets its name here first, then on screen, in the contracts, the
   database and the code, all the same.

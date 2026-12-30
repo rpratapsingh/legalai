@@ -95,6 +95,9 @@ func (a *Activities) Write(ctx context.Context, id string) (string, error) {
 	if err != nil {
 		return "", err
 	}
+	if agentTask.writesDocument() {
+		return a.writeDocument(agentTask.own(ctx), agentTask, from)
+	}
 	if from.written > 0 { // a worker died after everything was saved at once
 		return "answered", nil
 	}

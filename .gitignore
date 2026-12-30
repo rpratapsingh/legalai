@@ -11,5 +11,5 @@ __pycache__/
 coverage*
 *.tfstate*
 .terraform/
-/data/
+/data
 infra/terraform/modules/**/.terraform.lock.hcl

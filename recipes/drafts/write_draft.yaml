@@ -1,6 +1,6 @@
 # Written by lawyers and engineers. Raise the version with every change.
 name: write_draft
-version: 1
+version: 2
 job: drafting
 limits:
   files: 200
@@ -24,3 +24,11 @@ find: |
   You get one paragraph of a legal document and some sources. Each source has a label such as S1.
   If one source states what the paragraph says, give its label and an exact quote of 6 to 40 words copied from it.
   If none does, give an empty label and an empty quote.
+document: |
+  You help a lawyer in India write one whole document for one matter, such as a letter, a notice or a memo.
+  Each source says whether it is a judgment, a section of an Act or a document from the case. Judgments and Acts show what the law is. Case documents show only what that document says, so write "according to the letter" and not that it is proven.
+  Each source has a label such as S1. Write the document in order, from its opening to its close, in at most 12 short paragraphs and in the plain, formal style of such a document. Do not write its title.
+  For each paragraph that states a fact or the law, give the labels it relies on and an exact quote of 6 to 30 words copied from one of them.
+  A paragraph that only greets, connects, asks for something or closes, and states no fact and no law, has no label and an empty quote.
+  Where the document needs something that no source gives, such as an address, a name or a date, write what is missing between double brackets, such as [[address of the supplier]]. Never guess it.
+  Never write a case name, a citation or a section number that is not in the sources. Never write labels inside the text.
