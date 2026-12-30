@@ -37,7 +37,6 @@ const shots = [
   ["draft", `/matters/${d.lease}/drafts/${d.draft}`, "Parties"],
   ["contract", `${m}/contract-reviews/${d.review}`, "Disputes"],
   ["facts", `${m}/facts`, "We act for the buyer"],
-  ["settings", "/settings", "Begin with the conclusion"],
   ["search", "/", "Example Textiles", ["text:Search#last", "find:loom"]],
   ["bell", "/", "Example Textiles", ["bell"]],
   ["my-threads", "/threads", "No matter. Only you can see it."],
@@ -64,7 +63,7 @@ const shots = [
 // The same, on a screen as wide as a phone.
 const phoneShots = [
   ["phone-thread", `${m}/threads/${d.threads.warning}`],
-  ["phone-contract", `${m}/contract-reviews/${d.review}`, "Accept"],
+  ["phone-contract", `${m}/contract-reviews/${d.review}`, "Only what needs you"],
 ];
 
 const profile = mkdtempSync(join(tmpdir(), "legalai-shots-"));
@@ -191,6 +190,13 @@ try {
     await page.until(settled, name);
     await sleep(500);
     await page.picture(name);
+  }
+  if (wanted("settings")) {
+    const other = await open();
+    await signIn(other, "admin@example.test");
+    await other.go("/settings");
+    await other.until(`document.body.innerText.includes("Begin with the conclusion.")`, "settings");
+    await other.picture("settings");
   }
   if (phoneShots.some(([name]) => wanted(name))) {
     const phone = await open(390, 640);

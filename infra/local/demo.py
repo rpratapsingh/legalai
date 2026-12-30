@@ -161,7 +161,11 @@ if not filled:
     )
     post(CORE + "/legal-holds", {"id": new(), "clientId": other, "reason": "a court ordered the papers to be kept"})
 post(base + "/facts", {"id": new(), "text": "We act for the buyer, Example Textiles."})
-post(CORE + "/preferences", {"id": new(), "text": "Begin with the conclusion."})
+admin = Person().sign_in("admin")
+for who in (nina, admin):  # saved once, however often this runs
+    if "Begin with the conclusion." not in str(who.call("GET", CORE + "/preferences")[1]):
+        said = {"id": new(), "text": "Begin with the conclusion."}
+        assert who.call("POST", CORE + "/preferences", said)[0] < 300
 kept = nina.call("GET", CORE + "/skills")[1]
 SKILLS = {
     "Reply to a legal notice": (
@@ -235,8 +239,8 @@ ask(
 ask(
     "own",
     None,
-    "Is a confession made to a police officer admissible?",
     "When may a court quash criminal proceedings?",
+    "When is an arbitration award set aside?",
     "Can an employer withhold gratuity without an order?",
 )
 assert nina.call("PUT", f"{RESEARCH}/threads/{out['threads']['law']}/pin")[0] == 204
