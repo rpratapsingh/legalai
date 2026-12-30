@@ -70,6 +70,9 @@ type Agent struct {
 	Tools   []string    `yaml:"tools"`
 	Rules   string      `yaml:"rules"`
 	Limits  AgentLimits `yaml:"limits"`
+	// Plan is what this recipe does in any case. A lawyer who asked for a plan sees it
+	// when the model gives none that can be used.
+	Plan []string `yaml:"plan"`
 }
 
 type AgentLimits struct {
@@ -98,7 +101,7 @@ func LoadAgents() (map[string]Agent, error) {
 			return nil, fmt.Errorf("recipe %s: %w", n.Name(), err)
 		}
 		l := r.Limits
-		if r.Name+".yaml" != n.Name() || r.Version < 1 || r.Title == "" || r.Job == "" || r.Rules == "" || len(r.Tools) == 0 || min(l.Turns, l.Calls, l.Minutes, l.Questions, l.Parallel, l.Parts, l.Segments) < 1 {
+		if r.Name+".yaml" != n.Name() || r.Version < 1 || r.Title == "" || r.Job == "" || r.Rules == "" || len(r.Tools) == 0 || len(r.Plan) == 0 || min(l.Turns, l.Calls, l.Minutes, l.Questions, l.Parallel, l.Parts, l.Segments) < 1 {
 			return nil, errors.New("recipe " + n.Name() + " has a wrong name or a missing setting")
 		}
 		out[r.Name] = r

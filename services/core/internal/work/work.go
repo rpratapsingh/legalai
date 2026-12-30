@@ -102,6 +102,22 @@ func (s *Server) ListReadyFiles(ctx context.Context, in *pb.ListReadyFilesReques
 	return out, nil
 }
 
+// GetSides says who is on which side, for work that must argue from one of them.
+func (s *Server) GetSides(ctx context.Context, in *pb.GetSidesRequest) (*pb.GetSidesResponse, error) {
+	matter, err := uuid.Parse(in.MatterId)
+	if err != nil {
+		return nil, status.Error(codes.InvalidArgument, "send a matter ID")
+	}
+	out := &pb.GetSidesResponse{}
+	if err := s.DB.Write(ctx, authz.From(ctx), func(tx pgx.Tx) error {
+		return tx.QueryRow(ctx, `SELECT c.name, m.our_side, coalesce(m.opposing_party, '') FROM core.matters m JOIN core.clients c ON c.id=m.client_id WHERE m.id=$1`, matter).
+			Scan(&out.Client, &out.OurSide, &out.OpposingParty)
+	}); err != nil {
+		return nil, rpcerr.Status(ctx, "work", err)
+	}
+	return out, nil
+}
+
 // RecordExport is for anyone who can see the matter, viewers too.
 func (s *Server) RecordExport(ctx context.Context, in *pb.RecordExportRequest) (*pb.RecordExportResponse, error) {
 	matter, err := uuid.Parse(in.MatterId)

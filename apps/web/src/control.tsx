@@ -3,6 +3,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useRef, useState } from "react";
 import { Deletions, Holds, useDeletions } from "./deletions";
 import { ActivityLog } from "./log";
+import { ReviewRules } from "./reviewrules";
 import { SignInSettings } from "./signin";
 import { ModelUsage, UsageWarning } from "./usage";
 import { Walls } from "./walls";
@@ -18,7 +19,7 @@ const useOrphans = () =>
   });
 const taken = (e: unknown) => e instanceof ApiError && e.status === 409;
 
-type Part = "people" | "groups" | "walls" | "orphans" | "deletions" | "holds" | "usage" | "signin" | "log";
+type Part = "people" | "groups" | "walls" | "orphans" | "deletions" | "holds" | "usage" | "rules" | "signin" | "log";
 
 /** Where a firm's admins run the firm. Nothing here opens a matter. */
 export function ControlCenter() {
@@ -47,6 +48,7 @@ function Admin({ part, onPart, myId, firm }: { part: Part; onPart: (p: Part) => 
             ["deletions", "Deletion"],
             ["holds", "Legal holds"],
             ["usage", "Usage"],
+            ["rules", "Review rules"],
             ["signin", "Sign-in"],
             ["log", "Activity"],
           ] as const
@@ -77,6 +79,8 @@ function Admin({ part, onPart, myId, firm }: { part: Part; onPart: (p: Part) => 
         <Holds />
       ) : part === "usage" ? (
         <ModelUsage />
+      ) : part === "rules" ? (
+        <ReviewRules />
       ) : part === "signin" ? (
         <SignInSettings />
       ) : (

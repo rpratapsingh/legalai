@@ -416,6 +416,25 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/tasks/{taskId}/plan": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                taskId: components["parameters"]["TaskId"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** @description What the lawyer decides about a proposed plan. approve starts the work and is 400 while a check on the plan fails. change needs text and brings a new plan. reject ends the task with nothing done. 404 once it was decided. */
+        post: operations["decidePlan"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/steps/{stepId}": {
         parameters: {
             query?: never;
@@ -1272,6 +1291,62 @@ export interface components {
             /** @description Other threads of this matter to take into account. What was asked and answered there is context; it is never a source. */
             readThreads?: string[];
             length?: components["schemas"]["Length"];
+            /** @description Show the plan and wait for the lawyer before any work starts. */
+            planFirst?: boolean;
+            kind?: components["schemas"]["TaskKind"];
+        };
+        /**
+         * @description A counterview is what the other side could argue, with our reply to each point.
+         * @enum {string}
+         */
+        TaskKind: "answer" | "counterview";
+        NewPlanDecision: {
+            /** Format: uuid */
+            planId: string;
+            how: components["schemas"]["PlanDecisionHow"];
+            /** @description What to change. Only for change. */
+            text?: string;
+        };
+        /** @enum {string} */
+        PlanDecisionHow: "approve" | "change" | "reject";
+        PlanDecision: {
+            how: components["schemas"]["PlanDecisionHow"];
+            text?: string;
+        };
+        PlanCheck: {
+            text: string;
+            /** @description What our own code found. */
+            ok: boolean;
+        };
+        /** @description Steps and assumptions are the AI's words. The checks are made by our own code. The rules are the firm's review rules. */
+        ProposedPlan: {
+            id: string;
+            steps: string[];
+            assumptions: string[];
+            checks: components["schemas"]["PlanCheck"][];
+            rules: string[];
+            /** @description False once the plan was changed as often as it may be. */
+            canChange: boolean;
+        };
+        CounterReply: {
+            text: string;
+            warning?: string;
+            sources: components["schemas"]["TaskSource"][];
+        };
+        Counterpoint: {
+            /**
+             * @description The AI's view. Our code lowers strong when little stands behind the point.
+             * @enum {string}
+             */
+            strength: "strong" | "fair" | "weak";
+            reply?: components["schemas"]["CounterReply"];
+        };
+        SecondReading: {
+            /** @enum {string} */
+            state: "writing" | "reading" | "done" | "failed";
+            checked: number;
+            repaired: number;
+            removed: number;
         };
         StartedTask: {
             /** Format: uuid */
@@ -1292,6 +1367,9 @@ export interface components {
         /** @enum {string} */
         TaskStatus: "working" | "waiting" | "answered" | "nothing_found" | "refused" | "needs_confirmation" | "stopped" | "failed";
         Task: {
+            /** @description The person asked for a plan to approve. */
+            planFirst: boolean;
+            kind: components["schemas"]["TaskKind"];
             /** @description The only files it could read. Empty for every file. */
             fileIds: string[];
             readThreads: string[];
@@ -1321,18 +1399,23 @@ export interface components {
         /**
          * @description One thing the lawyer sees. Only the part named by kind is set. A step comes twice, when it starts and
          *     when it ends, with the same id. A note is the agent's own words and was not checked against a source.
+         *     A counterpoint has its argument in text and sources. Of several second readings, the last one counts.
          */
         TaskEvent: {
             number: number;
             /** @enum {string} */
-            kind: "step" | "note" | "plan" | "message" | "question" | "reply" | "paragraph" | "part" | "table" | "draft" | "contract";
+            kind: "step" | "note" | "plan" | "message" | "question" | "reply" | "paragraph" | "part" | "table" | "draft" | "contract" | "proposed_plan" | "plan_decision" | "counterpoint" | "second_reading";
             table?: components["schemas"]["ProposedTable"];
             draft?: components["schemas"]["ProposedDraft"];
             contract?: components["schemas"]["ProposedReview"];
             part?: components["schemas"]["TaskPart"];
             step?: components["schemas"]["TaskStep"];
-            /** @description For a note, message, reply or paragraph. */
+            /** @description For a note, message, reply, paragraph or counterpoint. */
             text?: string;
+            proposedPlan?: components["schemas"]["ProposedPlan"];
+            planDecision?: components["schemas"]["PlanDecision"];
+            counterpoint?: components["schemas"]["Counterpoint"];
+            secondReading?: components["schemas"]["SecondReading"];
             /** @description Why a lawyer should look at this paragraph first. */
             warning?: string;
             plan?: components["schemas"]["PlanStep"][];
@@ -2745,6 +2828,30 @@ export interface operations {
         requestBody: {
             content: {
                 "application/json": components["schemas"]["NewReply"];
+            };
+        };
+        responses: {
+            /** @description accepted */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    decidePlan: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                taskId: components["parameters"]["TaskId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["NewPlanDecision"];
             };
         };
         responses: {

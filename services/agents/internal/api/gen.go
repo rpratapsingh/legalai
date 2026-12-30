@@ -224,6 +224,27 @@ func (e ContractForWordOutcome) Valid() bool {
 	}
 }
 
+// Defines values for CounterpointStrength.
+const (
+	Fair   CounterpointStrength = "fair"
+	Strong CounterpointStrength = "strong"
+	Weak   CounterpointStrength = "weak"
+)
+
+// Valid indicates whether the value is a known member of the CounterpointStrength enum.
+func (e CounterpointStrength) Valid() bool {
+	switch e {
+	case Fair:
+		return true
+	case Strong:
+		return true
+	case Weak:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for DateCheckKind.
 const (
 	DateCheckKindPossibleDeadline DateCheckKind = "possible_deadline"
@@ -755,6 +776,27 @@ func (e PartVersionKind) Valid() bool {
 	}
 }
 
+// Defines values for PlanDecisionHow.
+const (
+	Approve PlanDecisionHow = "approve"
+	Change  PlanDecisionHow = "change"
+	Reject  PlanDecisionHow = "reject"
+)
+
+// Valid indicates whether the value is a known member of the PlanDecisionHow enum.
+func (e PlanDecisionHow) Valid() bool {
+	switch e {
+	case Approve:
+		return true
+	case Change:
+		return true
+	case Reject:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for PlanStepState.
 const (
 	PlanStepStateDoing PlanStepState = "doing"
@@ -1064,6 +1106,30 @@ func (e RuleStatus) Valid() bool {
 	}
 }
 
+// Defines values for SecondReadingState.
+const (
+	SecondReadingStateDone    SecondReadingState = "done"
+	SecondReadingStateFailed  SecondReadingState = "failed"
+	SecondReadingStateReading SecondReadingState = "reading"
+	SecondReadingStateWriting SecondReadingState = "writing"
+)
+
+// Valid indicates whether the value is a known member of the SecondReadingState enum.
+func (e SecondReadingState) Valid() bool {
+	switch e {
+	case SecondReadingStateDone:
+		return true
+	case SecondReadingStateFailed:
+		return true
+	case SecondReadingStateReading:
+		return true
+	case SecondReadingStateWriting:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for SettledFactHow.
 const (
 	SettledFactHowBoth    SettledFactHow = "both"
@@ -1084,23 +1150,29 @@ func (e SettledFactHow) Valid() bool {
 
 // Defines values for TaskEventKind.
 const (
-	TaskEventKindContract  TaskEventKind = "contract"
-	TaskEventKindDraft     TaskEventKind = "draft"
-	TaskEventKindMessage   TaskEventKind = "message"
-	TaskEventKindNote      TaskEventKind = "note"
-	TaskEventKindParagraph TaskEventKind = "paragraph"
-	TaskEventKindPart      TaskEventKind = "part"
-	TaskEventKindPlan      TaskEventKind = "plan"
-	TaskEventKindQuestion  TaskEventKind = "question"
-	TaskEventKindReply     TaskEventKind = "reply"
-	TaskEventKindStep      TaskEventKind = "step"
-	TaskEventKindTable     TaskEventKind = "table"
+	TaskEventKindContract      TaskEventKind = "contract"
+	TaskEventKindCounterpoint  TaskEventKind = "counterpoint"
+	TaskEventKindDraft         TaskEventKind = "draft"
+	TaskEventKindMessage       TaskEventKind = "message"
+	TaskEventKindNote          TaskEventKind = "note"
+	TaskEventKindParagraph     TaskEventKind = "paragraph"
+	TaskEventKindPart          TaskEventKind = "part"
+	TaskEventKindPlan          TaskEventKind = "plan"
+	TaskEventKindPlanDecision  TaskEventKind = "plan_decision"
+	TaskEventKindProposedPlan  TaskEventKind = "proposed_plan"
+	TaskEventKindQuestion      TaskEventKind = "question"
+	TaskEventKindReply         TaskEventKind = "reply"
+	TaskEventKindSecondReading TaskEventKind = "second_reading"
+	TaskEventKindStep          TaskEventKind = "step"
+	TaskEventKindTable         TaskEventKind = "table"
 )
 
 // Valid indicates whether the value is a known member of the TaskEventKind enum.
 func (e TaskEventKind) Valid() bool {
 	switch e {
 	case TaskEventKindContract:
+		return true
+	case TaskEventKindCounterpoint:
 		return true
 	case TaskEventKindDraft:
 		return true
@@ -1114,13 +1186,37 @@ func (e TaskEventKind) Valid() bool {
 		return true
 	case TaskEventKindPlan:
 		return true
+	case TaskEventKindPlanDecision:
+		return true
+	case TaskEventKindProposedPlan:
+		return true
 	case TaskEventKindQuestion:
 		return true
 	case TaskEventKindReply:
 		return true
+	case TaskEventKindSecondReading:
+		return true
 	case TaskEventKindStep:
 		return true
 	case TaskEventKindTable:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for TaskKind.
+const (
+	Answer      TaskKind = "answer"
+	Counterview TaskKind = "counterview"
+)
+
+// Valid indicates whether the value is a known member of the TaskKind enum.
+func (e TaskKind) Valid() bool {
+	switch e {
+	case Answer:
+		return true
+	case Counterview:
 		return true
 	default:
 		return false
@@ -1568,6 +1664,24 @@ type ContractRule struct {
 	WithinFallback bool `json:"withinFallback"`
 }
 
+// CounterReply defines model for CounterReply.
+type CounterReply struct {
+	Sources []TaskSource `json:"sources"`
+	Text    string       `json:"text"`
+	Warning *string      `json:"warning,omitempty"`
+}
+
+// Counterpoint defines model for Counterpoint.
+type Counterpoint struct {
+	Reply *CounterReply `json:"reply,omitempty"`
+
+	// Strength The AI's view. Our code lowers strong when little stands behind the point.
+	Strength CounterpointStrength `json:"strength"`
+}
+
+// CounterpointStrength The AI's view. Our code lowers strong when little stands behind the point.
+type CounterpointStrength string
+
 // DateCheck About a date, or about a time limit when the kind is time_limit.
 type DateCheck struct {
 	// Date The date and the sentence are exactly as the document has them.
@@ -1963,6 +2077,15 @@ type NewPartVersion struct {
 // NewPartVersionKind defines model for NewPartVersion.Kind.
 type NewPartVersionKind string
 
+// NewPlanDecision defines model for NewPlanDecision.
+type NewPlanDecision struct {
+	How    PlanDecisionHow    `json:"how"`
+	PlanId openapi_types.UUID `json:"planId"`
+
+	// Text What to change. Only for change.
+	Text *string `json:"text,omitempty"`
+}
+
 // NewReply defines model for NewReply.
 type NewReply struct {
 	QuestionId openapi_types.UUID `json:"questionId"`
@@ -1988,8 +2111,14 @@ type NewTask struct {
 	FileIds *[]openapi_types.UUID `json:"fileIds,omitempty"`
 	Id      openapi_types.UUID    `json:"id"`
 
+	// Kind A counterview is what the other side could argue, with our reply to each point.
+	Kind *TaskKind `json:"kind,omitempty"`
+
 	// Length How much to write. Medium when left out.
 	Length *Length `json:"length,omitempty"`
+
+	// PlanFirst Show the plan and wait for the lawyer before any work starts.
+	PlanFirst *bool `json:"planFirst,omitempty"`
 
 	// ReadThreads Other threads of this matter to take into account. What was asked and answered there is context; it is never a source.
 	ReadThreads *[]openapi_types.UUID `json:"readThreads,omitempty"`
@@ -2085,6 +2214,22 @@ type PartVersion struct {
 
 // PartVersionKind defines model for PartVersion.Kind.
 type PartVersionKind string
+
+// PlanCheck defines model for PlanCheck.
+type PlanCheck struct {
+	// Ok What our own code found.
+	Ok   bool   `json:"ok"`
+	Text string `json:"text"`
+}
+
+// PlanDecision defines model for PlanDecision.
+type PlanDecision struct {
+	How  PlanDecisionHow `json:"how"`
+	Text *string         `json:"text,omitempty"`
+}
+
+// PlanDecisionHow defines model for PlanDecisionHow.
+type PlanDecisionHow string
 
 // PlanStep defines model for PlanStep.
 type PlanStep struct {
@@ -2203,6 +2348,18 @@ type ProposedFile struct {
 	Name string             `json:"name"`
 }
 
+// ProposedPlan Steps and assumptions are the AI's words. The checks are made by our own code. The rules are the firm's review rules.
+type ProposedPlan struct {
+	Assumptions []string `json:"assumptions"`
+
+	// CanChange False once the plan was changed as often as it may be.
+	CanChange bool        `json:"canChange"`
+	Checks    []PlanCheck `json:"checks"`
+	Id        string      `json:"id"`
+	Rules     []string    `json:"rules"`
+	Steps     []string    `json:"steps"`
+}
+
 // ProposedReview A contract review the agent suggests. It exists once someone starts it with this id.
 type ProposedReview struct {
 	File       ProposedFile       `json:"file"`
@@ -2255,6 +2412,17 @@ type RuleSettled struct {
 
 // RuleStatus defines model for RuleStatus.
 type RuleStatus string
+
+// SecondReading defines model for SecondReading.
+type SecondReading struct {
+	Checked  int                `json:"checked"`
+	Removed  int                `json:"removed"`
+	Repaired int                `json:"repaired"`
+	State    SecondReadingState `json:"state"`
+}
+
+// SecondReadingState defines model for SecondReading.State.
+type SecondReadingState string
 
 // SectionVersion defines model for SectionVersion.
 type SectionVersion struct {
@@ -2375,8 +2543,14 @@ type Task struct {
 	FileIds []openapi_types.UUID `json:"fileIds"`
 	Id      openapi_types.UUID   `json:"id"`
 
+	// Kind A counterview is what the other side could argue, with our reply to each point.
+	Kind TaskKind `json:"kind"`
+
 	// Length How much to write. Medium when left out.
-	Length      Length               `json:"length"`
+	Length Length `json:"length"`
+
+	// PlanFirst The person asked for a plan to approve.
+	PlanFirst   bool                 `json:"planFirst"`
 	Problem     string               `json:"problem"`
 	ReadThreads []openapi_types.UUID `json:"readThreads"`
 
@@ -2391,24 +2565,31 @@ type Task struct {
 
 // TaskEvent One thing the lawyer sees. Only the part named by kind is set. A step comes twice, when it starts and
 // when it ends, with the same id. A note is the agent's own words and was not checked against a source.
+// A counterpoint has its argument in text and sources. Of several second readings, the last one counts.
 type TaskEvent struct {
 	// Contract A contract review the agent suggests. It exists once someone starts it with this id.
-	Contract *ProposedReview `json:"contract,omitempty"`
+	Contract     *ProposedReview `json:"contract,omitempty"`
+	Counterpoint *Counterpoint   `json:"counterpoint,omitempty"`
 
 	// Draft A draft the agent suggests. It exists once someone creates it with this id.
-	Draft    *ProposedDraft `json:"draft,omitempty"`
-	Kind     TaskEventKind  `json:"kind"`
-	Number   int            `json:"number"`
-	Part     *TaskPart      `json:"part,omitempty"`
-	Plan     *[]PlanStep    `json:"plan,omitempty"`
-	Question *TaskQuestion  `json:"question,omitempty"`
-	Sources  *[]TaskSource  `json:"sources,omitempty"`
-	Step     *TaskStep      `json:"step,omitempty"`
+	Draft        *ProposedDraft `json:"draft,omitempty"`
+	Kind         TaskEventKind  `json:"kind"`
+	Number       int            `json:"number"`
+	Part         *TaskPart      `json:"part,omitempty"`
+	Plan         *[]PlanStep    `json:"plan,omitempty"`
+	PlanDecision *PlanDecision  `json:"planDecision,omitempty"`
+
+	// ProposedPlan Steps and assumptions are the AI's words. The checks are made by our own code. The rules are the firm's review rules.
+	ProposedPlan  *ProposedPlan  `json:"proposedPlan,omitempty"`
+	Question      *TaskQuestion  `json:"question,omitempty"`
+	SecondReading *SecondReading `json:"secondReading,omitempty"`
+	Sources       *[]TaskSource  `json:"sources,omitempty"`
+	Step          *TaskStep      `json:"step,omitempty"`
 
 	// Table A table the agent suggests. It exists once someone creates it with this id.
 	Table *ProposedTable `json:"table,omitempty"`
 
-	// Text For a note, message, reply or paragraph.
+	// Text For a note, message, reply, paragraph or counterpoint.
 	Text *string `json:"text,omitempty"`
 
 	// Warning Why a lawyer should look at this paragraph first.
@@ -2417,6 +2598,9 @@ type TaskEvent struct {
 
 // TaskEventKind defines model for TaskEvent.Kind.
 type TaskEventKind string
+
+// TaskKind A counterview is what the other side could argue, with our reply to each point.
+type TaskKind string
 
 // TaskList defines model for TaskList.
 type TaskList struct {
@@ -2796,6 +2980,9 @@ type GrowTableJSONRequestBody = TableGrowth
 // AddMessageJSONRequestBody defines body for AddMessage for application/json ContentType.
 type AddMessageJSONRequestBody = NewMessage
 
+// DecidePlanJSONRequestBody defines body for DecidePlan for application/json ContentType.
+type DecidePlanJSONRequestBody = NewPlanDecision
+
 // ReplyToTaskJSONRequestBody defines body for ReplyToTask for application/json ContentType.
 type ReplyToTaskJSONRequestBody = NewReply
 
@@ -3020,6 +3207,9 @@ type ServerInterface interface {
 
 	// (POST /v1/tasks/{taskId}/messages)
 	AddMessage(w http.ResponseWriter, r *http.Request, taskId TaskId)
+
+	// (POST /v1/tasks/{taskId}/plan)
+	DecidePlan(w http.ResponseWriter, r *http.Request, taskId TaskId)
 
 	// (POST /v1/tasks/{taskId}/replies)
 	ReplyToTask(w http.ResponseWriter, r *http.Request, taskId TaskId)
@@ -3392,6 +3582,11 @@ func (_ Unimplemented) StopTable(w http.ResponseWriter, r *http.Request, tableId
 
 // (POST /v1/tasks/{taskId}/messages)
 func (_ Unimplemented) AddMessage(w http.ResponseWriter, r *http.Request, taskId TaskId) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// (POST /v1/tasks/{taskId}/plan)
+func (_ Unimplemented) DecidePlan(w http.ResponseWriter, r *http.Request, taskId TaskId) {
 	w.WriteHeader(http.StatusNotImplemented)
 }
 
@@ -5374,6 +5569,32 @@ func (siw *ServerInterfaceWrapper) AddMessage(w http.ResponseWriter, r *http.Req
 	handler.ServeHTTP(w, r)
 }
 
+// DecidePlan operation middleware
+func (siw *ServerInterfaceWrapper) DecidePlan(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "taskId" -------------
+	var taskId TaskId
+
+	err = runtime.BindStyledParameterWithOptions("simple", "taskId", chi.URLParam(r, "taskId"), &taskId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "taskId", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.DecidePlan(w, r, taskId)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
 // ReplyToTask operation middleware
 func (siw *ServerInterfaceWrapper) ReplyToTask(w http.ResponseWriter, r *http.Request) {
 
@@ -5671,6 +5892,9 @@ func HandlerWithOptions(si ServerInterface, options ChiServerOptions) http.Handl
 	})
 	r.Group(func(r chi.Router) {
 		r.Post(options.BaseURL+"/v1/tasks/{taskId}/replies", wrapper.ReplyToTask)
+	})
+	r.Group(func(r chi.Router) {
+		r.Post(options.BaseURL+"/v1/tasks/{taskId}/plan", wrapper.DecidePlan)
 	})
 	r.Group(func(r chi.Router) {
 		r.Get(options.BaseURL+"/v1/steps/{stepId}", wrapper.GetStep)
@@ -7311,6 +7535,23 @@ func (response AddMessage202Response) VisitAddMessageResponse(w http.ResponseWri
 	return nil
 }
 
+type DecidePlanRequestObject struct {
+	TaskId TaskId `json:"taskId"`
+	Body   *DecidePlanJSONRequestBody
+}
+
+type DecidePlanResponseObject interface {
+	VisitDecidePlanResponse(w http.ResponseWriter) error
+}
+
+type DecidePlan202Response struct {
+}
+
+func (response DecidePlan202Response) VisitDecidePlanResponse(w http.ResponseWriter) error {
+	w.WriteHeader(202)
+	return nil
+}
+
 type ReplyToTaskRequestObject struct {
 	TaskId TaskId `json:"taskId"`
 	Body   *ReplyToTaskJSONRequestBody
@@ -7614,6 +7855,9 @@ type StrictServerInterface interface {
 
 	// (POST /v1/tasks/{taskId}/messages)
 	AddMessage(ctx context.Context, request AddMessageRequestObject) (AddMessageResponseObject, error)
+
+	// (POST /v1/tasks/{taskId}/plan)
+	DecidePlan(ctx context.Context, request DecidePlanRequestObject) (DecidePlanResponseObject, error)
 
 	// (POST /v1/tasks/{taskId}/replies)
 	ReplyToTask(ctx context.Context, request ReplyToTaskRequestObject) (ReplyToTaskResponseObject, error)
@@ -9741,6 +9985,39 @@ func (sh *strictHandler) AddMessage(w http.ResponseWriter, r *http.Request, task
 		sh.options.ResponseErrorHandlerFunc(w, r, err)
 	} else if validResponse, ok := response.(AddMessageResponseObject); ok {
 		if err := validResponse.VisitAddMessageResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// DecidePlan operation middleware
+func (sh *strictHandler) DecidePlan(w http.ResponseWriter, r *http.Request, taskId TaskId) {
+	var request DecidePlanRequestObject
+
+	request.TaskId = taskId
+
+	var body DecidePlanJSONRequestBody
+	if err := runtime.BindJSONBody(r, &body); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.DecidePlan(ctx, request.(DecidePlanRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "DecidePlan")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(DecidePlanResponseObject); ok {
+		if err := validResponse.VisitDecidePlanResponse(w); err != nil {
 			sh.options.ResponseErrorHandlerFunc(w, r, err)
 		}
 	} else if response != nil {

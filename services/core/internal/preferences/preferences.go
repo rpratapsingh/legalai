@@ -1,4 +1,5 @@
-// Package preferences keeps how one person likes answers written.
+// Package preferences keeps how one person likes answers written, and hands it to the
+// services that write them together with the firm's review rules.
 package preferences
 
 import (
@@ -11,6 +12,7 @@ import (
 	"legalai.local/legalai/libs/go/authz"
 	"legalai.local/legalai/libs/go/firmdb"
 	"legalai.local/legalai/libs/go/rpcerr"
+	"legalai.local/legalai/services/core/internal/reviewrules"
 )
 
 // Most is how many a person may keep. All of them go into every answer.
@@ -42,6 +44,13 @@ func (s *Server) ListPreferences(ctx context.Context, _ *pb.ListPreferencesReque
 		all, err := List(ctx, tx)
 		for _, p := range all {
 			out.Texts = append(out.Texts, p.Text)
+		}
+		if err != nil {
+			return err
+		}
+		rules, err := reviewrules.List(ctx, tx)
+		for _, rule := range rules {
+			out.ReviewRules = append(out.ReviewRules, rule.Text)
 		}
 		return err
 	}); err != nil {

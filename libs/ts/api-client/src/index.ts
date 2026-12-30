@@ -7,6 +7,7 @@ import type { components as Research, paths as ResearchPaths } from "./research.
 
 export type Me = Core["schemas"]["Me"];
 export type PreferenceList = Core["schemas"]["PreferenceList"];
+export type ReviewRuleList = Core["schemas"]["ReviewRuleList"];
 export type Client = Core["schemas"]["Client"];
 export type Matter = Core["schemas"]["Matter"];
 export type NewMatter = Core["schemas"]["NewMatter"];
@@ -67,6 +68,11 @@ export type TaskEvent = Agents["schemas"]["TaskEvent"];
 export type TaskEnding = Agents["schemas"]["TaskEnding"];
 export type TaskStep = Agents["schemas"]["TaskStep"];
 export type TaskPart = Agents["schemas"]["TaskPart"];
+export type TaskKind = Agents["schemas"]["TaskKind"];
+export type ProposedPlan = Agents["schemas"]["ProposedPlan"];
+export type PlanDecision = Agents["schemas"]["PlanDecision"];
+export type Counterpoint = Agents["schemas"]["Counterpoint"];
+export type SecondReading = Agents["schemas"]["SecondReading"];
 export type PartDetail = Agents["schemas"]["PartDetail"];
 export type PartVersion = Agents["schemas"]["PartVersion"];
 export type WorkItem = Agents["schemas"]["WorkItem"];

@@ -8,6 +8,8 @@ routes:
   agent_lead:      { model: "qwen3:1.7b", max_output_tokens: 1024, context_tokens: 16384, needs: [tools] }
   bulk_review:     { model: "qwen3:1.7b", max_output_tokens: 1024, needs: [json] }
   claim_support:   { model: "qwen3:1.7b", max_output_tokens: 64, needs: [json] }
+  # Not the model that writes, as everywhere. Its findings count only with a quote that our code finds.
+  second_reader:   { model: "qwen3:0.6b", max_output_tokens: 1024, needs: [json] }
   # The smaller model is the better filter: the larger one let twice as many
   # unrelated requests through and refused a question about a murder case.
   scope_check:     { model: "qwen3:0.6b", max_output_tokens: 64, needs: [json] }

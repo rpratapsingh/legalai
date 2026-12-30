@@ -57,7 +57,7 @@ func (law) GetTreatment(_ context.Context, in *cpb.GetTreatmentRequest, _ ...grp
 
 type log struct{ lines []string }
 
-func (l *log) StartTask(context.Context, uuid.UUID, int) error {
+func (l *log) StartTask(context.Context, uuid.UUID, int, bool) error {
 	l.lines = append(l.lines, "task")
 	return nil
 }

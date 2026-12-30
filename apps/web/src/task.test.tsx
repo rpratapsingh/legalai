@@ -1,8 +1,9 @@
 import type { Task, TaskEvent } from "@legalai/api-client";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { act, cleanup, render, screen, waitFor } from "@testing-library/react";
+import { act, cleanup, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
+import { sameAs } from "./ask";
 import { TaskBlock, took } from "./task";
 import { view } from "./useTask";
 
@@ -59,6 +60,8 @@ const task = (over: Partial<Task> = {}): Task => ({
   removed: 0,
   createdAt: "2026-12-20T00:00:00Z",
   seconds: 3,
+  kind: "answer",
+  planFirst: false,
   fileIds: [],
   readThreads: [],
   length: "medium",
@@ -212,3 +215,123 @@ test("a dropped stream opens again from the last event it had", async () => {
 });
 
 test("time is short to read", () => expect([0, 59, 60, 125].map(took)).toEqual(["0s", "59s", "1m 0s", "2m 5s"]));
+
+const proposed = (number: number, id: string, over: object = {}): TaskEvent => ({
+  number,
+  kind: "proposed_plan",
+  proposedPlan: {
+    id,
+    steps: [`Read the notice, ${id}`],
+    assumptions: ["The cheque was the client's."],
+    checks: [{ text: "Sends nothing.", ok: true }],
+    rules: ["Evidence first."],
+    canChange: true,
+    ...over,
+  },
+});
+
+test("a plan waits for a decision, and a change asks for another plan", async () => {
+  const onAsks = vi.fn();
+  const { sent } = show(task({ status: "waiting", events: [proposed(1, "one")] }), { onAsks });
+  expect(onAsks).toHaveBeenLastCalledWith("plan"); // the reply box is not the place to decide it
+  expect(screen.getByText("Waiting for your approval")).toBeTruthy();
+  const card = screen.getByRole("region", { name: "Proposed plan" });
+  for (const words of ["Read the notice, one", "The cheque was the client's.", "Sends nothing.", "Evidence first."])
+    expect(card.textContent).toContain(words);
+  await userEvent.click(screen.getByRole("button", { name: "Change" }));
+  const ask = screen.getByRole("button", { name: "Ask for a new plan" }) as HTMLButtonElement;
+  expect(ask.disabled).toBe(true);
+  await userEvent.type(screen.getByLabelText("What should change?"), "Begin with the memo.");
+  await userEvent.click(ask);
+  await waitFor(() => expect(sent.some((s) => s.includes("/tasks/t/plan"))).toBe(true));
+  Stream.all[0]!.send("change", {
+    number: 2,
+    kind: "plan_decision",
+    planDecision: { how: "change", text: "Begin with the memo." },
+  });
+  expect(screen.getByText("Getting started")).toBeTruthy();
+  Stream.all[0]!.send("change", proposed(3, "two"));
+  expect(screen.getByRole("region", { name: "Proposed plan" }).textContent).toContain("Read the notice, two");
+  expect(screen.getByText("The plan · Changed")).toBeTruthy();
+});
+
+test("a plan that fails a check cannot be approved, and a viewer decides nothing", () => {
+  const events = [proposed(1, "one", { checks: [{ text: "The limit is used up.", ok: false }], canChange: false })];
+  show(task({ status: "waiting", events }));
+  expect((screen.getByRole("button", { name: "Approve and start" }) as HTMLButtonElement).disabled).toBe(true);
+  expect(screen.queryByRole("button", { name: "Change" })).toBeNull();
+  expect(screen.getByLabelText("Failed")).toBeTruthy();
+  cleanup();
+  show(task({ status: "waiting", events }), { canEdit: false });
+  expect(screen.queryByRole("button", { name: /Approve|Reject/ })).toBeNull();
+});
+
+test("a rejected plan says that nothing was done", () => {
+  show(
+    task({
+      status: "stopped",
+      events: [proposed(1, "one"), { number: 2, kind: "plan_decision", planDecision: { how: "reject" } }],
+    }),
+  );
+  expect(screen.getByText("You rejected the plan, so nothing was done.")).toBeTruthy();
+});
+
+test("time spent waiting for a person is not counted", async () => {
+  vi.useFakeTimers();
+  try {
+    show(task({ status: "waiting", seconds: 3, events: [proposed(1, "one")] }));
+    act(() => void vi.advanceTimersByTime(60_000));
+    expect(screen.getByText("3s")).toBeTruthy();
+    Stream.all[0]!.send("change", { number: 2, kind: "plan_decision", planDecision: { how: "approve" } });
+    act(() => void vi.advanceTimersByTime(2_000));
+    expect(screen.getByText("5s")).toBeTruthy();
+  } finally {
+    vi.useRealTimers();
+  }
+});
+
+test("a counterview shows each point with our reply", () => {
+  const point = (number: number, strength: "strong" | "weak", reply?: string): TaskEvent => ({
+    number,
+    kind: "counterpoint",
+    text: `Point ${number}`,
+    sources: [source],
+    counterpoint: { strength, reply: reply ? { text: reply, sources: [source] } : undefined },
+  });
+  const onCounterview = vi.fn();
+  show(
+    task({ kind: "counterview", status: "answered", events: [point(1, "strong", "We answer."), point(2, "weak")] }),
+    { onCounterview },
+  );
+  const [first, second] = within(screen.getByRole("region", { name: "Counterview" })).getAllByRole("article");
+  expect(first!.textContent).toContain("Strong point");
+  expect(first!.textContent).toContain("We answer.");
+  expect(second!.textContent).toContain("No reply of ours held up against a source.");
+  expect(screen.queryByRole("button", { name: "What would the other side say?" })).toBeNull();
+});
+
+test("the second reader says what it did, also when it could not finish", async () => {
+  const read = (state: "reading" | "done" | "failed", repaired = 0, removed = 0): TaskEvent => ({
+    number: 8,
+    kind: "second_reading",
+    secondReading: { state, checked: 3, repaired, removed },
+  });
+  const onCounterview = vi.fn();
+  show(task({ status: "answered", events: [read("done", 1, 2), answer] }), { onCounterview });
+  expect(screen.getByText(/checked 3 points against the papers and repaired 1 and removed 2/)).toBeTruthy();
+  await userEvent.click(screen.getByRole("button", { name: "What would the other side say?" }));
+  expect(onCounterview).toHaveBeenCalledOnce();
+  cleanup();
+  show(task({ status: "answered", events: [read("failed"), answer] }));
+  expect(screen.getByText(/The second reader could not finish/)).toBeTruthy();
+  cleanup();
+  show(task({ events: [read("reading")] }));
+  expect(screen.getByText("A second reader is checking it")).toBeTruthy();
+});
+
+test("asking again keeps the wish for a plan, so nothing starts without a yes", () => {
+  expect(sameAs(task({ planFirst: true, kind: "counterview" }))).toMatchObject({
+    planFirst: true,
+    kind: "counterview",
+  });
+});

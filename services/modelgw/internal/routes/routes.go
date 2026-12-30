@@ -116,6 +116,12 @@ func Parse(raw []byte) (*Table, error) {
 			}
 		}
 	}
+	// A model that checks its own work misses its own mistakes. Test models are exempt.
+	if second, ok := table.Routes["second_reader"]; ok && second.Provider != "fake" {
+		if first := table.Routes["research_answer"]; second.Provider == first.Provider && second.Model == first.Model && (second.Model != "UNCONFIRMED" || second.Intended == first.Intended) {
+			bad("second_reader", "must not be the model that writes answers")
+		}
+	}
 	if len(table.Routes) == 0 {
 		errs = append(errs, errors.New("routes: no routes"))
 	}

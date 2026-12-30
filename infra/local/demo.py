@@ -162,6 +162,9 @@ if not filled:
     post(CORE + "/legal-holds", {"id": new(), "clientId": other, "reason": "a court ordered the papers to be kept"})
 post(base + "/facts", {"id": new(), "text": "We act for the buyer, Example Textiles."})
 post(CORE + "/preferences", {"id": new(), "text": "Begin with the conclusion."})
+rule = "Evidence before conclusions"
+if rule not in [r["text"] for r in nina.call("GET", CORE + "/review-rules")[1]["rules"]]:
+    post(CORE + "/review-rules", {"id": new(), "text": rule})
 
 out = {
     "client": mills,
@@ -215,6 +218,10 @@ t = post(
     {"id": new(), "text": "When were the looms delivered, and when must the buyer pay?", "confirmed": True},
 )
 out["threads"]["agent"] = t["threadId"]
+argued = {"text": "Must the buyer pay for the six looms?", "kind": "counterview"}
+out["threads"]["counterview"] = post(base + "/tasks", {"id": new(), "confirmed": True, **argued})["threadId"]
+planned = {"text": "Was the notice to the supplier sent in time?", "planFirst": True}
+out["threads"]["plan"] = post(base + "/tasks", {"id": new(), "confirmed": True, **planned})["threadId"]
 out["run"], out["table"], out["draft"], out["review"] = new(), new(), new(), new()
 post(base + "/chronology-runs", {"id": out["run"], "recipe": "chronology"})
 wait(

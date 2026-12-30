@@ -51,7 +51,7 @@ var (
 	// Finding nothing in a few passages does not show that a file is silent. A
 	// sentence about "the agreement" is about the document and stays.
 	silent   = regexp.MustCompile(`(?i)\b(?:sources?|passages?|(?:provided|given|available) (?:documents?|files?|texts?|information|judgments?))\b[^.;]{0,30}\b(?:(?:do|does|did)(?:n't| not)|(?:is|are) silent|(?:contains?|has|have|provides?|gives?) no)\b|\bno (?:information|mention)\b[^.;]{0,60}\b(?:sources?|passages?|provided)\b`)
-	caseName = regexp.MustCompile(`\b[A-Z][\w.&']*(?:\s+(?:[A-Z][\w.&']*|of|and|the|&))*\s+(?:v|vs|versus)\.?\s+(?:the\s+)?[A-Z]`)
+	caseName = regexp.MustCompile(`\b[A-Z][\w.&']*(?:\s+(?:[A-Z][\w.&']*|of|and|the|&))*\s+(?:(?:v|vs)\.\s*|(?:v|vs|versus)\s+)(?:the\s+)?[A-Z]`)
 )
 
 // Check runs the exact checks first, because they are free and certain.

@@ -30,8 +30,9 @@ func TestAWorkingNoteNamesNoCase(t *testing.T) {
 		"The notice gives fifteen days (S1). I will check the law.":       "The notice gives fifteen days. I will check the law.",
 		"Alpha Mills v. State of Example settles it. I will read it now.": "I will read it now.",
 		"See 2022 INSC 1212. Next, the dates.":                            "Next, the dates.",
-		"Ram v. Shyam":                                                    "",
-		"Mr. Rao signed for Example Ltd. on page 2. Then I stop.":         "Mr. Rao signed for Example Ltd. on page 2. Then I stop.",
+		"Read 'notice scan.pdf' for Rs. 10.50. See Alpha v.Beta.":         "Read 'notice scan.pdf' for Rs. 10.50.",
+		"Ram v. Shyam": "",
+		"Mr. Rao signed for Example Ltd. on page 2. Then I stop.": "Mr. Rao signed for Example Ltd. on page 2. Then I stop.",
 	} {
 		if got := Note(in, given, 200); got != want {
 			t.Errorf("%q became %q, want %q", in, got, want)

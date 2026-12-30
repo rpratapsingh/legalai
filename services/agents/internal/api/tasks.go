@@ -57,44 +57,55 @@ func recipeFor(asked string) string {
 	return assistant
 }
 
-func (s *server) StartTask(ctx context.Context, r StartTaskRequestObject) (StartTaskResponseObject, error) {
-	asked, err := text(r.Body.Text, 4000)
-	recipe, ok := s.Agents[recipeFor(asked)]
-	if err != nil || !ok || r.Body.Id == uuid.Nil {
+func (s *server) StartTask(ctx context.Context, req StartTaskRequestObject) (StartTaskResponseObject, error) {
+	asked, err := text(req.Body.Text, 4000)
+	name := recipeFor(asked)
+	if req.Body.Kind != nil {
+		switch *req.Body.Kind {
+		case Answer:
+		case Counterview:
+			name = tasks.Counterview
+		default:
+			return nil, errInvalid
+		}
+	}
+	recipe, ok := s.Agents[name]
+	if err != nil || !ok || req.Body.Id == uuid.Nil {
 		return nil, errInvalid
 	}
-	who, id := authz.From(ctx), r.Body.Id
+	who, id := authz.From(ctx), req.Body.Id
 	length := LengthMedium
-	if r.Body.Length != nil {
-		length = *r.Body.Length
+	if req.Body.Length != nil {
+		length = *req.Body.Length
 	}
 	if length != LengthShort && length != LengthMedium && length != LengthLong {
 		return nil, errInvalid
 	}
-	files, read, err := s.chosen(ctx, r)
+	planFirst := req.Body.PlanFirst != nil && *req.Body.PlanFirst
+	files, read, err := s.chosen(ctx, req)
 	if err != nil {
 		return nil, err
 	}
 	// A new thread takes the task's own ID, so asking twice cannot make two.
 	thread := id
-	if r.Body.ThreadId != nil {
-		thread = *r.Body.ThreadId
+	if req.Body.ThreadId != nil {
+		thread = *req.Body.ThreadId
 	}
 	// Each step is safe to repeat, so a person who tries again completes the start.
-	if _, err := s.Threads.OpenThread(authz.Pass(ctx, who), &rpb.OpenThreadRequest{ThreadId: thread.String(), MatterId: r.MatterId.String(), Title: asked}); err != nil {
+	if _, err := s.Threads.OpenThread(authz.Pass(ctx, who), &rpb.OpenThreadRequest{ThreadId: thread.String(), MatterId: req.MatterId.String(), Title: asked}); err != nil {
 		return nil, err
 	}
-	if _, err := s.Core.StartWork(authz.Pass(ctx, who), &corepb.StartWorkRequest{WorkId: id.String(), MatterId: r.MatterId.String(), Kind: "task"}); err != nil {
+	if _, err := s.Core.StartWork(authz.Pass(ctx, who), &corepb.StartWorkRequest{WorkId: id.String(), MatterId: req.MatterId.String(), Kind: "task"}); err != nil {
 		return nil, err
 	}
 	if err := s.DB.Write(ctx, who, func(tx pgx.Tx) error {
-		_, err := tx.Exec(ctx, `INSERT INTO agents.tasks (id,firm_id,matter_id,thread_id,started_by,body,confirmed,recipe,recipe_version,file_ids,read_threads,length) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12) ON CONFLICT (id) DO NOTHING`,
-			id, who.FirmID(), r.MatterId, thread, who.PersonID(), asked, r.Body.Confirmed != nil && *r.Body.Confirmed, recipe.Name, recipe.Version, files, read, length)
+		_, err := tx.Exec(ctx, `INSERT INTO agents.tasks (id,firm_id,matter_id,thread_id,started_by,body,confirmed,recipe,recipe_version,file_ids,read_threads,length,plan_first) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13) ON CONFLICT (id) DO NOTHING`,
+			id, who.FirmID(), req.MatterId, thread, who.PersonID(), asked, req.Body.Confirmed != nil && *req.Body.Confirmed, recipe.Name, recipe.Version, files, read, length, planFirst)
 		return err
 	}); err != nil {
 		return nil, err
 	}
-	if err := s.Jobs.StartTask(ctx, id, recipe.Limits.Parallel); err != nil {
+	if err := s.Jobs.StartTask(ctx, id, recipe.Limits.Parallel, planFirst); err != nil {
 		return nil, err
 	}
 	return StartTask202JSONResponse{TaskId: id, ThreadId: thread}, nil
@@ -130,7 +141,7 @@ func (s *server) chosen(ctx context.Context, r StartTaskRequestObject) (files, t
 
 // A start that never reached Temporal must not look busy for ever.
 const taskState = `CASE WHEN late THEN 'failed' ELSE status END, CASE WHEN late THEN 'This did not start. Ask again.' ELSE problem END, removed,
-	extract(epoch FROM coalesce(finished_at, clock_timestamp())-created_at)::int
+	extract(epoch FROM coalesce(waiting_since, finished_at, clock_timestamp())-created_at-waited)::int
 	FROM (SELECT *, status='working' AND turns=0 AND events=0 AND created_at < now()-interval '30 minutes' AS late FROM agents.tasks) t `
 
 // ending is the TaskEnding of the contract, sent only over the stream.
@@ -164,17 +175,28 @@ func (s *server) ready(ctx context.Context, all []seen) ([]TaskEvent, error) {
 			return nil, err
 		}
 		out[i].Number, out[i].Kind = e.number, TaskEventKind(e.kind)
-		if out[i].Sources != nil {
-			law = append(law, lawOf(*out[i].Sources)...)
+		for _, of := range out[i].sources() {
+			law = append(law, lawOf(of)...)
 		}
 	}
 	marks := later.Marks(ctx, s.Law, law)
 	for i := range out {
-		if out[i].Sources != nil {
-			mark(*out[i].Sources, marks)
+		for _, of := range out[i].sources() {
+			mark(of, marks)
 		}
 	}
 	return out, nil
+}
+
+// sources are those of the event itself and of our reply to a counterpoint.
+func (e TaskEvent) sources() (out [][]TaskSource) {
+	if e.Sources != nil {
+		out = append(out, *e.Sources)
+	}
+	if e.Counterpoint != nil && e.Counterpoint.Reply != nil {
+		out = append(out, e.Counterpoint.Reply.Sources)
+	}
+	return out
 }
 
 func lawOf(all []TaskSource) (ids []string) {
@@ -207,12 +229,12 @@ func (s *server) ListTasks(ctx context.Context, r ListTasksRequestObject) (ListT
 		if err := visible(ctx, tx, r.MatterId); err != nil {
 			return err
 		}
-		rows, err := tx.Query(ctx, `SELECT id, body, created_at, file_ids, read_threads, length, `+taskState+`WHERE t.matter_id=$1 AND t.thread_id=$2 ORDER BY created_at LIMIT 100`, r.MatterId, r.ThreadId)
+		rows, err := tx.Query(ctx, `SELECT id, body, CASE recipe WHEN 'counterview' THEN 'counterview' ELSE 'answer' END, plan_first, created_at, file_ids, read_threads, length, `+taskState+`WHERE t.matter_id=$1 AND t.thread_id=$2 ORDER BY created_at LIMIT 100`, r.MatterId, r.ThreadId)
 		if err != nil {
 			return err
 		}
 		if out.Tasks, err = pgx.CollectRows(rows, func(row pgx.CollectableRow) (t Task, err error) {
-			return t, row.Scan(&t.Id, &t.Text, &t.CreatedAt, &t.FileIds, &t.ReadThreads, &t.Length, &t.Status, &t.Problem, &t.Removed, &t.Seconds)
+			return t, row.Scan(&t.Id, &t.Text, &t.Kind, &t.PlanFirst, &t.CreatedAt, &t.FileIds, &t.ReadThreads, &t.Length, &t.Status, &t.Problem, &t.Removed, &t.Seconds)
 		}); err != nil {
 			return err
 		}
@@ -347,10 +369,10 @@ func (s *server) ReplyToTask(ctx context.Context, r ReplyToTaskRequestObject) (R
 	if err := s.DB.Write(ctx, who, func(tx pgx.Tx) error {
 		var matter uuid.UUID
 		// The step takes one reply only, so two people cannot both answer.
-		if err := tx.QueryRow(ctx, `UPDATE agents.steps SET status='done', result=$3 WHERE id=$1 AND task_id=$2 AND status='waiting' RETURNING matter_id`, r.Body.QuestionId, r.TaskId, "The lawyer answered: "+said).Scan(&matter); err != nil {
+		if err := tx.QueryRow(ctx, `UPDATE agents.steps SET status='done', result=$3 WHERE id=$1 AND task_id=$2 AND status='waiting' AND tool='ask_lawyer' RETURNING matter_id`, r.Body.QuestionId, r.TaskId, "The lawyer answered: "+said).Scan(&matter); err != nil {
 			return err
 		}
-		if _, err := tx.Exec(ctx, `UPDATE agents.tasks SET status='working' WHERE id=$1 AND status='waiting' AND NOT EXISTS (SELECT 1 FROM agents.steps WHERE task_id=$1 AND status='waiting')`, r.TaskId); err != nil {
+		if err := tasks.Resume(ctx, tx, r.TaskId); err != nil {
 			return err
 		}
 		_, err := tasks.Show(ctx, tx, who.FirmID(), matter, r.TaskId.String(), "reply:"+r.Body.QuestionId.String(), "reply", map[string]any{"text": said})
@@ -359,6 +381,63 @@ func (s *server) ReplyToTask(ctx context.Context, r ReplyToTaskRequestObject) (R
 		return nil, err
 	}
 	return ReplyToTask202Response{}, s.Jobs.Tell(ctx, r.TaskId, tasks.Replied)
+}
+
+func (s *server) DecidePlan(ctx context.Context, req DecidePlanRequestObject) (DecidePlanResponseObject, error) {
+	how, said := string(req.Body.How), ""
+	if how != tasks.Approve && how != tasks.Change && how != tasks.Reject {
+		return nil, errInvalid
+	}
+	if how == tasks.Change {
+		if req.Body.Text == nil {
+			return nil, errInvalid
+		}
+		var err error
+		if said, err = text(*req.Body.Text, 1000); err != nil {
+			return nil, err
+		}
+	}
+	who := authz.From(ctx)
+	if err := s.DB.Write(ctx, who, func(tx pgx.Tx) error {
+		var matter uuid.UUID
+		var raw []byte
+		// Locked, and decided once only, so two people cannot both decide. A plan of
+		// work that was stopped is over.
+		if err := tx.QueryRow(ctx, `SELECT s.matter_id, e.data FROM agents.steps s JOIN agents.events e ON e.task_id=s.task_id AND e.key='proposed_plan:'||s.id::text
+			JOIN agents.tasks t ON t.id=s.task_id AND t.status='waiting'
+			WHERE s.id=$1 AND s.task_id=$2 AND s.status='waiting' AND s.tool='propose_plan' AND core.can_edit(s.matter_id) FOR UPDATE OF s`, req.Body.PlanId, req.TaskId).Scan(&matter, &raw); err != nil {
+			return err
+		}
+		var shown struct {
+			ProposedPlan tasks.Plan `json:"proposedPlan"`
+		}
+		if err := json.Unmarshal(raw, &shown); err != nil {
+			return err
+		}
+		if how == tasks.Approve && !shown.ProposedPlan.Passes() || how == tasks.Change && !shown.ProposedPlan.CanChange {
+			return errInvalid
+		}
+		if _, err := tx.Exec(ctx, `UPDATE agents.steps SET status='done', result=$2 WHERE id=$1`, req.Body.PlanId, how); err != nil {
+			return err
+		}
+		if err := tasks.Resume(ctx, tx, req.TaskId); err != nil {
+			return err
+		}
+		decision := map[string]any{"how": how}
+		if said != "" {
+			decision["text"] = said
+		}
+		_, err := tasks.Show(ctx, tx, who.FirmID(), matter, req.TaskId.String(), "plan_decision:"+req.Body.PlanId.String(), "plan_decision", map[string]any{"planDecision": decision})
+		if err != nil {
+			return err
+		}
+		// Told before this is saved: when the job cannot be told, nothing was decided
+		// and the lawyer can try again. The job looks until it finds the decision.
+		return s.Jobs.Tell(ctx, req.TaskId, tasks.Replied)
+	}); err != nil {
+		return nil, err
+	}
+	return DecidePlan202Response{}, nil
 }
 
 func (s *server) GetStep(ctx context.Context, r GetStepRequestObject) (GetStepResponseObject, error) {
@@ -384,7 +463,7 @@ func (s *server) GetStep(ctx context.Context, r GetStepRequestObject) (GetStepRe
 }
 
 func waitingTasks(ctx context.Context, tx pgx.Tx) ([]WaitingTask, error) {
-	rows, err := tx.Query(ctx, `SELECT t.id, t.matter_id, t.thread_id, (SELECT e.data->'question'->>'text' FROM agents.events e WHERE e.task_id=t.id AND e.kind='question' ORDER BY e.number DESC LIMIT 1)
+	rows, err := tx.Query(ctx, `SELECT t.id, t.matter_id, t.thread_id, (SELECT coalesce(e.data->'question'->>'text', 'A plan waits for you: ' || left(t.body, 200)) FROM agents.events e WHERE e.task_id=t.id AND e.kind IN ('question','proposed_plan') ORDER BY e.number DESC LIMIT 1)
 		FROM agents.tasks t WHERE t.status='waiting' AND core.can_edit(t.matter_id) ORDER BY t.created_at LIMIT 50`)
 	if err != nil {
 		return nil, err

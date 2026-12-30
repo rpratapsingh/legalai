@@ -107,9 +107,9 @@ func (s starter) Decide(ctx context.Context, run uuid.UUID, choice string) error
 	return s.SignalWorkflow(ctx, "run-"+run.String(), "", runs.Decide, choice)
 }
 
-func (s starter) StartTask(ctx context.Context, task uuid.UUID, parallel int) error {
+func (s starter) StartTask(ctx context.Context, task uuid.UUID, parallel int, planFirst bool) error {
 	_, err := s.ExecuteWorkflow(ctx, client.StartWorkflowOptions{ID: "task-" + task.String(), TaskQueue: runs.Queue,
-		WorkflowIDReusePolicy: enums.WORKFLOW_ID_REUSE_POLICY_REJECT_DUPLICATE, WorkflowExecutionTimeout: tasks.Longest}, tasks.WorkflowName, task.String(), parallel)
+		WorkflowIDReusePolicy: enums.WORKFLOW_ID_REUSE_POLICY_REJECT_DUPLICATE, WorkflowExecutionTimeout: tasks.Longest}, tasks.WorkflowName, task.String(), parallel, planFirst)
 	var already *serviceerror.WorkflowExecutionAlreadyStarted
 	if errors.As(err, &already) {
 		return nil // the same request again

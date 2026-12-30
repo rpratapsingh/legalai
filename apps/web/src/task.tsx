@@ -3,7 +3,9 @@ import { agents, read, type Source, type StepDetail, type Task, type TaskStep } 
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useEffect, useRef, useState } from "react";
 import { caseTitle } from "./format";
+import { CounterpointList } from "./counterview";
 import { PartList } from "./parts";
+import { PlanCard, SecondReader } from "./plan";
 import { SectionNotesView } from "./sections";
 import { ProposedDraftCard, ProposedReviewCard } from "./proposed";
 import { ProposedTableCard } from "./tables";
@@ -95,6 +97,9 @@ const planIcon = {
   todo: <Circle size={13} className="text-soft" aria-label="To do" />,
 };
 
+/** What onAsks says while a plan waits: it is decided on its card, not in the reply box. */
+export const planToDecide = "plan";
+
 /** A request the agent works through. Step titles come from our own code, made
  *  from the real tool call, so they cannot claim work that was not done. */
 export function TaskBlock({
@@ -106,6 +111,7 @@ export function TaskBlock({
   onEnd,
   onAsks,
   onPart,
+  onCounterview,
 }: {
   matterId: string;
   task: Task;
@@ -115,6 +121,8 @@ export function TaskBlock({
   onEnd: () => void;
   onAsks: (questionId?: string) => void;
   onPart: (partId: string) => void;
+  /** Asks what the other side could argue against this answer. */
+  onCounterview?: () => void;
 }) {
   const queries = useQueryClient();
   const a = useTask(task, () => {
@@ -124,13 +132,16 @@ export function TaskBlock({
   const v = view(a.events);
   const open = isOpen(a.status);
   const asked = open ? v.items.findLast((x) => x.kind === "question" && x.open) : undefined;
+  const plan = v.proposed.at(-1);
+  const rejected = a.status === "stopped" && plan?.decision?.how === "reject";
+  const planWaits = open && !!plan && !plan.decision;
   const askedId = asked?.kind === "question" ? asked.id : undefined;
   useEffect(() => {
     if (!open) return;
-    onAsks(askedId);
-    if (askedId) void queries.invalidateQueries({ queryKey: ["waiting"] });
+    onAsks(askedId ?? (planWaits ? planToDecide : undefined));
+    if (askedId || planWaits) void queries.invalidateQueries({ queryKey: ["waiting"] });
     return () => onAsks(undefined);
-  }, [open, askedId]);
+  }, [open, askedId, planWaits]);
   const stop = useMutation({
     mutationFn: () => read(agents.POST("/v1/tasks/{taskId}/stop", { params: { path: { taskId: task.id } } })),
   });
@@ -176,8 +187,18 @@ export function TaskBlock({
       )}
     </div>
   );
-  const heading =
-    a.status === "waiting" ? "Waiting for your answer" : v.steps ? `Working · ${steps(v.steps)}` : "Getting started";
+  const heading = planWaits
+    ? "Waiting for your approval"
+    : a.status === "waiting"
+      ? "Waiting for your answer"
+      : v.reading?.state === "writing"
+        ? "Writing"
+        : v.reading?.state === "reading"
+          ? "A second reader is checking it"
+          : v.steps
+            ? `Working · ${steps(v.steps)}`
+            : "Getting started";
+  const shown = v.paragraphs.length + v.counterpoints.length;
   return (
     <Turn asked={task.text} chosen={<Chosen matterId={matterId} of={task} />}>
       {open && !a.lost && (
@@ -195,6 +216,9 @@ export function TaskBlock({
           )}
         </div>
       )}
+      {v.proposed.map((p) => (
+        <PlanCard key={p.id} taskId={task.id} plan={p} canEdit={canEdit} open={open && p === plan} />
+      ))}
       {(stop.error ?? tell.error) && <ErrorNote error={stop.error ?? tell.error} />}
       {open
         ? items
@@ -235,18 +259,25 @@ export function TaskBlock({
           <Paragraphs all={v.paragraphs} onSource={onSource} />
         </div>
       )}
+      <CounterpointList all={v.counterpoints} onSource={onSource} />
+      {!open && <SecondReader of={v.reading} />}
       {a.status === "answered" && (
-        <SectionNotesView text={[task.text, ...v.paragraphs.map((p) => p.text)].join("\n")} />
+        <SectionNotesView text={[task.text, ...[...v.paragraphs, ...v.counterpoints].map((p) => p.text)].join("\n")} />
+      )}
+      {a.status === "answered" && canEdit && onCounterview && task.kind === "answer" && shown > 0 && (
+        <Button quiet className="mb-3" onClick={onCounterview}>
+          What would the other side say?
+        </Button>
       )}
       <div role="status" className="text-sm text-soft">
         {a.lost && <p>The connection to this work was closed. Reload the page to check your access.</p>}
-        {a.status === "working" && !a.lost && v.paragraphs.length > 0 && (
-          <p>Checking the next point against its source…</p>
+        {a.status === "working" && !a.lost && v.reading?.state === "reading" && (
+          <p>Another model reads the whole answer against the papers before you see it…</p>
         )}
         {a.problem ? (
           <p>{a.problem}</p>
         ) : (
-          <Outcome status={a.status} removed={open ? 0 : a.removed} onConfirm={onConfirm} />
+          <Outcome status={rejected ? "rejected" : a.status} removed={open ? 0 : a.removed} onConfirm={onConfirm} />
         )}
       </div>
     </Turn>

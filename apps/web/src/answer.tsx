@@ -47,7 +47,7 @@ export function SourceButton({ s, onOpen }: { s: Source; onOpen: (s: Source) => 
   );
 }
 
-const Sources = ({ all, onSource }: { all: Source[]; onSource: (s: Source) => void }) => (
+export const Sources = ({ all, onSource }: { all: Source[]; onSource: (s: Source) => void }) => (
   <ul className="mt-2 flex list-none flex-wrap gap-2 p-0">
     {all.map((s) => (
       <li key={s.passageId}>

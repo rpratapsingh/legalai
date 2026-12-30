@@ -39,3 +39,12 @@ func Liked(texts []string) string {
 	}
 	return "How this lawyer likes answers written. This is about style and order only; every rule about sources stays:\n- " + strings.Join(texts, "\n- ") + "\n"
 }
+
+// FirmRules tells a model how the firm wants every answer written. An admin wrote
+// them, so they rank above one person's taste and below every rule about sources.
+func FirmRules(texts []string) string {
+	if len(texts) == 0 {
+		return ""
+	}
+	return "The firm's own rules for every answer. Follow them; every rule about sources stays:\n- " + strings.Join(texts, "\n- ") + "\n"
+}

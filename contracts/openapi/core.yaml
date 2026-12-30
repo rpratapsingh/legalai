@@ -13,6 +13,21 @@ paths:
   /v1/preferences/{preferenceId}:
     parameters: [{ name: preferenceId, in: path, required: true, schema: { type: string, format: uuid } }]
     delete: { operationId: deletePreference, responses: { "204": { description: gone } } }
+  /v1/review-rules:
+    get: { operationId: listReviewRules, description: "How the firm wants every answer written. Everyone in the firm may read them.", responses: { "200": { description: ok, content: { application/json: { schema: { $ref: "#/components/schemas/ReviewRuleList" } } } } } }
+    post:
+      operationId: addReviewRule
+      description: For admins. 400 when the firm already keeps the most it can. The same id is saved once.
+      requestBody: { required: true, content: { application/json: { schema: { type: object, required: [id, text], properties: { id: { type: string, format: uuid }, text: { type: string, minLength: 1, maxLength: 200 } } } } } }
+      responses: { "204": { description: saved } }
+  /v1/review-rules/{ruleId}:
+    parameters: [{ name: ruleId, in: path, required: true, schema: { type: string, format: uuid } }]
+    put:
+      operationId: changeReviewRule
+      description: For admins.
+      requestBody: { required: true, content: { application/json: { schema: { type: object, required: [text], properties: { text: { type: string, minLength: 1, maxLength: 200 } } } } } }
+      responses: { "204": { description: saved } }
+    delete: { operationId: deleteReviewRule, description: For admins., responses: { "204": { description: gone } } }
   /v1/clients:
     get: { operationId: listClients, responses: { "200": { description: ok, content: { application/json: { schema: { $ref: "#/components/schemas/ClientList" } } } } } }
     post:
@@ -385,6 +400,8 @@ components:
   schemas:
     Preference: { type: object, required: [id, text], properties: { id: { type: string, format: uuid }, text: { type: string } } }
     PreferenceList: { type: object, required: [preferences, most], properties: { preferences: { type: array, items: { $ref: "#/components/schemas/Preference" } }, most: { type: integer } } }
+    ReviewRule: { type: object, required: [id, text], properties: { id: { type: string, format: uuid }, text: { type: string } } }
+    ReviewRuleList: { type: object, required: [rules, most], properties: { rules: { type: array, items: { $ref: "#/components/schemas/ReviewRule" } }, most: { type: integer } } }
     Role: { type: string, enum: [owner, editor, viewer] }
     Kind: { type: string, enum: [litigation, due_diligence, contract, advisory] }
     Me: { type: object, required: [id, email, isAdmin, isReviewer, isLibraryApprover, firm], properties: { isLibraryApprover: { type: boolean }, isReviewer: { type: boolean, description: "One of our own lawyers, who sees only the law review." }, id: { type: string, format: uuid }, email: { type: string }, isAdmin: { type: boolean }, firm: { type: string } } }

@@ -232,6 +232,12 @@ func said(action, about string, detail logDetail) string {
 			return "Let legalAI work by itself after files are added"
 		}
 		return "Stopped legalAI working by itself after files are added"
+	case "firm.review_rule_added":
+		return "Added a review rule for the firm"
+	case "firm.review_rule_changed":
+		return "Changed a review rule of the firm"
+	case "firm.review_rule_removed":
+		return "Removed a review rule of the firm"
 	case "matter.opened":
 		return "Opened the matter"
 	case "member.changed":

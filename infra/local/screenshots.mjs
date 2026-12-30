@@ -26,6 +26,8 @@ const shots = [
   ["file", `${m}/threads/${d.threads.warning}`, null, ["source", "text:Open the file"]],
   ["agent", `${m}/threads/${d.threads.agent}`, null, ["text:Worked through"]],
   ["part", `${m}/threads/${d.threads.agent}`, null, ["text:letter from the supplier.docx"]],
+  ["plan", `${m}/threads/${d.threads.plan}`, "Approve and start"],
+  ["counterview", `${m}/threads/${d.threads.counterview}`, "What the other side could argue"],
   ["work", `${m}/work`, "looms"],
   ["files", `${m}/files`, "notice scan.pdf"],
   ["dates", `${m}/dates`, "2024"],
@@ -47,6 +49,7 @@ const shots = [
   ["admin-deletion", "/control", "Arjun", ["text:Deletion"]],
   ["admin-holds", "/control", "Arjun", ["text:Legal holds"]],
   ["admin-usage", "/control", "Arjun", ["text:Usage"]],
+  ["admin-rules", "/control", "Arjun", ["text:Review rules"]],
   ["admin-signin", "/control", "Arjun", ["text:Sign-in"]],
   ["admin-log", "/control", "Arjun", ["text:Activity#last"]],
 ];

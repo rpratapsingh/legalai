@@ -58,13 +58,16 @@ var (
 	sentence = regexp.MustCompile(`[^.!?\n]+(?:[.!?]+(?:\s|$)|\n|$)`)
 	// A full stop after these does not end a sentence. Splitting "A v. B" would hide the name.
 	short = regexp.MustCompile(`(?i)\b(v|vs|no|nos|mr|mrs|ms|dr|st|ltd|pvt|co|ors|anr|[a-z])\.`)
+	// Nor does one inside a word, as in a file name or a sum.
+	inside = regexp.MustCompile(`\.([\pL\pN])`)
 )
 
 // Note makes a model's working words fit to show. They are not checked against a
 // source, so every sentence that names a case or a citation is left out.
 func Note(text string, given map[string]string, longest int) string {
 	var b strings.Builder
-	for _, s := range sentence.FindAllString(short.ReplaceAllString(WithoutLabels(text, given), "$1\x00"), -1) {
+	text = inside.ReplaceAllString(short.ReplaceAllString(WithoutLabels(text, given), "$1\x00"), "\x00$1")
+	for _, s := range sentence.FindAllString(text, -1) {
 		s = strings.ReplaceAll(s, "\x00", ".")
 		if caseName.MatchString(s) || len(citation.Find(s)) > 0 {
 			continue

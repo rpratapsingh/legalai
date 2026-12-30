@@ -24,6 +24,10 @@ the code would differ, the screen's word wins.
 | The files a question may read | Sources | `fileIds` | `file_ids` | `Files`, `fileIds` |
 | A thread a question names | the thread, after an `@` | `readThreads` | `read_threads` | `Threads`, `readThreads` |
 | A better wording of a question | a clearer way to ask it | `/clearer-question` | not kept | package `clearer` |
+| A plan the lawyer approves | the plan, Plan it first | `planFirst`, `/tasks/{taskId}/plan`, `proposedPlan`, `planDecision` | `agents.tasks.plan_first`, events `proposed_plan`, `plan_decision` | `ProposedPlan`, `tasks.Plan` |
+| A rule of the firm for every answer | Review rules, in the Control center | `/review-rules`, `reviewRules` | `core.review_rules` | `ReviewRule`, package `reviewrules` |
+| What the other side could argue | Counterview | `kind: counterview`, `counterpoint` | event `counterpoint`, recipe `counterview` | `Counterpoint`, `writer.Against` |
+| The check of a whole answer by another model | a second reader | `secondReading` | event `second_reading`, model job `second_reader` | `SecondReading`, `writer.Reread` |
 | The law review | Law review | `/law-review`, `/law-review-codes` | `corpus` tables | `LawReview`, package `lawreview` |
 | A firm | firm | firm | firm | package `firmdb` |
 

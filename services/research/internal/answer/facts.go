@@ -82,13 +82,13 @@ func (e *Engine) facts(ctx context.Context, asked Question, most int) (out settl
 	return out, nil
 }
 
-// liked says how the person asking likes answers written.
+// liked says how the firm wants answers written, and how the person asking likes them.
 func (e *Engine) liked(ctx context.Context, asked Question) (string, error) {
 	r, err := e.Preferences.ListPreferences(authz.Pass(ctx, asked.Who), &corepb.ListPreferencesRequest{})
 	if err != nil {
 		return "", err
 	}
-	return writer.Liked(r.Texts), nil
+	return writer.FirmRules(r.ReviewRules) + writer.Liked(r.Texts), nil
 }
 
 // before tells the writer what this thread is about, in short: each question and

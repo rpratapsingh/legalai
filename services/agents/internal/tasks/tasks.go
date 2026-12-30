@@ -72,9 +72,9 @@ type task struct {
 	files, threads            []string // only these files, and other threads to take into account
 	confirmed, full, reminded bool
 	turns, calls, heard       int
-	segment, segments         int   // where this conversation starts, and which one it is
-	kept                      []int // passages it was started with
-	created                   time.Time
+	segment, segments         int       // where this conversation starts, and which one it is
+	kept                      []int     // passages it was started with
+	created                   time.Time // moved on by the time it waited for a person
 	recipe                    recipes.Agent
 }
 
@@ -85,7 +85,7 @@ func (a *Activities) load(ctx context.Context, id string) (t task, err error) {
 	}
 	var recipe string
 	if err = a.save(ctx, t.who, "reading the task", func(tx pgx.Tx) error {
-		return tx.QueryRow(ctx, `SELECT thread_id, body, confirmed, full_context, reminded, turns, calls, heard, created_at, recipe, segment_from, segments, kept, file_ids::text[], read_threads::text[], length FROM agents.tasks WHERE id=$1`, id).
+		return tx.QueryRow(ctx, `SELECT thread_id, body, confirmed, full_context, reminded, turns, calls, heard, created_at+waited, recipe, segment_from, segments, kept, file_ids::text[], read_threads::text[], length FROM agents.tasks WHERE id=$1`, id).
 			Scan(&t.thread, &t.body, &t.confirmed, &t.full, &t.reminded, &t.turns, &t.calls, &t.heard, &t.created, &recipe, &t.segment, &t.segments, &t.kept, &t.files, &t.threads, &t.length)
 	}); err != nil {
 		return t, err
@@ -150,6 +150,11 @@ func (t task) only() string {
 	}
 	return "\n\nThe lawyer chose " + count(len(t.files), "file") + " for this. The tools read no others, so say so if something is missing."
 }
+
+// Counterview is the recipe that argues the other side's case.
+const Counterview = "counterview"
+
+func (t task) argues() bool { return t.recipe.Name == Counterview }
 
 // proposes says whether this recipe is there to propose a document.
 func (t task) proposes() bool { return slices.Contains(t.recipe.Tools, "propose_draft") }
@@ -290,16 +295,31 @@ func (a *Activities) told(ctx context.Context, agentTask *task, n int) (*mpb.Tur
 	say := func(s string) {
 		turn.Blocks = append(turn.Blocks, &mpb.Block{Kind: &mpb.Block_Text{Text: s}})
 	}
+	sides := ""
+	if agentTask.argues() && (n == 0 || agentTask.full) {
+		s, err := a.sides(ctx, *agentTask)
+		if err != nil {
+			return nil, err
+		}
+		sides = s.Told() + "\n"
+	}
 	if n == 0 {
 		earlier, err := a.earlier(ctx, *agentTask)
 		if err != nil {
 			return nil, err
 		}
-		say(earlier + "The lawyer asks:\n" + agentTask.body + agentTask.only())
+		agreed := ""
+		if err := a.save(ctx, agentTask.who, "reading the plan", func(tx pgx.Tx) (err error) {
+			agreed, err = agreedPlan(ctx, tx, agentTask.id)
+			return err
+		}); err != nil {
+			return nil, err
+		}
+		say(earlier + sides + "The lawyer asks:\n" + agentTask.body + agentTask.only() + agreed)
 	}
 	err := a.save(ctx, agentTask.who, "saving the turn", func(tx pgx.Tx) error {
 		if agentTask.full {
-			again, err := a.fresh(ctx, tx, agentTask, n)
+			again, err := a.fresh(ctx, tx, agentTask, n, sides)
 			if err != nil {
 				return err
 			}
@@ -384,8 +404,8 @@ func (a *Activities) earlier(ctx context.Context, agentTask task) (string, error
 		if notes, err = kept(ctx, tx, agentTask.matter, agentTask.thread); err != nil {
 			return err
 		}
-		rows, err := tx.Query(ctx, `SELECT body, answer FROM (SELECT t.body, t.created_at, t.thread_id, string_agg(e.data->>'text', E'\n' ORDER BY e.number) AS answer FROM agents.tasks t
-			JOIN agents.events e ON e.task_id=t.id AND e.kind='paragraph' WHERE t.thread_id=ANY($1::uuid[]) AND t.matter_id=$3 AND t.id<>$2 AND t.status='answered' GROUP BY t.id ORDER BY t.created_at DESC LIMIT 4) x ORDER BY thread_id=$4, created_at`, threads, agentTask.id, agentTask.matter, agentTask.thread)
+		rows, err := tx.Query(ctx, `SELECT body, answer FROM (SELECT t.body, t.created_at, t.thread_id, string_agg(CASE e.kind WHEN 'counterpoint' THEN 'The other side could argue: ' ELSE '' END || (e.data->>'text') || coalesce(' We could answer: ' || (e.data->'counterpoint'->'reply'->>'text'), ''), E'\n' ORDER BY e.number) AS answer FROM agents.tasks t
+			JOIN agents.events e ON e.task_id=t.id AND e.kind IN ('paragraph','counterpoint') WHERE t.thread_id=ANY($1::uuid[]) AND t.matter_id=$3 AND t.id<>$2 AND t.status='answered' GROUP BY t.id ORDER BY t.created_at DESC LIMIT 4) x ORDER BY thread_id=$4, created_at`, threads, agentTask.id, agentTask.matter, agentTask.thread)
 		if err != nil {
 			return err
 		}
@@ -683,19 +703,19 @@ func (a *Activities) plan(ctx context.Context, t task, step string, in input) er
 	})
 }
 
-func (a *Activities) ask(ctx context.Context, t task, step string, in input) (bool, error) {
+func (a *Activities) ask(ctx context.Context, agentTask task, step string, in input) (bool, error) {
 	var asked int
-	if err := a.save(ctx, t.who, "counting the questions", func(tx pgx.Tx) error {
-		return tx.QueryRow(ctx, `SELECT count(*) FROM agents.events WHERE task_id=$1 AND kind='question'`, t.id).Scan(&asked)
+	if err := a.save(ctx, agentTask.who, "counting the questions", func(tx pgx.Tx) error {
+		return tx.QueryRow(ctx, `SELECT count(*) FROM agents.events WHERE task_id=$1 AND kind='question'`, agentTask.id).Scan(&asked)
 	}); err != nil {
 		return false, err
 	}
-	if asked >= t.recipe.Limits.Questions {
-		return false, a.finishStep(ctx, t, step, "failed", outcome{text: "You have asked enough. Go on with what you know, and say what is missing."}, nil)
+	if asked >= agentTask.recipe.Limits.Questions {
+		return false, a.finishStep(ctx, agentTask, step, "failed", outcome{text: "You have asked enough. Go on with what you know, and say what is missing."}, nil)
 	}
 	waits := false
-	err := a.save(ctx, t.who, "asking the lawyer", func(tx pgx.Tx) error {
-		labels, err := given(ctx, tx, t.id)
+	err := a.save(ctx, agentTask.who, "asking the lawyer", func(tx pgx.Tx) error {
+		labels, err := given(ctx, tx, agentTask.id)
 		if err != nil {
 			return err
 		}
@@ -709,102 +729,25 @@ func (a *Activities) ask(ctx context.Context, t task, step string, in input) (bo
 			_, err := tx.Exec(ctx, `UPDATE agents.steps SET status='failed', result='Ask a plain question, without naming a case.' WHERE id=$1`, step)
 			return err
 		}
+		// One question at a time, since one reply lets the work go on.
+		var other bool
+		if err := tx.QueryRow(ctx, `SELECT EXISTS (SELECT 1 FROM agents.steps s WHERE s.task_id=t.id AND s.status='waiting' AND s.id<>$2) FROM (SELECT id FROM agents.tasks WHERE id=$1 FOR UPDATE) t`, agentTask.id, step).Scan(&other); err != nil {
+			return err
+		}
+		if other {
+			_, err := tx.Exec(ctx, `UPDATE agents.steps SET status='failed', result='Another question waits for its answer already. Ask this one later, if you still need it.' WHERE id=$1`, step)
+			return err
+		}
 		waits = true
-		if err := t.show(ctx, tx, "question:"+step, "question", map[string]any{"question": map[string]any{"id": step, "text": question, "choices": choices}}); err != nil {
+		if err := agentTask.show(ctx, tx, "question:"+step, "question", map[string]any{"question": map[string]any{"id": step, "text": question, "choices": choices}}); err != nil {
 			return err
 		}
 		if _, err := tx.Exec(ctx, `UPDATE agents.steps SET status='waiting' WHERE id=$1`, step); err != nil {
 			return err
 		}
-		_, err = tx.Exec(ctx, `UPDATE agents.tasks SET status='waiting' WHERE id=$1 AND status='working'`, t.id)
-		return err
+		return wait(ctx, tx, agentTask.id)
 	})
 	return waits && err == nil, err
-}
-
-// Write turns what was found into checked paragraphs, with the same writer and
-// checks as a quick answer. It returns how the task ends.
-func (a *Activities) Write(ctx context.Context, id string) (string, error) {
-	defer temporalx.KeepAlive(ctx)()
-	agentTask, err := a.load(ctx, id)
-	if err != nil {
-		return "", err
-	}
-	limit := a.Sources
-	if limit <= 0 {
-		limit = defaultSources
-	}
-	question, written, proposed, settled := agentTask.body, 0, false, ""
-	liked, err := a.liked(ctx, agentTask.who)
-	if err != nil {
-		return "", err
-	}
-	var found []writer.Source
-	if err := a.save(ctx, agentTask.who, "reading what was found", func(tx pgx.Tx) error {
-		if err := tx.QueryRow(ctx, `SELECT count(*) FILTER (WHERE kind='paragraph'), count(*) FILTER (WHERE kind IN ('table','draft','contract'))>0 FROM agents.events WHERE task_id=$1`, id).Scan(&written, &proposed); err != nil {
-			return err
-		}
-		rows, err := tx.Query(ctx, `SELECT CASE kind WHEN 'reply' THEN 'The lawyer answered: ' ELSE 'The lawyer added: ' END || (data->>'text') FROM agents.events WHERE task_id=$1 AND kind IN ('message','reply') ORDER BY number`, id)
-		if err != nil {
-			return err
-		}
-		more, err := pgx.CollectRows(rows, pgx.RowTo[string])
-		if err != nil {
-			return err
-		}
-		settled, err = kept(ctx, tx, agentTask.matter, agentTask.thread)
-		if err != nil {
-			return err
-		}
-		question = strings.Join(append([]string{agentTask.body}, more...), "\n")
-		// The best of every search comes before the second best of any.
-		rows, err = tx.Query(ctx, `SELECT kind, passage_id::text, title, body, citations, decided, paragraph, page FROM agents.task_passages WHERE task_id=$1 ORDER BY rank, label LIMIT $2`, id, limit)
-		if err != nil {
-			return err
-		}
-		found, err = pgx.CollectRows(rows, func(row pgx.CollectableRow) (s writer.Source, err error) {
-			return s, row.Scan(&s.Kind, &s.ID, &s.Title, &s.Text, &s.Citations, &s.Decided, &s.Paragraph, &s.Page)
-		})
-		return err
-	}); err != nil {
-		return "", err
-	}
-	if written > 0 { // a worker died after showing part of the answer, all of it checked
-		return "answered", nil
-	}
-	if len(found) == 0 {
-		if proposed { // the table is the answer
-			return "answered", nil
-		}
-		return "nothing_found", nil
-	}
-	n := 0
-	began := time.Now()
-	r, err := writer.Writer{Models: a.Models, Length: agentTask.length, Context: strings.TrimSpace(settled + liked)}.Write(ctx, question, found, func(text string, used []writer.Source, warning string) error {
-		n++
-		data := map[string]any{"text": text, "sources": list(used)}
-		if warning != "" {
-			data["warning"] = warning
-		}
-		return a.save(ctx, agentTask.who, "saving a paragraph", func(tx pgx.Tx) error {
-			return agentTask.show(ctx, tx, fmt.Sprintf("paragraph:%d", n), "paragraph", data)
-		})
-	})
-	// Counts only: never the question or the answer.
-	slog.InfoContext(ctx, "task answer finished", "shown", r.Shown, "removed", r.Reasons, "passages", len(found), "ms", time.Since(began).Milliseconds())
-	if err != nil {
-		return "", job.Plain("writing the answer", err)
-	}
-	if err := a.save(ctx, agentTask.who, "saving the count", func(tx pgx.Tx) error {
-		_, err := tx.Exec(ctx, `UPDATE agents.tasks SET removed=$2 WHERE id=$1`, id, r.Removed)
-		return err
-	}); err != nil {
-		return "", err
-	}
-	if r.Shown == 0 && !proposed {
-		return "nothing_found", nil
-	}
-	return "answered", nil
 }
 
 // Finish records the end and gives the borrowed identity back.
