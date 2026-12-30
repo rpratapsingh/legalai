@@ -187,6 +187,7 @@ export function Problems({ matter, switcher }: { matter: Matter; switcher?: Reac
                                 <p className="m-0 text-[13px] text-soft">
                                   {kinds[i.kind].name}
                                   {i.foundBy === "agent" && ", found by the agent in a thread"}
+                                  {i.foundBy === "lawyer" && ", added by a lawyer"}
                                 </p>
                                 {i.sources.map((s, n) => (
                                   <p key={n} className="m-0 mt-1.5 text-[13px] wrap-anywhere">
@@ -217,7 +218,7 @@ export function Problems({ matter, switcher }: { matter: Matter; switcher?: Reac
                             <Label look={levels[i.serious].look}>{levels[i.serious].name}</Label>
                           </td>
                           <td className="border-b border-line px-2 py-3 text-[13px] text-soft">
-                            {i.review !== "dismissed" && kinds[i.kind].next}
+                            {i.review !== "dismissed" && (i.answered ? "A file was given for it" : kinds[i.kind].next)}
                           </td>
                           <td className="border-b border-line px-2 py-2.5">
                             <div className="flex justify-end gap-2">

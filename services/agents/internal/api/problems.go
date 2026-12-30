@@ -19,14 +19,14 @@ func (s *server) ListProblems(ctx context.Context, r ListProblemsRequestObject) 
 		if err := visible(ctx, tx, r.MatterId); err != nil {
 			return err
 		}
-		rows, err := tx.Query(ctx, `SELECT id, kind, serious, title, sources, found_by, review, nullif(settled, ''), right_source FROM agents.problems WHERE matter_id=$1
+		rows, err := tx.Query(ctx, `SELECT id, kind, serious, title, sources, found_by, review, nullif(settled, ''), right_source, nullif(answered_by IS NOT NULL, false) FROM agents.problems WHERE matter_id=$1
 			ORDER BY CASE serious WHEN 'high' THEN 0 WHEN 'medium' THEN 1 ELSE 2 END, kind, created_at, id LIMIT 500`, r.MatterId)
 		if err != nil {
 			return err
 		}
 		if out.Problems, err = pgx.CollectRows(rows, func(row pgx.CollectableRow) (x Problem, err error) {
 			var raw []byte
-			if err := row.Scan(&x.Id, &x.Kind, &x.Serious, &x.Title, &raw, &x.FoundBy, &x.Review, &x.Settled, &x.RightSource); err != nil {
+			if err := row.Scan(&x.Id, &x.Kind, &x.Serious, &x.Title, &raw, &x.FoundBy, &x.Review, &x.Settled, &x.RightSource, &x.Answered); err != nil {
 				return x, err
 			}
 			return x, json.Unmarshal(raw, &x.Sources)
@@ -91,7 +91,7 @@ func (s *server) ReviewProblem(ctx context.Context, r ReviewProblemRequestObject
 	who := authz.From(ctx)
 	return ReviewProblem204Response{}, s.DB.Write(ctx, who, func(tx pgx.Tx) error {
 		var matter uuid.UUID
-		if err := tx.QueryRow(ctx, `UPDATE agents.problems SET review=$2, settled='', right_source=NULL, reviewed_by=CASE WHEN $2='open' THEN NULL ELSE $3::uuid END, reviewed_at=CASE WHEN $2='open' THEN NULL ELSE now() END WHERE id=$1 RETURNING matter_id`, r.ItemId, to, who.PersonID()).Scan(&matter); err != nil {
+		if err := tx.QueryRow(ctx, `UPDATE agents.problems SET review=$2, settled='', right_source=NULL, answered_by=CASE WHEN $2='accepted' THEN answered_by END, reviewed_by=CASE WHEN $2='open' THEN NULL ELSE $3::uuid END, reviewed_at=CASE WHEN $2='open' THEN NULL ELSE now() END WHERE id=$1 RETURNING matter_id`, r.ItemId, to, who.PersonID()).Scan(&matter); err != nil {
 			return err
 		}
 		return s.decided(ctx, matter, "problem", r.ItemId, again(string(to)), nil)
@@ -149,7 +149,14 @@ func problemGrid(all []Problem) (g office.Grid, left int) {
 				where += ", right according to a lawyer"
 			}
 		}
-		g.Rows = append(g.Rows, []office.Cell{office.Text(x.Title), office.Text(problemKinds[x.Kind]), office.Text(problemLevels[x.Serious]), office.Text(where), office.Text(problemReviews[x.Review])})
+		if x.FoundBy == "lawyer" {
+			where = "Added by a lawyer"
+		}
+		review := problemReviews[x.Review]
+		if x.Answered != nil {
+			review = "A file was given for it"
+		}
+		g.Rows = append(g.Rows, []office.Cell{office.Text(x.Title), office.Text(problemKinds[x.Kind]), office.Text(problemLevels[x.Serious]), office.Text(where), office.Text(review)})
 	}
 	return g, left
 }

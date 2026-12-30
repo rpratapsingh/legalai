@@ -215,3 +215,21 @@ func TestErasingAContractRemovesItsReview(t *testing.T) {
 		t.Errorf("%d rows are left after the matter", left())
 	}
 }
+
+func TestErasingAFileMakesThePaperItAnsweredMissingAgain(t *testing.T) {
+	w := setup(t)
+	paper, kept, other := uuid.New(), uuid.New(), uuid.New()
+	add := func(id, file uuid.UUID) {
+		w.sql("INSERT INTO agents.problems (id,firm_id,matter_id,kind,serious,title,sources,found_by,review,reviewed_by,answered_by) VALUES ($1,$2,$3,'missing_paper','high','The reply.','[]','lawyer','accepted',$4,$5)", id, w.firm, w.matter, w.asha, file)
+	}
+	add(paper, w.doc)
+	add(kept, other)
+	id := w.deletion(&w.doc, "erasing")
+	if left := w.erase(id, []string{}, true); left != 1 {
+		t.Fatalf("before erasing, %d rows rest on the file, want 1", left)
+	}
+	w.erase(id, []string{}, false)
+	if w.erase(id, []string{}, true) != 0 || w.number("SELECT count(*) FROM agents.problems WHERE id=$1 AND answered_by IS NULL", paper) != 1 || w.number("SELECT count(*) FROM agents.problems WHERE id=$1 AND answered_by=$2", kept, other) != 1 {
+		t.Error("the erased file still answers a paper, or another file no longer does")
+	}
+}

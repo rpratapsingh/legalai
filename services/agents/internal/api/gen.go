@@ -635,6 +635,51 @@ func (e NoteState) Valid() bool {
 	}
 }
 
+// Defines values for PaperFoundBy.
+const (
+	PaperFoundByAgent  PaperFoundBy = "agent"
+	PaperFoundByLawyer PaperFoundBy = "lawyer"
+	PaperFoundByRun    PaperFoundBy = "run"
+)
+
+// Valid indicates whether the value is a known member of the PaperFoundBy enum.
+func (e PaperFoundBy) Valid() bool {
+	switch e {
+	case PaperFoundByAgent:
+		return true
+	case PaperFoundByLawyer:
+		return true
+	case PaperFoundByRun:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for PaperState.
+const (
+	PaperStateGiven     PaperState = "given"
+	PaperStateHere      PaperState = "here"
+	PaperStateNeeded    PaperState = "needed"
+	PaperStateNotNeeded PaperState = "not_needed"
+)
+
+// Valid indicates whether the value is a known member of the PaperState enum.
+func (e PaperState) Valid() bool {
+	switch e {
+	case PaperStateGiven:
+		return true
+	case PaperStateHere:
+		return true
+	case PaperStateNeeded:
+		return true
+	case PaperStateNotNeeded:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for PartStatus.
 const (
 	PartStatusDone    PartStatus = "done"
@@ -710,18 +755,42 @@ func (e PlanStepState) Valid() bool {
 	}
 }
 
+// Defines values for Priority.
+const (
+	PriorityHigh   Priority = "high"
+	PriorityLow    Priority = "low"
+	PriorityMedium Priority = "medium"
+)
+
+// Valid indicates whether the value is a known member of the Priority enum.
+func (e Priority) Valid() bool {
+	switch e {
+	case PriorityHigh:
+		return true
+	case PriorityLow:
+		return true
+	case PriorityMedium:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for ProblemFoundBy.
 const (
-	Agent ProblemFoundBy = "agent"
-	Run   ProblemFoundBy = "run"
+	ProblemFoundByAgent  ProblemFoundBy = "agent"
+	ProblemFoundByLawyer ProblemFoundBy = "lawyer"
+	ProblemFoundByRun    ProblemFoundBy = "run"
 )
 
 // Valid indicates whether the value is a known member of the ProblemFoundBy enum.
 func (e ProblemFoundBy) Valid() bool {
 	switch e {
-	case Agent:
+	case ProblemFoundByAgent:
 		return true
-	case Run:
+	case ProblemFoundByLawyer:
+		return true
+	case ProblemFoundByRun:
 		return true
 	default:
 		return false
@@ -751,19 +820,19 @@ func (e ProblemKind) Valid() bool {
 
 // Defines values for ProblemSerious.
 const (
-	High   ProblemSerious = "high"
-	Low    ProblemSerious = "low"
-	Medium ProblemSerious = "medium"
+	ProblemSeriousHigh   ProblemSerious = "high"
+	ProblemSeriousLow    ProblemSerious = "low"
+	ProblemSeriousMedium ProblemSerious = "medium"
 )
 
 // Valid indicates whether the value is a known member of the ProblemSerious enum.
 func (e ProblemSerious) Valid() bool {
 	switch e {
-	case High:
+	case ProblemSeriousHigh:
 		return true
-	case Low:
+	case ProblemSeriousLow:
 		return true
-	case Medium:
+	case ProblemSeriousMedium:
 		return true
 	default:
 		return false
@@ -1160,6 +1229,27 @@ func (e As) Valid() bool {
 	case Excel:
 		return true
 	case Word:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for MarkPaperJSONBodyState.
+const (
+	MarkPaperJSONBodyStateGiven     MarkPaperJSONBodyState = "given"
+	MarkPaperJSONBodyStateNeeded    MarkPaperJSONBodyState = "needed"
+	MarkPaperJSONBodyStateNotNeeded MarkPaperJSONBodyState = "not_needed"
+)
+
+// Valid indicates whether the value is a known member of the MarkPaperJSONBodyState enum.
+func (e MarkPaperJSONBodyState) Valid() bool {
+	switch e {
+	case MarkPaperJSONBodyStateGiven:
+		return true
+	case MarkPaperJSONBodyStateNeeded:
+		return true
+	case MarkPaperJSONBodyStateNotNeeded:
 		return true
 	default:
 		return false
@@ -1845,6 +1935,34 @@ type OutlineSection struct {
 	Id      openapi_types.UUID `json:"id"`
 }
 
+// Paper defines model for Paper.
+type Paper struct {
+	FileId   *openapi_types.UUID `json:"fileId,omitempty"`
+	FoundBy  PaperFoundBy        `json:"foundBy"`
+	Id       openapi_types.UUID  `json:"id"`
+	Priority Priority            `json:"priority"`
+
+	// Sources Where it is named. Empty for one a lawyer added.
+	Sources []ProblemSource `json:"sources"`
+
+	// State given: a file was given for it, and is not read yet, could not be read, or is no longer in the matter.
+	State PaperState `json:"state"`
+	Title string     `json:"title"`
+}
+
+// PaperFoundBy defines model for Paper.FoundBy.
+type PaperFoundBy string
+
+// PaperList defines model for PaperList.
+type PaperList struct {
+	// Looked Whether anyone has looked for problems here yet.
+	Looked bool    `json:"looked"`
+	Papers []Paper `json:"papers"`
+}
+
+// PaperState given: a file was given for it, and is not read yet, could not be read, or is no longer in the matter.
+type PaperState string
+
 // Part defines model for Part.
 type Part struct {
 	Dates      int                `json:"dates"`
@@ -1905,12 +2023,17 @@ type PlanStep struct {
 // PlanStepState defines model for PlanStep.State.
 type PlanStepState string
 
+// Priority defines model for Priority.
+type Priority string
+
 // Problem defines model for Problem.
 type Problem struct {
-	FoundBy ProblemFoundBy     `json:"foundBy"`
-	Id      openapi_types.UUID `json:"id"`
-	Kind    ProblemKind        `json:"kind"`
-	Review  ProblemReview      `json:"review"`
+	// Answered True when a lawyer gave a file for a missing paper.
+	Answered *bool              `json:"answered,omitempty"`
+	FoundBy  ProblemFoundBy     `json:"foundBy"`
+	Id       openapi_types.UUID `json:"id"`
+	Kind     ProblemKind        `json:"kind"`
+	Review   ProblemReview      `json:"review"`
 
 	// RightSource With one: the place of the right source, from 0.
 	RightSource *int           `json:"rightSource,omitempty"`
@@ -2421,6 +2544,13 @@ type AddNoteJSONBody struct {
 	Text string             `json:"text"`
 }
 
+// AddPaperJSONBody defines body for AddPaper for application/json ContentType.
+type AddPaperJSONBody struct {
+	Id       openapi_types.UUID `json:"id"`
+	Priority Priority           `json:"priority"`
+	Title    string             `json:"title"`
+}
+
 // FindProblemsJSONBody defines body for FindProblems for application/json ContentType.
 type FindProblemsJSONBody struct {
 	Id openapi_types.UUID `json:"id"`
@@ -2430,6 +2560,16 @@ type FindProblemsJSONBody struct {
 type SaveNoteJSONBody struct {
 	Text string `json:"text"`
 }
+
+// MarkPaperJSONBody defines body for MarkPaper for application/json ContentType.
+type MarkPaperJSONBody struct {
+	// FileId Only with given.
+	FileId *openapi_types.UUID    `json:"fileId,omitempty"`
+	State  MarkPaperJSONBodyState `json:"state"`
+}
+
+// MarkPaperJSONBodyState defines model for MarkPaperJSONBody.State.
+type MarkPaperJSONBodyState string
 
 // ReviewProblemJSONBody defines body for ReviewProblem for application/json ContentType.
 type ReviewProblemJSONBody struct {
@@ -2515,6 +2655,9 @@ type CreateDraftJSONRequestBody = NewDraft
 // AddNoteJSONRequestBody defines body for AddNote for application/json ContentType.
 type AddNoteJSONRequestBody AddNoteJSONBody
 
+// AddPaperJSONRequestBody defines body for AddPaper for application/json ContentType.
+type AddPaperJSONRequestBody AddPaperJSONBody
+
 // FindProblemsJSONRequestBody defines body for FindProblems for application/json ContentType.
 type FindProblemsJSONRequestBody FindProblemsJSONBody
 
@@ -2526,6 +2669,9 @@ type StartTaskJSONRequestBody = NewTask
 
 // SaveNoteJSONRequestBody defines body for SaveNote for application/json ContentType.
 type SaveNoteJSONRequestBody SaveNoteJSONBody
+
+// MarkPaperJSONRequestBody defines body for MarkPaper for application/json ContentType.
+type MarkPaperJSONRequestBody MarkPaperJSONBody
 
 // AskPartJSONRequestBody defines body for AskPart for application/json ContentType.
 type AskPartJSONRequestBody = NewPartVersion
@@ -2689,6 +2835,12 @@ type ServerInterface interface {
 	// (POST /v1/matters/{matterId}/notes)
 	AddNote(w http.ResponseWriter, r *http.Request, matterId MatterId)
 
+	// (GET /v1/matters/{matterId}/papers)
+	ListPapers(w http.ResponseWriter, r *http.Request, matterId MatterId)
+
+	// (POST /v1/matters/{matterId}/papers)
+	AddPaper(w http.ResponseWriter, r *http.Request, matterId MatterId)
+
 	// (GET /v1/matters/{matterId}/problems)
 	ListProblems(w http.ResponseWriter, r *http.Request, matterId MatterId)
 
@@ -2715,6 +2867,9 @@ type ServerInterface interface {
 
 	// (PUT /v1/notes/{noteId})
 	SaveNote(w http.ResponseWriter, r *http.Request, noteId openapi_types.UUID)
+
+	// (PUT /v1/papers/{itemId})
+	MarkPaper(w http.ResponseWriter, r *http.Request, itemId ItemId)
 
 	// (GET /v1/parts/{partId})
 	GetPart(w http.ResponseWriter, r *http.Request, partId PartId)
@@ -2996,6 +3151,16 @@ func (_ Unimplemented) AddNote(w http.ResponseWriter, r *http.Request, matterId 
 	w.WriteHeader(http.StatusNotImplemented)
 }
 
+// (GET /v1/matters/{matterId}/papers)
+func (_ Unimplemented) ListPapers(w http.ResponseWriter, r *http.Request, matterId MatterId) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// (POST /v1/matters/{matterId}/papers)
+func (_ Unimplemented) AddPaper(w http.ResponseWriter, r *http.Request, matterId MatterId) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
 // (GET /v1/matters/{matterId}/problems)
 func (_ Unimplemented) ListProblems(w http.ResponseWriter, r *http.Request, matterId MatterId) {
 	w.WriteHeader(http.StatusNotImplemented)
@@ -3038,6 +3203,11 @@ func (_ Unimplemented) DeleteNote(w http.ResponseWriter, r *http.Request, noteId
 
 // (PUT /v1/notes/{noteId})
 func (_ Unimplemented) SaveNote(w http.ResponseWriter, r *http.Request, noteId openapi_types.UUID) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// (PUT /v1/papers/{itemId})
+func (_ Unimplemented) MarkPaper(w http.ResponseWriter, r *http.Request, itemId ItemId) {
 	w.WriteHeader(http.StatusNotImplemented)
 }
 
@@ -4357,6 +4527,58 @@ func (siw *ServerInterfaceWrapper) AddNote(w http.ResponseWriter, r *http.Reques
 	handler.ServeHTTP(w, r)
 }
 
+// ListPapers operation middleware
+func (siw *ServerInterfaceWrapper) ListPapers(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "matterId" -------------
+	var matterId MatterId
+
+	err = runtime.BindStyledParameterWithOptions("simple", "matterId", chi.URLParam(r, "matterId"), &matterId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "matterId", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ListPapers(w, r, matterId)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// AddPaper operation middleware
+func (siw *ServerInterfaceWrapper) AddPaper(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "matterId" -------------
+	var matterId MatterId
+
+	err = runtime.BindStyledParameterWithOptions("simple", "matterId", chi.URLParam(r, "matterId"), &matterId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "matterId", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.AddPaper(w, r, matterId)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
 // ListProblems operation middleware
 func (siw *ServerInterfaceWrapper) ListProblems(w http.ResponseWriter, r *http.Request) {
 
@@ -4591,6 +4813,32 @@ func (siw *ServerInterfaceWrapper) SaveNote(w http.ResponseWriter, r *http.Reque
 
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		siw.Handler.SaveNote(w, r, noteId)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// MarkPaper operation middleware
+func (siw *ServerInterfaceWrapper) MarkPaper(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "itemId" -------------
+	var itemId ItemId
+
+	err = runtime.BindStyledParameterWithOptions("simple", "itemId", chi.URLParam(r, "itemId"), &itemId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "itemId", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.MarkPaper(w, r, itemId)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -5330,6 +5578,15 @@ func HandlerWithOptions(si ServerInterface, options ChiServerOptions) http.Handl
 	})
 	r.Group(func(r chi.Router) {
 		r.Post(options.BaseURL+"/v1/matters/{matterId}/problems", wrapper.FindProblems)
+	})
+	r.Group(func(r chi.Router) {
+		r.Get(options.BaseURL+"/v1/matters/{matterId}/papers", wrapper.ListPapers)
+	})
+	r.Group(func(r chi.Router) {
+		r.Post(options.BaseURL+"/v1/matters/{matterId}/papers", wrapper.AddPaper)
+	})
+	r.Group(func(r chi.Router) {
+		r.Put(options.BaseURL+"/v1/papers/{itemId}", wrapper.MarkPaper)
 	})
 	r.Group(func(r chi.Router) {
 		r.Get(options.BaseURL+"/v1/matters/{matterId}/brief", wrapper.GetBrief)
@@ -6309,6 +6566,45 @@ func (response AddNote204Response) VisitAddNoteResponse(w http.ResponseWriter) e
 	return nil
 }
 
+type ListPapersRequestObject struct {
+	MatterId MatterId `json:"matterId"`
+}
+
+type ListPapersResponseObject interface {
+	VisitListPapersResponse(w http.ResponseWriter) error
+}
+
+type ListPapers200JSONResponse PaperList
+
+func (response ListPapers200JSONResponse) VisitListPapersResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type AddPaperRequestObject struct {
+	MatterId MatterId `json:"matterId"`
+	Body     *AddPaperJSONRequestBody
+}
+
+type AddPaperResponseObject interface {
+	VisitAddPaperResponse(w http.ResponseWriter) error
+}
+
+type AddPaper204Response struct {
+}
+
+func (response AddPaper204Response) VisitAddPaperResponse(w http.ResponseWriter) error {
+	w.WriteHeader(204)
+	return nil
+}
+
 type ListProblemsRequestObject struct {
 	MatterId MatterId `json:"matterId"`
 }
@@ -6484,6 +6780,23 @@ type SaveNote204Response struct {
 }
 
 func (response SaveNote204Response) VisitSaveNoteResponse(w http.ResponseWriter) error {
+	w.WriteHeader(204)
+	return nil
+}
+
+type MarkPaperRequestObject struct {
+	ItemId ItemId `json:"itemId"`
+	Body   *MarkPaperJSONRequestBody
+}
+
+type MarkPaperResponseObject interface {
+	VisitMarkPaperResponse(w http.ResponseWriter) error
+}
+
+type MarkPaper204Response struct {
+}
+
+func (response MarkPaper204Response) VisitMarkPaperResponse(w http.ResponseWriter) error {
 	w.WriteHeader(204)
 	return nil
 }
@@ -6961,6 +7274,12 @@ type StrictServerInterface interface {
 	// (POST /v1/matters/{matterId}/notes)
 	AddNote(ctx context.Context, request AddNoteRequestObject) (AddNoteResponseObject, error)
 
+	// (GET /v1/matters/{matterId}/papers)
+	ListPapers(ctx context.Context, request ListPapersRequestObject) (ListPapersResponseObject, error)
+
+	// (POST /v1/matters/{matterId}/papers)
+	AddPaper(ctx context.Context, request AddPaperRequestObject) (AddPaperResponseObject, error)
+
 	// (GET /v1/matters/{matterId}/problems)
 	ListProblems(ctx context.Context, request ListProblemsRequestObject) (ListProblemsResponseObject, error)
 
@@ -6987,6 +7306,9 @@ type StrictServerInterface interface {
 
 	// (PUT /v1/notes/{noteId})
 	SaveNote(ctx context.Context, request SaveNoteRequestObject) (SaveNoteResponseObject, error)
+
+	// (PUT /v1/papers/{itemId})
+	MarkPaper(ctx context.Context, request MarkPaperRequestObject) (MarkPaperResponseObject, error)
 
 	// (GET /v1/parts/{partId})
 	GetPart(ctx context.Context, request GetPartRequestObject) (GetPartResponseObject, error)
@@ -8401,6 +8723,65 @@ func (sh *strictHandler) AddNote(w http.ResponseWriter, r *http.Request, matterI
 	}
 }
 
+// ListPapers operation middleware
+func (sh *strictHandler) ListPapers(w http.ResponseWriter, r *http.Request, matterId MatterId) {
+	var request ListPapersRequestObject
+
+	request.MatterId = matterId
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.ListPapers(ctx, request.(ListPapersRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "ListPapers")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(ListPapersResponseObject); ok {
+		if err := validResponse.VisitListPapersResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// AddPaper operation middleware
+func (sh *strictHandler) AddPaper(w http.ResponseWriter, r *http.Request, matterId MatterId) {
+	var request AddPaperRequestObject
+
+	request.MatterId = matterId
+
+	var body AddPaperJSONRequestBody
+	if err := runtime.BindJSONBody(r, &body); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.AddPaper(ctx, request.(AddPaperRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "AddPaper")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(AddPaperResponseObject); ok {
+		if err := validResponse.VisitAddPaperResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
 // ListProblems operation middleware
 func (sh *strictHandler) ListProblems(w http.ResponseWriter, r *http.Request, matterId MatterId) {
 	var request ListProblemsRequestObject
@@ -8657,6 +9038,39 @@ func (sh *strictHandler) SaveNote(w http.ResponseWriter, r *http.Request, noteId
 		sh.options.ResponseErrorHandlerFunc(w, r, err)
 	} else if validResponse, ok := response.(SaveNoteResponseObject); ok {
 		if err := validResponse.VisitSaveNoteResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// MarkPaper operation middleware
+func (sh *strictHandler) MarkPaper(w http.ResponseWriter, r *http.Request, itemId ItemId) {
+	var request MarkPaperRequestObject
+
+	request.ItemId = itemId
+
+	var body MarkPaperJSONRequestBody
+	if err := runtime.BindJSONBody(r, &body); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.MarkPaper(ctx, request.(MarkPaperRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "MarkPaper")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(MarkPaperResponseObject); ok {
+		if err := validResponse.VisitMarkPaperResponse(w); err != nil {
 			sh.options.ResponseErrorHandlerFunc(w, r, err)
 		}
 	} else if response != nil {

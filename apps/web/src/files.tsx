@@ -27,8 +27,8 @@ export function refuse(file: { name: string; size: number }): string | undefined
   if (file.size > LIMIT) return "This file is larger than 200 MB.";
 }
 
-/** The file goes straight to storage with a link that works once, for this size. */
-export async function upload(matterId: string, file: File, folderId?: string, path?: string): Promise<void> {
+/** The file goes straight to storage with a link that works once, for this size. Says which file it became. */
+export async function upload(matterId: string, file: File, folderId?: string, path?: string): Promise<string> {
   const params = { path: { matterId } };
   const made = await read(
     core.POST("/v1/matters/{matterId}/files", {
@@ -48,6 +48,7 @@ export async function upload(matterId: string, file: File, folderId?: string, pa
       params: { path: { matterId, fileId: made.id } },
     }),
   );
+  return made.id;
 }
 
 const busy: Partial<Record<MatterFile["status"], string>> = {

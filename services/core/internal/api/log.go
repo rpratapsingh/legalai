@@ -399,6 +399,14 @@ func decision(on, how string) string {
 		return "Settled papers that disagree: one of them is right"
 	case "problem/both_right":
 		return "Settled papers that disagree: both are right"
+	case "problem/paper_added":
+		return "Added a paper to the requisition list"
+	case "problem/paper_given":
+		return "Gave a file for a paper on the requisition list"
+	case "problem/paper_not_needed":
+		return "Said a paper on the requisition list is not needed"
+	case "problem/paper_needed":
+		return "Put a paper back on the requisition list"
 	case "time_limit/start_given":
 		return "Gave the starting date of a time limit"
 	case "cell/corrected":

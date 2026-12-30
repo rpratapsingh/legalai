@@ -1009,6 +1009,45 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/matters/{matterId}/papers": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                matterId: components["parameters"]["MatterId"];
+            };
+            cookie?: never;
+        };
+        /** @description The requisition list: papers the files name that are not in the matter, and papers a lawyer added, the most important first. */
+        get: operations["listPapers"];
+        put?: never;
+        /** @description For editors. Puts a paper on the list. Sending the same id again adds it once. */
+        post: operations["addPaper"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/papers/{itemId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                itemId: components["parameters"]["ItemId"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        /** @description For editors. Gives a file for a paper, says it is not needed, or puts it back on the list. */
+        put: operations["markPaper"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/matters/{matterId}/brief": {
         parameters: {
             query?: never;
@@ -1964,7 +2003,7 @@ export interface components {
             /** @description A contradiction has two or more. */
             sources: components["schemas"]["ProblemSource"][];
             /** @enum {string} */
-            foundBy: "run" | "agent";
+            foundBy: "run" | "agent" | "lawyer";
             review: components["schemas"]["ProblemReview"];
             /**
              * @description How a lawyer settled papers that disagree.
@@ -1973,6 +2012,8 @@ export interface components {
             settled?: "one" | "both";
             /** @description With one: the place of the right source, from 0. */
             rightSource?: number;
+            /** @description True when a lawyer gave a file for a missing paper. */
+            answered?: boolean;
         };
         ProblemRun: {
             /** Format: uuid */
@@ -2065,6 +2106,31 @@ export interface components {
             practiceAreas: string[];
             ourSide: string;
             description: string;
+        };
+        /** @enum {string} */
+        Priority: "high" | "medium" | "low";
+        /**
+         * @description given: a file was given for it, and is not read yet, could not be read, or is no longer in the matter.
+         * @enum {string}
+         */
+        PaperState: "needed" | "given" | "here" | "not_needed";
+        Paper: {
+            /** Format: uuid */
+            id: string;
+            title: string;
+            priority: components["schemas"]["Priority"];
+            /** @description Where it is named. Empty for one a lawyer added. */
+            sources: components["schemas"]["ProblemSource"][];
+            /** @enum {string} */
+            foundBy: "run" | "agent" | "lawyer";
+            state: components["schemas"]["PaperState"];
+            /** Format: uuid */
+            fileId?: string;
+        };
+        PaperList: {
+            /** @description Whether anyone has looked for problems here yet. */
+            looked: boolean;
+            papers: components["schemas"]["Paper"][];
         };
         ProblemList: {
             problems: components["schemas"]["Problem"][];
@@ -3530,6 +3596,89 @@ export interface operations {
         responses: {
             /** @description started */
             202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    listPapers: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                matterId: components["parameters"]["MatterId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description ok */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PaperList"];
+                };
+            };
+        };
+    };
+    addPaper: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                matterId: components["parameters"]["MatterId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    /** Format: uuid */
+                    id: string;
+                    title: string;
+                    priority: components["schemas"]["Priority"];
+                };
+            };
+        };
+        responses: {
+            /** @description added */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    markPaper: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                itemId: components["parameters"]["ItemId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    /** @enum {string} */
+                    state: "needed" | "given" | "not_needed";
+                    /**
+                     * Format: uuid
+                     * @description Only with given.
+                     */
+                    fileId?: string;
+                };
+            };
+        };
+        responses: {
+            /** @description saved */
+            204: {
                 headers: {
                     [name: string]: unknown;
                 };
