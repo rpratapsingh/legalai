@@ -39,12 +39,12 @@ func confidence(q Question) *Confidence {
 	if q.KeywordOnly {
 		add(ConfidenceReasonsExactWordsOnly)
 	}
-	level := Medium
+	level := ConfidenceLevelMedium
 	switch {
 	case len(why) == 0:
-		level = High
+		level = ConfidenceLevelHigh
 	case doubtful*2 >= len(q.Paragraphs), q.Removed > len(q.Paragraphs):
-		level = Low
+		level = ConfidenceLevelLow
 	}
 	return &Confidence{Level: level, Reasons: why}
 }

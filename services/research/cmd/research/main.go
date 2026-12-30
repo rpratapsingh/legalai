@@ -103,7 +103,7 @@ func serve(ctx context.Context) error {
 	activity := corepb.NewActivityServiceClient(core)
 	t := threads.New(db, &answer.Engine{Law: library, Files: files, Models: mpb.NewModelGatewayServiceClient(models), Readings: activity, Sources: sources})
 	t.Activity = activity
-	s := &http.Server{Addr: os.Getenv("RESEARCH_ADDR"), Handler: api.New(t, library, files, mpb.NewRecordServiceClient(models), key), ReadHeaderTimeout: 5 * time.Second, ReadTimeout: 15 * time.Second, WriteTimeout: 30 * time.Second, IdleTimeout: 2 * time.Minute}
+	s := &http.Server{Addr: os.Getenv("RESEARCH_ADDR"), Handler: api.New(t, library, files, mpb.NewRecordServiceClient(models), mpb.NewModelGatewayServiceClient(models), key), ReadHeaderTimeout: 5 * time.Second, ReadTimeout: 15 * time.Second, WriteTimeout: 30 * time.Second, IdleTimeout: 2 * time.Minute}
 	// For the agents service only. No route from outside leads here.
 	l, err := net.Listen("tcp", os.Getenv("RESEARCH_GRPC_ADDR"))
 	if err != nil {

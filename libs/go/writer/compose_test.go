@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"io"
 	"strings"
+	"sync"
 	"testing"
 
 	"google.golang.org/grpc"
@@ -192,4 +193,39 @@ func TestSectionsAndQuestionsToGoOnWith(t *testing.T) {
 	if _, r = compose(t, model{reply: `{"paragraphs":[],"ask_next":["Who signed the delivery note?"]}`}); len(r.AskNext) != 0 {
 		t.Errorf("%q", r.AskNext)
 	}
+}
+
+func TestLengthAndWhatWasSaidBefore(t *testing.T) {
+	point := func(n int) string {
+		return fmt.Sprintf(`{"text":"Point %d: the pump set was billed.","sources":["S1"],"quote":"Invoice for the pump set"}`, n)
+	}
+	m := &listening{model: model{reply: `{"paragraphs":[` + strings.Join([]string{point(1), point(2), point(3)}, ",") + `],"ask_next":[]}`}}
+	for length, want := range map[string]int{Short: 2, "medium": 3, Long: 3} {
+		shown := 0
+		r, err := Writer{Models: m, Length: length, Context: "Asked: who paid?"}.Compose(context.Background(), "What was billed?", papers, func(Block) error { shown++; return nil })
+		if err != nil || shown != want || r.Removed != 0 {
+			t.Errorf("%s: %d shown, %+v, %v", length, shown, r, err)
+		}
+	}
+	if !strings.HasPrefix(m.wrote, "Asked: who paid?") || strings.Contains(m.checked, "who paid") {
+		t.Errorf("the writer was told %q, the checker %q", m.wrote, m.checked)
+	}
+}
+
+// listening keeps what the model was last told for each job.
+type listening struct {
+	model
+	mu             sync.Mutex
+	wrote, checked string
+}
+
+func (l *listening) Generate(ctx context.Context, in *mpb.GenerateRequest, o ...grpc.CallOption) (mpb.ModelGatewayService_GenerateClient, error) {
+	l.mu.Lock()
+	defer l.mu.Unlock()
+	if in.Job == "claim_support" {
+		l.checked = in.Turns[0].Text
+	} else {
+		l.wrote = in.Turns[0].Text
+	}
+	return l.model.Generate(ctx, in, o...)
 }

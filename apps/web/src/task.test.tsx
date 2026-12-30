@@ -59,6 +59,9 @@ const task = (over: Partial<Task> = {}): Task => ({
   removed: 0,
   createdAt: "2026-12-20T00:00:00Z",
   seconds: 3,
+  fileIds: [],
+  readThreads: [],
+  length: "medium",
   events: [],
   ...over,
 });

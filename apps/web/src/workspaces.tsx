@@ -8,7 +8,7 @@ import { NewMatter, SeveralMatters } from "./matterform";
 import { canEdit, recent, useClients, useMatters, useWaiting } from "./data";
 import { kinds } from "./format";
 import { Page } from "./shell";
-import { AskBox, useAsk } from "./thread";
+import { AskBox, useAsk } from "./ask";
 import { Button, Dot, Eyebrow, Field, Label, ErrorNote, Waiting } from "./ui";
 
 const line =
@@ -281,7 +281,7 @@ export function NewThread() {
               label={`Ask about ${chosen.name}`}
               busy={ask.isPending}
               error={ask.error}
-              onAsk={(text, lookIn, work) => ask.mutateAsync({ text, lookIn, work })}
+              onAsk={(asked) => ask.mutateAsync(asked)}
             />
           </>
         )}

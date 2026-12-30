@@ -61,6 +61,8 @@ type world struct {
 	broken                   string   // a file that cannot be read
 	used                     int64    // how full the model says its memory is, of 10,000
 	bulk                     []string // what each part was asked
+	only                     []string // the files the last search was held to
+	read                     []string // the threads that were read
 }
 type work struct {
 	corepb.WorkServiceClient
@@ -78,7 +80,10 @@ type law struct {
 	cpb.CorpusServiceClient
 	*world
 }
-type threads struct{ rpb.ThreadServiceClient }
+type threads struct {
+	rpb.ThreadServiceClient
+	*world
+}
 type model struct {
 	mpb.ModelGatewayServiceClient
 	*world
@@ -109,6 +114,7 @@ func (matters) ListReadyFiles(context.Context, *corepb.ListReadyFilesRequest, ..
 func (w files) SearchMatter(_ context.Context, in *spb.SearchMatterRequest, _ ...grpc.CallOption) (*spb.SearchMatterResponse, error) {
 	w.mu.Lock()
 	w.searches++
+	w.only = in.FileIds
 	err, then := w.searchErr, w.onSearch
 	w.mu.Unlock()
 	if in.MatterId != w.matter.String() {
@@ -142,7 +148,13 @@ func (files) GetContext(_ context.Context, in *spb.GetContextRequest, _ ...grpc.
 func (law) SearchLaw(context.Context, *cpb.SearchLawRequest, ...grpc.CallOption) (*cpb.SearchLawResponse, error) {
 	return &cpb.SearchLawResponse{Passages: []*cpb.Passage{{Id: lawPassage, Title: "ALPHA versus BETA", Citations: []string{"INSC:2020:1"}, Decided: "2020-01-01", Paragraph: 4, PageFrom: 2, Text: ruling}}}, nil
 }
-func (threads) ReadThread(context.Context, *rpb.ReadThreadRequest, ...grpc.CallOption) (*rpb.ReadThreadResponse, error) {
+func (w threads) ReadThread(_ context.Context, in *rpb.ReadThreadRequest, _ ...grpc.CallOption) (*rpb.ReadThreadResponse, error) {
+	if in.MatterId != w.matter.String() {
+		w.t.Errorf("read a thread without naming its matter: %q", in.MatterId)
+	}
+	w.mu.Lock()
+	w.read = append(w.read, in.ThreadId)
+	w.mu.Unlock()
 	return &rpb.ReadThreadResponse{Exchanges: []*rpb.Exchange{{Question: "Who sent it?", Answer: "The supplier."}}}, nil
 }
 
@@ -235,7 +247,7 @@ func setup(t *testing.T) *world {
 	}
 	pub, key, _ := ed25519.GenerateKey(nil)
 	w.key = key
-	w.a = &Activities{Base: job.Base{DB: db, Work: work{world: w}, Public: pub}, Matters: matters{world: w}, Files: files{world: w}, Law: law{world: w}, Threads: threads{}, Models: model{world: w}, Recipes: known, Table: tableRecipe(t), Library: books{}}
+	w.a = &Activities{Base: job.Base{DB: db, Work: work{world: w}, Public: pub}, Matters: matters{world: w}, Files: files{world: w}, Law: law{world: w}, Threads: threads{world: w}, Models: model{world: w}, Recipes: known, Table: tableRecipe(t), Library: books{}}
 	return w
 }
 
@@ -842,5 +854,32 @@ func TestADocumentRequestIsRemindedToPropose(t *testing.T) {
 	var cards int
 	if err := w.admin.QueryRow(context.Background(), `SELECT count(*) FROM agents.events WHERE kind='draft'`).Scan(&cards); err != nil || cards != 1 {
 		t.Errorf("%d drafts were proposed, %v\n%s", cards, err, w.results())
+	}
+}
+
+// The model may name any file; the tools hold it to the ones the lawyer chose.
+func TestOnlyTheChosenFilesAreRead(t *testing.T) {
+	w := setup(t)
+	named := uuid.New()
+	w.sql("UPDATE agents.tasks SET file_ids=$2, read_threads=$3, length='short' WHERE id=$1", w.task, []string{noticeFile}, []uuid.UUID{named})
+	w.say = []string{`list_files {}|read_file {"file":"letter.docx"}|search_files {"query":"bounced"}|review_files {"question":"Why did it bounce?"}`, "DONE"}
+	w.answers = []string{strings.Join([]string{para("It bounced for want of funds.", "S1", "returned unpaid for want of funds"), para("It was returned unpaid.", "S1", "returned unpaid for want of funds"), para("There were no funds.", "S1", "returned unpaid for want of funds")}, ",")}
+	state, seen := w.run(nil)
+	got := w.results()
+	if state != "answered" || !strings.Contains(got, "1 file:") || !strings.Contains(got, "There is no file with that name") || strings.Contains(got, "letter.docx") {
+		t.Errorf("%s:\n%s", state, got)
+	}
+	if len(w.only) != 1 || w.only[0] != noticeFile {
+		t.Errorf("the search was held to %v", w.only)
+	}
+	if strings.Contains(seen, "letter.docx 0") || strings.Contains(seen, "reported letter") {
+		t.Errorf("a part read a file that was not chosen:\n%s", seen)
+	}
+	if n := strings.Count(seen, "paragraph:"); n != 2 {
+		t.Errorf("a short answer had %d points:\n%s", n, seen)
+	}
+	first := w.told[0].Turns[0].Blocks[0].GetText()
+	if !strings.Contains(first, "The lawyer chose 1 file") || !strings.Contains(first, "one the lawyer named") || len(w.read) != 2 || w.read[0] != named.String() {
+		t.Errorf("it was told %q after reading %v", first, w.read)
 	}
 }

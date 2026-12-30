@@ -12,7 +12,8 @@ service ThreadService {
 }
 message OpenThreadRequest { string thread_id = 1; string matter_id = 2; string title = 3; }
 message OpenThreadResponse {}
-message ReadThreadRequest { string thread_id = 1; int32 limit = 2; }
+// A thread of another matter is not found.
+message ReadThreadRequest { string thread_id = 1; int32 limit = 2; string matter_id = 3; }
 message ReadThreadResponse { repeated Exchange exchanges = 1; }
 message Exchange { string question = 1; string answer = 2; }
 

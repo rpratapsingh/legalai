@@ -1,3 +1,4 @@
+import { Chosen } from "./sources";
 import { agents, read, type Source, type StepDetail, type Task, type TaskStep } from "@legalai/api-client";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useEffect, useRef, useState } from "react";
@@ -178,7 +179,7 @@ export function TaskBlock({
   const heading =
     a.status === "waiting" ? "Waiting for your answer" : v.steps ? `Working · ${steps(v.steps)}` : "Getting started";
   return (
-    <Turn asked={task.text}>
+    <Turn asked={task.text} chosen={<Chosen matterId={matterId} of={task} />}>
       {open && !a.lost && (
         <div className="mb-2 flex items-center justify-between gap-3 text-[13px]">
           <p className="m-0">

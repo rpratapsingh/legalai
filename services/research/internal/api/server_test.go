@@ -15,7 +15,10 @@ import (
 	"github.com/jackc/pgx/v5"
 
 	"google.golang.org/grpc"
+	"google.golang.org/grpc/codes"
+	"google.golang.org/grpc/status"
 	corepb "legalai.local/legalai/contracts/gen/go/corev1"
+	mpb "legalai.local/legalai/contracts/gen/go/modelgwv1"
 	"legalai.local/legalai/libs/go/authz"
 	"legalai.local/legalai/libs/go/doubt"
 	"legalai.local/legalai/libs/go/firmdb"
@@ -31,11 +34,13 @@ import (
 
 // engine writes one paragraph each time the test allows it.
 type engine struct {
-	next chan string
-	gone chan error
+	asked answer.Question // the last one
+	next  chan string
+	gone  chan error
 }
 
 func (e *engine) Run(ctx context.Context, q answer.Question, out answer.Out) (answer.Result, error) {
+	e.asked = q
 	for {
 		select {
 		case <-ctx.Done():
@@ -81,7 +86,7 @@ func setup(t *testing.T) *world {
 		t.Fatal(err)
 	}
 	t.Cleanup(db.Close)
-	w := &world{t: t, firm: uuid.New(), asha: uuid.New(), bilal: uuid.New(), proj: uuid.New(), e: &engine{make(chan string), make(chan error, 4)}, law: &library{}}
+	w := &world{t: t, firm: uuid.New(), asha: uuid.New(), bilal: uuid.New(), proj: uuid.New(), e: &engine{next: make(chan string), gone: make(chan error, 4)}, law: &library{}}
 	if w.admin, err = pgx.Connect(ctx, adminURL); err != nil {
 		t.Fatal(err)
 	}
@@ -98,7 +103,7 @@ func setup(t *testing.T) *world {
 	w.svc.Beat = 20 * time.Millisecond
 	pub, key, _ := ed25519.GenerateKey(nil)
 	w.key = key
-	srv := httptest.NewServer(New(w.svc, w.law, nil, nil, pub))
+	srv := httptest.NewServer(New(w.svc, w.law, nil, nil, rewriter{}, pub))
 	t.Cleanup(srv.Close)
 	t.Cleanup(func() { c, cancel := context.WithCancel(ctx); cancel(); w.svc.Close(c) })
 	w.url = srv.URL
@@ -113,6 +118,39 @@ type activity struct {
 
 func (a *activity) CheckUsage(context.Context, *corepb.CheckUsageRequest, ...grpc.CallOption) (*corepb.CheckUsageResponse, error) {
 	return &corepb.CheckUsageResponse{}, nil
+}
+
+// CheckFiles knows one file.
+func (a *activity) CheckFiles(_ context.Context, in *corepb.CheckFilesRequest, _ ...grpc.CallOption) (*corepb.CheckFilesResponse, error) {
+	if len(in.FileIds) != 1 || in.FileIds[0] != knownFile {
+		return nil, status.Error(codes.NotFound, "not found")
+	}
+	return &corepb.CheckFilesResponse{}, nil
+}
+
+const knownFile = "0b1c2d3e-0000-4000-8000-000000000001"
+
+// rewriter words every question the same way.
+type rewriter struct{ mpb.ModelGatewayServiceClient }
+
+type reworded struct {
+	grpc.ClientStream
+	sent bool
+}
+
+func (r *reworded) Recv() (*mpb.GenerateResponse, error) {
+	if r.sent {
+		return nil, io.EOF
+	}
+	r.sent = true
+	return &mpb.GenerateResponse{Event: &mpb.GenerateResponse_Delta{Delta: `{"clearer":"Is the lease still in force?"}`}}, nil
+}
+
+func (rewriter) Generate(_ context.Context, in *mpb.GenerateRequest, _ ...grpc.CallOption) (grpc.ServerStreamingClient[mpb.GenerateResponse], error) {
+	if in.Job != "query_rewrite" {
+		return nil, status.Error(codes.Internal, "unexpected job")
+	}
+	return &reworded{}, nil
 }
 
 func (a *activity) LogUse(_ context.Context, in *corepb.LogUseRequest, _ ...grpc.CallOption) (*corepb.LogUseResponse, error) {
@@ -239,7 +277,7 @@ func TestASumIsStreamedAndSavedAlike(t *testing.T) {
 		t.Errorf("how it came about is incomplete: %+v", got)
 	}
 	// One of two paragraphs needs a look, so half of the answer is in doubt.
-	if got.Confidence == nil || got.Confidence.Level != Low {
+	if got.Confidence == nil || got.Confidence.Level != ConfidenceLevelLow {
 		t.Errorf("confidence %+v", got.Confidence)
 	}
 }
@@ -252,15 +290,15 @@ func TestConfidenceComesFromTheChecks(t *testing.T) {
 		want ConfidenceLevel
 		why  int
 	}{
-		"every check passed":        {Question{Paragraphs: []Paragraph{sound, sound}}, High, 0},
-		"no exact quote":            {Question{Paragraphs: []Paragraph{sound, {Quoted: &no}}}, Medium, 1},
-		"one of three needs a look": {Question{Paragraphs: []Paragraph{sound, sound, {Quoted: &yes, Warning: &look}}}, Medium, 1},
-		"half needs a look":         {Question{Paragraphs: []Paragraph{sound, {Quoted: &yes, Warning: &look}}}, Low, 1},
-		"a point was removed":       {Question{Paragraphs: []Paragraph{sound}, Removed: 1}, Medium, 1},
-		"more removed than shown":   {Question{Paragraphs: []Paragraph{sound}, Removed: 2}, Low, 1},
-		"only exact words":          {Question{Paragraphs: []Paragraph{sound}, KeywordOnly: true}, Medium, 1},
-		"a case was overruled":      {Question{Paragraphs: []Paragraph{{Quoted: &yes, Sources: []Source{{Later: &LaterSummary{Checked: true, Kind: &kind}}}}}}, Medium, 1},
-		"later cases not checked":   {Question{Paragraphs: []Paragraph{{Quoted: &yes, Sources: []Source{{Later: &LaterSummary{}}}}}}, Medium, 1},
+		"every check passed":        {Question{Paragraphs: []Paragraph{sound, sound}}, ConfidenceLevelHigh, 0},
+		"no exact quote":            {Question{Paragraphs: []Paragraph{sound, {Quoted: &no}}}, ConfidenceLevelMedium, 1},
+		"one of three needs a look": {Question{Paragraphs: []Paragraph{sound, sound, {Quoted: &yes, Warning: &look}}}, ConfidenceLevelMedium, 1},
+		"half needs a look":         {Question{Paragraphs: []Paragraph{sound, {Quoted: &yes, Warning: &look}}}, ConfidenceLevelLow, 1},
+		"a point was removed":       {Question{Paragraphs: []Paragraph{sound}, Removed: 1}, ConfidenceLevelMedium, 1},
+		"more removed than shown":   {Question{Paragraphs: []Paragraph{sound}, Removed: 2}, ConfidenceLevelLow, 1},
+		"only exact words":          {Question{Paragraphs: []Paragraph{sound}, KeywordOnly: true}, ConfidenceLevelMedium, 1},
+		"a case was overruled":      {Question{Paragraphs: []Paragraph{{Quoted: &yes, Sources: []Source{{Later: &LaterSummary{Checked: true, Kind: &kind}}}}}}, ConfidenceLevelMedium, 1},
+		"later cases not checked":   {Question{Paragraphs: []Paragraph{{Quoted: &yes, Sources: []Source{{Later: &LaterSummary{}}}}}}, ConfidenceLevelMedium, 1},
 	} {
 		if got := confidence(c.q); got == nil || got.Level != c.want || len(got.Reasons) != c.why {
 			t.Errorf("%s: %+v", name, got)
@@ -375,5 +413,70 @@ func TestADeadWriterIsReported(t *testing.T) {
 	w.sql("UPDATE research.questions SET status='running', beat_at=now()-interval '1 hour' WHERE id=$1", q)
 	if got := w.call(200, w.asha, "GET", "/v1/questions/"+q+"/events", ""); !strings.Contains(got, `"failed"`) {
 		t.Error(got)
+	}
+}
+
+func TestTheLawyerChoosesFilesThreadsAndLength(t *testing.T) {
+	w := setup(t)
+	first, earlier := w.ask("")
+	res := w.open(w.asha, "GET", "/v1/questions/"+first+"/events", "", "")
+	w.e.next <- "The lease ended."
+	close(w.e.next)
+	w.until(res, "event: end")
+	res.Body.Close()
+	w.e.next = make(chan string)
+	close(w.e.next)
+
+	q, thread := w.ask(`,"fileIds":["` + knownFile + `","` + knownFile + `"],"readThreads":["` + earlier + `"],"length":"short"`)
+	res = w.open(w.asha, "GET", "/v1/questions/"+q+"/events", "", "")
+	w.until(res, "event: end")
+	res.Body.Close()
+	got := w.e.asked
+	if len(got.Files) != 1 || got.Files[0] != knownFile || got.Length != "short" || len(got.Named) != 1 {
+		t.Fatalf("the engine was asked %+v", got)
+	}
+	if n := got.Named[0]; n.Question != "What is the law?" || n.Answer != "The lease ended." || len(n.Cited) != 1 || n.Cited[0].ID != "p" {
+		t.Errorf("the named thread gave %+v", n)
+	}
+	var full Thread
+	if err := json.Unmarshal([]byte(w.call(200, w.asha, "GET", "/v1/threads/"+thread, "")), &full); err != nil {
+		t.Fatal(err)
+	}
+	if s := full.Questions[0]; len(s.FileIds) != 1 || s.Length != LengthShort || len(s.ReadThreads) != 1 || s.ReadThreads[0].Answers != 1 || s.ReadThreads[0].Title != "What is the law?" {
+		t.Errorf("saved as %+v", s)
+	}
+
+	other, client := uuid.New(), uuid.New()
+	w.sql("INSERT INTO core.clients (id,firm_id,name,created_by) VALUES ($1,$2,'D',$3)", client, w.firm, w.asha)
+	w.sql("INSERT INTO core.matters (id,firm_id,client_id,name,kind) VALUES ($1,$2,$3,'Q','litigation')", other, w.firm, client)
+	w.sql("INSERT INTO core.matter_members VALUES ($1,$2,$3,'owner')", w.firm, other, w.asha)
+	refused := func(want int, matter uuid.UUID, extra string) {
+		t.Helper()
+		w.call(want, w.asha, "POST", "/v1/matters/"+matter.String()+"/questions", `{"id":"`+uuid.NewString()+`","text":"mix"`+extra+`}`)
+	}
+	refused(404, other, `,"readThreads":["`+earlier+`"]`) // she is on both matters
+	refused(404, w.proj, `,"readThreads":["`+uuid.NewString()+`"]`)
+	refused(404, w.proj, `,"fileIds":["`+uuid.NewString()+`"]`)
+	refused(400, w.proj, `,"fileIds":["`+knownFile+`"],"lookIn":"law"`)
+	refused(400, w.proj, `,"length":"endless"`)
+	refused(400, w.proj, `,"readThreads":["`+strings.Join([]string{earlier, earlier, earlier, earlier}, `","`)+`"]`)
+}
+
+func TestAClearerQuestionIsOnlyProposed(t *testing.T) {
+	w := setup(t)
+	defer close(w.e.next)
+	path := "/v1/matters/" + w.proj.String() + "/clearer-question"
+	if got := w.call(200, w.asha, "POST", path, `{"text":"lease still in force or not"}`); !strings.Contains(got, `"outcome":"clearer"`) || !strings.Contains(got, "Is the lease still in force?") {
+		t.Error(got)
+	}
+	if got := w.call(200, w.asha, "POST", path, `{"text":"Draw me a picture of a cat"}`); !strings.Contains(got, `"outcome":"refused"`) {
+		t.Error(got)
+	}
+	w.call(400, w.asha, "POST", path, `{"text":"  "}`)
+	w.call(404, w.bilal, "POST", path, `{"text":"lease still in force or not"}`)
+	w.member(w.bilal, "viewer")
+	w.call(404, w.bilal, "POST", path, `{"text":"lease still in force or not"}`)
+	if got := w.call(200, w.asha, "GET", "/v1/matters/"+w.proj.String()+"/threads", ""); strings.Contains(got, "lease") {
+		t.Errorf("a proposal started a thread: %s", got)
 	}
 }

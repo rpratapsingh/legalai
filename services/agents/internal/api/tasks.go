@@ -64,6 +64,17 @@ func (s *server) StartTask(ctx context.Context, r StartTaskRequestObject) (Start
 		return nil, errInvalid
 	}
 	who, id := authz.From(ctx), r.Body.Id
+	length := LengthMedium
+	if r.Body.Length != nil {
+		length = *r.Body.Length
+	}
+	if length != LengthShort && length != LengthMedium && length != LengthLong {
+		return nil, errInvalid
+	}
+	files, read, err := s.chosen(ctx, r)
+	if err != nil {
+		return nil, err
+	}
 	// A new thread takes the task's own ID, so asking twice cannot make two.
 	thread := id
 	if r.Body.ThreadId != nil {
@@ -77,8 +88,8 @@ func (s *server) StartTask(ctx context.Context, r StartTaskRequestObject) (Start
 		return nil, err
 	}
 	if err := s.DB.Write(ctx, who, func(tx pgx.Tx) error {
-		_, err := tx.Exec(ctx, `INSERT INTO agents.tasks (id,firm_id,matter_id,thread_id,started_by,body,confirmed,recipe,recipe_version) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9) ON CONFLICT (id) DO NOTHING`,
-			id, who.FirmID(), r.MatterId, thread, who.PersonID(), asked, r.Body.Confirmed != nil && *r.Body.Confirmed, recipe.Name, recipe.Version)
+		_, err := tx.Exec(ctx, `INSERT INTO agents.tasks (id,firm_id,matter_id,thread_id,started_by,body,confirmed,recipe,recipe_version,file_ids,read_threads,length) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12) ON CONFLICT (id) DO NOTHING`,
+			id, who.FirmID(), r.MatterId, thread, who.PersonID(), asked, r.Body.Confirmed != nil && *r.Body.Confirmed, recipe.Name, recipe.Version, files, read, length)
 		return err
 	}); err != nil {
 		return nil, err
@@ -87,6 +98,34 @@ func (s *server) StartTask(ctx context.Context, r StartTaskRequestObject) (Start
 		return nil, err
 	}
 	return StartTask202JSONResponse{TaskId: id, ThreadId: thread}, nil
+}
+
+// chosen checks the files and threads the lawyer picked. One that is not in this
+// matter is not found, before any work starts.
+func (s *server) chosen(ctx context.Context, r StartTaskRequestObject) (files, threads []uuid.UUID, err error) {
+	files, threads = []uuid.UUID{}, []uuid.UUID{}
+	if r.Body.FileIds != nil && len(*r.Body.FileIds) > 1000 || r.Body.ReadThreads != nil && len(*r.Body.ReadThreads) > 3 {
+		return nil, nil, errInvalid
+	}
+	if _, err := s.files(ctx, r.MatterId, r.Body.FileIds, false); err != nil {
+		return nil, nil, err
+	}
+	if r.Body.FileIds != nil {
+		files = append(files, *r.Body.FileIds...)
+	}
+	if r.Body.ReadThreads == nil {
+		return files, threads, nil
+	}
+	for _, id := range *r.Body.ReadThreads {
+		if slices.Contains(threads, id) {
+			continue
+		}
+		if _, err := s.Threads.ReadThread(authz.Pass(ctx, authz.From(ctx)), &rpb.ReadThreadRequest{ThreadId: id.String(), MatterId: r.MatterId.String(), Limit: 1}); err != nil {
+			return nil, nil, err
+		}
+		threads = append(threads, id)
+	}
+	return files, threads, nil
 }
 
 // A start that never reached Temporal must not look busy for ever.
@@ -168,12 +207,12 @@ func (s *server) ListTasks(ctx context.Context, r ListTasksRequestObject) (ListT
 		if err := visible(ctx, tx, r.MatterId); err != nil {
 			return err
 		}
-		rows, err := tx.Query(ctx, `SELECT id, body, created_at, `+taskState+`WHERE t.matter_id=$1 AND t.thread_id=$2 ORDER BY created_at LIMIT 100`, r.MatterId, r.ThreadId)
+		rows, err := tx.Query(ctx, `SELECT id, body, created_at, file_ids, read_threads, length, `+taskState+`WHERE t.matter_id=$1 AND t.thread_id=$2 ORDER BY created_at LIMIT 100`, r.MatterId, r.ThreadId)
 		if err != nil {
 			return err
 		}
 		if out.Tasks, err = pgx.CollectRows(rows, func(row pgx.CollectableRow) (t Task, err error) {
-			return t, row.Scan(&t.Id, &t.Text, &t.CreatedAt, &t.Status, &t.Problem, &t.Removed, &t.Seconds)
+			return t, row.Scan(&t.Id, &t.Text, &t.CreatedAt, &t.FileIds, &t.ReadThreads, &t.Length, &t.Status, &t.Problem, &t.Removed, &t.Seconds)
 		}); err != nil {
 			return err
 		}

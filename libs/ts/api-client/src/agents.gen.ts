@@ -1231,6 +1231,11 @@ export interface components {
             threadId: string;
             question: string;
         };
+        /**
+         * @description How much to write. Medium when left out.
+         * @enum {string}
+         */
+        Length: "short" | "medium" | "long";
         NewTask: {
             /** Format: uuid */
             id: string;
@@ -1242,6 +1247,11 @@ export interface components {
             text: string;
             /** @description The person said this is for their matter. */
             confirmed?: boolean;
+            /** @description Read only these files of the matter. Every file when left out. */
+            fileIds?: string[];
+            /** @description Other threads of this matter to take into account. What was asked and answered there is context; it is never a source. */
+            readThreads?: string[];
+            length?: components["schemas"]["Length"];
         };
         StartedTask: {
             /** Format: uuid */
@@ -1262,6 +1272,10 @@ export interface components {
         /** @enum {string} */
         TaskStatus: "working" | "waiting" | "answered" | "nothing_found" | "refused" | "needs_confirmation" | "stopped" | "failed";
         Task: {
+            /** @description The only files it could read. Empty for every file. */
+            fileIds: string[];
+            readThreads: string[];
+            length: components["schemas"]["Length"];
             /** Format: uuid */
             id: string;
             text: string;

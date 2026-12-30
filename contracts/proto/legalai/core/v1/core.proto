@@ -125,7 +125,12 @@ service ActivityService {
   // Lines that were read two ways and that no lawyer has settled. Empty when the
   // person is not on the matter.
   rpc ListUnsureReadings(ListUnsureReadingsRequest) returns (ListUnsureReadingsResponse);
+  // NOT_FOUND unless each is a file of this matter that is ready and that the
+  // person can open.
+  rpc CheckFiles(CheckFilesRequest) returns (CheckFilesResponse);
 }
+message CheckFilesRequest { string matter_id = 1; repeated string file_ids = 2; }
+message CheckFilesResponse {}
 message ListUnsureReadingsRequest { string matter_id = 1; }
 message ListUnsureReadingsResponse { repeated UnsureLine lines = 1; }
 message UnsureLine { string file_id = 1; int32 page = 2; string read_as = 3; string second = 4; }

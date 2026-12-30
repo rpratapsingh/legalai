@@ -13,6 +13,8 @@ import (
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
 	"google.golang.org/grpc"
+	"google.golang.org/grpc/codes"
+	"google.golang.org/grpc/status"
 
 	corepb "legalai.local/legalai/contracts/gen/go/corev1"
 	cpb "legalai.local/legalai/contracts/gen/go/corpusv1"
@@ -36,6 +38,16 @@ type threads struct{ rpb.ThreadServiceClient }
 func (threads) OpenThread(context.Context, *rpb.OpenThreadRequest, ...grpc.CallOption) (*rpb.OpenThreadResponse, error) {
 	return &rpb.OpenThreadResponse{}, nil
 }
+
+// ReadThread knows one other thread.
+func (threads) ReadThread(_ context.Context, in *rpb.ReadThreadRequest, _ ...grpc.CallOption) (*rpb.ReadThreadResponse, error) {
+	if in.ThreadId != otherThread || in.MatterId == "" {
+		return nil, status.Error(codes.NotFound, "not found")
+	}
+	return &rpb.ReadThreadResponse{}, nil
+}
+
+const otherThread = "0b1c2d3e-0000-4000-8000-000000000002"
 
 type law struct{ cpb.CorpusServiceClient }
 

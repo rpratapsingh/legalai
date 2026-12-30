@@ -560,6 +560,27 @@ func (e LaterKind) Valid() bool {
 	}
 }
 
+// Defines values for Length.
+const (
+	LengthLong   Length = "long"
+	LengthMedium Length = "medium"
+	LengthShort  Length = "short"
+)
+
+// Valid indicates whether the value is a known member of the Length enum.
+func (e Length) Valid() bool {
+	switch e {
+	case LengthLong:
+		return true
+	case LengthMedium:
+		return true
+	case LengthShort:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for MatterFormKind.
 const (
 	MatterFormKindAdvisory     MatterFormKind = "advisory"
@@ -1792,6 +1813,9 @@ type LaterMark struct {
 	Kind      *LaterKind `json:"kind,omitempty"`
 }
 
+// Length How much to write. Medium when left out.
+type Length string
+
 // MatterForm defines model for MatterForm.
 type MatterForm struct {
 	CaseNumber    string         `json:"caseNumber"`
@@ -1897,9 +1921,18 @@ type NewTable struct {
 // NewTask defines model for NewTask.
 type NewTask struct {
 	// Confirmed The person said this is for their matter.
-	Confirmed *bool              `json:"confirmed,omitempty"`
-	Id        openapi_types.UUID `json:"id"`
-	Text      string             `json:"text"`
+	Confirmed *bool `json:"confirmed,omitempty"`
+
+	// FileIds Read only these files of the matter. Every file when left out.
+	FileIds *[]openapi_types.UUID `json:"fileIds,omitempty"`
+	Id      openapi_types.UUID    `json:"id"`
+
+	// Length How much to write. Medium when left out.
+	Length *Length `json:"length,omitempty"`
+
+	// ReadThreads Other threads of this matter to take into account. What was asked and answered there is context; it is never a source.
+	ReadThreads *[]openapi_types.UUID `json:"readThreads,omitempty"`
+	Text        string                `json:"text"`
 
 	// ThreadId Leave out to start a new thread.
 	ThreadId *openapi_types.UUID `json:"threadId,omitempty"`
@@ -2284,10 +2317,17 @@ type TableSummary struct {
 
 // Task defines model for Task.
 type Task struct {
-	CreatedAt time.Time          `json:"createdAt"`
-	Events    []TaskEvent        `json:"events"`
-	Id        openapi_types.UUID `json:"id"`
-	Problem   string             `json:"problem"`
+	CreatedAt time.Time   `json:"createdAt"`
+	Events    []TaskEvent `json:"events"`
+
+	// FileIds The only files it could read. Empty for every file.
+	FileIds []openapi_types.UUID `json:"fileIds"`
+	Id      openapi_types.UUID   `json:"id"`
+
+	// Length How much to write. Medium when left out.
+	Length      Length               `json:"length"`
+	Problem     string               `json:"problem"`
+	ReadThreads []openapi_types.UUID `json:"readThreads"`
 
 	// Removed Paragraphs left out because no source supported them.
 	Removed int `json:"removed"`

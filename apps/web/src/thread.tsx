@@ -1,9 +1,7 @@
 import {
-  agents,
   core,
   type Judgment,
   type LaterTreatment,
-  type LookIn,
   type PassageView,
   type Matter,
   type Question,
@@ -14,176 +12,29 @@ import {
 } from "@legalai/api-client";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
-import { type FormEvent, type KeyboardEvent, type ReactNode, useEffect, useRef, useState } from "react";
+import { type ReactNode, useEffect, useRef, useState } from "react";
 import { canEdit, useTasks, useThreads } from "./data";
 import { caseTitle, citation, day, laterLabel, place } from "./format";
 import { AskNext, Confidence, CopyAnswer, HowItGotThere, Paragraphs, PickWords } from "./answer";
 import { ActPanel } from "./act";
 import { SectionNotesView } from "./sections";
-import { AttachFiles } from "./files";
+import { AskBox, sameAs, useAsk } from "./ask";
+import { Chosen } from "./sources";
 import { PartPanel, partsDone } from "./parts";
 import { TaskBlock, useTell } from "./task";
 import { view } from "./useTask";
-import { Button, Label, Mark, Panel, ErrorNote, Send, TriangleAlert, Waiting } from "./ui";
+import { Button, Label, Mark, Panel, ErrorNote, TriangleAlert, Waiting } from "./ui";
 import { RecordLink } from "./records";
 import { useAnswer } from "./useAnswer";
 
-type Asked = { text: string; confirmed?: boolean; lookIn?: LookIn; work?: boolean };
-
-const places: Record<LookIn, string> = { both: "Case files and law", files: "Case files only", law: "Law only" };
-
-/** Asks in a thread, or starts one. "work" hands it to the agent, which chooses
- *  its own steps; otherwise it is a quick answer. A retry after a failure
- *  reuses the same id, so nothing can be asked twice. */
-export function useAsk(matterId: string, threadId: string | undefined, done: (threadId: string) => void) {
-  const queries = useQueryClient();
-  const attempt = useRef<{ key: string; id: string }>(undefined);
-  return useMutation({
-    mutationFn: async ({
-      text,
-      confirmed = false,
-      lookIn = "both",
-      work = false,
-    }: Asked): Promise<{ threadId: string }> => {
-      const key = JSON.stringify([matterId, threadId, text, confirmed, lookIn, work]);
-      if (attempt.current?.key !== key) attempt.current = { key, id: crypto.randomUUID() };
-      if (work)
-        return read(
-          agents.POST("/v1/matters/{matterId}/tasks", {
-            params: { path: { matterId } },
-            body: { id: attempt.current.id, threadId, text, confirmed },
-          }),
-        );
-      return read(
-        research.POST("/v1/matters/{matterId}/questions", {
-          params: { path: { matterId } },
-          body: { id: attempt.current.id, threadId, text, confirmed, lookIn },
-        }),
-      );
-    },
-    onSuccess: async (r) => {
-      attempt.current = undefined;
-      await Promise.all([
-        queries.invalidateQueries({ queryKey: ["thread", r.threadId] }),
-        queries.invalidateQueries({ queryKey: ["tasks", r.threadId] }),
-        queries.invalidateQueries({ queryKey: ["threads", matterId] }),
-      ]);
-      done(r.threadId);
-    },
-  });
-}
-
-/** The reply box. With a matter it also takes files, which go to Files.
- *  "plain" is for words to an agent that is already at work. */
-export function AskBox({
-  label,
-  onAsk,
-  busy,
-  error,
-  matter,
-  plain,
-  start = "",
-  add,
-}: {
-  start?: string;
-  /** Words to put in the box, after what is there. A new number puts them in again. */
-  add?: { n: number; text: string };
-  label: string;
-  onAsk: (text: string, lookIn: LookIn, work: boolean) => Promise<unknown>;
-  busy: boolean;
-  error: unknown;
-  matter?: Matter;
-  plain?: boolean;
-}) {
-  const [text, setText] = useState(start);
-  const [lookIn, setLookIn] = useState<LookIn>("both");
-  const [work, setWork] = useState(false);
-  const area = useRef<HTMLTextAreaElement>(null);
-  const put = useRef(0);
-  useEffect(() => {
-    if (!add || put.current === add.n) return;
-    put.current = add.n;
-    setText((t) => (t.trim() ? `${t.trimEnd()}\n${add.text}` : add.text).slice(0, 2000));
-    area.current?.focus();
-  }, [add]);
-  const send = async (e?: FormEvent) => {
-    e?.preventDefault();
-    if (!text.trim() || busy) return;
-    try {
-      await onAsk(text.trim(), lookIn, work);
-      setText("");
-    } catch {
-      /* shown below; the text is kept */
-    }
-  };
-  const keys = (e: KeyboardEvent) => {
-    if (e.key === "Enter" && !e.shiftKey && !e.nativeEvent.isComposing) {
-      e.preventDefault();
-      void send();
-    }
-  };
-  return (
-    <form onSubmit={send}>
-      {error ? <ErrorNote error={error} /> : null}
-      <div className="rounded border border-line bg-page p-3 focus-within:border-soft">
-        <textarea
-          ref={area}
-          aria-label={label}
-          placeholder={`${label}…`}
-          rows={2}
-          maxLength={2000}
-          value={text}
-          onChange={(e) => setText(e.target.value)}
-          onKeyDown={keys}
-          className="block w-full resize-none bg-transparent outline-none placeholder:text-soft"
-        />
-        <div className="mt-2 flex items-end justify-between gap-3">
-          <div className="flex flex-wrap items-center gap-2">
-            {matter && <AttachFiles matterId={matter.id} />}
-            {!plain && (
-              <label className="text-[13px] text-soft">
-                <span className="sr-only">How to answer</span>
-                <select
-                  value={work ? "work" : "quick"}
-                  onChange={(e) => setWork(e.target.value === "work")}
-                  className="rounded border border-line bg-page px-1.5 py-1.5 text-ink"
-                >
-                  <option value="quick">Quick answer</option>
-                  <option value="work">Work through it</option>
-                </select>
-              </label>
-            )}
-            {!plain && !work && (
-              <label className="text-[13px] text-soft">
-                Look in{" "}
-                <select
-                  value={lookIn}
-                  onChange={(e) => setLookIn(e.target.value as LookIn)}
-                  className="rounded border border-line bg-page px-1.5 py-1.5 text-ink"
-                >
-                  {(Object.keys(places) as LookIn[]).map((p) => (
-                    <option key={p} value={p}>
-                      {places[p]}
-                    </option>
-                  ))}
-                </select>
-              </label>
-            )}
-          </div>
-          <Send disabled={busy || !text.trim()} />
-        </div>
-      </div>
-    </form>
-  );
-}
-
 /** What was asked, on the right, and the reply beside our mark. */
-export function Turn({ asked, children }: { asked: string; children: ReactNode }) {
+export function Turn({ asked, chosen, children }: { asked: string; chosen?: ReactNode; children: ReactNode }) {
   return (
     <article className="mb-8">
       <h2 className="mb-4 ml-auto w-fit max-w-[85%] whitespace-pre-wrap rounded bg-side px-4 py-3 text-sm font-normal">
         {asked}
       </h2>
+      {chosen}
       <div className="flex gap-3">
         <span className="mt-0.5">
           <Mark />
@@ -231,8 +82,10 @@ export function QuestionBlock({
   onStop,
   onPick,
   next,
+  matterId,
 }: {
   question: Question;
+  matterId?: string;
   onSource: (s: Source) => void;
   onConfirm: () => void;
   onEnd: () => void;
@@ -244,7 +97,7 @@ export function QuestionBlock({
 }) {
   const a = useAnswer(question, onEnd);
   return (
-    <Turn asked={question.text}>
+    <Turn asked={question.text} chosen={matterId && <Chosen matterId={matterId} of={question} />}>
       {onPick ? (
         <PickWords onPick={onPick}>
           <Paragraphs all={a.paragraphs} onSource={onSource} />
@@ -512,18 +365,19 @@ export function ThreadView({ matter, threadId }: { matter: Matter; threadId: str
               q ? (
                 <div key={q.id}>
                   <QuestionBlock
+                    matterId={matter.id}
                     question={q}
                     onSource={setSource}
                     onEnd={refresh}
                     onStop={() => stop.mutate(q.id)}
-                    onConfirm={() => ask.mutate({ text: q.text, confirmed: true })}
+                    onConfirm={() => ask.mutate({ ...sameAs(q), text: q.text, confirmed: true })}
                     onPick={canEdit(matter) ? pick : undefined}
                     next={
                       canEdit(matter) && q === turns.at(-1)?.q && q.status === "answered" ? (
                         <AskNext
                           all={q.askNext}
                           busy={ask.isPending}
-                          onAsk={(text) => ask.mutate({ text, lookIn: q.lookIn })}
+                          onAsk={(text) => ask.mutate({ ...sameAs(q), text })}
                         />
                       ) : null
                     }
@@ -544,7 +398,7 @@ export function ThreadView({ matter, threadId }: { matter: Matter; threadId: str
                     onEnd={refresh}
                     onAsks={setAsks}
                     onPart={openPart}
-                    onConfirm={() => ask.mutate({ text: task.text, confirmed: true, work: true })}
+                    onConfirm={() => ask.mutate({ ...sameAs(task), text: task.text, confirmed: true, work: true })}
                   />
                   {task.status !== "working" && task.status !== "waiting" && (
                     <div className="-mt-3 mb-6 pl-8">
@@ -568,19 +422,18 @@ export function ThreadView({ matter, threadId }: { matter: Matter; threadId: str
                   label={asks ? "Answer the question above" : "Add something while it works"}
                   busy={tell.isPending}
                   error={tell.error}
-                  onAsk={(text) => tell.mutateAsync({ text, questionId: asks }).then(() => setAdded(undefined))}
+                  onAsk={({ text }) => tell.mutateAsync({ text, questionId: asks }).then(() => setAdded(undefined))}
                 />
               ) : (
                 <AskBox
                   key="ask"
+                  threadId={threadId}
                   add={added}
                   matter={matter}
                   label="Reply in this thread"
                   busy={ask.isPending || running}
                   error={ask.error}
-                  onAsk={(text, lookIn, work) =>
-                    ask.mutateAsync({ text, lookIn, work }).then(() => setAdded(undefined))
-                  }
+                  onAsk={(asked) => ask.mutateAsync(asked).then(() => setAdded(undefined))}
                 />
               )}
             </div>

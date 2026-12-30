@@ -20,7 +20,7 @@ routes:
   bulk_review:     { model: UNCONFIRMED, intended: Claude Haiku 4.5, max_output_tokens: 4096, context_tokens: 200000, needs: [json] }
   claim_support:   { model: UNCONFIRMED, intended: Claude Sonnet 5, max_output_tokens: 256, thinking: "off", needs: [json] }
   scope_check:     { model: UNCONFIRMED, intended: Claude Haiku 4.5, max_output_tokens: 256, needs: [json] }
-  query_rewrite:   { model: UNCONFIRMED, intended: Claude Haiku 4.5, max_output_tokens: 512, needs: [json] }
+  query_rewrite:   { model: UNCONFIRMED, intended: Claude Haiku 4.5, max_output_tokens: 1024, needs: [json] }
   date_sorting:    { model: UNCONFIRMED, intended: Claude Haiku 4.5, max_output_tokens: 2048, needs: [json] }
   # Titan has its own request format. It is not built yet.
   embedding:       { model: UNCONFIRMED, intended: Titan Text Embeddings V2, dimensions: 1024 }

@@ -16,6 +16,7 @@ import (
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
 
+	corepb "legalai.local/legalai/contracts/gen/go/corev1"
 	"legalai.local/legalai/libs/go/authz"
 	"legalai.local/legalai/libs/go/firmdb"
 	"legalai.local/legalai/libs/go/testdb"
@@ -43,6 +44,7 @@ func TestTasksAreSeenOnlyByTheirMatter(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
+	known := uuid.New()
 	firm, client, matter, task, step := uuid.New(), uuid.New(), uuid.New(), uuid.New(), uuid.New()
 	owner, viewer, stranger := uuid.New(), uuid.New(), uuid.New()
 	sql("INSERT INTO core.firms VALUES ($1,'F')", firm)
@@ -56,7 +58,7 @@ func TestTasksAreSeenOnlyByTheirMatter(t *testing.T) {
 	}
 	pub, key, _ := ed25519.GenerateKey(nil)
 	jobs := &log{}
-	srv := httptest.NewServer(New(Needs{DB: db, Decisions: decisions{}, Core: core{}, Threads: threads{}, Law: law{}, Jobs: jobs, Agents: agents, Key: pub}))
+	srv := httptest.NewServer(New(Needs{DB: db, Decisions: decisions{}, Core: shelf{files: []*corepb.ReadyFile{{Id: known.String(), Name: "notice.pdf"}}}, Threads: threads{}, Law: law{}, Jobs: jobs, Agents: agents, Key: pub}))
 	t.Cleanup(srv.Close)
 	send := func(who uuid.UUID, method, path, body, last string) *http.Response {
 		t.Helper()
@@ -97,6 +99,24 @@ func TestTasksAreSeenOnlyByTheirMatter(t *testing.T) {
 			t.Errorf("a new thread should take the task's id: %s", got)
 		}
 	}
+
+	picked := func(extra string) string {
+		return `{"id":"` + uuid.NewString() + `","text":"Is it valid?"` + extra + `}`
+	}
+	began := len(jobs.lines)
+	call(owner, 404, "POST", base+"/tasks", picked(`,"fileIds":["`+uuid.NewString()+`"]`))
+	call(owner, 404, "POST", base+"/tasks", picked(`,"readThreads":["`+uuid.NewString()+`"]`))
+	call(owner, 400, "POST", base+"/tasks", picked(`,"length":"endless"`))
+	if len(jobs.lines) != began {
+		t.Error("work began on a choice that was refused")
+	}
+	chosen := `{"id":"` + uuid.NewString() + `","threadId":"` + otherThread + `","text":"Is it valid?","fileIds":["` + known.String() + `"],"readThreads":["` + otherThread + `"],"length":"long"}`
+	call(owner, 202, "POST", base+"/tasks", chosen)
+	if got := call(viewer, 200, "GET", base+"/threads/"+otherThread+"/tasks", ""); !strings.Contains(got, `"fileIds":["`+known.String()+`"]`) || !strings.Contains(got, `"readThreads":["`+otherThread+`"]`) || !strings.Contains(got, `"length":"long"`) {
+		t.Errorf("the choice was not kept: %s", got)
+	}
+	sql("DELETE FROM agents.tasks WHERE id<>$1", task)
+	jobs.lines = jobs.lines[:began]
 
 	say := func(number int, kind, data string) {
 		sql("INSERT INTO agents.events (task_id,number,firm_id,matter_id,key,kind,data) VALUES ($1,$2,$3,$4,$5,$6,$7)", task, number, firm, matter, kind+data, kind, data)

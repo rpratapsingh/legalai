@@ -246,7 +246,17 @@ export function HowItGotThere({ q, onSource }: { q: Question; onSource: (s: Sour
     <details className="text-[13px]">
       <summary className="cursor-pointer text-soft hover:text-ink">How it got there</summary>
       <ol className="m-0 mt-2 grid gap-1 pl-5 text-soft">
-        <li>Searched {looked[q.lookIn]}.</li>
+        <li>
+          Searched {looked[q.lookIn]}
+          {q.fileIds.length > 0 && `, reading only the ${count(q.fileIds.length, "file")} you chose`}.
+        </li>
+        {q.readThreads.map((t) => (
+          <li key={t.id}>
+            {t.answers > 0
+              ? `Took ${count(t.answers, "earlier answer")} in “${t.title}” into account, and read the sources behind them again.`
+              : `Found no quick answer in “${t.title}”. “Work through it” also reads the longer work there.`}
+          </li>
+        ))}
         <li>
           Read {count(q.sourcesRead.length, "passage")}:
           <Sources all={q.sourcesRead} onSource={onSource} />

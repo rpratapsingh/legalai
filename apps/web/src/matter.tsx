@@ -20,7 +20,8 @@ import { Memory } from "./memory";
 import { Page } from "./shell";
 import { Tables, TableView } from "./tables";
 import { took } from "./task";
-import { AskBox, matterQuery, ThreadView, useAsk } from "./thread";
+import { AskBox, useAsk } from "./ask";
+import { matterQuery, ThreadView } from "./thread";
 import { Dot, Label, type Look, ErrorNote, SquarePen, Waiting } from "./ui";
 
 const useMatterId = () => useParams({ strict: false }).matterId ?? "";
@@ -294,7 +295,7 @@ export function ThreadsTab() {
             label={`Ask about ${p.name}`}
             busy={ask.isPending}
             error={ask.error}
-            onAsk={(text, lookIn, work) => ask.mutateAsync({ text, lookIn, work })}
+            onAsk={(asked) => ask.mutateAsync(asked)}
           />
         </div>
       )}

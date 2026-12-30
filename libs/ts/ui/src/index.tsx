@@ -22,6 +22,7 @@ export {
   Settings,
   SquarePen,
   TriangleAlert,
+  X,
 } from "lucide-react";
 
 export function Button({
@@ -47,7 +48,7 @@ export const Send = (rest: ButtonHTMLAttributes<HTMLButtonElement>) => (
     type="submit"
     aria-label="Send"
     {...rest}
-    className="flex size-8 cursor-pointer items-center justify-center rounded bg-act text-on-act hover:opacity-85 disabled:cursor-default disabled:opacity-40"
+    className="flex size-8 shrink-0 cursor-pointer items-center justify-center rounded bg-act text-on-act hover:opacity-85 disabled:cursor-default disabled:opacity-40"
   >
     <ArrowUp size={16} aria-hidden />
   </button>

@@ -9,6 +9,7 @@ import (
 	"legalai.local/legalai/libs/go/rpcerr"
 	"log/slog"
 	"net/http"
+	"slices"
 	"strconv"
 	"strings"
 	"time"
@@ -23,8 +24,12 @@ import (
 	mpb "legalai.local/legalai/contracts/gen/go/modelgwv1"
 	spb "legalai.local/legalai/contracts/gen/go/searchv1"
 	"legalai.local/legalai/libs/go/authz"
+	"legalai.local/legalai/libs/go/guard"
 	"legalai.local/legalai/libs/go/later"
 	"legalai.local/legalai/libs/go/telemetry"
+	"legalai.local/legalai/libs/go/usage"
+	"legalai.local/legalai/libs/go/writer"
+	"legalai.local/legalai/services/research/internal/clearer"
 	"legalai.local/legalai/services/research/internal/threads"
 )
 
@@ -32,6 +37,7 @@ type server struct {
 	law     cpb.CorpusServiceClient
 	files   spb.SearchServiceClient
 	records mpb.RecordServiceClient
+	models  mpb.ModelGatewayServiceClient
 	threads *threads.Service
 	poll    time.Duration
 }
@@ -45,8 +51,8 @@ const (
 
 var errInvalid = errors.New("invalid input")
 
-func New(t *threads.Service, law cpb.CorpusServiceClient, files spb.SearchServiceClient, records mpb.RecordServiceClient, key ed25519.PublicKey) http.Handler {
-	s := &server{law: law, files: files, records: records, threads: t, poll: 300 * time.Millisecond}
+func New(t *threads.Service, law cpb.CorpusServiceClient, files spb.SearchServiceClient, records mpb.RecordServiceClient, models mpb.ModelGatewayServiceClient, key ed25519.PublicKey) http.Handler {
+	s := &server{law: law, files: files, records: records, models: models, threads: t, poll: 300 * time.Millisecond}
 	r := chi.NewRouter()
 	r.Use(telemetry.HTTP)
 	r.Use(http.NewCrossOriginProtection().Handler, authz.Require(key))
@@ -87,8 +93,65 @@ func (s *server) Ask(ctx context.Context, r AskRequestObject) (AskResponseObject
 			return nil, errInvalid
 		}
 	}
-	thread, err := s.threads.Start(ctx, authz.From(ctx), threads.Ask{ID: r.Body.Id, Matter: r.MatterId, Thread: r.Body.ThreadId, Text: text, Confirmed: r.Body.Confirmed != nil && *r.Body.Confirmed, LookIn: lookIn})
+	files, okFiles := few(r.Body.FileIds, 1000)
+	read, okThreads := few(r.Body.ReadThreads, 3)
+	length := LengthMedium
+	if r.Body.Length != nil {
+		length = *r.Body.Length
+	}
+	// Files and "law only" contradict each other, and guessing which was meant would
+	// leave one of them out without saying so.
+	if !okFiles || !okThreads || lookIn == "law" && len(files) > 0 || length != LengthShort && length != LengthMedium && length != LengthLong {
+		return nil, errInvalid
+	}
+	thread, err := s.threads.Start(ctx, authz.From(ctx), threads.Ask{Files: files, Threads: read, Length: string(length), ID: r.Body.Id, Matter: r.MatterId, Thread: r.Body.ThreadId, Text: text, Confirmed: r.Body.Confirmed != nil && *r.Body.Confirmed, LookIn: lookIn})
 	return Ask202JSONResponse{QuestionId: r.Body.Id, ThreadId: thread}, err
+}
+
+// few returns the IDs without repeats, and whether there are no more than allowed.
+func few(ids *[]uuid.UUID, most int) (out []uuid.UUID, ok bool) {
+	if ids == nil {
+		return nil, true
+	}
+	for _, id := range *ids {
+		if !slices.Contains(out, id) {
+			out = append(out, id)
+		}
+	}
+	return out, len(*ids) <= most
+}
+
+// ClearerQuestion is for someone who may ask. It saves nothing.
+func (s *server) ClearerQuestion(ctx context.Context, r ClearerQuestionRequestObject) (ClearerQuestionResponseObject, error) {
+	text := strings.TrimSpace(r.Body.Text)
+	if text == "" || utf8.RuneCountInString(text) > 2000 || strings.ContainsRune(text, 0) {
+		return nil, errInvalid
+	}
+	who := authz.From(ctx)
+	if err := s.threads.DB.Write(ctx, who, func(tx pgx.Tx) error {
+		var may bool
+		if err := tx.QueryRow(ctx, `SELECT core.can_edit($1)`, r.MatterId).Scan(&may); err != nil {
+			return err
+		}
+		if !may {
+			return pgx.ErrNoRows
+		}
+		return nil
+	}); err != nil {
+		return nil, err
+	}
+	if _, err := s.threads.Activity.CheckUsage(authz.Pass(ctx, who), &corepb.CheckUsageRequest{}); err != nil {
+		return nil, err
+	}
+	ctx, cancel := context.WithTimeout(usage.Work(usage.With(ctx, who, r.MatterId), "clearer", uuid.New()), 25*time.Second)
+	defer cancel()
+	ask := func(job string) guard.Ask {
+		return func(c context.Context, rules, prompt, schema string) (string, error) {
+			return writer.Ask(c, s.models, job, rules, nil, prompt, schema)
+		}
+	}
+	outcome, better, err := clearer.Propose(ctx, ask("scope_check"), ask("query_rewrite"), text)
+	return ClearerQuestion200JSONResponse{Outcome: ClearerQuestionOutcome(outcome), Text: better}, err
 }
 
 func (s *server) Stop(ctx context.Context, r StopRequestObject) (StopResponseObject, error) {
@@ -123,7 +186,9 @@ func (s *server) GetThread(ctx context.Context, r GetThreadRequestObject) (GetTh
 		if err := tx.QueryRow(ctx, `SELECT matter_id, title FROM research.threads WHERE id=$1`, r.ThreadId).Scan(&out.MatterId, &out.Title); err != nil {
 			return err
 		}
-		rows, err := tx.Query(ctx, `SELECT q.id, q.body, q.asked_at, q.status, q.removed, q.keyword_only, q.look_in, q.sources_read, q.removed_why, q.retried, q.ask_next, COALESCE((SELECT jsonb_agg(jsonb_build_object('number',p.ordinal,'text',p.body,'sources',p.sources,'warning',nullif(p.warning,''),
+		rows, err := tx.Query(ctx, `SELECT q.id, q.body, q.asked_at, q.status, q.removed, q.keyword_only, q.look_in, q.file_ids, q.length,
+				COALESCE((SELECT jsonb_agg(jsonb_build_object('id',t.id,'title',t.title,'answers',x.read->'answers') ORDER BY x.place)
+					FROM jsonb_array_elements(q.read_threads) WITH ORDINALITY x(read, place) JOIN research.threads t ON t.id=(x.read->>'id')::uuid),'[]'), q.sources_read, q.removed_why, q.retried, q.ask_next, COALESCE((SELECT jsonb_agg(jsonb_build_object('number',p.ordinal,'text',p.body,'sources',p.sources,'warning',nullif(p.warning,''),
 				'section',nullif(p.section,''),'quoted',p.quoted,'calculation',p.calculation,'table',p.answer_table) ORDER BY p.ordinal)
 			FROM research.paragraphs p WHERE p.question_id=q.id),'[]') FROM research.questions q WHERE q.thread_id=$1 ORDER BY q.asked_at, q.id`, r.ThreadId)
 		if err != nil {
@@ -131,7 +196,7 @@ func (s *server) GetThread(ctx context.Context, r GetThreadRequestObject) (GetTh
 		}
 		out.Questions, err = pgx.CollectRows(rows, func(row pgx.CollectableRow) (q Question, err error) {
 			points := map[string]int{}
-			err = row.Scan(&q.Id, &q.Text, &q.AskedAt, &q.Status, &q.Removed, &q.KeywordOnly, &q.LookIn, &q.SourcesRead, &points, &q.Retried, &q.AskNext, &q.Paragraphs)
+			err = row.Scan(&q.Id, &q.Text, &q.AskedAt, &q.Status, &q.Removed, &q.KeywordOnly, &q.LookIn, &q.FileIds, &q.Length, &q.ReadThreads, &q.SourcesRead, &points, &q.Retried, &q.AskNext, &q.Paragraphs)
 			q.RemovedWhy = removedWhy(points)
 			return q, err
 		})

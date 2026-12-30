@@ -11,7 +11,7 @@ routes:
   # The smaller model is the better filter: the larger one let twice as many
   # unrelated requests through and refused a question about a murder case.
   scope_check:     { model: "qwen3:0.6b", max_output_tokens: 64, needs: [json] }
-  query_rewrite:   { model: "qwen3:1.7b", max_output_tokens: 128, needs: [json] }
+  query_rewrite:   { model: "qwen3:1.7b", max_output_tokens: 768, needs: [json] }
   date_sorting:    { model: "qwen3:1.7b", max_output_tokens: 512, needs: [json] }
   embedding:       { model: "qwen3-embedding:0.6b", dimensions: 1024 }
   rerank:          { provider: none }

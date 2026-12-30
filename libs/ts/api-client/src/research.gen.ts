@@ -41,6 +41,25 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/matters/{matterId}/clearer-question": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                matterId: components["parameters"]["MatterId"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** @description Proposes a clearer wording. Nothing is asked and nothing is saved but the record of the model call. */
+        post: operations["clearerQuestion"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/threads/{threadId}": {
         parameters: {
             query?: never;
@@ -297,6 +316,32 @@ export interface components {
              * @enum {string}
              */
             lookIn?: "both" | "files" | "law";
+            /** @description Read only these files of the matter. Every file when left out. */
+            fileIds?: string[];
+            /** @description Other threads of this matter to take into account. What was asked and answered there is context; it is never a source. */
+            readThreads?: string[];
+            length?: components["schemas"]["Length"];
+        };
+        /**
+         * @description How much to write. Medium when left out.
+         * @enum {string}
+         */
+        Length: "short" | "medium" | "long";
+        ClearerQuestion: {
+            /**
+             * @description same: no better wording was found that says only what the question says. refused: it is not legal work.
+             * @enum {string}
+             */
+            outcome: "clearer" | "same" | "refused";
+            /** @description The proposed wording. Empty unless the outcome is clearer. */
+            text: string;
+        };
+        ReadThread: {
+            /** Format: uuid */
+            id: string;
+            title: string;
+            /** @description How many quick answers were read from it. 0 when it holds only longer work, which a quick answer does not read. */
+            answers: number;
         };
         Started: {
             /** Format: uuid */
@@ -446,6 +491,10 @@ export interface components {
             confidence?: components["schemas"]["Confidence"];
             /** @enum {string} */
             lookIn: "both" | "files" | "law";
+            /** @description The only files it could read. Empty for every file. */
+            fileIds: string[];
+            readThreads: components["schemas"]["ReadThread"][];
+            length: components["schemas"]["Length"];
             /** @description Every passage the model was given. */
             sourcesRead: components["schemas"]["Source"][];
             removedWhy: components["schemas"]["RemovedWhy"][];
@@ -585,6 +634,34 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["Started"];
+                };
+            };
+        };
+    };
+    clearerQuestion: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                matterId: components["parameters"]["MatterId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    text: string;
+                };
+            };
+        };
+        responses: {
+            /** @description ok */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ClearerQuestion"];
                 };
             };
         };

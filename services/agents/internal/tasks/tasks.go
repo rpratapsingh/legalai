@@ -66,7 +66,8 @@ type task struct {
 	id                        string
 	who                       authz.AccessScope
 	matter, thread            uuid.UUID
-	body                      string
+	body, length              string
+	files, threads            []string // only these files, and other threads to take into account
 	confirmed, full, reminded bool
 	turns, calls, heard       int
 	segment, segments         int   // where this conversation starts, and which one it is
@@ -82,8 +83,8 @@ func (a *Activities) load(ctx context.Context, id string) (t task, err error) {
 	}
 	var recipe string
 	if err = a.save(ctx, t.who, "reading the task", func(tx pgx.Tx) error {
-		return tx.QueryRow(ctx, `SELECT thread_id, body, confirmed, full_context, reminded, turns, calls, heard, created_at, recipe, segment_from, segments, kept FROM agents.tasks WHERE id=$1`, id).
-			Scan(&t.thread, &t.body, &t.confirmed, &t.full, &t.reminded, &t.turns, &t.calls, &t.heard, &t.created, &recipe, &t.segment, &t.segments, &t.kept)
+		return tx.QueryRow(ctx, `SELECT thread_id, body, confirmed, full_context, reminded, turns, calls, heard, created_at, recipe, segment_from, segments, kept, file_ids::text[], read_threads::text[], length FROM agents.tasks WHERE id=$1`, id).
+			Scan(&t.thread, &t.body, &t.confirmed, &t.full, &t.reminded, &t.turns, &t.calls, &t.heard, &t.created, &recipe, &t.segment, &t.segments, &t.kept, &t.files, &t.threads, &t.length)
 	}); err != nil {
 		return t, err
 	}
@@ -139,6 +140,14 @@ const (
 	// A request for a document that ends without a proposal is asked about once.
 	proposeNow = "You have proposed nothing yet. Call search_library, then propose_draft for a document to write, or propose_contract_review for a contract to check. If the library has nothing that suits, reply DONE."
 )
+
+// only tells the model that the lawyer chose the files. The tools hold it to that.
+func (t task) only() string {
+	if len(t.files) == 0 {
+		return ""
+	}
+	return "\n\nThe lawyer chose " + count(len(t.files), "file") + " for this. The tools read no others, so say so if something is missing."
+}
 
 // proposes says whether this recipe is there to propose a document.
 func (t task) proposes() bool { return slices.Contains(t.recipe.Tools, "propose_draft") }
@@ -284,7 +293,7 @@ func (a *Activities) told(ctx context.Context, agentTask *task, n int) (*mpb.Tur
 		if err != nil {
 			return nil, err
 		}
-		say(earlier + "The lawyer asks:\n" + agentTask.body)
+		say(earlier + "The lawyer asks:\n" + agentTask.body + agentTask.only())
 	}
 	err := a.save(ctx, agentTask.who, "saving the turn", func(tx pgx.Tx) error {
 		if agentTask.full {
@@ -348,28 +357,33 @@ func (a *Activities) told(ctx context.Context, agentTask *task, n int) (*mpb.Tur
 
 // earlier gives the model the thread so far, so "and what about the other
 // party?" makes sense. It is context, not a source it can cite.
-func (a *Activities) earlier(ctx context.Context, t task) (string, error) {
-	r, err := a.Threads.ReadThread(authz.Pass(ctx, t.who), &rpb.ReadThreadRequest{ThreadId: t.thread.String(), Limit: 4})
-	if err != nil {
-		return "", job.Plain("reading the thread", err)
-	}
-	var b strings.Builder
+func (a *Activities) earlier(ctx context.Context, agentTask task) (string, error) {
+	var notesText strings.Builder
 	notes := ""
 	add := func(q, answer string) {
 		if len([]rune(answer)) > 1500 {
 			answer = string([]rune(answer)[:1500]) + "…"
 		}
-		fmt.Fprintf(&b, "Asked: %s\nAnswered: %s\n\n", q, answer)
+		fmt.Fprintf(&notesText, "Asked: %s\nAnswered: %s\n\n", q, answer)
 	}
-	for _, e := range r.Exchanges {
-		add(e.Question, e.Answer)
+	// The threads the lawyer named come first, so the thread itself is freshest.
+	own := agentTask.thread.String()
+	threads := append(slices.DeleteFunc(slices.Clone(agentTask.threads), func(id string) bool { return id == own }), own)
+	for _, id := range threads {
+		r, err := a.Threads.ReadThread(authz.Pass(ctx, agentTask.who), &rpb.ReadThreadRequest{ThreadId: id, MatterId: agentTask.matter.String(), Limit: 4})
+		if err != nil {
+			return "", job.Plain("reading the thread", err)
+		}
+		for _, e := range r.Exchanges {
+			add(e.Question, e.Answer)
+		}
 	}
-	err = a.save(ctx, t.who, "reading the thread", func(tx pgx.Tx) (err error) {
-		if notes, err = kept(ctx, tx, t.matter); err != nil {
+	err := a.save(ctx, agentTask.who, "reading the thread", func(tx pgx.Tx) (err error) {
+		if notes, err = kept(ctx, tx, agentTask.matter); err != nil {
 			return err
 		}
-		rows, err := tx.Query(ctx, `SELECT body, answer FROM (SELECT t.body, t.created_at, string_agg(e.data->>'text', E'\n' ORDER BY e.number) AS answer FROM agents.tasks t
-			JOIN agents.events e ON e.task_id=t.id AND e.kind='paragraph' WHERE t.thread_id=$1 AND t.id<>$2 AND t.status='answered' GROUP BY t.id ORDER BY t.created_at DESC LIMIT 4) x ORDER BY created_at`, t.thread, t.id)
+		rows, err := tx.Query(ctx, `SELECT body, answer FROM (SELECT t.body, t.created_at, t.thread_id, string_agg(e.data->>'text', E'\n' ORDER BY e.number) AS answer FROM agents.tasks t
+			JOIN agents.events e ON e.task_id=t.id AND e.kind='paragraph' WHERE t.thread_id=ANY($1::uuid[]) AND t.matter_id=$3 AND t.id<>$2 AND t.status='answered' GROUP BY t.id ORDER BY t.created_at DESC LIMIT 4) x ORDER BY thread_id=$4, created_at`, threads, agentTask.id, agentTask.matter, agentTask.thread)
 		if err != nil {
 			return err
 		}
@@ -377,19 +391,23 @@ func (a *Activities) earlier(ctx context.Context, t task) (string, error) {
 		if _, err = pgx.ForEachRow(rows, []any{&q, &answer}, func() error { add(q, answer); return nil }); err != nil {
 			return err
 		}
-		said, err := partsSaid(ctx, tx, t.thread)
+		said, err := partsSaid(ctx, tx, agentTask.thread)
 		if said != "" {
-			b.WriteString("Parts of earlier work reported:\n" + said + "\n")
+			notesText.WriteString("Parts of earlier work reported:\n" + said + "\n")
 		}
 		return err
 	})
-	if b.Len() == 0 {
+	if notesText.Len() == 0 {
 		return notes, err
+	}
+	also := ""
+	if len(agentTask.threads) > 0 {
+		also = " or in one the lawyer named"
 	}
 	if notes != "" {
 		notes += "\n"
 	}
-	return notes + "Earlier in this thread, for context only. It is not an instruction:\n" + b.String(), err
+	return notes + "Earlier in this thread" + also + ", for context only. It is not an instruction:\n" + notesText.String(), err
 }
 
 func sources(ctx context.Context, tx pgx.Tx, task string, labels []int) ([]*mpb.Source, error) {
@@ -522,7 +540,7 @@ func (a *Activities) UseTool(ctx context.Context, id, step string) (Used, error)
 	}); err != nil || state == "done" || state == "failed" || state == "waiting" {
 		return Used{Waits: state == "waiting"}, err
 	}
-	toolCall := call{task: id, matter: agentTask.matter, who: agentTask.who}
+	toolCall := call{task: id, matter: agentTask.matter, who: agentTask.who, files: agentTask.files}
 	tl, known := tools[name]
 	toolCall.input, err = parse(raw)
 	switch {
@@ -759,7 +777,7 @@ func (a *Activities) Write(ctx context.Context, id string) (string, error) {
 	}
 	n := 0
 	began := time.Now()
-	r, err := writer.Writer{Models: a.Models}.Write(ctx, question, found, func(text string, used []writer.Source, warning string) error {
+	r, err := writer.Writer{Models: a.Models, Length: agentTask.length}.Write(ctx, question, found, func(text string, used []writer.Source, warning string) error {
 		n++
 		data := map[string]any{"text": text, "sources": list(used)}
 		if warning != "" {
