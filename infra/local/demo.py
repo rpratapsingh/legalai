@@ -214,6 +214,8 @@ def ask(name, look, *texts):
         )
         if q["status"] == "answered":
             return
+        if look == "files":
+            out["threads"].setdefault("nothing", s["threadId"])
 
 
 ask(

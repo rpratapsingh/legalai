@@ -20,7 +20,7 @@ const shots = [
   ["home", "/", "Example Textiles"],
   ["client", `/clients/${d.client}`, "Loom supply dispute"],
   ["matter", m, "Loom supply dispute"],
-  ["nothing", `${m}/threads/${d.threads.files}`, null, []],
+  ["nothing", `${m}/threads/${d.threads.nothing ?? d.threads.files}`, null, []],
   ["law", `${m}/threads/${d.threads.law}`, null, ["source"]],
   ["answer", `${m}/threads/${d.threads.warning}`, null, ["source"]],
   ["file", `${m}/threads/${d.threads.warning}`, null, ["source", "text:Open the file"]],
