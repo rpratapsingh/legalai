@@ -809,6 +809,21 @@ func TestCaseFactsGuideTheWorkAndOnlySavedOnesDo(t *testing.T) {
 	}
 }
 
+func TestASkillGuidesTheWork(t *testing.T) {
+	w := setup(t)
+	w.sql(`UPDATE agents.tasks SET skill='{"id":"x","name":"Court dates","text":"List each court date.","format":"Date: [[date]]"}'`)
+	w.say = []string{`search_files {"query":"x"}`}
+	if state, _ := w.run(nil); state != "answered" {
+		t.Errorf("state %s", state)
+	}
+	first := w.told[0].String()
+	for _, part := range []string{"Court dates", "List each court date.", "Date: [[date]]", "it is no source"} {
+		if !strings.Contains(first, part) {
+			t.Errorf("the first turn lacks %q: %s", part, first)
+		}
+	}
+}
+
 // books stands in for the firm's library.
 type books struct{ corepb.LibraryServiceClient }
 

@@ -258,6 +258,7 @@ func (e Kind) Valid() bool {
 const (
 	LibraryClause   LibraryKind = "clause"
 	LibraryPlaybook LibraryKind = "playbook"
+	LibrarySkill    LibraryKind = "skill"
 	LibraryTemplate LibraryKind = "template"
 )
 
@@ -267,6 +268,8 @@ func (e LibraryKind) Valid() bool {
 	case LibraryClause:
 		return true
 	case LibraryPlaybook:
+		return true
+	case LibrarySkill:
 		return true
 	case LibraryTemplate:
 		return true
@@ -356,6 +359,30 @@ func (e Role) Valid() bool {
 	case Owner:
 		return true
 	case Viewer:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for SkillSharedState.
+const (
+	ShareApproved  SkillSharedState = "approved"
+	ShareRefused   SkillSharedState = "refused"
+	ShareSuggested SkillSharedState = "suggested"
+	ShareWithdrawn SkillSharedState = "withdrawn"
+)
+
+// Valid indicates whether the value is a known member of the SkillSharedState enum.
+func (e SkillSharedState) Valid() bool {
+	switch e {
+	case ShareApproved:
+		return true
+	case ShareRefused:
+		return true
+	case ShareSuggested:
+		return true
+	case ShareWithdrawn:
 		return true
 	default:
 		return false
@@ -658,6 +685,14 @@ type FirmLogin struct {
 	Provider string `json:"provider"`
 }
 
+// FirmSkill defines model for FirmSkill.
+type FirmSkill struct {
+	About     string             `json:"about"`
+	HasFormat bool               `json:"hasFormat"`
+	Id        openapi_types.UUID `json:"id"`
+	Name      string             `json:"name"`
+}
+
 // FirmWay defines model for FirmWay.
 type FirmWay struct {
 	// Proof The firm's Microsoft tenant, or its Google Workspace domain.
@@ -806,6 +841,7 @@ type LibraryVersion struct {
 	About      string              `json:"about"`
 	DecidedAt  *time.Time          `json:"decidedAt,omitempty"`
 	DecidedBy  *string             `json:"decidedBy,omitempty"`
+	Format     *string             `json:"format,omitempty"`
 	FromMatter bool                `json:"fromMatter"`
 	Id         openapi_types.UUID  `json:"id"`
 	MadeAt     time.Time           `json:"madeAt"`
@@ -967,9 +1003,12 @@ type NewLegalHold struct {
 	Reason   string              `json:"reason"`
 }
 
-// NewLibraryItem A template has sections, a clause has text, a playbook has rules.
+// NewLibraryItem A template has sections, a clause has text, a playbook has rules, a skill has text and may have a format.
 type NewLibraryItem struct {
 	About string `json:"about"`
+
+	// Format For a skill: the layout to follow.
+	Format *string `json:"format,omitempty"`
 
 	// FromMatter The wording comes from a matter. Which one is not kept.
 	FromMatter bool               `json:"fromMatter"`
@@ -1139,6 +1178,52 @@ type SignIn struct {
 	Ways         []FirmWay `json:"ways"`
 }
 
+// Skill defines model for Skill.
+type Skill struct {
+	Format     string             `json:"format"`
+	FromMatter bool               `json:"fromMatter"`
+	Id         openapi_types.UUID `json:"id"`
+	Name       string             `json:"name"`
+
+	// Shared How the copy for the firm stands.
+	Shared *SkillShared `json:"shared,omitempty"`
+	Text   string       `json:"text"`
+}
+
+// SkillList defines model for SkillList.
+type SkillList struct {
+	// Firm Approved for the whole firm. One that is also this person's own is listed only there.
+	Firm   []FirmSkill `json:"firm"`
+	Most   int         `json:"most"`
+	Skills []Skill     `json:"skills"`
+}
+
+// SkillShared How the copy for the firm stands.
+type SkillShared struct {
+	// Changed The skill was changed after it was shared.
+	Changed bool `json:"changed"`
+
+	// Live The firm can run an approved copy, this one or an earlier one. It is false once the copy is retired.
+	Live  bool             `json:"live"`
+	State SkillSharedState `json:"state"`
+}
+
+// SkillSharedState defines model for SkillShared.State.
+type SkillSharedState string
+
+// SkillWords defines model for SkillWords.
+type SkillWords struct {
+	// Format A layout to follow, or empty. A gap is written as [[what belongs here]].
+	Format string `json:"format"`
+
+	// FromMatter The format came from a file of a matter. Once true it stays true, and whoever approves the skill is told.
+	FromMatter bool   `json:"fromMatter"`
+	Name       string `json:"name"`
+
+	// Text What to do.
+	Text string `json:"text"`
+}
+
 // Step defines model for Step.
 type Step struct {
 	At   time.Time `json:"at"`
@@ -1268,6 +1353,22 @@ type UsageMore struct {
 // WaitToUnlock defines model for WaitToUnlock.
 type WaitToUnlock struct {
 	Minutes int `json:"minutes"`
+}
+
+// WordFormat defines model for WordFormat.
+type WordFormat struct {
+	Amounts int `json:"amounts"`
+	Dates   int `json:"dates"`
+
+	// Hindi It holds Hindi, where our code finds only names that follow a title such as Shri.
+	Hindi bool `json:"hindi"`
+
+	// Names How many places held a name.
+	Names int `json:"names"`
+
+	// Numbers References, phone numbers, addresses of e-mail and the like.
+	Numbers int    `json:"numbers"`
+	Text    string `json:"text"`
 }
 
 // WordProblem defines model for WordProblem.
@@ -1438,6 +1539,11 @@ type SetPasswordCodeJSONBody struct {
 	On bool `json:"on"`
 }
 
+// ShareSkillJSONBody defines body for ShareSkill for application/json ContentType.
+type ShareSkillJSONBody struct {
+	VersionId openapi_types.UUID `json:"versionId"`
+}
+
 // SetTrashDaysJSONBody defines body for SetTrashDays for application/json ContentType.
 type SetTrashDaysJSONBody struct {
 	Days int `json:"days"`
@@ -1563,6 +1669,12 @@ type ChangeReviewRuleJSONRequestBody ChangeReviewRuleJSONBody
 
 // SetPasswordCodeJSONRequestBody defines body for SetPasswordCode for application/json ContentType.
 type SetPasswordCodeJSONRequestBody SetPasswordCodeJSONBody
+
+// SaveSkillJSONRequestBody defines body for SaveSkill for application/json ContentType.
+type SaveSkillJSONRequestBody = SkillWords
+
+// ShareSkillJSONRequestBody defines body for ShareSkill for application/json ContentType.
+type ShareSkillJSONRequestBody ShareSkillJSONBody
 
 // SetTrashDaysJSONRequestBody defines body for SetTrashDays for application/json ContentType.
 type SetTrashDaysJSONRequestBody SetTrashDaysJSONBody
@@ -1705,6 +1817,9 @@ type ServerInterface interface {
 	// (PUT /v1/matters/{matterId}/files/{fileId}/about)
 	ChangeAbout(w http.ResponseWriter, r *http.Request, matterId MatterId, fileId FileId)
 
+	// (GET /v1/matters/{matterId}/files/{fileId}/format)
+	ReadAsFormat(w http.ResponseWriter, r *http.Request, matterId MatterId, fileId FileId)
+
 	// (POST /v1/matters/{matterId}/files/{fileId}/link)
 	LinkFile(w http.ResponseWriter, r *http.Request, matterId MatterId, fileId FileId, params LinkFileParams)
 
@@ -1812,6 +1927,18 @@ type ServerInterface interface {
 
 	// (PUT /v1/sign-in/code)
 	SetPasswordCode(w http.ResponseWriter, r *http.Request)
+
+	// (GET /v1/skills)
+	ListSkills(w http.ResponseWriter, r *http.Request)
+
+	// (DELETE /v1/skills/{skillId})
+	DeleteSkill(w http.ResponseWriter, r *http.Request, skillId openapi_types.UUID)
+
+	// (PUT /v1/skills/{skillId})
+	SaveSkill(w http.ResponseWriter, r *http.Request, skillId openapi_types.UUID)
+
+	// (POST /v1/skills/{skillId}/share)
+	ShareSkill(w http.ResponseWriter, r *http.Request, skillId openapi_types.UUID)
 
 	// (POST /v1/sync-keys)
 	AddSyncKey(w http.ResponseWriter, r *http.Request)
@@ -2061,6 +2188,11 @@ func (_ Unimplemented) ChangeAbout(w http.ResponseWriter, r *http.Request, matte
 	w.WriteHeader(http.StatusNotImplemented)
 }
 
+// (GET /v1/matters/{matterId}/files/{fileId}/format)
+func (_ Unimplemented) ReadAsFormat(w http.ResponseWriter, r *http.Request, matterId MatterId, fileId FileId) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
 // (POST /v1/matters/{matterId}/files/{fileId}/link)
 func (_ Unimplemented) LinkFile(w http.ResponseWriter, r *http.Request, matterId MatterId, fileId FileId, params LinkFileParams) {
 	w.WriteHeader(http.StatusNotImplemented)
@@ -2238,6 +2370,26 @@ func (_ Unimplemented) GetSignIn(w http.ResponseWriter, r *http.Request) {
 
 // (PUT /v1/sign-in/code)
 func (_ Unimplemented) SetPasswordCode(w http.ResponseWriter, r *http.Request) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// (GET /v1/skills)
+func (_ Unimplemented) ListSkills(w http.ResponseWriter, r *http.Request) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// (DELETE /v1/skills/{skillId})
+func (_ Unimplemented) DeleteSkill(w http.ResponseWriter, r *http.Request, skillId openapi_types.UUID) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// (PUT /v1/skills/{skillId})
+func (_ Unimplemented) SaveSkill(w http.ResponseWriter, r *http.Request, skillId openapi_types.UUID) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// (POST /v1/skills/{skillId}/share)
+func (_ Unimplemented) ShareSkill(w http.ResponseWriter, r *http.Request, skillId openapi_types.UUID) {
 	w.WriteHeader(http.StatusNotImplemented)
 }
 
@@ -3535,6 +3687,41 @@ func (siw *ServerInterfaceWrapper) ChangeAbout(w http.ResponseWriter, r *http.Re
 	handler.ServeHTTP(w, r)
 }
 
+// ReadAsFormat operation middleware
+func (siw *ServerInterfaceWrapper) ReadAsFormat(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "matterId" -------------
+	var matterId MatterId
+
+	err = runtime.BindStyledParameterWithOptions("simple", "matterId", chi.URLParam(r, "matterId"), &matterId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "matterId", Err: err})
+		return
+	}
+
+	// ------------- Path parameter "fileId" -------------
+	var fileId FileId
+
+	err = runtime.BindStyledParameterWithOptions("simple", "fileId", chi.URLParam(r, "fileId"), &fileId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "fileId", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ReadAsFormat(w, r, matterId, fileId)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
 // LinkFile operation middleware
 func (siw *ServerInterfaceWrapper) LinkFile(w http.ResponseWriter, r *http.Request) {
 
@@ -4536,6 +4723,98 @@ func (siw *ServerInterfaceWrapper) SetPasswordCode(w http.ResponseWriter, r *htt
 	handler.ServeHTTP(w, r)
 }
 
+// ListSkills operation middleware
+func (siw *ServerInterfaceWrapper) ListSkills(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ListSkills(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// DeleteSkill operation middleware
+func (siw *ServerInterfaceWrapper) DeleteSkill(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "skillId" -------------
+	var skillId openapi_types.UUID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "skillId", chi.URLParam(r, "skillId"), &skillId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "skillId", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.DeleteSkill(w, r, skillId)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// SaveSkill operation middleware
+func (siw *ServerInterfaceWrapper) SaveSkill(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "skillId" -------------
+	var skillId openapi_types.UUID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "skillId", chi.URLParam(r, "skillId"), &skillId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "skillId", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.SaveSkill(w, r, skillId)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// ShareSkill operation middleware
+func (siw *ServerInterfaceWrapper) ShareSkill(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "skillId" -------------
+	var skillId openapi_types.UUID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "skillId", chi.URLParam(r, "skillId"), &skillId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "skillId", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ShareSkill(w, r, skillId)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
 // AddSyncKey operation middleware
 func (siw *ServerInterfaceWrapper) AddSyncKey(w http.ResponseWriter, r *http.Request) {
 
@@ -4889,6 +5168,18 @@ func HandlerWithOptions(si ServerInterface, options ChiServerOptions) http.Handl
 		r.Delete(options.BaseURL+"/v1/preferences/{preferenceId}", wrapper.DeletePreference)
 	})
 	r.Group(func(r chi.Router) {
+		r.Get(options.BaseURL+"/v1/skills", wrapper.ListSkills)
+	})
+	r.Group(func(r chi.Router) {
+		r.Delete(options.BaseURL+"/v1/skills/{skillId}", wrapper.DeleteSkill)
+	})
+	r.Group(func(r chi.Router) {
+		r.Put(options.BaseURL+"/v1/skills/{skillId}", wrapper.SaveSkill)
+	})
+	r.Group(func(r chi.Router) {
+		r.Post(options.BaseURL+"/v1/skills/{skillId}/share", wrapper.ShareSkill)
+	})
+	r.Group(func(r chi.Router) {
 		r.Get(options.BaseURL+"/v1/review-rules", wrapper.ListReviewRules)
 	})
 	r.Group(func(r chi.Router) {
@@ -5118,6 +5409,9 @@ func HandlerWithOptions(si ServerInterface, options ChiServerOptions) http.Handl
 	})
 	r.Group(func(r chi.Router) {
 		r.Get(options.BaseURL+"/v1/matters/{matterId}/files/{fileId}/template", wrapper.ReadAsTemplate)
+	})
+	r.Group(func(r chi.Router) {
+		r.Get(options.BaseURL+"/v1/matters/{matterId}/files/{fileId}/format", wrapper.ReadAsFormat)
 	})
 	r.Group(func(r chi.Router) {
 		r.Post(options.BaseURL+"/v1/matters/{matterId}/files/move", wrapper.MoveFiles)
@@ -6028,6 +6322,43 @@ func (response ChangeAbout204Response) VisitChangeAboutResponse(w http.ResponseW
 	return nil
 }
 
+type ReadAsFormatRequestObject struct {
+	MatterId MatterId `json:"matterId"`
+	FileId   FileId   `json:"fileId"`
+}
+
+type ReadAsFormatResponseObject interface {
+	VisitReadAsFormatResponse(w http.ResponseWriter) error
+}
+
+type ReadAsFormat200JSONResponse WordFormat
+
+func (response ReadAsFormat200JSONResponse) VisitReadAsFormatResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ReadAsFormat422JSONResponse WordProblem
+
+func (response ReadAsFormat422JSONResponse) VisitReadAsFormatResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(422)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
 type LinkFileRequestObject struct {
 	MatterId MatterId `json:"matterId"`
 	FileId   FileId   `json:"fileId"`
@@ -6784,6 +7115,77 @@ func (response SetPasswordCode204Response) VisitSetPasswordCodeResponse(w http.R
 	return nil
 }
 
+type ListSkillsRequestObject struct {
+}
+
+type ListSkillsResponseObject interface {
+	VisitListSkillsResponse(w http.ResponseWriter) error
+}
+
+type ListSkills200JSONResponse SkillList
+
+func (response ListSkills200JSONResponse) VisitListSkillsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type DeleteSkillRequestObject struct {
+	SkillId openapi_types.UUID `json:"skillId"`
+}
+
+type DeleteSkillResponseObject interface {
+	VisitDeleteSkillResponse(w http.ResponseWriter) error
+}
+
+type DeleteSkill204Response struct {
+}
+
+func (response DeleteSkill204Response) VisitDeleteSkillResponse(w http.ResponseWriter) error {
+	w.WriteHeader(204)
+	return nil
+}
+
+type SaveSkillRequestObject struct {
+	SkillId openapi_types.UUID `json:"skillId"`
+	Body    *SaveSkillJSONRequestBody
+}
+
+type SaveSkillResponseObject interface {
+	VisitSaveSkillResponse(w http.ResponseWriter) error
+}
+
+type SaveSkill204Response struct {
+}
+
+func (response SaveSkill204Response) VisitSaveSkillResponse(w http.ResponseWriter) error {
+	w.WriteHeader(204)
+	return nil
+}
+
+type ShareSkillRequestObject struct {
+	SkillId openapi_types.UUID `json:"skillId"`
+	Body    *ShareSkillJSONRequestBody
+}
+
+type ShareSkillResponseObject interface {
+	VisitShareSkillResponse(w http.ResponseWriter) error
+}
+
+type ShareSkill204Response struct {
+}
+
+func (response ShareSkill204Response) VisitShareSkillResponse(w http.ResponseWriter) error {
+	w.WriteHeader(204)
+	return nil
+}
+
 type AddSyncKeyRequestObject struct {
 }
 
@@ -7069,6 +7471,9 @@ type StrictServerInterface interface {
 	// (PUT /v1/matters/{matterId}/files/{fileId}/about)
 	ChangeAbout(ctx context.Context, request ChangeAboutRequestObject) (ChangeAboutResponseObject, error)
 
+	// (GET /v1/matters/{matterId}/files/{fileId}/format)
+	ReadAsFormat(ctx context.Context, request ReadAsFormatRequestObject) (ReadAsFormatResponseObject, error)
+
 	// (POST /v1/matters/{matterId}/files/{fileId}/link)
 	LinkFile(ctx context.Context, request LinkFileRequestObject) (LinkFileResponseObject, error)
 
@@ -7176,6 +7581,18 @@ type StrictServerInterface interface {
 
 	// (PUT /v1/sign-in/code)
 	SetPasswordCode(ctx context.Context, request SetPasswordCodeRequestObject) (SetPasswordCodeResponseObject, error)
+
+	// (GET /v1/skills)
+	ListSkills(ctx context.Context, request ListSkillsRequestObject) (ListSkillsResponseObject, error)
+
+	// (DELETE /v1/skills/{skillId})
+	DeleteSkill(ctx context.Context, request DeleteSkillRequestObject) (DeleteSkillResponseObject, error)
+
+	// (PUT /v1/skills/{skillId})
+	SaveSkill(ctx context.Context, request SaveSkillRequestObject) (SaveSkillResponseObject, error)
+
+	// (POST /v1/skills/{skillId}/share)
+	ShareSkill(ctx context.Context, request ShareSkillRequestObject) (ShareSkillResponseObject, error)
 
 	// (POST /v1/sync-keys)
 	AddSyncKey(ctx context.Context, request AddSyncKeyRequestObject) (AddSyncKeyResponseObject, error)
@@ -8489,6 +8906,33 @@ func (sh *strictHandler) ChangeAbout(w http.ResponseWriter, r *http.Request, mat
 	}
 }
 
+// ReadAsFormat operation middleware
+func (sh *strictHandler) ReadAsFormat(w http.ResponseWriter, r *http.Request, matterId MatterId, fileId FileId) {
+	var request ReadAsFormatRequestObject
+
+	request.MatterId = matterId
+	request.FileId = fileId
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.ReadAsFormat(ctx, request.(ReadAsFormatRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "ReadAsFormat")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(ReadAsFormatResponseObject); ok {
+		if err := validResponse.VisitReadAsFormatResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
 // LinkFile operation middleware
 func (sh *strictHandler) LinkFile(w http.ResponseWriter, r *http.Request, matterId MatterId, fileId FileId, params LinkFileParams) {
 	var request LinkFileRequestObject
@@ -9515,6 +9959,122 @@ func (sh *strictHandler) SetPasswordCode(w http.ResponseWriter, r *http.Request)
 		sh.options.ResponseErrorHandlerFunc(w, r, err)
 	} else if validResponse, ok := response.(SetPasswordCodeResponseObject); ok {
 		if err := validResponse.VisitSetPasswordCodeResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// ListSkills operation middleware
+func (sh *strictHandler) ListSkills(w http.ResponseWriter, r *http.Request) {
+	var request ListSkillsRequestObject
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.ListSkills(ctx, request.(ListSkillsRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "ListSkills")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(ListSkillsResponseObject); ok {
+		if err := validResponse.VisitListSkillsResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// DeleteSkill operation middleware
+func (sh *strictHandler) DeleteSkill(w http.ResponseWriter, r *http.Request, skillId openapi_types.UUID) {
+	var request DeleteSkillRequestObject
+
+	request.SkillId = skillId
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.DeleteSkill(ctx, request.(DeleteSkillRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "DeleteSkill")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(DeleteSkillResponseObject); ok {
+		if err := validResponse.VisitDeleteSkillResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// SaveSkill operation middleware
+func (sh *strictHandler) SaveSkill(w http.ResponseWriter, r *http.Request, skillId openapi_types.UUID) {
+	var request SaveSkillRequestObject
+
+	request.SkillId = skillId
+
+	var body SaveSkillJSONRequestBody
+	if err := runtime.BindJSONBody(r, &body); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.SaveSkill(ctx, request.(SaveSkillRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "SaveSkill")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(SaveSkillResponseObject); ok {
+		if err := validResponse.VisitSaveSkillResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// ShareSkill operation middleware
+func (sh *strictHandler) ShareSkill(w http.ResponseWriter, r *http.Request, skillId openapi_types.UUID) {
+	var request ShareSkillRequestObject
+
+	request.SkillId = skillId
+
+	var body ShareSkillJSONRequestBody
+	if err := runtime.BindJSONBody(r, &body); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.ShareSkill(ctx, request.(ShareSkillRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "ShareSkill")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(ShareSkillResponseObject); ok {
+		if err := validResponse.VisitShareSkillResponse(w); err != nil {
 			sh.options.ResponseErrorHandlerFunc(w, r, err)
 		}
 	} else if response != nil {

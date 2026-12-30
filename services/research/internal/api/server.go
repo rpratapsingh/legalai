@@ -104,7 +104,7 @@ func (s *server) Ask(ctx context.Context, r AskRequestObject) (AskResponseObject
 	if !okFiles || !okThreads || lookIn == "law" && len(files) > 0 || length != LengthShort && length != LengthMedium && length != LengthLong {
 		return nil, errInvalid
 	}
-	thread, err := s.threads.Start(ctx, authz.From(ctx), threads.Ask{Files: files, Threads: read, Length: string(length), ID: r.Body.Id, Matter: r.MatterId, Thread: r.Body.ThreadId, Text: text, Confirmed: r.Body.Confirmed != nil && *r.Body.Confirmed, LookIn: lookIn, Deeper: r.Body.LookDeeper != nil && *r.Body.LookDeeper})
+	thread, err := s.threads.Start(ctx, authz.From(ctx), threads.Ask{Skill: r.Body.SkillId, Files: files, Threads: read, Length: string(length), ID: r.Body.Id, Matter: r.MatterId, Thread: r.Body.ThreadId, Text: text, Confirmed: r.Body.Confirmed != nil && *r.Body.Confirmed, LookIn: lookIn, Deeper: r.Body.LookDeeper != nil && *r.Body.LookDeeper})
 	return Ask202JSONResponse{QuestionId: r.Body.Id, ThreadId: thread}, err
 }
 
@@ -186,7 +186,7 @@ func (s *server) GetThread(ctx context.Context, r GetThreadRequestObject) (GetTh
 		if err := tx.QueryRow(ctx, `SELECT matter_id, title FROM research.threads WHERE id=$1`, r.ThreadId).Scan(&out.MatterId, &out.Title); err != nil {
 			return err
 		}
-		rows, err := tx.Query(ctx, `SELECT q.id, q.body, q.asked_at, q.status, q.removed, q.keyword_only, q.look_in, q.file_ids, q.length,
+		rows, err := tx.Query(ctx, `SELECT q.skill, q.id, q.body, q.asked_at, q.status, q.removed, q.keyword_only, q.look_in, q.file_ids, q.length,
 				COALESCE((SELECT jsonb_agg(jsonb_build_object('id',t.id,'title',t.title,'answers',x.read->'answers') ORDER BY x.place)
 					FROM jsonb_array_elements(q.read_threads) WITH ORDINALITY x(read, place) JOIN research.threads t ON t.id=(x.read->>'id')::uuid),'[]'), q.sources_read, q.removed_why, q.retried, q.ask_next, cardinality(q.fact_ids), q.from_facts, COALESCE((SELECT jsonb_agg(jsonb_build_object('number',p.ordinal,'text',p.body,'sources',p.sources,'warning',nullif(p.warning,''),
 				'section',nullif(p.section,''),'quoted',p.quoted,'calculation',p.calculation,'table',p.answer_table) ORDER BY p.ordinal)
@@ -196,7 +196,7 @@ func (s *server) GetThread(ctx context.Context, r GetThreadRequestObject) (GetTh
 		}
 		out.Questions, err = pgx.CollectRows(rows, func(row pgx.CollectableRow) (q Question, err error) {
 			points := map[string]int{}
-			err = row.Scan(&q.Id, &q.Text, &q.AskedAt, &q.Status, &q.Removed, &q.KeywordOnly, &q.LookIn, &q.FileIds, &q.Length, &q.ReadThreads, &q.SourcesRead, &points, &q.Retried, &q.AskNext, &q.Facts, &q.FromFacts, &q.Paragraphs)
+			err = row.Scan(&q.Skill, &q.Id, &q.Text, &q.AskedAt, &q.Status, &q.Removed, &q.KeywordOnly, &q.LookIn, &q.FileIds, &q.Length, &q.ReadThreads, &q.SourcesRead, &points, &q.Retried, &q.AskNext, &q.Facts, &q.FromFacts, &q.Paragraphs)
 			q.RemovedWhy = removedWhy(points)
 			return q, err
 		})

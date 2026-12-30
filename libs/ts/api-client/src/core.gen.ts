@@ -56,6 +56,62 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/skills": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** @description The skills this person may run: their own, which nobody else sees, and those the firm approved. */
+        get: operations["listSkills"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/skills/{skillId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                skillId: string;
+            };
+            cookie?: never;
+        };
+        get?: never;
+        /** @description Adds a skill of this person's, or changes it. 409 when another of theirs has the name, 400 when they already keep the most they can. */
+        put: operations["saveSkill"];
+        post?: never;
+        /** @description A copy shared with the firm stays in the firm library. */
+        delete: operations["deleteSkill"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/skills/{skillId}/share": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                skillId: string;
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** @description Suggests the skill as it is now for the firm library, under the same ID. Nobody is offered it before a library approver who did not write it says yes. */
+        post: operations["shareSkill"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/review-rules": {
         parameters: {
             query?: never;
@@ -1163,6 +1219,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/matters/{matterId}/files/{fileId}/format": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                matterId: components["parameters"]["MatterId"];
+                fileId: components["parameters"]["FileId"];
+            };
+            cookie?: never;
+        };
+        /** @description The wording of a Word file with its names, dates and amounts taken out by our code, to save as the format of a skill. The person reads it first, because the code can miss one. Nothing is stored. */
+        get: operations["readAsFormat"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/matters/{matterId}/files/move": {
         parameters: {
             query?: never;
@@ -1266,6 +1342,57 @@ export interface components {
             /** Format: uuid */
             id: string;
             text: string;
+        };
+        SkillWords: {
+            name: string;
+            /** @description What to do. */
+            text: string;
+            /** @description A layout to follow, or empty. A gap is written as [[what belongs here]]. */
+            format: string;
+            /** @description The format came from a file of a matter. Once true it stays true, and whoever approves the skill is told. */
+            fromMatter: boolean;
+        };
+        /** @description How the copy for the firm stands. */
+        SkillShared: {
+            /** @enum {string} */
+            state: "suggested" | "approved" | "refused" | "withdrawn";
+            /** @description The skill was changed after it was shared. */
+            changed: boolean;
+            /** @description The firm can run an approved copy, this one or an earlier one. It is false once the copy is retired. */
+            live: boolean;
+        };
+        Skill: {
+            /** Format: uuid */
+            id: string;
+            name: string;
+            text: string;
+            format: string;
+            fromMatter: boolean;
+            shared?: components["schemas"]["SkillShared"];
+        };
+        FirmSkill: {
+            /** Format: uuid */
+            id: string;
+            name: string;
+            about: string;
+            hasFormat: boolean;
+        };
+        SkillList: {
+            skills: components["schemas"]["Skill"][];
+            /** @description Approved for the whole firm. One that is also this person's own is listed only there. */
+            firm: components["schemas"]["FirmSkill"][];
+            most: number;
+        };
+        WordFormat: {
+            text: string;
+            /** @description How many places held a name. */
+            names: number;
+            dates: number;
+            amounts: number;
+            /** @description References, phone numbers, addresses of e-mail and the like. */
+            numbers: number;
+            /** @description It holds Hindi, where our code finds only names that follow a title such as Shri. */
+            hindi: boolean;
         };
         PreferenceList: {
             preferences: components["schemas"]["Preference"][];
@@ -1870,7 +1997,7 @@ export interface components {
             keys: components["schemas"]["SyncKey"][];
         };
         /** @enum {string} */
-        LibraryKind: "template" | "clause" | "playbook";
+        LibraryKind: "template" | "clause" | "playbook" | "skill";
         WordTemplate: {
             sections: components["schemas"]["LibrarySection"][];
         };
@@ -1896,7 +2023,7 @@ export interface components {
             /** @description A contract without it is incomplete. */
             required: boolean;
         };
-        /** @description A template has sections, a clause has text, a playbook has rules. */
+        /** @description A template has sections, a clause has text, a playbook has rules, a skill has text and may have a format. */
         NewLibraryItem: {
             /** Format: uuid */
             id: string;
@@ -1909,6 +2036,8 @@ export interface components {
             fromMatter: boolean;
             sections?: components["schemas"]["LibrarySection"][];
             text?: string;
+            /** @description For a skill: the layout to follow. */
+            format?: string;
             rules?: components["schemas"]["LibraryRule"][];
         };
         LibraryDecision: {
@@ -1962,6 +2091,7 @@ export interface components {
             reviewBy?: string;
             sections: components["schemas"]["LibrarySection"][];
             text: string;
+            format?: string;
             rules: components["schemas"]["LibraryRule"][];
         };
         LibraryItem: {
@@ -2076,6 +2206,97 @@ export interface operations {
         requestBody?: never;
         responses: {
             /** @description gone */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    listSkills: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description ok */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SkillList"];
+                };
+            };
+        };
+    };
+    saveSkill: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                skillId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SkillWords"];
+            };
+        };
+        responses: {
+            /** @description saved */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    deleteSkill: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                skillId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description gone */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    shareSkill: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                skillId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    /** Format: uuid */
+                    versionId: string;
+                };
+            };
+        };
+        responses: {
+            /** @description suggested */
             204: {
                 headers: {
                     [name: string]: unknown;
@@ -3876,6 +4097,38 @@ export interface operations {
                 };
             };
             /** @description Not a Word file, or one we cannot open. */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WordProblem"];
+                };
+            };
+        };
+    };
+    readAsFormat: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                matterId: components["parameters"]["MatterId"];
+                fileId: components["parameters"]["FileId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description ok */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WordFormat"];
+                };
+            };
+            /** @description Not a Word file, one we cannot open, or one that is too long for a format. */
             422: {
                 headers: {
                     [name: string]: unknown;

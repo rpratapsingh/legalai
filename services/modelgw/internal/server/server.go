@@ -22,6 +22,7 @@ import (
 	"google.golang.org/grpc/status"
 
 	pb "legalai.local/legalai/contracts/gen/go/modelgwv1"
+	"legalai.local/legalai/libs/go/ownwords"
 	"legalai.local/legalai/libs/go/telemetry"
 	"legalai.local/legalai/libs/go/usage"
 	"legalai.local/legalai/services/modelgw/internal/meter"
@@ -180,8 +181,10 @@ func message(t *pb.Turn, model string, waiting map[string]string) (m provider.Me
 			if k.Text == "" {
 				return m, 0, errors.New("a turn has no role or text")
 			}
-			size += len(k.Text)
-			m.Blocks = append(m.Blocks, provider.Block{Text: k.Text})
+			// The marks around someone's own words are for the record, not for the model.
+			text := ownwords.Plain(k.Text)
+			size += len(text)
+			m.Blocks = append(m.Blocks, provider.Block{Text: text})
 		case *pb.Block_Call:
 			if c := k.Call; fromUser || c.Id == "" || waiting[c.Id] != "" || !toolName.MatchString(c.Name) || !object(c.Input) {
 				return m, 0, errors.New("a tool call is not valid")

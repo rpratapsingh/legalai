@@ -1,4 +1,4 @@
-import type { Length, MatterFile, Question, Task } from "@legalai/api-client";
+import type { Length, MatterFile, Question, SkillList, Task } from "@legalai/api-client";
 import { useMemo, useState } from "react";
 import { useMatterFiles, useThreads } from "./data";
 import { useFolders } from "./folders";
@@ -130,6 +130,23 @@ export function matching(words: string, files: MatterFile[], threads: { id: stri
   ];
 }
 
+/** What the box begins with, behind a / : the name of a skill, or part of it. */
+export const running = (before: string) => /^\/([^\n]{0,80})$/.exec(before)?.[1];
+
+export type Runs = { id: string; name: string; hasFormat: boolean };
+
+/** Skills with these words in their name, one's own first. */
+export function skillsNamed(words: string, all: SkillList | undefined): (Runs & { kind: "skill"; own: boolean })[] {
+  const want = words.trim().toLowerCase();
+  return [
+    ...(all?.skills ?? []).map((s) => ({ ...s, hasFormat: !!s.format, own: true })),
+    ...(all?.firm ?? []).map((s) => ({ ...s, own: false })),
+  ]
+    .filter((s) => s.name.toLowerCase().includes(want))
+    .slice(0, 8)
+    .map(({ id, name, hasFormat, own }) => ({ kind: "skill", id, name, hasFormat, own }));
+}
+
 export function Chip({ children, onRemove, remove }: { children: string; onRemove: () => void; remove: string }) {
   return (
     <span className="inline-flex max-w-full items-center gap-1 rounded bg-side px-2 py-1 text-xs">
@@ -152,6 +169,7 @@ export function Chosen({ matterId, of }: { matterId: string; of: Question | Task
     typeof t === "string" ? (threads.data?.find((x) => x.id === t)?.title ?? "a thread") : t.title,
   );
   const lines = [
+    of.skill && `With the skill “${of.skill.name}”`,
     names.length > 0 &&
       (files.isPending
         ? `Read only ${count(names.length, "file")}`

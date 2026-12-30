@@ -7,12 +7,15 @@ import (
 
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
+	"google.golang.org/grpc/codes"
+	"google.golang.org/grpc/status"
 
 	pb "legalai.local/legalai/contracts/gen/go/corev1"
 	"legalai.local/legalai/libs/go/authz"
 	"legalai.local/legalai/libs/go/firmdb"
 	"legalai.local/legalai/libs/go/rpcerr"
 	"legalai.local/legalai/services/core/internal/reviewrules"
+	"legalai.local/legalai/services/core/internal/skills"
 )
 
 // Most is how many a person may keep. All of them go into every answer.
@@ -52,6 +55,23 @@ func (s *Server) ListPreferences(ctx context.Context, _ *pb.ListPreferencesReque
 		for _, rule := range rules {
 			out.ReviewRules = append(out.ReviewRules, rule.Text)
 		}
+		return err
+	}); err != nil {
+		return nil, rpcerr.Status(ctx, "preferences", err)
+	}
+	return out, nil
+}
+
+// ReadSkill hands over a skill to someone who may run it.
+func (s *Server) ReadSkill(ctx context.Context, in *pb.ReadSkillRequest) (*pb.ReadSkillResponse, error) {
+	id, err := uuid.Parse(in.Id)
+	if err != nil {
+		return nil, status.Error(codes.InvalidArgument, "send the ID of a skill")
+	}
+	out := &pb.ReadSkillResponse{}
+	if err := s.DB.Write(ctx, authz.From(ctx), func(tx pgx.Tx) error {
+		k, err := skills.Read(ctx, tx, id)
+		out.Name, out.Text, out.Format = k.Name, k.Text, k.Format
 		return err
 	}); err != nil {
 		return nil, rpcerr.Status(ctx, "preferences", err)

@@ -2173,7 +2173,10 @@ type NewTask struct {
 
 	// ReadThreads Other threads of this matter to take into account. What was asked and answered there is context; it is never a source.
 	ReadThreads *[]openapi_types.UUID `json:"readThreads,omitempty"`
-	Text        string                `json:"text"`
+
+	// SkillId Run this skill: one of the person's own, or one the firm approved.
+	SkillId *openapi_types.UUID `json:"skillId,omitempty"`
+	Text    string              `json:"text"`
 
 	// ThreadId Leave out to start a new thread.
 	ThreadId *openapi_types.UUID `json:"threadId,omitempty"`
@@ -2517,6 +2520,12 @@ type SettledFact struct {
 // SettledFactHow defines model for SettledFact.How.
 type SettledFactHow string
 
+// SkillUsed The skill it ran, with the name it had then. Its words stay with its owner.
+type SkillUsed struct {
+	Id   openapi_types.UUID `json:"id"`
+	Name string             `json:"name"`
+}
+
 // StartedTask defines model for StartedTask.
 type StartedTask struct {
 	TaskId   openapi_types.UUID `json:"taskId"`
@@ -2621,9 +2630,12 @@ type Task struct {
 	Removed int `json:"removed"`
 
 	// Seconds How long it has taken.
-	Seconds int        `json:"seconds"`
-	Status  TaskStatus `json:"status"`
-	Text    string     `json:"text"`
+	Seconds int `json:"seconds"`
+
+	// Skill The skill it ran, with the name it had then. Its words stay with its owner.
+	Skill  *SkillUsed `json:"skill,omitempty"`
+	Status TaskStatus `json:"status"`
+	Text   string     `json:"text"`
 }
 
 // TaskEvent One thing the lawyer sees. Only the part named by kind is set. A step comes twice, when it starts and

@@ -19,6 +19,7 @@ import (
 	"google.golang.org/grpc/test/bufconn"
 
 	pb "legalai.local/legalai/contracts/gen/go/modelgwv1"
+	"legalai.local/legalai/libs/go/ownwords"
 	"legalai.local/legalai/services/modelgw/internal/provider"
 	"legalai.local/legalai/services/modelgw/internal/routes"
 )
@@ -181,6 +182,18 @@ func TestDocumentsCannotPoseAsRules(t *testing.T) {
 	}
 	if strings.Count(p.System, "</source>") != 1 || strings.Count(p.System, "<source id=") != 1 {
 		t.Errorf("a document closed its own tag: %s", p.System)
+	}
+}
+
+func TestTheMarksOfOwnWordsNeverReachTheModel(t *testing.T) {
+	in := ask("answer")
+	in.Turns = []*pb.Turn{{Role: pb.Turn_ROLE_USER, Text: "Do: " + ownwords.Mark("List the dates.")}}
+	p, err := Build(in, "main")
+	if err != nil || p.Messages[0].Text() != "Do: List the dates." {
+		t.Errorf("the model reads %+v, %v", p.Messages, err)
+	}
+	if in.Turns[0].Text == "Do: List the dates." {
+		t.Error("the record lost the marks")
 	}
 }
 

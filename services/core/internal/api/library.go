@@ -18,6 +18,7 @@ import (
 type libraryBody struct {
 	Sections []LibrarySection `json:"sections,omitempty"`
 	Text     string           `json:"text,omitempty"`
+	Format   string           `json:"format,omitempty"` // of a skill
 	Rules    []LibraryRule    `json:"rules,omitempty"`
 }
 
@@ -72,13 +73,22 @@ func checkLibrary(b *NewLibraryItem) (raw []byte, err error) {
 	if b.Text != nil {
 		out.Text = *b.Text
 	}
+	if b.Format != nil {
+		out.Format = *b.Format
+	}
 	only := map[LibraryKind]bool{
+		LibrarySkill:    len(out.Sections) == 0 && len(out.Rules) == 0,
 		LibraryTemplate: len(out.Sections) > 0 && len(out.Sections) <= mostSections && out.Text == "" && len(out.Rules) == 0,
 		LibraryClause:   out.Text != "" && len(out.Sections) == 0 && len(out.Rules) == 0,
 		LibraryPlaybook: len(out.Rules) > 0 && len(out.Rules) <= mostRules && out.Text == "" && len(out.Sections) == 0,
 	}
-	if !only[b.Kind] {
+	if !only[b.Kind] || out.Format != "" && b.Kind != LibrarySkill {
 		return nil, errInvalid
+	}
+	if b.Kind == LibrarySkill {
+		if err := skillWords(&b.Title, &out.Text, &out.Format); err != nil {
+			return nil, err
+		}
 	}
 	if b.Kind == LibraryClause {
 		if err := words(&out.Text, 20000, true); err != nil || gaps(out.Text) != nil {
@@ -174,6 +184,9 @@ func (s *server) GetLibraryItem(ctx context.Context, r GetLibraryItemRequestObje
 				return v, err
 			}
 			v.ReviewBy, v.Text, v.Sections, v.Rules = dayOf(day), b.Text, append([]LibrarySection{}, b.Sections...), append([]LibraryRule{}, b.Rules...)
+			if b.Format != "" {
+				v.Format = &b.Format
+			}
 			return v, nil
 		})
 		return err

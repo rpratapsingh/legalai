@@ -10,6 +10,7 @@ import {
   research,
   type Task,
   type ThreadSummary,
+  type SkillList,
   type WaitingList,
   type WorkItem,
 } from "@legalai/api-client";
@@ -40,6 +41,9 @@ export const useThreads = (matterId: string, wanted = true) =>
     queryFn: async () =>
       (await read(research.GET("/v1/matters/{matterId}/threads", { params: { path: { matterId } } }))).threads,
   });
+/** This person's skills, and those the firm approved. */
+export const useSkills = (wanted = true) =>
+  useQuery<SkillList>({ queryKey: ["skills"], enabled: wanted, queryFn: () => read(core.GET("/v1/skills")) });
 /** Plans and questions that need this person, in any matter. */
 export const useWaiting = () =>
   useQuery<WaitingList>({ queryKey: ["waiting"], queryFn: () => read(agents.GET("/v1/waiting")) });

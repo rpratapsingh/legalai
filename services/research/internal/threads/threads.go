@@ -65,6 +65,8 @@ type Service struct {
 	Engine Runner
 	// Activity is core's: the monthly limit, and the log of what was asked.
 	Activity corepb.ActivityServiceClient
+	// Skills is core's too: where a saved instruction is read.
+	Skills corepb.PreferenceServiceClient
 	// Grace is how long an answer goes on with nobody watching. Beat is how
 	// often the writer reports in; three missed beats mean it has died.
 	Grace, Beat, Limit time.Duration
@@ -101,13 +103,36 @@ type Ask struct {
 	Files      []uuid.UUID // read only these; empty for every file
 	Threads    []uuid.UUID // other threads of the matter to take into account
 	Length     string      // short, medium or long
+	Skill      *uuid.UUID  // the saved instruction it runs
 	Deeper     bool        // search again, also when the case facts could answer it
+}
+
+// Skill is what a question keeps of the saved instruction it ran. Its words stay with its
+// owner, because everyone on the matter can read the thread.
+type Skill struct {
+	ID   uuid.UUID `json:"id"`
+	Name string    `json:"name"`
 }
 
 // Start saves the question and begins the answer. A repeated ID changes nothing.
 func (s *Service) Start(ctx context.Context, who authz.AccessScope, asked Ask) (thread uuid.UUID, err error) {
 	fresh := false
 	var said, soFar []answer.Exchange
+	var skill writer.Skill
+	var ran *Skill
+	if asked.Skill != nil {
+		k, err := s.Skills.ReadSkill(authz.Pass(ctx, who), &corepb.ReadSkillRequest{Id: asked.Skill.String()})
+		if err != nil {
+			// Sent again after the skill was deleted, a question that was saved still counts.
+			if lost := s.DB.Write(ctx, who, func(tx pgx.Tx) error {
+				return tx.QueryRow(ctx, `SELECT thread_id FROM research.questions WHERE id = $1 AND matter_id = $2 AND asked_by = $3`, asked.ID, asked.Matter, who.PersonID()).Scan(&thread)
+			}); lost == nil {
+				return thread, nil
+			}
+			return uuid.Nil, err
+		}
+		skill, ran = writer.Skill{Name: k.Name, Text: k.Text, Format: k.Format}, &Skill{ID: *asked.Skill, Name: k.Name}
+	}
 	err = s.DB.Write(ctx, who, func(tx pgx.Tx) error {
 		var matter, by uuid.UUID
 		err := tx.QueryRow(ctx, `SELECT thread_id, matter_id, asked_by FROM research.questions WHERE id=$1`, asked.ID).Scan(&thread, &matter, &by)
@@ -144,8 +169,8 @@ func (s *Service) Start(ctx context.Context, who authz.AccessScope, asked Ask) (
 			}
 		}
 		fresh = true
-		_, err = tx.Exec(ctx, `INSERT INTO research.questions (id,firm_id,matter_id,thread_id,asked_by,body,confirmed,look_in,file_ids,read_threads,length) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11)`,
-			asked.ID, who.FirmID(), asked.Matter, thread, who.PersonID(), asked.Text, asked.Confirmed, asked.LookIn, append([]uuid.UUID{}, asked.Files...), from, asked.Length)
+		_, err = tx.Exec(ctx, `INSERT INTO research.questions (id,firm_id,matter_id,thread_id,asked_by,body,confirmed,look_in,file_ids,read_threads,length,skill) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12)`,
+			asked.ID, who.FirmID(), asked.Matter, thread, who.PersonID(), asked.Text, asked.Confirmed, asked.LookIn, append([]uuid.UUID{}, asked.Files...), from, asked.Length, ran)
 		if err == nil {
 			// Inside the transaction: no question is saved without its entry.
 			_, err = s.Activity.LogUse(authz.Pass(ctx, who), &corepb.LogUseRequest{MatterId: asked.Matter.String(), Action: "question.asked", ItemId: asked.ID.String()})
@@ -154,7 +179,7 @@ func (s *Service) Start(ctx context.Context, who authz.AccessScope, asked Ask) (
 	})
 	if err == nil && fresh {
 		s.running.Add(1)
-		go s.run(trace.SpanContextFromContext(ctx), who, thread, asked, said, soFar)
+		go s.run(trace.SpanContextFromContext(ctx), who, thread, asked, skill, said, soFar)
 	}
 	return thread, err
 }
@@ -168,7 +193,7 @@ func texts(ids []uuid.UUID) []string {
 }
 
 // run outlives the request that asked, so it keeps only the request's reference.
-func (s *Service) run(from trace.SpanContext, who authz.AccessScope, thread uuid.UUID, ask Ask, said, soFar []answer.Exchange) {
+func (s *Service) run(from trace.SpanContext, who authz.AccessScope, thread uuid.UUID, ask Ask, skill writer.Skill, said, soFar []answer.Exchange) {
 	defer s.running.Done()
 	ctx, cancel := context.WithTimeout(trace.ContextWithRemoteSpanContext(s.quit, from), s.Limit)
 	defer cancel()
@@ -177,7 +202,7 @@ func (s *Service) run(from trace.SpanContext, who authz.AccessScope, thread uuid
 	go s.watch(ctx, cancel, who, ask.ID)
 	n := 0
 	began := time.Now()
-	r, err := s.Engine.Run(ctx, answer.Question{Text: ask.Text, Confirmed: ask.Confirmed, LookIn: ask.LookIn, Matter: ask.Matter.String(), Who: who, Files: texts(ask.Files), Named: said, Length: ask.Length, Thread: thread.String(), SoFar: soFar, Deeper: ask.Deeper}, answer.Out{
+	r, err := s.Engine.Run(ctx, answer.Question{Text: ask.Text, Confirmed: ask.Confirmed, LookIn: ask.LookIn, Matter: ask.Matter.String(), Who: who, Files: texts(ask.Files), Named: said, Length: ask.Length, Thread: thread.String(), SoFar: soFar, Skill: skill, Deeper: ask.Deeper}, answer.Out{
 		Status: func(string) error { return nil },
 		Paragraph: func(b answer.Block) error {
 			n++

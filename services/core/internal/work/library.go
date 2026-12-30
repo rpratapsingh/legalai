@@ -14,7 +14,8 @@ import (
 	"legalai.local/legalai/libs/go/firmdb"
 )
 
-// Library gives other services the firm's approved wording, and nothing else.
+// Library gives other services the firm's approved wording, and nothing else. A skill is
+// not wording: package skills hands it over.
 type Library struct {
 	pb.UnimplementedLibraryServiceServer
 	DB *firmdb.DB
@@ -25,7 +26,7 @@ const inUse = ` FROM core.library_items i JOIN core.library_versions v ON v.item
 func (l *Library) ListApproved(ctx context.Context, in *pb.ListApprovedRequest) (*pb.ListApprovedResponse, error) {
 	out := &pb.ListApprovedResponse{}
 	if err := l.DB.Write(ctx, authz.From(ctx), func(tx pgx.Tx) error {
-		rows, err := tx.Query(ctx, `SELECT i.id::text, v.id::text, i.kind, v.title, v.about, v.number`+inUse+`AND ($1='' OR i.kind=$1) ORDER BY lower(v.title), i.id LIMIT 1000`, in.Kind)
+		rows, err := tx.Query(ctx, `SELECT i.id::text, v.id::text, i.kind, v.title, v.about, v.number`+inUse+`AND i.kind<>'skill' AND ($1='' OR i.kind=$1) ORDER BY lower(v.title), i.id LIMIT 1000`, in.Kind)
 		if err != nil {
 			return err
 		}
@@ -52,7 +53,7 @@ func (l *Library) ReadApproved(ctx context.Context, in *pb.ReadApprovedRequest) 
 	}
 	x := &pb.LibraryItem{}
 	if err := l.DB.Write(ctx, authz.From(ctx), func(tx pgx.Tx) error {
-		return tx.QueryRow(ctx, `SELECT i.id::text, v.id::text, i.kind, v.title, v.about, v.number, v.body`+inUse+`AND i.id=$1`, id).Scan(&x.Id, &x.VersionId, &x.Kind, &x.Title, &x.About, &x.Number, &body)
+		return tx.QueryRow(ctx, `SELECT i.id::text, v.id::text, i.kind, v.title, v.about, v.number, v.body`+inUse+`AND i.kind<>'skill' AND i.id=$1`, id).Scan(&x.Id, &x.VersionId, &x.Kind, &x.Title, &x.About, &x.Number, &body)
 	}); err != nil {
 		return nil, rpcerr.Status(ctx, "work", err)
 	}

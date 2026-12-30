@@ -20,6 +20,9 @@ const all = [
   file("f4", "late scan.pdf", { status: "indexing" }),
 ];
 
+const skills = [{ id: "s1", name: "Reply to a notice", text: "Answer each point.", format: "", fromMatter: false }];
+const firm = [{ id: "s2", name: "Rent notice", about: "", hasFormat: true }];
+
 function show(clearer: object = { outcome: "clearer", text: "Is the lease still in force?" }) {
   const asked: Asked[] = [];
   const paths: string[] = [];
@@ -30,16 +33,18 @@ function show(clearer: object = { outcome: "clearer", text: "Is the lease still 
       paths.push(path);
       const body = path.endsWith("/files")
         ? { files: all }
-        : path.endsWith("/folders")
-          ? { folders: [{ id: "d1", name: "Lease papers" }] }
-          : path.endsWith("/threads")
-            ? {
-                threads: [
-                  { id: "t1", title: "When did the lease end?" },
-                  { id: "here", title: "The lease now" },
-                ],
-              }
-            : clearer;
+        : path.endsWith("/skills")
+          ? { skills, firm, most: 50 }
+          : path.endsWith("/folders")
+            ? { folders: [{ id: "d1", name: "Lease papers" }] }
+            : path.endsWith("/threads")
+              ? {
+                  threads: [
+                    { id: "t1", title: "When did the lease end?" },
+                    { id: "here", title: "The lease now" },
+                  ],
+                }
+              : clearer;
       return new Response(JSON.stringify(body), { headers: { "Content-Type": "application/json" } });
     }),
   );
@@ -154,4 +159,68 @@ test("an @ counts only at the start of a word", () => {
   expect(mentioned("write to asha@example")).toBeUndefined();
   expect(mentioned("see @lease\nand")).toBeUndefined();
   expect(matching("scan", all, [])).toEqual([]); // it has not been read
+});
+
+test("a slash at the start runs a skill, with or without more words", async () => {
+  const { asked } = show();
+  await userEvent.type(box(), "/not");
+  const list = await screen.findByRole("listbox", { name: "Skills" });
+  expect(within(list).getAllByRole("option")).toHaveLength(2);
+  expect(within(list).getByRole("option", { name: /Reply to a notice.*My skill/ })).toBeTruthy();
+  await userEvent.keyboard("{enter}");
+  expect(box().value).toBe("");
+  expect(screen.getByRole("button", { name: "Leave out Reply to a notice" })).toBeTruthy();
+  expect((screen.getByLabelText("How to answer") as HTMLSelectElement).value).toBe("quick");
+  await userEvent.type(box(), "{enter}"); // nothing typed: its name says what was asked
+  await waitFor(() => expect(asked).toHaveLength(1));
+  expect(asked[0]).toMatchObject({ text: "Reply to a notice", skillId: "s1", work: false });
+  // The next question runs none.
+  expect(screen.queryByRole("button", { name: "Leave out Reply to a notice" })).toBeNull();
+  await userEvent.type(box(), "Was it late?{enter}");
+  await waitFor(() => expect(asked).toHaveLength(2));
+  expect(asked[1]!.skillId).toBeUndefined();
+});
+
+test("a skill with a format writes a document", async () => {
+  const { asked } = show();
+  await userEvent.type(box(), "/rent");
+  await userEvent.click(await screen.findByRole("option", { name: /Rent notice.*Firm skill/ }));
+  await userEvent.type(box(), "for March{enter}");
+  await waitFor(() => expect(asked).toHaveLength(1));
+  expect(asked[0]).toMatchObject({ text: "for March", skillId: "s2", work: true, kind: "document" });
+  // The next question is asked the way the lawyer had chosen before.
+  await waitFor(() => expect((screen.getByLabelText("How to answer") as HTMLSelectElement).value).toBe("quick"));
+  await userEvent.type(box(), "/rent");
+  await userEvent.click(await screen.findByRole("option", { name: /Rent notice/ }));
+  await userEvent.click(screen.getByRole("button", { name: "Leave out Rent notice" }));
+  expect((screen.getByLabelText("How to answer") as HTMLSelectElement).value).toBe("quick");
+});
+
+test("the list of skills closes with Escape and after sending", async () => {
+  const { asked } = show();
+  await userEvent.type(box(), "/zebra");
+  expect(await screen.findByText(/No skill has this name/)).toBeTruthy();
+  await userEvent.keyboard("{Escape}");
+  expect(screen.queryByText(/No skill has this name/)).toBeNull();
+  await userEvent.type(box(), "s");
+  expect(await screen.findByText(/No skill has this name/)).toBeTruthy();
+  await userEvent.keyboard("{enter}");
+  await waitFor(() => expect(asked).toHaveLength(1));
+  await waitFor(() => expect(screen.queryByText(/No skill has this name/)).toBeNull());
+});
+
+test("a slash inside the words is only a slash", async () => {
+  const { paths } = show();
+  await userEvent.type(box(), "Was 3/4 paid and/or due?");
+  expect(screen.queryByRole("listbox")).toBeNull();
+  expect(paths.some((p) => p.endsWith("/skills"))).toBe(false);
+});
+
+test("a name no skill has says so, and the words can still be sent", async () => {
+  const { asked } = show();
+  await userEvent.type(box(), "/zebra");
+  expect(await screen.findByText(/No skill has this name/)).toBeTruthy();
+  await userEvent.keyboard("{Escape}{enter}");
+  await waitFor(() => expect(asked).toHaveLength(1));
+  expect(asked[0]).toMatchObject({ text: "/zebra" });
 });

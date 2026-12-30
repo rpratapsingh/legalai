@@ -20,6 +20,7 @@ import (
 	rpb "legalai.local/legalai/contracts/gen/go/researchv1"
 	"legalai.local/legalai/libs/go/authz"
 	"legalai.local/legalai/libs/go/later"
+	"legalai.local/legalai/libs/go/writer"
 	"legalai.local/legalai/services/agents/internal/tasks"
 )
 
@@ -62,6 +63,13 @@ func recipeFor(asked string) string {
 	return assistant
 }
 
+// ranSkill is how a task keeps the saved instruction it runs. Only its name is shown:
+// its words stay with its owner, because everyone on the matter can read the thread.
+type ranSkill struct {
+	ID uuid.UUID `json:"id"`
+	writer.Skill
+}
+
 func (s *server) StartTask(ctx context.Context, req StartTaskRequestObject) (StartTaskResponseObject, error) {
 	asked, err := text(req.Body.Text, 4000)
 	name := recipeFor(asked)
@@ -88,6 +96,20 @@ func (s *server) StartTask(ctx context.Context, req StartTaskRequestObject) (Sta
 	if length != LengthShort && length != LengthMedium && length != LengthLong {
 		return nil, errInvalid
 	}
+	var skill *ranSkill
+	if req.Body.SkillId != nil {
+		k, err := s.Preferences.ReadSkill(authz.Pass(ctx, who), &corepb.ReadSkillRequest{Id: req.Body.SkillId.String()})
+		if err != nil {
+			// Sent again after the skill was deleted, a task that was saved still counts.
+			if lost := s.DB.Write(ctx, who, func(tx pgx.Tx) error {
+				return tx.QueryRow(ctx, `SELECT skill FROM agents.tasks WHERE id = $1 AND matter_id = $2 AND started_by = $3`, id, req.MatterId, who.PersonID()).Scan(&skill)
+			}); lost != nil || skill == nil {
+				return nil, err
+			}
+		} else {
+			skill = &ranSkill{*req.Body.SkillId, writer.Skill{Name: k.Name, Text: k.Text, Format: k.Format}}
+		}
+	}
 	planFirst := req.Body.PlanFirst != nil && *req.Body.PlanFirst
 	files, read, err := s.chosen(ctx, req)
 	if err != nil {
@@ -106,8 +128,8 @@ func (s *server) StartTask(ctx context.Context, req StartTaskRequestObject) (Sta
 		return nil, err
 	}
 	if err := s.DB.Write(ctx, who, func(tx pgx.Tx) error {
-		_, err := tx.Exec(ctx, `INSERT INTO agents.tasks (id,firm_id,matter_id,thread_id,started_by,body,confirmed,recipe,recipe_version,file_ids,read_threads,length,plan_first) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13) ON CONFLICT (id) DO NOTHING`,
-			id, who.FirmID(), req.MatterId, thread, who.PersonID(), asked, req.Body.Confirmed != nil && *req.Body.Confirmed, recipe.Name, recipe.Version, files, read, length, planFirst)
+		_, err := tx.Exec(ctx, `INSERT INTO agents.tasks (id,firm_id,matter_id,thread_id,started_by,body,confirmed,recipe,recipe_version,file_ids,read_threads,length,plan_first,skill) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14) ON CONFLICT (id) DO NOTHING`,
+			id, who.FirmID(), req.MatterId, thread, who.PersonID(), asked, req.Body.Confirmed != nil && *req.Body.Confirmed, recipe.Name, recipe.Version, files, read, length, planFirst, skill)
 		return err
 	}); err != nil {
 		return nil, err
@@ -236,12 +258,12 @@ func (s *server) ListTasks(ctx context.Context, r ListTasksRequestObject) (ListT
 		if err := visible(ctx, tx, r.MatterId); err != nil {
 			return err
 		}
-		rows, err := tx.Query(ctx, `SELECT id, body, CASE recipe WHEN 'counterview' THEN 'counterview' WHEN 'written_document' THEN 'document' ELSE 'answer' END, plan_first, created_at, file_ids, read_threads, length, `+taskState+`WHERE t.matter_id=$1 AND t.thread_id=$2 ORDER BY created_at LIMIT 100`, r.MatterId, r.ThreadId)
+		rows, err := tx.Query(ctx, `SELECT id, body, CASE recipe WHEN 'counterview' THEN 'counterview' WHEN 'written_document' THEN 'document' ELSE 'answer' END, plan_first, created_at, file_ids, read_threads, length, skill-'text'-'format', `+taskState+`WHERE t.matter_id=$1 AND t.thread_id=$2 ORDER BY created_at LIMIT 100`, r.MatterId, r.ThreadId)
 		if err != nil {
 			return err
 		}
 		if out.Tasks, err = pgx.CollectRows(rows, func(row pgx.CollectableRow) (t Task, err error) {
-			return t, row.Scan(&t.Id, &t.Text, &t.Kind, &t.PlanFirst, &t.CreatedAt, &t.FileIds, &t.ReadThreads, &t.Length, &t.Status, &t.Problem, &t.Removed, &t.Seconds)
+			return t, row.Scan(&t.Id, &t.Text, &t.Kind, &t.PlanFirst, &t.CreatedAt, &t.FileIds, &t.ReadThreads, &t.Length, &t.Skill, &t.Status, &t.Problem, &t.Removed, &t.Seconds)
 		}); err != nil {
 			return err
 		}

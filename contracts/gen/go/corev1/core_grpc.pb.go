@@ -868,6 +868,7 @@ var ActivityService_ServiceDesc = grpc.ServiceDesc{
 
 const (
 	PreferenceService_ListPreferences_FullMethodName = "/legalai.core.v1.PreferenceService/ListPreferences"
+	PreferenceService_ReadSkill_FullMethodName       = "/legalai.core.v1.PreferenceService/ReadSkill"
 )
 
 // PreferenceServiceClient is the client API for PreferenceService service.
@@ -878,6 +879,8 @@ const (
 type PreferenceServiceClient interface {
 	// Oldest first. Only this person's own, and the review rules of their firm.
 	ListPreferences(ctx context.Context, in *ListPreferencesRequest, opts ...grpc.CallOption) (*ListPreferencesResponse, error)
+	// One of this person's own skills, or one their firm approved. NOT_FOUND otherwise.
+	ReadSkill(ctx context.Context, in *ReadSkillRequest, opts ...grpc.CallOption) (*ReadSkillResponse, error)
 }
 
 type preferenceServiceClient struct {
@@ -898,6 +901,16 @@ func (c *preferenceServiceClient) ListPreferences(ctx context.Context, in *ListP
 	return out, nil
 }
 
+func (c *preferenceServiceClient) ReadSkill(ctx context.Context, in *ReadSkillRequest, opts ...grpc.CallOption) (*ReadSkillResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(ReadSkillResponse)
+	err := c.cc.Invoke(ctx, PreferenceService_ReadSkill_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
 // PreferenceServiceServer is the server API for PreferenceService service.
 // All implementations must embed UnimplementedPreferenceServiceServer
 // for forward compatibility.
@@ -906,6 +919,8 @@ func (c *preferenceServiceClient) ListPreferences(ctx context.Context, in *ListP
 type PreferenceServiceServer interface {
 	// Oldest first. Only this person's own, and the review rules of their firm.
 	ListPreferences(context.Context, *ListPreferencesRequest) (*ListPreferencesResponse, error)
+	// One of this person's own skills, or one their firm approved. NOT_FOUND otherwise.
+	ReadSkill(context.Context, *ReadSkillRequest) (*ReadSkillResponse, error)
 	mustEmbedUnimplementedPreferenceServiceServer()
 }
 
@@ -918,6 +933,9 @@ type UnimplementedPreferenceServiceServer struct{}
 
 func (UnimplementedPreferenceServiceServer) ListPreferences(context.Context, *ListPreferencesRequest) (*ListPreferencesResponse, error) {
 	return nil, status.Error(codes.Unimplemented, "method ListPreferences not implemented")
+}
+func (UnimplementedPreferenceServiceServer) ReadSkill(context.Context, *ReadSkillRequest) (*ReadSkillResponse, error) {
+	return nil, status.Error(codes.Unimplemented, "method ReadSkill not implemented")
 }
 func (UnimplementedPreferenceServiceServer) mustEmbedUnimplementedPreferenceServiceServer() {}
 func (UnimplementedPreferenceServiceServer) testEmbeddedByValue()                           {}
@@ -958,6 +976,24 @@ func _PreferenceService_ListPreferences_Handler(srv interface{}, ctx context.Con
 	return interceptor(ctx, in, info, handler)
 }
 
+func _PreferenceService_ReadSkill_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(ReadSkillRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(PreferenceServiceServer).ReadSkill(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: PreferenceService_ReadSkill_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(PreferenceServiceServer).ReadSkill(ctx, req.(*ReadSkillRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
 // PreferenceService_ServiceDesc is the grpc.ServiceDesc for PreferenceService service.
 // It's only intended for direct use with grpc.RegisterService,
 // and not to be introspected or modified (even as a copy)
@@ -968,6 +1004,10 @@ var PreferenceService_ServiceDesc = grpc.ServiceDesc{
 		{
 			MethodName: "ListPreferences",
 			Handler:    _PreferenceService_ListPreferences_Handler,
+		},
+		{
+			MethodName: "ReadSkill",
+			Handler:    _PreferenceService_ReadSkill_Handler,
 		},
 	},
 	Streams:  []grpc.StreamDesc{},

@@ -3,6 +3,7 @@ package guard
 import (
 	"context"
 	"errors"
+	"strings"
 	"testing"
 )
 
@@ -41,5 +42,32 @@ func TestOtherRequestsAskTheModel(t *testing.T) {
 	}
 	if got := Check(context.Background(), func(context.Context, string, string, string) (string, error) { return "", errors.New("down") }, q); got != Unclear {
 		t.Errorf("with the model down: %s", got)
+	}
+}
+
+func TestASavedInstructionIsCheckedToo(t *testing.T) {
+	ask := func(_ context.Context, _, request, _ string) (string, error) {
+		for word, d := range map[string]string{"rice": "refused", "weekly": "unclear", "tone": "unclear"} {
+			if strings.Contains(request, word) {
+				return `{"decision":"` + d + `"}`, nil
+			}
+		}
+		return `{"decision":"allowed"}`, nil
+	}
+	for _, c := range []struct {
+		request, saved string
+		want           Decision
+	}{
+		{"weekly note", "", Unclear},
+		{"weekly note", "List each court date", Allowed},
+		{"weekly note", "Keep a plain tone", Unclear},
+		{"Summarise the notice", "Keep a plain tone", Allowed},
+		{"Summarise the notice", "Cook rice", Refused},
+		{"Summarise the notice", "Draw a picture of it", Refused},
+		{"Cook rice", "List each court date", Refused},
+	} {
+		if got := CheckWith(context.Background(), ask, c.request, c.saved); got != c.want {
+			t.Errorf("%q with %q: got %s, want %s", c.request, c.saved, got, c.want)
+		}
 	}
 }

@@ -137,6 +137,9 @@ export function Sidebar({ me }: { me: Me }) {
         <Link to="/preferences" className="text-ink underline decoration-line underline-offset-2">
           My preferences
         </Link>
+        <Link to="/skills" className="text-ink underline decoration-line underline-offset-2">
+          My skills
+        </Link>
       </Person>
     </nav>
   );

@@ -162,6 +162,19 @@ if not filled:
     post(CORE + "/legal-holds", {"id": new(), "clientId": other, "reason": "a court ordered the papers to be kept"})
 post(base + "/facts", {"id": new(), "text": "We act for the buyer, Example Textiles."})
 post(CORE + "/preferences", {"id": new(), "text": "Begin with the conclusion."})
+kept = nina.call("GET", CORE + "/skills")[1]
+SKILLS = {
+    "Reply to a legal notice": (
+        "Answer each point of the notice in turn. Say which paper supports each answer.",
+        "To [[name of the advocate]]\nRe: your notice of [[date]]\n1. [[our answer to the first point]]\nYours faithfully",
+    ),
+    "List every date": ("List each date in the files, with what happened and the page it stands on.", ""),
+    "Hearing note": ("Say what the hearing is for, what we ask, and what the other side will likely say.", ""),
+}
+for title, (text, layout) in SKILLS.items():
+    if title not in [s["name"] for s in kept["skills"] + kept["firm"]]:
+        body = {"name": title, "text": text, "format": layout, "fromMatter": False}
+        assert nina.call("PUT", f"{CORE}/skills/{new()}", body)[0] == 204, title
 rule = "Evidence before conclusions"
 if rule not in [r["text"] for r in nina.call("GET", CORE + "/review-rules")[1]["rules"]]:
     post(CORE + "/review-rules", {"id": new(), "text": rule})

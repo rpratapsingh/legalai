@@ -12,6 +12,7 @@ import (
 
 	mpb "legalai.local/legalai/contracts/gen/go/modelgwv1"
 	"legalai.local/legalai/libs/go/doubt"
+	"legalai.local/legalai/libs/go/ownwords"
 	"legalai.local/legalai/libs/go/verifier"
 )
 
@@ -228,4 +229,32 @@ func (l *listening) Generate(ctx context.Context, in *mpb.GenerateRequest, o ...
 		l.wrote = in.Turns[0].Text
 	}
 	return l.model.Generate(ctx, in, o...)
+}
+
+func TestASkillIsToldWithoutBecomingASource(t *testing.T) {
+	if got := (Skill{Name: "Empty"}).Told(); got != "" {
+		t.Errorf("an empty one tells %q", got)
+	}
+	if got := ownwords.Plain(Skill{Name: "Dates", Text: "List each date."}.Told()); !strings.Contains(got, "“Dates”") || !strings.Contains(got, "List each date.") || !strings.Contains(got, "adds no facts") || strings.Contains(got, "FORMAT") {
+		t.Errorf("without a format: %q", got)
+	}
+	if got := ownwords.Plain(Skill{Name: "Dates", Text: "List each date.", Format: "On [[date]]"}.Told()); !strings.Contains(got, "FORMAT BEGINS\nOn [[date]]\nFORMAT ENDS") || !strings.Contains(got, "it is no source") {
+		t.Errorf("with a format: %q", got)
+	}
+}
+
+func TestWhatASkillLooksForAndMustAnswer(t *testing.T) {
+	k := Skill{Name: "Court dates", Text: "List each court date."}
+	for _, c := range []struct {
+		skill                  Skill
+		asked, wants, question string
+	}{
+		{Skill{}, "Is it late?", "Is it late?", "Is it late?"},
+		{k, " court DATES ", "List each court date.", "List each court date."},
+		{k, "Only for 2026", "Only for 2026", "Only for 2026\nList each court date."},
+	} {
+		if w, q := c.skill.Wants(c.asked), ownwords.Plain(c.skill.Question(c.asked)); w != c.wants || q != c.question {
+			t.Errorf("%q looks for %q and must answer %q", c.asked, w, q)
+		}
+	}
 }

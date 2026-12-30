@@ -1410,10 +1410,21 @@ export interface components {
             fileIds?: string[];
             /** @description Other threads of this matter to take into account. What was asked and answered there is context; it is never a source. */
             readThreads?: string[];
+            /**
+             * Format: uuid
+             * @description Run this skill: one of the person's own, or one the firm approved.
+             */
+            skillId?: string;
             length?: components["schemas"]["Length"];
             /** @description Show the plan and wait for the lawyer before any work starts. */
             planFirst?: boolean;
             kind?: components["schemas"]["TaskKind"];
+        };
+        /** @description The skill it ran, with the name it had then. Its words stay with its owner. */
+        SkillUsed: {
+            /** Format: uuid */
+            id: string;
+            name: string;
         };
         /**
          * @description A counterview is what the other side could argue, with our reply to each point. A document is written without a template, for the person who asked.
@@ -1487,6 +1498,7 @@ export interface components {
         /** @enum {string} */
         TaskStatus: "working" | "waiting" | "answered" | "nothing_found" | "refused" | "needs_confirmation" | "stopped" | "failed";
         Task: {
+            skill?: components["schemas"]["SkillUsed"];
             /** @description The person asked for a plan to approve. */
             planFirst: boolean;
             kind: components["schemas"]["TaskKind"];
