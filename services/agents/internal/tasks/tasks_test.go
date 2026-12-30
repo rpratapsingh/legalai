@@ -57,7 +57,7 @@ type world struct {
 	told                     []*mpb.GenerateRequest
 	searches                 int
 	searchErr                error
-	onSearch                 func()
+	onSearch, onDraft        func()
 	broken                   string              // a file that cannot be read
 	used                     int64               // how full the model says its memory is, of 10,000
 	bulk                     []string            // what each part was asked
@@ -205,6 +205,12 @@ func (w model) Generate(_ context.Context, in *mpb.GenerateRequest, _ ...grpc.Ca
 			return &stream{events: []*mpb.GenerateResponse{text(`{"paragraphs":[]}`)}}, nil
 		}
 		return &stream{events: []*mpb.GenerateResponse{text(`{"paragraphs":[` + para("It bounced for want of funds.", "S1", "returned unpaid for want of funds") + "," + para("It bounced twice.", "S1", "returned unpaid two times") + `]}`)}}, nil
+	case "drafting":
+		w.asked["document"] = append(w.asked["document"], in.Rules+"\n"+in.Turns[0].Text)
+		if w.onDraft != nil {
+			w.onDraft()
+		}
+		return &stream{events: []*mpb.GenerateResponse{text(`{"paragraphs":[` + pop(&w.answers, "") + `]}`)}}, nil
 	case "research_answer":
 		if strings.Contains(in.JsonSchema, "strength") {
 			w.asked["points"] = append(w.asked["points"], in.Turns[0].Text)
@@ -270,9 +276,13 @@ func setup(t *testing.T) *world {
 	if err != nil {
 		t.Fatal(err)
 	}
+	drafts, err := recipes.LoadDraft()
+	if err != nil {
+		t.Fatal(err)
+	}
 	pub, key, _ := ed25519.GenerateKey(nil)
 	w.key = key
-	w.a = &Activities{Base: job.Base{DB: db, Work: work{world: w}, Public: pub}, Matters: matters{world: w}, Files: files{world: w}, Law: law{world: w}, Threads: threads{world: w}, Models: model{world: w}, Recipes: known, Table: tableRecipe(t), Library: books{}}
+	w.a = &Activities{Base: job.Base{DB: db, Work: work{world: w}, Public: pub}, Matters: matters{world: w}, Files: files{world: w}, Law: law{world: w}, Threads: threads{world: w}, Models: model{world: w}, Recipes: known, Table: tableRecipe(t), Draft: drafts, Library: books{}}
 	return w
 }
 

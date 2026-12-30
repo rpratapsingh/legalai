@@ -34,6 +34,8 @@ export type View = {
   tables: ProposedTable[];
   drafts: ProposedDraft[];
   reviews: ProposedReview[];
+  /** The document it wrote, by its ID. Its words are only for who may open it. */
+  document?: string;
 };
 
 /** Puts events in the order they happened. A step comes twice, when it starts
@@ -44,6 +46,7 @@ export function view(events: TaskEvent[]): View {
   const parts = new Map<string, TaskPart>(); // keeps the order they were made in
   let plan: View["plan"] = [];
   let reading: SecondReading | undefined;
+  let document: string | undefined;
   const counterpoints: View["counterpoints"] = [],
     proposed: View["proposed"] = [];
   const tables: ProposedTable[] = [],
@@ -72,6 +75,7 @@ export function view(events: TaskEvent[]): View {
     else if (e.kind === "table" && e.table) tables.push(e.table);
     else if (e.kind === "draft" && e.draft) drafts.push(e.draft);
     else if (e.kind === "contract" && e.contract) reviews.push(e.contract);
+    else if (e.kind === "written_document" && e.writtenDocument) document = e.writtenDocument.id;
     else if (e.kind === "part" && e.part) parts.set(e.part.id, e.part);
     else if (e.kind === "question" && e.question)
       items.push({ number: e.number, kind: "question", ...e.question, open: true });
@@ -95,6 +99,7 @@ export function view(events: TaskEvent[]): View {
     tables,
     drafts,
     reviews,
+    document,
   };
 }
 

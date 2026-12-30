@@ -47,7 +47,13 @@ export const sameAs = (q: Question | Task): Omit<Asked, "text"> => ({
 });
 
 const places: Record<LookIn, string> = { both: "Case files and law", files: "Case files only", law: "Law only" };
-const ways = { quick: "Quick answer", plan: "Plan it first", work: "Work through it", counterview: "Counterview" };
+const ways = {
+  quick: "Quick answer",
+  plan: "Plan it first",
+  work: "Work through it",
+  counterview: "Counterview",
+  document: "Write a document",
+};
 type Way = keyof typeof ways;
 const lengths: Record<Length, string> = { short: "Short", medium: "Medium", long: "Long" };
 
@@ -226,7 +232,7 @@ export function AskBox({
       Object.assign(asked, { work, length });
       if (!work) asked.lookIn = lookIn;
       if (way === "plan") asked.planFirst = true;
-      if (way === "counterview") asked.kind = "counterview";
+      if (way === "counterview" || way === "document") asked.kind = way;
       if (!lawOnly) asked.fileIds = files;
       asked.readThreads = threads.map((t) => t.id);
     }

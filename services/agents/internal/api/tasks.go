@@ -45,12 +45,17 @@ const paper = `(?:notice|letter|agreement|contract|lease|deed|petition|affidavit
 
 var (
 	toWrite = regexp.MustCompile(`(?i)(?:^|[.;:,!?\n]\s*|\b(?:please|to|you|and|then|also|now|must|should|let us|let's)\s+)(?:draft|write|prepare|compose|draw up)\b[^.?!\n]{0,80}\b` + paper + `\b`)
+	// Asked for as a Word file, or without a template, it is written at once.
+	asFile  = regexp.MustCompile(`(?i)\b(?:as|in|into) (?:an? )?(?:word|docx)\b|\bwithout (?:an? |any )?templates?\b`)
 	toCheck = regexp.MustCompile(`(?i)\bplaybook\b|\b(?:review|check|mark up|redline|vet)\b[^.?!\n]{0,60}\b(?:contract|agreement|lease|deed)\b`)
 )
 
 // recipeFor picks the recipe from the words of the request. Our code does it, so
 // an ordinary question is never slowed or confused by tools it does not need.
 func recipeFor(asked string) string {
+	if toWrite.MatchString(asked) && !toCheck.MatchString(asked) && asFile.MatchString(asked) {
+		return tasks.Document
+	}
 	if toWrite.MatchString(asked) || toCheck.MatchString(asked) {
 		return documents
 	}
@@ -65,6 +70,8 @@ func (s *server) StartTask(ctx context.Context, req StartTaskRequestObject) (Sta
 		case Answer:
 		case Counterview:
 			name = tasks.Counterview
+		case Document:
+			name = tasks.Document
 		default:
 			return nil, errInvalid
 		}
@@ -229,7 +236,7 @@ func (s *server) ListTasks(ctx context.Context, r ListTasksRequestObject) (ListT
 		if err := visible(ctx, tx, r.MatterId); err != nil {
 			return err
 		}
-		rows, err := tx.Query(ctx, `SELECT id, body, CASE recipe WHEN 'counterview' THEN 'counterview' ELSE 'answer' END, plan_first, created_at, file_ids, read_threads, length, `+taskState+`WHERE t.matter_id=$1 AND t.thread_id=$2 ORDER BY created_at LIMIT 100`, r.MatterId, r.ThreadId)
+		rows, err := tx.Query(ctx, `SELECT id, body, CASE recipe WHEN 'counterview' THEN 'counterview' WHEN 'written_document' THEN 'document' ELSE 'answer' END, plan_first, created_at, file_ids, read_threads, length, `+taskState+`WHERE t.matter_id=$1 AND t.thread_id=$2 ORDER BY created_at LIMIT 100`, r.MatterId, r.ThreadId)
 		if err != nil {
 			return err
 		}

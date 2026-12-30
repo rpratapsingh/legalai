@@ -335,7 +335,7 @@ func TestOtherPartsAreCopiedPacked(t *testing.T) {
 
 func TestDraft(t *testing.T) {
 	evil := `</w:t><w:fldSimple w:instr="DATE"/> & "x"`
-	out, err := Make(Draft{Title: "Notice to pay", NotReady: "NOT READY: two facts are missing", Body: []Block{{Heading, 1, "Facts"}, {Numbered, 0, "The lease began."}, {Numbered, 2, evil}, {Numbered, 2, "किराया बाकी है।"}, {Numbered, 3, "Deep"}, {Numbered, 1, "It ended."}, {Plain, 0, "Yours faithfully,\nA. Invented"}}, Sources: []string{"Invented Act, section 4", "Lease, page 2"}})
+	out, err := Make(Draft{Title: "Notice to pay", NotReady: "NOT READY: two facts are missing", Body: []Block{{Kind: Heading, Level: 1, Text: "Facts"}, {Kind: Numbered, Level: 0, Text: "The lease began."}, {Kind: Numbered, Level: 2, Text: evil}, {Kind: Numbered, Level: 2, Text: "किराया बाकी है।"}, {Kind: Numbered, Level: 3, Text: "Deep"}, {Kind: Numbered, Level: 1, Text: "It ended."}, {Kind: Plain, Level: 0, Text: "Yours faithfully,\nA. Invented"}}, Sources: []string{"Invented Act, section 4", "Lease, page 2"}})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -361,8 +361,29 @@ func TestDraft(t *testing.T) {
 	if out, _ = Make(Draft{Title: "Ready"}); strings.Contains(parts(t, out)["word/document.xml"], "NotReady") {
 		t.Error("a finished draft says that it is not ready")
 	}
-	if _, err := Make(Draft{Body: []Block{{Heading, 4, "x"}}}); err == nil {
+	if _, err := Make(Draft{Body: []Block{{Kind: Heading, Level: 4, Text: "x"}}}); err == nil {
 		t.Error("there is no fourth level")
+	}
+}
+
+func TestDraftWithLooksAndBullets(t *testing.T) {
+	out, err := Make(Draft{Title: "Letter", Body: []Block{{Runs: []Run{{Text: "Pay "}, {Text: "now", Bold: true, Underline: true}, {Text: " <b>", Italic: true}}}, {Kind: Bullet, Level: 1, Text: "First"}, {Kind: Bullet, Level: 2, Runs: []Run{{Text: "Deeper"}}}}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	all := parts(t, out)
+	for _, body := range all {
+		_ = tree(t, body)
+	}
+	body := all["word/document.xml"]
+	for _, want := range []string{`<w:rPr><w:b/><w:u w:val="single"/></w:rPr><w:t xml:space="preserve">now</w:t>`, `<w:rPr><w:i/></w:rPr>`, `<w:pStyle w:val="Bullet1"/>`, `<w:pStyle w:val="Bullet2"/>`} {
+		if !strings.Contains(body, want) {
+			t.Errorf("no %s in %s", want, body)
+		}
+	}
+	got, err := Read(out)
+	if err != nil || len(got) != 4 || got[1].Text != "Pay now <b>" || got[3].Text != "Deeper" {
+		t.Errorf("read again: %+v, %v", got, err)
 	}
 }
 

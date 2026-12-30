@@ -190,7 +190,14 @@ func played(prompt Prompt) string {
 	if strings.Contains(string(prompt.Schema), `"ask_next"`) {
 		return composed(prompt, found[1], quote)
 	}
-	b, _ := json.Marshal(map[string]any{"paragraphs": []map[string]any{{"text": "The source begins with these words: " + quote, "sources": []string{found[1]}, "quote": quote}}})
+	all := []map[string]any{{"text": "The source begins with these words: " + quote, "sources": []string{found[1]}, "quote": quote}}
+	if strings.Contains(prompt.System, "write one whole document") { // with a greeting, a gap and a request around it
+		plain := func(text string) map[string]any {
+			return map[string]any{"text": text, "sources": []string{}, "quote": ""}
+		}
+		all = []map[string]any{plain("Dear Sir or Madam,"), plain("This letter is sent to you at [[your address]]."), all[0], plain("We ask you to reply within a reasonable time.")}
+	}
+	b, _ := json.Marshal(map[string]any{"paragraphs": all})
 	return string(b)
 }
 

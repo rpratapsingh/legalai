@@ -20,22 +20,27 @@ export const kindName = (t: DocType) => KINDS.find((k) => k.type === t)?.name ??
 const day = new Intl.DateTimeFormat("en-IN", { dateStyle: "medium", timeZone: "Asia/Kolkata" });
 const clock = new Intl.DateTimeFormat("en-IN", { timeStyle: "short", timeZone: "Asia/Kolkata" });
 
+export type KindShelf = DocType | "all" | "made";
+
 /** legalAI's folders: one for each kind of paper, with how many files are in it. */
 export function KindShelves({
   docs,
+  made,
   open,
   onOpen,
 }: {
   docs: MatterFile[];
-  open: DocType | "all";
-  onOpen: (t: DocType | "all") => void;
+  /** How many documents legalAI wrote that this person may open. */
+  made: number;
+  open: KindShelf;
+  onOpen: (t: KindShelf) => void;
 }) {
   const read = docs.filter((d) => d.status === "ready");
   const kinds = [...KINDS.map((k) => ({ ...k, n: read.filter((d) => d.docType === k.type).length }))].filter(
     (k) => k.n > 0,
   );
   const unsorted = read.filter((d) => d.docType === "").length;
-  const shelf = (t: DocType | "all", name: string, n: number) => (
+  const shelf = (t: KindShelf, name: string, n: number) => (
     <li key={t}>
       <button
         type="button"
@@ -54,6 +59,7 @@ export function KindShelves({
         {shelf("all", "All files", docs.length)}
         {kinds.map((k) => shelf(k.type, k.name, k.n))}
         {unsorted > 0 && shelf("", "Not sorted yet", unsorted)}
+        {made > 0 && shelf("made", "Made by legalAI", made)}
       </ul>
       <p className="mt-2 mb-0 text-[12px] text-soft">
         Sorted by what each paper says. Change one under Details, and it moves.

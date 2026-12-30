@@ -46,7 +46,7 @@ func TestSamples(t *testing.T) {
 		t.Fatal(refused, err)
 	}
 	draft, err := Make(Draft{Title: "Notice to pay rent", NotReady: "NOT READY: the date of the lease is missing, and no lawyer has checked this draft.",
-		Body:    []Block{{Heading, 1, "Facts"}, {Numbered, 1, "A. Invented rents a home from Invented Homes LLP."}, {Numbered, 2, "The rent is ₹50,000 a month."}, {Numbered, 2, "Rent for two months is unpaid."}, {Numbered, 3, "Both months are in the owner's list."}, {Numbered, 1, "किरायेदार को दो बार याद दिलाया गया।"}, {Heading, 2, "What we ask"}, {Plain, 0, "Please pay ₹1,00,000 within fifteen days."}, {Plain, 0, "Yours faithfully,\nFor Invented Homes LLP"}},
+		Body:    []Block{{Kind: Heading, Level: 1, Text: "Facts"}, {Kind: Numbered, Level: 1, Text: "A. Invented rents a home from Invented Homes LLP."}, {Kind: Numbered, Level: 2, Text: "The rent is ₹50,000 a month."}, {Kind: Numbered, Level: 2, Text: "Rent for two months is unpaid."}, {Kind: Numbered, Level: 3, Text: "Both months are in the owner's list."}, {Kind: Numbered, Level: 1, Text: "किरायेदार को दो बार याद दिलाया गया।"}, {Kind: Heading, Level: 2, Text: "What we ask"}, {Kind: Plain, Level: 0, Text: "Please pay ₹1,00,000 within fifteen days."}, {Kind: Plain, Level: 0, Text: "Yours faithfully,\nFor Invented Homes LLP"}},
 		Sources: []string{"Invented lease, clause 1", "Invented Rent Act, section 4"}})
 	if err != nil {
 		t.Fatal(err)

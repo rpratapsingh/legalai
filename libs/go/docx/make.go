@@ -61,17 +61,38 @@ func WriteParagraph(b *strings.Builder, style, text string, bold bool) {
 	if style != "" {
 		b.WriteString(`<w:pPr><w:pStyle w:val="` + style + `"/></w:pPr>`)
 	}
+	writeRun(b, Run{Text: text, Bold: bold})
+	b.WriteString(`</w:p>`)
+}
+
+// Run is words with one look.
+type Run struct {
+	Text                    string
+	Bold, Italic, Underline bool
+}
+
+func writeRun(b *strings.Builder, r Run) {
 	b.WriteString(`<w:r>`)
-	if bold {
-		b.WriteString(`<w:rPr><w:b/></w:rPr>`)
+	look := ""
+	if r.Bold {
+		look += `<w:b/>`
 	}
-	for i, line := range strings.Split(Clean(text), "\n") {
+	if r.Italic {
+		look += `<w:i/>`
+	}
+	if r.Underline {
+		look += `<w:u w:val="single"/>`
+	}
+	if look != "" {
+		b.WriteString(`<w:rPr>` + look + `</w:rPr>`)
+	}
+	for i, line := range strings.Split(Clean(r.Text), "\n") {
 		if i > 0 {
 			b.WriteString(`<w:br/>`)
 		}
 		b.WriteString(`<w:t xml:space="preserve">` + escape(line) + `</w:t>`)
 	}
-	b.WriteString(`</w:r></w:p>`)
+	b.WriteString(`</w:r>`)
 }
 
 // BlockKind is what a piece of a draft is.
@@ -81,12 +102,14 @@ const (
 	Plain    BlockKind = iota
 	Heading            // Level 1 to 3
 	Numbered           // Level 1 to 3, shown as 1. (a) (i), counting on through the draft
+	Bullet             // Level 1 to 3
 )
 
 type Block struct {
 	Kind  BlockKind
 	Level int // 0 is the same as 1
 	Text  string
+	Runs  []Run // instead of Text, for words with more than one look
 }
 
 // Draft is a document that we write ourselves.
@@ -106,6 +129,9 @@ const draftStyles = xmlHead + `<w:styles ` + Space + `><w:docDefaults><w:rPrDefa
 	`<w:style w:type="paragraph" w:customStyle="1" w:styleId="Numbered1"><w:name w:val="Numbered 1"/><w:basedOn w:val="Normal"/><w:pPr><w:numPr><w:ilvl w:val="0"/><w:numId w:val="1"/></w:numPr></w:pPr></w:style>` +
 	`<w:style w:type="paragraph" w:customStyle="1" w:styleId="Numbered2"><w:name w:val="Numbered 2"/><w:basedOn w:val="Normal"/><w:pPr><w:numPr><w:ilvl w:val="1"/><w:numId w:val="1"/></w:numPr></w:pPr></w:style>` +
 	`<w:style w:type="paragraph" w:customStyle="1" w:styleId="Numbered3"><w:name w:val="Numbered 3"/><w:basedOn w:val="Normal"/><w:pPr><w:numPr><w:ilvl w:val="2"/><w:numId w:val="1"/></w:numPr></w:pPr></w:style>` +
+	`<w:style w:type="paragraph" w:customStyle="1" w:styleId="Bullet1"><w:name w:val="Bullet 1"/><w:basedOn w:val="Normal"/><w:pPr><w:numPr><w:ilvl w:val="0"/><w:numId w:val="3"/></w:numPr></w:pPr></w:style>` +
+	`<w:style w:type="paragraph" w:customStyle="1" w:styleId="Bullet2"><w:name w:val="Bullet 2"/><w:basedOn w:val="Normal"/><w:pPr><w:numPr><w:ilvl w:val="1"/><w:numId w:val="3"/></w:numPr></w:pPr></w:style>` +
+	`<w:style w:type="paragraph" w:customStyle="1" w:styleId="Bullet3"><w:name w:val="Bullet 3"/><w:basedOn w:val="Normal"/><w:pPr><w:numPr><w:ilvl w:val="2"/><w:numId w:val="3"/></w:numPr></w:pPr></w:style>` +
 	`<w:style w:type="paragraph" w:customStyle="1" w:styleId="Source"><w:name w:val="Source"/><w:basedOn w:val="Normal"/><w:pPr><w:numPr><w:ilvl w:val="0"/><w:numId w:val="2"/></w:numPr><w:spacing w:after="80"/></w:pPr><w:rPr><w:sz w:val="20"/><w:szCs w:val="20"/></w:rPr></w:style>` +
 	`<w:style w:type="paragraph" w:customStyle="1" w:styleId="NotReady"><w:name w:val="Not Ready"/><w:basedOn w:val="Normal"/><w:pPr><w:pBdr><w:top w:val="single" w:sz="12" w:space="6" w:color="B00020"/><w:left w:val="single" w:sz="12" w:space="6" w:color="B00020"/><w:bottom w:val="single" w:sz="12" w:space="6" w:color="B00020"/><w:right w:val="single" w:sz="12" w:space="6" w:color="B00020"/></w:pBdr><w:spacing w:after="240"/></w:pPr><w:rPr><w:b/><w:bCs/><w:color w:val="B00020"/></w:rPr></w:style></w:styles>`
 
@@ -120,7 +146,8 @@ func draftLists() string {
 	}
 	one(0, []string{"decimal", "lowerLetter", "lowerRoman"}, []string{"%1.", "(%2)", "(%3)"})
 	one(1, []string{"decimal"}, []string{"[%1]"})
-	return b + `<w:num w:numId="1"><w:abstractNumId w:val="0"/></w:num><w:num w:numId="2"><w:abstractNumId w:val="1"/></w:num></w:numbering>`
+	one(2, []string{"bullet", "bullet", "bullet"}, []string{"•", "–", "•"})
+	return b + `<w:num w:numId="1"><w:abstractNumId w:val="0"/></w:num><w:num w:numId="2"><w:abstractNumId w:val="1"/></w:num><w:num w:numId="3"><w:abstractNumId w:val="2"/></w:num></w:numbering>`
 }
 
 // Make writes a draft on portrait A4 pages.
@@ -132,7 +159,7 @@ func Make(d Draft) ([]byte, error) {
 	}
 	WriteParagraph(&b, "Title", d.Title, false)
 	for _, x := range d.Body {
-		style, ok := map[BlockKind]string{Plain: "", Heading: "Heading", Numbered: "Numbered"}[x.Kind]
+		style, ok := map[BlockKind]string{Plain: "", Heading: "Heading", Numbered: "Numbered", Bullet: "Bullet"}[x.Kind]
 		level := max(x.Level, 1)
 		if !ok || level > 3 {
 			return nil, errors.New("docx: a draft has no such kind or level of paragraph")
@@ -140,7 +167,18 @@ func Make(d Draft) ([]byte, error) {
 		if style != "" {
 			style += fmt.Sprint(level)
 		}
-		WriteParagraph(&b, style, x.Text, false)
+		if len(x.Runs) == 0 {
+			WriteParagraph(&b, style, x.Text, false)
+			continue
+		}
+		b.WriteString(`<w:p>`)
+		if style != "" {
+			b.WriteString(`<w:pPr><w:pStyle w:val="` + style + `"/></w:pPr>`)
+		}
+		for _, r := range x.Runs {
+			writeRun(&b, r)
+		}
+		b.WriteString(`</w:p>`)
 	}
 	if len(d.Sources) > 0 {
 		WriteParagraph(&b, "Heading1", "Sources", false)

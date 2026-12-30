@@ -5,7 +5,8 @@ import { type DragEvent, type FormEvent, useRef, useState } from "react";
 import { FolderHead, Folders, inside, MoveBar, type Shelf, useFolders } from "./folders";
 import { FilesInTrash, TrashFile } from "./deletions";
 import { SaveFile } from "./export";
-import { Details, KindShelves, kindName, WhatHappened } from "./reading";
+import { Details, type KindShelf, KindShelves, kindName, WhatHappened } from "./reading";
+import { MadeByUs, useWrittenDocuments } from "./writtendocuments";
 import { Unlock } from "./unlock";
 import { gone } from "./data";
 import { Button, Label, Paperclip, ErrorNote, Search, Waiting } from "./ui";
@@ -214,9 +215,10 @@ export function MatterFiles({ matter }: { matter: Matter }) {
   const whole = useRef<HTMLInputElement | null>(null);
   const next = useRef(0);
   const folders = useFolders(matter.id);
+  const made = useWrittenDocuments(matter.id);
   const [open, setOpen] = useState<Shelf>("all");
   const [byKind, setByKind] = useState(true); // legalAI's folders, or the lawyer's own
-  const [kind, setKind] = useState<MatterFile["docType"] | "all">("all");
+  const [kind, setKind] = useState<KindShelf>("all");
   const [feed, setFeed] = useState(false);
   const [chosen, setChosen] = useState<string[]>([]);
   const [words, setWords] = useState("");
@@ -266,14 +268,17 @@ export function MatterFiles({ matter }: { matter: Matter }) {
   const docs = list.data ?? [],
     name = words.trim().toLowerCase();
   // A name is looked for in every folder. Files chosen but out of sight are never moved.
-  const sorted = byKind && docs.length > 0; // an empty matter shows its own folders, to make one
+  const written = made.data ?? [];
+  const some = docs.length > 0 || written.length > 0;
+  const sorted = byKind && some; // an empty matter shows its own folders, to make one
   const named = (d: MatterFile) => d.name.toLowerCase().includes(name) || d.title.toLowerCase().includes(name);
+  const showsMade = sorted && !name && kind === "made" && written.length > 0;
   const shown = name
     ? docs.filter(named)
     : sorted
-      ? kind === "all"
+      ? kind === "all" || (kind === "made" && !showsMade)
         ? docs
-        : docs.filter((d) => d.status === "ready" && d.docType === kind)
+        : docs.filter((d) => d.status === "ready" && d.docType === kind) // none for "made": those are not files
       : inside(docs, shelf);
   // Files may share a name; the day each was added tells them apart.
   const twins = new Set(docs.map((d) => d.name).filter((n, i, all) => all.indexOf(n) !== i));
@@ -360,7 +365,7 @@ export function MatterFiles({ matter }: { matter: Matter }) {
       </div>
       {feed && <WhatHappened matterId={matter.id} />}
       {(look.isPending || look.error || look.data) && <Found matterId={matter.id} look={look} docs={docs} />}
-      {docs.length > 0 && (
+      {some && (
         <div role="group" aria-label="How files are grouped" className="mb-3 flex gap-1 text-[13px]">
           <Button quiet aria-pressed={sorted} onClick={() => setByKind(true)}>
             legalAI's folders
@@ -371,9 +376,10 @@ export function MatterFiles({ matter }: { matter: Matter }) {
         </div>
       )}
       <div className="flex gap-x-8 gap-y-4 max-md:flex-col">
-        {sorted && docs.length > 0 && (
+        {sorted && (
           <KindShelves
             docs={docs}
+            made={written.length}
             open={kind}
             onOpen={(t) => {
               setKind(t);
@@ -426,7 +432,9 @@ export function MatterFiles({ matter }: { matter: Matter }) {
           </ul>
           {list.isPending && <Waiting>Loading files…</Waiting>}
           {list.error && <ErrorNote error={list.error} retry={() => void list.refetch()} />}
-          {list.data && shown.length === 0 && sending.length === 0 && (
+          {made.error && <ErrorNote error={made.error} retry={() => void made.refetch()} />}
+          {showsMade && <MadeByUs matterId={matter.id} all={written} />}
+          {!showsMade && list.data && shown.length === 0 && sending.length === 0 && (
             <p className="m-0 text-soft">
               {name
                 ? "No file has that in its name."

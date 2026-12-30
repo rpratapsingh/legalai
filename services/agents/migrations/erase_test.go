@@ -195,6 +195,37 @@ func TestErasingAFileReopensTheDraftsThatUsedIt(t *testing.T) {
 	}
 }
 
+// A document keeps its words, but what rested on the erased file must be checked
+// again, in every version, and the document is no longer ready.
+func TestErasingAFileReopensTheDocumentsThatUsedIt(t *testing.T) {
+	w := setup(t)
+	passage := uuid.New()
+	task := w.fill(w.matter, w.doc, passage)
+	document := uuid.New()
+	w.sql("INSERT INTO agents.written_documents (id,firm_id,matter_id,thread_id,task_id,title,made_by,open,version,ready_by,ready_at) VALUES ($1,$2,$3,$1,$4,'Letter',$5,0,2,$5,now())", document, w.firm, w.matter, task, w.asha)
+	for number := 1; number <= 2; number++ {
+		w.sql("INSERT INTO agents.written_versions (id,firm_id,matter_id,document_id,number,made_by,blocks) VALUES (gen_random_uuid(),$1,$2,$3,$4,$5,jsonb_build_array(jsonb_build_object('id',gen_random_uuid(),'kind','paragraph','state','sourced','note','','confirmed',false,'runs',jsonb_build_array(jsonb_build_object('text','The rent is due.')),'sources',jsonb_build_array(jsonb_build_object('passageId',$6::text,'title','zanzibar.pdf','quote','zanzibar'))), jsonb_build_object('id',gen_random_uuid(),'kind','paragraph','state','check','note','','confirmed',true,'runs',jsonb_build_array(jsonb_build_object('text','Dear Sir')),'sources','[]'::jsonb)))",
+			w.firm, w.matter, document, number, w.asha, passage)
+	}
+	w.sql("INSERT INTO agents.events (task_id,number,firm_id,matter_id,key,kind,data) VALUES ($1,9,$2,$3,'w','written_document',jsonb_build_object('writtenDocument',jsonb_build_object('id',$4::text)))", task, w.firm, w.matter, document)
+	id, ids := w.deletion(&w.doc, "erasing"), []string{passage.String()}
+	if n := w.erase(id, ids, true); n != 5 { // both versions, and the task, date and fact beside them
+		t.Errorf("counted %d", n)
+	}
+	w.erase(id, ids, false)
+	if n := w.number("SELECT count(*) FROM agents.written_versions WHERE blocks::text NOT LIKE '%zanzibar%' AND blocks->0->>'state'='check' AND blocks->0->'runs'->0->>'text'='The rent is due.' AND blocks->1->>'confirmed'='true'"); n != 2 || w.erase(id, ids, true) != 0 {
+		t.Errorf("%d versions are as they should be", n)
+	}
+	if w.number("SELECT count(*) FROM agents.written_documents WHERE ready_at IS NULL AND open=1") != 1 || w.number("SELECT count(*) FROM agents.events WHERE kind='written_document'") != 1 {
+		t.Error("the document should be open again, and still be in its thread")
+	}
+	w.sql("DELETE FROM core.deletions")
+	w.erase(w.deletion(nil, "erasing"), nil, false)
+	if n := w.number("SELECT (SELECT count(*) FROM agents.written_documents)+(SELECT count(*) FROM agents.written_versions)"); n != 0 {
+		t.Errorf("%d rows of the matter are left", n)
+	}
+}
+
 func TestErasingAContractRemovesItsReview(t *testing.T) {
 	w := setup(t)
 	for _, doc := range []uuid.UUID{w.doc, uuid.New()} {

@@ -16,7 +16,7 @@ var Tables = []string{"contract_decisions", "contract_edits", "contract_quotes",
 	"draft_edits", "draft_paragraphs", "draft_runs", "draft_sections", "draft_files", "drafts",
 	"cell_edits", "cell_points", "table_cells", "table_rows", "table_columns", "table_fills", "tables",
 	"date_checks", "dates", "time_limits", "statements", "problem_files", "problem_runs", "problems",
-	"parts", "chronology_runs", "part_points", "part_versions", "task_parts", "steps", "task_passages", "turns", "events", "tasks", "facts_left_out", "facts", "briefs", "added_dates"}
+	"parts", "chronology_runs", "part_points", "part_versions", "task_parts", "steps", "task_passages", "turns", "events", "written_versions", "written_documents", "tasks", "facts_left_out", "facts", "briefs", "added_dates"}
 
 // eraseAgents erases, or counts, what the agents keep of a deleted matter or
 // file. It runs as agents_erase (see firmdb.Erase). agents.scrub, which blanks
@@ -61,7 +61,8 @@ func eraseAgents(ctx context.Context, tx pgx.Tx, what firmdb.Erased, passages []
 		+ (SELECT count(*) FROM agents.draft_files WHERE firm_id = $1 AND matter_id = $2 AND file_id = $3)
 		+ (SELECT count(*) FROM agents.draft_paragraphs WHERE firm_id = $1 AND matter_id = $2 AND sources <> agents.scrub(sources, $6, $4))
 		+ (SELECT count(*) FROM agents.facts WHERE firm_id = $1 AND matter_id = $2 AND sources <> agents.scrub(sources, $6, $4))
-		+ (SELECT count(*) FROM agents.briefs WHERE firm_id = $1 AND matter_id = $2 AND paragraphs <> agents.scrub(paragraphs, $6, $4))`,
+		+ (SELECT count(*) FROM agents.briefs WHERE firm_id = $1 AND matter_id = $2 AND paragraphs <> agents.scrub(paragraphs, $6, $4))
+		+ (SELECT count(*) FROM agents.written_versions WHERE firm_id = $1 AND matter_id = $2 AND blocks <> agents.scrub(blocks, $6, $4))`,
 		what.Firm, what.Matter, *what.File, passages, readIt, file).Scan(&n); err != nil {
 		return 0, err
 	}
@@ -76,6 +77,10 @@ func eraseAgents(ctx context.Context, tx pgx.Tx, what firmdb.Erased, passages []
 	ofFile := []any{firm, matter, fileID}
 	scrub := []any{firm, matter, file, passages}
 	steps := []step{
+		// First nobody writes any more: the tasks that read it are stopped, and a save of a
+		// document that is under way is waited for. The steps below then see all there is.
+		{`UPDATE agents.tasks SET status = 'stopped' WHERE id::text = ANY ($1) AND status IN ('working', 'waiting')`, []any{readIt}},
+		{`SELECT 1 FROM agents.written_documents WHERE firm_id = $1 AND matter_id = $2 FOR UPDATE`, []any{firm, matter}},
 		// A review says nothing without its contract, and repeats its words throughout.
 		{`DELETE FROM agents.contract_decisions WHERE review_id IN (SELECT id FROM agents.contract_reviews WHERE firm_id = $1 AND matter_id = $2 AND file_id = $3)`, ofFile},
 		{`DELETE FROM agents.contract_edits WHERE review_id IN (SELECT id FROM agents.contract_reviews WHERE firm_id = $1 AND matter_id = $2 AND file_id = $3)`, ofFile},
@@ -87,6 +92,14 @@ func eraseAgents(ctx context.Context, tx pgx.Tx, what firmdb.Erased, passages []
 		{`UPDATE agents.draft_paragraphs SET sources = agents.scrub(sources, $3, $4), kind = CASE kind WHEN 'sourced' THEN 'check' ELSE kind END,
 			confirmed_by = NULL, confirmed_at = NULL, note = 'A file this rests on was erased.'
 			WHERE firm_id = $1 AND matter_id = $2 AND sources <> agents.scrub(sources, $3, $4)`, scrub},
+		// The same for a document written without a template, in every version of it. It is
+		// counted and opened again first, while the blocks can still be told apart.
+		{`UPDATE agents.written_documents d SET ready_by = NULL, ready_at = NULL, open = (SELECT count(*) FROM jsonb_array_elements(v.blocks) b
+				WHERE b <> agents.scrub(b, $3, $4) OR b->>'state' = 'check' AND NOT (b->>'confirmed')::boolean)
+			FROM agents.written_versions v WHERE v.document_id = d.id AND v.number = d.version AND d.firm_id = $1 AND d.matter_id = $2 AND v.blocks <> agents.scrub(v.blocks, $3, $4)`, scrub},
+		{`UPDATE agents.written_versions SET blocks = (SELECT jsonb_agg(CASE WHEN b <> agents.scrub(b, $3, $4)
+				THEN agents.scrub(b, $3, $4) || '{"state": "check", "confirmed": false, "note": "A file this rests on was erased."}' ELSE b END ORDER BY n) FROM jsonb_array_elements(blocks) WITH ORDINALITY x(b, n))
+			WHERE firm_id = $1 AND matter_id = $2 AND blocks <> agents.scrub(blocks, $3, $4)`, scrub},
 		{`DELETE FROM agents.draft_files WHERE firm_id = $1 AND matter_id = $2 AND file_id = $3`, ofFile},
 		// A fact repeats what the file says, so it goes with the file.
 		{`DELETE FROM agents.facts WHERE firm_id = $1 AND matter_id = $2 AND sources <> agents.scrub(sources, $3, $4)`, scrub},
@@ -109,11 +122,10 @@ func eraseAgents(ctx context.Context, tx pgx.Tx, what firmdb.Erased, passages []
 		{`DELETE FROM agents.part_versions WHERE firm_id = $1 AND matter_id = $2 AND part_id IN (SELECT id FROM agents.task_parts WHERE file_id = $3)`, ofFile},
 		{`DELETE FROM agents.task_parts WHERE firm_id = $1 AND matter_id = $2 AND file_id = $3`, ofFile},
 		{`UPDATE agents.part_points SET sources = agents.scrub(sources, $3, $4) WHERE firm_id = $1 AND matter_id = $2 AND sources <> agents.scrub(sources, $3, $4)`, scrub},
-		// The tasks that read it: stopped, and what they kept of its words, blanked.
-		{`UPDATE agents.tasks SET status = 'stopped' WHERE id::text = ANY ($1) AND status IN ('working', 'waiting')`, []any{readIt}},
+		// What the tasks that read it kept of its words, blanked.
 		{`DELETE FROM agents.turns WHERE task_id::text = ANY ($1)`, []any{readIt}},
 		{`UPDATE agents.steps SET result = '', input = '{}' WHERE task_id::text = ANY ($1)`, []any{readIt}},
-		{`DELETE FROM agents.events WHERE task_id::text = ANY ($1) AND kind NOT IN ('message', 'paragraph', 'counterpoint')`, []any{readIt}},
+		{`DELETE FROM agents.events WHERE task_id::text = ANY ($1) AND kind NOT IN ('message', 'paragraph', 'counterpoint', 'written_document')`, []any{readIt}},
 		{`UPDATE agents.events SET data = agents.scrub(data, $2, $3) WHERE task_id::text = ANY ($1)`, []any{readIt, file, passages}},
 		{`UPDATE agents.task_passages SET body = '(erased)', title = 'Erased file' WHERE firm_id = $1 AND matter_id = $2 AND passage_id::text = ANY ($3)`, []any{firm, matter, passages}},
 	}

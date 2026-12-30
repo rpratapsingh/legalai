@@ -13,6 +13,7 @@ import { Paragraphs, SourceButton } from "./answer";
 import { Outcome, Turn } from "./thread";
 import { Button, Check, ChevronRight, Circle, CircleDot, LoaderCircle, ErrorNote, TriangleAlert } from "./ui";
 import { isOpen, useTask, view } from "./useTask";
+import { DocumentCard } from "./writtendocuments";
 
 /** Says something to a task at work, or answers what it asked. A retry reuses
  *  the same id, so a message cannot arrive twice. */
@@ -112,6 +113,8 @@ export function TaskBlock({
   onAsks,
   onPart,
   onCounterview,
+  onDocument,
+  onWrite,
 }: {
   matterId: string;
   task: Task;
@@ -123,6 +126,9 @@ export function TaskBlock({
   onPart: (partId: string) => void;
   /** Asks what the other side could argue against this answer. */
   onCounterview?: () => void;
+  onDocument: (documentId: string) => void;
+  /** Writes the document that was asked for without a template. */
+  onWrite?: () => void;
 }) {
   const queries = useQueryClient();
   const a = useTask(task, () => {
@@ -198,6 +204,11 @@ export function TaskBlock({
           : v.steps
             ? `Working · ${steps(v.steps)}`
             : "Getting started";
+  // It looked through the firm library for a document, and proposed none.
+  const untemplated =
+    (a.status === "answered" || a.status === "nothing_found") &&
+    v.drafts.length + v.reviews.length === 0 &&
+    v.items.some((x) => x.kind === "step" && x.step.tool === "search_library");
   const shown = v.paragraphs.length + v.counterpoints.length;
   return (
     <Turn asked={task.text} chosen={<Chosen matterId={matterId} of={task} />}>
@@ -254,6 +265,15 @@ export function TaskBlock({
       {v.reviews.map((r) => (
         <ProposedReviewCard key={r.id} matterId={matterId} review={r} canEdit={canEdit} />
       ))}
+      {v.document && <DocumentCard documentId={v.document} onOpen={onDocument} />}
+      {untemplated && canEdit && onWrite && (
+        <div className="my-3 flex flex-wrap items-center gap-3 text-[13px] text-soft">
+          No approved template or playbook was chosen for this.
+          <Button quiet onClick={onWrite}>
+            Write it without a template
+          </Button>
+        </div>
+      )}
       {v.paragraphs.length > 0 && (
         <div className="mt-3">
           <Paragraphs all={v.paragraphs} onSource={onSource} />
@@ -272,7 +292,10 @@ export function TaskBlock({
       <div role="status" className="text-sm text-soft">
         {a.lost && <p>The connection to this work was closed. Reload the page to check your access.</p>}
         {a.status === "working" && !a.lost && v.reading?.state === "reading" && (
-          <p>Another model reads the whole answer against the papers before you see it…</p>
+          <p>
+            Another model reads the whole {task.kind === "document" ? "document" : "answer"} against the papers before
+            you see it…
+          </p>
         )}
         {a.problem ? (
           <p>{a.problem}</p>

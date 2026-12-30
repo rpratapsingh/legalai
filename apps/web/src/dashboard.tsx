@@ -121,7 +121,7 @@ export function Dashboard({ matter }: { matter: Matter }) {
             />
             <Tile to="/matters/$matterId/findings" matterId={matter.id} n={b.counts.risks} what="Risks" />
             <Tile to="/matters/$matterId/dates" matterId={matter.id} n={b.counts.dates} what="Dates found" />
-            <Tile to="/matters/$matterId/drafts" matterId={matter.id} n={b.counts.drafts} what="Documents made" />
+            <Tile to="/matters/$matterId/drafts" matterId={matter.id} n={b.counts.drafts} what="Drafts" />
             <Tile
               to="/matters/$matterId/files"
               matterId={matter.id}

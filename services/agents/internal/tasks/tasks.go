@@ -26,6 +26,7 @@ import (
 	"legalai.local/legalai/libs/go/authz"
 	"legalai.local/legalai/libs/go/guard"
 	"legalai.local/legalai/libs/go/temporalx"
+	"legalai.local/legalai/libs/go/usage"
 	"legalai.local/legalai/libs/go/verifier"
 	"legalai.local/legalai/libs/go/writer"
 	"legalai.local/legalai/recipes"
@@ -50,6 +51,7 @@ type Activities struct {
 	Recipes map[string]recipes.Agent
 	Sources int           // 0 means 16. Small models do better with fewer.
 	Table   recipes.Table // the limits of a table it may propose
+	Draft   recipes.Draft // how a document without a template is written
 	Library corepb.LibraryServiceClient
 	// Preferences is core's: how the person who asked likes answers written.
 	Preferences corepb.PreferenceServiceClient
@@ -154,6 +156,23 @@ func (t task) only() string {
 // Counterview is the recipe that argues the other side's case.
 const Counterview = "counterview"
 
+// Document is the recipe that writes a document without a template. Its words belong
+// to the lawyer who asked, so nothing of them may appear in the thread or in a record
+// that others on the matter can read.
+const Document = "written_document"
+
+func (t task) writesDocument() bool { return t.recipe.Name == Document }
+
+// own names the work of a model call that may hold a document's words. The gateway
+// shows the record of such a call only to the person it was made for.
+func (t task) own(ctx context.Context) context.Context {
+	id, err := uuid.Parse(t.id)
+	if err != nil || !t.writesDocument() {
+		return ctx
+	}
+	return usage.Work(ctx, "task", id, "written")
+}
+
 func (t task) argues() bool { return t.recipe.Name == Counterview }
 
 // proposes says whether this recipe is there to propose a document.
@@ -206,7 +225,7 @@ func (a *Activities) Think(ctx context.Context, id string, n int) (Turn, error) 
 	}); err != nil {
 		return Turn{}, err
 	}
-	said, use, err := a.generate(ctx, &mpb.GenerateRequest{Job: agentTask.recipe.Job, Rules: agentTask.recipe.Rules, Tools: offer, Sources: kept, Turns: history})
+	said, use, err := a.generate(agentTask.own(ctx), &mpb.GenerateRequest{Job: agentTask.recipe.Job, Rules: agentTask.recipe.Rules, Tools: offer, Sources: kept, Turns: history})
 	if err != nil {
 		return Turn{}, job.Plain("the model call", err)
 	}
@@ -476,6 +495,10 @@ func (a *Activities) saveTurn(ctx context.Context, t task, n int, said *mpb.Turn
 			calls = append(calls, c)
 		}
 	}
+	if t.writesDocument() && len(calls) == 0 { // whatever it wrote instead of stopping is kept nowhere
+		said.Blocks = nil
+		text.Reset()
+	}
 	if len(calls) == 0 && text.Len() == 0 {
 		said.Blocks = append(said.Blocks, &mpb.Block{Kind: &mpb.Block_Text{Text: "DONE"}}) // a turn cannot be empty
 	}
@@ -492,7 +515,7 @@ func (a *Activities) saveTurn(ctx context.Context, t task, n int, said *mpb.Turn
 		if err != nil {
 			return err
 		}
-		if note := verifier.Note(text.String(), labels, 400); note != "" && len(calls) > 0 {
+		if note := verifier.Note(text.String(), labels, 400); note != "" && len(calls) > 0 && !t.writesDocument() {
 			if err := t.show(ctx, tx, fmt.Sprintf("note:%d", n), "note", map[string]any{"text": note}); err != nil {
 				return err
 			}

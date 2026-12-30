@@ -12,7 +12,7 @@ import {
 } from "@legalai/api-client";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
-import { type ReactNode, useEffect, useRef, useState } from "react";
+import { type ReactNode, useCallback, useEffect, useRef, useState } from "react";
 import { canEdit, useTasks, useThreads } from "./data";
 import { caseTitle, citation, day, laterLabel, place } from "./format";
 import { AskNext, Confidence, CopyAnswer, HowItGotThere, Paragraphs, PickWords } from "./answer";
@@ -27,6 +27,7 @@ import { FactsFromAnswer, SoFar, ThreadFacts } from "./savedfacts";
 import { Button, Label, Mark, Panel, ErrorNote, TriangleAlert, Waiting } from "./ui";
 import { RecordLink } from "./records";
 import { useAnswer } from "./useAnswer";
+import { WrittenDocumentView } from "./writtendocuments";
 
 /** What was asked, on the right, and the reply beside our mark. */
 export function Turn({ asked, chosen, children }: { asked: string; chosen?: ReactNode; children: ReactNode }) {
@@ -305,6 +306,8 @@ export function ThreadView({ matter, threadId }: { matter: Matter; threadId: str
   const queries = useQueryClient();
   const [source, setSource] = useState<Source>();
   const [part, setPart] = useState<string>(); // an open part, or "all" for the list
+  const [document, setDocument] = useState<string>();
+  const [nextDocument, setNextDocument] = useState<string>(); // waits until the open one can be left
   const thread = useQuery<Thread>({
     queryKey: ["thread", threadId],
     queryFn: () => read(research.GET("/v1/threads/{threadId}", { params: { path: { threadId } } })),
@@ -336,6 +339,21 @@ export function ThreadView({ matter, threadId }: { matter: Matter; threadId: str
   const openPart = (id: string) => {
     setSource(undefined);
     setPart(id);
+  };
+  // Both keep their identity: the document runs them from effects.
+  const bringForward = useCallback(() => {
+    setSource(undefined);
+    setPart(undefined);
+  }, []);
+  const closeDocument = useCallback(() => {
+    setDocument(nextDocument);
+    setNextDocument(undefined);
+  }, [nextDocument]);
+  const openDocument = (id: string) => {
+    setSource(undefined);
+    setPart(undefined);
+    if (document && document !== id) setNextDocument(id);
+    else setDocument(id);
   };
   const turns = [
     ...(thread.data?.questions.map((q) => ({ at: q.askedAt, q, task: undefined })) ?? []),
@@ -425,6 +443,20 @@ export function ThreadView({ matter, threadId }: { matter: Matter; threadId: str
                     onEnd={refresh}
                     onAsks={setAsks}
                     onPart={openPart}
+                    onDocument={openDocument}
+                    onWrite={
+                      active || running || ask.isPending
+                        ? undefined
+                        : () =>
+                            ask.mutate({
+                              ...sameAs(task),
+                              text: task.text,
+                              confirmed: true,
+                              work: true,
+                              kind: "document",
+                              planFirst: false,
+                            })
+                    }
                     onConfirm={() => ask.mutate({ ...sameAs(task), text: task.text, confirmed: true, work: true })}
                     onCounterview={
                       active || running || ask.isPending
@@ -498,6 +530,20 @@ export function ThreadView({ matter, threadId }: { matter: Matter; threadId: str
             onChanged={refresh}
           />
         )
+      )}
+      {document && (
+        <div className={source || part ? "hidden" : "contents"}>
+          <WrittenDocumentView
+            key={document}
+            as="panel"
+            matter={matter}
+            documentId={document}
+            next={nextDocument}
+            onStay={() => setNextDocument(undefined)}
+            onAsks={bringForward}
+            onClose={closeDocument}
+          />
+        </div>
       )}
     </div>
   );

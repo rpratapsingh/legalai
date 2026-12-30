@@ -719,6 +719,126 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/matters/{matterId}/written-documents": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                matterId: components["parameters"]["MatterId"];
+            };
+            cookie?: never;
+        };
+        /** @description Documents written without a template, newest first: the person's own, and those added to the matter. */
+        get: operations["listWrittenDocuments"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/written-documents/{documentId}": {
+        parameters: {
+            query?: {
+                /** @description An earlier version. The one in use when left out. */
+                version?: number;
+            };
+            header?: never;
+            path: {
+                documentId: components["parameters"]["WrittenDocumentId"];
+            };
+            cookie?: never;
+        };
+        /** @description 404 for everyone but the person it was written for, until it is added to the matter. */
+        get: operations["getWrittenDocument"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/written-documents/{documentId}/versions": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                documentId: components["parameters"]["WrittenDocumentId"];
+            };
+            cookie?: never;
+        };
+        get: operations["listWrittenVersions"];
+        put?: never;
+        /** @description Saves the words as a new version, or brings an earlier one back as a new one. 409 when somebody saved since the version it was based on. Sending the same id again saves once. Our code decides what still rests on its sources: a paragraph with other words is the lawyer's own. */
+        post: operations["saveWrittenVersion"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/written-documents/{documentId}/ready": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                documentId: components["parameters"]["WrittenDocumentId"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        /** @description 400 while something is open, 409 when somebody saved since. Any later save takes it back. */
+        put: operations["setWrittenDocumentReady"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/written-documents/{documentId}/add": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                documentId: components["parameters"]["WrittenDocumentId"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** @description Adds it to the matter, for everyone on it. This cannot be taken back. */
+        post: operations["addWrittenDocument"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/written-documents/{documentId}/export": {
+        parameters: {
+            query?: {
+                /** @description The working copy, with the sources and with what is still to be checked. */
+                sources?: boolean;
+            };
+            header?: never;
+            path: {
+                documentId: components["parameters"]["WrittenDocumentId"];
+            };
+            cookie?: never;
+        };
+        /** @description The saved version in use as a Word file. One that is not ready says so at the top. Written to the activity log first. */
+        get: operations["exportWrittenDocument"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/draft-sections/{sectionId}/versions": {
         parameters: {
             query?: never;
@@ -1296,10 +1416,10 @@ export interface components {
             kind?: components["schemas"]["TaskKind"];
         };
         /**
-         * @description A counterview is what the other side could argue, with our reply to each point.
+         * @description A counterview is what the other side could argue, with our reply to each point. A document is written without a template, for the person who asked.
          * @enum {string}
          */
-        TaskKind: "answer" | "counterview";
+        TaskKind: "answer" | "counterview" | "document";
         NewPlanDecision: {
             /** Format: uuid */
             planId: string;
@@ -1404,7 +1524,12 @@ export interface components {
         TaskEvent: {
             number: number;
             /** @enum {string} */
-            kind: "step" | "note" | "plan" | "message" | "question" | "reply" | "paragraph" | "part" | "table" | "draft" | "contract" | "proposed_plan" | "plan_decision" | "counterpoint" | "second_reading";
+            kind: "step" | "note" | "plan" | "message" | "question" | "reply" | "paragraph" | "part" | "table" | "draft" | "contract" | "proposed_plan" | "plan_decision" | "counterpoint" | "second_reading" | "written_document";
+            /** @description Which one was written. Its title and words are only for who may open it. */
+            writtenDocument?: {
+                /** Format: uuid */
+                id: string;
+            };
             table?: components["schemas"]["ProposedTable"];
             draft?: components["schemas"]["ProposedDraft"];
             contract?: components["schemas"]["ProposedReview"];
@@ -1864,6 +1989,97 @@ export interface components {
             files: components["schemas"]["DraftFile"][];
             sections: components["schemas"]["DraftSection"][];
         };
+        WrittenDocumentSummary: {
+            /** Format: uuid */
+            id: string;
+            /** Format: uuid */
+            threadId: string;
+            title: string;
+            /** @description Written for this person. */
+            mine: boolean;
+            /** @description In the matter, for everyone on it. Before that only its own person can open it. */
+            added: boolean;
+            ready: boolean;
+            /** @description How much must be settled before it is ready. */
+            open: number;
+            /** Format: date-time */
+            madeAt: string;
+        };
+        WrittenDocumentList: {
+            documents: components["schemas"]["WrittenDocumentSummary"][];
+        };
+        /** @enum {string} */
+        WrittenBlockKind: "paragraph" | "heading" | "numbered" | "bullet";
+        /** @description Words with one look. */
+        WrittenRun: {
+            text: string;
+            bold?: boolean;
+            italic?: boolean;
+            underline?: boolean;
+        };
+        /** @description One paragraph, heading or point of a list. Sourced passed the checks, check is open until a lawyer settles it, lawyer was written by a person. */
+        WrittenBlock: {
+            /** Format: uuid */
+            id: string;
+            kind: components["schemas"]["WrittenBlockKind"];
+            /** @description 1 to 3 for a heading or a point of a list, 0 for a paragraph. */
+            level: number;
+            runs: components["schemas"]["WrittenRun"][];
+            /** @enum {string} */
+            state: "sourced" | "check" | "lawyer";
+            note: string;
+            confirmed: boolean;
+            sources: components["schemas"]["DraftSource"][];
+        };
+        WrittenDocument: {
+            summary: components["schemas"]["WrittenDocumentSummary"];
+            /** Format: uuid */
+            matterId: string;
+            /** @description The version these words are from. */
+            version: number;
+            /** @description The version in use. */
+            latest: number;
+            blocks: components["schemas"]["WrittenBlock"][];
+        };
+        WrittenVersion: {
+            version: number;
+            /** @description The earlier version it brought back. */
+            copyOf?: number;
+            mine: boolean;
+            /** Format: date-time */
+            madeAt: string;
+        };
+        WrittenVersionList: {
+            versions: components["schemas"]["WrittenVersion"][];
+        };
+        WrittenBlockEdit: {
+            /**
+             * Format: uuid
+             * @description The block these words were in. Left out for a new one.
+             */
+            id?: string;
+            kind: components["schemas"]["WrittenBlockKind"];
+            level?: number;
+            runs: components["schemas"]["WrittenRun"][];
+            /** @description The lawyer says that a marked block is right. A block with a gap cannot be confirmed. */
+            confirmed?: boolean;
+        };
+        /** @description Either title and blocks, or bringBack. */
+        NewWrittenVersion: {
+            /** Format: uuid */
+            id: string;
+            /** @description The version that was open while editing. */
+            basedOn: number;
+            title?: string;
+            blocks?: components["schemas"]["WrittenBlockEdit"][];
+            /** @description The earlier version to use again. */
+            bringBack?: number;
+        };
+        WrittenReady: {
+            ready: boolean;
+            /** @description The version the lawyer saw. */
+            version: number;
+        };
         OutlineSection: {
             /** Format: uuid */
             id: string;
@@ -2301,6 +2517,7 @@ export interface components {
         ReviewId: string;
         RuleId: string;
         DraftId: string;
+        WrittenDocumentId: string;
         SectionId: string;
         ParagraphId: string;
         PartId: string;
@@ -3272,6 +3489,169 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content?: never;
+            };
+        };
+    };
+    listWrittenDocuments: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                matterId: components["parameters"]["MatterId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description ok */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WrittenDocumentList"];
+                };
+            };
+        };
+    };
+    getWrittenDocument: {
+        parameters: {
+            query?: {
+                /** @description An earlier version. The one in use when left out. */
+                version?: number;
+            };
+            header?: never;
+            path: {
+                documentId: components["parameters"]["WrittenDocumentId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description ok */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WrittenDocument"];
+                };
+            };
+        };
+    };
+    listWrittenVersions: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                documentId: components["parameters"]["WrittenDocumentId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description ok */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WrittenVersionList"];
+                };
+            };
+        };
+    };
+    saveWrittenVersion: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                documentId: components["parameters"]["WrittenDocumentId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["NewWrittenVersion"];
+            };
+        };
+        responses: {
+            /** @description saved */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    setWrittenDocumentReady: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                documentId: components["parameters"]["WrittenDocumentId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["WrittenReady"];
+            };
+        };
+        responses: {
+            /** @description saved */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    addWrittenDocument: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                documentId: components["parameters"]["WrittenDocumentId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description added */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    exportWrittenDocument: {
+        parameters: {
+            query?: {
+                /** @description The working copy, with the sources and with what is still to be checked. */
+                sources?: boolean;
+            };
+            header?: never;
+            path: {
+                documentId: components["parameters"]["WrittenDocumentId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description the file */
+            200: {
+                headers: {
+                    "Content-Disposition"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/octet-stream": string;
+                };
             };
         };
     };

@@ -11,3 +11,23 @@
 .pdf-words > :not(.markedContent), .pdf-words .markedContent span:not(.markedContent) { --font-height: 0; --scale-x: 1; --rotate: 0deg; font-size: calc(var(--text-scale-factor) * var(--font-height)); transform: rotate(var(--rotate)) scaleX(var(--scale-x)) scale(var(--min-font-size-inv)); }
 .pdf-words .markedContent { display: contents; }
 .pdf-words ::selection { background: rgb(31 90 166 / .3); color: transparent; }
+/* A document in the editor, and the same words when they are only read. */
+.doc { padding: 1rem 0 2rem; font-size: 15px; line-height: 1.65; outline: none; white-space: pre-wrap; overflow-wrap: anywhere; min-height: 40vh; counter-reset: one two three; }
+.doc :is(p, h1, h2, h3) { margin: 0 0 .7rem; border-left: 2px solid transparent; padding-left: .75rem; min-height: 1.65em; }
+.doc h1 { font-size: 1.25rem; font-weight: 600; }
+.doc h2 { font-size: 1.1rem; font-weight: 600; }
+.doc h3 { font-size: 1rem; font-weight: 600; }
+.doc .doc-check { border-left-color: var(--warn); background: var(--warn-bg); }
+.doc .doc-sourced { border-left-color: var(--ok); }
+.doc .doc-from { display: block; margin: -.4rem 0 .7rem .9rem; font-size: 13px; }
+.doc p[data-list] { position: relative; padding-left: 2.5rem; }
+.doc p[data-level="2"] { padding-left: 4rem; }
+.doc p[data-level="3"] { padding-left: 5.5rem; }
+.doc p[data-list]::before { position: absolute; margin-left: -1.6rem; content: "•"; }
+.doc p[data-list="bullet"][data-level="2"]::before { content: "–"; }
+.doc p[data-list="numbered"][data-level="1"] { counter-increment: one; counter-set: two 0 three 0; }
+.doc p[data-list="numbered"][data-level="2"] { counter-increment: two; counter-set: three 0; }
+.doc p[data-list="numbered"][data-level="3"] { counter-increment: three; }
+.doc p[data-list="numbered"]::before { content: counter(one) "."; }
+.doc p[data-list="numbered"][data-level="2"]::before { content: "(" counter(two, lower-alpha) ")"; }
+.doc p[data-list="numbered"][data-level="3"]::before { content: "(" counter(three, lower-roman) ")"; }

@@ -21,6 +21,7 @@ import { Tables, TableView } from "./tables";
 import { took } from "./task";
 import { AskBox, useAsk } from "./ask";
 import { matterQuery, ThreadView } from "./thread";
+import { WrittenDocumentView } from "./writtendocuments";
 import { Dot, Label, type Look, ErrorNote, SquarePen, Waiting } from "./ui";
 
 const useMatterId = () => useParams({ strict: false }).matterId ?? "";
@@ -177,6 +178,15 @@ export function DraftPage() {
   const { draftId } = useParams({ strict: false });
   const matter = useQuery(matterQuery(useMatterId()));
   return matter.data && draftId ? <DraftView key={draftId} matter={matter.data} draftId={draftId} /> : null;
+}
+export function WrittenDocumentPage() {
+  const { documentId } = useParams({ strict: false });
+  const matter = useQuery(matterQuery(useMatterId()));
+  return matter.data && documentId ? (
+    <div className="flex min-h-0 flex-1">
+      <WrittenDocumentView key={documentId} as="page" matter={matter.data} documentId={documentId} />
+    </div>
+  ) : null;
 }
 export function ContractsTab() {
   const matter = useQuery(matterQuery(useMatterId()));

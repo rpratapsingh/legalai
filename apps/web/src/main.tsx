@@ -25,6 +25,7 @@ import {
   RequisitionsTab,
   ReviewTab,
   WorkTab,
+  WrittenDocumentPage,
 } from "./matter";
 import { LawReview } from "./lawreview";
 import { Preferences } from "./preferences";
@@ -112,6 +113,11 @@ const tables = createRoute({ getParentRoute: () => matter, path: "/tables", comp
 const table = createRoute({ getParentRoute: () => matter, path: "/tables/$tableId", component: TablePage });
 const drafts = createRoute({ getParentRoute: () => matter, path: "/drafts", component: DraftsTab });
 const draft = createRoute({ getParentRoute: () => matter, path: "/drafts/$draftId", component: DraftPage });
+const writtenDocument = createRoute({
+  getParentRoute: () => matter,
+  path: "/written-documents/$documentId",
+  component: WrittenDocumentPage,
+});
 const contracts = createRoute({ getParentRoute: () => matter, path: "/contract-reviews", component: ContractsTab });
 const contract = createRoute({
   getParentRoute: () => matter,
@@ -156,6 +162,7 @@ const router = createRouter({
       table,
       drafts,
       draft,
+      writtenDocument,
       contracts,
       contract,
       files,
