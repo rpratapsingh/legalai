@@ -21,6 +21,9 @@ the code would differ, the screen's word wins.
 | A legal hold | Legal holds | `/legal-holds` | `core.legal_holds` | `LegalHold` |
 | A sum in an answer | the sum with its working | `calculation` | `research.paragraphs.calculation` | `Calculation`, package `sums` |
 | A table in an answer | the table in the answer | `table` | `research.paragraphs.answer_table` | `AnswerTable`, `writer.Table` |
+| The files a question may read | Sources | `fileIds` | `file_ids` | `Files`, `fileIds` |
+| A thread a question names | the thread, after an `@` | `readThreads` | `read_threads` | `Threads`, `readThreads` |
+| A better wording of a question | a clearer way to ask it | `/clearer-question` | not kept | package `clearer` |
 | The law review | Law review | `/law-review`, `/law-review-codes` | `corpus` tables | `LawReview`, package `lawreview` |
 | A firm | firm | firm | firm | package `firmdb` |
 

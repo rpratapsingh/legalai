@@ -634,6 +634,7 @@ const (
 	ActivityService_CheckUsage_FullMethodName         = "/legalai.core.v1.ActivityService/CheckUsage"
 	ActivityService_LogUse_FullMethodName             = "/legalai.core.v1.ActivityService/LogUse"
 	ActivityService_ListUnsureReadings_FullMethodName = "/legalai.core.v1.ActivityService/ListUnsureReadings"
+	ActivityService_CheckFiles_FullMethodName         = "/legalai.core.v1.ActivityService/CheckFiles"
 )
 
 // ActivityServiceClient is the client API for ActivityService service.
@@ -651,6 +652,9 @@ type ActivityServiceClient interface {
 	// Lines that were read two ways and that no lawyer has settled. Empty when the
 	// person is not on the matter.
 	ListUnsureReadings(ctx context.Context, in *ListUnsureReadingsRequest, opts ...grpc.CallOption) (*ListUnsureReadingsResponse, error)
+	// NOT_FOUND unless each is a file of this matter that is ready and that the
+	// person can open.
+	CheckFiles(ctx context.Context, in *CheckFilesRequest, opts ...grpc.CallOption) (*CheckFilesResponse, error)
 }
 
 type activityServiceClient struct {
@@ -691,6 +695,16 @@ func (c *activityServiceClient) ListUnsureReadings(ctx context.Context, in *List
 	return out, nil
 }
 
+func (c *activityServiceClient) CheckFiles(ctx context.Context, in *CheckFilesRequest, opts ...grpc.CallOption) (*CheckFilesResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(CheckFilesResponse)
+	err := c.cc.Invoke(ctx, ActivityService_CheckFiles_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
 // ActivityServiceServer is the server API for ActivityService service.
 // All implementations must embed UnimplementedActivityServiceServer
 // for forward compatibility.
@@ -706,6 +720,9 @@ type ActivityServiceServer interface {
 	// Lines that were read two ways and that no lawyer has settled. Empty when the
 	// person is not on the matter.
 	ListUnsureReadings(context.Context, *ListUnsureReadingsRequest) (*ListUnsureReadingsResponse, error)
+	// NOT_FOUND unless each is a file of this matter that is ready and that the
+	// person can open.
+	CheckFiles(context.Context, *CheckFilesRequest) (*CheckFilesResponse, error)
 	mustEmbedUnimplementedActivityServiceServer()
 }
 
@@ -724,6 +741,9 @@ func (UnimplementedActivityServiceServer) LogUse(context.Context, *LogUseRequest
 }
 func (UnimplementedActivityServiceServer) ListUnsureReadings(context.Context, *ListUnsureReadingsRequest) (*ListUnsureReadingsResponse, error) {
 	return nil, status.Error(codes.Unimplemented, "method ListUnsureReadings not implemented")
+}
+func (UnimplementedActivityServiceServer) CheckFiles(context.Context, *CheckFilesRequest) (*CheckFilesResponse, error) {
+	return nil, status.Error(codes.Unimplemented, "method CheckFiles not implemented")
 }
 func (UnimplementedActivityServiceServer) mustEmbedUnimplementedActivityServiceServer() {}
 func (UnimplementedActivityServiceServer) testEmbeddedByValue()                         {}
@@ -800,6 +820,24 @@ func _ActivityService_ListUnsureReadings_Handler(srv interface{}, ctx context.Co
 	return interceptor(ctx, in, info, handler)
 }
 
+func _ActivityService_CheckFiles_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(CheckFilesRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(ActivityServiceServer).CheckFiles(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: ActivityService_CheckFiles_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(ActivityServiceServer).CheckFiles(ctx, req.(*CheckFilesRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
 // ActivityService_ServiceDesc is the grpc.ServiceDesc for ActivityService service.
 // It's only intended for direct use with grpc.RegisterService,
 // and not to be introspected or modified (even as a copy)
@@ -818,6 +856,10 @@ var ActivityService_ServiceDesc = grpc.ServiceDesc{
 		{
 			MethodName: "ListUnsureReadings",
 			Handler:    _ActivityService_ListUnsureReadings_Handler,
+		},
+		{
+			MethodName: "CheckFiles",
+			Handler:    _ActivityService_CheckFiles_Handler,
 		},
 	},
 	Streams:  []grpc.StreamDesc{},

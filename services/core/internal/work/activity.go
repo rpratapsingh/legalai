@@ -76,6 +76,36 @@ func (a *Activity) ListUnsureReadings(ctx context.Context, in *pb.ListUnsureRead
 	return out, nil
 }
 
+// CheckFiles does not say which file is unknown.
+func (a *Activity) CheckFiles(ctx context.Context, in *pb.CheckFilesRequest) (*pb.CheckFilesResponse, error) {
+	matter, err := uuid.Parse(in.MatterId)
+	if err != nil || len(in.FileIds) == 0 || len(in.FileIds) > 1000 {
+		return nil, status.Error(codes.InvalidArgument, "send a matter and up to 1000 files")
+	}
+	files := make([]uuid.UUID, len(in.FileIds))
+	for i, id := range in.FileIds {
+		if files[i], err = uuid.Parse(id); err != nil {
+			return nil, status.Error(codes.InvalidArgument, "send file IDs")
+		}
+	}
+	// On the main database, because a file may have become ready a moment ago. The
+	// row rules leave out a hidden matter and what is in the trash.
+	if err := a.DB.Write(ctx, authz.From(ctx), func(tx pgx.Tx) error {
+		var missing bool
+		if err := tx.QueryRow(ctx, `SELECT EXISTS (SELECT 1 FROM unnest($2::uuid[]) w(id) WHERE NOT EXISTS (
+			SELECT 1 FROM core.files f WHERE f.id = w.id AND f.matter_id = $1 AND f.status = 'ready'))`, matter, files).Scan(&missing); err != nil {
+			return err
+		}
+		if missing {
+			return pgx.ErrNoRows
+		}
+		return nil
+	}); err != nil {
+		return nil, rpcerr.Status(ctx, "files", err)
+	}
+	return &pb.CheckFilesResponse{}, nil
+}
+
 // Decisions is for agents, as the lawyer deciding about the AI's work.
 type Decisions struct {
 	pb.UnimplementedDecisionServiceServer

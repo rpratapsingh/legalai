@@ -67,21 +67,42 @@ func (e AnswerSection) Valid() bool {
 	}
 }
 
+// Defines values for ClearerQuestionOutcome.
+const (
+	ClearerQuestionOutcomeClearer ClearerQuestionOutcome = "clearer"
+	ClearerQuestionOutcomeRefused ClearerQuestionOutcome = "refused"
+	ClearerQuestionOutcomeSame    ClearerQuestionOutcome = "same"
+)
+
+// Valid indicates whether the value is a known member of the ClearerQuestionOutcome enum.
+func (e ClearerQuestionOutcome) Valid() bool {
+	switch e {
+	case ClearerQuestionOutcomeClearer:
+		return true
+	case ClearerQuestionOutcomeRefused:
+		return true
+	case ClearerQuestionOutcomeSame:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for ConfidenceLevel.
 const (
-	High   ConfidenceLevel = "high"
-	Low    ConfidenceLevel = "low"
-	Medium ConfidenceLevel = "medium"
+	ConfidenceLevelHigh   ConfidenceLevel = "high"
+	ConfidenceLevelLow    ConfidenceLevel = "low"
+	ConfidenceLevelMedium ConfidenceLevel = "medium"
 )
 
 // Valid indicates whether the value is a known member of the ConfidenceLevel enum.
 func (e ConfidenceLevel) Valid() bool {
 	switch e {
-	case High:
+	case ConfidenceLevelHigh:
 		return true
-	case Low:
+	case ConfidenceLevelLow:
 		return true
-	case Medium:
+	case ConfidenceLevelMedium:
 		return true
 	default:
 		return false
@@ -142,6 +163,27 @@ func (e LaterKind) Valid() bool {
 	case Referred:
 		return true
 	case Superseded:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for Length.
+const (
+	LengthLong   Length = "long"
+	LengthMedium Length = "medium"
+	LengthShort  Length = "short"
+)
+
+// Valid indicates whether the value is a known member of the Length enum.
+func (e Length) Valid() bool {
+	switch e {
+	case LengthLong:
+		return true
+	case LengthMedium:
+		return true
+	case LengthShort:
 		return true
 	default:
 		return false
@@ -373,6 +415,18 @@ type CalculationFigure struct {
 	Written string  `json:"written"`
 }
 
+// ClearerQuestion defines model for ClearerQuestion.
+type ClearerQuestion struct {
+	// Outcome same: no better wording was found that says only what the question says. refused: it is not legal work.
+	Outcome ClearerQuestionOutcome `json:"outcome"`
+
+	// Text The proposed wording. Empty unless the outcome is clearer.
+	Text string `json:"text"`
+}
+
+// ClearerQuestionOutcome same: no better wording was found that says only what the question says. refused: it is not legal work.
+type ClearerQuestionOutcome string
+
 // CodeRule defines model for CodeRule.
 type CodeRule struct {
 	Confirmed bool   `json:"confirmed"`
@@ -439,6 +493,9 @@ type LaterTreatment struct {
 	FollowedBy       int          `json:"followedBy"`
 	JudgmentsChecked int          `json:"judgmentsChecked"`
 }
+
+// Length How much to write. Medium when left out.
+type Length string
 
 // ModelCall defines model for ModelCall.
 type ModelCall struct {
@@ -514,12 +571,21 @@ type ModelCallSummaryOutcome string
 // NewQuestion defines model for NewQuestion.
 type NewQuestion struct {
 	// Confirmed The person said this is for their matter.
-	Confirmed *bool              `json:"confirmed,omitempty"`
-	Id        openapi_types.UUID `json:"id"`
+	Confirmed *bool `json:"confirmed,omitempty"`
+
+	// FileIds Read only these files of the matter. Every file when left out.
+	FileIds *[]openapi_types.UUID `json:"fileIds,omitempty"`
+	Id      openapi_types.UUID    `json:"id"`
+
+	// Length How much to write. Medium when left out.
+	Length *Length `json:"length,omitempty"`
 
 	// LookIn Where to look. Both when left out.
 	LookIn *NewQuestionLookIn `json:"lookIn,omitempty"`
-	Text   string             `json:"text"`
+
+	// ReadThreads Other threads of this matter to take into account. What was asked and answered there is context; it is never a source.
+	ReadThreads *[]openapi_types.UUID `json:"readThreads,omitempty"`
+	Text        string                `json:"text"`
 
 	// ThreadId Leave out to start a new thread.
 	ThreadId *openapi_types.UUID `json:"threadId,omitempty"`
@@ -582,13 +648,20 @@ type Question struct {
 	AskedAt time.Time `json:"askedAt"`
 
 	// Confidence How well the points are backed, worked out by our code from the checks each one passed. It does not say that the answer is right.
-	Confidence  *Confidence        `json:"confidence,omitempty"`
-	Id          openapi_types.UUID `json:"id"`
-	KeywordOnly bool               `json:"keywordOnly"`
-	LookIn      QuestionLookIn     `json:"lookIn"`
-	Paragraphs  []Paragraph        `json:"paragraphs"`
-	Removed     int                `json:"removed"`
-	RemovedWhy  []RemovedWhy       `json:"removedWhy"`
+	Confidence *Confidence `json:"confidence,omitempty"`
+
+	// FileIds The only files it could read. Empty for every file.
+	FileIds     []openapi_types.UUID `json:"fileIds"`
+	Id          openapi_types.UUID   `json:"id"`
+	KeywordOnly bool                 `json:"keywordOnly"`
+
+	// Length How much to write. Medium when left out.
+	Length      Length         `json:"length"`
+	LookIn      QuestionLookIn `json:"lookIn"`
+	Paragraphs  []Paragraph    `json:"paragraphs"`
+	ReadThreads []ReadThread   `json:"readThreads"`
+	Removed     int            `json:"removed"`
+	RemovedWhy  []RemovedWhy   `json:"removedWhy"`
 
 	// Retried The first reply failed its checks, so this is the second.
 	Retried bool `json:"retried"`
@@ -601,6 +674,14 @@ type Question struct {
 
 // QuestionLookIn defines model for Question.LookIn.
 type QuestionLookIn string
+
+// ReadThread defines model for ReadThread.
+type ReadThread struct {
+	// Answers How many quick answers were read from it. 0 when it holds only longer work, which a quick answer does not read.
+	Answers int                `json:"answers"`
+	Id      openapi_types.UUID `json:"id"`
+	Title   string             `json:"title"`
+}
 
 // RemovedWhy defines model for RemovedWhy.
 type RemovedWhy struct {
@@ -689,6 +770,11 @@ type MatterId = openapi_types.UUID
 // QuestionId defines model for QuestionId.
 type QuestionId = openapi_types.UUID
 
+// ClearerQuestionJSONBody defines body for ClearerQuestion for application/json ContentType.
+type ClearerQuestionJSONBody struct {
+	Text string `json:"text"`
+}
+
 // ListModelCallsParams defines parameters for ListModelCalls.
 type ListModelCallsParams struct {
 	// Work Only the calls for one piece of work, such as question:<id> or table:<id>.
@@ -703,6 +789,9 @@ type SectionNotesJSONBody struct {
 	Text string `json:"text"`
 }
 
+// ClearerQuestionJSONRequestBody defines body for ClearerQuestion for application/json ContentType.
+type ClearerQuestionJSONRequestBody ClearerQuestionJSONBody
+
 // AskJSONRequestBody defines body for Ask for application/json ContentType.
 type AskJSONRequestBody = NewQuestion
 
@@ -714,6 +803,9 @@ type ServerInterface interface {
 
 	// (GET /v1/act-sections/{versionId})
 	GetActSection(w http.ResponseWriter, r *http.Request, versionId openapi_types.UUID)
+
+	// (POST /v1/matters/{matterId}/clearer-question)
+	ClearerQuestion(w http.ResponseWriter, r *http.Request, matterId MatterId)
 
 	// (GET /v1/matters/{matterId}/file-passages/{passageId})
 	GetFilePassage(w http.ResponseWriter, r *http.Request, matterId MatterId, passageId openapi_types.UUID)
@@ -748,6 +840,11 @@ type Unimplemented struct{}
 
 // (GET /v1/act-sections/{versionId})
 func (_ Unimplemented) GetActSection(w http.ResponseWriter, r *http.Request, versionId openapi_types.UUID) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// (POST /v1/matters/{matterId}/clearer-question)
+func (_ Unimplemented) ClearerQuestion(w http.ResponseWriter, r *http.Request, matterId MatterId) {
 	w.WriteHeader(http.StatusNotImplemented)
 }
 
@@ -822,6 +919,32 @@ func (siw *ServerInterfaceWrapper) GetActSection(w http.ResponseWriter, r *http.
 
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		siw.Handler.GetActSection(w, r, versionId)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// ClearerQuestion operation middleware
+func (siw *ServerInterfaceWrapper) ClearerQuestion(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "matterId" -------------
+	var matterId MatterId
+
+	err = runtime.BindStyledParameterWithOptions("simple", "matterId", chi.URLParam(r, "matterId"), &matterId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "matterId", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ClearerQuestion(w, r, matterId)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -1221,6 +1344,9 @@ func HandlerWithOptions(si ServerInterface, options ChiServerOptions) http.Handl
 		r.Post(options.BaseURL+"/v1/matters/{matterId}/questions", wrapper.Ask)
 	})
 	r.Group(func(r chi.Router) {
+		r.Post(options.BaseURL+"/v1/matters/{matterId}/clearer-question", wrapper.ClearerQuestion)
+	})
+	r.Group(func(r chi.Router) {
 		r.Get(options.BaseURL+"/v1/threads/{threadId}", wrapper.GetThread)
 	})
 	r.Group(func(r chi.Router) {
@@ -1259,6 +1385,29 @@ type GetActSectionResponseObject interface {
 type GetActSection200JSONResponse ActSection
 
 func (response GetActSection200JSONResponse) VisitGetActSectionResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ClearerQuestionRequestObject struct {
+	MatterId MatterId `json:"matterId"`
+	Body     *ClearerQuestionJSONRequestBody
+}
+
+type ClearerQuestionResponseObject interface {
+	VisitClearerQuestionResponse(w http.ResponseWriter) error
+}
+
+type ClearerQuestion200JSONResponse ClearerQuestion
+
+func (response ClearerQuestion200JSONResponse) VisitClearerQuestionResponse(w http.ResponseWriter) error {
 
 	var buf bytes.Buffer
 	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
@@ -1472,6 +1621,9 @@ type StrictServerInterface interface {
 	// (GET /v1/act-sections/{versionId})
 	GetActSection(ctx context.Context, request GetActSectionRequestObject) (GetActSectionResponseObject, error)
 
+	// (POST /v1/matters/{matterId}/clearer-question)
+	ClearerQuestion(ctx context.Context, request ClearerQuestionRequestObject) (ClearerQuestionResponseObject, error)
+
 	// (GET /v1/matters/{matterId}/file-passages/{passageId})
 	GetFilePassage(ctx context.Context, request GetFilePassageRequestObject) (GetFilePassageResponseObject, error)
 
@@ -1561,6 +1713,39 @@ func (sh *strictHandler) GetActSection(w http.ResponseWriter, r *http.Request, v
 		sh.options.ResponseErrorHandlerFunc(w, r, err)
 	} else if validResponse, ok := response.(GetActSectionResponseObject); ok {
 		if err := validResponse.VisitGetActSectionResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// ClearerQuestion operation middleware
+func (sh *strictHandler) ClearerQuestion(w http.ResponseWriter, r *http.Request, matterId MatterId) {
+	var request ClearerQuestionRequestObject
+
+	request.MatterId = matterId
+
+	var body ClearerQuestionJSONRequestBody
+	if err := runtime.BindJSONBody(r, &body); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.ClearerQuestion(ctx, request.(ClearerQuestionRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "ClearerQuestion")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(ClearerQuestionResponseObject); ok {
+		if err := validResponse.VisitClearerQuestionResponse(w); err != nil {
 			sh.options.ResponseErrorHandlerFunc(w, r, err)
 		}
 	} else if response != nil {

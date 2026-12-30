@@ -77,6 +77,7 @@ test-flow:   ## Use the whole product through the real gateway (needs `make dev`
 	cd infra/local && ../../services/docproc/.venv/bin/python test_review.py
 	cd infra/local && ../../services/docproc/.venv/bin/python test_requisitions.py
 	cd infra/local && ../../services/docproc/.venv/bin/python test_answers.py
+	cd infra/local && ../../services/docproc/.venv/bin/python test_asking.py
 	cd infra/local && ../../services/docproc/.venv/bin/python test_tables.py
 	cd infra/local && ../../services/docproc/.venv/bin/python test_drafts.py
 	cd infra/local && ../../services/docproc/.venv/bin/python test_contracts.py

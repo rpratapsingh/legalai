@@ -43,6 +43,9 @@ type Question struct {
 	LookIn    string
 	Matter    string
 	Who       authz.AccessScope
+	Files     []string   // read only these files of the matter; empty for all
+	Named     []Exchange // from the threads the lawyer named
+	Length    string     // short, medium or long
 }
 
 type Engine struct {
@@ -87,7 +90,7 @@ type Out struct {
 func (e *Engine) Run(ctx context.Context, asked Question, out Out) (Result, error) {
 	question, confirmed := asked.Text, asked.Confirmed
 	var decision guard.Decision
-	var law, files []Source
+	var law, files, again []Source
 	var lawWords, fileWords bool // only exact words could be searched
 	var unsure []writer.Unsure
 	var lawClose, fileClose float64 // how close the best passage is
@@ -114,7 +117,7 @@ func (e *Engine) Run(ctx context.Context, asked Question, out Out) (Result, erro
 			}
 			lawWords, lawClose = r.KeywordOnly, r.Closeness
 			for _, p := range r.Passages {
-				law = append(law, Source{Kind: Law, ID: p.Id, Title: p.Title, Text: p.Text, Citations: p.Citations, Decided: p.Decided, Paragraph: int(p.Paragraph), Page: int(p.PageFrom), SourceID: p.SourceId})
+				law = append(law, fromLaw(p))
 			}
 			return nil
 		})
@@ -123,13 +126,13 @@ func (e *Engine) Run(ctx context.Context, asked Question, out Out) (Result, erro
 		group.Go(func() error {
 			// A failure here stops the answer. Leaving the case files out without
 			// saying so would mislead.
-			r, err := e.Files.SearchMatter(authz.Pass(gctx, asked.Who), &spb.SearchMatterRequest{MatterId: asked.Matter, Query: question, Limit: limit})
+			r, err := e.Files.SearchMatter(authz.Pass(gctx, asked.Who), &spb.SearchMatterRequest{MatterId: asked.Matter, Query: question, Limit: limit, FileIds: asked.Files})
 			if err != nil {
 				return err
 			}
 			fileWords, fileClose = r.KeywordOnly, r.Closeness
 			for _, p := range r.Passages {
-				files = append(files, Source{Kind: File, ID: p.Id, Title: p.FileName, Text: p.Text, Page: int(p.Page), InFile: p.FileId})
+				files = append(files, fromFile(p))
 			}
 			return nil
 		})
@@ -145,6 +148,12 @@ func (e *Engine) Run(ctx context.Context, asked Question, out Out) (Result, erro
 				unsure = append(unsure, writer.Unsure{FileID: l.FileId, Page: int(l.Page), ReadAs: l.ReadAs, Second: l.Second})
 			}
 			return nil
+		})
+	}
+	if len(asked.Named) > 0 {
+		group.Go(func() (err error) {
+			again, err = e.reread(gctx, asked, max(int(limit)/2, 1))
+			return err
 		})
 	}
 	err := group.Wait()
@@ -163,7 +172,12 @@ func (e *Engine) Run(ctx context.Context, asked Question, out Out) (Result, erro
 		return Result{}, err
 	}
 	res := Result{Outcome: NothingFound, KeywordOnly: lawWords || fileWords, Reasons: map[verifier.Reason]int{}}
-	found := share(int(limit), files, law, fileClose, lawClose)
+	if len(asked.Files) > 0 {
+		fileClose = 0 // the lawyer chose them, so they are not beside the point
+	}
+	known := func(s Source) bool { return slices.ContainsFunc(again, func(a Source) bool { return a.ID == s.ID }) }
+	files, law = slices.DeleteFunc(files, known), slices.DeleteFunc(law, known)
+	found := append(again, share(int(limit)-len(again), files, law, fileClose, lawClose)...)
 	if len(found) == 0 {
 		return res, nil
 	}
@@ -171,7 +185,7 @@ func (e *Engine) Run(ctx context.Context, asked Question, out Out) (Result, erro
 		return res, err
 	}
 	res.Read = found
-	w, err := writer.Writer{Models: e.Models, Unsure: unsure}.Compose(ctx, question, found, out.Paragraph)
+	w, err := writer.Writer{Models: e.Models, Unsure: unsure, Length: asked.Length, Context: earlier(asked.Named)}.Compose(ctx, question, found, out.Paragraph)
 	res.AskNext = w.AskNext
 	res.Removed, res.Reasons, res.BadReply, res.Retried = w.Removed, w.Reasons, w.BadReply, w.Retried
 	if w.Shown > 0 {

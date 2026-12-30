@@ -6,6 +6,7 @@ import (
 	"errors"
 	"fmt"
 	"regexp"
+	"slices"
 	"strings"
 	"time"
 
@@ -34,6 +35,7 @@ type call struct {
 	task   string
 	matter uuid.UUID
 	who    authz.AccessScope
+	files  []string // the only files the lawyer lets it read; empty for all
 	input  input
 }
 
@@ -228,7 +230,10 @@ func (a *Activities) ready(ctx context.Context, c call) ([]*corepb.ReadyFile, er
 	if err != nil {
 		return nil, err
 	}
-	return r.Files, nil
+	if len(c.files) == 0 {
+		return r.Files, nil
+	}
+	return slices.DeleteFunc(r.Files, func(f *corepb.ReadyFile) bool { return !slices.Contains(c.files, f.Id) }), nil
 }
 
 func (a *Activities) listFiles(ctx context.Context, c call) (outcome, error) {
@@ -279,7 +284,7 @@ func (a *Activities) searchFiles(ctx context.Context, c call) (outcome, error) {
 	if err != nil {
 		return outcome{}, err
 	}
-	r, err := a.Files.SearchMatter(authz.Pass(ctx, c.who), &spb.SearchMatterRequest{MatterId: c.matter.String(), Query: q, Limit: perSearch})
+	r, err := a.Files.SearchMatter(authz.Pass(ctx, c.who), &spb.SearchMatterRequest{MatterId: c.matter.String(), Query: q, Limit: perSearch, FileIds: c.files})
 	if err != nil {
 		return outcome{}, err
 	}
@@ -569,7 +574,7 @@ func (a *Activities) listDates(ctx context.Context, c call) (outcome, error) {
 	var out outcome
 	lines := 0
 	err := a.Base.DB.Write(ctx, c.who, func(tx pgx.Tx) error {
-		rows, err := tx.Query(ctx, `SELECT passage_id::text, file_name, page, sentence, day, no_year, kind FROM agents.dates WHERE matter_id=$1 AND review<>'dismissed' AND kind<>'reference' ORDER BY no_year, day, position LIMIT 40`, c.matter)
+		rows, err := tx.Query(ctx, `SELECT passage_id::text, file_name, page, sentence, day, no_year, kind FROM agents.dates WHERE matter_id=$1 AND review<>'dismissed' AND kind<>'reference' AND (cardinality($2::uuid[])=0 OR file_id=ANY($2)) ORDER BY no_year, day, position LIMIT 40`, c.matter, append([]string{}, c.files...))
 		if err != nil {
 			return err
 		}

@@ -74,6 +74,35 @@ type Writer struct {
 	// Unsure lists the lines of scans that were read two ways and that nobody has
 	// settled. A figure that rests on one is shown with a warning.
 	Unsure []Unsure
+	// Length is Short or Long. Anything else leaves it to the model.
+	Length string
+	// Context is told to the model before the question. It is no source, so nothing
+	// can rest on it, and the model that checks each claim never sees it.
+	Context string
+}
+
+const (
+	Short = "short"
+	Long  = "long"
+)
+
+// mostShort is how many points a short answer has, whatever the model wrote.
+const mostShort = 2
+
+// prompt puts the question after what was said before, so the fixed part of what
+// the model is told never changes.
+func (w Writer) prompt(question string) string {
+	p := "Question:\n" + question
+	if w.Context != "" {
+		p = w.Context + "\n\n" + p
+	}
+	switch w.Length {
+	case Short:
+		p += "\n\nKeep it short: one or two short paragraphs with only what answers the question."
+	case Long:
+		p += "\n\nAnswer in detail. Give each point that the sources support a paragraph of its own, with its conditions and exceptions."
+	}
+	return p
 }
 
 const rules = `You help lawyers in India research the law and work on their case files.
@@ -144,7 +173,7 @@ func (w Writer) once(ctx context.Context, question string, passages []Source, fo
 	var next []string       // the same
 	group.Go(func() error { // 1. the model writes
 		err := stream(gctx, w.Models, &mpb.GenerateRequest{Job: cmp.Or(w.Job, "research_answer"), Rules: form.rules, Sources: sources, JsonSchema: form.schema,
-			Turns: []*mpb.Turn{{Role: mpb.Turn_ROLE_USER, Text: "Question:\n" + question + more}}}, pw)
+			Turns: []*mpb.Turn{{Role: mpb.Turn_ROLE_USER, Text: w.prompt(question) + more}}}, pw)
 		pw.CloseWithError(err)
 		return err
 	})
@@ -172,6 +201,9 @@ func (w Writer) once(ctx context.Context, question string, passages []Source, fo
 	})
 	group.Go(func() error { // 3. each is checked, then shown
 		for sent := range written {
+			if w.Length == Short && res.Shown == mostShort {
+				continue // not checked and not shown, so it does not count as removed
+			}
 			if sent.Calculation != nil || sent.Table != nil {
 				made, why, err := w.worked(gctx, sent, &res, given, byLabel, files, support)
 				if err != nil {

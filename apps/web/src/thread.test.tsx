@@ -3,7 +3,8 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { act, cleanup, render, renderHook, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
-import { AskBox, Later, QuestionBlock, useAsk } from "./thread";
+import { AskBox, useAsk } from "./ask";
+import { Later, QuestionBlock } from "./thread";
 
 class Stream extends EventTarget {
   static CLOSED = 2;
@@ -49,6 +50,9 @@ const question = (over: Partial<Question> = {}): Question => ({
   keywordOnly: false,
   paragraphs: [],
   lookIn: "both",
+  fileIds: [],
+  readThreads: [],
+  length: "medium",
   sourcesRead: [],
   removedWhy: [],
   retried: false,
@@ -101,12 +105,19 @@ test("a case file is named as a file, never as a judgment", () => {
   expect(screen.getByRole("button", { name: "Supply AGREEMENT.pdf, page 3" })).toBeTruthy();
 });
 
+const renderBox = (onAsk: () => Promise<unknown>) =>
+  render(
+    <QueryClientProvider client={new QueryClient()}>
+      <AskBox label="Ask" busy={false} error={null} onAsk={onAsk} />
+    </QueryClientProvider>,
+  );
+
 test("the question says where to look", async () => {
   const onAsk = vi.fn(async () => undefined);
-  render(<AskBox label="Ask" busy={false} error={null} onAsk={onAsk} />);
+  renderBox(onAsk);
   await userEvent.selectOptions(screen.getByLabelText("Look in"), "files");
   await userEvent.type(screen.getByLabelText("Ask"), "Notice period?{enter}");
-  expect(onAsk).toHaveBeenCalledWith("Notice period?", "files", false);
+  expect(onAsk).toHaveBeenCalledWith(expect.objectContaining({ text: "Notice period?", lookIn: "files", work: false }));
 });
 
 test("text from a document is shown as text, never run as a page", () => {
@@ -180,7 +191,7 @@ test("a stream that keeps sending what cannot be read is given up", async () => 
 }, 15000);
 
 test("a failed question keeps its text", async () => {
-  render(<AskBox label="Ask" busy={false} error={null} onAsk={() => Promise.reject(new Error("offline"))} />);
+  renderBox(() => Promise.reject(new Error("offline")));
   await userEvent.type(screen.getByLabelText("Ask"), "My long question{enter}");
   expect((screen.getByLabelText("Ask") as HTMLTextAreaElement).value).toBe("My long question");
 });

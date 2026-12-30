@@ -5,6 +5,7 @@ import {
   core,
   type Me,
   type Matter,
+  type MatterFile,
   read,
   research,
   type Task,
@@ -24,8 +25,17 @@ export const useClients = () =>
   useQuery<Client[]>({ queryKey: ["clients"], queryFn: async () => (await read(core.GET("/v1/clients"))).clients });
 export const useMatters = () =>
   useQuery<Matter[]>({ queryKey: ["matters"], queryFn: async () => (await read(core.GET("/v1/matters"))).matters });
-export const useThreads = (matterId: string) =>
+/** The files of a matter, asked for only when they are needed. */
+export const useMatterFiles = (matterId: string, wanted = true) =>
+  useQuery<MatterFile[]>({
+    queryKey: ["files", matterId],
+    enabled: wanted,
+    queryFn: async () =>
+      (await read(core.GET("/v1/matters/{matterId}/files", { params: { path: { matterId } } }))).files,
+  });
+export const useThreads = (matterId: string, wanted = true) =>
   useQuery<ThreadSummary[]>({
+    enabled: wanted,
     queryKey: ["threads", matterId],
     queryFn: async () =>
       (await read(research.GET("/v1/matters/{matterId}/threads", { params: { path: { matterId } } }))).threads,

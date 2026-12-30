@@ -117,10 +117,12 @@ func (*OpenThreadResponse) Descriptor() ([]byte, []int) {
 	return file_legalai_research_v1_research_proto_rawDescGZIP(), []int{1}
 }
 
+// A thread of another matter is not found.
 type ReadThreadRequest struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
 	ThreadId      string                 `protobuf:"bytes,1,opt,name=thread_id,json=threadId,proto3" json:"thread_id,omitempty"`
 	Limit         int32                  `protobuf:"varint,2,opt,name=limit,proto3" json:"limit,omitempty"`
+	MatterId      string                 `protobuf:"bytes,3,opt,name=matter_id,json=matterId,proto3" json:"matter_id,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -167,6 +169,13 @@ func (x *ReadThreadRequest) GetLimit() int32 {
 		return x.Limit
 	}
 	return 0
+}
+
+func (x *ReadThreadRequest) GetMatterId() string {
+	if x != nil {
+		return x.MatterId
+	}
+	return ""
 }
 
 type ReadThreadResponse struct {
@@ -370,10 +379,11 @@ const file_legalai_research_v1_research_proto_rawDesc = "" +
 	"\tthread_id\x18\x01 \x01(\tR\bthreadId\x12\x1b\n" +
 	"\tmatter_id\x18\x02 \x01(\tR\bmatterId\x12\x14\n" +
 	"\x05title\x18\x03 \x01(\tR\x05title\"\x14\n" +
-	"\x12OpenThreadResponse\"F\n" +
+	"\x12OpenThreadResponse\"c\n" +
 	"\x11ReadThreadRequest\x12\x1b\n" +
 	"\tthread_id\x18\x01 \x01(\tR\bthreadId\x12\x14\n" +
-	"\x05limit\x18\x02 \x01(\x05R\x05limit\"Q\n" +
+	"\x05limit\x18\x02 \x01(\x05R\x05limit\x12\x1b\n" +
+	"\tmatter_id\x18\x03 \x01(\tR\bmatterId\"Q\n" +
 	"\x12ReadThreadResponse\x12;\n" +
 	"\texchanges\x18\x01 \x03(\v2\x1d.legalai.research.v1.ExchangeR\texchanges\">\n" +
 	"\bExchange\x12\x1a\n" +

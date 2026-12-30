@@ -365,18 +365,19 @@ components:
     ChronologyRunList: { type: object, required: [chronologyRuns], properties: { chronologyRuns: { type: array, items: { $ref: "#/components/schemas/ChronologyRun" } } } }
     WaitingList: { type: object, required: [chronologyRuns, tasks], properties: { chronologyRuns: { type: array, items: { $ref: "#/components/schemas/ChronologyRun" } }, tasks: { type: array, items: { $ref: "#/components/schemas/WaitingTask" } } } }
     WaitingTask: { type: object, required: [id, matterId, threadId, question], properties: { id: { type: string, format: uuid }, matterId: { type: string, format: uuid }, threadId: { type: string, format: uuid }, question: { type: string } } }
+    Length: { type: string, enum: [short, medium, long], description: "How much to write. Medium when left out." }
     NewTask:
       type: object
       required: [id, text]
-      properties: { id: { type: string, format: uuid }, threadId: { type: string, format: uuid, description: Leave out to start a new thread. }, text: { type: string, minLength: 1, maxLength: 4000 }, confirmed: { type: boolean, description: The person said this is for their matter. } }
+      properties: { id: { type: string, format: uuid }, threadId: { type: string, format: uuid, description: Leave out to start a new thread. }, text: { type: string, minLength: 1, maxLength: 4000 }, confirmed: { type: boolean, description: The person said this is for their matter. }, fileIds: { type: array, maxItems: 1000, description: "Read only these files of the matter. Every file when left out.", items: { type: string, format: uuid } }, readThreads: { type: array, maxItems: 3, description: "Other threads of this matter to take into account. What was asked and answered there is context; it is never a source.", items: { type: string, format: uuid } }, length: { $ref: "#/components/schemas/Length" } }
     StartedTask: { type: object, required: [taskId, threadId], properties: { taskId: { type: string, format: uuid }, threadId: { type: string, format: uuid } } }
     NewMessage: { type: object, required: [id, text], properties: { id: { type: string, format: uuid }, text: { type: string, minLength: 1, maxLength: 2000 } } }
     NewReply: { type: object, required: [questionId, text], properties: { questionId: { type: string, format: uuid }, text: { type: string, minLength: 1, maxLength: 2000 } } }
     TaskStatus: { type: string, enum: [working, waiting, answered, nothing_found, refused, needs_confirmation, stopped, failed] }
     Task:
       type: object
-      required: [id, text, status, problem, removed, createdAt, seconds, events]
-      properties: { id: { type: string, format: uuid }, text: { type: string }, status: { $ref: "#/components/schemas/TaskStatus" }, problem: { type: string }, removed: { type: integer, description: Paragraphs left out because no source supported them. }, createdAt: { type: string, format: date-time }, seconds: { type: integer, description: How long it has taken. }, events: { type: array, items: { $ref: "#/components/schemas/TaskEvent" } } }
+      required: [id, text, status, problem, removed, createdAt, seconds, events, fileIds, readThreads, length]
+      properties: { fileIds: { type: array, description: The only files it could read. Empty for every file., items: { type: string, format: uuid } }, readThreads: { type: array, items: { type: string, format: uuid } }, length: { $ref: "#/components/schemas/Length" }, id: { type: string, format: uuid }, text: { type: string }, status: { $ref: "#/components/schemas/TaskStatus" }, problem: { type: string }, removed: { type: integer, description: Paragraphs left out because no source supported them. }, createdAt: { type: string, format: date-time }, seconds: { type: integer, description: How long it has taken. }, events: { type: array, items: { $ref: "#/components/schemas/TaskEvent" } } }
     TaskList: { type: object, required: [tasks], properties: { tasks: { type: array, items: { $ref: "#/components/schemas/Task" } } } }
     TaskEnding: { type: object, required: [status, problem, removed, seconds], properties: { status: { $ref: "#/components/schemas/TaskStatus" }, problem: { type: string }, removed: { type: integer }, seconds: { type: integer } } }
     TaskEvent:

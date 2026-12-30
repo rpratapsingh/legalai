@@ -8,7 +8,9 @@ import (
 	"time"
 
 	"github.com/google/uuid"
+	"google.golang.org/grpc/codes"
 	"google.golang.org/grpc/metadata"
+	"google.golang.org/grpc/status"
 
 	corepb "legalai.local/legalai/contracts/gen/go/corev1"
 	"legalai.local/legalai/libs/go/authz"
@@ -101,6 +103,35 @@ func TestResearchLearnsWhichLinesAreNotSettled(t *testing.T) {
 	}
 	if got := lines(v.asha, matter); len(got) != 1 || got[0].Page != 3 {
 		t.Errorf("a settled line still counts: %v", got)
+	}
+}
+
+// A lawyer may only point at files of this matter that can be read.
+func TestOnlyReadyFilesOfTheMatterCanBeChosen(t *testing.T) {
+	v := newVault(t)
+	ready, waiting := v.file(v.matter, "lease.pdf", "indexing"), v.file(v.matter, "scan.pdf", "indexing")
+	v.progress(ready, "ready", func(*corepb.ReportProgressRequest) {})
+	matter := v.one("SELECT matter_id::text FROM core.files WHERE id=$1", ready)
+	check := func(person uuid.UUID, matter string, files ...string) codes.Code {
+		t.Helper()
+		token, _ := authz.Issue(v.key, v.firm, person, time.Now())
+		ctx := metadata.NewIncomingContext(context.Background(), metadata.Pairs("x-legalai-scope", token))
+		_, err := authz.RequireGRPC(v.key.Public().(ed25519.PublicKey))(ctx, nil, nil, func(ctx context.Context, _ any) (any, error) {
+			return (&work.Activity{DB: v.db}).CheckFiles(ctx, &corepb.CheckFilesRequest{MatterId: matter, FileIds: files})
+		})
+		return status.Code(err)
+	}
+	for name, c := range map[string]struct{ got, want codes.Code }{
+		"a ready file":           {check(v.asha, matter, ready), codes.OK},
+		"one still being read":   {check(v.asha, matter, ready, waiting), codes.NotFound},
+		"a file that is not":     {check(v.asha, matter, uuid.NewString()), codes.NotFound},
+		"named in another place": {check(v.asha, uuid.NewString(), ready), codes.NotFound},
+		"someone not on it":      {check(v.bilal, matter, ready), codes.NotFound},
+		"no file":                {check(v.asha, matter), codes.InvalidArgument},
+	} {
+		if c.got != c.want {
+			t.Errorf("%s: %v, want %v", name, c.got, c.want)
+		}
 	}
 }
 

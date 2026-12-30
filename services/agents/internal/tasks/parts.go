@@ -37,7 +37,7 @@ func (a *Activities) split(ctx context.Context, t task, step string, in input) (
 	if question == "" || len([]rune(question)) > 1000 {
 		return nil, outcome{}, wrong("Send one question of up to 1,000 characters.")
 	}
-	docs, err := a.ready(ctx, call{matter: t.matter, who: t.who})
+	docs, err := a.ready(ctx, call{matter: t.matter, who: t.who, files: t.files})
 	if err != nil {
 		return nil, outcome{}, err
 	}
@@ -412,7 +412,7 @@ func (a *Activities) fresh(ctx context.Context, tx pgx.Tx, agentTask *task, n in
 	if err != nil {
 		return "", err
 	}
-	prompt.WriteString(memory + "This work began earlier and goes on here.\nThe lawyer asked:\n" + agentTask.body)
+	prompt.WriteString(memory + "This work began earlier and goes on here.\nThe lawyer asked:\n" + agentTask.body + agentTask.only())
 	var plan []byte
 	err = tx.QueryRow(ctx, `SELECT data->'plan' FROM agents.events WHERE task_id=$1 AND kind='plan' ORDER BY number DESC LIMIT 1`, agentTask.id).Scan(&plan)
 	if err != nil && !errors.Is(err, pgx.ErrNoRows) {

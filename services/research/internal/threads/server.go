@@ -49,13 +49,14 @@ func (s *Server) OpenThread(ctx context.Context, in *pb.OpenThreadRequest) (*pb.
 
 func (s *Server) ReadThread(ctx context.Context, in *pb.ReadThreadRequest) (*pb.ReadThreadResponse, error) {
 	id, err := uuid.Parse(in.ThreadId)
-	if err != nil || in.Limit < 1 || in.Limit > 20 {
-		return nil, status.Error(codes.InvalidArgument, "send a thread and a limit of 1 to 20")
+	matter, bad := uuid.Parse(in.MatterId)
+	if err != nil || bad != nil || in.Limit < 1 || in.Limit > 20 {
+		return nil, status.Error(codes.InvalidArgument, "send a thread, its matter and a limit of 1 to 20")
 	}
 	out := &pb.ReadThreadResponse{}
 	if err := s.Threads.DB.Write(ctx, authz.From(ctx), func(tx pgx.Tx) error {
 		var one int
-		if err := tx.QueryRow(ctx, `SELECT 1 FROM research.threads WHERE id=$1`, id).Scan(&one); err != nil {
+		if err := tx.QueryRow(ctx, `SELECT 1 FROM research.threads WHERE id=$1 AND matter_id=$2`, id, matter).Scan(&one); err != nil {
 			return err
 		}
 		rows, err := tx.Query(ctx, `SELECT body, answer FROM (SELECT q.body, q.asked_at, string_agg(p.body, E'\n' ORDER BY p.ordinal) AS answer FROM research.questions q

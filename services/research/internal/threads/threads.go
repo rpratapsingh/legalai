@@ -97,17 +97,21 @@ type Ask struct {
 	Thread     *uuid.UUID
 	Text       string
 	Confirmed  bool
-	LookIn     string // both, files or law
+	LookIn     string      // both, files or law
+	Files      []uuid.UUID // read only these; empty for every file
+	Threads    []uuid.UUID // other threads of the matter to take into account
+	Length     string      // short, medium or long
 }
 
 // Start saves the question and begins the answer. A repeated ID changes nothing.
-func (s *Service) Start(ctx context.Context, who authz.AccessScope, a Ask) (thread uuid.UUID, err error) {
+func (s *Service) Start(ctx context.Context, who authz.AccessScope, asked Ask) (thread uuid.UUID, err error) {
 	fresh := false
+	var said []answer.Exchange
 	err = s.DB.Write(ctx, who, func(tx pgx.Tx) error {
 		var matter, by uuid.UUID
-		err := tx.QueryRow(ctx, `SELECT thread_id, matter_id, asked_by FROM research.questions WHERE id=$1`, a.ID).Scan(&thread, &matter, &by)
+		err := tx.QueryRow(ctx, `SELECT thread_id, matter_id, asked_by FROM research.questions WHERE id=$1`, asked.ID).Scan(&thread, &matter, &by)
 		if err == nil {
-			if matter != a.Matter || by != who.PersonID() {
+			if matter != asked.Matter || by != who.PersonID() {
 				return pgx.ErrNoRows
 			}
 			return nil
@@ -118,32 +122,49 @@ func (s *Service) Start(ctx context.Context, who authz.AccessScope, a Ask) (thre
 		if _, err := s.Activity.CheckUsage(authz.Pass(ctx, who), &corepb.CheckUsageRequest{}); err != nil {
 			return err
 		}
-		if a.Thread != nil {
-			thread = *a.Thread
+		if len(asked.Files) > 0 {
+			if _, err := s.Activity.CheckFiles(authz.Pass(ctx, who), &corepb.CheckFilesRequest{MatterId: asked.Matter.String(), FileIds: texts(asked.Files)}); err != nil {
+				return err
+			}
+		}
+		var from []ReadFrom
+		if said, from, err = named(ctx, tx, asked.Matter, asked.Threads); err != nil {
+			return err
+		}
+		if asked.Thread != nil {
+			thread = *asked.Thread
 		} else {
 			thread = uuid.Must(uuid.NewV7())
-			if _, err := tx.Exec(ctx, `INSERT INTO research.threads (id,firm_id,matter_id,title,created_by) VALUES ($1,$2,$3,$4,$5)`, thread, who.FirmID(), a.Matter, title(a.Text), who.PersonID()); err != nil {
+			if _, err := tx.Exec(ctx, `INSERT INTO research.threads (id,firm_id,matter_id,title,created_by) VALUES ($1,$2,$3,$4,$5)`, thread, who.FirmID(), asked.Matter, title(asked.Text), who.PersonID()); err != nil {
 				return err
 			}
 		}
 		fresh = true
-		_, err = tx.Exec(ctx, `INSERT INTO research.questions (id,firm_id,matter_id,thread_id,asked_by,body,confirmed,look_in) VALUES ($1,$2,$3,$4,$5,$6,$7,$8)`,
-			a.ID, who.FirmID(), a.Matter, thread, who.PersonID(), a.Text, a.Confirmed, a.LookIn)
+		_, err = tx.Exec(ctx, `INSERT INTO research.questions (id,firm_id,matter_id,thread_id,asked_by,body,confirmed,look_in,file_ids,read_threads,length) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11)`,
+			asked.ID, who.FirmID(), asked.Matter, thread, who.PersonID(), asked.Text, asked.Confirmed, asked.LookIn, append([]uuid.UUID{}, asked.Files...), from, asked.Length)
 		if err == nil {
 			// Inside the transaction: no question is saved without its entry.
-			_, err = s.Activity.LogUse(authz.Pass(ctx, who), &corepb.LogUseRequest{MatterId: a.Matter.String(), Action: "question.asked", ItemId: a.ID.String()})
+			_, err = s.Activity.LogUse(authz.Pass(ctx, who), &corepb.LogUseRequest{MatterId: asked.Matter.String(), Action: "question.asked", ItemId: asked.ID.String()})
 		}
 		return err
 	})
 	if err == nil && fresh {
 		s.running.Add(1)
-		go s.run(trace.SpanContextFromContext(ctx), who, a)
+		go s.run(trace.SpanContextFromContext(ctx), who, asked, said)
 	}
 	return thread, err
 }
 
+func texts(ids []uuid.UUID) []string {
+	out := make([]string, len(ids))
+	for i, id := range ids {
+		out[i] = id.String()
+	}
+	return out
+}
+
 // run outlives the request that asked, so it keeps only the request's reference.
-func (s *Service) run(from trace.SpanContext, who authz.AccessScope, ask Ask) {
+func (s *Service) run(from trace.SpanContext, who authz.AccessScope, ask Ask, said []answer.Exchange) {
 	defer s.running.Done()
 	ctx, cancel := context.WithTimeout(trace.ContextWithRemoteSpanContext(s.quit, from), s.Limit)
 	defer cancel()
@@ -152,7 +173,7 @@ func (s *Service) run(from trace.SpanContext, who authz.AccessScope, ask Ask) {
 	go s.watch(ctx, cancel, who, ask.ID)
 	n := 0
 	began := time.Now()
-	r, err := s.Engine.Run(ctx, answer.Question{Text: ask.Text, Confirmed: ask.Confirmed, LookIn: ask.LookIn, Matter: ask.Matter.String(), Who: who}, answer.Out{
+	r, err := s.Engine.Run(ctx, answer.Question{Text: ask.Text, Confirmed: ask.Confirmed, LookIn: ask.LookIn, Matter: ask.Matter.String(), Who: who, Files: texts(ask.Files), Named: said, Length: ask.Length}, answer.Out{
 		Status: func(string) error { return nil },
 		Paragraph: func(b answer.Block) error {
 			n++

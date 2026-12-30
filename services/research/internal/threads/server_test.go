@@ -63,13 +63,14 @@ func TestTheThreadDoorKeepsTheSameRules(t *testing.T) {
 		})
 		return status.Code(err)
 	}
-	read := func(who uuid.UUID) (*pb.ReadThreadResponse, codes.Code) {
+	readIn := func(who, matter uuid.UUID) (*pb.ReadThreadResponse, codes.Code) {
 		r, err := as(who, func(c context.Context) (any, error) {
-			return s.ReadThread(c, &pb.ReadThreadRequest{ThreadId: thread.String(), Limit: 4})
+			return s.ReadThread(c, &pb.ReadThreadRequest{ThreadId: thread.String(), MatterId: matter.String(), Limit: 4})
 		})
 		out, _ := r.(*pb.ReadThreadResponse)
 		return out, status.Code(err)
 	}
+	read := func(who uuid.UUID) (*pb.ReadThreadResponse, codes.Code) { return readIn(who, mine) }
 	for name, c := range map[string]struct{ who, matter uuid.UUID }{"viewer": {viewer, mine}, "stranger": {stranger, mine}} {
 		if got := open(c.who, c.matter); got != codes.NotFound {
 			t.Errorf("%s started a thread: %v", name, got)
@@ -82,6 +83,10 @@ func TestTheThreadDoorKeepsTheSameRules(t *testing.T) {
 	sql(`INSERT INTO research.paragraphs (question_id,ordinal,firm_id,matter_id,body,sources) VALUES ($1,2,$2,$3,'Second.','[{}]'),($1,1,$2,$3,'First.','[{}]')`, question, firm, mine)
 	if r, got := read(owner); got != codes.OK || len(r.Exchanges) != 1 || r.Exchanges[0].Answer != "First.\nSecond." {
 		t.Errorf("read %v %v", r, got)
+	}
+	// The owner is on both matters, and still nothing crosses from one to the other.
+	if _, got := readIn(owner, other); got != codes.NotFound {
+		t.Errorf("read as a thread of another matter: %v", got)
 	}
 	if _, got := read(stranger); got != codes.NotFound {
 		t.Errorf("a stranger read the thread: %v", got)
