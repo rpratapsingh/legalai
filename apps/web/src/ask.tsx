@@ -13,6 +13,7 @@ import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { type FormEvent, type KeyboardEvent, useEffect, useId, useRef, useState } from "react";
 import { useMatterFiles, useThreads } from "./data";
 import { AttachFiles } from "./files";
+import { remembered, Saving, useSaving } from "./savedfacts";
 import { Chip, count, matching, mentioned, type Pick, SourcePicker } from "./sources";
 import { Button, ErrorNote, Send } from "./ui";
 
@@ -26,6 +27,8 @@ export type Asked = {
   fileIds?: string[];
   readThreads?: string[];
   length?: Length;
+  /** Search again, also when the case facts could answer it. */
+  lookDeeper?: boolean;
 };
 
 /** The choices of an earlier question, to ask it, or the next one, the same way. */
@@ -48,15 +51,26 @@ export function useAsk(matterId: string, threadId: string | undefined, done: (th
   return useMutation({
     mutationFn: async (asked: Asked): Promise<{ threadId: string }> => {
       const { text, confirmed = false, lookIn = "both", work = false } = asked;
-      const { fileIds = [], readThreads = [], length = "medium" } = asked;
-      const key = JSON.stringify([matterId, threadId, text, confirmed, lookIn, work, fileIds, readThreads, length]);
+      const { fileIds = [], readThreads = [], length = "medium", lookDeeper = false } = asked;
+      const key = JSON.stringify([
+        matterId,
+        threadId,
+        text,
+        confirmed,
+        lookIn,
+        work,
+        fileIds,
+        readThreads,
+        length,
+        lookDeeper,
+      ]);
       if (attempt.current?.key !== key) attempt.current = { key, id: crypto.randomUUID() };
       const body = { id: attempt.current.id, threadId, text, confirmed, fileIds, readThreads, length };
       if (work) return read(agents.POST("/v1/matters/{matterId}/tasks", { params: { path: { matterId } }, body }));
       return read(
         research.POST("/v1/matters/{matterId}/questions", {
           params: { path: { matterId } },
-          body: { ...body, lookIn },
+          body: { ...body, lookIn, lookDeeper },
         }),
       );
     },
@@ -115,6 +129,7 @@ export function AskBox({
   const listId = useId();
 
   const chooses = !!matter && !plain;
+  const saving = useSaving(matter?.id ?? "");
   const lawOnly = lookIn === "law" && !work;
   const naming = chooses && words !== undefined;
   const allFiles = useMatterFiles(matter?.id ?? "", naming || (chooses && files.length > 0));
@@ -176,7 +191,17 @@ export function AskBox({
   };
   const send = async (e?: FormEvent) => {
     e?.preventDefault();
-    if (!text.trim() || busy) return;
+    if (!text.trim() || busy || saving.busy) return;
+    const fact = chooses ? remembered(text) : undefined;
+    if (fact) {
+      try {
+        await saving.save([{ id: crypto.randomUUID(), text: fact }]);
+        write("");
+      } catch {
+        // shown above the box; the words are kept
+      }
+      return;
+    }
     const asked: Asked = { text: text.trim() };
     if (!plain) {
       Object.assign(asked, { work, length });
@@ -230,6 +255,7 @@ export function AskBox({
       )}
       {clearer.error && <ErrorNote error={clearer.error} />}
       {clearer.data && <Proposal of={clearer.data} onUse={write} onIgnore={() => clearer.reset()} />}
+      <Saving of={saving} />
       <div className="relative rounded border border-line bg-page p-3 focus-within:border-soft">
         {found.length > 0 && (
           <div
@@ -264,7 +290,9 @@ export function AskBox({
           aria-autocomplete={chooses ? "list" : undefined}
           aria-controls={found.length > 0 ? listId : undefined}
           aria-activedescendant={found.length > 0 ? `${listId}-${marked}` : undefined}
-          placeholder={chooses ? `${label}… Type @ to name a file or a thread.` : `${label}…`}
+          placeholder={
+            chooses ? `${label}… Type @ to name a file or a thread, or “Remember …” to save a fact.` : `${label}…`
+          }
           rows={2}
           maxLength={2000}
           value={text}
@@ -355,7 +383,7 @@ export function AskBox({
               </Button>
             )}
           </div>
-          <Send disabled={busy || !text.trim()} />
+          <Send disabled={busy || saving.busy || !text.trim()} />
         </div>
       </div>
     </form>

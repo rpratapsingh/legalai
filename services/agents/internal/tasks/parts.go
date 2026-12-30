@@ -408,7 +408,7 @@ func list(used []writer.Source) []map[string]any {
 // plan, what was noted, the last results, and the passages worth keeping.
 func (a *Activities) fresh(ctx context.Context, tx pgx.Tx, agentTask *task, n int) (string, error) {
 	var prompt strings.Builder
-	memory, err := kept(ctx, tx, agentTask.matter)
+	memory, err := kept(ctx, tx, agentTask.matter, agentTask.thread)
 	if err != nil {
 		return "", err
 	}

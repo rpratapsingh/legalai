@@ -174,7 +174,10 @@ func (v *vault) sql(q string, a ...any) {
 }
 
 func (v *vault) call(person uuid.UUID, method, path, body string) (int, string) {
-	r := httptest.NewRequest(method, "/v1/matters/"+path, strings.NewReader(body))
+	if !strings.HasPrefix(path, "/") { // most of these tests are about one matter
+		path = "/matters/" + path
+	}
+	r := httptest.NewRequest(method, "/v1"+path, strings.NewReader(body))
 	r.Header.Set("Content-Type", "application/json")
 	token, _ := authz.Issue(v.key, v.firm, person, time.Now())
 	r.Header.Set(authz.Header, token)

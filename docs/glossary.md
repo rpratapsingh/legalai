@@ -28,7 +28,7 @@ the code would differ, the screen's word wins.
 | A firm | firm | firm | firm | package `firmdb` |
 
 These have one name too: client, thread, question, answer paragraph,
-table with its rows, columns and cells, draft and section, memory note, group, the
+table with its rows, columns and cells, draft and section, case fact, preference, group, the
 firm library and its templates, clauses and playbooks, sign-in and usage.
 
 ## Rules

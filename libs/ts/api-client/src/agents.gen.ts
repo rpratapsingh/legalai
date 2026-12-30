@@ -1140,7 +1140,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/v1/matters/{matterId}/notes": {
+    "/v1/matters/{matterId}/facts": {
         parameters: {
             query?: never;
             header?: never;
@@ -1149,31 +1149,51 @@ export interface paths {
             };
             cookie?: never;
         };
-        /** @description What the AI keeps in mind about this matter: proposed notes first, then the saved ones. */
-        get: operations["listNotes"];
+        /** @description The matter's saved case facts, which answers treat as settled: proposed ones first, then the saved ones. */
+        get: operations["listFacts"];
         put?: never;
-        /** @description 400 when the matter already keeps the most it can. */
-        post: operations["addNote"];
+        /** @description Saves a fact, unless it disagrees with a saved one and the lawyer has not said which is right. The same id is saved once. 400 when the matter already keeps the most it can. */
+        post: operations["addFact"];
         delete?: never;
         options?: never;
         head?: never;
         patch?: never;
         trace?: never;
     };
-    "/v1/notes/{noteId}": {
+    "/v1/facts/{factId}": {
         parameters: {
             query?: never;
             header?: never;
             path: {
-                noteId: string;
+                factId: components["parameters"]["FactId"];
             };
             cookie?: never;
         };
         get?: never;
-        /** @description Changes a note, or saves one the agent proposed. */
-        put: operations["saveNote"];
+        /** @description Changes a fact, or saves one the agent proposed. It is held against the other saved facts as a new one is. */
+        put: operations["saveFact"];
         post?: never;
-        delete: operations["deleteNote"];
+        delete: operations["deleteFact"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/facts/{factId}/threads/{threadId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                factId: components["parameters"]["FactId"];
+                threadId: string;
+            };
+            cookie?: never;
+        };
+        get?: never;
+        /** @description Leaves a fact out of this thread, for this person only. */
+        put: operations["leaveFactOut"];
+        post?: never;
+        delete: operations["useFactAgain"];
         options?: never;
         head?: never;
         patch?: never;
@@ -2150,26 +2170,49 @@ export interface components {
             problems: components["schemas"]["Problem"][];
             run?: components["schemas"]["ProblemRun"];
         };
-        Note: {
+        Fact: {
             /** Format: uuid */
             id: string;
             text: string;
             /** @enum {string} */
             state: "proposed" | "saved";
+            /** @description Empty when it is in a lawyer's own words. Such a fact is never cited. */
+            sources: components["schemas"]["FactSource"][];
             fromAgent: boolean;
             /** @description This person saved it last. */
             mine: boolean;
+            leftOut: boolean;
             /** Format: date-time */
             changedAt: string;
         };
-        NoteList: {
-            notes: components["schemas"]["Note"][];
+        FactSource: {
+            passageId: string;
+            title: string;
+            page: number;
+        };
+        FactList: {
+            facts: components["schemas"]["Fact"][];
             /** @description How many a matter can keep. */
             most: number;
+        };
+        /** @description What the lawyer said about saved facts it disagrees with. replace takes the saved one away; both keeps the two. */
+        Settled: components["schemas"]["SettledFact"][];
+        SettledFact: {
+            /** Format: uuid */
+            factId: string;
+            /** @enum {string} */
+            how: "replace" | "both";
+        };
+        FactAnswer: {
+            saved: boolean;
+            /** @description It was saved, but could not be held against the other facts. */
+            unchecked: boolean;
+            against?: components["schemas"]["Fact"];
         };
     };
     responses: never;
     parameters: {
+        FactId: string;
         As: "excel" | "word";
         TableId: string;
         ReviewId: string;
@@ -3850,9 +3893,12 @@ export interface operations {
             };
         };
     };
-    listNotes: {
+    listFacts: {
         parameters: {
-            query?: never;
+            query?: {
+                /** @description With it, leftOut says which facts this person left out of that thread. */
+                threadId?: string;
+            };
             header?: never;
             path: {
                 matterId: components["parameters"]["MatterId"];
@@ -3867,12 +3913,12 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["NoteList"];
+                    "application/json": components["schemas"]["FactList"];
                 };
             };
         };
     };
-    addNote: {
+    addFact: {
         parameters: {
             query?: never;
             header?: never;
@@ -3887,25 +3933,30 @@ export interface operations {
                     /** Format: uuid */
                     id: string;
                     text: string;
+                    /** @description Where in this matter's files it comes from. Without any, it is in the lawyer's own words. */
+                    passageIds?: string[];
+                    settled?: components["schemas"]["Settled"];
                 };
             };
         };
         responses: {
-            /** @description saved */
-            204: {
+            /** @description saved, or what it disagrees with */
+            200: {
                 headers: {
                     [name: string]: unknown;
                 };
-                content?: never;
+                content: {
+                    "application/json": components["schemas"]["FactAnswer"];
+                };
             };
         };
     };
-    saveNote: {
+    saveFact: {
         parameters: {
             query?: never;
             header?: never;
             path: {
-                noteId: string;
+                factId: components["parameters"]["FactId"];
             };
             cookie?: never;
         };
@@ -3913,11 +3964,34 @@ export interface operations {
             content: {
                 "application/json": {
                     text: string;
+                    settled?: components["schemas"]["Settled"];
                 };
             };
         };
         responses: {
-            /** @description saved */
+            /** @description saved, or what it disagrees with */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FactAnswer"];
+                };
+            };
+        };
+    };
+    deleteFact: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                factId: components["parameters"]["FactId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description gone */
             204: {
                 headers: {
                     [name: string]: unknown;
@@ -3926,18 +4000,40 @@ export interface operations {
             };
         };
     };
-    deleteNote: {
+    leaveFactOut: {
         parameters: {
             query?: never;
             header?: never;
             path: {
-                noteId: string;
+                factId: components["parameters"]["FactId"];
+                threadId: string;
             };
             cookie?: never;
         };
         requestBody?: never;
         responses: {
-            /** @description gone */
+            /** @description left out */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    useFactAgain: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                factId: components["parameters"]["FactId"];
+                threadId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description used again */
             204: {
                 headers: {
                     [name: string]: unknown;

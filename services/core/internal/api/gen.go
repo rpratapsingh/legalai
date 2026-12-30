@@ -1064,6 +1064,18 @@ type PersonInfo struct {
 	Synced bool `json:"synced"`
 }
 
+// Preference defines model for Preference.
+type Preference struct {
+	Id   openapi_types.UUID `json:"id"`
+	Text string             `json:"text"`
+}
+
+// PreferenceList defines model for PreferenceList.
+type PreferenceList struct {
+	Most        int          `json:"most"`
+	Preferences []Preference `json:"preferences"`
+}
+
 // ReadingDecision defines model for ReadingDecision.
 type ReadingDecision struct {
 	// Corrected The whole line as the page has it. Only with corrected.
@@ -1392,6 +1404,12 @@ type InvitePersonJSONBody struct {
 	StartOver bool `json:"startOver"`
 }
 
+// AddPreferenceJSONBody defines body for AddPreference for application/json ContentType.
+type AddPreferenceJSONBody struct {
+	Id   openapi_types.UUID `json:"id"`
+	Text string             `json:"text"`
+}
+
 // SetPasswordCodeJSONBody defines body for SetPasswordCode for application/json ContentType.
 type SetPasswordCodeJSONBody struct {
 	On bool `json:"on"`
@@ -1510,6 +1528,9 @@ type SetLibraryApproverJSONRequestBody SetLibraryApproverJSONBody
 
 // InvitePersonJSONRequestBody defines body for InvitePerson for application/json ContentType.
 type InvitePersonJSONRequestBody InvitePersonJSONBody
+
+// AddPreferenceJSONRequestBody defines body for AddPreference for application/json ContentType.
+type AddPreferenceJSONRequestBody AddPreferenceJSONBody
 
 // SetPasswordCodeJSONRequestBody defines body for SetPasswordCode for application/json ContentType.
 type SetPasswordCodeJSONRequestBody SetPasswordCodeJSONBody
@@ -1735,6 +1756,15 @@ type ServerInterface interface {
 
 	// (POST /v1/people/{personId}/invitation)
 	InvitePerson(w http.ResponseWriter, r *http.Request, personId openapi_types.UUID)
+
+	// (GET /v1/preferences)
+	ListPreferences(w http.ResponseWriter, r *http.Request)
+
+	// (POST /v1/preferences)
+	AddPreference(w http.ResponseWriter, r *http.Request)
+
+	// (DELETE /v1/preferences/{preferenceId})
+	DeletePreference(w http.ResponseWriter, r *http.Request, preferenceId openapi_types.UUID)
 
 	// (GET /v1/sign-in)
 	GetSignIn(w http.ResponseWriter, r *http.Request)
@@ -2122,6 +2152,21 @@ func (_ Unimplemented) SetLibraryApprover(w http.ResponseWriter, r *http.Request
 
 // (POST /v1/people/{personId}/invitation)
 func (_ Unimplemented) InvitePerson(w http.ResponseWriter, r *http.Request, personId openapi_types.UUID) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// (GET /v1/preferences)
+func (_ Unimplemented) ListPreferences(w http.ResponseWriter, r *http.Request) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// (POST /v1/preferences)
+func (_ Unimplemented) AddPreference(w http.ResponseWriter, r *http.Request) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// (DELETE /v1/preferences/{preferenceId})
+func (_ Unimplemented) DeletePreference(w http.ResponseWriter, r *http.Request, preferenceId openapi_types.UUID) {
 	w.WriteHeader(http.StatusNotImplemented)
 }
 
@@ -4268,6 +4313,60 @@ func (siw *ServerInterfaceWrapper) InvitePerson(w http.ResponseWriter, r *http.R
 	handler.ServeHTTP(w, r)
 }
 
+// ListPreferences operation middleware
+func (siw *ServerInterfaceWrapper) ListPreferences(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ListPreferences(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// AddPreference operation middleware
+func (siw *ServerInterfaceWrapper) AddPreference(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.AddPreference(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// DeletePreference operation middleware
+func (siw *ServerInterfaceWrapper) DeletePreference(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "preferenceId" -------------
+	var preferenceId openapi_types.UUID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "preferenceId", chi.URLParam(r, "preferenceId"), &preferenceId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "preferenceId", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.DeletePreference(w, r, preferenceId)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
 // GetSignIn operation middleware
 func (siw *ServerInterfaceWrapper) GetSignIn(w http.ResponseWriter, r *http.Request) {
 
@@ -4638,6 +4737,15 @@ func HandlerWithOptions(si ServerInterface, options ChiServerOptions) http.Handl
 
 	r.Group(func(r chi.Router) {
 		r.Get(options.BaseURL+"/v1/me", wrapper.GetMe)
+	})
+	r.Group(func(r chi.Router) {
+		r.Get(options.BaseURL+"/v1/preferences", wrapper.ListPreferences)
+	})
+	r.Group(func(r chi.Router) {
+		r.Post(options.BaseURL+"/v1/preferences", wrapper.AddPreference)
+	})
+	r.Group(func(r chi.Router) {
+		r.Delete(options.BaseURL+"/v1/preferences/{preferenceId}", wrapper.DeletePreference)
 	})
 	r.Group(func(r chi.Router) {
 		r.Get(options.BaseURL+"/v1/clients", wrapper.ListClients)
@@ -6363,6 +6471,59 @@ func (response InvitePerson409Response) VisitInvitePersonResponse(w http.Respons
 	return nil
 }
 
+type ListPreferencesRequestObject struct {
+}
+
+type ListPreferencesResponseObject interface {
+	VisitListPreferencesResponse(w http.ResponseWriter) error
+}
+
+type ListPreferences200JSONResponse PreferenceList
+
+func (response ListPreferences200JSONResponse) VisitListPreferencesResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type AddPreferenceRequestObject struct {
+	Body *AddPreferenceJSONRequestBody
+}
+
+type AddPreferenceResponseObject interface {
+	VisitAddPreferenceResponse(w http.ResponseWriter) error
+}
+
+type AddPreference204Response struct {
+}
+
+func (response AddPreference204Response) VisitAddPreferenceResponse(w http.ResponseWriter) error {
+	w.WriteHeader(204)
+	return nil
+}
+
+type DeletePreferenceRequestObject struct {
+	PreferenceId openapi_types.UUID `json:"preferenceId"`
+}
+
+type DeletePreferenceResponseObject interface {
+	VisitDeletePreferenceResponse(w http.ResponseWriter) error
+}
+
+type DeletePreference204Response struct {
+}
+
+func (response DeletePreference204Response) VisitDeletePreferenceResponse(w http.ResponseWriter) error {
+	w.WriteHeader(204)
+	return nil
+}
+
 type GetSignInRequestObject struct {
 }
 
@@ -6765,6 +6926,15 @@ type StrictServerInterface interface {
 
 	// (POST /v1/people/{personId}/invitation)
 	InvitePerson(ctx context.Context, request InvitePersonRequestObject) (InvitePersonResponseObject, error)
+
+	// (GET /v1/preferences)
+	ListPreferences(ctx context.Context, request ListPreferencesRequestObject) (ListPreferencesResponseObject, error)
+
+	// (POST /v1/preferences)
+	AddPreference(ctx context.Context, request AddPreferenceRequestObject) (AddPreferenceResponseObject, error)
+
+	// (DELETE /v1/preferences/{preferenceId})
+	DeletePreference(ctx context.Context, request DeletePreferenceRequestObject) (DeletePreferenceResponseObject, error)
 
 	// (GET /v1/sign-in)
 	GetSignIn(ctx context.Context, request GetSignInRequestObject) (GetSignInResponseObject, error)
@@ -8860,6 +9030,87 @@ func (sh *strictHandler) InvitePerson(w http.ResponseWriter, r *http.Request, pe
 		sh.options.ResponseErrorHandlerFunc(w, r, err)
 	} else if validResponse, ok := response.(InvitePersonResponseObject); ok {
 		if err := validResponse.VisitInvitePersonResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// ListPreferences operation middleware
+func (sh *strictHandler) ListPreferences(w http.ResponseWriter, r *http.Request) {
+	var request ListPreferencesRequestObject
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.ListPreferences(ctx, request.(ListPreferencesRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "ListPreferences")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(ListPreferencesResponseObject); ok {
+		if err := validResponse.VisitListPreferencesResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// AddPreference operation middleware
+func (sh *strictHandler) AddPreference(w http.ResponseWriter, r *http.Request) {
+	var request AddPreferenceRequestObject
+
+	var body AddPreferenceJSONRequestBody
+	if err := runtime.BindJSONBody(r, &body); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.AddPreference(ctx, request.(AddPreferenceRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "AddPreference")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(AddPreferenceResponseObject); ok {
+		if err := validResponse.VisitAddPreferenceResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// DeletePreference operation middleware
+func (sh *strictHandler) DeletePreference(w http.ResponseWriter, r *http.Request, preferenceId openapi_types.UUID) {
+	var request DeletePreferenceRequestObject
+
+	request.PreferenceId = preferenceId
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.DeletePreference(ctx, request.(DeletePreferenceRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "DeletePreference")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(DeletePreferenceResponseObject); ok {
+		if err := validResponse.VisitDeletePreferenceResponse(w); err != nil {
 			sh.options.ResponseErrorHandlerFunc(w, r, err)
 		}
 	} else if response != nil {

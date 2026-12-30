@@ -30,7 +30,7 @@ func (shelf) GetContext(_ context.Context, in *spb.GetContextRequest, _ ...grpc.
 	if in.Id == "gone" {
 		return nil, status.Error(codes.NotFound, "not found")
 	}
-	return &spb.GetContextResponse{Passages: []*spb.Passage{{Id: in.Id, FileId: in.Id[:1], FileName: "f.pdf", Text: "Words of " + in.Id + "."}, {Id: "beside", FileId: in.Id[:1]}}}, nil
+	return &spb.GetContextResponse{Passages: []*spb.Passage{{Id: "before", FileId: in.Id[:1]}, {Id: in.Id, FileId: in.Id[:1], FileName: "f.pdf", Text: "Words of " + in.Id + "."}}}, nil
 }
 
 type books struct{ law }

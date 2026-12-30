@@ -503,6 +503,24 @@ func (e EditNotMadeReason) Valid() bool {
 	}
 }
 
+// Defines values for FactState.
+const (
+	Proposed FactState = "proposed"
+	Saved    FactState = "saved"
+)
+
+// Valid indicates whether the value is a known member of the FactState enum.
+func (e FactState) Valid() bool {
+	switch e {
+	case Proposed:
+		return true
+	case Saved:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for FoundDateKind.
 const (
 	FoundDateKindDeadline  FoundDateKind = "deadline"
@@ -632,24 +650,6 @@ func (e NewPartVersionKind) Valid() bool {
 	case NewPartVersionKindImprove:
 		return true
 	case NewPartVersionKindQuestion:
-		return true
-	default:
-		return false
-	}
-}
-
-// Defines values for NoteState.
-const (
-	Proposed NoteState = "proposed"
-	Saved    NoteState = "saved"
-)
-
-// Valid indicates whether the value is a known member of the NoteState enum.
-func (e NoteState) Valid() bool {
-	switch e {
-	case Proposed:
-		return true
-	case Saved:
 		return true
 	default:
 		return false
@@ -1058,6 +1058,24 @@ func (e RuleStatus) Valid() bool {
 	case RuleStatusStopped:
 		return true
 	case RuleStatusUnclear:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for SettledFactHow.
+const (
+	SettledFactHowBoth    SettledFactHow = "both"
+	SettledFactHowReplace SettledFactHow = "replace"
+)
+
+// Valid indicates whether the value is a known member of the SettledFactHow enum.
+func (e SettledFactHow) Valid() bool {
+	switch e {
+	case SettledFactHowBoth:
+		return true
+	case SettledFactHowReplace:
 		return true
 	default:
 		return false
@@ -1779,6 +1797,49 @@ type EditNotMade struct {
 // EditNotMadeReason defines model for EditNotMade.Reason.
 type EditNotMadeReason string
 
+// Fact defines model for Fact.
+type Fact struct {
+	ChangedAt time.Time          `json:"changedAt"`
+	FromAgent bool               `json:"fromAgent"`
+	Id        openapi_types.UUID `json:"id"`
+	LeftOut   bool               `json:"leftOut"`
+
+	// Mine This person saved it last.
+	Mine bool `json:"mine"`
+
+	// Sources Empty when it is in a lawyer's own words. Such a fact is never cited.
+	Sources []FactSource `json:"sources"`
+	State   FactState    `json:"state"`
+	Text    string       `json:"text"`
+}
+
+// FactState defines model for Fact.State.
+type FactState string
+
+// FactAnswer defines model for FactAnswer.
+type FactAnswer struct {
+	Against *Fact `json:"against,omitempty"`
+	Saved   bool  `json:"saved"`
+
+	// Unchecked It was saved, but could not be held against the other facts.
+	Unchecked bool `json:"unchecked"`
+}
+
+// FactList defines model for FactList.
+type FactList struct {
+	Facts []Fact `json:"facts"`
+
+	// Most How many a matter can keep.
+	Most int `json:"most"`
+}
+
+// FactSource defines model for FactSource.
+type FactSource struct {
+	Page      int    `json:"page"`
+	PassageId string `json:"passageId"`
+	Title     string `json:"title"`
+}
+
 // FoundDate The date and the sentence are exactly as the document has them.
 type FoundDate struct {
 	// Day YYYY-MM-DD. When noYear is true the year here means nothing.
@@ -1936,28 +1997,6 @@ type NewTask struct {
 
 	// ThreadId Leave out to start a new thread.
 	ThreadId *openapi_types.UUID `json:"threadId,omitempty"`
-}
-
-// Note defines model for Note.
-type Note struct {
-	ChangedAt time.Time          `json:"changedAt"`
-	FromAgent bool               `json:"fromAgent"`
-	Id        openapi_types.UUID `json:"id"`
-
-	// Mine This person saved it last.
-	Mine  bool      `json:"mine"`
-	State NoteState `json:"state"`
-	Text  string    `json:"text"`
-}
-
-// NoteState defines model for Note.State.
-type NoteState string
-
-// NoteList defines model for NoteList.
-type NoteList struct {
-	// Most How many a matter can keep.
-	Most  int    `json:"most"`
-	Notes []Note `json:"notes"`
 }
 
 // OutlineSection defines model for OutlineSection.
@@ -2235,6 +2274,18 @@ type SectionVersions struct {
 	Versions []SectionVersion `json:"versions"`
 }
 
+// Settled What the lawyer said about saved facts it disagrees with. replace takes the saved one away; both keeps the two.
+type Settled = []SettledFact
+
+// SettledFact defines model for SettledFact.
+type SettledFact struct {
+	FactId openapi_types.UUID `json:"factId"`
+	How    SettledFactHow     `json:"how"`
+}
+
+// SettledFactHow defines model for SettledFact.How.
+type SettledFactHow string
+
 // StartedTask defines model for StartedTask.
 type StartedTask struct {
 	TaskId   openapi_types.UUID `json:"taskId"`
@@ -2509,6 +2560,9 @@ type As string
 // DraftId defines model for DraftId.
 type DraftId = openapi_types.UUID
 
+// FactId defines model for FactId.
+type FactId = openapi_types.UUID
+
 // ItemId defines model for ItemId.
 type ItemId = openapi_types.UUID
 
@@ -2550,6 +2604,13 @@ type ExportDraftParams struct {
 	Sources *bool `form:"sources,omitempty" json:"sources,omitempty"`
 }
 
+// SaveFactJSONBody defines body for SaveFact for application/json ContentType.
+type SaveFactJSONBody struct {
+	// Settled What the lawyer said about saved facts it disagrees with. replace takes the saved one away; both keeps the two.
+	Settled *Settled `json:"settled,omitempty"`
+	Text    string   `json:"text"`
+}
+
 // FillMatterFormJSONBody defines body for FillMatterForm for application/json ContentType.
 type FillMatterFormJSONBody struct {
 	Description string `json:"description"`
@@ -2573,15 +2634,27 @@ type ExportDatesParams struct {
 	As As `form:"as" json:"as"`
 }
 
+// ListFactsParams defines parameters for ListFacts.
+type ListFactsParams struct {
+	// ThreadId With it, leftOut says which facts this person left out of that thread.
+	ThreadId *openapi_types.UUID `form:"threadId,omitempty" json:"threadId,omitempty"`
+}
+
+// AddFactJSONBody defines body for AddFact for application/json ContentType.
+type AddFactJSONBody struct {
+	Id openapi_types.UUID `json:"id"`
+
+	// PassageIds Where in this matter's files it comes from. Without any, it is in the lawyer's own words.
+	PassageIds *[]openapi_types.UUID `json:"passageIds,omitempty"`
+
+	// Settled What the lawyer said about saved facts it disagrees with. replace takes the saved one away; both keeps the two.
+	Settled *Settled `json:"settled,omitempty"`
+	Text    string   `json:"text"`
+}
+
 // ExportFindingsParams defines parameters for ExportFindings.
 type ExportFindingsParams struct {
 	As As `form:"as" json:"as"`
-}
-
-// AddNoteJSONBody defines body for AddNote for application/json ContentType.
-type AddNoteJSONBody struct {
-	Id   openapi_types.UUID `json:"id"`
-	Text string             `json:"text"`
 }
 
 // AddPaperJSONBody defines body for AddPaper for application/json ContentType.
@@ -2594,11 +2667,6 @@ type AddPaperJSONBody struct {
 // FindProblemsJSONBody defines body for FindProblems for application/json ContentType.
 type FindProblemsJSONBody struct {
 	Id openapi_types.UUID `json:"id"`
-}
-
-// SaveNoteJSONBody defines body for SaveNote for application/json ContentType.
-type SaveNoteJSONBody struct {
-	Text string `json:"text"`
 }
 
 // MarkPaperJSONBody defines body for MarkPaper for application/json ContentType.
@@ -2674,6 +2742,9 @@ type SetDraftReadyJSONRequestBody = DraftReady
 // WriteDraftJSONRequestBody defines body for WriteDraft for application/json ContentType.
 type WriteDraftJSONRequestBody = DraftWriting
 
+// SaveFactJSONRequestBody defines body for SaveFact for application/json ContentType.
+type SaveFactJSONRequestBody SaveFactJSONBody
+
 // FillMatterFormJSONRequestBody defines body for FillMatterForm for application/json ContentType.
 type FillMatterFormJSONRequestBody FillMatterFormJSONBody
 
@@ -2692,8 +2763,8 @@ type ReviewContractJSONRequestBody = NewContractReview
 // CreateDraftJSONRequestBody defines body for CreateDraft for application/json ContentType.
 type CreateDraftJSONRequestBody = NewDraft
 
-// AddNoteJSONRequestBody defines body for AddNote for application/json ContentType.
-type AddNoteJSONRequestBody AddNoteJSONBody
+// AddFactJSONRequestBody defines body for AddFact for application/json ContentType.
+type AddFactJSONRequestBody AddFactJSONBody
 
 // AddPaperJSONRequestBody defines body for AddPaper for application/json ContentType.
 type AddPaperJSONRequestBody AddPaperJSONBody
@@ -2706,9 +2777,6 @@ type CreateTableJSONRequestBody = NewTable
 
 // StartTaskJSONRequestBody defines body for StartTask for application/json ContentType.
 type StartTaskJSONRequestBody = NewTask
-
-// SaveNoteJSONRequestBody defines body for SaveNote for application/json ContentType.
-type SaveNoteJSONRequestBody SaveNoteJSONBody
 
 // MarkPaperJSONRequestBody defines body for MarkPaper for application/json ContentType.
 type MarkPaperJSONRequestBody MarkPaperJSONBody
@@ -2827,6 +2895,18 @@ type ServerInterface interface {
 	// (POST /v1/drafts/{draftId}/write)
 	WriteDraft(w http.ResponseWriter, r *http.Request, draftId DraftId)
 
+	// (DELETE /v1/facts/{factId})
+	DeleteFact(w http.ResponseWriter, r *http.Request, factId FactId)
+
+	// (PUT /v1/facts/{factId})
+	SaveFact(w http.ResponseWriter, r *http.Request, factId FactId)
+
+	// (DELETE /v1/facts/{factId}/threads/{threadId})
+	UseFactAgain(w http.ResponseWriter, r *http.Request, factId FactId, threadId openapi_types.UUID)
+
+	// (PUT /v1/facts/{factId}/threads/{threadId})
+	LeaveFactOut(w http.ResponseWriter, r *http.Request, factId FactId, threadId openapi_types.UUID)
+
 	// (POST /v1/matter-form)
 	FillMatterForm(w http.ResponseWriter, r *http.Request)
 
@@ -2866,14 +2946,14 @@ type ServerInterface interface {
 	// (POST /v1/matters/{matterId}/drafts)
 	CreateDraft(w http.ResponseWriter, r *http.Request, matterId MatterId)
 
+	// (GET /v1/matters/{matterId}/facts)
+	ListFacts(w http.ResponseWriter, r *http.Request, matterId MatterId, params ListFactsParams)
+
+	// (POST /v1/matters/{matterId}/facts)
+	AddFact(w http.ResponseWriter, r *http.Request, matterId MatterId)
+
 	// (GET /v1/matters/{matterId}/findings/export)
 	ExportFindings(w http.ResponseWriter, r *http.Request, matterId MatterId, params ExportFindingsParams)
-
-	// (GET /v1/matters/{matterId}/notes)
-	ListNotes(w http.ResponseWriter, r *http.Request, matterId MatterId)
-
-	// (POST /v1/matters/{matterId}/notes)
-	AddNote(w http.ResponseWriter, r *http.Request, matterId MatterId)
 
 	// (GET /v1/matters/{matterId}/papers)
 	ListPapers(w http.ResponseWriter, r *http.Request, matterId MatterId)
@@ -2901,12 +2981,6 @@ type ServerInterface interface {
 
 	// (GET /v1/matters/{matterId}/work)
 	ListWork(w http.ResponseWriter, r *http.Request, matterId MatterId)
-
-	// (DELETE /v1/notes/{noteId})
-	DeleteNote(w http.ResponseWriter, r *http.Request, noteId openapi_types.UUID)
-
-	// (PUT /v1/notes/{noteId})
-	SaveNote(w http.ResponseWriter, r *http.Request, noteId openapi_types.UUID)
 
 	// (PUT /v1/papers/{itemId})
 	MarkPaper(w http.ResponseWriter, r *http.Request, itemId ItemId)
@@ -3111,6 +3185,26 @@ func (_ Unimplemented) WriteDraft(w http.ResponseWriter, r *http.Request, draftI
 	w.WriteHeader(http.StatusNotImplemented)
 }
 
+// (DELETE /v1/facts/{factId})
+func (_ Unimplemented) DeleteFact(w http.ResponseWriter, r *http.Request, factId FactId) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// (PUT /v1/facts/{factId})
+func (_ Unimplemented) SaveFact(w http.ResponseWriter, r *http.Request, factId FactId) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// (DELETE /v1/facts/{factId}/threads/{threadId})
+func (_ Unimplemented) UseFactAgain(w http.ResponseWriter, r *http.Request, factId FactId, threadId openapi_types.UUID) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// (PUT /v1/facts/{factId}/threads/{threadId})
+func (_ Unimplemented) LeaveFactOut(w http.ResponseWriter, r *http.Request, factId FactId, threadId openapi_types.UUID) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
 // (POST /v1/matter-form)
 func (_ Unimplemented) FillMatterForm(w http.ResponseWriter, r *http.Request) {
 	w.WriteHeader(http.StatusNotImplemented)
@@ -3176,18 +3270,18 @@ func (_ Unimplemented) CreateDraft(w http.ResponseWriter, r *http.Request, matte
 	w.WriteHeader(http.StatusNotImplemented)
 }
 
+// (GET /v1/matters/{matterId}/facts)
+func (_ Unimplemented) ListFacts(w http.ResponseWriter, r *http.Request, matterId MatterId, params ListFactsParams) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// (POST /v1/matters/{matterId}/facts)
+func (_ Unimplemented) AddFact(w http.ResponseWriter, r *http.Request, matterId MatterId) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
 // (GET /v1/matters/{matterId}/findings/export)
 func (_ Unimplemented) ExportFindings(w http.ResponseWriter, r *http.Request, matterId MatterId, params ExportFindingsParams) {
-	w.WriteHeader(http.StatusNotImplemented)
-}
-
-// (GET /v1/matters/{matterId}/notes)
-func (_ Unimplemented) ListNotes(w http.ResponseWriter, r *http.Request, matterId MatterId) {
-	w.WriteHeader(http.StatusNotImplemented)
-}
-
-// (POST /v1/matters/{matterId}/notes)
-func (_ Unimplemented) AddNote(w http.ResponseWriter, r *http.Request, matterId MatterId) {
 	w.WriteHeader(http.StatusNotImplemented)
 }
 
@@ -3233,16 +3327,6 @@ func (_ Unimplemented) ListTasks(w http.ResponseWriter, r *http.Request, matterI
 
 // (GET /v1/matters/{matterId}/work)
 func (_ Unimplemented) ListWork(w http.ResponseWriter, r *http.Request, matterId MatterId) {
-	w.WriteHeader(http.StatusNotImplemented)
-}
-
-// (DELETE /v1/notes/{noteId})
-func (_ Unimplemented) DeleteNote(w http.ResponseWriter, r *http.Request, noteId openapi_types.UUID) {
-	w.WriteHeader(http.StatusNotImplemented)
-}
-
-// (PUT /v1/notes/{noteId})
-func (_ Unimplemented) SaveNote(w http.ResponseWriter, r *http.Request, noteId openapi_types.UUID) {
 	w.WriteHeader(http.StatusNotImplemented)
 }
 
@@ -4131,6 +4215,128 @@ func (siw *ServerInterfaceWrapper) WriteDraft(w http.ResponseWriter, r *http.Req
 	handler.ServeHTTP(w, r)
 }
 
+// DeleteFact operation middleware
+func (siw *ServerInterfaceWrapper) DeleteFact(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "factId" -------------
+	var factId FactId
+
+	err = runtime.BindStyledParameterWithOptions("simple", "factId", chi.URLParam(r, "factId"), &factId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "factId", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.DeleteFact(w, r, factId)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// SaveFact operation middleware
+func (siw *ServerInterfaceWrapper) SaveFact(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "factId" -------------
+	var factId FactId
+
+	err = runtime.BindStyledParameterWithOptions("simple", "factId", chi.URLParam(r, "factId"), &factId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "factId", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.SaveFact(w, r, factId)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// UseFactAgain operation middleware
+func (siw *ServerInterfaceWrapper) UseFactAgain(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "factId" -------------
+	var factId FactId
+
+	err = runtime.BindStyledParameterWithOptions("simple", "factId", chi.URLParam(r, "factId"), &factId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "factId", Err: err})
+		return
+	}
+
+	// ------------- Path parameter "threadId" -------------
+	var threadId openapi_types.UUID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "threadId", chi.URLParam(r, "threadId"), &threadId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "threadId", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.UseFactAgain(w, r, factId, threadId)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// LeaveFactOut operation middleware
+func (siw *ServerInterfaceWrapper) LeaveFactOut(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "factId" -------------
+	var factId FactId
+
+	err = runtime.BindStyledParameterWithOptions("simple", "factId", chi.URLParam(r, "factId"), &factId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "factId", Err: err})
+		return
+	}
+
+	// ------------- Path parameter "threadId" -------------
+	var threadId openapi_types.UUID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "threadId", chi.URLParam(r, "threadId"), &threadId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "threadId", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.LeaveFactOut(w, r, factId, threadId)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
 // FillMatterForm operation middleware
 func (siw *ServerInterfaceWrapper) FillMatterForm(w http.ResponseWriter, r *http.Request) {
 
@@ -4473,6 +4679,74 @@ func (siw *ServerInterfaceWrapper) CreateDraft(w http.ResponseWriter, r *http.Re
 	handler.ServeHTTP(w, r)
 }
 
+// ListFacts operation middleware
+func (siw *ServerInterfaceWrapper) ListFacts(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "matterId" -------------
+	var matterId MatterId
+
+	err = runtime.BindStyledParameterWithOptions("simple", "matterId", chi.URLParam(r, "matterId"), &matterId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "matterId", Err: err})
+		return
+	}
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params ListFactsParams
+
+	// ------------- Optional query parameter "threadId" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "threadId", r.URL.Query(), &params.ThreadId, runtime.BindQueryParameterOptions{Type: "string", Format: "uuid"})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "threadId"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "threadId", Err: err})
+		}
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ListFacts(w, r, matterId, params)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// AddFact operation middleware
+func (siw *ServerInterfaceWrapper) AddFact(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "matterId" -------------
+	var matterId MatterId
+
+	err = runtime.BindStyledParameterWithOptions("simple", "matterId", chi.URLParam(r, "matterId"), &matterId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "matterId", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.AddFact(w, r, matterId)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
 // ExportFindings operation middleware
 func (siw *ServerInterfaceWrapper) ExportFindings(w http.ResponseWriter, r *http.Request) {
 
@@ -4506,58 +4780,6 @@ func (siw *ServerInterfaceWrapper) ExportFindings(w http.ResponseWriter, r *http
 
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		siw.Handler.ExportFindings(w, r, matterId, params)
-	}))
-
-	for _, middleware := range siw.HandlerMiddlewares {
-		handler = middleware(handler)
-	}
-
-	handler.ServeHTTP(w, r)
-}
-
-// ListNotes operation middleware
-func (siw *ServerInterfaceWrapper) ListNotes(w http.ResponseWriter, r *http.Request) {
-
-	var err error
-	_ = err
-
-	// ------------- Path parameter "matterId" -------------
-	var matterId MatterId
-
-	err = runtime.BindStyledParameterWithOptions("simple", "matterId", chi.URLParam(r, "matterId"), &matterId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: r.URL.RawPath == ""})
-	if err != nil {
-		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "matterId", Err: err})
-		return
-	}
-
-	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		siw.Handler.ListNotes(w, r, matterId)
-	}))
-
-	for _, middleware := range siw.HandlerMiddlewares {
-		handler = middleware(handler)
-	}
-
-	handler.ServeHTTP(w, r)
-}
-
-// AddNote operation middleware
-func (siw *ServerInterfaceWrapper) AddNote(w http.ResponseWriter, r *http.Request) {
-
-	var err error
-	_ = err
-
-	// ------------- Path parameter "matterId" -------------
-	var matterId MatterId
-
-	err = runtime.BindStyledParameterWithOptions("simple", "matterId", chi.URLParam(r, "matterId"), &matterId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: r.URL.RawPath == ""})
-	if err != nil {
-		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "matterId", Err: err})
-		return
-	}
-
-	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		siw.Handler.AddNote(w, r, matterId)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -4801,58 +5023,6 @@ func (siw *ServerInterfaceWrapper) ListWork(w http.ResponseWriter, r *http.Reque
 
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		siw.Handler.ListWork(w, r, matterId)
-	}))
-
-	for _, middleware := range siw.HandlerMiddlewares {
-		handler = middleware(handler)
-	}
-
-	handler.ServeHTTP(w, r)
-}
-
-// DeleteNote operation middleware
-func (siw *ServerInterfaceWrapper) DeleteNote(w http.ResponseWriter, r *http.Request) {
-
-	var err error
-	_ = err
-
-	// ------------- Path parameter "noteId" -------------
-	var noteId openapi_types.UUID
-
-	err = runtime.BindStyledParameterWithOptions("simple", "noteId", chi.URLParam(r, "noteId"), &noteId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: r.URL.RawPath == ""})
-	if err != nil {
-		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "noteId", Err: err})
-		return
-	}
-
-	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		siw.Handler.DeleteNote(w, r, noteId)
-	}))
-
-	for _, middleware := range siw.HandlerMiddlewares {
-		handler = middleware(handler)
-	}
-
-	handler.ServeHTTP(w, r)
-}
-
-// SaveNote operation middleware
-func (siw *ServerInterfaceWrapper) SaveNote(w http.ResponseWriter, r *http.Request) {
-
-	var err error
-	_ = err
-
-	// ------------- Path parameter "noteId" -------------
-	var noteId openapi_types.UUID
-
-	err = runtime.BindStyledParameterWithOptions("simple", "noteId", chi.URLParam(r, "noteId"), &noteId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: r.URL.RawPath == ""})
-	if err != nil {
-		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "noteId", Err: err})
-		return
-	}
-
-	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		siw.Handler.SaveNote(w, r, noteId)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -5647,16 +5817,22 @@ func HandlerWithOptions(si ServerInterface, options ChiServerOptions) http.Handl
 		r.Put(options.BaseURL+"/v1/problems/{itemId}/settle", wrapper.SettleProblem)
 	})
 	r.Group(func(r chi.Router) {
-		r.Get(options.BaseURL+"/v1/matters/{matterId}/notes", wrapper.ListNotes)
+		r.Get(options.BaseURL+"/v1/matters/{matterId}/facts", wrapper.ListFacts)
 	})
 	r.Group(func(r chi.Router) {
-		r.Post(options.BaseURL+"/v1/matters/{matterId}/notes", wrapper.AddNote)
+		r.Post(options.BaseURL+"/v1/matters/{matterId}/facts", wrapper.AddFact)
 	})
 	r.Group(func(r chi.Router) {
-		r.Delete(options.BaseURL+"/v1/notes/{noteId}", wrapper.DeleteNote)
+		r.Delete(options.BaseURL+"/v1/facts/{factId}", wrapper.DeleteFact)
 	})
 	r.Group(func(r chi.Router) {
-		r.Put(options.BaseURL+"/v1/notes/{noteId}", wrapper.SaveNote)
+		r.Put(options.BaseURL+"/v1/facts/{factId}", wrapper.SaveFact)
+	})
+	r.Group(func(r chi.Router) {
+		r.Delete(options.BaseURL+"/v1/facts/{factId}/threads/{threadId}", wrapper.UseFactAgain)
+	})
+	r.Group(func(r chi.Router) {
+		r.Put(options.BaseURL+"/v1/facts/{factId}/threads/{threadId}", wrapper.LeaveFactOut)
 	})
 
 	return r
@@ -6242,6 +6418,79 @@ func (response WriteDraft202Response) VisitWriteDraftResponse(w http.ResponseWri
 	return nil
 }
 
+type DeleteFactRequestObject struct {
+	FactId FactId `json:"factId"`
+}
+
+type DeleteFactResponseObject interface {
+	VisitDeleteFactResponse(w http.ResponseWriter) error
+}
+
+type DeleteFact204Response struct {
+}
+
+func (response DeleteFact204Response) VisitDeleteFactResponse(w http.ResponseWriter) error {
+	w.WriteHeader(204)
+	return nil
+}
+
+type SaveFactRequestObject struct {
+	FactId FactId `json:"factId"`
+	Body   *SaveFactJSONRequestBody
+}
+
+type SaveFactResponseObject interface {
+	VisitSaveFactResponse(w http.ResponseWriter) error
+}
+
+type SaveFact200JSONResponse FactAnswer
+
+func (response SaveFact200JSONResponse) VisitSaveFactResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type UseFactAgainRequestObject struct {
+	FactId   FactId             `json:"factId"`
+	ThreadId openapi_types.UUID `json:"threadId"`
+}
+
+type UseFactAgainResponseObject interface {
+	VisitUseFactAgainResponse(w http.ResponseWriter) error
+}
+
+type UseFactAgain204Response struct {
+}
+
+func (response UseFactAgain204Response) VisitUseFactAgainResponse(w http.ResponseWriter) error {
+	w.WriteHeader(204)
+	return nil
+}
+
+type LeaveFactOutRequestObject struct {
+	FactId   FactId             `json:"factId"`
+	ThreadId openapi_types.UUID `json:"threadId"`
+}
+
+type LeaveFactOutResponseObject interface {
+	VisitLeaveFactOutResponse(w http.ResponseWriter) error
+}
+
+type LeaveFactOut204Response struct {
+}
+
+func (response LeaveFactOut204Response) VisitLeaveFactOutResponse(w http.ResponseWriter) error {
+	w.WriteHeader(204)
+	return nil
+}
+
 type FillMatterFormRequestObject struct {
 	Body *FillMatterFormJSONRequestBody
 }
@@ -6524,6 +6773,52 @@ func (response CreateDraft204Response) VisitCreateDraftResponse(w http.ResponseW
 	return nil
 }
 
+type ListFactsRequestObject struct {
+	MatterId MatterId `json:"matterId"`
+	Params   ListFactsParams
+}
+
+type ListFactsResponseObject interface {
+	VisitListFactsResponse(w http.ResponseWriter) error
+}
+
+type ListFacts200JSONResponse FactList
+
+func (response ListFacts200JSONResponse) VisitListFactsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type AddFactRequestObject struct {
+	MatterId MatterId `json:"matterId"`
+	Body     *AddFactJSONRequestBody
+}
+
+type AddFactResponseObject interface {
+	VisitAddFactResponse(w http.ResponseWriter) error
+}
+
+type AddFact200JSONResponse FactAnswer
+
+func (response AddFact200JSONResponse) VisitAddFactResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
 type ExportFindingsRequestObject struct {
 	MatterId MatterId `json:"matterId"`
 	Params   ExportFindingsParams
@@ -6565,45 +6860,6 @@ func (response ExportFindings200ApplicationoctetStreamResponse) VisitExportFindi
 	}
 	_, err := io.Copy(w, response.Body)
 	return err
-}
-
-type ListNotesRequestObject struct {
-	MatterId MatterId `json:"matterId"`
-}
-
-type ListNotesResponseObject interface {
-	VisitListNotesResponse(w http.ResponseWriter) error
-}
-
-type ListNotes200JSONResponse NoteList
-
-func (response ListNotes200JSONResponse) VisitListNotesResponse(w http.ResponseWriter) error {
-
-	var buf bytes.Buffer
-	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
-		return err
-	}
-	w.Header().Set("Content-Type", "application/json")
-	w.WriteHeader(200)
-	_, err := buf.WriteTo(w)
-	return err
-}
-
-type AddNoteRequestObject struct {
-	MatterId MatterId `json:"matterId"`
-	Body     *AddNoteJSONRequestBody
-}
-
-type AddNoteResponseObject interface {
-	VisitAddNoteResponse(w http.ResponseWriter) error
-}
-
-type AddNote204Response struct {
-}
-
-func (response AddNote204Response) VisitAddNoteResponse(w http.ResponseWriter) error {
-	w.WriteHeader(204)
-	return nil
 }
 
 type ListPapersRequestObject struct {
@@ -6789,39 +7045,6 @@ func (response ListWork200JSONResponse) VisitListWorkResponse(w http.ResponseWri
 	w.WriteHeader(200)
 	_, err := buf.WriteTo(w)
 	return err
-}
-
-type DeleteNoteRequestObject struct {
-	NoteId openapi_types.UUID `json:"noteId"`
-}
-
-type DeleteNoteResponseObject interface {
-	VisitDeleteNoteResponse(w http.ResponseWriter) error
-}
-
-type DeleteNote204Response struct {
-}
-
-func (response DeleteNote204Response) VisitDeleteNoteResponse(w http.ResponseWriter) error {
-	w.WriteHeader(204)
-	return nil
-}
-
-type SaveNoteRequestObject struct {
-	NoteId openapi_types.UUID `json:"noteId"`
-	Body   *SaveNoteJSONRequestBody
-}
-
-type SaveNoteResponseObject interface {
-	VisitSaveNoteResponse(w http.ResponseWriter) error
-}
-
-type SaveNote204Response struct {
-}
-
-func (response SaveNote204Response) VisitSaveNoteResponse(w http.ResponseWriter) error {
-	w.WriteHeader(204)
-	return nil
 }
 
 type MarkPaperRequestObject struct {
@@ -7266,6 +7489,18 @@ type StrictServerInterface interface {
 	// (POST /v1/drafts/{draftId}/write)
 	WriteDraft(ctx context.Context, request WriteDraftRequestObject) (WriteDraftResponseObject, error)
 
+	// (DELETE /v1/facts/{factId})
+	DeleteFact(ctx context.Context, request DeleteFactRequestObject) (DeleteFactResponseObject, error)
+
+	// (PUT /v1/facts/{factId})
+	SaveFact(ctx context.Context, request SaveFactRequestObject) (SaveFactResponseObject, error)
+
+	// (DELETE /v1/facts/{factId}/threads/{threadId})
+	UseFactAgain(ctx context.Context, request UseFactAgainRequestObject) (UseFactAgainResponseObject, error)
+
+	// (PUT /v1/facts/{factId}/threads/{threadId})
+	LeaveFactOut(ctx context.Context, request LeaveFactOutRequestObject) (LeaveFactOutResponseObject, error)
+
 	// (POST /v1/matter-form)
 	FillMatterForm(ctx context.Context, request FillMatterFormRequestObject) (FillMatterFormResponseObject, error)
 
@@ -7305,14 +7540,14 @@ type StrictServerInterface interface {
 	// (POST /v1/matters/{matterId}/drafts)
 	CreateDraft(ctx context.Context, request CreateDraftRequestObject) (CreateDraftResponseObject, error)
 
+	// (GET /v1/matters/{matterId}/facts)
+	ListFacts(ctx context.Context, request ListFactsRequestObject) (ListFactsResponseObject, error)
+
+	// (POST /v1/matters/{matterId}/facts)
+	AddFact(ctx context.Context, request AddFactRequestObject) (AddFactResponseObject, error)
+
 	// (GET /v1/matters/{matterId}/findings/export)
 	ExportFindings(ctx context.Context, request ExportFindingsRequestObject) (ExportFindingsResponseObject, error)
-
-	// (GET /v1/matters/{matterId}/notes)
-	ListNotes(ctx context.Context, request ListNotesRequestObject) (ListNotesResponseObject, error)
-
-	// (POST /v1/matters/{matterId}/notes)
-	AddNote(ctx context.Context, request AddNoteRequestObject) (AddNoteResponseObject, error)
 
 	// (GET /v1/matters/{matterId}/papers)
 	ListPapers(ctx context.Context, request ListPapersRequestObject) (ListPapersResponseObject, error)
@@ -7340,12 +7575,6 @@ type StrictServerInterface interface {
 
 	// (GET /v1/matters/{matterId}/work)
 	ListWork(ctx context.Context, request ListWorkRequestObject) (ListWorkResponseObject, error)
-
-	// (DELETE /v1/notes/{noteId})
-	DeleteNote(ctx context.Context, request DeleteNoteRequestObject) (DeleteNoteResponseObject, error)
-
-	// (PUT /v1/notes/{noteId})
-	SaveNote(ctx context.Context, request SaveNoteRequestObject) (SaveNoteResponseObject, error)
 
 	// (PUT /v1/papers/{itemId})
 	MarkPaper(ctx context.Context, request MarkPaperRequestObject) (MarkPaperResponseObject, error)
@@ -8298,6 +8527,119 @@ func (sh *strictHandler) WriteDraft(w http.ResponseWriter, r *http.Request, draf
 	}
 }
 
+// DeleteFact operation middleware
+func (sh *strictHandler) DeleteFact(w http.ResponseWriter, r *http.Request, factId FactId) {
+	var request DeleteFactRequestObject
+
+	request.FactId = factId
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.DeleteFact(ctx, request.(DeleteFactRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "DeleteFact")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(DeleteFactResponseObject); ok {
+		if err := validResponse.VisitDeleteFactResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// SaveFact operation middleware
+func (sh *strictHandler) SaveFact(w http.ResponseWriter, r *http.Request, factId FactId) {
+	var request SaveFactRequestObject
+
+	request.FactId = factId
+
+	var body SaveFactJSONRequestBody
+	if err := runtime.BindJSONBody(r, &body); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.SaveFact(ctx, request.(SaveFactRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "SaveFact")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(SaveFactResponseObject); ok {
+		if err := validResponse.VisitSaveFactResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// UseFactAgain operation middleware
+func (sh *strictHandler) UseFactAgain(w http.ResponseWriter, r *http.Request, factId FactId, threadId openapi_types.UUID) {
+	var request UseFactAgainRequestObject
+
+	request.FactId = factId
+	request.ThreadId = threadId
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.UseFactAgain(ctx, request.(UseFactAgainRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "UseFactAgain")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(UseFactAgainResponseObject); ok {
+		if err := validResponse.VisitUseFactAgainResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// LeaveFactOut operation middleware
+func (sh *strictHandler) LeaveFactOut(w http.ResponseWriter, r *http.Request, factId FactId, threadId openapi_types.UUID) {
+	var request LeaveFactOutRequestObject
+
+	request.FactId = factId
+	request.ThreadId = threadId
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.LeaveFactOut(ctx, request.(LeaveFactOutRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "LeaveFactOut")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(LeaveFactOutResponseObject); ok {
+		if err := validResponse.VisitLeaveFactOutResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
 // FillMatterForm operation middleware
 func (sh *strictHandler) FillMatterForm(w http.ResponseWriter, r *http.Request) {
 	var request FillMatterFormRequestObject
@@ -8677,6 +9019,66 @@ func (sh *strictHandler) CreateDraft(w http.ResponseWriter, r *http.Request, mat
 	}
 }
 
+// ListFacts operation middleware
+func (sh *strictHandler) ListFacts(w http.ResponseWriter, r *http.Request, matterId MatterId, params ListFactsParams) {
+	var request ListFactsRequestObject
+
+	request.MatterId = matterId
+	request.Params = params
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.ListFacts(ctx, request.(ListFactsRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "ListFacts")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(ListFactsResponseObject); ok {
+		if err := validResponse.VisitListFactsResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// AddFact operation middleware
+func (sh *strictHandler) AddFact(w http.ResponseWriter, r *http.Request, matterId MatterId) {
+	var request AddFactRequestObject
+
+	request.MatterId = matterId
+
+	var body AddFactJSONRequestBody
+	if err := runtime.BindJSONBody(r, &body); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.AddFact(ctx, request.(AddFactRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "AddFact")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(AddFactResponseObject); ok {
+		if err := validResponse.VisitAddFactResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
 // ExportFindings operation middleware
 func (sh *strictHandler) ExportFindings(w http.ResponseWriter, r *http.Request, matterId MatterId, params ExportFindingsParams) {
 	var request ExportFindingsRequestObject
@@ -8697,65 +9099,6 @@ func (sh *strictHandler) ExportFindings(w http.ResponseWriter, r *http.Request, 
 		sh.options.ResponseErrorHandlerFunc(w, r, err)
 	} else if validResponse, ok := response.(ExportFindingsResponseObject); ok {
 		if err := validResponse.VisitExportFindingsResponse(w); err != nil {
-			sh.options.ResponseErrorHandlerFunc(w, r, err)
-		}
-	} else if response != nil {
-		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
-	}
-}
-
-// ListNotes operation middleware
-func (sh *strictHandler) ListNotes(w http.ResponseWriter, r *http.Request, matterId MatterId) {
-	var request ListNotesRequestObject
-
-	request.MatterId = matterId
-
-	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
-		return sh.ssi.ListNotes(ctx, request.(ListNotesRequestObject))
-	}
-	for _, middleware := range sh.middlewares {
-		handler = middleware(handler, "ListNotes")
-	}
-
-	response, err := handler(r.Context(), w, r, request)
-
-	if err != nil {
-		sh.options.ResponseErrorHandlerFunc(w, r, err)
-	} else if validResponse, ok := response.(ListNotesResponseObject); ok {
-		if err := validResponse.VisitListNotesResponse(w); err != nil {
-			sh.options.ResponseErrorHandlerFunc(w, r, err)
-		}
-	} else if response != nil {
-		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
-	}
-}
-
-// AddNote operation middleware
-func (sh *strictHandler) AddNote(w http.ResponseWriter, r *http.Request, matterId MatterId) {
-	var request AddNoteRequestObject
-
-	request.MatterId = matterId
-
-	var body AddNoteJSONRequestBody
-	if err := runtime.BindJSONBody(r, &body); err != nil {
-		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
-		return
-	}
-	request.Body = &body
-
-	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
-		return sh.ssi.AddNote(ctx, request.(AddNoteRequestObject))
-	}
-	for _, middleware := range sh.middlewares {
-		handler = middleware(handler, "AddNote")
-	}
-
-	response, err := handler(r.Context(), w, r, request)
-
-	if err != nil {
-		sh.options.ResponseErrorHandlerFunc(w, r, err)
-	} else if validResponse, ok := response.(AddNoteResponseObject); ok {
-		if err := validResponse.VisitAddNoteResponse(w); err != nil {
 			sh.options.ResponseErrorHandlerFunc(w, r, err)
 		}
 	} else if response != nil {
@@ -9019,65 +9362,6 @@ func (sh *strictHandler) ListWork(w http.ResponseWriter, r *http.Request, matter
 		sh.options.ResponseErrorHandlerFunc(w, r, err)
 	} else if validResponse, ok := response.(ListWorkResponseObject); ok {
 		if err := validResponse.VisitListWorkResponse(w); err != nil {
-			sh.options.ResponseErrorHandlerFunc(w, r, err)
-		}
-	} else if response != nil {
-		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
-	}
-}
-
-// DeleteNote operation middleware
-func (sh *strictHandler) DeleteNote(w http.ResponseWriter, r *http.Request, noteId openapi_types.UUID) {
-	var request DeleteNoteRequestObject
-
-	request.NoteId = noteId
-
-	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
-		return sh.ssi.DeleteNote(ctx, request.(DeleteNoteRequestObject))
-	}
-	for _, middleware := range sh.middlewares {
-		handler = middleware(handler, "DeleteNote")
-	}
-
-	response, err := handler(r.Context(), w, r, request)
-
-	if err != nil {
-		sh.options.ResponseErrorHandlerFunc(w, r, err)
-	} else if validResponse, ok := response.(DeleteNoteResponseObject); ok {
-		if err := validResponse.VisitDeleteNoteResponse(w); err != nil {
-			sh.options.ResponseErrorHandlerFunc(w, r, err)
-		}
-	} else if response != nil {
-		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
-	}
-}
-
-// SaveNote operation middleware
-func (sh *strictHandler) SaveNote(w http.ResponseWriter, r *http.Request, noteId openapi_types.UUID) {
-	var request SaveNoteRequestObject
-
-	request.NoteId = noteId
-
-	var body SaveNoteJSONRequestBody
-	if err := runtime.BindJSONBody(r, &body); err != nil {
-		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
-		return
-	}
-	request.Body = &body
-
-	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
-		return sh.ssi.SaveNote(ctx, request.(SaveNoteRequestObject))
-	}
-	for _, middleware := range sh.middlewares {
-		handler = middleware(handler, "SaveNote")
-	}
-
-	response, err := handler(r.Context(), w, r, request)
-
-	if err != nil {
-		sh.options.ResponseErrorHandlerFunc(w, r, err)
-	} else if validResponse, ok := response.(SaveNoteResponseObject); ok {
-		if err := validResponse.VisitSaveNoteResponse(w); err != nil {
 			sh.options.ResponseErrorHandlerFunc(w, r, err)
 		}
 	} else if response != nil {

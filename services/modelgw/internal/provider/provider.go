@@ -116,6 +116,9 @@ func played(prompt Prompt) string {
 	if strings.Contains(string(prompt.Schema), `"verdict"`) {
 		return `{"verdict":"supported","answers_question":true}`
 	}
+	if strings.Contains(string(prompt.Schema), `"disagree"`) { // case facts held against a new one: our code finds the plain clashes
+		return `{"disagree":[]}`
+	}
 	if strings.Contains(string(prompt.Schema), `"clearer"`) { // the same question, worded politely
 		_, asked, _ := strings.Cut(prompt.Messages[len(prompt.Messages)-1].Text(), "Question:\n")
 		b, _ := json.Marshal(map[string]string{"clearer": "Please answer this: " + asked})

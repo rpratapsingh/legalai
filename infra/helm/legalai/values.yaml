@@ -37,6 +37,7 @@ settings:
   MODELGW_ADDR: dns:///modelgw:9086
   CORPUS_ADDR: dns:///corpus-grpc:9087
   RESEARCH_GRPC_ADDR: dns:///research-grpc:9082
+  AGENTS_GRPC_ADDR: dns:///agents-grpc:9088
 
 # Each service: the ports it listens on, who may call it, the settings and
 # secrets it receives, and where it may connect. Anything not listed is blocked.
@@ -56,21 +57,21 @@ services:
     ports: { http: 8082, grpc: 9082 }
     listen: { RESEARCH_ADDR: http, RESEARCH_GRPC_ADDR: grpc }
     callers: { http: [gateway], grpc: [agents, agents-worker] }
-    settings: [CORPUS_ADDR, MODELGW_ADDR, SEARCH_ADDR, CORE_ACTIVITY_ADDR, ANSWER_SOURCES, SCOPE_PUBLIC_KEY]
+    settings: [CORPUS_ADDR, MODELGW_ADDR, SEARCH_ADDR, CORE_ACTIVITY_ADDR, AGENTS_GRPC_ADDR, ANSWER_SOURCES, SCOPE_PUBLIC_KEY]
     secrets: [RESEARCH_DB_WRITE_URL, RESEARCH_DB_READ_URL]
-    reaches: [postgres, corpus, modelgw, search, core]
+    reaches: [postgres, corpus, modelgw, search, core, agents]
     migrate: true
     graceSeconds: 90      # lets an answer that is being written finish
     scale: { max: 10, cpu: 60 }
   agents:
     replicas: 2
     args: [api]
-    ports: { http: 8083 }
-    listen: { AGENTS_ADDR: http }
-    callers: { http: [gateway] }
+    ports: { http: 8083, grpc: 9088 }
+    listen: { AGENTS_ADDR: http, AGENTS_GRPC_ADDR: grpc }
+    callers: { http: [gateway], grpc: [research] }
     settings: [CORE_GRPC_ADDR, SEARCH_ADDR, MODELGW_ADDR, CORPUS_ADDR, RESEARCH_GRPC_ADDR, TEMPORAL_ADDR, SCOPE_PUBLIC_KEY]
     secrets: [AGENTS_DB_WRITE_URL, AGENTS_DB_READ_URL]
-    reaches: [postgres, core, temporal, corpus, research, modelgw] # modelgw: a new matter's form from a description
+    reaches: [postgres, core, temporal, corpus, research, search, modelgw] # modelgw: a new matter's form, and whether two case facts disagree
     migrate: true
   agents-worker:
     image: agents
@@ -101,7 +102,7 @@ services:
     replicas: 2
     ports: { grpc: 9085 }
     listen: { SEARCH_ADDR: grpc }
-    callers: { grpc: [core, research, agents-worker, ingest] }
+    callers: { grpc: [core, research, agents, agents-worker, ingest] }
     settings: [MODELGW_ADDR, OPENSEARCH_URL, FIRM_INDEX, SCOPE_PUBLIC_KEY]
     secrets: [SEARCH_DB_WRITE_URL, SEARCH_DB_READ_URL]
     reaches: [postgres, opensearch, modelgw]

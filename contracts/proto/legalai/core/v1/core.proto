@@ -141,6 +141,14 @@ message CheckUsageResponse {}
 message LogUseRequest { string matter_id = 1; string action = 2; string item_id = 3; }
 message LogUseResponse {}
 
+// For research and agents, as the person asking: how they like answers written.
+service PreferenceService {
+  // Oldest first. Only this person's own.
+  rpc ListPreferences(ListPreferencesRequest) returns (ListPreferencesResponse);
+}
+message ListPreferencesRequest {}
+message ListPreferencesResponse { repeated string texts = 1; }
+
 // For agents, as the lawyer deciding: what they did with the AI's work.
 service DecisionService {
   // NOT_FOUND unless the person may edit the matter.

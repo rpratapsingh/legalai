@@ -96,7 +96,11 @@ function show(role?: Matter["role"]) {
                 deadlines: [],
                 counts: { disagreements: 0, missing: 0, risks: 0, dates: 0, drafts: 0 },
               }
-            : undefined;
+            : call === "GET /api/agents/v1/matters/p/facts"
+              ? { facts: [], most: 50 }
+              : call === "POST /api/agents/v1/matters/p/facts"
+                ? { saved: true, unchecked: false }
+                : undefined;
       return body
         ? new Response(JSON.stringify(body), { headers: { "Content-Type": "application/json" } })
         : new Response(null, { status: 204 });
@@ -125,9 +129,9 @@ test("the timeline lists its dates, shows one kind, and marks the lawyer's own",
   expect(screen.getByText(/2 more dates are outside this view/)).toBeTruthy();
   const row = screen.getByText(/Paid Rs. 4,86,000/).closest("li") as HTMLElement;
   await userEvent.click(within(row).getByRole("button", { name: "Save as fact" }));
-  await waitFor(() => expect(within(row).getByText("Saved to the matter's memory")).toBeTruthy());
-  expect(sent.find((s) => s.startsWith("POST /api/agents/v1/matters/p/notes"))).toContain(
-    "Paid Rs. 4,86,000 on 20 January 2025. (notice.pdf, page 1)",
+  await waitFor(() => expect(within(row).getByText("Saved to the case facts")).toBeTruthy());
+  expect(sent.find((s) => s.startsWith("POST /api/agents/v1/matters/p/facts"))).toContain(
+    '"text":"Paid Rs. 4,86,000 on 20 January 2025.","passageIds":["xa"]',
   );
   await userEvent.type(screen.getByLabelText("Add a date"), "2027-01-15");
   await userEvent.type(screen.getByLabelText("What happened or is due"), "Reply due to the court.");

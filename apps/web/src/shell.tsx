@@ -133,7 +133,11 @@ export function Sidebar({ me }: { me: Me }) {
           </Link>
         </div>
       )}
-      <Person me={me} />
+      <Person me={me}>
+        <Link to="/preferences" className="text-ink underline decoration-line underline-offset-2">
+          My preferences
+        </Link>
+      </Person>
     </nav>
   );
 }
@@ -187,7 +191,8 @@ function Threads({ matterId, threadId }: { matterId: string; threadId?: string }
   );
 }
 
-export function Person({ me }: { me: Me }) {
+/** The account menu. A law reviewer sees it too, who has no preferences and no other page. */
+export function Person({ me, children }: { me: Me; children?: ReactNode }) {
   const queries = useQueryClient();
   const [theme, setTheme] = useState<Theme>(savedTheme);
   const out = useMutation({
@@ -219,6 +224,7 @@ export function Person({ me }: { me: Me }) {
       <div className="flex flex-col items-start gap-2 px-3.5 pb-3 text-[13px]">
         <span className="max-w-full truncate text-soft">{me.email}</span>
         <div className="flex flex-col items-start gap-2">
+          {children}
           <Button
             quiet
             onClick={() => {

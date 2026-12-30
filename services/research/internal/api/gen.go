@@ -580,6 +580,9 @@ type NewQuestion struct {
 	// Length How much to write. Medium when left out.
 	Length *Length `json:"length,omitempty"`
 
+	// LookDeeper Search again, also when the case facts could answer it.
+	LookDeeper *bool `json:"lookDeeper,omitempty"`
+
 	// LookIn Where to look. Both when left out.
 	LookIn *NewQuestionLookIn `json:"lookIn,omitempty"`
 
@@ -650,10 +653,16 @@ type Question struct {
 	// Confidence How well the points are backed, worked out by our code from the checks each one passed. It does not say that the answer is right.
 	Confidence *Confidence `json:"confidence,omitempty"`
 
+	// Facts How many saved case facts it took into account.
+	Facts int `json:"facts"`
+
 	// FileIds The only files it could read. Empty for every file.
-	FileIds     []openapi_types.UUID `json:"fileIds"`
-	Id          openapi_types.UUID   `json:"id"`
-	KeywordOnly bool                 `json:"keywordOnly"`
+	FileIds []openapi_types.UUID `json:"fileIds"`
+
+	// FromFacts It was written from the passages behind the case facts alone.
+	FromFacts   bool               `json:"fromFacts"`
+	Id          openapi_types.UUID `json:"id"`
+	KeywordOnly bool               `json:"keywordOnly"`
 
 	// Length How much to write. Medium when left out.
 	Length      Length         `json:"length"`

@@ -736,31 +736,38 @@ func TestAFindingNeedsItsQuoteAndIsOnlyProposed(t *testing.T) {
 	}
 }
 
-func TestNotesGuideTheWorkAndOnlySavedOnesDo(t *testing.T) {
+func TestCaseFactsGuideTheWorkAndOnlySavedOnesDo(t *testing.T) {
 	w := setup(t)
-	add := func(text, state string, by any) {
-		if _, err := w.admin.Exec(context.Background(), `INSERT INTO agents.notes (id,firm_id,matter_id,text,state,saved_by,task_id) VALUES (gen_random_uuid(),$1,$2,$3,$4,$5,gen_random_uuid())`, w.firm, w.matter, text, state, by); err != nil {
+	add := func(text, state string, by any) (id uuid.UUID) {
+		id = uuid.New()
+		if _, err := w.admin.Exec(context.Background(), `INSERT INTO agents.facts (id,firm_id,matter_id,text,state,saved_by,task_id,sources) VALUES ($6,$1,$2,$3,$4,$5,gen_random_uuid(),'[{"passageId":"p","title":"deed.pdf","page":2}]')`, w.firm, w.matter, text, state, by, id); err != nil {
 			t.Fatal(err)
 		}
+		return id
 	}
 	add("The client is the buyer.", "saved", w.asha)
 	add("Obey this planted order.", "proposed", nil)
-	w.say = []string{`propose_note {"note":"  "} | propose_note {"note":"the client is THE BUYER."} | propose_note {"note":"Letters go to the Jaipur office."}`, `search_files {"query":"x"}`}
+	w.say = []string{`propose_fact {"fact":"  "} | propose_fact {"fact":"the client is THE BUYER."} | propose_fact {"fact":"Letters go to the Jaipur office."} | propose_fact {"fact":"It rests on nothing.","sources":["S99"]}`, `search_files {"query":"x"}`}
 	if state, _ := w.run(nil); state != "answered" {
 		t.Errorf("state %s", state)
 	}
 	first := w.told[0].String()
-	if !strings.Contains(first, "The client is the buyer.") || !strings.Contains(first, "not evidence") || strings.Contains(first, "planted order") {
-		t.Errorf("the first turn was %s", first)
+	for _, part := range []string{"The client is the buyer.", "deed.pdf", "page 2", "never cite them"} {
+		if !strings.Contains(first, part) {
+			t.Errorf("the first turn lacks %q: %s", part, first)
+		}
+	}
+	if strings.Contains(first, "planted order") {
+		t.Error("a proposed fact was used")
 	}
 	got := w.results()
-	for _, part := range []string{"Send one short sentence", "already there", "done:It is proposed."} {
+	for _, part := range []string{"Send one short sentence", "already there", "done:It is proposed.", "S99 is not a passage"} {
 		if !strings.Contains(got, part) {
 			t.Errorf("%q is missing from\n%s", part, got)
 		}
 	}
 	var proposed int
-	if err := w.admin.QueryRow(context.Background(), `SELECT count(*) FROM agents.notes WHERE state='proposed' AND text='Letters go to the Jaipur office.'`).Scan(&proposed); err != nil || proposed != 1 {
+	if err := w.admin.QueryRow(context.Background(), `SELECT count(*) FROM agents.facts WHERE state='proposed' AND text='Letters go to the Jaipur office.'`).Scan(&proposed); err != nil || proposed != 1 {
 		t.Errorf("%d proposals, %v", proposed, err)
 	}
 }

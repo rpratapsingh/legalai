@@ -21,6 +21,7 @@ import (
 	"github.com/pressly/goose/v3"
 	"google.golang.org/grpc"
 
+	apb "legalai.local/legalai/contracts/gen/go/agentsv1"
 	corepb "legalai.local/legalai/contracts/gen/go/corev1"
 	cpb "legalai.local/legalai/contracts/gen/go/corpusv1"
 	mpb "legalai.local/legalai/contracts/gen/go/modelgwv1"
@@ -98,10 +99,16 @@ func serve(ctx context.Context) error {
 		return err
 	}
 	defer core.Close()
+	// agents' door for research: the matter's case facts.
+	agents, err := rpc.Dial(os.Getenv("AGENTS_GRPC_ADDR"), rpc.Patient(apb.FactService_ServiceDesc.ServiceName, time.Minute))
+	if err != nil {
+		return err
+	}
+	defer agents.Close()
 	sources, _ := strconv.Atoi(os.Getenv("ANSWER_SOURCES"))
 	library := cpb.NewCorpusServiceClient(law)
 	activity := corepb.NewActivityServiceClient(core)
-	t := threads.New(db, &answer.Engine{Law: library, Files: files, Models: mpb.NewModelGatewayServiceClient(models), Readings: activity, Sources: sources})
+	t := threads.New(db, &answer.Engine{Law: library, Files: files, Models: mpb.NewModelGatewayServiceClient(models), Readings: activity, Facts: apb.NewFactServiceClient(agents), Preferences: corepb.NewPreferenceServiceClient(core), Sources: sources})
 	t.Activity = activity
 	s := &http.Server{Addr: os.Getenv("RESEARCH_ADDR"), Handler: api.New(t, library, files, mpb.NewRecordServiceClient(models), mpb.NewModelGatewayServiceClient(models), key), ReadHeaderTimeout: 5 * time.Second, ReadTimeout: 15 * time.Second, WriteTimeout: 30 * time.Second, IdleTimeout: 2 * time.Minute}
 	// For the agents service only. No route from outside leads here.

@@ -51,6 +51,8 @@ type Activities struct {
 	Sources int           // 0 means 16. Small models do better with fewer.
 	Table   recipes.Table // the limits of a table it may propose
 	Library corepb.LibraryServiceClient
+	// Preferences is core's: how the person who asked likes answers written.
+	Preferences corepb.PreferenceServiceClient
 }
 
 func (a *Activities) open(ctx context.Context, id string) (authz.AccessScope, uuid.UUID, error) {
@@ -379,7 +381,7 @@ func (a *Activities) earlier(ctx context.Context, agentTask task) (string, error
 		}
 	}
 	err := a.save(ctx, agentTask.who, "reading the thread", func(tx pgx.Tx) (err error) {
-		if notes, err = kept(ctx, tx, agentTask.matter); err != nil {
+		if notes, err = kept(ctx, tx, agentTask.matter, agentTask.thread); err != nil {
 			return err
 		}
 		rows, err := tx.Query(ctx, `SELECT body, answer FROM (SELECT t.body, t.created_at, t.thread_id, string_agg(e.data->>'text', E'\n' ORDER BY e.number) AS answer FROM agents.tasks t
@@ -732,7 +734,11 @@ func (a *Activities) Write(ctx context.Context, id string) (string, error) {
 	if limit <= 0 {
 		limit = defaultSources
 	}
-	question, written, proposed := agentTask.body, 0, false
+	question, written, proposed, settled := agentTask.body, 0, false, ""
+	liked, err := a.liked(ctx, agentTask.who)
+	if err != nil {
+		return "", err
+	}
 	var found []writer.Source
 	if err := a.save(ctx, agentTask.who, "reading what was found", func(tx pgx.Tx) error {
 		if err := tx.QueryRow(ctx, `SELECT count(*) FILTER (WHERE kind='paragraph'), count(*) FILTER (WHERE kind IN ('table','draft','contract'))>0 FROM agents.events WHERE task_id=$1`, id).Scan(&written, &proposed); err != nil {
@@ -746,14 +752,11 @@ func (a *Activities) Write(ctx context.Context, id string) (string, error) {
 		if err != nil {
 			return err
 		}
-		notes, err := kept(ctx, tx, agentTask.matter)
+		settled, err = kept(ctx, tx, agentTask.matter, agentTask.thread)
 		if err != nil {
 			return err
 		}
 		question = strings.Join(append([]string{agentTask.body}, more...), "\n")
-		if notes != "" {
-			question += "\n\n" + notes
-		}
 		// The best of every search comes before the second best of any.
 		rows, err = tx.Query(ctx, `SELECT kind, passage_id::text, title, body, citations, decided, paragraph, page FROM agents.task_passages WHERE task_id=$1 ORDER BY rank, label LIMIT $2`, id, limit)
 		if err != nil {
@@ -777,7 +780,7 @@ func (a *Activities) Write(ctx context.Context, id string) (string, error) {
 	}
 	n := 0
 	began := time.Now()
-	r, err := writer.Writer{Models: a.Models, Length: agentTask.length}.Write(ctx, question, found, func(text string, used []writer.Source, warning string) error {
+	r, err := writer.Writer{Models: a.Models, Length: agentTask.length, Context: strings.TrimSpace(settled + liked)}.Write(ctx, question, found, func(text string, used []writer.Source, warning string) error {
 		n++
 		data := map[string]any{"text": text, "sources": list(used)}
 		if warning != "" {

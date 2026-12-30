@@ -33,14 +33,15 @@ type Server struct {
 	Reader Reader
 }
 
-// Guard asks for an identity on every MatterService and LibraryService call. The job services hand
-// identities out, so they cannot ask for one.
+// Guard asks for an identity on every call that acts as a person. The job services
+// hand identities out, so they cannot ask for one.
 func Guard(key ed25519.PublicKey) grpc.UnaryServerInterceptor {
 	need := authz.RequireGRPC(key)
 	return func(ctx context.Context, in any, info *grpc.UnaryServerInfo, next grpc.UnaryHandler) (any, error) {
 		service, _, _ := strings.Cut(strings.TrimPrefix(info.FullMethod, "/"), "/")
 		if service == pb.MatterService_ServiceDesc.ServiceName || service == pb.LibraryService_ServiceDesc.ServiceName ||
-			service == pb.ActivityService_ServiceDesc.ServiceName || service == pb.DecisionService_ServiceDesc.ServiceName {
+			service == pb.ActivityService_ServiceDesc.ServiceName || service == pb.DecisionService_ServiceDesc.ServiceName ||
+			service == pb.PreferenceService_ServiceDesc.ServiceName {
 			return need(ctx, in, info, next)
 		}
 		return next(ctx, in)

@@ -1,0 +1,15 @@
+syntax = "proto3";
+package legalai.agents.v1;
+option go_package = "legalai.local/legalai/contracts/gen/go/agentsv1;agentsv1";
+
+// For the research service, so quick answers use the matter's case facts too.
+// Every call carries a signed identity and a hidden matter is not found.
+service FactService {
+  // The saved facts, oldest first, without those this person left out of the thread.
+  rpc ListFacts(ListFactsRequest) returns (ListFactsResponse);
+}
+message ListFactsRequest { string matter_id = 1; string thread_id = 2; } // thread_id: empty for a new thread
+message ListFactsResponse { repeated Fact facts = 1; }
+// passage_ids: where in the matter's files it comes from. None when it is in a
+// lawyer's own words; such a fact guides an answer and is never cited.
+message Fact { string id = 1; string text = 2; repeated string passage_ids = 3; }

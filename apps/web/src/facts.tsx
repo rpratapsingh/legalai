@@ -5,6 +5,7 @@ import { type PointerEvent, useMemo, useRef, useState } from "react";
 import { Summary } from "./dashboard";
 import { canEdit } from "./data";
 import { day } from "./format";
+import { SavedFacts, Saving, useSaving } from "./savedfacts";
 import { SourcePanel } from "./thread";
 import { Button, Eyebrow, ErrorNote, Field, Label, Waiting } from "./ui";
 
@@ -119,6 +120,7 @@ export function CaseFacts({ matter }: { matter: Matter }) {
           {brief.data && <Summary b={brief.data} reading={0} onSource={setSource} />}
         </div>
       </section>
+      <SavedFacts matter={matter} onSource={setSource} />
       <section>
         <Eyebrow as="h2">Dates and events</Eyebrow>
         {dates.isPending && <Waiting>Placing the dates…</Waiting>}
@@ -272,96 +274,88 @@ function List({
   const go = useNavigate();
   const cache = useQueryClient();
   const [saved, setSaved] = useState<string[]>([]);
-  const fact = useMutation({
-    mutationFn: (p: Point) =>
-      read(
-        agents.POST("/v1/matters/{matterId}/notes", {
-          params: { path: { matterId: matter.id } },
-          body: {
-            id: crypto.randomUUID(),
-            text: `${day(p.day)}: ${p.sentence}${p.source ? ` (${p.source.title}, page ${p.source.page})` : ""}`.slice(
-              0,
-              500,
-            ),
-          },
-        }),
-      ),
-    onSuccess: (_, p) => {
-      setSaved((s) => [...s, p.id]);
-      void cache.invalidateQueries({ queryKey: ["notes", matter.id] });
-    },
-  });
+  const saving = useSaving(matter.id);
+  const keep = (p: Point) => {
+    const text = p.from === "file" ? p.sentence /* it holds the date */ : `${day(p.day)}: ${p.sentence}`;
+    const passageIds = p.source ? [p.source.passageId] : undefined;
+    void saving.save([{ id: crypto.randomUUID(), text: text.slice(0, 500), passageIds }]).then(
+      (kept) => kept.length > 0 && setSaved((s) => [...s, p.id]),
+      () => undefined, // shown above the list
+    );
+  };
   const remove = useMutation({
     mutationFn: (id: string) => read(agents.DELETE("/v1/added-dates/{itemId}", { params: { path: { itemId: id } } })),
     onSuccess: () => cache.invalidateQueries({ queryKey: ["dates", matter.id] }),
   });
   return (
-    <ul className="m-0 mt-4 list-none border-b border-line p-0">
-      {fact.error && <ErrorNote error={fact.error} />}
-      {list.map((p) => (
-        <li
-          key={p.id}
-          id={`date-${p.id}`}
-          className={`flex flex-wrap items-baseline gap-x-4 gap-y-1 border-t border-line py-2.5 ${picked === p.id ? "bg-side" : ""}`}
-        >
-          <span className="w-28 shrink-0 font-medium tabular-nums">{day(p.day)}</span>
-          <span className="min-w-0 flex-1">
-            {p.sentence}{" "}
-            {p.source && (
-              <button
-                type="button"
-                className="cursor-pointer border-0 bg-transparent p-0 text-[13px] text-soft underline decoration-line underline-offset-2 hover:text-ink"
-                onClick={() => p.source && onSource(p.source)}
-              >
-                {p.source.title}, page {p.source.page}
-              </button>
-            )}
-            <span className="mt-1 flex flex-wrap gap-3 text-[13px]">
-              {canEdit(matter) && (
+    <>
+      <Saving of={{ ...saving, done: [] }} />
+      <ul className="m-0 mt-4 list-none border-b border-line p-0">
+        {list.map((p) => (
+          <li
+            key={p.id}
+            id={`date-${p.id}`}
+            className={`flex flex-wrap items-baseline gap-x-4 gap-y-1 border-t border-line py-2.5 ${picked === p.id ? "bg-side" : ""}`}
+          >
+            <span className="w-28 shrink-0 font-medium tabular-nums">{day(p.day)}</span>
+            <span className="min-w-0 flex-1">
+              {p.sentence}{" "}
+              {p.source && (
                 <button
                   type="button"
-                  className="cursor-pointer border-0 bg-transparent p-0 text-soft underline underline-offset-2 hover:text-ink"
-                  onClick={() => {
-                    askLater(
-                      `What happened on ${day(p.day)}? ${p.from === "lawyer" ? "We noted" : "The papers say"}: “${p.sentence}”`,
-                    );
-                    void go({ to: "/new", search: { matter: matter.id } });
-                  }}
+                  className="cursor-pointer border-0 bg-transparent p-0 text-[13px] text-soft underline decoration-line underline-offset-2 hover:text-ink"
+                  onClick={() => p.source && onSource(p.source)}
                 >
-                  Ask about this
+                  {p.source.title}, page {p.source.page}
                 </button>
               )}
-              {canEdit(matter) &&
-                (saved.includes(p.id) ? (
-                  <span className="text-ok">Saved to the matter's memory</span>
-                ) : (
+              <span className="mt-1 flex flex-wrap gap-3 text-[13px]">
+                {canEdit(matter) && (
                   <button
                     type="button"
-                    disabled={fact.isPending}
                     className="cursor-pointer border-0 bg-transparent p-0 text-soft underline underline-offset-2 hover:text-ink"
-                    onClick={() => fact.mutate(p)}
+                    onClick={() => {
+                      askLater(
+                        `What happened on ${day(p.day)}? ${p.from === "lawyer" ? "We noted" : "The papers say"}: “${p.sentence}”`,
+                      );
+                      void go({ to: "/new", search: { matter: matter.id } });
+                    }}
                   >
-                    Save as fact
+                    Ask about this
                   </button>
-                ))}
-              {p.from === "lawyer" && canEdit(matter) && (
-                <button
-                  type="button"
-                  className="cursor-pointer border-0 bg-transparent p-0 text-soft underline underline-offset-2 hover:text-ink"
-                  onClick={() => remove.mutate(p.id)}
-                >
-                  Remove
-                </button>
-              )}
+                )}
+                {canEdit(matter) &&
+                  (saved.includes(p.id) ? (
+                    <span className="text-ok">Saved to the case facts</span>
+                  ) : (
+                    <button
+                      type="button"
+                      disabled={saving.busy}
+                      className="cursor-pointer border-0 bg-transparent p-0 text-soft underline underline-offset-2 hover:text-ink"
+                      onClick={() => keep(p)}
+                    >
+                      Save as fact
+                    </button>
+                  ))}
+                {p.from === "lawyer" && canEdit(matter) && (
+                  <button
+                    type="button"
+                    className="cursor-pointer border-0 bg-transparent p-0 text-soft underline underline-offset-2 hover:text-ink"
+                    onClick={() => remove.mutate(p.id)}
+                  >
+                    Remove
+                  </button>
+                )}
+              </span>
             </span>
-          </span>
-          <Label>{topicNames[p.topic]}</Label>
-          {p.from === "lawyer" && <Label look="open">{p.mine ? "Added by you" : "Added by a colleague"}</Label>}
-          {p.from === "worked" && <Label look="warn">Worked out by us</Label>}
-          {p.review === "confirmed" && <Label look="ok">Confirmed</Label>}
-        </li>
-      ))}
-    </ul>
+            <Label>{topicNames[p.topic]}</Label>
+            {p.from === "lawyer" && <Label look="open">{p.mine ? "Added by you" : "Added by a colleague"}</Label>}
+            {p.from === "worked" && <Label look="warn">Worked out by us</Label>}
+            {p.review === "confirmed" && <Label look="ok">Confirmed</Label>}
+          </li>
+        ))}
+      </ul>
+    </>
   );
 }
 

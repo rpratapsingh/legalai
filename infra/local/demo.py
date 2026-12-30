@@ -160,8 +160,8 @@ if not filled:
         },
     )
     post(CORE + "/legal-holds", {"id": new(), "clientId": other, "reason": "a court ordered the papers to be kept"})
-post(base + "/notes", {"id": new(), "text": "We act for the buyer, Example Textiles."})
-post(base + "/notes", {"id": new(), "text": "Write short answers and name the file each time."})
+post(base + "/facts", {"id": new(), "text": "We act for the buyer, Example Textiles."})
+post(CORE + "/preferences", {"id": new(), "text": "Begin with the conclusion."})
 
 out = {
     "client": mills,
@@ -225,7 +225,7 @@ wait(
         or None
     ),
 )
-post(base + "/problems", {"id": new()})
+post(base + "/problems", {"id": new()}, 202, 400)  # 400: legalAI is going over the matter by itself already
 post(
     base + "/tables",
     {

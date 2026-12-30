@@ -54,7 +54,7 @@ infra-check: ## Check the Terraform module and the chart. Nothing reaches AWS
 	cd infra/terraform/cells/example && terraform init -backend=false -input=false >/dev/null && terraform validate
 	cd infra/terraform/modules/cell && terraform init -backend=false -input=false >/dev/null && terraform test
 	helm lint infra/helm/legalai --set secretName=legalai
-	helm template legalai infra/helm/legalai --set secretName=legalai >/dev/null
+	helm template legalai infra/helm/legalai --set secretName=legalai | python3 infra/helm/check_names.py
 	docker run --rm --entrypoint promtool -v "$(CURDIR)/infra/monitoring:/m:ro" -w /m prom/prometheus:v3.17.0 check rules alerts.yaml
 	docker run --rm --entrypoint promtool -v "$(CURDIR)/infra/monitoring:/m:ro" -w /m prom/prometheus:v3.17.0 test rules alerts.test.yaml
 load:        ## Measure through the gateway, nothing else running. MIX=reading|working|admin uses the load firm
@@ -78,6 +78,7 @@ test-flow:   ## Use the whole product through the real gateway (needs `make dev`
 	cd infra/local && ../../services/docproc/.venv/bin/python test_requisitions.py
 	cd infra/local && ../../services/docproc/.venv/bin/python test_answers.py
 	cd infra/local && ../../services/docproc/.venv/bin/python test_asking.py
+	cd infra/local && ../../services/docproc/.venv/bin/python test_saved.py
 	cd infra/local && ../../services/docproc/.venv/bin/python test_tables.py
 	cd infra/local && ../../services/docproc/.venv/bin/python test_drafts.py
 	cd infra/local && ../../services/docproc/.venv/bin/python test_contracts.py

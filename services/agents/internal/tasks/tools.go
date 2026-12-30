@@ -56,7 +56,8 @@ type input struct {
 	On       string   `json:"on"`
 	Title    string   `json:"title"`
 	Columns  []Column `json:"columns"`
-	Note     string   `json:"note"`
+	Fact     string   `json:"fact"`
+	Sources  []string `json:"sources"`
 	Item     string   `json:"item"`
 	Kind     string   `json:"kind"`
 	Serious  string   `json:"serious"`
@@ -178,8 +179,9 @@ var tools = map[string]tool{
 	"propose_problem": {"Put a problem you found on the matter's list, for a lawyer to accept or dismiss. A risk, a paper that is mentioned and not among the files, or two statements that cannot both be true.",
 		`{"type":"object","properties":{"kind":{"type":"string","enum":["risk","missing_paper","contradiction"]},"title":{"type":"string","description":"One plain sentence."},"serious":{"type":"string","enum":["high","medium","low"]},"evidence":{"type":"array","minItems":1,"maxItems":4,"items":{"type":"object","properties":{"source":{"type":"string","description":"A label such as S3, from a file."},"quote":{"type":"string","description":"4 to 40 words copied exactly."}},"required":["source","quote"],"additionalProperties":false}}},"required":["kind","title","serious","evidence"],"additionalProperties":false}`,
 		still("Proposing a finding", "Proposed a finding"), (*Activities).proposeProblem},
-	"propose_note": {"Suggest one lasting fact or preference about this matter that later work should know, such as who the client is. A lawyer decides whether to keep it.",
-		one("note", "One short sentence."), still("Proposing a note to remember", "Proposed a note to remember"), (*Activities).proposeNote},
+	"propose_fact": {"Suggest one settled fact about this matter that later work should build on, such as who the client is or when a notice was sent. A lawyer decides whether to save it.",
+		`{"type":"object","properties":{"fact":{"type":"string","description":"One short sentence."},"sources":{"type":"array","maxItems":8,"items":{"type":"string"},"description":"Labels of the passages from the files it comes from, such as S3. Leave out when the lawyer told you."}},"required":["fact"],"additionalProperties":false}`,
+		still("Proposing a case fact", "Proposed a case fact"), (*Activities).proposeFact},
 	"propose_table": {"Propose a review table: files as rows, one question in each column. The lawyer decides whether to make it. Use it when the lawyer wants the same facts from many files.",
 		`{"type":"object","properties":{"title":{"type":"string"},"columns":{"type":"array","minItems":1,"maxItems":20,"items":{"type":"object","properties":{"title":{"type":"string","description":"One to three words."},"question":{"type":"string","description":"One question about one file, complete in itself."},"kind":{"type":"string","enum":["text","yes_no","date","amount","choice"]},"choices":{"type":"array","items":{"type":"string"},"description":"Only for choice."}},"required":["title","question","kind"],"additionalProperties":false}},"files":{"type":"array","items":{"type":"string"},"description":"File names as listed. Every file when left out."}},"required":["title","columns"],"additionalProperties":false}`, nil, nil},
 	"search_library": {"List what the firm's own library holds: templates for drafts, clauses, and playbooks for reviewing contracts. Only approved items. They show how the firm writes, never a fact or the law.",

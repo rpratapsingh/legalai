@@ -8,9 +8,11 @@ import (
 	"errors"
 	"fmt"
 	"slices"
+	"strings"
 
 	"golang.org/x/sync/errgroup"
 
+	apb "legalai.local/legalai/contracts/gen/go/agentsv1"
 	corepb "legalai.local/legalai/contracts/gen/go/corev1"
 	cpb "legalai.local/legalai/contracts/gen/go/corpusv1"
 	mpb "legalai.local/legalai/contracts/gen/go/modelgwv1"
@@ -46,6 +48,9 @@ type Question struct {
 	Files     []string   // read only these files of the matter; empty for all
 	Named     []Exchange // from the threads the lawyer named
 	Length    string     // short, medium or long
+	Thread    string     // the thread it is asked in
+	SoFar     []Exchange // the latest turns of that thread, with the main point of each
+	Deeper    bool       // search again, also when the case facts could answer it
 }
 
 type Engine struct {
@@ -54,6 +59,10 @@ type Engine struct {
 	Models mpb.ModelGatewayServiceClient
 	// Readings is core's: which lines of the matter's scans are not settled.
 	Readings corepb.ActivityServiceClient
+	// Facts is agents': the case facts the lawyers saved. Preferences is core's: how
+	// this person likes answers written. Either may be missing in a test.
+	Facts       apb.FactServiceClient
+	Preferences corepb.PreferenceServiceClient
 	// Sources is how many passages the model reads; 0 means 8. Small models do
 	// better with fewer.
 	Sources int
@@ -77,6 +86,8 @@ type Result struct {
 	Retried     bool     // the first reply failed its checks, so this is the second
 	Read        []Source // the passages the model was given
 	AskNext     []string
+	Facts       []string // the case facts it took into account
+	FromFacts   bool     // written from the passages behind them alone
 }
 
 // Out receives progress in order. Paragraph is called only for checked text.
@@ -93,6 +104,8 @@ func (e *Engine) Run(ctx context.Context, asked Question, out Out) (Result, erro
 	var law, files, again []Source
 	var lawWords, fileWords bool // only exact words could be searched
 	var unsure []writer.Unsure
+	var known settled
+	var liked string
 	var lawClose, fileClose float64 // how close the best passage is
 	limit := int32(cmp.Or(e.Sources, defaultSources))
 	if err := out.Status("searching"); err != nil {
@@ -150,6 +163,18 @@ func (e *Engine) Run(ctx context.Context, asked Question, out Out) (Result, erro
 			return nil
 		})
 	}
+	if e.Facts != nil {
+		group.Go(func() (err error) {
+			known, err = e.facts(gctx, asked, int(limit))
+			return err
+		})
+	}
+	if e.Preferences != nil {
+		group.Go(func() (err error) {
+			liked, err = e.liked(gctx, asked)
+			return err
+		})
+	}
 	if len(asked.Named) > 0 {
 		group.Go(func() (err error) {
 			again, err = e.reread(gctx, asked, max(int(limit)/2, 1))
@@ -171,27 +196,48 @@ func (e *Engine) Run(ctx context.Context, asked Question, out Out) (Result, erro
 	case err != nil:
 		return Result{}, err
 	}
-	res := Result{Outcome: NothingFound, KeywordOnly: lawWords || fileWords, Reasons: map[verifier.Reason]int{}}
+	res := Result{Outcome: NothingFound, KeywordOnly: lawWords || fileWords, Reasons: map[verifier.Reason]int{}, Facts: known.ids}
+	w := writer.Writer{Models: e.Models, Unsure: unsure, Length: asked.Length, Context: strings.TrimSpace(known.told + liked + before(asked.SoFar) + earlier(asked.Named))}
+	compose := func(found []Source) error {
+		if err := out.Status(fmt.Sprintf("reading %d passages", len(found))); err != nil {
+			return err
+		}
+		res.Read = found
+		done, err := w.Compose(ctx, question, found, out.Paragraph)
+		res.AskNext, res.BadReply, res.Retried = done.AskNext, done.BadReply, done.Retried
+		res.Removed += done.Removed
+		for why, n := range done.Reasons {
+			res.Reasons[why] += n
+		}
+		if done.Shown > 0 {
+			res.Outcome = Answered
+		}
+		return err
+	}
+	// The facts are settled, so what they cover is not looked for again. When their
+	// passages do not answer the question after all, everything found is read.
+	if known.covers && !asked.Deeper && len(asked.Named) == 0 {
+		if err := compose(known.sources); err != nil || res.Outcome == Answered {
+			res.FromFacts, res.KeywordOnly = res.Outcome == Answered, false
+			return res, err
+		}
+	}
+	for _, s := range known.sources[:min(len(known.sources), max(int(limit)/2, 1))] {
+		// A quarter of the places always stays for what the search finds.
+		if !slices.ContainsFunc(again, func(a Source) bool { return a.ID == s.ID }) && len(again) < 3*int(limit)/4 {
+			again = append(again, s)
+		}
+	}
 	if len(asked.Files) > 0 {
 		fileClose = 0 // the lawyer chose them, so they are not beside the point
 	}
-	known := func(s Source) bool { return slices.ContainsFunc(again, func(a Source) bool { return a.ID == s.ID }) }
-	files, law = slices.DeleteFunc(files, known), slices.DeleteFunc(law, known)
+	had := func(s Source) bool { return slices.ContainsFunc(again, func(a Source) bool { return a.ID == s.ID }) }
+	files, law = slices.DeleteFunc(files, had), slices.DeleteFunc(law, had)
 	found := append(again, share(int(limit)-len(again), files, law, fileClose, lawClose)...)
 	if len(found) == 0 {
 		return res, nil
 	}
-	if err := out.Status(fmt.Sprintf("reading %d passages", len(found))); err != nil {
-		return res, err
-	}
-	res.Read = found
-	w, err := writer.Writer{Models: e.Models, Unsure: unsure, Length: asked.Length, Context: earlier(asked.Named)}.Compose(ctx, question, found, out.Paragraph)
-	res.AskNext = w.AskNext
-	res.Removed, res.Reasons, res.BadReply, res.Retried = w.Removed, w.Reasons, w.BadReply, w.Retried
-	if w.Shown > 0 {
-		res.Outcome = Answered
-	}
-	return res, err
+	return res, compose(found)
 }
 
 // farther is how much less close one side must be before it counts as beside
