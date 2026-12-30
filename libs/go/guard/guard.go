@@ -8,6 +8,8 @@ import (
 	"encoding/json"
 	"regexp"
 	"strings"
+
+	"legalai.local/legalai/libs/go/ownwords"
 )
 
 type Decision string
@@ -77,4 +79,24 @@ func Check(ctx context.Context, ask Ask, request string) Decision {
 		return r.Decision
 	}
 	return Unclear
+}
+
+// CheckWith sorts a request that runs a saved instruction. Both must be work for a lawyer:
+// a harmless question cannot carry a saved "write me a poem". An instruction that clearly
+// is such work settles a request that says little, such as its own name.
+func CheckWith(ctx context.Context, ask Ask, request, saved string) Decision {
+	d := Check(ctx, ask, request)
+	if saved == "" || d == Refused {
+		return d
+	}
+	mine := func(ctx context.Context, rules, request, schema string) (string, error) {
+		return ask(ctx, rules, ownwords.Mark(request), schema)
+	}
+	switch Check(ctx, mine, saved) {
+	case Refused:
+		return Refused
+	case Allowed:
+		return Allowed
+	}
+	return d
 }

@@ -159,17 +159,9 @@ func Sections(all []*ipb.WordParagraph) []Section {
 		}
 	}
 	for _, p := range all {
-		words := strings.TrimSpace(strings.Map(func(r rune) rune {
-			if r < ' ' && r != '\n' && r != '\t' {
-				return ' '
-			}
-			return r
-		}, strings.ReplaceAll(p.Text, "\r", "\n")))
-		if p.Place != ipb.WordPlace_WORD_PLACE_BODY || p.Hidden || words == "" {
+		words := shown(p)
+		if words == "" {
 			continue
-		}
-		if p.Label != "" {
-			words = p.Label + " " + words
 		}
 		if p.Heading > 0 {
 			words = strings.Join(strings.Fields(words), " ")
@@ -193,6 +185,34 @@ func Sections(all []*ipb.WordParagraph) []Section {
 		lines = []string{heading}
 	}
 	end(true)
+	return out
+}
+
+// shown gives the words of a paragraph of the body as the person sees them in Word, with
+// its number. Hidden text gives nothing.
+func shown(p *ipb.WordParagraph) string {
+	if p.Place != ipb.WordPlace_WORD_PLACE_BODY || p.Hidden {
+		return ""
+	}
+	words := strings.TrimSpace(strings.Map(func(r rune) rune {
+		if r < ' ' && r != '\n' && r != '\t' {
+			return ' '
+		}
+		return r
+	}, strings.ReplaceAll(p.Text, "\r", "\n")))
+	if words != "" && p.Label != "" {
+		words = p.Label + " " + words
+	}
+	return words
+}
+
+// Lines gives the body as lines of text, in order.
+func Lines(all []*ipb.WordParagraph) (out []string) {
+	for _, p := range all {
+		if words := shown(p); words != "" {
+			out = append(out, strings.Split(words, "\n")...)
+		}
+	}
 	return out
 }
 

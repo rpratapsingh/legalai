@@ -99,7 +99,7 @@ func setup(t *testing.T) *world {
 	w.member(w.asha, "owner")
 	w.svc = threads.New(db, w.e)
 	w.used = &activity{}
-	w.svc.Activity = w.used
+	w.svc.Activity, w.svc.Skills = w.used, shelf{}
 	w.svc.Beat = 20 * time.Millisecond
 	pub, key, _ := ed25519.GenerateKey(nil)
 	w.key = key
@@ -479,4 +479,35 @@ func TestAClearerQuestionIsOnlyProposed(t *testing.T) {
 	if got := w.call(200, w.asha, "GET", "/v1/matters/"+w.proj.String()+"/threads", ""); strings.Contains(got, "lease") {
 		t.Errorf("a proposal started a thread: %s", got)
 	}
+}
+
+// shelf stands in for core: it knows one skill.
+type shelf struct{ corepb.PreferenceServiceClient }
+
+const knownSkill = "0b1c2d3e-0000-4000-8000-000000000002"
+
+func (shelf) ReadSkill(_ context.Context, in *corepb.ReadSkillRequest, _ ...grpc.CallOption) (*corepb.ReadSkillResponse, error) {
+	if in.Id != knownSkill {
+		return nil, status.Error(codes.NotFound, "not found")
+	}
+	return &corepb.ReadSkillResponse{Name: "Short note", Text: "Use three private words.", Format: "Re: [[subject]]"}, nil
+}
+
+func TestAQuestionRunsASkill(t *testing.T) {
+	w := setup(t)
+	close(w.e.next)
+	q, thread := w.ask(`,"skillId":"` + knownSkill + `"`)
+	res := w.open(w.asha, "GET", "/v1/questions/"+q+"/events", "", "")
+	w.until(res, "event: end")
+	res.Body.Close()
+	if got := w.e.asked.Skill; got.Name != "Short note" || got.Text != "Use three private words." || got.Format != "Re: [[subject]]" {
+		t.Errorf("the engine was given %+v", got)
+	}
+	// Everyone on the matter sees which skill ran, and nobody sees its words.
+	w.member(w.bilal, "viewer")
+	got := w.call(200, w.bilal, "GET", "/v1/threads/"+thread, "")
+	if !strings.Contains(got, `"skill":{"id":"`+knownSkill+`","name":"Short note"}`) || strings.Contains(got, "private words") {
+		t.Errorf("a colleague is shown %s", got)
+	}
+	w.call(404, w.asha, "POST", "/v1/matters/"+w.proj.String()+"/questions", `{"id":"`+uuid.NewString()+`","text":"mix","skillId":"`+uuid.NewString()+`"}`)
 }

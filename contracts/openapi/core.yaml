@@ -13,6 +13,23 @@ paths:
   /v1/preferences/{preferenceId}:
     parameters: [{ name: preferenceId, in: path, required: true, schema: { type: string, format: uuid } }]
     delete: { operationId: deletePreference, responses: { "204": { description: gone } } }
+  /v1/skills:
+    get: { operationId: listSkills, description: "The skills this person may run: their own, which nobody else sees, and those the firm approved.", responses: { "200": { description: ok, content: { application/json: { schema: { $ref: "#/components/schemas/SkillList" } } } } } }
+  /v1/skills/{skillId}:
+    parameters: [{ name: skillId, in: path, required: true, schema: { type: string, format: uuid } }]
+    put:
+      operationId: saveSkill
+      description: "Adds a skill of this person's, or changes it. 409 when another of theirs has the name, 400 when they already keep the most they can."
+      requestBody: { required: true, content: { application/json: { schema: { $ref: "#/components/schemas/SkillWords" } } } }
+      responses: { "204": { description: saved } }
+    delete: { operationId: deleteSkill, description: A copy shared with the firm stays in the firm library., responses: { "204": { description: gone } } }
+  /v1/skills/{skillId}/share:
+    parameters: [{ name: skillId, in: path, required: true, schema: { type: string, format: uuid } }]
+    post:
+      operationId: shareSkill
+      description: "Suggests the skill as it is now for the firm library, under the same ID. Nobody is offered it before a library approver who did not write it says yes."
+      requestBody: { required: true, content: { application/json: { schema: { type: object, required: [versionId], properties: { versionId: { type: string, format: uuid } } } } } }
+      responses: { "204": { description: suggested } }
   /v1/review-rules:
     get: { operationId: listReviewRules, description: "How the firm wants every answer written. Everyone in the firm may read them.", responses: { "200": { description: ok, content: { application/json: { schema: { $ref: "#/components/schemas/ReviewRuleList" } } } } } }
     post:
@@ -353,6 +370,14 @@ paths:
       responses:
         "200": { description: ok, content: { application/json: { schema: { $ref: "#/components/schemas/WordTemplate" } } } }
         "422": { description: "Not a Word file, or one we cannot open.", content: { application/json: { schema: { $ref: "#/components/schemas/WordProblem" } } } }
+  /v1/matters/{matterId}/files/{fileId}/format:
+    parameters: [{ $ref: "#/components/parameters/MatterId" }, { $ref: "#/components/parameters/FileId" }]
+    get:
+      operationId: readAsFormat
+      description: "The wording of a Word file with its names, dates and amounts taken out by our code, to save as the format of a skill. The person reads it first, because the code can miss one. Nothing is stored."
+      responses:
+        "200": { description: ok, content: { application/json: { schema: { $ref: "#/components/schemas/WordFormat" } } } }
+        "422": { description: "Not a Word file, one we cannot open, or one that is too long for a format.", content: { application/json: { schema: { $ref: "#/components/schemas/WordProblem" } } } }
   /v1/matters/{matterId}/files/move:
     parameters: [{ $ref: "#/components/parameters/MatterId" }]
     post:
@@ -399,6 +424,25 @@ components:
     FileId: { name: fileId, in: path, required: true, schema: { type: string, format: uuid } }
   schemas:
     Preference: { type: object, required: [id, text], properties: { id: { type: string, format: uuid }, text: { type: string } } }
+    SkillWords:
+      type: object
+      required: [name, text, format, fromMatter]
+      properties: { name: { type: string, minLength: 1, maxLength: 80 }, text: { type: string, minLength: 1, maxLength: 2000, description: What to do. }, format: { type: string, maxLength: 12000, description: "A layout to follow, or empty. A gap is written as [[what belongs here]]." }, fromMatter: { type: boolean, description: "The format came from a file of a matter. Once true it stays true, and whoever approves the skill is told." } }
+    SkillShared:
+      type: object
+      description: How the copy for the firm stands.
+      required: [state, changed, live]
+      properties: { state: { type: string, enum: [suggested, approved, refused, withdrawn], x-enum-varnames: [ShareSuggested, ShareApproved, ShareRefused, ShareWithdrawn] }, changed: { type: boolean, description: The skill was changed after it was shared. }, live: { type: boolean, description: "The firm can run an approved copy, this one or an earlier one. It is false once the copy is retired." } }
+    Skill:
+      type: object
+      required: [id, name, text, format, fromMatter]
+      properties: { id: { type: string, format: uuid }, name: { type: string }, text: { type: string }, format: { type: string }, fromMatter: { type: boolean }, shared: { $ref: "#/components/schemas/SkillShared" } }
+    FirmSkill: { type: object, required: [id, name, about, hasFormat], properties: { id: { type: string, format: uuid }, name: { type: string }, about: { type: string }, hasFormat: { type: boolean } } }
+    SkillList: { type: object, required: [skills, firm, most], properties: { skills: { type: array, items: { $ref: "#/components/schemas/Skill" } }, firm: { type: array, description: "Approved for the whole firm. One that is also this person's own is listed only there.", items: { $ref: "#/components/schemas/FirmSkill" } }, most: { type: integer } } }
+    WordFormat:
+      type: object
+      required: [text, names, dates, amounts, numbers, hindi]
+      properties: { text: { type: string }, names: { type: integer, description: How many places held a name. }, dates: { type: integer }, amounts: { type: integer }, numbers: { type: integer, description: "References, phone numbers, addresses of e-mail and the like." }, hindi: { type: boolean, description: "It holds Hindi, where our code finds only names that follow a title such as Shri." } }
     PreferenceList: { type: object, required: [preferences, most], properties: { preferences: { type: array, items: { $ref: "#/components/schemas/Preference" } }, most: { type: integer } } }
     ReviewRule: { type: object, required: [id, text], properties: { id: { type: string, format: uuid }, text: { type: string } } }
     ReviewRuleList: { type: object, required: [rules, most], properties: { rules: { type: array, items: { $ref: "#/components/schemas/ReviewRule" } }, most: { type: integer } } }
@@ -494,7 +538,7 @@ components:
     NewSyncKey: { type: object, required: [id, key], properties: { id: { type: string, format: uuid }, key: { type: string } } }
     FirmWay: { type: object, required: [way, proof], properties: { way: { type: string, enum: [microsoft, google] }, proof: { type: string, description: "The firm's Microsoft tenant, or its Google Workspace domain." } } }
     SignIn: { type: object, required: [logins, keys, ways, password, passwordCode, invitations], properties: { ways: { type: array, items: { $ref: "#/components/schemas/FirmWay" } }, password: { type: boolean, description: People may use an email address and a password. }, passwordCode: { type: boolean, description: And need a code from an app as well. }, invitations: { type: boolean, description: This system can send them. }, logins: { type: array, items: { $ref: "#/components/schemas/FirmLogin" } }, keys: { type: array, items: { $ref: "#/components/schemas/SyncKey" } } } }
-    LibraryKind: { type: string, enum: [template, clause, playbook], x-enum-varnames: [LibraryTemplate, LibraryClause, LibraryPlaybook] }
+    LibraryKind: { type: string, enum: [template, clause, playbook, skill], x-enum-varnames: [LibraryTemplate, LibraryClause, LibraryPlaybook, LibrarySkill] }
     WordTemplate: { type: object, required: [sections], properties: { sections: { type: array, items: { $ref: "#/components/schemas/LibrarySection" } } } }
     WordProblem: { type: object, required: [reason], properties: { reason: { type: string, enum: [not_word, unreadable, too_big, empty] } } }
     LibrarySection: { type: object, required: [heading, text], properties: { heading: { type: string, maxLength: 200 }, text: { type: string, maxLength: 20000, description: "A gap is written as [[what belongs here]]." } } }
@@ -504,9 +548,9 @@ components:
       properties: { topic: { type: string, maxLength: 120 }, position: { type: string, maxLength: 2000, description: What the firm wants. }, fallback: { type: string, maxLength: 2000, description: What it can still accept. }, never: { type: string, maxLength: 2000, description: What it does not accept. }, clause: { type: string, maxLength: 5000, description: The wording to use. }, required: { type: boolean, description: A contract without it is incomplete. } }
     NewLibraryItem:
       type: object
-      description: "A template has sections, a clause has text, a playbook has rules."
+      description: "A template has sections, a clause has text, a playbook has rules, a skill has text and may have a format."
       required: [id, versionId, kind, title, about, fromMatter]
-      properties: { id: { type: string, format: uuid }, versionId: { type: string, format: uuid }, kind: { $ref: "#/components/schemas/LibraryKind" }, title: { type: string, minLength: 1, maxLength: 200 }, about: { type: string, maxLength: 1000 }, fromMatter: { type: boolean, description: The wording comes from a matter. Which one is not kept. }, sections: { type: array, items: { $ref: "#/components/schemas/LibrarySection" } }, text: { type: string }, rules: { type: array, items: { $ref: "#/components/schemas/LibraryRule" } } }
+      properties: { id: { type: string, format: uuid }, versionId: { type: string, format: uuid }, kind: { $ref: "#/components/schemas/LibraryKind" }, title: { type: string, minLength: 1, maxLength: 200 }, about: { type: string, maxLength: 1000 }, fromMatter: { type: boolean, description: The wording comes from a matter. Which one is not kept. }, sections: { type: array, items: { $ref: "#/components/schemas/LibrarySection" } }, text: { type: string }, format: { type: string, maxLength: 12000, description: "For a skill: the layout to follow." }, rules: { type: array, items: { $ref: "#/components/schemas/LibraryRule" } } }
     LibraryDecision: { type: object, required: [approve, note], properties: { approve: { type: boolean }, note: { type: string, maxLength: 1000 }, reviewBy: { type: string, format: date, description: "When to look at it again. Needed to approve." } } }
     LibraryLine:
       type: object
@@ -516,7 +560,7 @@ components:
     LibraryVersion:
       type: object
       required: [id, number, title, about, state, fromMatter, madeBy, madeAt, mine, note, sections, text, rules]
-      properties: { id: { type: string, format: uuid }, number: { type: integer }, title: { type: string }, about: { type: string }, state: { type: string, enum: [suggested, approved, refused, withdrawn], x-enum-varnames: [VersionSuggested, VersionApproved, VersionRefused, VersionWithdrawn] }, fromMatter: { type: boolean }, madeBy: { type: string }, madeAt: { type: string, format: date-time }, mine: { type: boolean }, decidedBy: { type: string }, decidedAt: { type: string, format: date-time }, note: { type: string }, reviewBy: { type: string, format: date }, sections: { type: array, items: { $ref: "#/components/schemas/LibrarySection" } }, text: { type: string }, rules: { type: array, items: { $ref: "#/components/schemas/LibraryRule" } } }
+      properties: { id: { type: string, format: uuid }, number: { type: integer }, title: { type: string }, about: { type: string }, state: { type: string, enum: [suggested, approved, refused, withdrawn], x-enum-varnames: [VersionSuggested, VersionApproved, VersionRefused, VersionWithdrawn] }, fromMatter: { type: boolean }, madeBy: { type: string }, madeAt: { type: string, format: date-time }, mine: { type: boolean }, decidedBy: { type: string }, decidedAt: { type: string, format: date-time }, note: { type: string }, reviewBy: { type: string, format: date }, sections: { type: array, items: { $ref: "#/components/schemas/LibrarySection" } }, text: { type: string }, format: { type: string }, rules: { type: array, items: { $ref: "#/components/schemas/LibraryRule" } } }
     LibraryItem:
       type: object
       required: [id, kind, ownerId, owner, retired, versions]

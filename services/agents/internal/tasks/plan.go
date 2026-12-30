@@ -159,7 +159,7 @@ func (a *Activities) drawUp(ctx context.Context, agentTask task, files []*corepb
 		}
 		fmt.Fprintf(&prompt, "- %s, %s\n", f.Name, count(int(f.Pages), "page"))
 	}
-	prompt.WriteString("\nThe lawyer asks:\n" + agentTask.body + agentTask.only() + before)
+	prompt.WriteString("\nThe lawyer asks:\n" + agentTask.body + agentTask.runs() + agentTask.only() + before)
 	for range 2 {
 		reply, err := writer.Ask(ctx, a.Models, agentTask.recipe.Job, planRules, nil, prompt.String(), planSchema)
 		if err != nil {

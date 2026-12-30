@@ -12,6 +12,7 @@ import (
 	corepb "legalai.local/legalai/contracts/gen/go/corev1"
 	mpb "legalai.local/legalai/contracts/gen/go/modelgwv1"
 	spb "legalai.local/legalai/contracts/gen/go/searchv1"
+	"legalai.local/legalai/libs/go/writer"
 )
 
 type saved struct {
@@ -83,6 +84,7 @@ func TestAnAnswerBuildsOnTheCaseFacts(t *testing.T) {
 			return []any{c.reply}, nil
 		}}}
 		c.asked.LookIn, c.asked.Matter, c.asked.Confirmed = "files", "m", true
+		c.asked.Skill = writer.Skill{Name: "Brief", Text: "Name the clause.", Format: "Clause: [[number]]"}
 		c.asked.SoFar = []Exchange{{Question: "Who bought it?", Answer: "The buyer did."}}
 		r, err := e.Run(context.Background(), c.asked, Out{Status: func(string) error { return nil }, Paragraph: func(Block) error { return nil }})
 		if err != nil {
@@ -95,7 +97,7 @@ func TestAnAnswerBuildsOnTheCaseFacts(t *testing.T) {
 		if got := strings.Join(read, " "); got != c.read || r.FromFacts != c.fromFacts || len(r.Facts) != len(c.facts) {
 			t.Errorf("%s: read %q, from facts %v, %d facts", name, got, r.FromFacts, len(r.Facts))
 		}
-		for _, part := range []string{c.facts[0].Text, "never cite them", "Begin with the conclusion.", "Main point: The buyer did."} {
+		for _, part := range []string{c.facts[0].Text, "never cite them", "Begin with the conclusion.", "Name the clause.", "Clause: [[number]]", "Main point: The buyer did."} {
 			if !strings.Contains(told, part) {
 				t.Errorf("%s: the writer was not told %q", name, part)
 			}

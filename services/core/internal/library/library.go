@@ -1,5 +1,5 @@
 // Package library holds the steps of the firm library: suggesting a version of
-// a template, clause or playbook, withdrawing it, deciding on it, retiring an
+// a template, clause, playbook or skill, withdrawing it, deciding on it, retiring an
 // item, handing it to another owner, and marking who may approve.
 //
 // The database still holds the rules, whatever this code does: core.may_suggest

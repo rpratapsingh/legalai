@@ -15,6 +15,9 @@ import (
 	"github.com/goccy/go-yaml"
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
+	"google.golang.org/grpc"
+	"google.golang.org/grpc/codes"
+	"google.golang.org/grpc/status"
 
 	corepb "legalai.local/legalai/contracts/gen/go/corev1"
 	"legalai.local/legalai/libs/go/authz"
@@ -25,6 +28,18 @@ import (
 	"legalai.local/legalai/services/agents/migrations"
 	coredb "legalai.local/legalai/services/core/migrations"
 )
+
+// skills stands in for core: it knows one.
+type skills struct{ corepb.PreferenceServiceClient }
+
+const knownSkill = "0b1c2d3e-0000-4000-8000-000000000002"
+
+func (skills) ReadSkill(_ context.Context, in *corepb.ReadSkillRequest, _ ...grpc.CallOption) (*corepb.ReadSkillResponse, error) {
+	if in.Id != knownSkill {
+		return nil, status.Error(codes.NotFound, "not found")
+	}
+	return &corepb.ReadSkillResponse{Name: "Short note", Text: "Use three private words.", Format: "Re: [[subject]]"}, nil
+}
 
 func TestTasksAreSeenOnlyByTheirMatter(t *testing.T) {
 	ctx := context.Background()
@@ -59,7 +74,7 @@ func TestTasksAreSeenOnlyByTheirMatter(t *testing.T) {
 	}
 	pub, key, _ := ed25519.GenerateKey(nil)
 	jobs := &log{}
-	srv := httptest.NewServer(New(Needs{DB: db, Decisions: decisions{}, Core: shelf{files: []*corepb.ReadyFile{{Id: known.String(), Name: "notice.pdf"}}}, Threads: threads{}, Law: law{}, Jobs: jobs, Agents: agents, Key: pub}))
+	srv := httptest.NewServer(New(Needs{DB: db, Decisions: decisions{}, Preferences: skills{}, Core: shelf{files: []*corepb.ReadyFile{{Id: known.String(), Name: "notice.pdf"}}}, Threads: threads{}, Law: law{}, Jobs: jobs, Agents: agents, Key: pub}))
 	t.Cleanup(srv.Close)
 	send := func(who uuid.UUID, method, path, body, last string) *http.Response {
 		t.Helper()
@@ -120,6 +135,16 @@ func TestTasksAreSeenOnlyByTheirMatter(t *testing.T) {
 	call(owner, 202, "POST", base+"/tasks", picked(`,"kind":"counterview","planFirst":true,"threadId":"`+otherThread+`"`))
 	if got := call(viewer, 200, "GET", base+"/threads/"+otherThread+"/tasks", ""); !strings.Contains(got, `"kind":"counterview"`) {
 		t.Errorf("the kind was not kept: %s", got)
+	}
+	// Everyone on the matter sees which skill ran, and nobody sees its words.
+	call(owner, 404, "POST", base+"/tasks", picked(`,"skillId":"`+uuid.NewString()+`"`))
+	call(owner, 202, "POST", base+"/tasks", picked(`,"skillId":"`+knownSkill+`","threadId":"`+otherThread+`"`))
+	if got := call(viewer, 200, "GET", base+"/threads/"+otherThread+"/tasks", ""); strings.Count(got, `"skill":{`) != 1 || !strings.Contains(got, `"skill":{"id":"`+knownSkill+`","name":"Short note"}`) || strings.Contains(got, "private words") {
+		t.Errorf("the skill was not kept, or its words are shown: %s", got)
+	}
+	var kept string
+	if err := admin.QueryRow(ctx, "SELECT skill->>'text' || (skill->>'format') FROM agents.tasks WHERE skill IS NOT NULL").Scan(&kept); err != nil || kept != "Use three private words.Re: [[subject]]" {
+		t.Errorf("the work will run %q, %v", kept, err)
 	}
 	sql("DELETE FROM agents.tasks WHERE id<>$1", task)
 	jobs.lines = jobs.lines[:began]

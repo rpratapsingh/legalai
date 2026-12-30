@@ -416,7 +416,7 @@ func (a *Activities) fresh(ctx context.Context, tx pgx.Tx, agentTask *task, n in
 	if err != nil {
 		return "", err
 	}
-	prompt.WriteString(memory + "This work began earlier and goes on here.\n" + sides + "The lawyer asked:\n" + agentTask.body + agentTask.only() + agreed)
+	prompt.WriteString(memory + "This work began earlier and goes on here.\n" + sides + "The lawyer asked:\n" + agentTask.body + agentTask.runs() + agentTask.only() + agreed)
 	var plan []byte
 	err = tx.QueryRow(ctx, `SELECT data->'plan' FROM agents.events WHERE task_id=$1 AND kind='plan' ORDER BY number DESC LIMIT 1`, agentTask.id).Scan(&plan)
 	if err != nil && !errors.Is(err, pgx.ErrNoRows) {

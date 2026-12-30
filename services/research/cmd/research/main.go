@@ -108,8 +108,9 @@ func serve(ctx context.Context) error {
 	sources, _ := strconv.Atoi(os.Getenv("ANSWER_SOURCES"))
 	library := cpb.NewCorpusServiceClient(law)
 	activity := corepb.NewActivityServiceClient(core)
-	t := threads.New(db, &answer.Engine{Law: library, Files: files, Models: mpb.NewModelGatewayServiceClient(models), Readings: activity, Facts: apb.NewFactServiceClient(agents), Preferences: corepb.NewPreferenceServiceClient(core), Sources: sources})
-	t.Activity = activity
+	preferences := corepb.NewPreferenceServiceClient(core)
+	t := threads.New(db, &answer.Engine{Law: library, Files: files, Models: mpb.NewModelGatewayServiceClient(models), Readings: activity, Facts: apb.NewFactServiceClient(agents), Preferences: preferences, Sources: sources})
+	t.Activity, t.Skills = activity, preferences
 	s := &http.Server{Addr: os.Getenv("RESEARCH_ADDR"), Handler: api.New(t, library, files, mpb.NewRecordServiceClient(models), mpb.NewModelGatewayServiceClient(models), key), ReadHeaderTimeout: 5 * time.Second, ReadTimeout: 15 * time.Second, WriteTimeout: 30 * time.Second, IdleTimeout: 2 * time.Minute}
 	// For the agents service only. No route from outside leads here.
 	l, err := net.Listen("tcp", os.Getenv("RESEARCH_GRPC_ADDR"))

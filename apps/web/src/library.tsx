@@ -24,13 +24,14 @@ export const kindNames: Record<LibraryKind, { one: string; many: string; about: 
   template: { one: "Template", many: "Templates", about: "Sections with gaps that a draft fills" },
   clause: { one: "Clause", many: "Clauses", about: "One piece of standard wording" },
   playbook: { one: "Playbook", many: "Playbooks", about: "What the firm accepts in a contract, rule by rule" },
+  skill: { one: "Skill", many: "Skills", about: "An instruction that anyone runs with / in the ask box" },
 };
 const kinds = Object.keys(kindNames) as LibraryKind[];
 const day = (iso?: string) =>
   iso ? new Date(iso).toLocaleDateString("en-IN", { dateStyle: "medium", timeZone: "Asia/Kolkata" }) : "";
 const overdue = (l: { reviewBy?: string }) =>
   !!l.reviewBy && l.reviewBy <= new Date().toLocaleDateString("en-CA", { timeZone: "Asia/Kolkata" });
-const status = (e: unknown) => (e instanceof ApiError ? e.status : 0);
+export const status = (e: unknown) => (e instanceof ApiError ? e.status : 0);
 const box = "mt-1 block w-full rounded border border-line bg-page px-2 py-2 text-sm text-ink";
 
 export const useLibrary = () =>
@@ -73,7 +74,7 @@ export function Library() {
         <div>
           <h1 className="m-0 text-2xl font-semibold tracking-tight">Firm library</h1>
           <p className="mt-1 mb-5 text-soft">
-            Your firm's own wording. Drafts and contract reviews use only what was approved.
+            Your firm's own wording and skills. Drafts, contract reviews and the ask box offer only what was approved.
           </p>
         </div>
         <label className="text-[13px] text-soft">
@@ -441,10 +442,11 @@ export function Wording({ text, as: Tag = "p" }: { text: string; as?: "p" | "spa
 }
 
 const parts = (
-  v: Pick<LibraryVersion, "sections" | "text" | "rules">,
+  v: Pick<LibraryVersion, "sections" | "text" | "rules" | "format">,
 ): { key: string; title: string; node: ReactNode; plain: string }[] => [
   ...v.sections.map((s, i) => ({ key: `s${i}`, title: s.heading, node: <Wording text={s.text} />, plain: s.text })),
   ...(v.text ? [{ key: "t", title: "", node: <Wording text={v.text} />, plain: v.text }] : []),
+  ...(v.format ? [{ key: "f", title: "Format to follow", node: <Wording text={v.format} />, plain: v.format }] : []),
   ...v.rules.map((r) => ({
     key: `r${r.topic}`,
     title: r.topic,
@@ -515,15 +517,28 @@ function Body({ v, before }: { v: LibraryVersion; before?: LibraryVersion }) {
 
 const noRule: LibraryRule = { topic: "", position: "", fallback: "", never: "", clause: "", required: false };
 
-const unusable = {
-  not_word: "Only a Word file (.docx) can be used here.",
-  unreadable: "This file could not be opened.",
-  too_big: "This file has too many sections for one template.",
-  empty: "There is no text in this file.",
-};
+type Unusable = "not_word" | "unreadable" | "too_big" | "empty";
 
-/** Starts a template from a Word file in a matter, where it was scanned already. */
-function FromWord({ onWords }: { onWords: (s: LibrarySection[]) => void }) {
+/** Lets a person choose a Word file of one of their matters, where it was scanned already,
+ *  and hands on what "bring" made of it. */
+export function WordFile<T>({
+  title,
+  about,
+  warning,
+  tooLong,
+  bring: fetch,
+  onTaken,
+  says,
+}: {
+  title: string;
+  about: string;
+  /** What is lost by it. */
+  warning?: string;
+  tooLong: string;
+  bring: (matterId: string, fileId: string) => Promise<{ data?: T; error?: { reason: Unusable }; response: Response }>;
+  onTaken: (got: T) => void;
+  says: (got: T) => string;
+}) {
   const [open, setOpen] = useState(false);
   const [matter, setMatter] = useState("");
   const [file, setFile] = useState("");
@@ -535,34 +550,35 @@ function FromWord({ onWords }: { onWords: (s: LibrarySection[]) => void }) {
       (await read(core.GET("/v1/matters/{matterId}/files", { params: { path: { matterId: matter } } }))).files,
   });
   const word = files.data?.filter((f) => f.status === "ready" && /\.docx$/i.test(f.name)) ?? [];
+  const unusable: Record<Unusable, string> = {
+    not_word: "Only a Word file (.docx) can be used here.",
+    unreadable: "This file could not be opened.",
+    too_big: tooLong,
+    empty: "There is no text in this file.",
+  };
   const bring = useMutation({
-    mutationFn: async () => {
-      const { data, error, response } = await core.GET("/v1/matters/{matterId}/files/{fileId}/template", {
-        params: { path: { matterId: matter, fileId: file } },
-      });
-      if (data) return { sections: data.sections, problem: "" };
-      if (response.status === 422 && error) return { sections: [], problem: unusable[error.reason] };
+    mutationFn: async (): Promise<{ got?: T; problem: string }> => {
+      const { data, error, response } = await fetch(matter, file);
+      if (data) return { got: data, problem: "" };
+      if (response.status === 422 && error) return { problem: unusable[error.reason] };
       throw new ApiError(response.status, referenceOf(response));
     },
-    onSuccess: (r) => {
-      if (r.sections.length) onWords(r.sections);
+    onSuccess: ({ got }) => {
+      if (got) onTaken(got);
     },
   });
   if (!open)
     return (
       <div>
         <Button quiet onClick={() => setOpen(true)}>
-          Start from a Word file
+          {title}
         </Button>
       </div>
     );
   return (
     <fieldset className="m-0 rounded border border-line p-4 text-[13px]">
-      <legend className="px-1 text-soft">Start from a Word file</legend>
-      <p className="m-0 mb-3 text-soft">
-        Choose a file that is in one of your matters. Its headings become sections. Tables, headers, footers and
-        pictures lose their layout or are left out.
-      </p>
+      <legend className="px-1 text-soft">{title}</legend>
+      <p className="m-0 mb-3 text-soft">{about}</p>
       <div className="grid gap-3 md:grid-cols-2">
         <label className="text-soft">
           Matter
@@ -608,15 +624,14 @@ function FromWord({ onWords }: { onWords: (s: LibrarySection[]) => void }) {
       )}
       {bring.data && (
         <p role="status" className={`m-0 mt-3 ${bring.data.problem ? "text-warn" : ""}`}>
-          {bring.data.problem ||
-            `${bring.data.sections.length === 1 ? "One section was" : `${bring.data.sections.length} sections were`} filled in below. Replace every name, sum and date with a gap.`}
+          {bring.data.problem || (bring.data.got && says(bring.data.got))}
         </p>
       )}
       <div className="mt-3 flex flex-wrap items-center gap-3">
         <Button disabled={!file || bring.isPending} onClick={() => bring.mutate()}>
           Use its wording
         </Button>
-        <span className="text-soft">This replaces the sections below.</span>
+        {warning && <span className="text-soft">{warning}</span>}
       </div>
     </fieldset>
   );
@@ -640,6 +655,7 @@ export function Editor({
   const [title, setTitle] = useState(from?.title ?? "");
   const [about, setAbout] = useState(from?.about ?? "");
   const [text, setText] = useState(from?.text ?? "");
+  const [format, setFormat] = useState(from?.format ?? "");
   const [sections, setSections] = useState<LibrarySection[]>(
     from?.sections.length ? from.sections : [{ heading: "", text: "" }],
   );
@@ -653,7 +669,7 @@ export function Editor({
     title: title.trim(),
     about: about.trim(),
     fromMatter,
-    ...(kind === "clause" ? { text } : kind === "template" ? { sections } : { rules }),
+    ...{ clause: { text }, skill: { text, format }, template: { sections }, playbook: { rules } }[kind],
   };
   const save = useMutation({
     mutationFn: () =>
@@ -668,7 +684,7 @@ export function Editor({
   });
   const full =
     !!title.trim() &&
-    (kind === "clause"
+    (kind === "clause" || kind === "skill"
       ? !!text.trim()
       : kind === "template"
         ? sections.every((s) => s.heading.trim() && s.text.trim())
@@ -688,7 +704,13 @@ export function Editor({
         save.mutate();
       }}
     >
-      <Field label="Name" required maxLength={200} value={title} onChange={(e) => setTitle(e.target.value)} />
+      <Field
+        label="Name"
+        required
+        maxLength={kind === "skill" ? 80 : 200}
+        value={title}
+        onChange={(e) => setTitle(e.target.value)}
+      />
       <Field label="When to use it" maxLength={1000} value={about} onChange={(e) => setAbout(e.target.value)} />
       {kind !== "playbook" && (
         <p className="m-0 text-[13px] text-soft">
@@ -696,8 +718,18 @@ export function Editor({
         </p>
       )}
       {kind === "template" && (
-        <FromWord
-          onWords={(s) => {
+        <WordFile
+          title="Start from a Word file"
+          about="Choose a file that is in one of your matters. Its headings become sections. Tables, headers, footers and pictures lose their layout or are left out."
+          warning="This replaces the sections below."
+          tooLong="This file has too many sections for one template."
+          bring={async (matterId, fileId) =>
+            core.GET("/v1/matters/{matterId}/files/{fileId}/template", { params: { path: { matterId, fileId } } })
+          }
+          says={({ sections: s }) =>
+            `${s.length === 1 ? "One section was" : `${s.length} sections were`} filled in below. Replace every name, sum and date with a gap.`
+          }
+          onTaken={({ sections: s }) => {
             setSections(s);
             setFromMatter(true);
             setBrought(true);
@@ -706,6 +738,8 @@ export function Editor({
         />
       )}
       {kind === "clause" && area("Wording", text, setText, 20000, 8)}
+      {kind === "skill" && area("What to do", text, setText, 2000, 5)}
+      {kind === "skill" && area("Format to follow, optional", format, setFormat, 12000, 10)}
       {kind === "template" &&
         sections.map((s, i) => (
           <fieldset key={i} className="m-0 flex flex-col gap-3 rounded border border-line p-4">

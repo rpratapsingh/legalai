@@ -38,6 +38,8 @@ const shots = [
   ["contract", `${m}/contract-reviews/${d.review}`, "Disputes"],
   ["facts", `${m}/facts`, "We act for the buyer"],
   ["preferences", "/preferences", "Begin with the conclusion"],
+  ["skills", "/skills", "Reply to a legal notice"],
+  ["skill-menu", `${m}/threads/${d.threads.warning}`, null, ["type:/"]],
   ["people", `${m}/people`, "Arjun"],
   ["activity", `${m}/activity`, null],
   ["record", `${m}/record`, "Answers"],
@@ -162,6 +164,15 @@ try {
     if (words) await page.until(`document.body.innerText.includes(${JSON.stringify(words)})`, `${name}: ${words}`);
     await page.until(settled, name);
     for (const c of clicks) {
+      if (c.startsWith("type:")) {
+        const box = `document.querySelector("form textarea")`;
+        await page.until(`!!${box}`, `${name}: the ask box`);
+        await page.js(
+          `(() => { const t = ${box}; t.focus(); Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, "value").set.call(t, ${JSON.stringify(c.slice(5))}); t.dispatchEvent(new Event("input", { bubbles: true })); })()`,
+        );
+        await sleep(1500);
+        continue;
+      }
       await page.until(`!!(${finder(c)})`, `${name}: ${c}`);
       await page.js(`(${finder(c)})?.click()`);
       await sleep(600);

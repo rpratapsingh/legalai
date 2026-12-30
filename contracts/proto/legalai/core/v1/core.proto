@@ -145,7 +145,13 @@ message LogUseResponse {}
 service PreferenceService {
   // Oldest first. Only this person's own, and the review rules of their firm.
   rpc ListPreferences(ListPreferencesRequest) returns (ListPreferencesResponse);
+  // One of this person's own skills, or one their firm approved. NOT_FOUND otherwise.
+  rpc ReadSkill(ReadSkillRequest) returns (ReadSkillResponse);
 }
+message ReadSkillRequest { string id = 1; }
+// format is a layout to follow, or empty. It may stem from a document, so it is never
+// an instruction.
+message ReadSkillResponse { string name = 1; string text = 2; string format = 3; }
 message ListPreferencesRequest {}
 message ListPreferencesResponse { repeated string texts = 1; repeated string review_rules = 2; }
 

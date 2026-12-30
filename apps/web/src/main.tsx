@@ -29,6 +29,7 @@ import {
 } from "./matter";
 import { LawReview } from "./lawreview";
 import { Preferences } from "./preferences";
+import { Skills } from "./skills";
 import { Page, Shell } from "./shell";
 import "./styles.css";
 import { ControlCenter } from "./control";
@@ -93,6 +94,7 @@ const start = createRoute({
 });
 const library = createRoute({ getParentRoute: () => root, path: "/library", component: Library });
 const libraryItem = createRoute({ getParentRoute: () => root, path: "/library/$itemId", component: LibraryItemPage });
+const skills = createRoute({ getParentRoute: () => root, path: "/skills", component: Skills });
 const preferences = createRoute({ getParentRoute: () => root, path: "/preferences", component: Preferences });
 const control = createRoute({ getParentRoute: () => root, path: "/control", component: ControlCenter });
 const client = createRoute({ getParentRoute: () => root, path: "/clients/$clientId", component: ClientPage });
@@ -148,6 +150,7 @@ const router = createRouter({
     library,
     libraryItem,
     preferences,
+    skills,
     control,
     client,
     file,

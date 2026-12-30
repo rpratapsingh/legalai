@@ -67,8 +67,8 @@ func (a *Activities) gathered(ctx context.Context, t task) (out ask, err error) 
 		if len(plan.Assumptions) > 0 {
 			settled += "The lawyer let these assumptions stand. They are not sources, so never cite them:\n- " + strings.Join(plan.Assumptions, "\n- ") + "\n"
 		}
-		out.context = strings.TrimSpace(settled + wishes)
-		out.question = strings.Join(append([]string{t.body}, more...), "\n")
+		out.context = strings.TrimSpace(settled + wishes + t.skill.Told())
+		out.question = strings.Join(append([]string{t.skill.Question(t.body)}, more...), "\n")
 		// The best of every search comes before the second best of any.
 		rows, err = tx.Query(ctx, `SELECT kind, passage_id::text, title, body, citations, decided, paragraph, page FROM agents.task_passages WHERE task_id=$1 ORDER BY rank, label LIMIT $2`, t.id, limit)
 		if err != nil {

@@ -235,3 +235,40 @@ test("a template started from a matter's Word file counts as from a matter", asy
     }),
   );
 });
+
+test("a skill's instruction and format are shown to whoever decides", async () => {
+  serve({ "/me": me(true), "/people": { people: [] } });
+  const v = version({
+    state: "suggested",
+    title: "Short note",
+    text: "Be brief.",
+    format: "Re: [[subject]]",
+    fromMatter: true,
+  });
+  show(<Item item={{ ...item([v]), kind: "skill" }} />);
+  expect(await screen.findByText("Be brief.")).toBeTruthy();
+  expect(screen.getByRole("heading", { name: "Format to follow" })).toBeTruthy();
+  expect(screen.getByText("subject", { exact: false, selector: "mark" })).toBeTruthy();
+  expect(screen.getByText(/comes from a matter/)).toBeTruthy();
+});
+
+test("a changed skill is suggested with its format", async () => {
+  const sent = serve({});
+  show(
+    <Editor
+      kind="skill"
+      itemId="i"
+      from={version({ title: "Short note", text: "Be brief.", format: "Re:" })}
+      onClose={() => {}}
+    />,
+  );
+  await userEvent.type(await screen.findByLabelText("Format to follow, optional"), " x");
+  await userEvent.click(screen.getByRole("button", { name: "Suggest it" }));
+  await waitFor(() => expect(sent).toHaveLength(1));
+  expect(JSON.parse(sent[0]!.body)).toMatchObject({
+    kind: "skill",
+    title: "Short note",
+    text: "Be brief.",
+    format: "Re: x",
+  });
+});

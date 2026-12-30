@@ -1,5 +1,6 @@
 import {
   agents,
+  ApiError,
   type ClearerQuestion,
   type Length,
   type LookIn,
@@ -12,10 +13,10 @@ import {
 } from "@legalai/api-client";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { type FormEvent, type KeyboardEvent, useEffect, useId, useRef, useState } from "react";
-import { useMatterFiles, useThreads } from "./data";
+import { useMatterFiles, useSkills, useThreads } from "./data";
 import { AttachFiles } from "./files";
 import { remembered, Saving, useSaving } from "./savedfacts";
-import { Chip, count, matching, mentioned, type Pick, SourcePicker } from "./sources";
+import { Chip, count, matching, mentioned, type Pick, running, type Runs, skillsNamed, SourcePicker } from "./sources";
 import { Button, ErrorNote, Send } from "./ui";
 
 /** A question and what was chosen for it. Whatever is left out stays as usual:
@@ -34,6 +35,8 @@ export type Asked = {
   length?: Length;
   /** Search again, also when the case facts could answer it. */
   lookDeeper?: boolean;
+  /** A saved instruction to run. */
+  skillId?: string;
 };
 
 /** The choices of an earlier question, to ask it, or the next one, the same way. */
@@ -44,6 +47,7 @@ export const sameAs = (q: Question | Task): Omit<Asked, "text"> => ({
   length: q.length,
   kind: "kind" in q ? q.kind : undefined,
   planFirst: "planFirst" in q ? q.planFirst : undefined,
+  skillId: q.skill?.id,
 });
 
 const places: Record<LookIn, string> = { both: "Case files and law", files: "Case files only", law: "Law only" };
@@ -57,6 +61,9 @@ const ways = {
 type Way = keyof typeof ways;
 const lengths: Record<Length, string> = { short: "Short", medium: "Medium", long: "Long" };
 
+/** A skill belongs to one person until the firm approves it, so a colleague can't run it again. */
+class SkillGone extends Error {}
+
 /** Asks in a thread, or starts one. "work" hands it to the agent, which chooses
  *  its own steps; otherwise it is a quick answer. A retry after a failure
  *  reuses the same id, so nothing can be asked twice. */
@@ -67,7 +74,7 @@ export function useAsk(matterId: string, threadId: string | undefined, done: (th
     mutationFn: async (asked: Asked): Promise<{ threadId: string }> => {
       const { text, confirmed = false, lookIn = "both", work = false } = asked;
       const { fileIds = [], readThreads = [], length = "medium", lookDeeper = false } = asked;
-      const { planFirst = false, kind = "answer" } = asked;
+      const { planFirst = false, kind = "answer", skillId } = asked;
       const key = JSON.stringify([
         matterId,
         threadId,
@@ -81,22 +88,26 @@ export function useAsk(matterId: string, threadId: string | undefined, done: (th
         lookDeeper,
         planFirst,
         kind,
+        skillId,
       ]);
       if (attempt.current?.key !== key) attempt.current = { key, id: crypto.randomUUID() };
-      const body = { id: attempt.current.id, threadId, text, confirmed, fileIds, readThreads, length };
-      if (work)
-        return read(
-          agents.POST("/v1/matters/{matterId}/tasks", {
-            params: { path: { matterId } },
-            body: { ...body, planFirst, kind },
-          }),
-        );
-      return read(
-        research.POST("/v1/matters/{matterId}/questions", {
-          params: { path: { matterId } },
-          body: { ...body, lookIn, lookDeeper },
-        }),
-      );
+      const body = { id: attempt.current.id, threadId, text, confirmed, fileIds, readThreads, length, skillId };
+      const sent = work
+        ? read(
+            agents.POST("/v1/matters/{matterId}/tasks", {
+              params: { path: { matterId } },
+              body: { ...body, planFirst, kind },
+            }),
+          )
+        : read(
+            research.POST("/v1/matters/{matterId}/questions", {
+              params: { path: { matterId } },
+              body: { ...body, lookIn, lookDeeper },
+            }),
+          );
+      return sent.catch((e: unknown) => {
+        throw skillId && e instanceof ApiError && e.status === 404 ? new SkillGone() : e;
+      });
     },
     onSuccess: async (r) => {
       attempt.current = undefined;
@@ -147,6 +158,9 @@ export function AskBox({
   const [threads, setThreads] = useState<Pick[]>([]);
   const [open, setOpen] = useState(false); // the list of sources
   const [words, setWords] = useState<string>(); // what stands behind an @
+  const [slash, setSlash] = useState<string>(); // what stands behind a / at the start
+  const [skill, setSkill] = useState<Runs>();
+  const [usual, setUsual] = useState<Way>(); // what a skill with a format changed
   const [at, setAt] = useState(0); // the marked line of that list
   const area = useRef<HTMLTextAreaElement>(null);
   const caret = useRef<number>(undefined);
@@ -159,13 +173,16 @@ export function AskBox({
   const naming = chooses && words !== undefined;
   const allFiles = useMatterFiles(matter?.id ?? "", naming || (chooses && files.length > 0));
   const allThreads = useThreads(matter?.id ?? "", naming);
-  const found = naming
+  const skills = useSkills(chooses && slash !== undefined);
+  const runs = chooses && slash !== undefined ? skillsNamed(slash, skills.data) : [];
+  const named = naming
     ? matching(
         words,
         allFiles.data ?? [],
         (allThreads.data ?? []).filter((t) => t.id !== threadId),
       )
     : [];
+  const found = runs.length > 0 ? runs : named;
   const marked = Math.min(at, found.length - 1);
 
   const clearer = useMutation<ClearerQuestion, Error, string>({
@@ -197,9 +214,29 @@ export function AskBox({
 
   const look = () => {
     const el = area.current;
-    setWords(el && el.selectionStart === el.selectionEnd ? mentioned(el.value.slice(0, el.selectionStart)) : undefined);
+    const before = el && el.selectionStart === el.selectionEnd ? el.value.slice(0, el.selectionStart) : "";
+    setSlash(running(before));
+    setWords(mentioned(before));
   };
-  const choose = (p: Pick) => {
+  const run = (s: Runs) => {
+    const rest = text.slice(area.current?.selectionStart ?? text.length).trimStart();
+    caret.current = 0;
+    write(rest);
+    setSlash(undefined);
+    setAt(0);
+    setSkill(s);
+    if (s.hasFormat && way !== "document") {
+      setUsual((u) => u ?? way);
+      setWay("document"); // a format is for something written, not for an answer
+    }
+  };
+  const dropSkill = () => {
+    setSkill(undefined);
+    if (usual) setWay(usual); // the next question is asked the way the lawyer had chosen
+    setUsual(undefined);
+  };
+  const choose = (p: Pick | (typeof runs)[number]) => {
+    if (p.kind === "skill") return run(p);
     const end = area.current?.selectionStart ?? text.length;
     const from = text.lastIndexOf("@", end - 1);
     const name = `“${p.name}” `;
@@ -216,8 +253,10 @@ export function AskBox({
   };
   const send = async (e?: FormEvent) => {
     e?.preventDefault();
-    if (!text.trim() || busy || saving.busy) return;
-    const fact = chooses ? remembered(text) : undefined;
+    const says = text.trim() || skill?.name; // a skill can run without another word
+    if (!says || busy || saving.busy) return;
+    if (slash !== undefined && skills.isPending) return; // it may name a skill that is still loading
+    const fact = chooses && !skill ? remembered(text) : undefined;
     if (fact) {
       try {
         await saving.save([{ id: crypto.randomUUID(), text: fact }]);
@@ -227,7 +266,7 @@ export function AskBox({
       }
       return;
     }
-    const asked: Asked = { text: text.trim() };
+    const asked: Asked = { text: says };
     if (!plain) {
       Object.assign(asked, { work, length });
       if (!work) asked.lookIn = lookIn;
@@ -235,6 +274,7 @@ export function AskBox({
       if (way === "counterview" || way === "document") asked.kind = way;
       if (!lawOnly) asked.fileIds = files;
       asked.readThreads = threads.map((t) => t.id);
+      if (skill) asked.skillId = skill.id;
     }
     try {
       await onAsk(asked);
@@ -243,6 +283,8 @@ export function AskBox({
     }
     write("");
     setWords(undefined);
+    setSlash(undefined);
+    dropSkill();
     // The next question starts from every file again, so nothing stays left out unseen.
     setFiles([]);
     setThreads([]);
@@ -262,11 +304,12 @@ export function AskBox({
         choose(found[marked]!);
         return;
       }
-      if (e.key === "Escape") {
-        e.stopPropagation();
-        setWords(undefined);
-        return;
-      }
+    }
+    if (e.key === "Escape" && (slash !== undefined || words !== undefined)) {
+      e.stopPropagation();
+      setWords(undefined);
+      setSlash(undefined);
+      return;
     }
     if (e.key === "Enter" && !e.shiftKey) {
       e.preventDefault();
@@ -276,7 +319,14 @@ export function AskBox({
   const nameOf = (id: string) => allFiles.data?.find((f) => f.id === id)?.name ?? "File";
   return (
     <form onSubmit={send}>
-      {error ? <ErrorNote error={error} /> : null}
+      {error instanceof SkillGone ? (
+        <p role="alert" className="my-3 rounded bg-warn-bg px-3 py-2 text-[13px] text-warn">
+          This couldn't run. Its skill belongs to someone else or was deleted, or you no longer have access to what it
+          reads. Ask in your own words, or type / to run another skill.
+        </p>
+      ) : error ? (
+        <ErrorNote error={error} />
+      ) : null}
       {chooses && open && !lawOnly && (
         <SourcePicker matterId={matter.id} chosen={files} onChange={setFiles} onClose={() => setOpen(false)} />
       )}
@@ -288,7 +338,7 @@ export function AskBox({
           <div
             id={listId}
             role="listbox"
-            aria-label="Files and threads"
+            aria-label={runs.length > 0 ? "Skills" : "Files and threads"}
             className="absolute bottom-full left-0 z-10 mb-1 max-h-64 w-full overflow-y-auto rounded border border-line bg-page p-1 text-[13px] shadow-sm"
           >
             {found.map((p, i) => (
@@ -306,7 +356,7 @@ export function AskBox({
                 className={`flex cursor-pointer items-center justify-between gap-3 rounded px-2 py-1.5 ${i === marked ? "bg-side" : ""}`}
               >
                 <span className="truncate">{p.name}</span>
-                <span className="shrink-0 text-soft">{p.kind === "file" ? "File" : "Thread"}</span>
+                <span className="shrink-0 text-soft">{lineOf(p)}</span>
               </div>
             ))}
           </div>
@@ -318,7 +368,9 @@ export function AskBox({
           aria-controls={found.length > 0 ? listId : undefined}
           aria-activedescendant={found.length > 0 ? `${listId}-${marked}` : undefined}
           placeholder={
-            chooses ? `${label}… Type @ to name a file or a thread, or “Remember …” to save a fact.` : `${label}…`
+            chooses
+              ? `${label}… Type @ to name a file or a thread, / to run a skill, or “Remember …” to save a fact.`
+              : `${label}…`
           }
           rows={2}
           maxLength={2000}
@@ -329,12 +381,27 @@ export function AskBox({
             look();
           }}
           onClick={look}
-          onBlur={() => setWords(undefined)}
+          onBlur={() => {
+            setWords(undefined);
+            setSlash(undefined);
+          }}
           onKeyDown={keys}
           className="block w-full resize-none bg-transparent outline-none placeholder:text-soft"
         />
-        {chooses && (files.length > 0 || threads.length > 0) && (
+        {chooses && slash !== undefined && skills.isSuccess && runs.length === 0 && (
+          <p role="status" className="m-0 mt-1 text-xs text-soft">
+            No skill has this name. You can write one in My skills.
+          </p>
+        )}
+        {skills.error && slash !== undefined && <ErrorNote error={skills.error} />}
+        {chooses && (skill || files.length > 0 || threads.length > 0) && (
           <div aria-label="Chosen for this question" role="group" className="mt-2 flex flex-wrap items-center gap-1.5">
+            {skill && <span className="text-xs text-soft">With the skill</span>}
+            {skill && (
+              <Chip remove={`Leave out ${skill.name}`} onRemove={dropSkill}>
+                {skill.name}
+              </Chip>
+            )}
             {files.length > 0 && !lawOnly && <span className="text-xs text-soft">Read only</span>}
             {!lawOnly &&
               files.slice(0, 5).map((id) => (
@@ -365,7 +432,14 @@ export function AskBox({
             {!plain && (
               <label className="text-[13px] text-soft">
                 <span className="sr-only">How to answer</span>
-                <select value={way} onChange={(e) => setWay(e.target.value as Way)} className={select}>
+                <select
+                  value={way}
+                  onChange={(e) => {
+                    setWay(e.target.value as Way);
+                    setUsual(undefined);
+                  }}
+                  className={select}
+                >
                   {(Object.keys(ways) as Way[]).map((w) => (
                     <option key={w} value={w}>
                       {ways[w]}
@@ -409,12 +483,15 @@ export function AskBox({
               </Button>
             )}
           </div>
-          <Send disabled={busy || saving.busy || !text.trim()} />
+          <Send disabled={busy || saving.busy || (!text.trim() && !skill)} />
         </div>
       </div>
     </form>
   );
 }
+
+const lineOf = (p: Pick | { kind: "skill"; own: boolean }) =>
+  p.kind === "skill" ? (p.own ? "My skill" : "Firm skill") : p.kind === "file" ? "File" : "Thread";
 
 /** A clearer wording. Nothing changes until the lawyer takes it. */
 function Proposal({

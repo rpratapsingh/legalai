@@ -78,6 +78,7 @@ type task struct {
 	kept                      []int     // passages it was started with
 	created                   time.Time // moved on by the time it waited for a person
 	recipe                    recipes.Agent
+	skill                     writer.Skill // the saved instruction it runs, if any
 }
 
 func (a *Activities) load(ctx context.Context, id string) (t task, err error) {
@@ -87,8 +88,8 @@ func (a *Activities) load(ctx context.Context, id string) (t task, err error) {
 	}
 	var recipe string
 	if err = a.save(ctx, t.who, "reading the task", func(tx pgx.Tx) error {
-		return tx.QueryRow(ctx, `SELECT thread_id, body, confirmed, full_context, reminded, turns, calls, heard, created_at+waited, recipe, segment_from, segments, kept, file_ids::text[], read_threads::text[], length FROM agents.tasks WHERE id=$1`, id).
-			Scan(&t.thread, &t.body, &t.confirmed, &t.full, &t.reminded, &t.turns, &t.calls, &t.heard, &t.created, &recipe, &t.segment, &t.segments, &t.kept, &t.files, &t.threads, &t.length)
+		return tx.QueryRow(ctx, `SELECT thread_id, body, confirmed, full_context, reminded, turns, calls, heard, created_at+waited, recipe, segment_from, segments, kept, file_ids::text[], read_threads::text[], length, coalesce(skill, '{}') FROM agents.tasks WHERE id=$1`, id).
+			Scan(&t.thread, &t.body, &t.confirmed, &t.full, &t.reminded, &t.turns, &t.calls, &t.heard, &t.created, &recipe, &t.segment, &t.segments, &t.kept, &t.files, &t.threads, &t.length, &t.skill)
 	}); err != nil {
 		return t, err
 	}
@@ -126,9 +127,9 @@ func (a *Activities) Admit(ctx context.Context, id string) (string, error) {
 	if err != nil {
 		return "", err
 	}
-	switch guard.Check(ctx, func(c context.Context, r, u, s string) (string, error) {
+	switch guard.CheckWith(ctx, func(c context.Context, r, u, s string) (string, error) {
 		return writer.Ask(c, a.Models, "scope_check", r, nil, u, s)
-	}, t.body) {
+	}, t.body, t.skill.Text) {
 	case guard.Refused:
 		return "refused", nil
 	case guard.Unclear:
@@ -144,6 +145,14 @@ const (
 	// A request for a document that ends without a proposal is asked about once.
 	proposeNow = "You have proposed nothing yet. Call search_library, then propose_draft for a document to write, or propose_contract_review for a contract to check. If the library has nothing that suits, reply DONE."
 )
+
+// runs tells the model about the saved instruction, if the lawyer runs one.
+func (t task) runs() string {
+	if told := t.skill.Told(); told != "" {
+		return "\n\n" + strings.TrimSpace(told)
+	}
+	return ""
+}
 
 // only tells the model that the lawyer chose the files. The tools hold it to that.
 func (t task) only() string {
@@ -334,7 +343,7 @@ func (a *Activities) told(ctx context.Context, agentTask *task, n int) (*mpb.Tur
 		}); err != nil {
 			return nil, err
 		}
-		say(earlier + sides + "The lawyer asks:\n" + agentTask.body + agentTask.only() + agreed)
+		say(earlier + sides + "The lawyer asks:\n" + agentTask.body + agentTask.runs() + agentTask.only() + agreed)
 	}
 	err := a.save(ctx, agentTask.who, "saving the turn", func(tx pgx.Tx) error {
 		if agentTask.full {
@@ -753,8 +762,13 @@ func (a *Activities) ask(ctx context.Context, agentTask task, step string, in in
 			return err
 		}
 		// One question at a time, since one reply lets the work go on.
+		// The lock comes in a statement of its own: one that waits for it still sees the
+		// steps as they were before the wait.
 		var other bool
-		if err := tx.QueryRow(ctx, `SELECT EXISTS (SELECT 1 FROM agents.steps s WHERE s.task_id=t.id AND s.status='waiting' AND s.id<>$2) FROM (SELECT id FROM agents.tasks WHERE id=$1 FOR UPDATE) t`, agentTask.id, step).Scan(&other); err != nil {
+		if _, err := tx.Exec(ctx, `SELECT 1 FROM agents.tasks WHERE id=$1 FOR UPDATE`, agentTask.id); err != nil {
+			return err
+		}
+		if err := tx.QueryRow(ctx, `SELECT EXISTS (SELECT 1 FROM agents.steps WHERE task_id=$1 AND status='waiting' AND id<>$2)`, agentTask.id, step).Scan(&other); err != nil {
 			return err
 		}
 		if other {

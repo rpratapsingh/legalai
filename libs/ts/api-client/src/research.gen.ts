@@ -320,9 +320,20 @@ export interface components {
             fileIds?: string[];
             /** @description Other threads of this matter to take into account. What was asked and answered there is context; it is never a source. */
             readThreads?: string[];
+            /**
+             * Format: uuid
+             * @description Run this skill: one of the person's own, or one the firm approved.
+             */
+            skillId?: string;
             length?: components["schemas"]["Length"];
             /** @description Search again, also when the case facts could answer it. */
             lookDeeper?: boolean;
+        };
+        /** @description The skill it ran, with the name it had then. Its words stay with its owner. */
+        SkillUsed: {
+            /** Format: uuid */
+            id: string;
+            name: string;
         };
         /**
          * @description How much to write. Medium when left out.
@@ -490,6 +501,7 @@ export interface components {
             keywordOnly: boolean;
         };
         Question: {
+            skill?: components["schemas"]["SkillUsed"];
             /** @description How many saved case facts it took into account. */
             facts: number;
             /** @description It was written from the passages behind the case facts alone. */

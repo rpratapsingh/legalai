@@ -58,6 +58,8 @@ func TestOnlyApprovedWordingLeavesTheLibrary(t *testing.T) {
 		return id
 	}
 	good, suggested, retired := item("Notice", "approved", false), item("Draft", "suggested", false), item("Old", "approved", true)
+	skill := item("Short note", "approved", false)
+	sql("UPDATE core.library_items SET kind='skill' WHERE id=$1", skill)
 	pub, key, _ := ed25519.GenerateKey(nil)
 	l := &Library{DB: db}
 	as := func(firm, who uuid.UUID, method string, do func(context.Context) error) error {
@@ -87,7 +89,8 @@ func TestOnlyApprovedWordingLeavesTheLibrary(t *testing.T) {
 		want          codes.Code
 	}{
 		"a suggestion, even by its author": {firm, asha, suggested, codes.NotFound}, "a retired item": {firm, asha, retired, codes.NotFound},
-		"another firm": {other, nina, good, codes.NotFound}, "nobody": {firm, uuid.Nil, good, codes.Unauthenticated},
+		"a skill, which a person runs": {firm, asha, skill, codes.NotFound},
+		"another firm":                 {other, nina, good, codes.NotFound}, "nobody": {firm, uuid.Nil, good, codes.Unauthenticated},
 	} {
 		if _, err := read(c.firm, c.who, c.id); status.Code(err) != c.want {
 			t.Errorf("%s: %v", name, err)

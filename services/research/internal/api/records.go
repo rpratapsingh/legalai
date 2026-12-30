@@ -14,6 +14,7 @@ import (
 	corepb "legalai.local/legalai/contracts/gen/go/corev1"
 	mpb "legalai.local/legalai/contracts/gen/go/modelgwv1"
 	"legalai.local/legalai/libs/go/authz"
+	"legalai.local/legalai/libs/go/ownwords"
 )
 
 // The record of model calls is kept by the model gateway. These pass the reader's
@@ -90,6 +91,7 @@ func (s *server) GetModelCall(ctx context.Context, r GetModelCallRequestObject) 
 			}
 		}
 	}
+	out.shownTo(authz.From(ctx).PersonID())
 	out.Settings = map[string]any{}
 	if c.SettingsJson != "" {
 		if err := json.Unmarshal([]byte(c.SettingsJson), &out.Settings); err != nil {
@@ -97,6 +99,28 @@ func (s *server) GetModelCall(ctx context.Context, r GetModelCallRequestObject) 
 		}
 	}
 	return GetModelCall200JSONResponse(out), nil
+}
+
+// shownTo cuts the asker's own skill and preferences out of a call for anyone else.
+func (c *ModelCall) shownTo(reader openapi_types.UUID) {
+	if c.Summary.PersonId == reader {
+		for _, t := range c.Turns {
+			if text, ok := t["text"].(string); ok {
+				t["text"] = ownwords.Plain(text)
+			}
+			blocks, _ := t["blocks"].([]any)
+			for _, b := range blocks {
+				if b, ok := b.(map[string]any); ok {
+					if text, ok := b["text"].(string); ok {
+						b["text"] = ownwords.Plain(text)
+					}
+				}
+			}
+		}
+		return
+	}
+	call := ownwords.Hide([]any{c.Turns, c.ReplyCalls, c.Reply}).([]any)
+	c.Reply = call[2].(string)
 }
 
 // uuidOf reads an ID the gateway wrote; it is always one.

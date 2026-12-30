@@ -71,6 +71,8 @@ type Needs struct {
 	// Decisions is core's: where a lawyer's decisions are logged.
 	Decisions corepb.DecisionServiceClient
 	Problems  recipes.Problems
+	// Preferences is core's: where the skill a person runs is read.
+	Preferences corepb.PreferenceServiceClient
 	// Models fills in a new matter's form from a lawyer's description.
 	Models mpb.ModelGatewayServiceClient
 	Key    ed25519.PublicKey

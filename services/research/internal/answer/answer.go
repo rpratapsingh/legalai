@@ -45,12 +45,13 @@ type Question struct {
 	LookIn    string
 	Matter    string
 	Who       authz.AccessScope
-	Files     []string   // read only these files of the matter; empty for all
-	Named     []Exchange // from the threads the lawyer named
-	Length    string     // short, medium or long
-	Thread    string     // the thread it is asked in
-	SoFar     []Exchange // the latest turns of that thread, with the main point of each
-	Deeper    bool       // search again, also when the case facts could answer it
+	Files     []string     // read only these files of the matter; empty for all
+	Named     []Exchange   // from the threads the lawyer named
+	Length    string       // short, medium or long
+	Thread    string       // the thread it is asked in
+	SoFar     []Exchange   // the latest turns of that thread, with the main point of each
+	Skill     writer.Skill // the saved instruction it runs, if any
+	Deeper    bool         // search again, also when the case facts could answer it
 }
 
 type Engine struct {
@@ -99,7 +100,9 @@ type Out struct {
 // Run answers one question. Confirmed means the person said it is for their
 // matter; it settles an unclear request and never a refused one.
 func (e *Engine) Run(ctx context.Context, asked Question, out Out) (Result, error) {
-	question, confirmed := asked.Text, asked.Confirmed
+	typed, confirmed := asked.Text, asked.Confirmed
+	question := asked.Skill.Question(typed)
+	asked.Text = asked.Skill.Wants(typed)
 	var decision guard.Decision
 	var law, files, again []Source
 	var lawWords, fileWords bool // only exact words could be searched
@@ -114,9 +117,9 @@ func (e *Engine) Run(ctx context.Context, asked Question, out Out) (Result, erro
 	// Search does not wait for the guard, and nothing is shown until it passes.
 	group, gctx := errgroup.WithContext(ctx)
 	group.Go(func() error {
-		decision = guard.Check(gctx, func(c context.Context, r, u, s string) (string, error) {
+		decision = guard.CheckWith(gctx, func(c context.Context, r, u, s string) (string, error) {
 			return writer.Ask(c, e.Models, "scope_check", r, nil, u, s)
-		}, question)
+		}, typed, asked.Skill.Text)
 		if decision == guard.Refused || decision == guard.Unclear && !confirmed {
 			return errStopped
 		}
@@ -124,7 +127,7 @@ func (e *Engine) Run(ctx context.Context, asked Question, out Out) (Result, erro
 	})
 	if asked.LookIn != "files" {
 		group.Go(func() error {
-			r, err := e.Law.SearchLaw(gctx, &cpb.SearchLawRequest{Query: question, Limit: limit})
+			r, err := e.Law.SearchLaw(gctx, &cpb.SearchLawRequest{Query: asked.Text, Limit: limit})
 			if err != nil {
 				return err
 			}
@@ -139,7 +142,7 @@ func (e *Engine) Run(ctx context.Context, asked Question, out Out) (Result, erro
 		group.Go(func() error {
 			// A failure here stops the answer. Leaving the case files out without
 			// saying so would mislead.
-			r, err := e.Files.SearchMatter(authz.Pass(gctx, asked.Who), &spb.SearchMatterRequest{MatterId: asked.Matter, Query: question, Limit: limit, FileIds: asked.Files})
+			r, err := e.Files.SearchMatter(authz.Pass(gctx, asked.Who), &spb.SearchMatterRequest{MatterId: asked.Matter, Query: asked.Text, Limit: limit, FileIds: asked.Files})
 			if err != nil {
 				return err
 			}
@@ -197,7 +200,7 @@ func (e *Engine) Run(ctx context.Context, asked Question, out Out) (Result, erro
 		return Result{}, err
 	}
 	res := Result{Outcome: NothingFound, KeywordOnly: lawWords || fileWords, Reasons: map[verifier.Reason]int{}, Facts: known.ids}
-	w := writer.Writer{Models: e.Models, Unsure: unsure, Length: asked.Length, Context: strings.TrimSpace(known.told + liked + before(asked.SoFar) + earlier(asked.Named))}
+	w := writer.Writer{Models: e.Models, Unsure: unsure, Length: asked.Length, Context: strings.TrimSpace(known.told + liked + asked.Skill.Told() + before(asked.SoFar) + earlier(asked.Named))}
 	compose := func(found []Source) error {
 		if err := out.Status(fmt.Sprintf("reading %d passages", len(found))); err != nil {
 			return err

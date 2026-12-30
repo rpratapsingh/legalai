@@ -296,6 +296,14 @@ func TestOpeningAndFindingFiles(t *testing.T) {
 	if b := v.ok(200, v.vera, "GET", template(word), ""); !strings.Contains(b, `"heading":"Facts"`) || !strings.Contains(b, "The rent is due.") || v.word.asked != 2 {
 		t.Errorf("a template: %s, asked %d times", b, v.word.asked)
 	}
+	format := func(id string) string { return v.matter + "/files/" + id + "/format" }
+	if b := v.ok(200, v.vera, "GET", format(word), ""); !strings.Contains(b, "The rent is due.") || !strings.Contains(b, `"hindi":false`) {
+		t.Errorf("a format: %s", b)
+	}
+	v.ok(404, v.bilal, "GET", format(word), "")
+	v.ok(404, v.asha, "GET", v.other+"/files/"+word+"/format", "")
+	v.ok(422, v.asha, "GET", format(pdf), "")
+	v.word.asked = 2
 	v.ok(404, v.bilal, "GET", template(word), "")
 	v.ok(404, v.asha, "GET", v.other+"/files/"+word+"/template", "")
 	v.ok(422, v.asha, "GET", template(pdf), "")

@@ -588,7 +588,10 @@ type NewQuestion struct {
 
 	// ReadThreads Other threads of this matter to take into account. What was asked and answered there is context; it is never a source.
 	ReadThreads *[]openapi_types.UUID `json:"readThreads,omitempty"`
-	Text        string                `json:"text"`
+
+	// SkillId Run this skill: one of the person's own, or one the firm approved.
+	SkillId *openapi_types.UUID `json:"skillId,omitempty"`
+	Text    string              `json:"text"`
 
 	// ThreadId Leave out to start a new thread.
 	ThreadId *openapi_types.UUID `json:"threadId,omitempty"`
@@ -675,6 +678,9 @@ type Question struct {
 	// Retried The first reply failed its checks, so this is the second.
 	Retried bool `json:"retried"`
 
+	// Skill The skill it ran, with the name it had then. Its words stay with its owner.
+	Skill *SkillUsed `json:"skill,omitempty"`
+
 	// SourcesRead Every passage the model was given.
 	SourcesRead []Source `json:"sourcesRead"`
 	Status      Status   `json:"status"`
@@ -723,6 +729,12 @@ type SectionNotes struct {
 	Checked bool          `json:"checked"`
 	Notes   []SectionNote `json:"notes"`
 	Rules   []CodeRule    `json:"rules"`
+}
+
+// SkillUsed The skill it ran, with the name it had then. Its words stay with its owner.
+type SkillUsed struct {
+	Id   openapi_types.UUID `json:"id"`
+	Name string             `json:"name"`
 }
 
 // Source defines model for Source.

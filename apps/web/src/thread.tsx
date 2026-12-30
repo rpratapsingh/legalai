@@ -420,7 +420,7 @@ export function ThreadView({ matter, threadId }: { matter: Matter; threadId: str
                             <AskNext
                               all={q.askNext}
                               busy={ask.isPending}
-                              onAsk={(text) => ask.mutate({ ...sameAs(q), text })}
+                              onAsk={(text) => ask.mutate({ ...sameAs(q), skillId: undefined, text })}
                             />
                           )}
                         </>
@@ -464,6 +464,7 @@ export function ThreadView({ matter, threadId }: { matter: Matter; threadId: str
                         : () =>
                             ask.mutate({
                               ...sameAs(task),
+                              skillId: undefined, // it says how to write the answer, not the other side's case
                               text: `Counterview: ${task.text}`.slice(0, 2000),
                               confirmed: true,
                               work: true,

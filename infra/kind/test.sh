@@ -47,7 +47,7 @@ crashed() {
   done
 }
 # The newest scripts, every time.
-tar -C infra/local -cf - person.py samples.py checks.py test_signin.py test_firms.py test_people.py test_library.py test_research.py test_upload.py test_chronology.py test_tables.py test_drafts.py test_contracts.py test_proposals.py test_addin.py test_walls.py test_log.py test_deletion.py test_usage.py test_problems.py test_agent.py automatic.py test_dashboard.py test_facts.py test_review.py test_requisitions.py test_answers.py test_asking.py test_saved.py test_plans.py test_documents.py | kubectl -n deps exec -i person -- sh -c 'mkdir -p /tmp/flow && tar -C /tmp/flow -xf -'
+tar -C infra/local -cf - person.py samples.py checks.py test_signin.py test_firms.py test_people.py test_library.py test_research.py test_upload.py test_chronology.py test_tables.py test_drafts.py test_contracts.py test_proposals.py test_addin.py test_walls.py test_log.py test_deletion.py test_usage.py test_problems.py test_agent.py automatic.py test_dashboard.py test_facts.py test_review.py test_requisitions.py test_answers.py test_asking.py test_saved.py test_plans.py test_documents.py test_skills.py | kubectl -n deps exec -i person -- sh -c 'mkdir -p /tmp/flow && tar -C /tmp/flow -xf -'
 # Each says how long it took as it ends, so the log of a run that was cut off still
 # tells where. One that hangs is stopped after five minutes, and that is a failure.
 flow() {
@@ -87,7 +87,8 @@ flow asking
 flow saved
 flow plans
 flow documents
-for t in signin firms people library research upload chronology tables drafts contracts proposals addin walls log deletion usage problems agent dashboard facts review requisitions answers asking saved plans documents; do
+flow skills
+for t in signin firms people library research upload chronology tables drafts contracts proposals addin walls log deletion usage problems agent dashboard facts review requisitions answers asking saved plans documents skills; do
   check "product flow: $t, $(grep -c '^ok' "$out/$t.txt") checks" "$(cat "$out/$t.code")" 0
   grep -E '^FAIL|Error|gave up' "$out/$t.txt" | head -5
 done

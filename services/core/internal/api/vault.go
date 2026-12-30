@@ -231,36 +231,49 @@ func (s *server) LinkFile(ctx context.Context, r LinkFileRequestObject) (LinkFil
 	return LinkFile200JSONResponse(out), err
 }
 
-// ReadAsTemplate gives the wording of a file that was scanned when it was added.
-// It is not stored, so the person still suggests it like anything else.
-func (s *server) ReadAsTemplate(ctx context.Context, r ReadAsTemplateRequestObject) (ReadAsTemplateResponseObject, error) {
+// readWord gives the paragraphs of a Word file of the matter, or why it cannot. Opening it
+// is written to the activity log.
+func (s *server) readWord(ctx context.Context, matter, file uuid.UUID) ([]*ipb.WordParagraph, WordProblemReason, error) {
 	me := who(ctx)
 	var name string
 	if err := s.db.Write(ctx, me, func(tx pgx.Tx) error {
-		if err := tx.QueryRow(ctx, `SELECT name FROM core.files WHERE id=$1 AND matter_id=$2 AND status='ready'`, r.FileId, r.MatterId).Scan(&name); err != nil {
+		if err := tx.QueryRow(ctx, `SELECT name FROM core.files WHERE id=$1 AND matter_id=$2 AND status='ready'`, file, matter).Scan(&name); err != nil {
 			return err
 		}
-		return record(ctx, tx, r.MatterId, "file.opened", "file", r.FileId)
+		return record(ctx, tx, matter, "file.opened", "file", file)
 	}); err != nil {
-		return nil, err
+		return nil, "", err
 	}
 	if !strings.EqualFold(filepath.Ext(name), ".docx") {
-		return ReadAsTemplate422JSONResponse{Reason: WordProblemReasonNotWord}, nil
+		return nil, WordProblemReasonNotWord, nil
 	}
 	c, cancel := context.WithTimeout(authz.Pass(ctx, me), unlockTime)
 	defer cancel()
-	all, outcome, err := wordfile.Read(c, s.word, r.MatterId, r.FileId)
+	all, outcome, err := wordfile.Read(c, s.word, matter, file)
 	if err != nil {
-		return nil, errors.New("the file could not be read just now")
+		return nil, "", errors.New("the file could not be read just now")
 	}
 	switch outcome {
 	case ipb.WordOutcome_WORD_OUTCOME_DONE:
 	case ipb.WordOutcome_WORD_OUTCOME_NOT_WORD:
-		return ReadAsTemplate422JSONResponse{Reason: WordProblemReasonNotWord}, nil
+		return nil, WordProblemReasonNotWord, nil
 	case ipb.WordOutcome_WORD_OUTCOME_TOO_BIG:
-		return ReadAsTemplate422JSONResponse{Reason: WordProblemReasonTooBig}, nil
+		return nil, WordProblemReasonTooBig, nil
 	default:
-		return ReadAsTemplate422JSONResponse{Reason: WordProblemReasonUnreadable}, nil
+		return nil, WordProblemReasonUnreadable, nil
+	}
+	return all, "", nil
+}
+
+// ReadAsTemplate gives the wording of a file that was scanned when it was added.
+// It is not stored, so the person still suggests it like anything else.
+func (s *server) ReadAsTemplate(ctx context.Context, r ReadAsTemplateRequestObject) (ReadAsTemplateResponseObject, error) {
+	all, problem, err := s.readWord(ctx, r.MatterId, r.FileId)
+	if err != nil {
+		return nil, err
+	}
+	if problem != "" {
+		return ReadAsTemplate422JSONResponse{Reason: problem}, nil
 	}
 	parts := wordfile.Sections(all)
 	if len(parts) == 0 {
