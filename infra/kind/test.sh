@@ -48,7 +48,15 @@ crashed() {
 }
 # The newest scripts, every time.
 tar -C infra/local -cf - person.py samples.py checks.py test_signin.py test_firms.py test_people.py test_library.py test_research.py test_upload.py test_chronology.py test_tables.py test_drafts.py test_contracts.py test_proposals.py test_addin.py test_walls.py test_log.py test_deletion.py test_usage.py test_problems.py test_agent.py automatic.py test_dashboard.py test_facts.py test_review.py test_requisitions.py test_answers.py test_asking.py test_saved.py | kubectl -n deps exec -i person -- sh -c 'mkdir -p /tmp/flow && tar -C /tmp/flow -xf -'
-flow() { person env MUST_PROPOSE=1 python "/tmp/flow/test_$1.py" > "$out/$1.txt" 2>&1; echo $? > "$out/$1.code"; }
+# Each says how long it took as it ends, so the log of a run that was cut off still
+# tells where. One that hangs is stopped after five minutes, and that is a failure.
+flow() {
+  local from=$SECONDS code
+  person timeout 300 env MUST_PROPOSE=1 python "/tmp/flow/test_$1.py" > "$out/$1.txt" 2>&1; code=$?
+  echo $code > "$out/$1.code"
+  echo "      flow $1: $((SECONDS - from)) s"
+  [ $code = 0 ] || { echo "      flow $1 ended with $code. Its last words:"; tail -5 "$out/$1.txt" | cut -c1-600; }
+}
 
 # These do not disturb each other. The next two do, so they take turns.
 network > "$out/network.txt" & flow signin & flow research & wait

@@ -100,7 +100,7 @@ func serve(ctx context.Context) error {
 	}
 	defer core.Close()
 	// agents' door for research: the matter's case facts.
-	agents, err := rpc.Dial(os.Getenv("AGENTS_GRPC_ADDR"))
+	agents, err := rpc.Dial(os.Getenv("AGENTS_GRPC_ADDR"), rpc.Patient(apb.FactService_ServiceDesc.ServiceName, time.Minute))
 	if err != nil {
 		return err
 	}
