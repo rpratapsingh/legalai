@@ -14,8 +14,8 @@ import (
 	"legalai.local/legalai/libs/go/authz"
 )
 
-// Exchange is one question and its checked answer from a thread the lawyer named,
-// with the passages that answer rests on.
+// Exchange is one question and its checked answer from an earlier turn or a thread
+// the lawyer named, with the passages that answer rests on.
 type Exchange struct {
 	Question, Answer string
 	Cited            []Cited
@@ -49,7 +49,7 @@ func earlier(all []Exchange) string {
 // reread fetches the passages those answers rest on, the latest first and at most
 // so many. Each is read under the person's own access, and the lawyer's choice of
 // files and of where to look holds here too.
-func (e *Engine) reread(ctx context.Context, asked Question, most int) (out []Source, err error) {
+func (e *Engine) reread(ctx context.Context, asked Question, most int) ([]Source, error) {
 	var want []Cited
 	for _, x := range slices.Backward(asked.Named) {
 		for _, c := range x.Cited {
@@ -58,6 +58,11 @@ func (e *Engine) reread(ctx context.Context, asked Question, most int) (out []So
 			}
 		}
 	}
+	return e.fetch(ctx, asked, want, most)
+}
+
+// fetch reads passages again, in this order.
+func (e *Engine) fetch(ctx context.Context, asked Question, want []Cited, most int) (out []Source, err error) {
 	for _, c := range want {
 		if len(out) == most {
 			break
@@ -79,9 +84,10 @@ func (e *Engine) reread(ctx context.Context, asked Question, most int) (out []So
 			if err != nil {
 				return nil, err
 			}
-			// The cited passage comes first, then the ones around it.
-			if len(r.Passages) > 0 && (len(asked.Files) == 0 || slices.Contains(asked.Files, r.Passages[0].FileId)) {
-				out = append(out, fromFile(r.Passages[0]))
+			for _, p := range r.Passages { // it comes with its neighbours, in the order of the file
+				if p.Id == c.ID && (len(asked.Files) == 0 || slices.Contains(asked.Files, p.FileId)) {
+					out = append(out, fromFile(p))
+				}
 			}
 		}
 	}

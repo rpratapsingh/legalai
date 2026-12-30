@@ -96,6 +96,7 @@ func (w *world) fill(matter, doc, passage uuid.UUID) (task uuid.UUID) {
 	w.sql("INSERT INTO agents.task_passages (task_id,label,firm_id,matter_id,kind,passage_id,title,body,rank) VALUES ($1,1,$2,$3,'file',$4,'zanzibar.pdf','zanzibar',1),($1,2,$2,$3,'law',$5,'A v B','the law',2)", task, w.firm, matter, passage, uuid.New())
 	w.sql("INSERT INTO agents.events (task_id,number,firm_id,matter_id,key,kind,data) VALUES ($1,1,$2,$3,'a','note','{\"text\":\"zanzibar\"}'), ($1,2,$2,$3,'b','paragraph',jsonb_build_object('text','The answer.','sources',jsonb_build_array(jsonb_build_object('passageId',$4::text,'title','zanzibar.pdf','quote','zanzibar'))))", task, w.firm, matter, passage)
 	w.sql("INSERT INTO agents.dates (id,firm_id,matter_id,file_id,file_name,passage_id,page,position,day,no_year,written,sentence,kind) SELECT $1,$2,$3,$4,'zanzibar.pdf',$5,1,1,'2024-03-14',false,'14 March','zanzibar','event'", date, w.firm, matter, doc, passage)
+	w.sql("INSERT INTO agents.facts (id,firm_id,matter_id,text,state,saved_by,sources) VALUES (gen_random_uuid(),$1,$2,'zanzibar','saved',$3,jsonb_build_array(jsonb_build_object('passageId',$4::text,'title','zanzibar.pdf','page',1)))", w.firm, matter, w.asha, passage)
 	return task
 }
 
@@ -114,11 +115,14 @@ func TestErasingOneFileKeepsAnswersWithoutItsWords(t *testing.T) {
 		w.sql("DELETE FROM core.deletions")
 	}
 	id := w.deletion(&w.doc, "erasing")
-	if n := erase(id, true); n != 2 { // one task read it, one date came from it
+	if n := erase(id, true); n != 3 { // one task read it, one date and one fact came from it
 		t.Errorf("counted %d", n)
 	}
-	if n := erase(id, false); n != 2 || erase(id, true) != 0 {
+	if n := erase(id, false); n != 3 || erase(id, true) != 0 {
 		t.Errorf("erased %d, and %d are left", n, erase(id, true))
+	}
+	if w.number("SELECT count(*) FROM agents.facts") != 1 {
+		t.Error("the fact that came from the file should go, and only that one")
 	}
 	for table, column := range map[string]string{"turns": "content", "events": "data", "task_passages": "body||title", "dates": "sentence"} {
 		key, value := "task_id", task
@@ -145,7 +149,7 @@ func TestErasingAMatterLeavesTheOthers(t *testing.T) {
 	w.fill(w.matter, w.doc, uuid.New())
 	w.fill(w.other, uuid.New(), uuid.New())
 	id := w.deletion(nil, "erasing")
-	if n := w.erase(id, nil, true); n != 7 {
+	if n := w.erase(id, nil, true); n != 8 {
 		t.Errorf("counted %d rows", n)
 	}
 	w.erase(id, nil, false)

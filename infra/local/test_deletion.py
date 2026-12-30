@@ -55,7 +55,7 @@ def use(matter):
         },
     )
     asha.call(
-        "POST", f"{AGENTS}/matters/{matter}/notes", {"id": str(uuid.uuid4()), "text": f"The {ODD} loom matters most."}
+        "POST", f"{AGENTS}/matters/{matter}/facts", {"id": str(uuid.uuid4()), "text": f"The {ODD} loom matters most."}
     )
     asha.call("POST", f"{AGENTS}/matters/{matter}/chronology-runs", {"id": run, "recipe": "chronology"})
     wait("the table", lambda: not asha.call("GET", f"{AGENTS}/tables/{table}")[1]["working"] or None)

@@ -23,6 +23,7 @@ import { Chosen } from "./sources";
 import { PartPanel, partsDone } from "./parts";
 import { TaskBlock, useTell } from "./task";
 import { view } from "./useTask";
+import { FactsFromAnswer, SoFar, ThreadFacts } from "./savedfacts";
 import { Button, Label, Mark, Panel, ErrorNote, TriangleAlert, Waiting } from "./ui";
 import { RecordLink } from "./records";
 import { useAnswer } from "./useAnswer";
@@ -81,10 +82,13 @@ export function QuestionBlock({
   onEnd,
   onStop,
   onPick,
+  onDeeper,
   next,
   matterId,
 }: {
   question: Question;
+  /** Asks again with a full search. Left out for someone who can only read. */
+  onDeeper?: () => void;
   matterId?: string;
   onSource: (s: Source) => void;
   onConfirm: () => void;
@@ -127,6 +131,16 @@ export function QuestionBlock({
           <p className="mt-1">Only exact words were searched this time, so some cases may be missing.</p>
         )}
       </div>
+      {question.fromFacts && (
+        <p className="m-0 mt-3 flex items-center gap-2 text-[13px] text-soft">
+          Answered from the case facts.
+          {onDeeper && (
+            <Button quiet onClick={onDeeper}>
+              Look deeper
+            </Button>
+          )}
+        </p>
+      )}
       {question.status !== "running" && question.paragraphs.length > 0 && (
         <div className="mt-3 flex flex-wrap items-start gap-x-5 gap-y-2">
           {question.confidence && <Confidence of={question.confidence} />}
@@ -361,6 +375,8 @@ export function ThreadView({ matter, threadId }: { matter: Matter; threadId: str
             {thread.error && <ErrorNote error={thread.error} retry={() => void thread.refetch()} />}
             {stop.error && <ErrorNote error={stop.error} />}
             {tasks.error && <ErrorNote error={tasks.error} retry={() => void tasks.refetch()} />}
+            <SoFar turns={turns} />
+            <ThreadFacts matterId={matter.id} threadId={threadId} />
             {turns.map(({ q, task }) =>
               q ? (
                 <div key={q.id}>
@@ -372,13 +388,23 @@ export function ThreadView({ matter, threadId }: { matter: Matter; threadId: str
                     onStop={() => stop.mutate(q.id)}
                     onConfirm={() => ask.mutate({ ...sameAs(q), text: q.text, confirmed: true })}
                     onPick={canEdit(matter) ? pick : undefined}
+                    onDeeper={
+                      canEdit(matter) && !running && !ask.isPending
+                        ? () => ask.mutate({ ...sameAs(q), text: q.text, confirmed: true, lookDeeper: true })
+                        : undefined
+                    }
                     next={
-                      canEdit(matter) && q === turns.at(-1)?.q && q.status === "answered" ? (
-                        <AskNext
-                          all={q.askNext}
-                          busy={ask.isPending}
-                          onAsk={(text) => ask.mutate({ ...sameAs(q), text })}
-                        />
+                      canEdit(matter) && q.status === "answered" ? (
+                        <>
+                          <FactsFromAnswer matter={matter} question={q} />
+                          {q === turns.at(-1)?.q && (
+                            <AskNext
+                              all={q.askNext}
+                              busy={ask.isPending}
+                              onAsk={(text) => ask.mutate({ ...sameAs(q), text })}
+                            />
+                          )}
+                        </>
                       ) : null
                     }
                   />

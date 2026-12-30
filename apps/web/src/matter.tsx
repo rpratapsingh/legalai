@@ -16,7 +16,6 @@ import { mayReadRecord, ModelRecord } from "./records";
 import { Problems } from "./problems";
 import { Requisitions } from "./requisitions";
 import { Review } from "./review";
-import { Memory } from "./memory";
 import { Page } from "./shell";
 import { Tables, TableView } from "./tables";
 import { took } from "./task";
@@ -62,7 +61,6 @@ export function MatterLayout() {
     ["/matters/$matterId/findings", "Findings"],
     ["/matters/$matterId/files", "Files"],
     ["/matters/$matterId/dates", "Dates"],
-    ["/matters/$matterId/memory", "Memory"],
     ["/matters/$matterId/people", "People"],
     ...(p.role === "owner" ? ([["/matters/$matterId/activity", "Activity"]] as const) : []),
     ...(mayReadRecord(p) ? ([["/matters/$matterId/record", "AI record"]] as const) : []),
@@ -161,10 +159,6 @@ export function ActivityTab() {
 export function PeopleTab() {
   const matter = useQuery(matterQuery(useMatterId()));
   return <Page>{matter.data && <MatterPeople key={matter.data.id} matter={matter.data} />}</Page>;
-}
-export function MemoryTab() {
-  const matter = useQuery(matterQuery(useMatterId()));
-  return <Page>{matter.data && <Memory key={matter.data.id} matter={matter.data} />}</Page>;
 }
 export function TablesTab() {
   const matter = useQuery(matterQuery(useMatterId()));

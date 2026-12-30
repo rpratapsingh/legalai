@@ -101,12 +101,13 @@ type Ask struct {
 	Files      []uuid.UUID // read only these; empty for every file
 	Threads    []uuid.UUID // other threads of the matter to take into account
 	Length     string      // short, medium or long
+	Deeper     bool        // search again, also when the case facts could answer it
 }
 
 // Start saves the question and begins the answer. A repeated ID changes nothing.
 func (s *Service) Start(ctx context.Context, who authz.AccessScope, asked Ask) (thread uuid.UUID, err error) {
 	fresh := false
-	var said []answer.Exchange
+	var said, soFar []answer.Exchange
 	err = s.DB.Write(ctx, who, func(tx pgx.Tx) error {
 		var matter, by uuid.UUID
 		err := tx.QueryRow(ctx, `SELECT thread_id, matter_id, asked_by FROM research.questions WHERE id=$1`, asked.ID).Scan(&thread, &matter, &by)
@@ -133,6 +134,9 @@ func (s *Service) Start(ctx context.Context, who authz.AccessScope, asked Ask) (
 		}
 		if asked.Thread != nil {
 			thread = *asked.Thread
+			if soFar, err = latest(ctx, tx, asked.Matter, thread); err != nil {
+				return err
+			}
 		} else {
 			thread = uuid.Must(uuid.NewV7())
 			if _, err := tx.Exec(ctx, `INSERT INTO research.threads (id,firm_id,matter_id,title,created_by) VALUES ($1,$2,$3,$4,$5)`, thread, who.FirmID(), asked.Matter, title(asked.Text), who.PersonID()); err != nil {
@@ -150,7 +154,7 @@ func (s *Service) Start(ctx context.Context, who authz.AccessScope, asked Ask) (
 	})
 	if err == nil && fresh {
 		s.running.Add(1)
-		go s.run(trace.SpanContextFromContext(ctx), who, asked, said)
+		go s.run(trace.SpanContextFromContext(ctx), who, thread, asked, said, soFar)
 	}
 	return thread, err
 }
@@ -164,7 +168,7 @@ func texts(ids []uuid.UUID) []string {
 }
 
 // run outlives the request that asked, so it keeps only the request's reference.
-func (s *Service) run(from trace.SpanContext, who authz.AccessScope, ask Ask, said []answer.Exchange) {
+func (s *Service) run(from trace.SpanContext, who authz.AccessScope, thread uuid.UUID, ask Ask, said, soFar []answer.Exchange) {
 	defer s.running.Done()
 	ctx, cancel := context.WithTimeout(trace.ContextWithRemoteSpanContext(s.quit, from), s.Limit)
 	defer cancel()
@@ -173,7 +177,7 @@ func (s *Service) run(from trace.SpanContext, who authz.AccessScope, ask Ask, sa
 	go s.watch(ctx, cancel, who, ask.ID)
 	n := 0
 	began := time.Now()
-	r, err := s.Engine.Run(ctx, answer.Question{Text: ask.Text, Confirmed: ask.Confirmed, LookIn: ask.LookIn, Matter: ask.Matter.String(), Who: who, Files: texts(ask.Files), Named: said, Length: ask.Length}, answer.Out{
+	r, err := s.Engine.Run(ctx, answer.Question{Text: ask.Text, Confirmed: ask.Confirmed, LookIn: ask.LookIn, Matter: ask.Matter.String(), Who: who, Files: texts(ask.Files), Named: said, Length: ask.Length, Thread: thread.String(), SoFar: soFar, Deeper: ask.Deeper}, answer.Out{
 		Status: func(string) error { return nil },
 		Paragraph: func(b answer.Block) error {
 			n++
@@ -201,8 +205,8 @@ func (s *Service) run(from trace.SpanContext, who authz.AccessScope, ask Ask, sa
 	end, done := context.WithTimeout(context.Background(), 10*time.Second)
 	defer done()
 	if err := s.DB.Write(end, who, func(tx pgx.Tx) error {
-		_, err := tx.Exec(end, `UPDATE research.questions SET status=$2, removed=$3, keyword_only=$4, sources_read=$5, removed_why=$6, retried=$7, ask_next=$8, finished_at=clock_timestamp() WHERE id=$1 AND status='running'`,
-			ask.ID, status, r.Removed, r.KeywordOnly, stored(r.Read), why, r.Retried, append([]string{}, r.AskNext...))
+		_, err := tx.Exec(end, `UPDATE research.questions SET status=$2, removed=$3, keyword_only=$4, sources_read=$5, removed_why=$6, retried=$7, ask_next=$8, fact_ids=$9, from_facts=$10, finished_at=clock_timestamp() WHERE id=$1 AND status='running'`,
+			ask.ID, status, r.Removed, r.KeywordOnly, stored(r.Read), why, r.Retried, append([]string{}, r.AskNext...), append([]string{}, r.Facts...), r.FromFacts)
 		return err
 	}); err != nil {
 		slog.ErrorContext(ctx, "could not save the end of an answer")

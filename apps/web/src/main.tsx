@@ -11,7 +11,6 @@ import {
   MatterLayout,
   ActivityTab,
   RecordTab,
-  MemoryTab,
   PeopleTab,
   ContractPage,
   ContractsTab,
@@ -28,6 +27,7 @@ import {
   WorkTab,
 } from "./matter";
 import { LawReview } from "./lawreview";
+import { Preferences } from "./preferences";
 import { Page, Shell } from "./shell";
 import "./styles.css";
 import { ControlCenter } from "./control";
@@ -92,6 +92,7 @@ const start = createRoute({
 });
 const library = createRoute({ getParentRoute: () => root, path: "/library", component: Library });
 const libraryItem = createRoute({ getParentRoute: () => root, path: "/library/$itemId", component: LibraryItemPage });
+const preferences = createRoute({ getParentRoute: () => root, path: "/preferences", component: Preferences });
 const control = createRoute({ getParentRoute: () => root, path: "/control", component: ControlCenter });
 const client = createRoute({ getParentRoute: () => root, path: "/clients/$clientId", component: ClientPage });
 const matter = createRoute({ getParentRoute: () => root, path: "/matters/$matterId", component: MatterLayout });
@@ -126,7 +127,6 @@ const record = createRoute({
     typeof s.work === "string" && /^[a-z_]{1,20}:[0-9a-f-]{36}$/.test(s.work) ? { work: s.work } : {},
 });
 const people = createRoute({ getParentRoute: () => matter, path: "/people", component: PeopleTab });
-const memory = createRoute({ getParentRoute: () => matter, path: "/memory", component: MemoryTab });
 const work = createRoute({ getParentRoute: () => matter, path: "/work", component: WorkTab });
 const thread = createRoute({ getParentRoute: () => matter, path: "/threads/$threadId", component: ThreadPage });
 const file = createRoute({
@@ -141,6 +141,7 @@ const router = createRouter({
     start,
     library,
     libraryItem,
+    preferences,
     control,
     client,
     file,
@@ -160,7 +161,6 @@ const router = createRouter({
       files,
       dates,
       findings,
-      memory,
       people,
       activity,
       record,

@@ -321,6 +321,8 @@ export interface components {
             /** @description Other threads of this matter to take into account. What was asked and answered there is context; it is never a source. */
             readThreads?: string[];
             length?: components["schemas"]["Length"];
+            /** @description Search again, also when the case facts could answer it. */
+            lookDeeper?: boolean;
         };
         /**
          * @description How much to write. Medium when left out.
@@ -488,6 +490,10 @@ export interface components {
             keywordOnly: boolean;
         };
         Question: {
+            /** @description How many saved case facts it took into account. */
+            facts: number;
+            /** @description It was written from the passages behind the case facts alone. */
+            fromFacts: boolean;
             confidence?: components["schemas"]["Confidence"];
             /** @enum {string} */
             lookIn: "both" | "files" | "law";

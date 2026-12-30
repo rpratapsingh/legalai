@@ -10,6 +10,7 @@ import (
 	"encoding/base64"
 	"errors"
 	"log/slog"
+	"net"
 	"net/http"
 	"os"
 	"os/signal"
@@ -29,11 +30,13 @@ import (
 	"go.temporal.io/sdk/workflow"
 	"google.golang.org/grpc"
 
+	apb "legalai.local/legalai/contracts/gen/go/agentsv1"
 	corepb "legalai.local/legalai/contracts/gen/go/corev1"
 	cpb "legalai.local/legalai/contracts/gen/go/corpusv1"
 	mpb "legalai.local/legalai/contracts/gen/go/modelgwv1"
 	rpb "legalai.local/legalai/contracts/gen/go/researchv1"
 	spb "legalai.local/legalai/contracts/gen/go/searchv1"
+	"legalai.local/legalai/libs/go/authz"
 	"legalai.local/legalai/libs/go/firmdb"
 	"legalai.local/legalai/libs/go/health"
 	"legalai.local/legalai/libs/go/rpc"
@@ -46,6 +49,7 @@ import (
 	"legalai.local/legalai/services/agents/internal/contracts"
 	"legalai.local/legalai/services/agents/internal/drafts"
 	"legalai.local/legalai/services/agents/internal/erasing"
+	"legalai.local/legalai/services/agents/internal/facts"
 	"legalai.local/legalai/services/agents/internal/job"
 	"legalai.local/legalai/services/agents/internal/problems"
 	"legalai.local/legalai/services/agents/internal/runs"
@@ -272,13 +276,13 @@ func serve(ctx context.Context, web, work bool) error {
 		links[name] = c
 	}
 	core, law, threads := corepb.NewMatterServiceClient(links["CORE_GRPC_ADDR"]), cpb.NewCorpusServiceClient(links["CORPUS_ADDR"]), rpb.NewThreadServiceClient(links["RESEARCH_GRPC_ADDR"])
-	t, err := temporalx.Connect(ctx, os.Getenv("TEMPORAL_ADDR"))
+	jobs, err := temporalx.Connect(ctx, os.Getenv("TEMPORAL_ADDR"))
 	if err != nil {
 		return err
 	}
-	defer t.Close()
+	defer jobs.Close()
 	if work {
-		w := worker.New(t, runs.Queue, worker.Options{MaxConcurrentActivityExecutionSize: 8, WorkerStopTimeout: 20 * time.Second, Interceptors: []interceptor.WorkerInterceptor{&job.Counted{}, &temporalx.Measured{}}})
+		w := worker.New(jobs, runs.Queue, worker.Options{MaxConcurrentActivityExecutionSize: 8, WorkerStopTimeout: 20 * time.Second, Interceptors: []interceptor.WorkerInterceptor{&job.Counted{}, &temporalx.Measured{}}})
 		w.RegisterWorkflowWithOptions(runs.RunRecipe, workflow.RegisterOptions{Name: runs.WorkflowName})
 		w.RegisterWorkflowWithOptions(runs.RunPart, workflow.RegisterOptions{Name: runs.PartName})
 		w.RegisterActivity(&runs.Activities{DB: db, Work: corepb.NewWorkServiceClient(links["CORE_GRPC_ADDR"]), Matters: core, Files: spb.NewSearchServiceClient(links["SEARCH_ADDR"]),
@@ -288,7 +292,7 @@ func serve(ctx context.Context, web, work bool) error {
 		w.RegisterWorkflowWithOptions(tasks.RunPartTalk, workflow.RegisterOptions{Name: tasks.TalkName})
 		// Named apart from the recipe steps, because both have a Finish and a Plan.
 		w.RegisterActivityWithOptions(&tasks.Activities{Base: job.Base{DB: db, Work: corepb.NewWorkServiceClient(links["CORE_GRPC_ADDR"]), Public: key}, Matters: core, Files: spb.NewSearchServiceClient(links["SEARCH_ADDR"]),
-			Law: law, Threads: threads, Models: mpb.NewModelGatewayServiceClient(links["MODELGW_ADDR"]), Recipes: agents, Table: table, Library: corepb.NewLibraryServiceClient(links["CORE_GRPC_ADDR"]), Sources: sources}, activity.RegisterOptions{Name: tasks.Prefix})
+			Law: law, Threads: threads, Models: mpb.NewModelGatewayServiceClient(links["MODELGW_ADDR"]), Recipes: agents, Table: table, Library: corepb.NewLibraryServiceClient(links["CORE_GRPC_ADDR"]), Preferences: corepb.NewPreferenceServiceClient(links["CORE_GRPC_ADDR"]), Sources: sources}, activity.RegisterOptions{Name: tasks.Prefix})
 		w.RegisterWorkflowWithOptions(tables.FillTable, workflow.RegisterOptions{Name: tables.WorkflowName})
 		w.RegisterActivityWithOptions(&tables.Activities{Base: job.Base{DB: db, Work: corepb.NewWorkServiceClient(links["CORE_GRPC_ADDR"]), Public: key}, Files: spb.NewSearchServiceClient(links["SEARCH_ADDR"]),
 			Models: mpb.NewModelGatewayServiceClient(links["MODELGW_ADDR"]), Recipe: table, Batch: sources}, activity.RegisterOptions{Name: tables.Prefix})
@@ -310,9 +314,18 @@ func serve(ctx context.Context, web, work bool) error {
 		}
 		defer w.Stop()
 	}
-	errs := make(chan error, 1)
+	errs := make(chan error, 2)
 	if web {
-		s := &http.Server{Addr: os.Getenv("AGENTS_ADDR"), Handler: api.New(api.Needs{DB: db, Core: core, Threads: threads, Law: law, Jobs: starter{t}, Recipes: known, Agents: agents, Table: table, Problems: problemRecipe, Models: mpb.NewModelGatewayServiceClient(links["MODELGW_ADDR"]), Draft: draft, Contract: contract, Library: corepb.NewLibraryServiceClient(links["CORE_GRPC_ADDR"]), Decisions: corepb.NewDecisionServiceClient(links["CORE_GRPC_ADDR"]), Key: key}), ReadHeaderTimeout: 5 * time.Second, ReadTimeout: 15 * time.Second, WriteTimeout: 30 * time.Second, IdleTimeout: 2 * time.Minute}
+		// For the research service only. No route from outside leads here.
+		l, err := net.Listen("tcp", os.Getenv("AGENTS_GRPC_ADDR"))
+		if err != nil {
+			return err
+		}
+		door := rpc.NewServer(grpc.UnaryInterceptor(authz.RequireGRPC(key)))
+		apb.RegisterFactServiceServer(door, &facts.Server{DB: db})
+		defer door.GracefulStop()
+		go func() { errs <- door.Serve(l) }()
+		s := &http.Server{Addr: os.Getenv("AGENTS_ADDR"), Handler: api.New(api.Needs{DB: db, Core: core, Threads: threads, Law: law, Files: spb.NewSearchServiceClient(links["SEARCH_ADDR"]), Jobs: starter{jobs}, Recipes: known, Agents: agents, Table: table, Problems: problemRecipe, Models: mpb.NewModelGatewayServiceClient(links["MODELGW_ADDR"]), Draft: draft, Contract: contract, Library: corepb.NewLibraryServiceClient(links["CORE_GRPC_ADDR"]), Decisions: corepb.NewDecisionServiceClient(links["CORE_GRPC_ADDR"]), Key: key}), ReadHeaderTimeout: 5 * time.Second, ReadTimeout: 15 * time.Second, WriteTimeout: 30 * time.Second, IdleTimeout: 2 * time.Minute}
 		go func() { errs <- s.ListenAndServe() }()
 		defer func() {
 			bye, cancel := context.WithTimeout(context.Background(), 20*time.Second)

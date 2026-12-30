@@ -19,6 +19,7 @@ import (
 	cpb "legalai.local/legalai/contracts/gen/go/corpusv1"
 	mpb "legalai.local/legalai/contracts/gen/go/modelgwv1"
 	rpb "legalai.local/legalai/contracts/gen/go/researchv1"
+	spb "legalai.local/legalai/contracts/gen/go/searchv1"
 	"legalai.local/legalai/libs/go/authz"
 	"legalai.local/legalai/libs/go/dates"
 	"legalai.local/legalai/libs/go/doubt"
@@ -54,10 +55,12 @@ type server struct{ Needs }
 
 // Needs is what the service reaches.
 type Needs struct {
-	DB       *firmdb.DB
-	Core     corepb.MatterServiceClient
-	Threads  rpb.ThreadServiceClient
-	Law      cpb.CorpusServiceClient
+	DB      *firmdb.DB
+	Core    corepb.MatterServiceClient
+	Threads rpb.ThreadServiceClient
+	Law     cpb.CorpusServiceClient
+	// Files is where the passages behind a case fact are looked up.
+	Files    spb.SearchServiceClient
 	Jobs     Starter
 	Recipes  map[string]recipes.Recipe
 	Agents   map[string]recipes.Agent

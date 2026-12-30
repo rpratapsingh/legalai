@@ -320,24 +320,44 @@ paths:
       description: "Settles papers that disagree: one source is right, both are, or it is open again."
       requestBody: { required: true, content: { application/json: { schema: { type: object, required: [settled], properties: { settled: { type: string, enum: [open, one, both] }, source: { type: integer, minimum: 0, description: "With one: the place of the right source in sources, from 0." } } } } } }
       responses: { "204": { description: saved } }
-  /v1/matters/{matterId}/notes:
+  /v1/matters/{matterId}/facts:
     parameters: [{ $ref: "#/components/parameters/MatterId" }]
-    get: { operationId: listNotes, description: "What the AI keeps in mind about this matter: proposed notes first, then the saved ones.", responses: { "200": { description: ok, content: { application/json: { schema: { $ref: "#/components/schemas/NoteList" } } } } } }
+    get:
+      operationId: listFacts
+      description: "The matter's saved case facts, which answers treat as settled: proposed ones first, then the saved ones."
+      parameters: [{ name: threadId, in: query, schema: { type: string, format: uuid }, description: "With it, leftOut says which facts this person left out of that thread." }]
+      responses: { "200": { description: ok, content: { application/json: { schema: { $ref: "#/components/schemas/FactList" } } } } }
     post:
-      operationId: addNote
-      description: 400 when the matter already keeps the most it can.
-      requestBody: { required: true, content: { application/json: { schema: { type: object, required: [id, text], properties: { id: { type: string, format: uuid }, text: { type: string, minLength: 1, maxLength: 500 } } } } } }
-      responses: { "204": { description: saved } }
-  /v1/notes/{noteId}:
-    parameters: [{ name: noteId, in: path, required: true, schema: { type: string, format: uuid } }]
+      operationId: addFact
+      description: "Saves a fact, unless it disagrees with a saved one and the lawyer has not said which is right. The same id is saved once. 400 when the matter already keeps the most it can."
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [id, text]
+              properties:
+                id: { type: string, format: uuid }
+                text: { type: string, minLength: 1, maxLength: 500 }
+                passageIds: { type: array, maxItems: 8, items: { type: string, format: uuid }, description: "Where in this matter's files it comes from. Without any, it is in the lawyer's own words." }
+                settled: { $ref: "#/components/schemas/Settled" }
+      responses: { "200": { description: "saved, or what it disagrees with", content: { application/json: { schema: { $ref: "#/components/schemas/FactAnswer" } } } } }
+  /v1/facts/{factId}:
+    parameters: [{ $ref: "#/components/parameters/FactId" }]
     put:
-      operationId: saveNote
-      description: Changes a note, or saves one the agent proposed.
-      requestBody: { required: true, content: { application/json: { schema: { type: object, required: [text], properties: { text: { type: string, minLength: 1, maxLength: 500 } } } } } }
-      responses: { "204": { description: saved } }
-    delete: { operationId: deleteNote, responses: { "204": { description: gone } } }
+      operationId: saveFact
+      description: "Changes a fact, or saves one the agent proposed. It is held against the other saved facts as a new one is."
+      requestBody: { required: true, content: { application/json: { schema: { type: object, required: [text], properties: { text: { type: string, minLength: 1, maxLength: 500 }, settled: { $ref: "#/components/schemas/Settled" } } } } } }
+      responses: { "200": { description: "saved, or what it disagrees with", content: { application/json: { schema: { $ref: "#/components/schemas/FactAnswer" } } } } }
+    delete: { operationId: deleteFact, responses: { "204": { description: gone } } }
+  /v1/facts/{factId}/threads/{threadId}:
+    parameters: [{ $ref: "#/components/parameters/FactId" }, { name: threadId, in: path, required: true, schema: { type: string, format: uuid } }]
+    put: { operationId: leaveFactOut, description: "Leaves a fact out of this thread, for this person only.", responses: { "204": { description: left out } } }
+    delete: { operationId: useFactAgain, responses: { "204": { description: used again } } }
 components:
   parameters:
+    FactId: { name: factId, in: path, required: true, schema: { type: string, format: uuid } }
     As: { name: as, in: query, required: true, schema: { type: string, enum: [excel, word] } }
     TableId: { name: tableId, in: path, required: true, schema: { type: string, format: uuid } }
     ReviewId: { name: reviewId, in: path, required: true, schema: { type: string, format: uuid } }
@@ -536,5 +556,9 @@ components:
     Paper: { type: object, required: [id, title, priority, sources, foundBy, state], properties: { id: { type: string, format: uuid }, title: { type: string }, priority: { $ref: "#/components/schemas/Priority" }, sources: { type: array, description: Where it is named. Empty for one a lawyer added., items: { $ref: "#/components/schemas/ProblemSource" } }, foundBy: { type: string, enum: [run, agent, lawyer] }, state: { $ref: "#/components/schemas/PaperState" }, fileId: { type: string, format: uuid } } }
     PaperList: { type: object, required: [looked, papers], properties: { looked: { type: boolean, description: Whether anyone has looked for problems here yet. }, papers: { type: array, items: { $ref: "#/components/schemas/Paper" } } } }
     ProblemList: { type: object, required: [problems], properties: { problems: { type: array, items: { $ref: "#/components/schemas/Problem" } }, run: { $ref: "#/components/schemas/ProblemRun" } } }
-    Note: { type: object, required: [id, text, state, fromAgent, mine, changedAt], properties: { id: { type: string, format: uuid }, text: { type: string }, state: { type: string, enum: [proposed, saved] }, fromAgent: { type: boolean }, mine: { type: boolean, description: This person saved it last. }, changedAt: { type: string, format: date-time } } }
-    NoteList: { type: object, required: [notes, most], properties: { notes: { type: array, items: { $ref: "#/components/schemas/Note" } }, most: { type: integer, description: How many a matter can keep. } } }
+    Fact: { type: object, required: [id, text, state, sources, fromAgent, mine, leftOut, changedAt], properties: { id: { type: string, format: uuid }, text: { type: string }, state: { type: string, enum: [proposed, saved] }, sources: { type: array, items: { $ref: "#/components/schemas/FactSource" }, description: "Empty when it is in a lawyer's own words. Such a fact is never cited." }, fromAgent: { type: boolean }, mine: { type: boolean, description: This person saved it last. }, leftOut: { type: boolean }, changedAt: { type: string, format: date-time } } }
+    FactSource: { type: object, required: [passageId, title, page], properties: { passageId: { type: string }, title: { type: string }, page: { type: integer } } }
+    FactList: { type: object, required: [facts, most], properties: { facts: { type: array, items: { $ref: "#/components/schemas/Fact" } }, most: { type: integer, description: How many a matter can keep. } } }
+    Settled: { type: array, maxItems: 50, description: "What the lawyer said about saved facts it disagrees with. replace takes the saved one away; both keeps the two.", items: { $ref: "#/components/schemas/SettledFact" } }
+    SettledFact: { type: object, required: [factId, how], properties: { factId: { type: string, format: uuid }, how: { type: string, enum: [replace, both] } } }
+    FactAnswer: { type: object, required: [saved, unchecked], properties: { saved: { type: boolean }, unchecked: { type: boolean, description: "It was saved, but could not be held against the other facts." }, against: { $ref: "#/components/schemas/Fact" } } }

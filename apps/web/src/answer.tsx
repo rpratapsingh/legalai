@@ -250,6 +250,8 @@ export function HowItGotThere({ q, onSource }: { q: Question; onSource: (s: Sour
           Searched {looked[q.lookIn]}
           {q.fileIds.length > 0 && `, reading only the ${count(q.fileIds.length, "file")} you chose`}.
         </li>
+        {q.facts > 0 && <li>Took {count(q.facts, "saved case fact")} into account.</li>}
+        {q.fromFacts && <li>Those facts cover the question, so it read only the pages behind them.</li>}
         {q.readThreads.map((t) => (
           <li key={t.id}>
             {t.answers > 0

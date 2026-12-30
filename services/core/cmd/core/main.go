@@ -41,6 +41,7 @@ import (
 	"legalai.local/legalai/services/core/internal/api"
 	"legalai.local/legalai/services/core/internal/filejobs"
 	"legalai.local/legalai/services/core/internal/jobs"
+	"legalai.local/legalai/services/core/internal/preferences"
 	"legalai.local/legalai/services/core/internal/scim"
 	"legalai.local/legalai/services/core/internal/signin"
 	"legalai.local/legalai/services/core/internal/work"
@@ -157,6 +158,9 @@ func serve(ctx context.Context) error {
 	corepb.RegisterLibraryServiceServer(forAgents, &work.Library{DB: db})
 	corepb.RegisterDecisionServiceServer(forAgents, &work.Decisions{DB: db})
 	corepb.RegisterActivityServiceServer(forResearch, &work.Activity{DB: db})
+	liked := &preferences.Server{DB: db}
+	corepb.RegisterPreferenceServiceServer(forAgents, liked)
+	corepb.RegisterPreferenceServiceServer(forResearch, liked)
 	corepb.RegisterFileJobServiceServer(forIngest, &filejobs.Server{DB: db, Key: key, Briefs: starter})
 	corepb.RegisterDeletionServiceServer(forIngest, &work.Eraser{DB: db})
 	corepb.RegisterUsageServiceServer(forModels, &work.Usage{DB: db})

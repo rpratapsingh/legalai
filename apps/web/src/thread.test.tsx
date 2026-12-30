@@ -57,6 +57,8 @@ const question = (over: Partial<Question> = {}): Question => ({
   removedWhy: [],
   retried: false,
   askNext: [],
+  facts: 0,
+  fromFacts: false,
   ...over,
 });
 const show = (q: Question, over = {}) =>
