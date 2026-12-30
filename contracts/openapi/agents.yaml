@@ -101,6 +101,13 @@ paths:
       description: Answers the question the agent is waiting on.
       requestBody: { required: true, content: { application/json: { schema: { $ref: "#/components/schemas/NewReply" } } } }
       responses: { "202": { description: accepted } }
+  /v1/tasks/{taskId}/plan:
+    parameters: [{ $ref: "#/components/parameters/TaskId" }]
+    post:
+      operationId: decidePlan
+      description: "What the lawyer decides about a proposed plan. approve starts the work and is 400 while a check on the plan fails. change needs text and brings a new plan. reject ends the task with nothing done. 404 once it was decided."
+      requestBody: { required: true, content: { application/json: { schema: { $ref: "#/components/schemas/NewPlanDecision" } } } }
+      responses: { "202": { description: accepted } }
   /v1/steps/{stepId}:
     parameters: [{ name: stepId, in: path, required: true, schema: { type: string, format: uuid } }]
     get: { operationId: getStep, description: What one step gave back., responses: { "200": { description: ok, content: { application/json: { schema: { $ref: "#/components/schemas/StepDetail" } } } } } }
@@ -389,15 +396,28 @@ components:
     NewTask:
       type: object
       required: [id, text]
-      properties: { id: { type: string, format: uuid }, threadId: { type: string, format: uuid, description: Leave out to start a new thread. }, text: { type: string, minLength: 1, maxLength: 4000 }, confirmed: { type: boolean, description: The person said this is for their matter. }, fileIds: { type: array, maxItems: 1000, description: "Read only these files of the matter. Every file when left out.", items: { type: string, format: uuid } }, readThreads: { type: array, maxItems: 3, description: "Other threads of this matter to take into account. What was asked and answered there is context; it is never a source.", items: { type: string, format: uuid } }, length: { $ref: "#/components/schemas/Length" } }
+      properties: { id: { type: string, format: uuid }, threadId: { type: string, format: uuid, description: Leave out to start a new thread. }, text: { type: string, minLength: 1, maxLength: 4000 }, confirmed: { type: boolean, description: The person said this is for their matter. }, fileIds: { type: array, maxItems: 1000, description: "Read only these files of the matter. Every file when left out.", items: { type: string, format: uuid } }, readThreads: { type: array, maxItems: 3, description: "Other threads of this matter to take into account. What was asked and answered there is context; it is never a source.", items: { type: string, format: uuid } }, length: { $ref: "#/components/schemas/Length" }, planFirst: { type: boolean, description: Show the plan and wait for the lawyer before any work starts. }, kind: { $ref: "#/components/schemas/TaskKind" } }
+    TaskKind: { type: string, enum: [answer, counterview], description: "A counterview is what the other side could argue, with our reply to each point." }
+    NewPlanDecision: { type: object, required: [planId, how], properties: { planId: { type: string, format: uuid }, how: { $ref: "#/components/schemas/PlanDecisionHow" }, text: { type: string, maxLength: 1000, description: "What to change. Only for change." } } }
+    PlanDecisionHow: { type: string, enum: [approve, change, reject] }
+    PlanDecision: { type: object, required: [how], properties: { how: { $ref: "#/components/schemas/PlanDecisionHow" }, text: { type: string } } }
+    PlanCheck: { type: object, required: [text, ok], properties: { text: { type: string }, ok: { type: boolean, description: What our own code found. } } }
+    ProposedPlan:
+      type: object
+      description: Steps and assumptions are the AI's words. The checks are made by our own code. The rules are the firm's review rules.
+      required: [id, steps, assumptions, checks, rules, canChange]
+      properties: { id: { type: string }, steps: { type: array, items: { type: string } }, assumptions: { type: array, items: { type: string } }, checks: { type: array, items: { $ref: "#/components/schemas/PlanCheck" } }, rules: { type: array, items: { type: string } }, canChange: { type: boolean, description: False once the plan was changed as often as it may be. } }
+    CounterReply: { type: object, required: [text, sources], properties: { text: { type: string }, warning: { type: string }, sources: { type: array, items: { $ref: "#/components/schemas/TaskSource" } } } }
+    Counterpoint: { type: object, required: [strength], properties: { strength: { type: string, enum: [strong, fair, weak], description: "The AI's view. Our code lowers strong when little stands behind the point." }, reply: { $ref: "#/components/schemas/CounterReply" } } }
+    SecondReading: { type: object, required: [state, checked, repaired, removed], properties: { state: { type: string, enum: [writing, reading, done, failed] }, checked: { type: integer }, repaired: { type: integer }, removed: { type: integer } } }
     StartedTask: { type: object, required: [taskId, threadId], properties: { taskId: { type: string, format: uuid }, threadId: { type: string, format: uuid } } }
     NewMessage: { type: object, required: [id, text], properties: { id: { type: string, format: uuid }, text: { type: string, minLength: 1, maxLength: 2000 } } }
     NewReply: { type: object, required: [questionId, text], properties: { questionId: { type: string, format: uuid }, text: { type: string, minLength: 1, maxLength: 2000 } } }
     TaskStatus: { type: string, enum: [working, waiting, answered, nothing_found, refused, needs_confirmation, stopped, failed] }
     Task:
       type: object
-      required: [id, text, status, problem, removed, createdAt, seconds, events, fileIds, readThreads, length]
-      properties: { fileIds: { type: array, description: The only files it could read. Empty for every file., items: { type: string, format: uuid } }, readThreads: { type: array, items: { type: string, format: uuid } }, length: { $ref: "#/components/schemas/Length" }, id: { type: string, format: uuid }, text: { type: string }, status: { $ref: "#/components/schemas/TaskStatus" }, problem: { type: string }, removed: { type: integer, description: Paragraphs left out because no source supported them. }, createdAt: { type: string, format: date-time }, seconds: { type: integer, description: How long it has taken. }, events: { type: array, items: { $ref: "#/components/schemas/TaskEvent" } } }
+      required: [id, text, kind, status, problem, removed, createdAt, seconds, events, fileIds, readThreads, length, planFirst]
+      properties: { planFirst: { type: boolean, description: "The person asked for a plan to approve." }, kind: { $ref: "#/components/schemas/TaskKind" }, fileIds: { type: array, description: The only files it could read. Empty for every file., items: { type: string, format: uuid } }, readThreads: { type: array, items: { type: string, format: uuid } }, length: { $ref: "#/components/schemas/Length" }, id: { type: string, format: uuid }, text: { type: string }, status: { $ref: "#/components/schemas/TaskStatus" }, problem: { type: string }, removed: { type: integer, description: Paragraphs left out because no source supported them. }, createdAt: { type: string, format: date-time }, seconds: { type: integer, description: How long it has taken. }, events: { type: array, items: { $ref: "#/components/schemas/TaskEvent" } } }
     TaskList: { type: object, required: [tasks], properties: { tasks: { type: array, items: { $ref: "#/components/schemas/Task" } } } }
     TaskEnding: { type: object, required: [status, problem, removed, seconds], properties: { status: { $ref: "#/components/schemas/TaskStatus" }, problem: { type: string }, removed: { type: integer }, seconds: { type: integer } } }
     TaskEvent:
@@ -405,16 +425,21 @@ components:
       description: |
         One thing the lawyer sees. Only the part named by kind is set. A step comes twice, when it starts and
         when it ends, with the same id. A note is the agent's own words and was not checked against a source.
+        A counterpoint has its argument in text and sources. Of several second readings, the last one counts.
       required: [number, kind]
       properties:
         number: { type: integer }
-        kind: { type: string, enum: [step, note, plan, message, question, reply, paragraph, part, table, draft, contract] }
+        kind: { type: string, enum: [step, note, plan, message, question, reply, paragraph, part, table, draft, contract, proposed_plan, plan_decision, counterpoint, second_reading] }
         table: { $ref: "#/components/schemas/ProposedTable" }
         draft: { $ref: "#/components/schemas/ProposedDraft" }
         contract: { $ref: "#/components/schemas/ProposedReview" }
         part: { $ref: "#/components/schemas/TaskPart" }
         step: { $ref: "#/components/schemas/TaskStep" }
-        text: { type: string, description: "For a note, message, reply or paragraph." }
+        text: { type: string, description: "For a note, message, reply, paragraph or counterpoint." }
+        proposedPlan: { $ref: "#/components/schemas/ProposedPlan" }
+        planDecision: { $ref: "#/components/schemas/PlanDecision" }
+        counterpoint: { $ref: "#/components/schemas/Counterpoint" }
+        secondReading: { $ref: "#/components/schemas/SecondReading" }
         warning: { type: string, description: Why a lawyer should look at this paragraph first. }
         plan: { type: array, items: { $ref: "#/components/schemas/PlanStep" } }
         question: { $ref: "#/components/schemas/TaskQuestion" }

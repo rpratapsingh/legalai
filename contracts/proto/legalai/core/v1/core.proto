@@ -141,13 +141,13 @@ message CheckUsageResponse {}
 message LogUseRequest { string matter_id = 1; string action = 2; string item_id = 3; }
 message LogUseResponse {}
 
-// For research and agents, as the person asking: how they like answers written.
+// For research and agents, as the person asking: how they and their firm want answers written.
 service PreferenceService {
-  // Oldest first. Only this person's own.
+  // Oldest first. Only this person's own, and the review rules of their firm.
   rpc ListPreferences(ListPreferencesRequest) returns (ListPreferencesResponse);
 }
 message ListPreferencesRequest {}
-message ListPreferencesResponse { repeated string texts = 1; }
+message ListPreferencesResponse { repeated string texts = 1; repeated string review_rules = 2; }
 
 // For agents, as the lawyer deciding: what they did with the AI's work.
 service DecisionService {
@@ -183,6 +183,8 @@ message FinishErasingResponse {}
 service MatterService {
   rpc StartWork(StartWorkRequest) returns (StartWorkResponse);
   rpc ListReadyFiles(ListReadyFilesRequest) returns (ListReadyFilesResponse);
+  // Who is on which side, as the matter's people wrote it. Any of it may be empty.
+  rpc GetSides(GetSidesRequest) returns (GetSidesResponse);
   // RESOURCE_EXHAUSTED when the firm's monthly limit is used up. For a model call
   // that belongs to no matter yet, such as filling in a new matter.
   rpc CheckLimit(CheckLimitRequest) returns (CheckLimitResponse);
@@ -250,6 +252,8 @@ message RefusedChange {
   string reason = 2; // not_found, repeated, already_changed, overlaps or not_possible
 }
 // kind is what the activity log says was started: task, part, table, dates or problems.
+message GetSidesRequest { string matter_id = 1; }
+message GetSidesResponse { string client = 1; string our_side = 2; string opposing_party = 3; }
 message CheckLimitRequest {}
 message CheckLimitResponse {}
 message StartWorkRequest { string work_id = 1; string matter_id = 2; string kind = 3; }

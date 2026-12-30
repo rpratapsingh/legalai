@@ -152,18 +152,8 @@ func badForm(why map[verifier.Reason]int) bool {
 
 func (w Writer) once(ctx context.Context, question string, passages []Source, form form, more string) (Result, error) {
 	res := Result{Reasons: map[verifier.Reason]int{}}
-	given, byLabel := map[string]string{}, map[string]Source{}
-	var sources []*mpb.Source
-	var files []string
-	for i, p := range passages {
-		if p.Kind == File {
-			files = append(files, p.Text)
-		}
-		label := fmt.Sprintf("S%d", i+1)
-		given[label], byLabel[label] = p.Text, p
-		what := map[Kind]string{Law: "Judgment of the Supreme Court", File: "Document from the case", Act: "Section of an Act, as it stood on " + p.Decided}[p.Kind]
-		sources = append(sources, &mpb.Source{Id: label, Text: "(" + what + ")\n" + p.Text, PassageId: fileID(p)})
-	}
+	papers := lay(passages)
+	given, byLabel, sources, files := papers.given, papers.byLabel, papers.sources, papers.files
 	support := Support(w.Models, question, sources)
 
 	group, gctx := errgroup.WithContext(ctx)
@@ -238,25 +228,7 @@ func (w Writer) once(ctx context.Context, question string, passages []Source, fo
 				res.Reasons[why]++
 				continue
 			}
-			var used []Source
-			var read []string
-			for _, s := range sent.Sources {
-				used = append(used, byLabel[s])
-				if byLabel[s].Kind == File {
-					read = append(read, byLabel[s].Text)
-				}
-			}
-			// Judgments and Acts are public and hold no orders to us; a file may.
-			quoted := sent.Quote
-			if len(read) < len(used) && !verifier.Contains(texts(read), quoted) {
-				quoted = "" // the quote is from a judgment
-				read = nil
-			}
-			warning := doubt.Paragraph(question, sent.Text, quoted, read, files)
-			if warning == "" && slices.ContainsFunc(used, func(s Source) bool { return w.unsure(s, sent.Text) }) {
-				warning = doubt.Unread
-			}
-			if err := form.show(Block{Section: section(sent.Section), Text: strings.TrimSpace(sent.Text), Sources: used, Warning: warning, Quoted: strings.TrimSpace(sent.Quote) != ""}); err != nil {
+			if err := form.show(w.passed(question, sent, papers)); err != nil {
 				return err
 			}
 			res.Shown++
@@ -270,6 +242,52 @@ func (w Writer) once(ctx context.Context, question string, passages []Source, fo
 		res.AskNext = goodQuestions(next, question, given)
 	}
 	return res, err
+}
+
+// laid holds the passages put before a model, each under a label such as S1.
+type laid struct {
+	given   map[string]string
+	byLabel map[string]Source
+	sources []*mpb.Source
+	files   []string // the words of those that come from the matter's files
+}
+
+func lay(passages []Source) laid {
+	on := laid{given: map[string]string{}, byLabel: map[string]Source{}}
+	for i, p := range passages {
+		if p.Kind == File {
+			on.files = append(on.files, p.Text)
+		}
+		label := fmt.Sprintf("S%d", i+1)
+		on.given[label], on.byLabel[label] = p.Text, p
+		what := map[Kind]string{Law: "Judgment of the Supreme Court", File: "Document from the case", Act: "Section of an Act, as it stood on " + p.Decided}[p.Kind]
+		on.sources = append(on.sources, &mpb.Source{Id: label, Text: "(" + what + ")\n" + p.Text, PassageId: fileID(p)})
+	}
+	return on
+}
+
+// passed makes the block of a paragraph that passed every check, with the reason,
+// if plain code finds one, for a lawyer to look at it first.
+func (w Writer) passed(question string, sent item, on laid) Block {
+	var used []Source
+	var read []string
+	for _, s := range sent.Sources {
+		used = append(used, on.byLabel[s])
+		if on.byLabel[s].Kind == File {
+			read = append(read, on.byLabel[s].Text)
+		}
+	}
+	// Judgments and Acts are public and hold no orders to us; a file may.
+	quoted := sent.Quote
+	if len(read) < len(used) && !verifier.Contains(texts(read), quoted) {
+		quoted = "" // the quote is from a judgment
+		read = nil
+	}
+	warning := doubt.Paragraph(question, sent.Text, quoted, read, on.files)
+	if warning == "" && slices.ContainsFunc(used, func(s Source) bool { return w.unsure(s, sent.Text) }) {
+		warning = doubt.Unread
+	}
+	return Block{Section: section(sent.Section), Text: strings.TrimSpace(sent.Text), Sources: used, Warning: warning, Quoted: strings.TrimSpace(sent.Quote) != ""}
 }
 
 func texts(all []string) map[string]string {

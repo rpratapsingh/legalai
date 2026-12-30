@@ -38,8 +38,9 @@ func steps(ctx workflow.Context, limit, beat time.Duration, tries int32) workflo
 }
 
 // RunTask thinks, uses tools and thinks again, until the model has enough or a
-// limit is reached. Then the answer is written from what was found.
-func RunTask(ctx workflow.Context, task string, parallel int) error {
+// limit is reached. Then the answer is written from what was found. With planFirst
+// none of it starts before the lawyer approved a plan.
+func RunTask(ctx workflow.Context, task string, parallel int, planFirst bool) error {
 	clean, _ := workflow.NewDisconnectedContext(ctx)
 	end := func(status string, cause error) error {
 		var err error
@@ -84,6 +85,29 @@ func RunTask(ctx workflow.Context, task string, parallel int) error {
 		return end(verdict, nil)
 	}
 	answered := 0
+	// All plans together wait no longer than one question, so that the lent identity
+	// is still good for the work.
+	until := workflow.Now(ctx).Add(waitForLawyer)
+	for round := 0; planFirst; round++ {
+		if err := workflow.ExecuteActivity(steps(work, 10*time.Minute, temporalx.DeadAfter, 5), Prefix+"ProposePlan", task, round).Get(work, nil); err != nil {
+			return end(failed(stopped), err)
+		}
+		var how string
+		for how == "" {
+			answered++
+			want := answered
+			if ok, err := workflow.AwaitWithTimeout(work, until.Sub(workflow.Now(ctx)), func() bool { return replies >= want }); err != nil || !ok {
+				return end("stopped", err)
+			}
+			if err := workflow.ExecuteActivity(steps(work, temporalx.DeadAfter, 0, 8), Prefix+"PlanDecided", task, round).Get(work, &how); err != nil {
+				return end(failed(stopped), err)
+			}
+		}
+		if how == Reject {
+			return end("stopped", nil)
+		}
+		planFirst = how != Approve
+	}
 	for n := 0; ; n++ {
 		var t Turn
 		if err := workflow.ExecuteActivity(steps(work, 10*time.Minute, temporalx.DeadAfter, 5), Prefix+"Think", task, n).Get(work, &t); err != nil {

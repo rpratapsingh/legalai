@@ -8,6 +8,7 @@ import {
   read,
   research,
   type Task,
+  type TaskKind,
 } from "@legalai/api-client";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { type FormEvent, type KeyboardEvent, useEffect, useId, useRef, useState } from "react";
@@ -24,6 +25,10 @@ export type Asked = {
   confirmed?: boolean;
   lookIn?: LookIn;
   work?: boolean;
+  /** The agent shows its plan and waits for a yes. */
+  planFirst?: boolean;
+  /** What the agent writes: an answer, or what the other side could argue. */
+  kind?: TaskKind;
   fileIds?: string[];
   readThreads?: string[];
   length?: Length;
@@ -37,9 +42,13 @@ export const sameAs = (q: Question | Task): Omit<Asked, "text"> => ({
   fileIds: q.fileIds,
   readThreads: q.readThreads.map((t) => (typeof t === "string" ? t : t.id)),
   length: q.length,
+  kind: "kind" in q ? q.kind : undefined,
+  planFirst: "planFirst" in q ? q.planFirst : undefined,
 });
 
 const places: Record<LookIn, string> = { both: "Case files and law", files: "Case files only", law: "Law only" };
+const ways = { quick: "Quick answer", plan: "Plan it first", work: "Work through it", counterview: "Counterview" };
+type Way = keyof typeof ways;
 const lengths: Record<Length, string> = { short: "Short", medium: "Medium", long: "Long" };
 
 /** Asks in a thread, or starts one. "work" hands it to the agent, which chooses
@@ -52,6 +61,7 @@ export function useAsk(matterId: string, threadId: string | undefined, done: (th
     mutationFn: async (asked: Asked): Promise<{ threadId: string }> => {
       const { text, confirmed = false, lookIn = "both", work = false } = asked;
       const { fileIds = [], readThreads = [], length = "medium", lookDeeper = false } = asked;
+      const { planFirst = false, kind = "answer" } = asked;
       const key = JSON.stringify([
         matterId,
         threadId,
@@ -63,10 +73,18 @@ export function useAsk(matterId: string, threadId: string | undefined, done: (th
         readThreads,
         length,
         lookDeeper,
+        planFirst,
+        kind,
       ]);
       if (attempt.current?.key !== key) attempt.current = { key, id: crypto.randomUUID() };
       const body = { id: attempt.current.id, threadId, text, confirmed, fileIds, readThreads, length };
-      if (work) return read(agents.POST("/v1/matters/{matterId}/tasks", { params: { path: { matterId } }, body }));
+      if (work)
+        return read(
+          agents.POST("/v1/matters/{matterId}/tasks", {
+            params: { path: { matterId } },
+            body: { ...body, planFirst, kind },
+          }),
+        );
       return read(
         research.POST("/v1/matters/{matterId}/questions", {
           params: { path: { matterId } },
@@ -116,7 +134,8 @@ export function AskBox({
 }) {
   const [text, setText] = useState(start);
   const [lookIn, setLookIn] = useState<LookIn>("both");
-  const [work, setWork] = useState(false);
+  const [way, setWay] = useState<Way>("quick");
+  const work = way !== "quick";
   const [length, setLength] = useState<Length>("medium");
   const [files, setFiles] = useState<string[]>([]);
   const [threads, setThreads] = useState<Pick[]>([]);
@@ -206,6 +225,8 @@ export function AskBox({
     if (!plain) {
       Object.assign(asked, { work, length });
       if (!work) asked.lookIn = lookIn;
+      if (way === "plan") asked.planFirst = true;
+      if (way === "counterview") asked.kind = "counterview";
       if (!lawOnly) asked.fileIds = files;
       asked.readThreads = threads.map((t) => t.id);
     }
@@ -338,13 +359,12 @@ export function AskBox({
             {!plain && (
               <label className="text-[13px] text-soft">
                 <span className="sr-only">How to answer</span>
-                <select
-                  value={work ? "work" : "quick"}
-                  onChange={(e) => setWork(e.target.value === "work")}
-                  className={select}
-                >
-                  <option value="quick">Quick answer</option>
-                  <option value="work">Work through it</option>
+                <select value={way} onChange={(e) => setWay(e.target.value as Way)} className={select}>
+                  {(Object.keys(ways) as Way[]).map((w) => (
+                    <option key={w} value={w}>
+                      {ways[w]}
+                    </option>
+                  ))}
                 </select>
               </label>
             )}

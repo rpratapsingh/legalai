@@ -58,9 +58,12 @@ type world struct {
 	searches                 int
 	searchErr                error
 	onSearch                 func()
-	broken                   string   // a file that cannot be read
-	used                     int64    // how full the model says its memory is, of 10,000
-	bulk                     []string // what each part was asked
+	broken                   string              // a file that cannot be read
+	used                     int64               // how full the model says its memory is, of 10,000
+	bulk                     []string            // what each part was asked
+	plans, points, findings  []string            // what it plans, argues for the other side and finds on a second reading
+	asked                    map[string][]string // what it was told for each of these
+	limited, planFirst       bool
 	only                     []string // the files the last search was held to
 	read                     []string // the threads that were read
 }
@@ -68,6 +71,17 @@ type work struct {
 	corepb.WorkServiceClient
 	*world
 }
+
+func (matters) GetSides(context.Context, *corepb.GetSidesRequest, ...grpc.CallOption) (*corepb.GetSidesResponse, error) {
+	return &corepb.GetSidesResponse{Client: "Asha Mills", OurSide: "complainant", OpposingParty: "Rao Traders"}, nil
+}
+func (w matters) CheckLimit(context.Context, *corepb.CheckLimitRequest, ...grpc.CallOption) (*corepb.CheckLimitResponse, error) {
+	if w.limited {
+		return nil, status.Error(codes.ResourceExhausted, "used up")
+	}
+	return &corepb.CheckLimitResponse{}, nil
+}
+
 type matters struct {
 	corepb.MatterServiceClient
 	*world
@@ -175,6 +189,9 @@ func (w model) Generate(_ context.Context, in *mpb.GenerateRequest, _ ...grpc.Ca
 		return s
 	}
 	switch in.Job {
+	case "second_reader":
+		w.asked["second"] = append(w.asked["second"], in.Turns[0].Text)
+		return &stream{events: []*mpb.GenerateResponse{text(pop(&w.findings, `{"findings":[]}`))}}, nil
 	case "scope_check":
 		return &stream{events: []*mpb.GenerateResponse{text(`{"decision":"allowed"}`)}}, nil
 	case "claim_support":
@@ -189,7 +206,15 @@ func (w model) Generate(_ context.Context, in *mpb.GenerateRequest, _ ...grpc.Ca
 		}
 		return &stream{events: []*mpb.GenerateResponse{text(`{"paragraphs":[` + para("It bounced for want of funds.", "S1", "returned unpaid for want of funds") + "," + para("It bounced twice.", "S1", "returned unpaid two times") + `]}`)}}, nil
 	case "research_answer":
+		if strings.Contains(in.JsonSchema, "strength") {
+			w.asked["points"] = append(w.asked["points"], in.Turns[0].Text)
+			return &stream{events: []*mpb.GenerateResponse{text(pop(&w.points, `{"points":[]}`))}}, nil
+		}
 		return &stream{events: []*mpb.GenerateResponse{text(`{"paragraphs":[` + pop(&w.answers, para("It bounced for want of funds.", "S1", "returned unpaid for want of funds")) + `]}`)}}, nil
+	}
+	if strings.Contains(in.JsonSchema, "assumptions") {
+		w.asked["plan"] = append(w.asked["plan"], in.Turns[0].Text)
+		return &stream{events: []*mpb.GenerateResponse{text(pop(&w.plans, "no plan"))}}, nil
 	}
 	w.told = append(w.told, in)
 	line := pop(&w.say, "DONE")
@@ -229,7 +254,7 @@ func setup(t *testing.T) *world {
 		t.Fatal(err)
 	}
 	t.Cleanup(db.Close)
-	w := &world{t: t, firm: uuid.New(), asha: uuid.New(), matter: uuid.New(), task: uuid.New()}
+	w := &world{t: t, asked: map[string][]string{}, firm: uuid.New(), asha: uuid.New(), matter: uuid.New(), task: uuid.New()}
 	if w.admin, err = pgx.Connect(ctx, adminURL); err != nil {
 		t.Fatal(err)
 	}
@@ -285,7 +310,7 @@ func (w *world) run(with func(*testsuite.TestWorkflowEnvironment)) (state, seen 
 	if with != nil {
 		with(env)
 	}
-	env.ExecuteWorkflow(RunTask, w.task.String(), 4)
+	env.ExecuteWorkflow(RunTask, w.task.String(), 4, w.planFirst)
 	if !env.IsWorkflowCompleted() || env.GetWorkflowError() != nil {
 		w.t.Fatalf("completed %v, error %v", env.IsWorkflowCompleted(), env.GetWorkflowError())
 	}
@@ -298,7 +323,9 @@ func (w *world) saw() (state, seen string) {
 	if err := w.admin.QueryRow(ctx, `SELECT status FROM agents.tasks WHERE id=$1`, w.task).Scan(&state); err != nil {
 		w.t.Fatal(err)
 	}
-	rows, err := w.admin.Query(ctx, `SELECT kind || coalesce(':' || (data->'step'->>'status') || ' ' || (data->'step'->>'tool'), '') || coalesce(':' || (data->'part'->>'status') || ' ' || (data->'part'->>'title') || ' ' || (data->'part'->>'found') || ' v' || (data->'part'->>'version'), '') || coalesce(':' || (data->>'text'), '') || coalesce(':' || (data->'question'->>'text'), '') FROM agents.events WHERE task_id=$1 ORDER BY number`, w.task)
+	rows, err := w.admin.Query(ctx, `SELECT kind || coalesce(':' || (data->'step'->>'status') || ' ' || (data->'step'->>'tool'), '') || coalesce(':' || (data->'part'->>'status') || ' ' || (data->'part'->>'title') || ' ' || (data->'part'->>'found') || ' v' || (data->'part'->>'version'), '') || coalesce(':' || (data->>'text'), '') || coalesce(':' || (data->'question'->>'text'), '') || coalesce(':' || (data->'counterpoint'->>'strength') || ':' || coalesce(data->'counterpoint'->'reply'->>'text', 'no reply'), '') || coalesce(':' || (data->'planDecision'->>'how'), '') ||
+		coalesce(':' || (data->'secondReading'->>'state') || ' ' || (data->'secondReading'->>'checked') || ' ' || (data->'secondReading'->>'repaired') || ' ' || (data->'secondReading'->>'removed'), '')
+		FROM agents.events WHERE task_id=$1 AND coalesce(data->'secondReading'->>'state','') NOT IN ('writing','reading') ORDER BY number`, w.task)
 	if err != nil {
 		w.t.Fatal(err)
 	}
@@ -534,7 +561,7 @@ func TestARepeatedStepChangesNothing(t *testing.T) {
 		}
 	}
 	_, seen := w.saw()
-	want(t, seen, "step:running search_files\nstep:done search_files\nparagraph:It bounced for want of funds.")
+	want(t, seen, "step:running search_files\nstep:done search_files\nsecond_reading:done 1 0 0\nparagraph:It bounced for want of funds.")
 	if w.searches != 1 || !done.Done || used.Waits || used.Parts != nil {
 		t.Errorf("%d searches, done %v", w.searches, done.Done)
 	}

@@ -8,6 +8,7 @@ routes:
   agent_lead:      { model: fake, needs: [tools] }
   bulk_review:     { model: finder, needs: [json] }
   claim_support:   { model: finder, needs: [json] }
+  second_reader:   { model: fake, needs: [json] }
   scope_check:     { model: finder, needs: [json] }
   query_rewrite:   { model: finder, needs: [json] }
   date_sorting:    { model: finder, needs: [json] }

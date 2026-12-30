@@ -874,9 +874,9 @@ const (
 //
 // For semantics around ctx use and closing/ending streaming RPCs, please refer to https://pkg.go.dev/google.golang.org/grpc/?tab=doc#ClientConn.NewStream.
 //
-// For research and agents, as the person asking: how they like answers written.
+// For research and agents, as the person asking: how they and their firm want answers written.
 type PreferenceServiceClient interface {
-	// Oldest first. Only this person's own.
+	// Oldest first. Only this person's own, and the review rules of their firm.
 	ListPreferences(ctx context.Context, in *ListPreferencesRequest, opts ...grpc.CallOption) (*ListPreferencesResponse, error)
 }
 
@@ -902,9 +902,9 @@ func (c *preferenceServiceClient) ListPreferences(ctx context.Context, in *ListP
 // All implementations must embed UnimplementedPreferenceServiceServer
 // for forward compatibility.
 //
-// For research and agents, as the person asking: how they like answers written.
+// For research and agents, as the person asking: how they and their firm want answers written.
 type PreferenceServiceServer interface {
-	// Oldest first. Only this person's own.
+	// Oldest first. Only this person's own, and the review rules of their firm.
 	ListPreferences(context.Context, *ListPreferencesRequest) (*ListPreferencesResponse, error)
 	mustEmbedUnimplementedPreferenceServiceServer()
 }
@@ -1313,6 +1313,7 @@ var DeletionService_ServiceDesc = grpc.ServiceDesc{
 const (
 	MatterService_StartWork_FullMethodName       = "/legalai.core.v1.MatterService/StartWork"
 	MatterService_ListReadyFiles_FullMethodName  = "/legalai.core.v1.MatterService/ListReadyFiles"
+	MatterService_GetSides_FullMethodName        = "/legalai.core.v1.MatterService/GetSides"
 	MatterService_CheckLimit_FullMethodName      = "/legalai.core.v1.MatterService/CheckLimit"
 	MatterService_RecordExport_FullMethodName    = "/legalai.core.v1.MatterService/RecordExport"
 	MatterService_CopyWithChanges_FullMethodName = "/legalai.core.v1.MatterService/CopyWithChanges"
@@ -1327,6 +1328,8 @@ const (
 type MatterServiceClient interface {
 	StartWork(ctx context.Context, in *StartWorkRequest, opts ...grpc.CallOption) (*StartWorkResponse, error)
 	ListReadyFiles(ctx context.Context, in *ListReadyFilesRequest, opts ...grpc.CallOption) (*ListReadyFilesResponse, error)
+	// Who is on which side, as the matter's people wrote it. Any of it may be empty.
+	GetSides(ctx context.Context, in *GetSidesRequest, opts ...grpc.CallOption) (*GetSidesResponse, error)
 	// RESOURCE_EXHAUSTED when the firm's monthly limit is used up. For a model call
 	// that belongs to no matter yet, such as filling in a new matter.
 	CheckLimit(ctx context.Context, in *CheckLimitRequest, opts ...grpc.CallOption) (*CheckLimitResponse, error)
@@ -1361,6 +1364,16 @@ func (c *matterServiceClient) ListReadyFiles(ctx context.Context, in *ListReadyF
 	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
 	out := new(ListReadyFilesResponse)
 	err := c.cc.Invoke(ctx, MatterService_ListReadyFiles_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *matterServiceClient) GetSides(ctx context.Context, in *GetSidesRequest, opts ...grpc.CallOption) (*GetSidesResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(GetSidesResponse)
+	err := c.cc.Invoke(ctx, MatterService_GetSides_FullMethodName, in, out, cOpts...)
 	if err != nil {
 		return nil, err
 	}
@@ -1415,6 +1428,8 @@ func (c *matterServiceClient) FindChanges(ctx context.Context, in *FindChangesRe
 type MatterServiceServer interface {
 	StartWork(context.Context, *StartWorkRequest) (*StartWorkResponse, error)
 	ListReadyFiles(context.Context, *ListReadyFilesRequest) (*ListReadyFilesResponse, error)
+	// Who is on which side, as the matter's people wrote it. Any of it may be empty.
+	GetSides(context.Context, *GetSidesRequest) (*GetSidesResponse, error)
 	// RESOURCE_EXHAUSTED when the firm's monthly limit is used up. For a model call
 	// that belongs to no matter yet, such as filling in a new matter.
 	CheckLimit(context.Context, *CheckLimitRequest) (*CheckLimitResponse, error)
@@ -1440,6 +1455,9 @@ func (UnimplementedMatterServiceServer) StartWork(context.Context, *StartWorkReq
 }
 func (UnimplementedMatterServiceServer) ListReadyFiles(context.Context, *ListReadyFilesRequest) (*ListReadyFilesResponse, error) {
 	return nil, status.Error(codes.Unimplemented, "method ListReadyFiles not implemented")
+}
+func (UnimplementedMatterServiceServer) GetSides(context.Context, *GetSidesRequest) (*GetSidesResponse, error) {
+	return nil, status.Error(codes.Unimplemented, "method GetSides not implemented")
 }
 func (UnimplementedMatterServiceServer) CheckLimit(context.Context, *CheckLimitRequest) (*CheckLimitResponse, error) {
 	return nil, status.Error(codes.Unimplemented, "method CheckLimit not implemented")
@@ -1506,6 +1524,24 @@ func _MatterService_ListReadyFiles_Handler(srv interface{}, ctx context.Context,
 	}
 	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
 		return srv.(MatterServiceServer).ListReadyFiles(ctx, req.(*ListReadyFilesRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _MatterService_GetSides_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(GetSidesRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(MatterServiceServer).GetSides(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: MatterService_GetSides_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(MatterServiceServer).GetSides(ctx, req.(*GetSidesRequest))
 	}
 	return interceptor(ctx, in, info, handler)
 }
@@ -1596,6 +1632,10 @@ var MatterService_ServiceDesc = grpc.ServiceDesc{
 		{
 			MethodName: "ListReadyFiles",
 			Handler:    _MatterService_ListReadyFiles_Handler,
+		},
+		{
+			MethodName: "GetSides",
+			Handler:    _MatterService_GetSides_Handler,
 		},
 		{
 			MethodName: "CheckLimit",

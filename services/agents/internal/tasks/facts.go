@@ -34,16 +34,17 @@ func kept(ctx context.Context, tx pgx.Tx, matter, thread uuid.UUID) (string, err
 	return writer.Settled(told), nil
 }
 
-// liked says how the person who asked likes answers written.
-func (a *Activities) liked(ctx context.Context, who authz.AccessScope) (string, error) {
+// wishes says how the firm wants answers written, and how the person who asked likes
+// them. The firm's rules come apart as well, to be shown on a plan.
+func (a *Activities) wishes(ctx context.Context, who authz.AccessScope) (told string, rules []string, err error) {
 	if a.Preferences == nil {
-		return "", nil
+		return "", nil, nil
 	}
 	r, err := a.Preferences.ListPreferences(authz.Pass(ctx, who), &corepb.ListPreferencesRequest{})
 	if err != nil {
-		return "", job.Plain("reading the preferences", err)
+		return "", nil, job.Plain("reading the preferences", err)
 	}
-	return writer.Liked(r.Texts), nil
+	return writer.FirmRules(r.ReviewRules) + writer.Liked(r.Texts), r.ReviewRules, nil
 }
 
 // proposeFact suggests a fact to save. It is not used until a person saves it, so

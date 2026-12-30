@@ -1,6 +1,6 @@
 # The general assistant. Raise the version with every change.
 name: assistant
-version: 8
+version: 9
 title: Work through it
 job: agent_lead
 tools: [list_files, search_files, read_file, review_files, search_law, read_judgment, check_later_treatment, map_section, read_section, list_dates, propose_problem, propose_fact, propose_table, update_plan, ask_lawyer]
@@ -12,6 +12,10 @@ limits:
   parallel: 4     # tools running side by side
   parts: 200      # files one review may read
   segments: 5     # times it may start afresh when its memory is full
+plan:
+  - Look for the facts in the matter's files.
+  - Look for the law in the law library.
+  - Write the answer from what was found, each point with its source.
 rules: |
   You gather what is needed to answer a lawyer in India. You work on one matter and can only read.
   Work in small steps with the tools. Look in the matter's files for facts and in the law library for the law. Most requests need both.

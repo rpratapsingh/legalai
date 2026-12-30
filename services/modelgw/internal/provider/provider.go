@@ -124,11 +124,34 @@ func played(prompt Prompt) string {
 		b, _ := json.Marshal(map[string]string{"clearer": "Please answer this: " + asked})
 		return string(b)
 	}
+	if strings.Contains(string(prompt.Schema), `"assumptions"`) { // a plan for the lawyer to approve
+		asked := prompt.Messages[len(prompt.Messages)-1].Text()
+		steps := []string{"Search the case files.", "Search the law library.", "Write the answer from what was found."}
+		if _, change, ok := strings.Cut(asked, "The lawyer wants it changed:\n"); ok {
+			steps = append(steps, "Do this too: "+strings.TrimSpace(change))
+		}
+		b, _ := json.Marshal(map[string]any{"steps": steps, "assumptions": []string{"The files hold the whole correspondence."}})
+		return string(b)
+	}
 	found := firstSource.FindStringSubmatch(prompt.System)
 	if found == nil {
 		return "{}"
 	}
 	quote := strings.TrimSpace(found[2])
+	if strings.Contains(string(prompt.Schema), `"findings"`) { // the second reader: all is well, unless the question asks it to mind
+		findings := []map[string]any{}
+		if asked := prompt.Messages[len(prompt.Messages)-1].Text(); strings.Contains(strings.ToLower(asked), "mind the first point") {
+			findings = append(findings, map[string]any{"paragraph": 1, "problem": "overstated", "source": found[1], "quote": quote,
+				"better": map[string]any{"text": "On a second reading the source begins with these words: " + quote, "sources": []string{found[1]}, "quote": quote}})
+		}
+		b, _ := json.Marshal(map[string]any{"findings": findings})
+		return string(b)
+	}
+	if strings.Contains(string(prompt.Schema), `"strength"`) { // one point of the other side, with our reply
+		b, _ := json.Marshal(map[string]any{"points": []map[string]any{{"text": "The other side could point to these words: " + quote, "sources": []string{found[1]}, "quote": quote, "strength": "strong",
+			"reply": map[string]any{"text": "We can answer that the source only begins with these words: " + quote, "sources": []string{found[1]}, "quote": quote}}}})
+		return string(b)
+	}
 	if strings.Contains(string(prompt.Schema), `"court_order"`) { // what a file is: its title from its first words, no date
 		b, _ := json.Marshal(map[string]string{"title": strings.Join(strings.Fields(quote)[:min(6, len(strings.Fields(quote)))], " "), "date": "", "kind": "other"})
 		return string(b)

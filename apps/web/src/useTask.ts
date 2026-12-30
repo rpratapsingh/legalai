@@ -1,7 +1,11 @@
 import type {
+  Counterpoint,
+  PlanDecision,
   ProposedDraft,
+  ProposedPlan,
   ProposedReview,
   ProposedTable,
+  SecondReading,
   Source,
   Task,
   TaskEnding,
@@ -21,6 +25,10 @@ export type View = {
   items: Item[];
   plan: { text: string; state: "todo" | "doing" | "done" }[];
   paragraphs: { number: number; text: string; sources: Source[]; warning?: string }[];
+  counterpoints: (View["paragraphs"][number] & { counterpoint: Counterpoint })[];
+  /** Every plan shown, each with what was decided about it. The last may still wait. */
+  proposed: (ProposedPlan & { decision?: PlanDecision })[];
+  reading?: SecondReading;
   steps: number;
   parts: TaskPart[];
   tables: ProposedTable[];
@@ -35,6 +43,9 @@ export function view(events: TaskEvent[]): View {
     paragraphs: View["paragraphs"] = [];
   const parts = new Map<string, TaskPart>(); // keeps the order they were made in
   let plan: View["plan"] = [];
+  let reading: SecondReading | undefined;
+  const counterpoints: View["counterpoints"] = [],
+    proposed: View["proposed"] = [];
   const tables: ProposedTable[] = [],
     drafts: ProposedDraft[] = [],
     reviews: ProposedReview[] = [];
@@ -45,6 +56,19 @@ export function view(events: TaskEvent[]): View {
       if (at < 0) items.push({ number: e.number, kind: "step", step });
       else items[at] = { number: items[at]!.number, kind: "step", step };
     } else if (e.kind === "plan" && e.plan) plan = e.plan;
+    else if (e.kind === "proposed_plan" && e.proposedPlan) proposed.push({ ...e.proposedPlan });
+    else if (e.kind === "plan_decision" && e.planDecision) {
+      const last = proposed.at(-1);
+      if (last) last.decision = e.planDecision;
+    } else if (e.kind === "second_reading" && e.secondReading) reading = e.secondReading;
+    else if (e.kind === "counterpoint" && e.text && e.sources && e.counterpoint)
+      counterpoints.push({
+        number: e.number,
+        text: e.text,
+        sources: e.sources,
+        warning: e.warning,
+        counterpoint: e.counterpoint,
+      });
     else if (e.kind === "table" && e.table) tables.push(e.table);
     else if (e.kind === "draft" && e.draft) drafts.push(e.draft);
     else if (e.kind === "contract" && e.contract) reviews.push(e.contract);
@@ -63,6 +87,9 @@ export function view(events: TaskEvent[]): View {
     items,
     plan,
     paragraphs,
+    counterpoints,
+    proposed,
+    reading,
     steps: items.filter((x) => x.kind === "step").length,
     parts: [...parts.values()],
     tables,
@@ -89,6 +116,9 @@ const saved = (t: Task): Live => ({
 });
 export const isOpen = (s: Task["status"]) => s === "working" || s === "waiting";
 
+const waits = (k: TaskEvent["kind"]) => k === "question" || k === "proposed_plan";
+const goesOn = (k: TaskEvent["kind"]) => k === "reply" || k === "plan_decision";
+
 /** Follows a task as it works. A dropped connection is opened again from the
  *  last event received (see follow); only a refusal ends it as lost. */
 export function useTask(task: Task, onEnd: () => void): Live {
@@ -97,6 +127,8 @@ export function useTask(task: Task, onEnd: () => void): Live {
   useEffect(() => {
     ended.current = onEnd;
   });
+  const now = useRef(live.status);
+  now.current = live.status;
   const open = isOpen(task.status);
 
   useEffect(() => {
@@ -104,8 +136,9 @@ export function useTask(task: Task, onEnd: () => void): Live {
       setLive(saved(task));
       return;
     }
-    const from = task.events.at(-1)?.number ?? 0,
-      began = Date.now() - task.seconds * 1000;
+    const from = task.events.at(-1)?.number ?? 0;
+    let ticked = Date.now(),
+      worked = task.seconds * 1000;
     let last = from;
     const stop = follow(
       () => `/api/agents/v1/tasks/${task.id}/events?after=${last}`,
@@ -119,7 +152,7 @@ export function useTask(task: Task, onEnd: () => void): Live {
               : {
                   ...l,
                   lost: false,
-                  status: x.kind === "question" ? "waiting" : x.kind === "reply" ? "working" : l.status,
+                  status: waits(x.kind) ? "waiting" : goesOn(x.kind) ? "working" : l.status,
                   events: [...l.events, x],
                 },
           );
@@ -136,10 +169,14 @@ export function useTask(task: Task, onEnd: () => void): Live {
         ended.current();
       },
     );
-    const tick = setInterval(
-      () => setLive((l) => (isOpen(l.status) ? { ...l, seconds: Math.round((Date.now() - began) / 1000) } : l)),
-      1000,
-    );
+    const tick = setInterval(() => {
+      const passed = Date.now() - ticked;
+      ticked += passed;
+      // Time spent waiting for a person is not the agent's.
+      if (now.current === "working") worked += passed;
+      const seconds = Math.round(worked / 1000);
+      setLive((l) => (l.status === "working" && l.seconds !== seconds ? { ...l, seconds } : l));
+    }, 1000);
     return () => {
       stop();
       clearInterval(tick);

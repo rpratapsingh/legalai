@@ -113,7 +113,7 @@ func eraseAgents(ctx context.Context, tx pgx.Tx, what firmdb.Erased, passages []
 		{`UPDATE agents.tasks SET status = 'stopped' WHERE id::text = ANY ($1) AND status IN ('working', 'waiting')`, []any{readIt}},
 		{`DELETE FROM agents.turns WHERE task_id::text = ANY ($1)`, []any{readIt}},
 		{`UPDATE agents.steps SET result = '', input = '{}' WHERE task_id::text = ANY ($1)`, []any{readIt}},
-		{`DELETE FROM agents.events WHERE task_id::text = ANY ($1) AND kind NOT IN ('message', 'paragraph')`, []any{readIt}},
+		{`DELETE FROM agents.events WHERE task_id::text = ANY ($1) AND kind NOT IN ('message', 'paragraph', 'counterpoint')`, []any{readIt}},
 		{`UPDATE agents.events SET data = agents.scrub(data, $2, $3) WHERE task_id::text = ANY ($1)`, []any{readIt, file, passages}},
 		{`UPDATE agents.task_passages SET body = '(erased)', title = 'Erased file' WHERE firm_id = $1 AND matter_id = $2 AND passage_id::text = ANY ($3)`, []any{firm, matter, passages}},
 	}

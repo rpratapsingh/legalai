@@ -107,6 +107,7 @@ func TestTasksAreSeenOnlyByTheirMatter(t *testing.T) {
 	call(owner, 404, "POST", base+"/tasks", picked(`,"fileIds":["`+uuid.NewString()+`"]`))
 	call(owner, 404, "POST", base+"/tasks", picked(`,"readThreads":["`+uuid.NewString()+`"]`))
 	call(owner, 400, "POST", base+"/tasks", picked(`,"length":"endless"`))
+	call(owner, 400, "POST", base+"/tasks", picked(`,"kind":"poem"`))
 	if len(jobs.lines) != began {
 		t.Error("work began on a choice that was refused")
 	}
@@ -114,6 +115,10 @@ func TestTasksAreSeenOnlyByTheirMatter(t *testing.T) {
 	call(owner, 202, "POST", base+"/tasks", chosen)
 	if got := call(viewer, 200, "GET", base+"/threads/"+otherThread+"/tasks", ""); !strings.Contains(got, `"fileIds":["`+known.String()+`"]`) || !strings.Contains(got, `"readThreads":["`+otherThread+`"]`) || !strings.Contains(got, `"length":"long"`) {
 		t.Errorf("the choice was not kept: %s", got)
+	}
+	call(owner, 202, "POST", base+"/tasks", picked(`,"kind":"counterview","planFirst":true,"threadId":"`+otherThread+`"`))
+	if got := call(viewer, 200, "GET", base+"/threads/"+otherThread+"/tasks", ""); !strings.Contains(got, `"kind":"counterview"`) {
+		t.Errorf("the kind was not kept: %s", got)
 	}
 	sql("DELETE FROM agents.tasks WHERE id<>$1", task)
 	jobs.lines = jobs.lines[:began]
@@ -159,6 +164,51 @@ func TestTasksAreSeenOnlyByTheirMatter(t *testing.T) {
 	if got := strings.Join(jobs.lines, " "); got != "task task tell replied tell stop" {
 		t.Errorf("the job was told %q", got)
 	}
+
+	// A plan waits for an editor, who decides once.
+	plan, told := uuid.New(), len(jobs.lines)
+	propose := func(ok, more string) string {
+		plan = uuid.New()
+		sql("INSERT INTO agents.steps (id,firm_id,matter_id,task_id,turn,position,call_id,tool,input,status) VALUES ($1,$2,$3,$4,-1,(SELECT count(*) FROM agents.steps WHERE turn=-1),'p','propose_plan','{}','waiting')", plan, firm, matter, task)
+		sql("INSERT INTO agents.events (task_id,number,firm_id,matter_id,key,kind,data) SELECT id, 1000+events, firm_id, matter_id, 'proposed_plan:'||$2::text, 'proposed_plan', $3::jsonb FROM agents.tasks WHERE id=$1", task, plan, `{"proposedPlan":{"id":"`+plan.String()+`","steps":["Read."],"assumptions":[],"checks":[{"text":"Room.","ok":`+ok+`}],"rules":[],"canChange":`+more+`}}`)
+		sql("UPDATE agents.tasks SET status='waiting', events=events+1, waiting_since=now()-interval '2 hours'")
+		return `{"planId":"` + plan.String() + `","how":`
+	}
+	before := one + "/plan"
+	decide := propose("false", "false")
+	call(stranger, 404, "POST", before, decide+`"reject"}`)
+	call(viewer, 404, "POST", before, decide+`"reject"}`)
+	if got := call(owner, 200, "GET", "/waiting", ""); !strings.Contains(got, "A plan waits for you: Is the notice valid?") {
+		t.Errorf("the plan is not among what waits: %s", got)
+	}
+	call(owner, 404, "POST", one+"/replies", `{"questionId":"`+plan.String()+`","text":"Yes"}`) // no way round the checks
+	call(owner, 400, "POST", before, decide+`"approve"}`)                                       // a check fails
+	call(owner, 400, "POST", before, decide+`"change","text":"Less."}`)                         // changed often enough
+	call(owner, 400, "POST", before, decide+`"later"}`)
+	if len(jobs.lines) != told {
+		t.Error("the work went on although nothing was decided")
+	}
+	sql("UPDATE agents.tasks SET status='stopped'")
+	call(owner, 404, "POST", before, decide+`"reject"}`)
+	sql("UPDATE agents.tasks SET status='waiting'")
+	call(owner, 202, "POST", before, decide+`"reject"}`)
+	call(owner, 404, "POST", before, decide+`"reject"}`)
+	decide = propose("true", "true")
+	call(owner, 400, "POST", before, decide+`"change","text":" "}`)
+	call(owner, 202, "POST", before, decide+`"change","text":"Less."}`)
+	decide = propose("true", "true")
+	call(owner, 202, "POST", before, decide+`"approve"}`)
+	if got := call(viewer, 200, "GET", list, ""); !strings.Contains(got, `"planDecision":{"how":"change","text":"Less."}`) || !strings.Contains(got, `"kind":"answer"`) {
+		t.Errorf("the list gave %s", got)
+	}
+	var waited int
+	if err := admin.QueryRow(ctx, "SELECT extract(hour FROM waited)::int FROM agents.tasks WHERE id=$1", task).Scan(&waited); err != nil || waited != 6 {
+		t.Errorf("it waited %d hours, %v", waited, err)
+	}
+	sql("DELETE FROM agents.events WHERE kind IN ('proposed_plan','plan_decision')")
+	sql("DELETE FROM agents.steps WHERE turn=-1")
+	sql("UPDATE agents.tasks SET events=5, waited='0'")
+	jobs.lines = jobs.lines[:told]
 
 	part := uuid.New()
 	sql("INSERT INTO agents.task_parts (id,firm_id,matter_id,task_id,step_id,position,file_id,title,covers,current) VALUES ($1,$2,$3,$4,$5,0,$1,'notice.pdf','What is due?',$1)", part, firm, matter, task, step)

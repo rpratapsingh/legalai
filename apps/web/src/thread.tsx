@@ -21,7 +21,7 @@ import { SectionNotesView } from "./sections";
 import { AskBox, sameAs, useAsk } from "./ask";
 import { Chosen } from "./sources";
 import { PartPanel, partsDone } from "./parts";
-import { TaskBlock, useTell } from "./task";
+import { planToDecide, TaskBlock, useTell } from "./task";
 import { view } from "./useTask";
 import { FactsFromAnswer, SoFar, ThreadFacts } from "./savedfacts";
 import { Button, Label, Mark, Panel, ErrorNote, TriangleAlert, Waiting } from "./ui";
@@ -62,6 +62,7 @@ export function Outcome({ status, removed, onConfirm }: { status: string; remove
           <Button onClick={onConfirm}>Yes, it's for my matter</Button>
         </div>
       )}
+      {status === "rejected" && <p>You rejected the plan, so nothing was done.</p>}
       {status === "stopped" && <p>Stopped. Anything shown above was already checked.</p>}
       {status === "failed" && (
         <p>The answer couldn't be finished. Anything shown above was already checked. Ask again to retry.</p>
@@ -425,6 +426,19 @@ export function ThreadView({ matter, threadId }: { matter: Matter; threadId: str
                     onAsks={setAsks}
                     onPart={openPart}
                     onConfirm={() => ask.mutate({ ...sameAs(task), text: task.text, confirmed: true, work: true })}
+                    onCounterview={
+                      active || running || ask.isPending
+                        ? undefined
+                        : () =>
+                            ask.mutate({
+                              ...sameAs(task),
+                              text: `Counterview: ${task.text}`.slice(0, 2000),
+                              confirmed: true,
+                              work: true,
+                              kind: "counterview",
+                              planFirst: false,
+                            })
+                    }
                   />
                   {task.status !== "working" && task.status !== "waiting" && (
                     <div className="-mt-3 mb-6 pl-8">
@@ -439,7 +453,11 @@ export function ThreadView({ matter, threadId }: { matter: Matter; threadId: str
         {thread.data && canEdit(matter) && (
           <div className="px-5 pb-5 md:px-8">
             <div className="mx-auto max-w-[760px]">
-              {active ? (
+              {active && asks === planToDecide ? (
+                <p className="m-0 rounded border border-line bg-side p-3 text-[13px] text-soft">
+                  Decide about the plan above. Nothing starts before you do.
+                </p>
+              ) : active ? (
                 <AskBox
                   key="tell"
                   add={added}

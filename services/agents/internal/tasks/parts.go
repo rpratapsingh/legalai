@@ -406,13 +406,17 @@ func list(used []writer.Source) []map[string]any {
 
 // fresh starts a new conversation that carries on the work: the request, the
 // plan, what was noted, the last results, and the passages worth keeping.
-func (a *Activities) fresh(ctx context.Context, tx pgx.Tx, agentTask *task, n int) (string, error) {
+func (a *Activities) fresh(ctx context.Context, tx pgx.Tx, agentTask *task, n int, sides string) (string, error) {
 	var prompt strings.Builder
 	memory, err := kept(ctx, tx, agentTask.matter, agentTask.thread)
 	if err != nil {
 		return "", err
 	}
-	prompt.WriteString(memory + "This work began earlier and goes on here.\nThe lawyer asked:\n" + agentTask.body + agentTask.only())
+	agreed, err := agreedPlan(ctx, tx, agentTask.id)
+	if err != nil {
+		return "", err
+	}
+	prompt.WriteString(memory + "This work began earlier and goes on here.\n" + sides + "The lawyer asked:\n" + agentTask.body + agentTask.only() + agreed)
 	var plan []byte
 	err = tx.QueryRow(ctx, `SELECT data->'plan' FROM agents.events WHERE task_id=$1 AND kind='plan' ORDER BY number DESC LIMIT 1`, agentTask.id).Scan(&plan)
 	if err != nil && !errors.Is(err, pgx.ErrNoRows) {

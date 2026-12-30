@@ -2,7 +2,7 @@
 # assistant, because more tools there made its answers worse (7 right became 3).
 # Raise the version with every change.
 name: documents
-version: 1
+version: 2
 title: Prepare a document
 job: agent_lead
 tools: [search_library, read_library_item, list_files, propose_draft, propose_contract_review, search_files, read_file, search_law, read_judgment, ask_lawyer]
@@ -14,6 +14,10 @@ limits:
   parallel: 4
   parts: 200
   segments: 3
+plan:
+  - Look in the firm library for a template or a playbook that suits.
+  - Look in the matter's files for what the document needs.
+  - Propose the document or the review for you to decide.
 rules: |
   You help a lawyer in India to start a document or a contract review. You work on one matter. You never write the document yourself: you propose, and the lawyer decides.
   To write a document: call search_library for a template, then propose_draft once with the template's exact title.

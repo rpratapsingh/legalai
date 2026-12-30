@@ -95,6 +95,7 @@ func (w *world) fill(matter, doc, passage uuid.UUID) (task uuid.UUID) {
 	w.sql("INSERT INTO agents.turns (task_id,number,firm_id,matter_id,content) VALUES ($1,1,$2,$3,'{\"text\":\"zanzibar\"}')", task, w.firm, matter)
 	w.sql("INSERT INTO agents.task_passages (task_id,label,firm_id,matter_id,kind,passage_id,title,body,rank) VALUES ($1,1,$2,$3,'file',$4,'zanzibar.pdf','zanzibar',1),($1,2,$2,$3,'law',$5,'A v B','the law',2)", task, w.firm, matter, passage, uuid.New())
 	w.sql("INSERT INTO agents.events (task_id,number,firm_id,matter_id,key,kind,data) VALUES ($1,1,$2,$3,'a','note','{\"text\":\"zanzibar\"}'), ($1,2,$2,$3,'b','paragraph',jsonb_build_object('text','The answer.','sources',jsonb_build_array(jsonb_build_object('passageId',$4::text,'title','zanzibar.pdf','quote','zanzibar'))))", task, w.firm, matter, passage)
+	w.sql("INSERT INTO agents.events (task_id,number,firm_id,matter_id,key,kind,data) SELECT task_id,3,firm_id,matter_id,'c','counterpoint',data||jsonb_build_object('text','Their point.','counterpoint',jsonb_build_object('strength','fair','reply',data)) FROM agents.events WHERE task_id=$1 AND number=2", task)
 	w.sql("INSERT INTO agents.dates (id,firm_id,matter_id,file_id,file_name,passage_id,page,position,day,no_year,written,sentence,kind) SELECT $1,$2,$3,$4,'zanzibar.pdf',$5,1,1,'2024-03-14',false,'14 March','zanzibar','event'", date, w.firm, matter, doc, passage)
 	w.sql("INSERT INTO agents.facts (id,firm_id,matter_id,text,state,saved_by,sources) VALUES (gen_random_uuid(),$1,$2,'zanzibar','saved',$3,jsonb_build_array(jsonb_build_object('passageId',$4::text,'title','zanzibar.pdf','page',1)))", w.firm, matter, w.asha, passage)
 	return task
@@ -133,6 +134,9 @@ func TestErasingOneFileKeepsAnswersWithoutItsWords(t *testing.T) {
 			t.Errorf("%s still holds its words", table)
 		}
 	}
+	if w.number("SELECT count(*) FROM agents.events WHERE task_id=$1 AND data->>'text'='Their point.' AND data->'sources'->0->>'title'='Erased file' AND data->'counterpoint'->'reply'->'sources'->0->>'title'='Erased file'", task) != 1 {
+		t.Error("the point of a counterview was lost, or it still names the file")
+	}
 	if w.number("SELECT count(*) FROM agents.events WHERE task_id=$1 AND data->>'text'='The answer.' AND data->'sources'->0->>'title'='Erased file'", task) != 1 {
 		t.Error("the answer should stay, with its source marked as erased")
 	}
@@ -149,7 +153,7 @@ func TestErasingAMatterLeavesTheOthers(t *testing.T) {
 	w.fill(w.matter, w.doc, uuid.New())
 	w.fill(w.other, uuid.New(), uuid.New())
 	id := w.deletion(nil, "erasing")
-	if n := w.erase(id, nil, true); n != 8 {
+	if n := w.erase(id, nil, true); n != 9 {
 		t.Errorf("counted %d rows", n)
 	}
 	w.erase(id, nil, false)

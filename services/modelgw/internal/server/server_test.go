@@ -227,6 +227,7 @@ func TestSettingsAreCheckedAtStart(t *testing.T) {
 		"lost tools":   "defaults: {provider: fake}\nroutes: {a: {model: x, needs: [tools], fallback: b}, b: {model: y}}",
 		"self":         "defaults: {provider: fake}\nroutes: {a: {model: x, fallback: a}}",
 		"empty":        "profile: x",
+		"reads itself": "defaults: {provider: ollama}\nroutes: {research_answer: {model: x}, second_reader: {model: x}}",
 	} {
 		if _, err := routes.Parse([]byte(y)); err == nil {
 			t.Errorf("%s: accepted", name)

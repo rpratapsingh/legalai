@@ -1103,6 +1103,18 @@ type ReadingList struct {
 // ReadingState defines model for ReadingState.
 type ReadingState string
 
+// ReviewRule defines model for ReviewRule.
+type ReviewRule struct {
+	Id   openapi_types.UUID `json:"id"`
+	Text string             `json:"text"`
+}
+
+// ReviewRuleList defines model for ReviewRuleList.
+type ReviewRuleList struct {
+	Most  int          `json:"most"`
+	Rules []ReviewRule `json:"rules"`
+}
+
 // Role defines model for Role.
 type Role string
 
@@ -1410,6 +1422,17 @@ type AddPreferenceJSONBody struct {
 	Text string             `json:"text"`
 }
 
+// AddReviewRuleJSONBody defines body for AddReviewRule for application/json ContentType.
+type AddReviewRuleJSONBody struct {
+	Id   openapi_types.UUID `json:"id"`
+	Text string             `json:"text"`
+}
+
+// ChangeReviewRuleJSONBody defines body for ChangeReviewRule for application/json ContentType.
+type ChangeReviewRuleJSONBody struct {
+	Text string `json:"text"`
+}
+
 // SetPasswordCodeJSONBody defines body for SetPasswordCode for application/json ContentType.
 type SetPasswordCodeJSONBody struct {
 	On bool `json:"on"`
@@ -1531,6 +1554,12 @@ type InvitePersonJSONRequestBody InvitePersonJSONBody
 
 // AddPreferenceJSONRequestBody defines body for AddPreference for application/json ContentType.
 type AddPreferenceJSONRequestBody AddPreferenceJSONBody
+
+// AddReviewRuleJSONRequestBody defines body for AddReviewRule for application/json ContentType.
+type AddReviewRuleJSONRequestBody AddReviewRuleJSONBody
+
+// ChangeReviewRuleJSONRequestBody defines body for ChangeReviewRule for application/json ContentType.
+type ChangeReviewRuleJSONRequestBody ChangeReviewRuleJSONBody
 
 // SetPasswordCodeJSONRequestBody defines body for SetPasswordCode for application/json ContentType.
 type SetPasswordCodeJSONRequestBody SetPasswordCodeJSONBody
@@ -1765,6 +1794,18 @@ type ServerInterface interface {
 
 	// (DELETE /v1/preferences/{preferenceId})
 	DeletePreference(w http.ResponseWriter, r *http.Request, preferenceId openapi_types.UUID)
+
+	// (GET /v1/review-rules)
+	ListReviewRules(w http.ResponseWriter, r *http.Request)
+
+	// (POST /v1/review-rules)
+	AddReviewRule(w http.ResponseWriter, r *http.Request)
+
+	// (DELETE /v1/review-rules/{ruleId})
+	DeleteReviewRule(w http.ResponseWriter, r *http.Request, ruleId openapi_types.UUID)
+
+	// (PUT /v1/review-rules/{ruleId})
+	ChangeReviewRule(w http.ResponseWriter, r *http.Request, ruleId openapi_types.UUID)
 
 	// (GET /v1/sign-in)
 	GetSignIn(w http.ResponseWriter, r *http.Request)
@@ -2167,6 +2208,26 @@ func (_ Unimplemented) AddPreference(w http.ResponseWriter, r *http.Request) {
 
 // (DELETE /v1/preferences/{preferenceId})
 func (_ Unimplemented) DeletePreference(w http.ResponseWriter, r *http.Request, preferenceId openapi_types.UUID) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// (GET /v1/review-rules)
+func (_ Unimplemented) ListReviewRules(w http.ResponseWriter, r *http.Request) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// (POST /v1/review-rules)
+func (_ Unimplemented) AddReviewRule(w http.ResponseWriter, r *http.Request) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// (DELETE /v1/review-rules/{ruleId})
+func (_ Unimplemented) DeleteReviewRule(w http.ResponseWriter, r *http.Request, ruleId openapi_types.UUID) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// (PUT /v1/review-rules/{ruleId})
+func (_ Unimplemented) ChangeReviewRule(w http.ResponseWriter, r *http.Request, ruleId openapi_types.UUID) {
 	w.WriteHeader(http.StatusNotImplemented)
 }
 
@@ -4367,6 +4428,86 @@ func (siw *ServerInterfaceWrapper) DeletePreference(w http.ResponseWriter, r *ht
 	handler.ServeHTTP(w, r)
 }
 
+// ListReviewRules operation middleware
+func (siw *ServerInterfaceWrapper) ListReviewRules(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ListReviewRules(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// AddReviewRule operation middleware
+func (siw *ServerInterfaceWrapper) AddReviewRule(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.AddReviewRule(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// DeleteReviewRule operation middleware
+func (siw *ServerInterfaceWrapper) DeleteReviewRule(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "ruleId" -------------
+	var ruleId openapi_types.UUID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "ruleId", chi.URLParam(r, "ruleId"), &ruleId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "ruleId", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.DeleteReviewRule(w, r, ruleId)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// ChangeReviewRule operation middleware
+func (siw *ServerInterfaceWrapper) ChangeReviewRule(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "ruleId" -------------
+	var ruleId openapi_types.UUID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "ruleId", chi.URLParam(r, "ruleId"), &ruleId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "ruleId", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ChangeReviewRule(w, r, ruleId)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
 // GetSignIn operation middleware
 func (siw *ServerInterfaceWrapper) GetSignIn(w http.ResponseWriter, r *http.Request) {
 
@@ -4746,6 +4887,18 @@ func HandlerWithOptions(si ServerInterface, options ChiServerOptions) http.Handl
 	})
 	r.Group(func(r chi.Router) {
 		r.Delete(options.BaseURL+"/v1/preferences/{preferenceId}", wrapper.DeletePreference)
+	})
+	r.Group(func(r chi.Router) {
+		r.Get(options.BaseURL+"/v1/review-rules", wrapper.ListReviewRules)
+	})
+	r.Group(func(r chi.Router) {
+		r.Post(options.BaseURL+"/v1/review-rules", wrapper.AddReviewRule)
+	})
+	r.Group(func(r chi.Router) {
+		r.Delete(options.BaseURL+"/v1/review-rules/{ruleId}", wrapper.DeleteReviewRule)
+	})
+	r.Group(func(r chi.Router) {
+		r.Put(options.BaseURL+"/v1/review-rules/{ruleId}", wrapper.ChangeReviewRule)
 	})
 	r.Group(func(r chi.Router) {
 		r.Get(options.BaseURL+"/v1/clients", wrapper.ListClients)
@@ -6524,6 +6677,76 @@ func (response DeletePreference204Response) VisitDeletePreferenceResponse(w http
 	return nil
 }
 
+type ListReviewRulesRequestObject struct {
+}
+
+type ListReviewRulesResponseObject interface {
+	VisitListReviewRulesResponse(w http.ResponseWriter) error
+}
+
+type ListReviewRules200JSONResponse ReviewRuleList
+
+func (response ListReviewRules200JSONResponse) VisitListReviewRulesResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type AddReviewRuleRequestObject struct {
+	Body *AddReviewRuleJSONRequestBody
+}
+
+type AddReviewRuleResponseObject interface {
+	VisitAddReviewRuleResponse(w http.ResponseWriter) error
+}
+
+type AddReviewRule204Response struct {
+}
+
+func (response AddReviewRule204Response) VisitAddReviewRuleResponse(w http.ResponseWriter) error {
+	w.WriteHeader(204)
+	return nil
+}
+
+type DeleteReviewRuleRequestObject struct {
+	RuleId openapi_types.UUID `json:"ruleId"`
+}
+
+type DeleteReviewRuleResponseObject interface {
+	VisitDeleteReviewRuleResponse(w http.ResponseWriter) error
+}
+
+type DeleteReviewRule204Response struct {
+}
+
+func (response DeleteReviewRule204Response) VisitDeleteReviewRuleResponse(w http.ResponseWriter) error {
+	w.WriteHeader(204)
+	return nil
+}
+
+type ChangeReviewRuleRequestObject struct {
+	RuleId openapi_types.UUID `json:"ruleId"`
+	Body   *ChangeReviewRuleJSONRequestBody
+}
+
+type ChangeReviewRuleResponseObject interface {
+	VisitChangeReviewRuleResponse(w http.ResponseWriter) error
+}
+
+type ChangeReviewRule204Response struct {
+}
+
+func (response ChangeReviewRule204Response) VisitChangeReviewRuleResponse(w http.ResponseWriter) error {
+	w.WriteHeader(204)
+	return nil
+}
+
 type GetSignInRequestObject struct {
 }
 
@@ -6935,6 +7158,18 @@ type StrictServerInterface interface {
 
 	// (DELETE /v1/preferences/{preferenceId})
 	DeletePreference(ctx context.Context, request DeletePreferenceRequestObject) (DeletePreferenceResponseObject, error)
+
+	// (GET /v1/review-rules)
+	ListReviewRules(ctx context.Context, request ListReviewRulesRequestObject) (ListReviewRulesResponseObject, error)
+
+	// (POST /v1/review-rules)
+	AddReviewRule(ctx context.Context, request AddReviewRuleRequestObject) (AddReviewRuleResponseObject, error)
+
+	// (DELETE /v1/review-rules/{ruleId})
+	DeleteReviewRule(ctx context.Context, request DeleteReviewRuleRequestObject) (DeleteReviewRuleResponseObject, error)
+
+	// (PUT /v1/review-rules/{ruleId})
+	ChangeReviewRule(ctx context.Context, request ChangeReviewRuleRequestObject) (ChangeReviewRuleResponseObject, error)
 
 	// (GET /v1/sign-in)
 	GetSignIn(ctx context.Context, request GetSignInRequestObject) (GetSignInResponseObject, error)
@@ -9111,6 +9346,120 @@ func (sh *strictHandler) DeletePreference(w http.ResponseWriter, r *http.Request
 		sh.options.ResponseErrorHandlerFunc(w, r, err)
 	} else if validResponse, ok := response.(DeletePreferenceResponseObject); ok {
 		if err := validResponse.VisitDeletePreferenceResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// ListReviewRules operation middleware
+func (sh *strictHandler) ListReviewRules(w http.ResponseWriter, r *http.Request) {
+	var request ListReviewRulesRequestObject
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.ListReviewRules(ctx, request.(ListReviewRulesRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "ListReviewRules")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(ListReviewRulesResponseObject); ok {
+		if err := validResponse.VisitListReviewRulesResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// AddReviewRule operation middleware
+func (sh *strictHandler) AddReviewRule(w http.ResponseWriter, r *http.Request) {
+	var request AddReviewRuleRequestObject
+
+	var body AddReviewRuleJSONRequestBody
+	if err := runtime.BindJSONBody(r, &body); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.AddReviewRule(ctx, request.(AddReviewRuleRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "AddReviewRule")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(AddReviewRuleResponseObject); ok {
+		if err := validResponse.VisitAddReviewRuleResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// DeleteReviewRule operation middleware
+func (sh *strictHandler) DeleteReviewRule(w http.ResponseWriter, r *http.Request, ruleId openapi_types.UUID) {
+	var request DeleteReviewRuleRequestObject
+
+	request.RuleId = ruleId
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.DeleteReviewRule(ctx, request.(DeleteReviewRuleRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "DeleteReviewRule")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(DeleteReviewRuleResponseObject); ok {
+		if err := validResponse.VisitDeleteReviewRuleResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// ChangeReviewRule operation middleware
+func (sh *strictHandler) ChangeReviewRule(w http.ResponseWriter, r *http.Request, ruleId openapi_types.UUID) {
+	var request ChangeReviewRuleRequestObject
+
+	request.RuleId = ruleId
+
+	var body ChangeReviewRuleJSONRequestBody
+	if err := runtime.BindJSONBody(r, &body); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.ChangeReviewRule(ctx, request.(ChangeReviewRuleRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "ChangeReviewRule")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(ChangeReviewRuleResponseObject); ok {
+		if err := validResponse.VisitChangeReviewRuleResponse(w); err != nil {
 			sh.options.ResponseErrorHandlerFunc(w, r, err)
 		}
 	} else if response != nil {

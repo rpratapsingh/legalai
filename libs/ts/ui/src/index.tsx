@@ -86,7 +86,7 @@ export const Eyebrow = ({
   className = "",
   children,
 }: {
-  as?: "h2" | "h3" | "p";
+  as?: "h2" | "h3" | "h4" | "p";
   className?: string;
   children: ReactNode;
 }) => (
