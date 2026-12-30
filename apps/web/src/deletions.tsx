@@ -246,8 +246,8 @@ export function MattersInTrash() {
   );
 }
 
-export const useDeletions = () =>
-  useQuery<DeletionList>({ queryKey: ["deletions"], queryFn: () => read(core.GET("/v1/deletions")) });
+export const useDeletions = (wanted = true) =>
+  useQuery<DeletionList>({ enabled: wanted, queryKey: ["deletions"], queryFn: () => read(core.GET("/v1/deletions")) });
 
 export function Deletions() {
   const cache = useQueryClient();

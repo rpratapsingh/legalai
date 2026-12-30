@@ -125,48 +125,50 @@ export function ModelRecord({ matter, work }: { matter: Matter; work?: string })
         </p>
       )}
       {calls.length > 0 && (
-        <table className="w-full border-collapse text-[13px]">
-          <thead>
-            <tr className="border-b border-line text-left text-soft">
-              <th className="py-2 pr-3 font-medium">When</th>
-              <th className="pr-3 font-medium">Who</th>
-              <th className="pr-3 font-medium">For</th>
-              <th className="pr-3 font-medium">What the model did</th>
-              <th className="pr-3 text-right font-medium">Tokens in · out</th>
-              <th className="pr-3 text-right font-medium">Time</th>
-              <th className="font-medium">Result</th>
-            </tr>
-          </thead>
-          <tbody>
-            {calls.map((c) => (
-              <tr key={c.id} className="border-b border-line align-top">
-                <td className="py-2 pr-3 whitespace-nowrap tabular-nums">
-                  <button
-                    type="button"
-                    onClick={() => setOpen(c.id)}
-                    className="cursor-pointer text-left text-ink underline decoration-line underline-offset-2"
-                  >
-                    {when.format(new Date(c.at))}
-                  </button>
-                </td>
-                <td className="pr-3 py-2">{who(c.personId)}</td>
-                <td className="pr-3 py-2">{workName(c.work)}</td>
-                <td className="pr-3 py-2">
-                  {jobName(c.job)}
-                  <span className="block text-soft">{c.model}</span>
-                </td>
-                <td className="pr-3 py-2 text-right tabular-nums">
-                  {c.inputTokens.toLocaleString("en-IN")} · {c.outputTokens.toLocaleString("en-IN")}
-                </td>
-                <td className="pr-3 py-2 text-right tabular-nums">{(c.ms / 1000).toFixed(1)} s</td>
-                <td className="py-2">
-                  <Label look={outcomes[c.outcome][1]}>{outcomes[c.outcome][0]}</Label>
-                  {c.erased && <span className="block text-soft">File erased</span>}
-                </td>
+        <div className="overflow-x-auto">
+          <table className="w-full border-collapse text-[13px]">
+            <thead>
+              <tr className="border-b border-line text-left text-soft">
+                <th className="py-2 pr-3 font-medium">When</th>
+                <th className="pr-3 font-medium">Who</th>
+                <th className="pr-3 font-medium">For</th>
+                <th className="pr-3 font-medium">What the model did</th>
+                <th className="pr-3 text-right font-medium">Tokens in · out</th>
+                <th className="pr-3 text-right font-medium">Time</th>
+                <th className="font-medium">Result</th>
               </tr>
-            ))}
-          </tbody>
-        </table>
+            </thead>
+            <tbody>
+              {calls.map((c) => (
+                <tr key={c.id} className="border-b border-line align-top">
+                  <td className="py-2 pr-3 whitespace-nowrap tabular-nums">
+                    <button
+                      type="button"
+                      onClick={() => setOpen(c.id)}
+                      className="cursor-pointer text-left text-ink underline decoration-line underline-offset-2"
+                    >
+                      {when.format(new Date(c.at))}
+                    </button>
+                  </td>
+                  <td className="pr-3 py-2">{who(c.personId)}</td>
+                  <td className="pr-3 py-2">{workName(c.work)}</td>
+                  <td className="pr-3 py-2">
+                    {jobName(c.job)}
+                    <span className="block text-soft">{c.model}</span>
+                  </td>
+                  <td className="pr-3 py-2 text-right tabular-nums">
+                    {c.inputTokens.toLocaleString("en-IN")} · {c.outputTokens.toLocaleString("en-IN")}
+                  </td>
+                  <td className="pr-3 py-2 text-right tabular-nums">{(c.ms / 1000).toFixed(1)} s</td>
+                  <td className="py-2">
+                    <Label look={outcomes[c.outcome][1]}>{outcomes[c.outcome][0]}</Label>
+                    {c.erased && <span className="block text-soft">File erased</span>}
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
       )}
       {list.hasNextPage && (
         <div className="mt-4">

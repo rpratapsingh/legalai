@@ -80,12 +80,15 @@ func (s *server) GetBrief(ctx context.Context, req GetBriefRequestObject) (GetBr
 		return nil, err
 	}
 	for _, f := range given {
-		if ready[f] {
+		if _, here := ready[f]; here {
 			out.Counts.Missing--
 		}
 	}
 	out.Paragraphs = slices.DeleteFunc(out.Paragraphs, func(p BriefParagraph) bool {
-		gone := slices.ContainsFunc(p.Sources, func(s BriefSource) bool { return !ready[s.FileId.String()] })
+		gone := slices.ContainsFunc(p.Sources, func(s BriefSource) bool {
+			_, here := ready[s.FileId.String()]
+			return !here
+		})
 		if gone {
 			out.Hidden++
 		}

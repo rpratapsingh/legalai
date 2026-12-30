@@ -22,6 +22,57 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/threads": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** @description Threads this person started, asked in or pinned, the pinned ones first. The latest 200. */
+        get: operations["listMyThreads"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/threads/search": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** @description Threads this person can open whose title or questions hold every word. A POST, so that the words never appear in an address or its logs. */
+        post: operations["searchThreads"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/questions": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** @description A question of law that belongs to no matter. Only its author ever sees the thread, and it can read no file, case fact or other thread. Sending the same id again returns the first question. */
+        post: operations["askLaw"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/matters/{matterId}/questions": {
         parameters: {
             query?: never;
@@ -65,14 +116,34 @@ export interface paths {
             query?: never;
             header?: never;
             path: {
-                threadId: string;
+                threadId: components["parameters"]["ThreadId"];
             };
             cookie?: never;
         };
         get: operations["getThread"];
         put?: never;
         post?: never;
-        delete?: never;
+        /** @description Deletes a thread of this person's that belongs to no matter, for good. A matter's thread is not found here: it goes with its matter. */
+        delete: operations["deleteThread"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/threads/{threadId}/pin": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                threadId: components["parameters"]["ThreadId"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        /** @description Keeps the thread at the top for this person only. */
+        put: operations["pinThread"];
+        post?: never;
+        delete: operations["unpinThread"];
         options?: never;
         head?: never;
         patch?: never;
@@ -383,6 +454,41 @@ export interface components {
             /** Format: date-time */
             createdAt: string;
         };
+        ListedThread: {
+            /** Format: uuid */
+            id: string;
+            /**
+             * Format: uuid
+             * @description Left out for a question of law without a matter.
+             */
+            matterId?: string;
+            title: string;
+            /** @description By this person. */
+            pinned: boolean;
+            /**
+             * Format: date-time
+             * @description When something was last asked in it, or when it was started.
+             */
+            at: string;
+        };
+        ListedThreads: {
+            threads: components["schemas"]["ListedThread"][];
+        };
+        NewLawQuestion: {
+            /** Format: uuid */
+            id: string;
+            /**
+             * Format: uuid
+             * @description Leave out to start a new thread.
+             */
+            threadId?: string;
+            text: string;
+            /** @description The person said this is legal work. */
+            confirmed?: boolean;
+            /** Format: uuid */
+            skillId?: string;
+            length?: components["schemas"]["Length"];
+        };
         ThreadList: {
             threads: components["schemas"]["ThreadSummary"][];
         };
@@ -533,9 +639,14 @@ export interface components {
         Thread: {
             /** Format: uuid */
             id: string;
-            /** Format: uuid */
-            matterId: string;
+            /**
+             * Format: uuid
+             * @description Left out for a question of law without a matter.
+             */
+            matterId?: string;
             title: string;
+            /** @description By this person. */
+            pinned: boolean;
             questions: components["schemas"]["Question"][];
         };
         SectionNotes: {
@@ -601,6 +712,7 @@ export interface components {
     parameters: {
         MatterId: string;
         QuestionId: string;
+        ThreadId: string;
     };
     requestBodies: never;
     headers: never;
@@ -626,6 +738,76 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ThreadList"];
+                };
+            };
+        };
+    };
+    listMyThreads: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description ok */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ListedThreads"];
+                };
+            };
+        };
+    };
+    searchThreads: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    query: string;
+                };
+            };
+        };
+        responses: {
+            /** @description ok */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ListedThreads"];
+                };
+            };
+        };
+    };
+    askLaw: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["NewLawQuestion"];
+            };
+        };
+        responses: {
+            /** @description started */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Started"];
                 };
             };
         };
@@ -689,7 +871,7 @@ export interface operations {
             query?: never;
             header?: never;
             path: {
-                threadId: string;
+                threadId: components["parameters"]["ThreadId"];
             };
             cookie?: never;
         };
@@ -703,6 +885,66 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["Thread"];
                 };
+            };
+        };
+    };
+    deleteThread: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                threadId: components["parameters"]["ThreadId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description gone */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    pinThread: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                threadId: components["parameters"]["ThreadId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description pinned */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    unpinThread: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                threadId: components["parameters"]["ThreadId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description not pinned */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
         };
     };

@@ -161,7 +161,11 @@ if not filled:
     )
     post(CORE + "/legal-holds", {"id": new(), "clientId": other, "reason": "a court ordered the papers to be kept"})
 post(base + "/facts", {"id": new(), "text": "We act for the buyer, Example Textiles."})
-post(CORE + "/preferences", {"id": new(), "text": "Begin with the conclusion."})
+admin = Person().sign_in("admin")
+for who in (nina, admin):  # saved once, however often this runs
+    if "Begin with the conclusion." not in str(who.call("GET", CORE + "/preferences")[1]):
+        said = {"id": new(), "text": "Begin with the conclusion."}
+        assert who.call("POST", CORE + "/preferences", said)[0] < 300
 kept = nina.call("GET", CORE + "/skills")[1]
 SKILLS = {
     "Reply to a legal notice": (
@@ -191,9 +195,15 @@ out = {
 
 
 def ask(name, look, *texts):
-    """The small local model finds nothing at times, so there are other ways to ask."""
+    """The small local model finds nothing at times, so there are other ways to ask.
+    Without a place to look it is a question of law without a matter."""
     for text in texts:
-        s = post(f"{RESEARCH}/matters/{m}/questions", {"id": new(), "text": text, "lookIn": look, "confirmed": True})
+        said = {"id": new(), "text": text, "confirmed": True}
+        s = (
+            post(f"{RESEARCH}/matters/{m}/questions", {**said, "lookIn": look})
+            if look
+            else post(f"{RESEARCH}/questions", said)
+        )
         list(nina.stream(f"{RESEARCH}/questions/{s['questionId']}/events"))
         q = nina.call("GET", f"{RESEARCH}/threads/{s['threadId']}")[1]["questions"][-1]
         out["threads"][name] = s["threadId"]
@@ -204,6 +214,8 @@ def ask(name, look, *texts):
         )
         if q["status"] == "answered":
             return
+        if look == "files":
+            out["threads"].setdefault("nothing", s["threadId"])
 
 
 ask(
@@ -226,6 +238,14 @@ ask(
     "What sum does the buyer pay for the six looms?",
     "How much does the buyer pay under the supply agreement?",
 )
+ask(
+    "own",
+    None,
+    "When may a court quash criminal proceedings?",
+    "When is an arbitration award set aside?",
+    "Can an employer withhold gratuity without an order?",
+)
+assert nina.call("PUT", f"{RESEARCH}/threads/{out['threads']['law']}/pin")[0] == 204
 t = post(
     base + "/tasks",
     {"id": new(), "text": "When were the looms delivered, and when must the buyer pay?", "confirmed": True},

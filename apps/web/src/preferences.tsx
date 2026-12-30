@@ -1,11 +1,10 @@
 import { core, type PreferenceList, read } from "@legalai/api-client";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useRef, useState } from "react";
-import { Page } from "./shell";
 import { Button, ErrorNote, Waiting } from "./ui";
 
 /** How this person likes answers written. It counts in all their threads and in nobody else's. */
-export function Preferences() {
+export function MyPreferences() {
   const cache = useQueryClient();
   const list = useQuery<PreferenceList>({
     queryKey: ["preferences"],
@@ -29,8 +28,7 @@ export function Preferences() {
   });
   const all = list.data?.preferences ?? [];
   return (
-    <Page>
-      <h1 className="m-0 text-xl font-semibold">My preferences</h1>
+    <>
       <p className="m-0 mt-1 mb-5 text-sm text-soft">
         How you like answers written. They count in all your threads. Nobody else sees them, and they never change the
         checks on sources.
@@ -75,6 +73,6 @@ export function Preferences() {
           </form>
         )
       )}
-    </Page>
+    </>
   );
 }

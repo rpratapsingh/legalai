@@ -112,12 +112,18 @@ func TestWorkLastsOnlyAsLongAsAccess(t *testing.T) {
 		t.Errorf("the log has %d lines, %v", lines, err)
 	}
 
-	// Pages nobody could read are named, so "not found" can be qualified.
-	sql(`INSERT INTO core.files (id,firm_id,matter_id,name,bytes,status,pages,warnings,uploaded_by) VALUES ($1,$2,$3,'scan.pdf',1,'ready',9,'["page 2: hard to read, please check","page 3: could not be read","page 7: could not be read"]',$4)`, uuid.New(), firm, matter, asha)
+	// Pages nobody could read are named, so "not found" can be qualified, and a file
+	// tells when it was first ready.
+	scan := uuid.New()
+	sql(`INSERT INTO core.files (id,firm_id,matter_id,name,bytes,status,pages,warnings,uploaded_by) VALUES ($1,$2,$3,'scan.pdf',1,'ready',9,'["page 2: hard to read, please check","page 3: could not be read","page 7: could not be read"]',$4)`, scan, firm, matter, asha)
+	sql("INSERT INTO core.file_steps (firm_id,matter_id,file_id,step,at) VALUES ($1,$2,$3,'ready','2027-01-02T03:04:05Z')", firm, matter, scan)
 	want("the files", as(asha, pb.MatterService_ListReadyFiles_FullMethodName, func(c context.Context) error {
 		r, err := s.ListReadyFiles(c, &pb.ListReadyFilesRequest{MatterId: matter.String()})
 		if err == nil && fmt.Sprint(r.Files[0].UnreadPages) != "[3 7]" {
 			t.Errorf("unread pages %v", r.Files[0].UnreadPages)
+		}
+		if err == nil && time.UnixMicro(r.Files[0].ReadyAt).UTC().Format(time.RFC3339) != "2027-01-02T03:04:05Z" {
+			t.Errorf("ready at %d", r.Files[0].ReadyAt)
 		}
 		return err
 	}), codes.OK)

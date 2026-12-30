@@ -11,7 +11,7 @@ import {
   type Thread,
 } from "@legalai/api-client";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { Link } from "@tanstack/react-router";
+import { Link, Navigate } from "@tanstack/react-router";
 import { type ReactNode, useCallback, useEffect, useRef, useState } from "react";
 import { canEdit, useTasks, useThreads } from "./data";
 import { caseTitle, citation, day, laterLabel, place } from "./format";
@@ -26,6 +26,7 @@ import { view } from "./useTask";
 import { FactsFromAnswer, SoFar, ThreadFacts } from "./savedfacts";
 import { Button, Label, Mark, Panel, ErrorNote, TriangleAlert, Waiting } from "./ui";
 import { RecordLink } from "./records";
+import { PinButton, ThreadDetails } from "./mythreads";
 import { useAnswer } from "./useAnswer";
 import { WrittenDocumentView } from "./writtendocuments";
 
@@ -48,7 +49,18 @@ export function Turn({ asked, chosen, children }: { asked: string; chosen?: Reac
 }
 
 /** How an answer ended, in the same words for a quick answer and for an agent. */
-export function Outcome({ status, removed, onConfirm }: { status: string; removed: number; onConfirm: () => void }) {
+export function Outcome({
+  status,
+  removed,
+  onConfirm,
+  law,
+}: {
+  status: string;
+  removed: number;
+  onConfirm: () => void;
+  /** Asked without a matter. */
+  law?: boolean;
+}) {
   return (
     <>
       {status === "nothing_found" && (
@@ -59,8 +71,8 @@ export function Outcome({ status, removed, onConfirm }: { status: string; remove
       )}
       {status === "needs_confirmation" && (
         <div className="flex flex-wrap items-center gap-3">
-          <span>Is this question for your matter?</span>
-          <Button onClick={onConfirm}>Yes, it's for my matter</Button>
+          <span>Is this question for your {law ? "legal work" : "matter"}?</span>
+          <Button onClick={onConfirm}>Yes, it's for my {law ? "work" : "matter"}</Button>
         </div>
       )}
       {status === "rejected" && <p>You rejected the plan, so nothing was done.</p>}
@@ -125,7 +137,7 @@ export function QuestionBlock({
             </Button>
           </div>
         )}
-        <Outcome status={a.status} removed={a.removed} onConfirm={onConfirm} />
+        <Outcome status={a.status} removed={a.removed} onConfirm={onConfirm} law={!matterId} />
         {a.status === "answered" && (
           <SectionNotesView text={[question.text, ...a.paragraphs.map((p) => p.text)].join("\n")} />
         )}
@@ -207,11 +219,11 @@ export function Later({ later }: { later: LaterTreatment | undefined }) {
   );
 }
 
-export function SourcePanel(p: { matterId: string; source: Source; onClose: () => void }) {
+export function SourcePanel(p: { matterId?: string; source: Source; onClose: () => void }) {
   return p.source.kind === "act" ? <ActPanel source={p.source} onClose={p.onClose} /> : <PassagePanel {...p} />;
 }
 
-function PassagePanel({ matterId, source, onClose }: { matterId: string; source: Source; onClose: () => void }) {
+function PassagePanel({ matterId = "", source, onClose }: { matterId?: string; source: Source; onClose: () => void }) {
   const isFile = source.kind === "file";
   const view = useQuery<PassageView>({
     // A file can be erased or its matter closed to this person, so its passages are
@@ -306,6 +318,7 @@ export function ThreadView({ matter, threadId }: { matter: Matter; threadId: str
   const queries = useQueryClient();
   const [source, setSource] = useState<Source>();
   const [part, setPart] = useState<string>(); // an open part, or "all" for the list
+  const [details, setDetails] = useState(false);
   const [document, setDocument] = useState<string>();
   const [nextDocument, setNextDocument] = useState<string>(); // waits until the open one can be left
   const thread = useQuery<Thread>({
@@ -325,6 +338,7 @@ export function ThreadView({ matter, threadId }: { matter: Matter; threadId: str
   useEffect(() => {
     setSource(undefined);
     setPart(undefined);
+    setDetails(false);
     setAdded(undefined);
   }, [threadId]);
   const title = threads.data?.find((t) => t.id === threadId)?.title ?? thread.data?.title ?? "Thread";
@@ -338,10 +352,12 @@ export function ThreadView({ matter, threadId }: { matter: Matter; threadId: str
   const parts = tasks.data?.flatMap((x) => view(x.events).parts) ?? [];
   const openPart = (id: string) => {
     setSource(undefined);
+    setDetails(false);
     setPart(id);
   };
   // Both keep their identity: the document runs them from effects.
   const bringForward = useCallback(() => {
+    setDetails(false);
     setSource(undefined);
     setPart(undefined);
   }, []);
@@ -350,6 +366,7 @@ export function ThreadView({ matter, threadId }: { matter: Matter; threadId: str
     setNextDocument(undefined);
   }, [nextDocument]);
   const openDocument = (id: string) => {
+    setDetails(false);
     setSource(undefined);
     setPart(undefined);
     if (document && document !== id) setNextDocument(id);
@@ -359,6 +376,15 @@ export function ThreadView({ matter, threadId }: { matter: Matter; threadId: str
     ...(thread.data?.questions.map((q) => ({ at: q.askedAt, q, task: undefined })) ?? []),
     ...(tasks.data?.map((task) => ({ at: task.createdAt, q: undefined, task })) ?? []),
   ].sort((a, b) => a.at.localeCompare(b.at));
+  // An address can name the wrong matter, and the header would then too.
+  if (thread.data && thread.data.matterId !== matter.id) {
+    const matterId = thread.data.matterId;
+    return matterId ? (
+      <Navigate to="/matters/$matterId/threads/$threadId" params={{ matterId, threadId }} replace />
+    ) : (
+      <Navigate to="/threads/$threadId" params={{ threadId }} replace />
+    );
+  }
   return (
     <div className="flex min-h-0 flex-1">
       <div className="flex min-w-0 flex-1 flex-col">
@@ -382,11 +408,25 @@ export function ThreadView({ matter, threadId }: { matter: Matter; threadId: str
               {parts.length > 0 && ` · ${partsDone(parts)}`}
             </p>
           </div>
-          {parts.length > 0 && (
-            <Button quiet className="shrink-0" onClick={() => openPart("all")}>
-              Parts of this work · {parts.length}
+          <div className="flex shrink-0 items-center gap-1.5">
+            {thread.data && <PinButton threadId={threadId} title={title} pinned={thread.data.pinned} />}
+            <Button
+              quiet
+              aria-expanded={details}
+              onClick={() => {
+                setSource(undefined);
+                setPart(undefined);
+                setDetails(!details);
+              }}
+            >
+              Details
             </Button>
-          )}
+            {parts.length > 0 && (
+              <Button quiet onClick={() => openPart("all")}>
+                Parts<span className="max-md:sr-only"> of this work</span> · {parts.length}
+              </Button>
+            )}
+          </div>
         </header>
         <div className="flex-1 overflow-y-auto px-5 py-6 md:px-8">
           <div className="mx-auto max-w-[760px]">
@@ -519,6 +559,8 @@ export function ThreadView({ matter, threadId }: { matter: Matter; threadId: str
       </div>
       {source ? (
         <SourcePanel matterId={matter.id} source={source} onClose={() => setSource(undefined)} />
+      ) : details ? (
+        <ThreadDetails asked={turns} matterId={matter.id} onSource={setSource} onClose={() => setDetails(false)} />
       ) : (
         part && (
           <PartPanel
@@ -533,7 +575,7 @@ export function ThreadView({ matter, threadId }: { matter: Matter; threadId: str
         )
       )}
       {document && (
-        <div className={source || part ? "hidden" : "contents"}>
+        <div className={source || part || details ? "hidden" : "contents"}>
           <WrittenDocumentView
             key={document}
             as="panel"
