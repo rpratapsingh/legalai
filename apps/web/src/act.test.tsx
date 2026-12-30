@@ -2,7 +2,8 @@ import type { ActSection } from "@legalai/api-client";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { cleanup, render, screen } from "@testing-library/react";
 import { afterEach, expect, test, vi } from "vitest";
-import { SourceButton, SourcePanel } from "./thread";
+import { SourceButton } from "./answer";
+import { SourcePanel } from "./thread";
 
 afterEach(() => {
   cleanup();

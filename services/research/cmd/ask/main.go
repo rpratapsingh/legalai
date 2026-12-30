@@ -36,9 +36,9 @@ func main() {
 	at := func() string { return fmt.Sprintf("%5.1fs ", time.Since(began).Seconds()) }
 	r, err := e.Run(ctx, answer.Question{Text: strings.Join(os.Args[1:], " ")}, answer.Out{
 		Status: func(s string) error { fmt.Println(at() + s); return nil },
-		Paragraph: func(text string, sources []answer.Source, _ string) error {
-			fmt.Println(at() + text)
-			for _, s := range sources {
+		Paragraph: func(b answer.Block) error {
+			fmt.Println(at() + b.Text)
+			for _, s := range b.Sources {
 				where := fmt.Sprintf("page %d", s.Page)
 				if s.Paragraph > 0 {
 					where = fmt.Sprintf("para %d", s.Paragraph)

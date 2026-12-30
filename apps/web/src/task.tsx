@@ -6,7 +6,8 @@ import { PartList } from "./parts";
 import { SectionNotesView } from "./sections";
 import { ProposedDraftCard, ProposedReviewCard } from "./proposed";
 import { ProposedTableCard } from "./tables";
-import { Outcome, Paragraphs, SourceButton, Turn } from "./thread";
+import { Paragraphs, SourceButton } from "./answer";
+import { Outcome, Turn } from "./thread";
 import { Button, Check, ChevronRight, Circle, CircleDot, LoaderCircle, ErrorNote, TriangleAlert } from "./ui";
 import { isOpen, useTask, view } from "./useTask";
 

@@ -17,8 +17,11 @@ import (
 	"google.golang.org/grpc"
 	corepb "legalai.local/legalai/contracts/gen/go/corev1"
 	"legalai.local/legalai/libs/go/authz"
+	"legalai.local/legalai/libs/go/doubt"
 	"legalai.local/legalai/libs/go/firmdb"
 	"legalai.local/legalai/libs/go/testdb"
+	"legalai.local/legalai/libs/go/verifier"
+	"legalai.local/legalai/libs/go/writer"
 	coredb "legalai.local/legalai/services/core/migrations"
 	"legalai.local/legalai/services/research/internal/answer"
 	"legalai.local/legalai/services/research/internal/threads"
@@ -40,9 +43,17 @@ func (e *engine) Run(ctx context.Context, q answer.Question, out answer.Out) (an
 			return answer.Result{}, ctx.Err()
 		case text, more := <-e.next:
 			if !more {
-				return answer.Result{Outcome: answer.Answered, Removed: 1}, nil
+				return answer.Result{Outcome: answer.Answered, Removed: 1, Reasons: map[verifier.Reason]int{verifier.NoFigure: 1},
+					Read: []answer.Source{{Kind: answer.Law, ID: "p", Title: "A v. B"}}, AskNext: []string{"Was it overruled?"}}, nil
 			}
-			if err := out.Paragraph(text, []answer.Source{{Kind: answer.Law, ID: "p", Title: "A v. B", Citations: []string{"INSC:1989:1"}, Paragraph: 7, Page: 3}}, ""); err != nil {
+			if block, sum := strings.CutPrefix(text, "sum:"); sum {
+				if err := out.Paragraph(answer.Block{Section: writer.Conclusion, Text: block, Quoted: true, Warning: doubt.Unread, Sources: []answer.Source{{Kind: answer.File, ID: "f"}},
+					Calculation: &writer.Calculation{Label: "Total", Result: "₹3", Working: "₹1 + ₹2 = ₹3", Notes: []string{}, Figures: []writer.Figure{{What: "First", Written: "Rs. 1", Source: 1, Warning: doubt.Unread}}}}); err != nil {
+					return answer.Result{}, err
+				}
+				continue
+			}
+			if err := out.Paragraph(answer.Block{Text: text, Quoted: true, Sources: []answer.Source{{Kind: answer.Law, ID: "p", Title: "A v. B", Citations: []string{"INSC:1989:1"}, Paragraph: 7, Page: 3}}}); err != nil {
 				e.gone <- err
 				return answer.Result{}, err
 			}
@@ -109,6 +120,10 @@ func (a *activity) LogUse(_ context.Context, in *corepb.LogUseRequest, _ ...grpc
 	defer a.mu.Unlock()
 	a.logs = append(a.logs, in.Action)
 	return &corepb.LogUseResponse{}, nil
+}
+
+func (a *activity) ListUnsureReadings(context.Context, *corepb.ListUnsureReadingsRequest, ...grpc.CallOption) (*corepb.ListUnsureReadingsResponse, error) {
+	return &corepb.ListUnsureReadingsResponse{}, nil
 }
 
 func (w *world) sql(q string, a ...any) {
@@ -197,6 +212,62 @@ func TestStreamDropAndResume(t *testing.T) {
 	full := w.call(200, w.asha, "GET", "/v1/threads/"+thread, "")
 	if !strings.Contains(full, "First point.") || !strings.Contains(full, "Second point.") || !strings.Contains(full, `"status":"answered"`) || !strings.Contains(full, `"removed":1`) {
 		t.Errorf("the saved thread is incomplete: %s", full)
+	}
+}
+
+func TestASumIsStreamedAndSavedAlike(t *testing.T) {
+	w := setup(t)
+	q, thread := w.ask("")
+	res := w.open(w.asha, "GET", "/v1/questions/"+q+"/events", "", "")
+	defer res.Body.Close()
+	w.e.next <- "sum:Total: ₹3"
+	w.e.next <- "A point of law."
+	close(w.e.next)
+	streamed := w.until(res, "event: end")
+	saved := w.call(200, w.asha, "GET", "/v1/threads/"+thread, "")
+	for _, want := range []string{`"section":"conclusion"`, `"working":"₹1 + ₹2 = ₹3"`, `"written":"Rs. 1"`, doubt.Unread} {
+		if !strings.Contains(streamed, want) || !strings.Contains(saved, want) {
+			t.Errorf("%s is missing:\n%s\n%s", want, streamed, saved)
+		}
+	}
+	var full Thread
+	if err := json.Unmarshal([]byte(saved), &full); err != nil {
+		t.Fatal(err)
+	}
+	got := full.Questions[0]
+	if len(got.SourcesRead) != 1 || len(got.AskNext) != 1 || len(got.RemovedWhy) != 1 || got.RemovedWhy[0].Points != 1 || got.LookIn != "both" {
+		t.Errorf("how it came about is incomplete: %+v", got)
+	}
+	// One of two paragraphs needs a look, so half of the answer is in doubt.
+	if got.Confidence == nil || got.Confidence.Level != Low {
+		t.Errorf("confidence %+v", got.Confidence)
+	}
+}
+
+func TestConfidenceComesFromTheChecks(t *testing.T) {
+	yes, no, look, kind := true, false, "Look", Overruled
+	sound := Paragraph{Quoted: &yes}
+	for name, c := range map[string]struct {
+		q    Question
+		want ConfidenceLevel
+		why  int
+	}{
+		"every check passed":        {Question{Paragraphs: []Paragraph{sound, sound}}, High, 0},
+		"no exact quote":            {Question{Paragraphs: []Paragraph{sound, {Quoted: &no}}}, Medium, 1},
+		"one of three needs a look": {Question{Paragraphs: []Paragraph{sound, sound, {Quoted: &yes, Warning: &look}}}, Medium, 1},
+		"half needs a look":         {Question{Paragraphs: []Paragraph{sound, {Quoted: &yes, Warning: &look}}}, Low, 1},
+		"a point was removed":       {Question{Paragraphs: []Paragraph{sound}, Removed: 1}, Medium, 1},
+		"more removed than shown":   {Question{Paragraphs: []Paragraph{sound}, Removed: 2}, Low, 1},
+		"only exact words":          {Question{Paragraphs: []Paragraph{sound}, KeywordOnly: true}, Medium, 1},
+		"a case was overruled":      {Question{Paragraphs: []Paragraph{{Quoted: &yes, Sources: []Source{{Later: &LaterSummary{Checked: true, Kind: &kind}}}}}}, Medium, 1},
+		"later cases not checked":   {Question{Paragraphs: []Paragraph{{Quoted: &yes, Sources: []Source{{Later: &LaterSummary{}}}}}}, Medium, 1},
+	} {
+		if got := confidence(c.q); got == nil || got.Level != c.want || len(got.Reasons) != c.why {
+			t.Errorf("%s: %+v", name, got)
+		}
+	}
+	if confidence(Question{}) != nil || confidence(Question{Paragraphs: []Paragraph{sound, {}}}) != nil {
+		t.Error("nothing is said about no answer, or about one saved before the checks were kept")
 	}
 }
 

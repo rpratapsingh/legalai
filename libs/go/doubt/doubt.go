@@ -25,6 +25,7 @@ const (
 	Changed = "One may have replaced the other. Read both."
 	Limit   = "One of them sets a limit and may not say what happened. Read both."
 	Others  = "They may speak of different people. Read both."
+	Unread  = "The scan was read two ways here, and nobody has settled which is right. Check this figure on the page."
 )
 
 var (

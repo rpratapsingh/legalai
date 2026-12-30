@@ -58,8 +58,13 @@ func Erase(ctx context.Context, db firmdb.Beginner, deletion uuid.UUID, passages
 			return err
 		}
 		file := what.File.String()
-		if err := tx.QueryRow(ctx, `SELECT count(*) FROM research.paragraphs WHERE firm_id = $1 AND matter_id = $2 AND sources <> research.scrub(sources, $3, $4)`,
+		if err := tx.QueryRow(ctx, `SELECT (SELECT count(*) FROM research.paragraphs WHERE firm_id = $1 AND matter_id = $2 AND sources <> research.scrub(sources, $3, $4))
+			+ (SELECT count(*) FROM research.questions WHERE firm_id = $1 AND matter_id = $2 AND sources_read <> research.scrub(sources_read, $3, $4))`,
 			what.Firm, what.Matter, file, passages).Scan(&n); err != nil || countOnly {
+			return err
+		}
+		if _, err := tx.Exec(ctx, `UPDATE research.questions SET sources_read = research.scrub(sources_read, $3, $4) WHERE firm_id = $1 AND matter_id = $2 AND sources_read <> research.scrub(sources_read, $3, $4)`,
+			what.Firm, what.Matter, file, passages); err != nil {
 			return err
 		}
 		_, err := tx.Exec(ctx, `UPDATE research.paragraphs SET sources = research.scrub(sources, $3, $4) WHERE firm_id = $1 AND matter_id = $2 AND sources <> research.scrub(sources, $3, $4)`,

@@ -11,6 +11,7 @@ import (
 
 	"golang.org/x/sync/errgroup"
 
+	corepb "legalai.local/legalai/contracts/gen/go/corev1"
 	cpb "legalai.local/legalai/contracts/gen/go/corpusv1"
 	mpb "legalai.local/legalai/contracts/gen/go/modelgwv1"
 	spb "legalai.local/legalai/contracts/gen/go/searchv1"
@@ -26,6 +27,7 @@ const defaultSources = 8
 type (
 	Kind   = writer.Kind
 	Source = writer.Source
+	Block  = writer.Block
 )
 
 const (
@@ -47,6 +49,8 @@ type Engine struct {
 	Law    cpb.CorpusServiceClient
 	Files  spb.SearchServiceClient
 	Models mpb.ModelGatewayServiceClient
+	// Readings is core's: which lines of the matter's scans are not settled.
+	Readings corepb.ActivityServiceClient
 	// Sources is how many passages the model reads; 0 means 8. Small models do
 	// better with fewer.
 	Sources int
@@ -67,30 +71,33 @@ type Result struct {
 	Reasons     map[verifier.Reason]int // why paragraphs were removed; never their text
 	BadReply    bool                    // the model did not keep to the agreed shape
 	KeywordOnly bool
-	Retried     bool // the first reply failed its checks, so this is the second
+	Retried     bool     // the first reply failed its checks, so this is the second
+	Read        []Source // the passages the model was given
+	AskNext     []string
 }
 
 // Out receives progress in order. Paragraph is called only for checked text.
 type Out struct {
 	Status    func(string) error
-	Paragraph func(text string, sources []Source, warning string) error
+	Paragraph func(Block) error
 }
 
 // Run answers one question. Confirmed means the person said it is for their
 // matter; it settles an unclear request and never a refused one.
-func (e *Engine) Run(ctx context.Context, q Question, out Out) (Result, error) {
-	question, confirmed := q.Text, q.Confirmed
+func (e *Engine) Run(ctx context.Context, asked Question, out Out) (Result, error) {
+	question, confirmed := asked.Text, asked.Confirmed
 	var decision guard.Decision
 	var law, files []Source
-	var lawWords, fileWords bool    // only exact words could be searched
+	var lawWords, fileWords bool // only exact words could be searched
+	var unsure []writer.Unsure
 	var lawClose, fileClose float64 // how close the best passage is
 	limit := int32(cmp.Or(e.Sources, defaultSources))
 	if err := out.Status("searching"); err != nil {
 		return Result{}, err
 	}
 	// Search does not wait for the guard, and nothing is shown until it passes.
-	g, gctx := errgroup.WithContext(ctx)
-	g.Go(func() error {
+	group, gctx := errgroup.WithContext(ctx)
+	group.Go(func() error {
 		decision = guard.Check(gctx, func(c context.Context, r, u, s string) (string, error) {
 			return writer.Ask(c, e.Models, "scope_check", r, nil, u, s)
 		}, question)
@@ -99,8 +106,8 @@ func (e *Engine) Run(ctx context.Context, q Question, out Out) (Result, error) {
 		}
 		return gctx.Err()
 	})
-	if q.LookIn != "files" {
-		g.Go(func() error {
+	if asked.LookIn != "files" {
+		group.Go(func() error {
 			r, err := e.Law.SearchLaw(gctx, &cpb.SearchLawRequest{Query: question, Limit: limit})
 			if err != nil {
 				return err
@@ -112,22 +119,35 @@ func (e *Engine) Run(ctx context.Context, q Question, out Out) (Result, error) {
 			return nil
 		})
 	}
-	if q.LookIn != "law" && e.Files != nil {
-		g.Go(func() error {
+	if asked.LookIn != "law" && e.Files != nil {
+		group.Go(func() error {
 			// A failure here stops the answer. Leaving the case files out without
 			// saying so would mislead.
-			r, err := e.Files.SearchMatter(authz.Pass(gctx, q.Who), &spb.SearchMatterRequest{MatterId: q.Matter, Query: question, Limit: limit})
+			r, err := e.Files.SearchMatter(authz.Pass(gctx, asked.Who), &spb.SearchMatterRequest{MatterId: asked.Matter, Query: question, Limit: limit})
 			if err != nil {
 				return err
 			}
 			fileWords, fileClose = r.KeywordOnly, r.Closeness
 			for _, p := range r.Passages {
-				files = append(files, Source{Kind: File, ID: p.Id, Title: p.FileName, Text: p.Text, Page: int(p.Page)})
+				files = append(files, Source{Kind: File, ID: p.Id, Title: p.FileName, Text: p.Text, Page: int(p.Page), InFile: p.FileId})
 			}
 			return nil
 		})
 	}
-	err := g.Wait()
+	if asked.LookIn != "law" && e.Readings != nil {
+		group.Go(func() error {
+			// This too stops the answer: a figure in doubt must not pass for a plain one.
+			r, err := e.Readings.ListUnsureReadings(authz.Pass(gctx, asked.Who), &corepb.ListUnsureReadingsRequest{MatterId: asked.Matter})
+			if err != nil {
+				return err
+			}
+			for _, l := range r.Lines {
+				unsure = append(unsure, writer.Unsure{FileID: l.FileId, Page: int(l.Page), ReadAs: l.ReadAs, Second: l.Second})
+			}
+			return nil
+		})
+	}
+	err := group.Wait()
 	switch {
 	case ctx.Err() != nil:
 		return Result{}, ctx.Err()
@@ -150,7 +170,9 @@ func (e *Engine) Run(ctx context.Context, q Question, out Out) (Result, error) {
 	if err := out.Status(fmt.Sprintf("reading %d passages", len(found))); err != nil {
 		return res, err
 	}
-	w, err := writer.Writer{Models: e.Models}.Write(ctx, question, found, out.Paragraph)
+	res.Read = found
+	w, err := writer.Writer{Models: e.Models, Unsure: unsure}.Compose(ctx, question, found, out.Paragraph)
+	res.AskNext = w.AskNext
 	res.Removed, res.Reasons, res.BadReply, res.Retried = w.Removed, w.Reasons, w.BadReply, w.Retried
 	if w.Shown > 0 {
 		res.Outcome = Answered

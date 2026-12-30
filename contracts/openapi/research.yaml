@@ -136,12 +136,31 @@ components:
       description: judgmentsChecked is 0 when the check could not be made.
       required: [judgmentsChecked, checkedUntil, events, followedBy, distinguishedBy]
       properties: { judgmentsChecked: { type: integer }, checkedUntil: { type: string }, events: { type: array, items: { $ref: "#/components/schemas/LaterEvent" } }, followedBy: { type: integer }, distinguishedBy: { type: integer } }
-    Paragraph: { type: object, required: [number, text, sources], properties: { number: { type: integer }, text: { type: string }, warning: { type: string, description: Why a lawyer should look at it first. Left out when there is no reason. }, sources: { type: array, items: { $ref: "#/components/schemas/Source" } } } }
+    AnswerSection: { type: string, enum: [conclusion, next_steps, not_settled] }
+    Calculation:
+      type: object
+      description: "A sum our code did. The model named the figures, and each was found again in its source."
+      required: [label, result, working, notes, figures]
+      properties: { label: { type: string }, result: { type: string }, working: { type: string }, notes: { type: array, items: { type: string } }, figures: { type: array, items: { $ref: "#/components/schemas/CalculationFigure" } } }
+    CalculationFigure: { type: object, required: [what, written, source], properties: { what: { type: string }, written: { type: string }, source: { type: integer, description: "Its place in the paragraph's sources, from 1. 0 for today's date." }, warning: { type: string } } }
+    AnswerTable:
+      type: object
+      required: [title, columns, rows]
+      properties: { title: { type: string }, columns: { type: array, items: { type: string } }, rows: { type: array, items: { type: array, items: { $ref: "#/components/schemas/AnswerCell" } } }, total: { $ref: "#/components/schemas/AnswerTotal" } }
+    AnswerCell: { type: object, required: [text, source], properties: { text: { type: string, description: Empty when no source was found for it. }, source: { type: integer, description: "Its place in the paragraph's sources, from 1. 0 when the cell is empty." }, warning: { type: string } } }
+    AnswerTotal: { type: object, required: [column, result, working], properties: { column: { type: integer, description: "Which column was added up, from 1." }, result: { type: string }, working: { type: string }, warning: { type: string } } }
+    Confidence:
+      type: object
+      description: "How well the points are backed, worked out by our code from the checks each one passed. It does not say that the answer is right."
+      required: [level, reasons]
+      properties: { level: { type: string, enum: [high, medium, low] }, reasons: { type: array, items: { type: string, enum: [no_quote, look_first, removed, later_treatment, exact_words_only] } } }
+    RemovedWhy: { type: object, required: [why, points], properties: { why: { type: string }, points: { type: integer } } }
+    Paragraph: { type: object, required: [number, text, sources], properties: { number: { type: integer }, text: { type: string, description: "All of it in plain words, also for a sum or a table." }, section: { $ref: "#/components/schemas/AnswerSection" }, quoted: { type: boolean, description: "It rests on words that stand in the source exactly. Left out for older answers." }, calculation: { $ref: "#/components/schemas/Calculation" }, table: { $ref: "#/components/schemas/AnswerTable" }, warning: { type: string, description: Why a lawyer should look at it first. Left out when there is no reason. }, sources: { type: array, items: { $ref: "#/components/schemas/Source" } } } }
     Ending: { type: object, required: [status, removed, keywordOnly], properties: { status: { $ref: "#/components/schemas/Status" }, removed: { type: integer, description: Paragraphs left out because their source did not hold up. }, keywordOnly: { type: boolean } } }
     Question:
       type: object
-      required: [id, text, askedAt, status, removed, keywordOnly, paragraphs]
-      properties: { id: { type: string, format: uuid }, text: { type: string }, askedAt: { type: string, format: date-time }, status: { $ref: "#/components/schemas/Status" }, removed: { type: integer }, keywordOnly: { type: boolean }, paragraphs: { type: array, items: { $ref: "#/components/schemas/Paragraph" } } }
+      required: [id, text, askedAt, status, removed, keywordOnly, paragraphs, lookIn, sourcesRead, removedWhy, retried, askNext]
+      properties: { confidence: { $ref: "#/components/schemas/Confidence" }, lookIn: { type: string, enum: [both, files, law] }, sourcesRead: { type: array, description: "Every passage the model was given.", items: { $ref: "#/components/schemas/Source" } }, removedWhy: { type: array, items: { $ref: "#/components/schemas/RemovedWhy" } }, retried: { type: boolean, description: "The first reply failed its checks, so this is the second." }, askNext: { type: array, items: { type: string }, description: Up to three questions to go on with. }, id: { type: string, format: uuid }, text: { type: string }, askedAt: { type: string, format: date-time }, status: { $ref: "#/components/schemas/Status" }, removed: { type: integer }, keywordOnly: { type: boolean }, paragraphs: { type: array, items: { $ref: "#/components/schemas/Paragraph" } } }
     Thread: { type: object, required: [id, matterId, title, questions], properties: { id: { type: string, format: uuid }, matterId: { type: string, format: uuid }, title: { type: string }, questions: { type: array, items: { $ref: "#/components/schemas/Question" } } } }
     SectionNotes:
       type: object

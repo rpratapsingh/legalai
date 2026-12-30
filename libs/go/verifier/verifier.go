@@ -32,6 +32,9 @@ const (
 	OffTopic       Reason = "does not answer the question"
 	CouldNotVerify Reason = "could not be verified"
 	OnlyAbsence    Reason = "says only that the sources are silent"
+	NoFigure       Reason = "figure is not in the source"
+	NoSum          Reason = "could not be worked out"
+	BadTable       Reason = "table could not be used"
 )
 
 // Verdict is a separate model call's view of one claim. Both must hold: a true

@@ -19,6 +19,8 @@ the code would differ, the screen's word wins.
 | Building a chronology | chronology | `/matters/{id}/chronology-runs`, `/chronology-runs/{runId}`, `chronologyRuns` | `agents.chronology_runs` | `ChronologyRun` |
 | An ethical wall | Ethical walls | `/ethical-walls` | `core.ethical_walls` | `EthicalWall` |
 | A legal hold | Legal holds | `/legal-holds` | `core.legal_holds` | `LegalHold` |
+| A sum in an answer | the sum with its working | `calculation` | `research.paragraphs.calculation` | `Calculation`, package `sums` |
+| A table in an answer | the table in the answer | `table` | `research.paragraphs.answer_table` | `AnswerTable`, `writer.Table` |
 | The law review | Law review | `/law-review`, `/law-review-codes` | `corpus` tables | `LawReview`, package `lawreview` |
 | A firm | firm | firm | firm | package `firmdb` |
 

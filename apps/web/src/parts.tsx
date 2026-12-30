@@ -2,7 +2,7 @@ import { agents, type PartDetail, type PartVersion, read, type Source, type Task
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useEffect, useRef, useState } from "react";
 import { day } from "./format";
-import { Paragraphs } from "./thread";
+import { Paragraphs } from "./answer";
 import { gone } from "./data";
 import { Button, ChevronRight, Eyebrow, Label, type Look, Panel, ErrorNote, Waiting } from "./ui";
 

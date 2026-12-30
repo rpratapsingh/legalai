@@ -16,8 +16,8 @@ import (
 	"legalai.local/legalai/services/core/internal/usage"
 )
 
-// Activity is for research, as the person asking: the monthly limit, and the
-// log of what a person opened or asked.
+// Activity is for research, as the person asking: the monthly limit, the log of
+// what a person opened or asked, and the lines of scans that are not settled.
 type Activity struct {
 	pb.UnimplementedActivityServiceServer
 	DB *firmdb.DB
@@ -50,6 +50,30 @@ func (a *Activity) LogUse(ctx context.Context, in *pb.LogUseRequest) (*pb.LogUse
 		return nil, rpcerr.Status(ctx, "activity", err)
 	}
 	return &pb.LogUseResponse{}, nil
+}
+
+func (a *Activity) ListUnsureReadings(ctx context.Context, in *pb.ListUnsureReadingsRequest) (*pb.ListUnsureReadingsResponse, error) {
+	matter, err := uuid.Parse(in.MatterId)
+	if err != nil {
+		return nil, status.Error(codes.InvalidArgument, "send a matter")
+	}
+	out := &pb.ListUnsureReadingsResponse{}
+	// The row rules decide who may see them.
+	if err := a.DB.Read(ctx, authz.From(ctx), func(tx pgx.Tx) error {
+		rows, err := tx.Query(ctx, `SELECT c.file_id::text, c.page, c.read_as, c.second FROM core.readings_to_check c JOIN core.files f ON f.firm_id = c.firm_id AND f.id = c.file_id
+			WHERE c.matter_id = $1 AND c.decision = '' ORDER BY c.file_id, c.page, c.id LIMIT 5000`, matter)
+		if err != nil {
+			return err
+		}
+		out.Lines, err = pgx.CollectRows(rows, func(row pgx.CollectableRow) (*pb.UnsureLine, error) {
+			u := &pb.UnsureLine{}
+			return u, row.Scan(&u.FileId, &u.Page, &u.ReadAs, &u.Second)
+		})
+		return err
+	}); err != nil {
+		return nil, rpcerr.Status(ctx, "unsure readings", err)
+	}
+	return out, nil
 }
 
 // Decisions is for agents, as the lawyer deciding about the AI's work.

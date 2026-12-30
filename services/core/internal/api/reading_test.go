@@ -2,12 +2,17 @@ package api
 
 import (
 	"context"
+	"crypto/ed25519"
 	"encoding/json"
 	"testing"
+	"time"
 
 	"github.com/google/uuid"
+	"google.golang.org/grpc/metadata"
 
 	corepb "legalai.local/legalai/contracts/gen/go/corev1"
+	"legalai.local/legalai/libs/go/authz"
+	"legalai.local/legalai/services/core/internal/work"
 )
 
 func (v *vault) progress(file, status string, more func(*corepb.ReportProgressRequest)) {
@@ -61,6 +66,41 @@ func TestFiguresReadTwiceWaitForALawyer(t *testing.T) {
 	}
 	if got := v.listed(v.matter, f).Figures; got != "partly" {
 		t.Errorf("listed as %q", got)
+	}
+}
+
+// Research asks which lines are not settled, as the person who asked the question.
+func TestResearchLearnsWhichLinesAreNotSettled(t *testing.T) {
+	v := newVault(t)
+	f := v.file(v.matter, "scan.pdf", "indexing")
+	v.progress(f, "ready", func(in *corepb.ReportProgressRequest) {
+		in.Figures = "partly"
+		in.Doubts = []*corepb.Doubt{{Page: 2, ReadAs: "Paid Rs. 5,100", Second: "Paid Rs. 5,700"}, {Page: 3, ReadAs: "Paid Rs. 900", Second: "Paid Rs. 300"}}
+	})
+	lines := func(person uuid.UUID, matter string) []*corepb.UnsureLine {
+		t.Helper()
+		token, _ := authz.Issue(v.key, v.firm, person, time.Now())
+		ctx := metadata.NewIncomingContext(context.Background(), metadata.Pairs("x-legalai-scope", token))
+		out, err := authz.RequireGRPC(v.key.Public().(ed25519.PublicKey))(ctx, nil, nil, func(ctx context.Context, _ any) (any, error) {
+			return (&work.Activity{DB: v.db}).ListUnsureReadings(ctx, &corepb.ListUnsureReadingsRequest{MatterId: matter})
+		})
+		if err != nil {
+			t.Fatal(err)
+		}
+		return out.(*corepb.ListUnsureReadingsResponse).Lines
+	}
+	matter := v.one("SELECT matter_id::text FROM core.files WHERE id=$1", f)
+	if got := lines(v.asha, matter); len(got) != 2 || got[0].FileId != f || got[0].Page != 2 || got[0].Second != "Paid Rs. 5,700" {
+		t.Errorf("%v", got)
+	}
+	if got := lines(v.bilal, matter); len(got) != 0 {
+		t.Errorf("someone not on the matter saw %v", got)
+	}
+	if _, err := v.admin.Exec(context.Background(), "UPDATE core.readings_to_check SET decision='right', decided_by=$1, decided_at=now() WHERE page=2", v.asha); err != nil {
+		t.Fatal(err)
+	}
+	if got := lines(v.asha, matter); len(got) != 1 || got[0].Page != 3 {
+		t.Errorf("a settled line still counts: %v", got)
 	}
 }
 
