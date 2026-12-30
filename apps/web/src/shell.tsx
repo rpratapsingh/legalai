@@ -1,10 +1,12 @@
 import { core, type Me, type Matter, read } from "@legalai/api-client";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { Link, useParams } from "@tanstack/react-router";
-import { type ReactNode, useState } from "react";
-import { recent, useClients, useMatters, useThreads, useWaiting, waitsIn } from "./data";
+import { type ReactNode, useEffect, useRef, useState } from "react";
+import { Bell } from "./bell";
+import { recent, useClients, useMatters, useMyThreads, useThreads, useWaiting, waitsIn } from "./data";
 import { applyTheme, savedTheme, type Theme } from "./theme";
 import { LibraryWaits } from "./library";
+import { SearchBox, ThreadLink } from "./search";
 import {
   BookOpen,
   Button,
@@ -15,7 +17,9 @@ import {
   LayoutGrid,
   Mark,
   Menu,
+  MessagesSquare,
   ErrorNote,
+  Search,
   Settings,
   SquarePen,
   Waiting,
@@ -34,35 +38,72 @@ const here = { className: "border-l-accent! bg-side font-medium" };
 /** The sidebar, and on a narrow screen the button that opens it. */
 export function Shell({ me, children }: { me: Me; children: ReactNode }) {
   const [open, setOpen] = useState(false);
+  const [searching, setSearching] = useState(false);
+  const from = useRef<Element | null>(null); // where the person was before the search
+  const begin = () => {
+    from.current = document.activeElement;
+    setSearching(true);
+  };
+  useEffect(() => {
+    const keys = (e: KeyboardEvent) => {
+      if (e.key.toLowerCase() !== "k" || !(e.metaKey || e.ctrlKey) || e.shiftKey || e.altKey) return;
+      e.preventDefault();
+      if (!searching) begin();
+    };
+    document.addEventListener("keydown", keys);
+    return () => document.removeEventListener("keydown", keys);
+  }, [searching]);
+  useEffect(() => {
+    if (searching || !from.current) return;
+    if (from.current instanceof HTMLElement) from.current.focus();
+    from.current = null;
+  }, [searching]);
+  const search = () => {
+    setOpen(false);
+    begin();
+  };
   return (
-    <div className="flex h-screen max-md:flex-col">
-      <div className="flex items-center gap-2 border-b border-line px-3 py-2 md:hidden">
-        <Button quiet aria-expanded={open} onClick={() => setOpen(!open)}>
-          <Menu size={15} aria-hidden /> Menu
-        </Button>
-        <Mark />
-        <span className="font-semibold">legalAI</span>
+    <>
+      {/* While the search is open nothing behind it can be reached, by Tab either. */}
+      <div inert={searching} className="flex h-dvh max-md:flex-col">
+        <div className="flex items-center gap-2 border-b border-line px-3 py-2 md:hidden">
+          <Button quiet aria-expanded={open} onClick={() => setOpen(!open)}>
+            <Menu size={15} aria-hidden /> Menu
+          </Button>
+          <Mark />
+          <span className="flex-1 font-semibold">legalAI</span>
+          <button
+            type="button"
+            aria-label="Search"
+            onClick={search}
+            className="cursor-pointer rounded border-0 bg-transparent p-1.5 text-soft hover:bg-side"
+          >
+            <Search size={16} aria-hidden />
+          </button>
+          <Bell me={me} />
+        </div>
+        <div
+          className={`${open ? "max-md:flex" : "max-md:hidden"} flex max-md:absolute max-md:inset-y-0 max-md:left-0 max-md:z-30 max-md:bg-page max-md:shadow-lg`}
+          onClick={(e) => {
+            if ((e.target as Element).closest("a")) setOpen(false);
+          }}
+          onKeyDown={(e) => {
+            if (e.key === "Escape") setOpen(false);
+          }}
+        >
+          <Sidebar me={me} onSearch={search} />
+        </div>
+        {open && (
+          <div aria-hidden="true" className="fixed inset-0 z-20 bg-black/30 md:hidden" onClick={() => setOpen(false)} />
+        )}
+        <div className="flex min-h-0 min-w-0 flex-1 flex-col">{children}</div>
       </div>
-      <div
-        className={`${open ? "max-md:flex" : "max-md:hidden"} flex max-md:absolute max-md:inset-y-0 max-md:left-0 max-md:z-30 max-md:bg-page max-md:shadow-lg`}
-        onClick={(e) => {
-          if ((e.target as Element).closest("a")) setOpen(false);
-        }}
-        onKeyDown={(e) => {
-          if (e.key === "Escape") setOpen(false);
-        }}
-      >
-        <Sidebar me={me} />
-      </div>
-      {open && (
-        <div aria-hidden="true" className="fixed inset-0 z-20 bg-black/30 md:hidden" onClick={() => setOpen(false)} />
-      )}
-      <div className="flex min-h-0 min-w-0 flex-1 flex-col">{children}</div>
-    </div>
+      {searching && <SearchBox onClose={() => setSearching(false)} />}
+    </>
   );
 }
 
-export function Sidebar({ me }: { me: Me }) {
+export function Sidebar({ me, onSearch }: { me: Me; onSearch: () => void }) {
   const clients = useClients();
   const matters = useMatters();
   const waiting = useWaiting();
@@ -70,11 +111,28 @@ export function Sidebar({ me }: { me: Me }) {
   const total = clients.data?.length ?? 0;
   return (
     <nav aria-label="Main" className="flex w-[236px] shrink-0 flex-col border-r border-line">
-      <Link to="/" className="flex items-center gap-2.5 px-3.5 py-3.5 text-[15px] font-semibold text-ink no-underline">
-        <Mark />
-        legalAI
-      </Link>
+      <div className="flex items-center justify-between pr-3">
+        <Link
+          to="/"
+          className="flex items-center gap-2.5 px-3.5 py-3.5 text-[15px] font-semibold text-ink no-underline"
+        >
+          <Mark />
+          legalAI
+        </Link>
+        <span className="max-md:hidden">
+          <Bell me={me} />
+        </span>
+      </div>
       <div className="border-t border-line pt-2.5">
+        <button
+          type="button"
+          onClick={onSearch}
+          className={`${row} w-full cursor-pointer border-y-0 border-r-0 bg-transparent text-left`}
+        >
+          <Search size={15} aria-hidden className="text-soft" />
+          <span className="flex-1">Search</span>
+          <kbd className="text-xs text-soft max-md:hidden">⌘K</kbd>
+        </button>
         <Link
           to="/new"
           search={matterId ? { matter: matterId } : {}}
@@ -94,6 +152,10 @@ export function Sidebar({ me }: { me: Me }) {
               <span className="sr-only"> clients</span>
             </span>
           )}
+        </Link>
+        <Link to="/threads" className={row} activeProps={here} activeOptions={{ exact: true }}>
+          <MessagesSquare size={15} aria-hidden className="text-soft" />
+          My threads
         </Link>
         <Link to="/library" className={row} activeProps={here}>
           <BookOpen size={15} aria-hidden className="text-soft" />
@@ -124,6 +186,7 @@ export function Sidebar({ me }: { me: Me }) {
             />
           ))}
         </ul>
+        <Pinned />
       </div>
       {me.isAdmin && (
         <div className="border-t border-line py-1.5">
@@ -134,8 +197,8 @@ export function Sidebar({ me }: { me: Me }) {
         </div>
       )}
       <Person me={me}>
-        <Link to="/preferences" className="text-ink underline decoration-line underline-offset-2">
-          My preferences
+        <Link to="/settings" className="text-ink underline decoration-line underline-offset-2">
+          Settings
         </Link>
         <Link to="/skills" className="text-ink underline decoration-line underline-offset-2">
           My skills
@@ -169,6 +232,31 @@ function MatterRow({ p, open, waits }: { p: Matter; open: boolean; waits: boolea
       </Link>
       {open && <Threads matterId={p.id} threadId={threadId} />}
     </li>
+  );
+}
+
+/** The threads with a star, wherever they are. */
+function Pinned() {
+  const pinned = useMyThreads().data?.filter((t) => t.pinned) ?? [];
+  if (pinned.length === 0) return null;
+  return (
+    <>
+      <Eyebrow className="px-3.5 pt-5 pb-1.5">Pinned threads</Eyebrow>
+      <ul className="m-0 list-none p-0">
+        {pinned.map((t) => (
+          <li key={t.id}>
+            <ThreadLink
+              thread={t}
+              title={t.title}
+              className="block truncate border-l-2 border-transparent py-1 pr-3 pl-3 text-[13px] text-soft no-underline hover:bg-side"
+              activeProps={{ className: "bg-side font-medium text-ink!" }}
+            >
+              {t.title}
+            </ThreadLink>
+          </li>
+        ))}
+      </ul>
+    </>
   );
 }
 

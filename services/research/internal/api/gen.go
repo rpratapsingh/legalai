@@ -497,6 +497,25 @@ type LaterTreatment struct {
 // Length How much to write. Medium when left out.
 type Length string
 
+// ListedThread defines model for ListedThread.
+type ListedThread struct {
+	// At When something was last asked in it, or when it was started.
+	At time.Time          `json:"at"`
+	Id openapi_types.UUID `json:"id"`
+
+	// MatterId Left out for a question of law without a matter.
+	MatterId *openapi_types.UUID `json:"matterId,omitempty"`
+
+	// Pinned By this person.
+	Pinned bool   `json:"pinned"`
+	Title  string `json:"title"`
+}
+
+// ListedThreads defines model for ListedThreads.
+type ListedThreads struct {
+	Threads []ListedThread `json:"threads"`
+}
+
 // ModelCall defines model for ModelCall.
 type ModelCall struct {
 	// Instructions The rules and the recipe, as sent.
@@ -567,6 +586,21 @@ type ModelCallSummaryKind string
 
 // ModelCallSummaryOutcome defines model for ModelCallSummary.Outcome.
 type ModelCallSummaryOutcome string
+
+// NewLawQuestion defines model for NewLawQuestion.
+type NewLawQuestion struct {
+	// Confirmed The person said this is legal work.
+	Confirmed *bool              `json:"confirmed,omitempty"`
+	Id        openapi_types.UUID `json:"id"`
+
+	// Length How much to write. Medium when left out.
+	Length  *Length             `json:"length,omitempty"`
+	SkillId *openapi_types.UUID `json:"skillId,omitempty"`
+	Text    string              `json:"text"`
+
+	// ThreadId Leave out to start a new thread.
+	ThreadId *openapi_types.UUID `json:"threadId,omitempty"`
+}
 
 // NewQuestion defines model for NewQuestion.
 type NewQuestion struct {
@@ -767,10 +801,15 @@ type Status string
 
 // Thread defines model for Thread.
 type Thread struct {
-	Id        openapi_types.UUID `json:"id"`
-	MatterId  openapi_types.UUID `json:"matterId"`
-	Questions []Question         `json:"questions"`
-	Title     string             `json:"title"`
+	Id openapi_types.UUID `json:"id"`
+
+	// MatterId Left out for a question of law without a matter.
+	MatterId *openapi_types.UUID `json:"matterId,omitempty"`
+
+	// Pinned By this person.
+	Pinned    bool       `json:"pinned"`
+	Questions []Question `json:"questions"`
+	Title     string     `json:"title"`
 }
 
 // ThreadList defines model for ThreadList.
@@ -791,6 +830,9 @@ type MatterId = openapi_types.UUID
 // QuestionId defines model for QuestionId.
 type QuestionId = openapi_types.UUID
 
+// ThreadId defines model for ThreadId.
+type ThreadId = openapi_types.UUID
+
 // ClearerQuestionJSONBody defines body for ClearerQuestion for application/json ContentType.
 type ClearerQuestionJSONBody struct {
 	Text string `json:"text"`
@@ -810,14 +852,25 @@ type SectionNotesJSONBody struct {
 	Text string `json:"text"`
 }
 
+// SearchThreadsJSONBody defines body for SearchThreads for application/json ContentType.
+type SearchThreadsJSONBody struct {
+	Query string `json:"query"`
+}
+
 // ClearerQuestionJSONRequestBody defines body for ClearerQuestion for application/json ContentType.
 type ClearerQuestionJSONRequestBody ClearerQuestionJSONBody
 
 // AskJSONRequestBody defines body for Ask for application/json ContentType.
 type AskJSONRequestBody = NewQuestion
 
+// AskLawJSONRequestBody defines body for AskLaw for application/json ContentType.
+type AskLawJSONRequestBody = NewLawQuestion
+
 // SectionNotesJSONRequestBody defines body for SectionNotes for application/json ContentType.
 type SectionNotesJSONRequestBody SectionNotesJSONBody
+
+// SearchThreadsJSONRequestBody defines body for SearchThreads for application/json ContentType.
+type SearchThreadsJSONRequestBody SearchThreadsJSONBody
 
 // ServerInterface represents all server handlers.
 type ServerInterface interface {
@@ -846,14 +899,32 @@ type ServerInterface interface {
 	// (GET /v1/passages/{passageId})
 	GetPassage(w http.ResponseWriter, r *http.Request, passageId openapi_types.UUID)
 
+	// (POST /v1/questions)
+	AskLaw(w http.ResponseWriter, r *http.Request)
+
 	// (POST /v1/questions/{questionId}/stop)
 	Stop(w http.ResponseWriter, r *http.Request, questionId QuestionId)
 
 	// (POST /v1/section-notes)
 	SectionNotes(w http.ResponseWriter, r *http.Request)
 
+	// (GET /v1/threads)
+	ListMyThreads(w http.ResponseWriter, r *http.Request)
+
+	// (POST /v1/threads/search)
+	SearchThreads(w http.ResponseWriter, r *http.Request)
+
+	// (DELETE /v1/threads/{threadId})
+	DeleteThread(w http.ResponseWriter, r *http.Request, threadId ThreadId)
+
 	// (GET /v1/threads/{threadId})
-	GetThread(w http.ResponseWriter, r *http.Request, threadId openapi_types.UUID)
+	GetThread(w http.ResponseWriter, r *http.Request, threadId ThreadId)
+
+	// (DELETE /v1/threads/{threadId}/pin)
+	UnpinThread(w http.ResponseWriter, r *http.Request, threadId ThreadId)
+
+	// (PUT /v1/threads/{threadId}/pin)
+	PinThread(w http.ResponseWriter, r *http.Request, threadId ThreadId)
 }
 
 // Unimplemented server implementation that returns http.StatusNotImplemented for each endpoint.
@@ -899,6 +970,11 @@ func (_ Unimplemented) GetPassage(w http.ResponseWriter, r *http.Request, passag
 	w.WriteHeader(http.StatusNotImplemented)
 }
 
+// (POST /v1/questions)
+func (_ Unimplemented) AskLaw(w http.ResponseWriter, r *http.Request) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
 // (POST /v1/questions/{questionId}/stop)
 func (_ Unimplemented) Stop(w http.ResponseWriter, r *http.Request, questionId QuestionId) {
 	w.WriteHeader(http.StatusNotImplemented)
@@ -909,8 +985,33 @@ func (_ Unimplemented) SectionNotes(w http.ResponseWriter, r *http.Request) {
 	w.WriteHeader(http.StatusNotImplemented)
 }
 
+// (GET /v1/threads)
+func (_ Unimplemented) ListMyThreads(w http.ResponseWriter, r *http.Request) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// (POST /v1/threads/search)
+func (_ Unimplemented) SearchThreads(w http.ResponseWriter, r *http.Request) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// (DELETE /v1/threads/{threadId})
+func (_ Unimplemented) DeleteThread(w http.ResponseWriter, r *http.Request, threadId ThreadId) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
 // (GET /v1/threads/{threadId})
-func (_ Unimplemented) GetThread(w http.ResponseWriter, r *http.Request, threadId openapi_types.UUID) {
+func (_ Unimplemented) GetThread(w http.ResponseWriter, r *http.Request, threadId ThreadId) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// (DELETE /v1/threads/{threadId}/pin)
+func (_ Unimplemented) UnpinThread(w http.ResponseWriter, r *http.Request, threadId ThreadId) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// (PUT /v1/threads/{threadId}/pin)
+func (_ Unimplemented) PinThread(w http.ResponseWriter, r *http.Request, threadId ThreadId) {
 	w.WriteHeader(http.StatusNotImplemented)
 }
 
@@ -1178,6 +1279,20 @@ func (siw *ServerInterfaceWrapper) GetPassage(w http.ResponseWriter, r *http.Req
 	handler.ServeHTTP(w, r)
 }
 
+// AskLaw operation middleware
+func (siw *ServerInterfaceWrapper) AskLaw(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.AskLaw(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
 // Stop operation middleware
 func (siw *ServerInterfaceWrapper) Stop(w http.ResponseWriter, r *http.Request) {
 
@@ -1218,6 +1333,60 @@ func (siw *ServerInterfaceWrapper) SectionNotes(w http.ResponseWriter, r *http.R
 	handler.ServeHTTP(w, r)
 }
 
+// ListMyThreads operation middleware
+func (siw *ServerInterfaceWrapper) ListMyThreads(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ListMyThreads(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// SearchThreads operation middleware
+func (siw *ServerInterfaceWrapper) SearchThreads(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.SearchThreads(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// DeleteThread operation middleware
+func (siw *ServerInterfaceWrapper) DeleteThread(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "threadId" -------------
+	var threadId ThreadId
+
+	err = runtime.BindStyledParameterWithOptions("simple", "threadId", chi.URLParam(r, "threadId"), &threadId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "threadId", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.DeleteThread(w, r, threadId)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
 // GetThread operation middleware
 func (siw *ServerInterfaceWrapper) GetThread(w http.ResponseWriter, r *http.Request) {
 
@@ -1225,7 +1394,7 @@ func (siw *ServerInterfaceWrapper) GetThread(w http.ResponseWriter, r *http.Requ
 	_ = err
 
 	// ------------- Path parameter "threadId" -------------
-	var threadId openapi_types.UUID
+	var threadId ThreadId
 
 	err = runtime.BindStyledParameterWithOptions("simple", "threadId", chi.URLParam(r, "threadId"), &threadId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: r.URL.RawPath == ""})
 	if err != nil {
@@ -1235,6 +1404,58 @@ func (siw *ServerInterfaceWrapper) GetThread(w http.ResponseWriter, r *http.Requ
 
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		siw.Handler.GetThread(w, r, threadId)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// UnpinThread operation middleware
+func (siw *ServerInterfaceWrapper) UnpinThread(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "threadId" -------------
+	var threadId ThreadId
+
+	err = runtime.BindStyledParameterWithOptions("simple", "threadId", chi.URLParam(r, "threadId"), &threadId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "threadId", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.UnpinThread(w, r, threadId)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// PinThread operation middleware
+func (siw *ServerInterfaceWrapper) PinThread(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "threadId" -------------
+	var threadId ThreadId
+
+	err = runtime.BindStyledParameterWithOptions("simple", "threadId", chi.URLParam(r, "threadId"), &threadId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "threadId", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.PinThread(w, r, threadId)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -1362,13 +1583,31 @@ func HandlerWithOptions(si ServerInterface, options ChiServerOptions) http.Handl
 		r.Get(options.BaseURL+"/v1/matters/{matterId}/threads", wrapper.ListThreads)
 	})
 	r.Group(func(r chi.Router) {
+		r.Get(options.BaseURL+"/v1/threads", wrapper.ListMyThreads)
+	})
+	r.Group(func(r chi.Router) {
+		r.Post(options.BaseURL+"/v1/threads/search", wrapper.SearchThreads)
+	})
+	r.Group(func(r chi.Router) {
+		r.Post(options.BaseURL+"/v1/questions", wrapper.AskLaw)
+	})
+	r.Group(func(r chi.Router) {
 		r.Post(options.BaseURL+"/v1/matters/{matterId}/questions", wrapper.Ask)
 	})
 	r.Group(func(r chi.Router) {
 		r.Post(options.BaseURL+"/v1/matters/{matterId}/clearer-question", wrapper.ClearerQuestion)
 	})
 	r.Group(func(r chi.Router) {
+		r.Delete(options.BaseURL+"/v1/threads/{threadId}", wrapper.DeleteThread)
+	})
+	r.Group(func(r chi.Router) {
 		r.Get(options.BaseURL+"/v1/threads/{threadId}", wrapper.GetThread)
+	})
+	r.Group(func(r chi.Router) {
+		r.Delete(options.BaseURL+"/v1/threads/{threadId}/pin", wrapper.UnpinThread)
+	})
+	r.Group(func(r chi.Router) {
+		r.Put(options.BaseURL+"/v1/threads/{threadId}/pin", wrapper.PinThread)
 	})
 	r.Group(func(r chi.Router) {
 		r.Post(options.BaseURL+"/v1/questions/{questionId}/stop", wrapper.Stop)
@@ -1576,6 +1815,28 @@ func (response GetPassage200JSONResponse) VisitGetPassageResponse(w http.Respons
 	return err
 }
 
+type AskLawRequestObject struct {
+	Body *AskLawJSONRequestBody
+}
+
+type AskLawResponseObject interface {
+	VisitAskLawResponse(w http.ResponseWriter) error
+}
+
+type AskLaw202JSONResponse Started
+
+func (response AskLaw202JSONResponse) VisitAskLawResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(202)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
 type StopRequestObject struct {
 	QuestionId QuestionId `json:"questionId"`
 }
@@ -1614,8 +1875,67 @@ func (response SectionNotes200JSONResponse) VisitSectionNotesResponse(w http.Res
 	return err
 }
 
+type ListMyThreadsRequestObject struct {
+}
+
+type ListMyThreadsResponseObject interface {
+	VisitListMyThreadsResponse(w http.ResponseWriter) error
+}
+
+type ListMyThreads200JSONResponse ListedThreads
+
+func (response ListMyThreads200JSONResponse) VisitListMyThreadsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type SearchThreadsRequestObject struct {
+	Body *SearchThreadsJSONRequestBody
+}
+
+type SearchThreadsResponseObject interface {
+	VisitSearchThreadsResponse(w http.ResponseWriter) error
+}
+
+type SearchThreads200JSONResponse ListedThreads
+
+func (response SearchThreads200JSONResponse) VisitSearchThreadsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type DeleteThreadRequestObject struct {
+	ThreadId ThreadId `json:"threadId"`
+}
+
+type DeleteThreadResponseObject interface {
+	VisitDeleteThreadResponse(w http.ResponseWriter) error
+}
+
+type DeleteThread204Response struct {
+}
+
+func (response DeleteThread204Response) VisitDeleteThreadResponse(w http.ResponseWriter) error {
+	w.WriteHeader(204)
+	return nil
+}
+
 type GetThreadRequestObject struct {
-	ThreadId openapi_types.UUID `json:"threadId"`
+	ThreadId ThreadId `json:"threadId"`
 }
 
 type GetThreadResponseObject interface {
@@ -1634,6 +1954,38 @@ func (response GetThread200JSONResponse) VisitGetThreadResponse(w http.ResponseW
 	w.WriteHeader(200)
 	_, err := buf.WriteTo(w)
 	return err
+}
+
+type UnpinThreadRequestObject struct {
+	ThreadId ThreadId `json:"threadId"`
+}
+
+type UnpinThreadResponseObject interface {
+	VisitUnpinThreadResponse(w http.ResponseWriter) error
+}
+
+type UnpinThread204Response struct {
+}
+
+func (response UnpinThread204Response) VisitUnpinThreadResponse(w http.ResponseWriter) error {
+	w.WriteHeader(204)
+	return nil
+}
+
+type PinThreadRequestObject struct {
+	ThreadId ThreadId `json:"threadId"`
+}
+
+type PinThreadResponseObject interface {
+	VisitPinThreadResponse(w http.ResponseWriter) error
+}
+
+type PinThread204Response struct {
+}
+
+func (response PinThread204Response) VisitPinThreadResponse(w http.ResponseWriter) error {
+	w.WriteHeader(204)
+	return nil
 }
 
 // StrictServerInterface represents all server handlers.
@@ -1663,14 +2015,32 @@ type StrictServerInterface interface {
 	// (GET /v1/passages/{passageId})
 	GetPassage(ctx context.Context, request GetPassageRequestObject) (GetPassageResponseObject, error)
 
+	// (POST /v1/questions)
+	AskLaw(ctx context.Context, request AskLawRequestObject) (AskLawResponseObject, error)
+
 	// (POST /v1/questions/{questionId}/stop)
 	Stop(ctx context.Context, request StopRequestObject) (StopResponseObject, error)
 
 	// (POST /v1/section-notes)
 	SectionNotes(ctx context.Context, request SectionNotesRequestObject) (SectionNotesResponseObject, error)
 
+	// (GET /v1/threads)
+	ListMyThreads(ctx context.Context, request ListMyThreadsRequestObject) (ListMyThreadsResponseObject, error)
+
+	// (POST /v1/threads/search)
+	SearchThreads(ctx context.Context, request SearchThreadsRequestObject) (SearchThreadsResponseObject, error)
+
+	// (DELETE /v1/threads/{threadId})
+	DeleteThread(ctx context.Context, request DeleteThreadRequestObject) (DeleteThreadResponseObject, error)
+
 	// (GET /v1/threads/{threadId})
 	GetThread(ctx context.Context, request GetThreadRequestObject) (GetThreadResponseObject, error)
+
+	// (DELETE /v1/threads/{threadId}/pin)
+	UnpinThread(ctx context.Context, request UnpinThreadRequestObject) (UnpinThreadResponseObject, error)
+
+	// (PUT /v1/threads/{threadId}/pin)
+	PinThread(ctx context.Context, request PinThreadRequestObject) (PinThreadResponseObject, error)
 }
 
 // StrictHandlerFunc and StrictMiddlewareFunc are type aliases rather than
@@ -1940,6 +2310,37 @@ func (sh *strictHandler) GetPassage(w http.ResponseWriter, r *http.Request, pass
 	}
 }
 
+// AskLaw operation middleware
+func (sh *strictHandler) AskLaw(w http.ResponseWriter, r *http.Request) {
+	var request AskLawRequestObject
+
+	var body AskLawJSONRequestBody
+	if err := runtime.BindJSONBody(r, &body); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.AskLaw(ctx, request.(AskLawRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "AskLaw")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(AskLawResponseObject); ok {
+		if err := validResponse.VisitAskLawResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
 // Stop operation middleware
 func (sh *strictHandler) Stop(w http.ResponseWriter, r *http.Request, questionId QuestionId) {
 	var request StopRequestObject
@@ -1997,8 +2398,89 @@ func (sh *strictHandler) SectionNotes(w http.ResponseWriter, r *http.Request) {
 	}
 }
 
+// ListMyThreads operation middleware
+func (sh *strictHandler) ListMyThreads(w http.ResponseWriter, r *http.Request) {
+	var request ListMyThreadsRequestObject
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.ListMyThreads(ctx, request.(ListMyThreadsRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "ListMyThreads")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(ListMyThreadsResponseObject); ok {
+		if err := validResponse.VisitListMyThreadsResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// SearchThreads operation middleware
+func (sh *strictHandler) SearchThreads(w http.ResponseWriter, r *http.Request) {
+	var request SearchThreadsRequestObject
+
+	var body SearchThreadsJSONRequestBody
+	if err := runtime.BindJSONBody(r, &body); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.SearchThreads(ctx, request.(SearchThreadsRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "SearchThreads")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(SearchThreadsResponseObject); ok {
+		if err := validResponse.VisitSearchThreadsResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// DeleteThread operation middleware
+func (sh *strictHandler) DeleteThread(w http.ResponseWriter, r *http.Request, threadId ThreadId) {
+	var request DeleteThreadRequestObject
+
+	request.ThreadId = threadId
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.DeleteThread(ctx, request.(DeleteThreadRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "DeleteThread")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(DeleteThreadResponseObject); ok {
+		if err := validResponse.VisitDeleteThreadResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
 // GetThread operation middleware
-func (sh *strictHandler) GetThread(w http.ResponseWriter, r *http.Request, threadId openapi_types.UUID) {
+func (sh *strictHandler) GetThread(w http.ResponseWriter, r *http.Request, threadId ThreadId) {
 	var request GetThreadRequestObject
 
 	request.ThreadId = threadId
@@ -2016,6 +2498,58 @@ func (sh *strictHandler) GetThread(w http.ResponseWriter, r *http.Request, threa
 		sh.options.ResponseErrorHandlerFunc(w, r, err)
 	} else if validResponse, ok := response.(GetThreadResponseObject); ok {
 		if err := validResponse.VisitGetThreadResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// UnpinThread operation middleware
+func (sh *strictHandler) UnpinThread(w http.ResponseWriter, r *http.Request, threadId ThreadId) {
+	var request UnpinThreadRequestObject
+
+	request.ThreadId = threadId
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.UnpinThread(ctx, request.(UnpinThreadRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "UnpinThread")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(UnpinThreadResponseObject); ok {
+		if err := validResponse.VisitUnpinThreadResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// PinThread operation middleware
+func (sh *strictHandler) PinThread(w http.ResponseWriter, r *http.Request, threadId ThreadId) {
+	var request PinThreadRequestObject
+
+	request.ThreadId = threadId
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.PinThread(ctx, request.(PinThreadRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "PinThread")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(PinThreadResponseObject); ok {
+		if err := validResponse.VisitPinThreadResponse(w); err != nil {
 			sh.options.ResponseErrorHandlerFunc(w, r, err)
 		}
 	} else if response != nil {

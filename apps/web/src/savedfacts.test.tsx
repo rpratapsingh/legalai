@@ -4,7 +4,7 @@ import { cleanup, render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import type { ReactNode } from "react";
 import { afterEach, expect, test, vi } from "vitest";
-import { Preferences } from "./preferences";
+import { MyPreferences } from "./preferences";
 import { candidates, FactsFromAnswer, remembered, SavedFacts, SoFar, soFar, ThreadFacts } from "./savedfacts";
 
 afterEach(() => {
@@ -212,7 +212,7 @@ test("the thread so far gives each conclusion, once there is more than one answe
 });
 
 test("a preference is added and deleted", async () => {
-  const sent = show(<Preferences />, { preferences: [{ id: "a", text: "Begin with the conclusion" }], most: 10 });
+  const sent = show(<MyPreferences />, { preferences: [{ id: "a", text: "Begin with the conclusion" }], most: 10 });
   await userEvent.type(await screen.findByLabelText("New preference"), "Use short sentences");
   await userEvent.click(screen.getByRole("button", { name: "Add" }));
   await waitFor(() => expect(sent[0]?.body?.text).toBe("Use short sentences"));

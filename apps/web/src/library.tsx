@@ -34,9 +34,13 @@ const overdue = (l: { reviewBy?: string }) =>
 export const status = (e: unknown) => (e instanceof ApiError ? e.status : 0);
 const box = "mt-1 block w-full rounded border border-line bg-page px-2 py-2 text-sm text-ink";
 
-export const useLibrary = () =>
-  useQuery<LibraryLine[]>({ queryKey: ["library"], queryFn: async () => (await read(core.GET("/v1/library"))).items });
-const toDecide = (l: LibraryLine) => l.waiting > 0 && !l.mine;
+export const useLibrary = (wanted = true) =>
+  useQuery<LibraryLine[]>({
+    enabled: wanted,
+    queryKey: ["library"],
+    queryFn: async () => (await read(core.GET("/v1/library"))).items,
+  });
+export const toDecide = (l: LibraryLine) => l.waiting > 0 && !l.mine;
 
 /** A dot in the sidebar when an approver has something to decide. */
 export function LibraryWaits() {
@@ -77,12 +81,12 @@ export function Library() {
             Your firm's own wording and skills. Drafts, contract reviews and the ask box offer only what was approved.
           </p>
         </div>
-        <label className="text-[13px] text-soft">
+        <label className="max-w-full text-[13px] text-soft">
           <span className="sr-only">Suggest a new item</span>
           <select
             value=""
             onChange={(e) => e.target.value && setAdding(e.target.value as LibraryKind)}
-            className="rounded border border-line bg-page px-3 py-2 text-ink"
+            className="max-w-full rounded border border-line bg-page px-3 py-2 text-ink"
           >
             <option value="">Suggest something new…</option>
             {kinds.map((k) => (

@@ -43,6 +43,11 @@ func TestErasingThreads(t *testing.T) {
 		sql("INSERT INTO research.questions (id,firm_id,matter_id,thread_id,asked_by,body,confirmed,look_in,sources_read) VALUES ($1,$2,$3,$4,$5,'Q',false,'both',jsonb_build_array(jsonb_build_object('kind','file','title','zanzibar.pdf','passageId',$6::text)))", question, firm, p, thread, asha, passage)
 		sql(`INSERT INTO research.paragraphs (question_id,ordinal,firm_id,matter_id,body,sources) VALUES ($1,1,$2,$3,'The answer.',jsonb_build_array(jsonb_build_object('kind','file','title','zanzibar.pdf','passageId',$4::text),jsonb_build_object('kind','law','title','A v B','passageId','x')))`, question, firm, p, passage)
 	}
+	// A pin goes with its thread, and a thread without a matter goes with no matter.
+	sql("INSERT INTO research.thread_pins (thread_id,firm_id,person_id) SELECT id, firm_id, $1 FROM research.threads", asha)
+	private := uuid.New()
+	sql("INSERT INTO research.threads (id,firm_id,title,created_by) VALUES ($1,$2,'T',$3)", private, firm, asha)
+	sql("INSERT INTO research.questions (id,firm_id,thread_id,asked_by,body,confirmed,look_in) VALUES ($1,$2,$3,$4,'Q',false,'law')", uuid.New(), firm, private, asha)
 	deletion := func(document *uuid.UUID) uuid.UUID {
 		id := uuid.New()
 		sql("INSERT INTO core.deletions (id,firm_id,matter_id,client_id,file_id,matter,client,state,asked_by,decided_by,erase_after) VALUES ($1,$2,$3,$4,$5,'P','C','erasing',$6,$7,now())", id, firm, matter, client, document, asha, uuid.New())
@@ -74,7 +79,7 @@ func TestErasingThreads(t *testing.T) {
 	if a, b := erase(whole, []string{}, false), erase(whole, []string{}, true); a != 3 || b != 0 {
 		t.Errorf("erased %d, left %d", a, b)
 	}
-	for table, left := range map[string]int{"threads": 1, "questions": 1, "paragraphs": 1} {
+	for table, left := range map[string]int{"threads": 2, "questions": 2, "paragraphs": 1, "thread_pins": 1} {
 		if n := number("SELECT count(*) FROM research." + table); n != left {
 			t.Errorf("%s holds %d rows", table, n)
 		}

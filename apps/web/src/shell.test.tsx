@@ -53,6 +53,7 @@ function show(path: string, answers: Record<string, unknown>) {
   const root = createRootRoute({
     component: () => (
       <Sidebar
+        onSearch={vi.fn()}
         me={{
           id: "u",
           email: "asha@example.test",
@@ -92,7 +93,12 @@ test("each matter carries its client, and one that waits says so in words", asyn
   show("/", {
     "/api/core/v1/clients": { clients: [{ id: "c", name: "Example Client", matterCount: 2 }] },
     "/api/core/v1/matters": { matters: [matter(1), matter(2, "Other Client")] },
-    "/api/agents/v1/waiting": { runs: [], tasks: [{ matterId: "02" }] },
+    "/api/agents/v1/waiting": {
+      chronologyRuns: [],
+      tasks: [{ id: "t", matterId: "02", threadId: "x", question: "By post?" }],
+      news: [],
+      seenUntil: "2026-12-01T00:00:00Z",
+    },
   });
   const two = (await screen.findByText("Matter 2")).closest("a")!,
     one = screen.getByText("Matter 1").closest("a")!;

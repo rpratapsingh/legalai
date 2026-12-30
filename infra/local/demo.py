@@ -191,9 +191,15 @@ out = {
 
 
 def ask(name, look, *texts):
-    """The small local model finds nothing at times, so there are other ways to ask."""
+    """The small local model finds nothing at times, so there are other ways to ask.
+    Without a place to look it is a question of law without a matter."""
     for text in texts:
-        s = post(f"{RESEARCH}/matters/{m}/questions", {"id": new(), "text": text, "lookIn": look, "confirmed": True})
+        said = {"id": new(), "text": text, "confirmed": True}
+        s = (
+            post(f"{RESEARCH}/matters/{m}/questions", {**said, "lookIn": look})
+            if look
+            else post(f"{RESEARCH}/questions", said)
+        )
         list(nina.stream(f"{RESEARCH}/questions/{s['questionId']}/events"))
         q = nina.call("GET", f"{RESEARCH}/threads/{s['threadId']}")[1]["questions"][-1]
         out["threads"][name] = s["threadId"]
@@ -226,6 +232,14 @@ ask(
     "What sum does the buyer pay for the six looms?",
     "How much does the buyer pay under the supply agreement?",
 )
+ask(
+    "own",
+    None,
+    "Is a confession made to a police officer admissible?",
+    "When may a court quash criminal proceedings?",
+    "Can an employer withhold gratuity without an order?",
+)
+assert nina.call("PUT", f"{RESEARCH}/threads/{out['threads']['law']}/pin")[0] == 204
 t = post(
     base + "/tasks",
     {"id": new(), "text": "When were the looms delivered, and when must the buyer pay?", "confirmed": True},

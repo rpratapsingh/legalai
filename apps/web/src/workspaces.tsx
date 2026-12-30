@@ -39,7 +39,7 @@ export function Workspaces() {
       <div className="flex flex-wrap items-center justify-between gap-4">
         <h1 className="m-0 text-2xl font-semibold tracking-tight">Workspaces</h1>
         {!adding && (
-          <div className="flex gap-2">
+          <div className="flex flex-wrap gap-2">
             <Button quiet onClick={() => setAdding("client")}>
               Add client
             </Button>
@@ -230,18 +230,26 @@ export function ClientPage() {
   );
 }
 
-/** A thread always belongs to a matter, so the matter is chosen first. */
+/** What the address says when a new thread belongs to no matter. */
+const noMatter = "none";
+
 export function NewThread() {
   const { matter } = useSearch({ strict: false });
   const [first] = useState(takeAsked);
   const matters = useMatters();
   const go = useNavigate();
   const choices = recent(matters.data ?? [], matter, Infinity).filter(canEdit);
-  const chosen = choices.find((p) => p.id === matter) ?? choices[0];
+  // Someone without a matter can still ask about the law.
+  const chosen = matter === noMatter ? undefined : (choices.find((p) => p.id === matter) ?? choices[0]);
   const ask = useAsk(
-    chosen?.id ?? "",
+    chosen?.id,
     undefined,
-    (threadId) => void go({ to: "/matters/$matterId/threads/$threadId", params: { matterId: chosen!.id, threadId } }),
+    (threadId, matterId) =>
+      void go(
+        matterId
+          ? { to: "/matters/$matterId/threads/$threadId", params: { matterId, threadId } }
+          : { to: "/threads/$threadId", params: { threadId } },
+      ),
   );
   return (
     <Page>
@@ -249,21 +257,13 @@ export function NewThread() {
         <h1 className="mb-5 text-2xl font-semibold tracking-tight">New thread</h1>
         {matters.isPending && <Waiting>Loading your matters…</Waiting>}
         {matters.error && <ErrorNote error={matters.error} retry={() => void matters.refetch()} />}
-        {matters.data && !chosen && (
-          <p className="text-soft">
-            You have no matter to ask in yet.{" "}
-            <Link to="/" className="text-ink">
-              Open Workspaces
-            </Link>{" "}
-            to create one.
-          </p>
-        )}
-        {chosen && (
+        {matters.data && (
           <>
             <label className="mb-3 flex items-center gap-2 text-[13px] text-soft">
               Matter{" "}
               <select
-                value={chosen.id}
+                disabled={ask.isPending}
+                value={chosen?.id ?? noMatter}
                 onChange={(e) => void go({ to: "/new", search: { matter: e.target.value }, replace: true })}
                 className="min-w-0 flex-1 truncate rounded border border-line bg-page px-2 py-1.5 text-ink"
               >
@@ -272,13 +272,21 @@ export function NewThread() {
                     {p.clientName} / {p.name}
                   </option>
                 ))}
+                <option value={noMatter}>No matter: a question of law</option>
               </select>
             </label>
+            {!chosen && (
+              <p className="mt-0 mb-3 text-[13px] text-soft">
+                It searches Supreme Court judgments, and reads no file of any matter. Only you can see this thread.
+                Leave out names and details of a client: they belong in a matter.
+              </p>
+            )}
             <AskBox
-              key={chosen.id}
+              key={chosen?.id ?? noMatter}
               start={first}
               matter={chosen}
-              label={`Ask about ${chosen.name}`}
+              law={!chosen}
+              label={chosen ? `Ask about ${chosen.name}` : "Ask about the law"}
               busy={ask.isPending}
               error={ask.error}
               onAsk={(asked) => ask.mutateAsync(asked)}

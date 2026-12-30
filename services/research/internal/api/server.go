@@ -95,16 +95,13 @@ func (s *server) Ask(ctx context.Context, r AskRequestObject) (AskResponseObject
 	}
 	files, okFiles := few(r.Body.FileIds, 1000)
 	read, okThreads := few(r.Body.ReadThreads, 3)
-	length := LengthMedium
-	if r.Body.Length != nil {
-		length = *r.Body.Length
-	}
+	length, okLength := lengthOf(r.Body.Length)
 	// Files and "law only" contradict each other, and guessing which was meant would
 	// leave one of them out without saying so.
-	if !okFiles || !okThreads || lookIn == "law" && len(files) > 0 || length != LengthShort && length != LengthMedium && length != LengthLong {
+	if !okFiles || !okThreads || lookIn == "law" && len(files) > 0 || !okLength || r.MatterId == uuid.Nil {
 		return nil, errInvalid
 	}
-	thread, err := s.threads.Start(ctx, authz.From(ctx), threads.Ask{Skill: r.Body.SkillId, Files: files, Threads: read, Length: string(length), ID: r.Body.Id, Matter: r.MatterId, Thread: r.Body.ThreadId, Text: text, Confirmed: r.Body.Confirmed != nil && *r.Body.Confirmed, LookIn: lookIn, Deeper: r.Body.LookDeeper != nil && *r.Body.LookDeeper})
+	thread, err := s.threads.Start(ctx, authz.From(ctx), threads.Ask{Skill: r.Body.SkillId, Files: files, Threads: read, Length: length, ID: r.Body.Id, Matter: r.MatterId, Thread: r.Body.ThreadId, Text: text, Confirmed: r.Body.Confirmed != nil && *r.Body.Confirmed, LookIn: lookIn, Deeper: r.Body.LookDeeper != nil && *r.Body.LookDeeper})
 	return Ask202JSONResponse{QuestionId: r.Body.Id, ThreadId: thread}, err
 }
 
@@ -183,7 +180,7 @@ func (s *server) ListThreads(ctx context.Context, r ListThreadsRequestObject) (L
 func (s *server) GetThread(ctx context.Context, r GetThreadRequestObject) (GetThreadResponseObject, error) {
 	out := Thread{Id: r.ThreadId, Questions: []Question{}}
 	err := s.threads.DB.Write(ctx, authz.From(ctx), func(tx pgx.Tx) error {
-		if err := tx.QueryRow(ctx, `SELECT matter_id, title FROM research.threads WHERE id=$1`, r.ThreadId).Scan(&out.MatterId, &out.Title); err != nil {
+		if err := tx.QueryRow(ctx, `SELECT matter_id, title, EXISTS (SELECT 1 FROM research.thread_pins p WHERE p.thread_id=t.id) FROM research.threads t WHERE id=$1`, r.ThreadId).Scan(&out.MatterId, &out.Title, &out.Pinned); err != nil {
 			return err
 		}
 		rows, err := tx.Query(ctx, `SELECT q.skill, q.id, q.body, q.asked_at, q.status, q.removed, q.keyword_only, q.look_in, q.file_ids, q.length,

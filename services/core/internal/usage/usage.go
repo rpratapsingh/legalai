@@ -26,8 +26,9 @@ import (
 const PageSize = 50
 
 // Row is one line of the report. By says which list it belongs to: job,
-// person, matter, or person-found and matter-found, which count what matches a
-// search and add up what is not on this page.
+// person, matter, no-matter for work that belongs to none, or person-found and
+// matter-found, which count what matches a search and add up what is not on this
+// page.
 type Row struct {
 	By, Name, Client string
 	Restricted       bool
@@ -88,7 +89,7 @@ people AS (
   WHERE p.name ILIKE $3 OR p.email ILIKE $3 GROUP BY p.firm_id, p.id),
 per_matter AS (SELECT u.matter_id, sum(u.calls)::bigint AS calls, sum(u.tokens)::bigint AS tokens FROM u GROUP BY u.matter_id),
 matters AS (
-  SELECT g.calls, g.tokens, a.name, a.client, a.id IS NULL AS gone, coalesce(a.restricted, false) AS hidden
+  SELECT g.matter_id = '00000000-0000-0000-0000-000000000000' AS none, g.calls, g.tokens, a.name, a.client, a.id IS NULL AS gone, coalesce(a.restricted, false) AS hidden
   FROM per_matter g LEFT JOIN core.admin_matters a ON a.id = g.matter_id),
 named AS (
   SELECT m.name, m.client, m.calls, m.tokens, row_number() OVER (ORDER BY m.tokens DESC, m.name, m.client) AS n
@@ -101,7 +102,8 @@ UNION ALL SELECT 'matter', m.name, m.client, false, m.calls, m.tokens, 0 FROM na
 UNION ALL SELECT 'matter-found', '', '', false, coalesce(sum(m.calls) FILTER (WHERE m.n <= $6 OR m.n > $6 + $8), 0)::bigint,
   coalesce(sum(m.tokens) FILTER (WHERE m.n <= $6 OR m.n > $6 + $8), 0)::bigint, count(*) FROM named m
 UNION ALL SELECT 'matter', '', '', true, sum(m.calls)::bigint, sum(m.tokens)::bigint, 0 FROM matters m WHERE $7 AND m.hidden HAVING count(*) > 0
-UNION ALL SELECT 'matter', '', '', false, sum(m.calls)::bigint, sum(m.tokens)::bigint, 0 FROM matters m WHERE $7 AND m.gone AND NOT m.hidden HAVING count(*) > 0
+UNION ALL SELECT 'matter', '', '', false, sum(m.calls)::bigint, sum(m.tokens)::bigint, 0 FROM matters m WHERE $7 AND m.gone AND NOT m.hidden AND NOT m.none HAVING count(*) > 0
+UNION ALL SELECT 'no-matter', '', '', false, m.calls, m.tokens, 0 FROM matters m WHERE $7 AND m.none
 ORDER BY 1, 6 DESC, 2`
 
 // ThisMonth is the firm's limit, if it has one, and the tokens used so far this

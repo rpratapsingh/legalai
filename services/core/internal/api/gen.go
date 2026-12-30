@@ -719,6 +719,31 @@ type FolderName struct {
 	Name string `json:"name"`
 }
 
+// Found defines model for Found.
+type Found struct {
+	Files   []FoundFile   `json:"files"`
+	Matters []FoundMatter `json:"matters"`
+}
+
+// FoundFile defines model for FoundFile.
+type FoundFile struct {
+	Id         openapi_types.UUID `json:"id"`
+	MatterId   openapi_types.UUID `json:"matterId"`
+	MatterName string             `json:"matterName"`
+	Name       string             `json:"name"`
+
+	// Title The title legalAI gave it, if any.
+	Title string `json:"title"`
+}
+
+// FoundMatter defines model for FoundMatter.
+type FoundMatter struct {
+	ClientName   string             `json:"clientName"`
+	Id           openapi_types.UUID `json:"id"`
+	MatterNumber string             `json:"matterNumber"`
+	Name         string             `json:"name"`
+}
+
 // Group defines model for Group.
 type Group struct {
 	Id      openapi_types.UUID   `json:"id"`
@@ -1313,7 +1338,7 @@ type Usage struct {
 	Limit   *int64      `json:"limit,omitempty"`
 	Matters []UsageLine `json:"matters"`
 
-	// MattersFound How many named matters match. Restricted and deleted matters are lines of their own.
+	// MattersFound How many named matters match. Restricted and deleted matters, and use without a matter, are lines of their own.
 	MattersFound int64  `json:"mattersFound"`
 	Month        string `json:"month"`
 
@@ -1534,6 +1559,11 @@ type ChangeReviewRuleJSONBody struct {
 	Text string `json:"text"`
 }
 
+// SearchJSONBody defines body for Search for application/json ContentType.
+type SearchJSONBody struct {
+	Query string `json:"query"`
+}
+
 // SetPasswordCodeJSONBody defines body for SetPasswordCode for application/json ContentType.
 type SetPasswordCodeJSONBody struct {
 	On bool `json:"on"`
@@ -1666,6 +1696,9 @@ type AddReviewRuleJSONRequestBody AddReviewRuleJSONBody
 
 // ChangeReviewRuleJSONRequestBody defines body for ChangeReviewRule for application/json ContentType.
 type ChangeReviewRuleJSONRequestBody ChangeReviewRuleJSONBody
+
+// SearchJSONRequestBody defines body for Search for application/json ContentType.
+type SearchJSONRequestBody SearchJSONBody
 
 // SetPasswordCodeJSONRequestBody defines body for SetPasswordCode for application/json ContentType.
 type SetPasswordCodeJSONRequestBody SetPasswordCodeJSONBody
@@ -1921,6 +1954,12 @@ type ServerInterface interface {
 
 	// (PUT /v1/review-rules/{ruleId})
 	ChangeReviewRule(w http.ResponseWriter, r *http.Request, ruleId openapi_types.UUID)
+
+	// (POST /v1/search)
+	Search(w http.ResponseWriter, r *http.Request)
+
+	// (DELETE /v1/sessions)
+	SignOutEverywhere(w http.ResponseWriter, r *http.Request)
 
 	// (GET /v1/sign-in)
 	GetSignIn(w http.ResponseWriter, r *http.Request)
@@ -2360,6 +2399,16 @@ func (_ Unimplemented) DeleteReviewRule(w http.ResponseWriter, r *http.Request, 
 
 // (PUT /v1/review-rules/{ruleId})
 func (_ Unimplemented) ChangeReviewRule(w http.ResponseWriter, r *http.Request, ruleId openapi_types.UUID) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// (POST /v1/search)
+func (_ Unimplemented) Search(w http.ResponseWriter, r *http.Request) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// (DELETE /v1/sessions)
+func (_ Unimplemented) SignOutEverywhere(w http.ResponseWriter, r *http.Request) {
 	w.WriteHeader(http.StatusNotImplemented)
 }
 
@@ -4695,6 +4744,34 @@ func (siw *ServerInterfaceWrapper) ChangeReviewRule(w http.ResponseWriter, r *ht
 	handler.ServeHTTP(w, r)
 }
 
+// Search operation middleware
+func (siw *ServerInterfaceWrapper) Search(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.Search(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// SignOutEverywhere operation middleware
+func (siw *ServerInterfaceWrapper) SignOutEverywhere(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.SignOutEverywhere(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
 // GetSignIn operation middleware
 func (siw *ServerInterfaceWrapper) GetSignIn(w http.ResponseWriter, r *http.Request) {
 
@@ -5157,6 +5234,12 @@ func HandlerWithOptions(si ServerInterface, options ChiServerOptions) http.Handl
 
 	r.Group(func(r chi.Router) {
 		r.Get(options.BaseURL+"/v1/me", wrapper.GetMe)
+	})
+	r.Group(func(r chi.Router) {
+		r.Post(options.BaseURL+"/v1/search", wrapper.Search)
+	})
+	r.Group(func(r chi.Router) {
+		r.Delete(options.BaseURL+"/v1/sessions", wrapper.SignOutEverywhere)
 	})
 	r.Group(func(r chi.Router) {
 		r.Get(options.BaseURL+"/v1/preferences", wrapper.ListPreferences)
@@ -7078,6 +7161,43 @@ func (response ChangeReviewRule204Response) VisitChangeReviewRuleResponse(w http
 	return nil
 }
 
+type SearchRequestObject struct {
+	Body *SearchJSONRequestBody
+}
+
+type SearchResponseObject interface {
+	VisitSearchResponse(w http.ResponseWriter) error
+}
+
+type Search200JSONResponse Found
+
+func (response Search200JSONResponse) VisitSearchResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type SignOutEverywhereRequestObject struct {
+}
+
+type SignOutEverywhereResponseObject interface {
+	VisitSignOutEverywhereResponse(w http.ResponseWriter) error
+}
+
+type SignOutEverywhere204Response struct {
+}
+
+func (response SignOutEverywhere204Response) VisitSignOutEverywhereResponse(w http.ResponseWriter) error {
+	w.WriteHeader(204)
+	return nil
+}
+
 type GetSignInRequestObject struct {
 }
 
@@ -7575,6 +7695,12 @@ type StrictServerInterface interface {
 
 	// (PUT /v1/review-rules/{ruleId})
 	ChangeReviewRule(ctx context.Context, request ChangeReviewRuleRequestObject) (ChangeReviewRuleResponseObject, error)
+
+	// (POST /v1/search)
+	Search(ctx context.Context, request SearchRequestObject) (SearchResponseObject, error)
+
+	// (DELETE /v1/sessions)
+	SignOutEverywhere(ctx context.Context, request SignOutEverywhereRequestObject) (SignOutEverywhereResponseObject, error)
 
 	// (GET /v1/sign-in)
 	GetSignIn(ctx context.Context, request GetSignInRequestObject) (GetSignInResponseObject, error)
@@ -9904,6 +10030,61 @@ func (sh *strictHandler) ChangeReviewRule(w http.ResponseWriter, r *http.Request
 		sh.options.ResponseErrorHandlerFunc(w, r, err)
 	} else if validResponse, ok := response.(ChangeReviewRuleResponseObject); ok {
 		if err := validResponse.VisitChangeReviewRuleResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// Search operation middleware
+func (sh *strictHandler) Search(w http.ResponseWriter, r *http.Request) {
+	var request SearchRequestObject
+
+	var body SearchJSONRequestBody
+	if err := runtime.BindJSONBody(r, &body); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.Search(ctx, request.(SearchRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "Search")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(SearchResponseObject); ok {
+		if err := validResponse.VisitSearchResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// SignOutEverywhere operation middleware
+func (sh *strictHandler) SignOutEverywhere(w http.ResponseWriter, r *http.Request) {
+	var request SignOutEverywhereRequestObject
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.SignOutEverywhere(ctx, request.(SignOutEverywhereRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "SignOutEverywhere")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(SignOutEverywhereResponseObject); ok {
+		if err := validResponse.VisitSignOutEverywhereResponse(w); err != nil {
 			sh.options.ResponseErrorHandlerFunc(w, r, err)
 		}
 	} else if response != nil {

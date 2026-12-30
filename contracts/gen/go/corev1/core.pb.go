@@ -3738,6 +3738,7 @@ type ReadyFile struct {
 	Name          string                 `protobuf:"bytes,2,opt,name=name,proto3" json:"name,omitempty"`
 	Pages         int32                  `protobuf:"varint,3,opt,name=pages,proto3" json:"pages,omitempty"`
 	UnreadPages   []int32                `protobuf:"varint,4,rep,packed,name=unread_pages,json=unreadPages,proto3" json:"unread_pages,omitempty"` // nobody could read these, so nothing can be said about them
+	ReadyAt       int64                  `protobuf:"varint,5,opt,name=ready_at,json=readyAt,proto3" json:"ready_at,omitempty"`                    // when it was first ready, in microseconds since 1970; 0 when that is not known
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -3798,6 +3799,13 @@ func (x *ReadyFile) GetUnreadPages() []int32 {
 		return x.UnreadPages
 	}
 	return nil
+}
+
+func (x *ReadyFile) GetReadyAt() int64 {
+	if x != nil {
+		return x.ReadyAt
+	}
+	return 0
 }
 
 var File_legalai_core_v1_core_proto protoreflect.FileDescriptor
@@ -4031,12 +4039,13 @@ const file_legalai_core_v1_core_proto_rawDesc = "" +
 	"\x15ListReadyFilesRequest\x12\x1b\n" +
 	"\tmatter_id\x18\x01 \x01(\tR\bmatterId\"J\n" +
 	"\x16ListReadyFilesResponse\x120\n" +
-	"\x05files\x18\x01 \x03(\v2\x1a.legalai.core.v1.ReadyFileR\x05files\"h\n" +
+	"\x05files\x18\x01 \x03(\v2\x1a.legalai.core.v1.ReadyFileR\x05files\"\x83\x01\n" +
 	"\tReadyFile\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\x12\x12\n" +
 	"\x04name\x18\x02 \x01(\tR\x04name\x12\x14\n" +
 	"\x05pages\x18\x03 \x01(\x05R\x05pages\x12!\n" +
-	"\funread_pages\x18\x04 \x03(\x05R\vunreadPages2\xa0\x04\n" +
+	"\funread_pages\x18\x04 \x03(\x05R\vunreadPages\x12\x19\n" +
+	"\bready_at\x18\x05 \x01(\x03R\areadyAt2\xa0\x04\n" +
 	"\x0eFileJobService\x12L\n" +
 	"\aOpenJob\x12\x1f.legalai.core.v1.OpenJobRequest\x1a .legalai.core.v1.OpenJobResponse\x12a\n" +
 	"\x0eReportProgress\x12&.legalai.core.v1.ReportProgressRequest\x1a'.legalai.core.v1.ReportProgressResponse\x12d\n" +

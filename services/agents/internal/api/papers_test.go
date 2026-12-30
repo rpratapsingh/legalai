@@ -83,6 +83,9 @@ func TestTheRequisitionList(t *testing.T) {
 	}
 	is("needed", "1")
 	call(stranger, 404, "GET", base+"/papers", "")
+	news := func(who uuid.UUID) bool {
+		return strings.Contains(call(who, 200, "GET", "/waiting", ""), `"kind":"paper"`)
+	}
 	given := `{"state":"given","fileId":"` + here + `"}`
 	for _, who := range []uuid.UUID{viewer, stranger} {
 		call(who, 404, "PUT", mark, given)
@@ -95,8 +98,14 @@ func TestTheRequisitionList(t *testing.T) {
 
 	call(owner, 204, "PUT", mark, `{"state":"given","fileId":"`+away+`"}`)
 	is("given", "1") // not read yet
+	if news(viewer) {
+		t.Error("a paper is news before it is read")
+	}
 	call(owner, 204, "PUT", mark, given)
 	is("here", "0")
+	if !news(viewer) || news(owner) || news(stranger) {
+		t.Error("a paper that came in is news for the others on the matter only")
+	}
 	if got := call(owner, 200, "GET", base+"/problems", ""); strings.Count(got, `"answered":true`) != 1 {
 		t.Errorf("the problems do not say that a file was given: %s", got)
 	}

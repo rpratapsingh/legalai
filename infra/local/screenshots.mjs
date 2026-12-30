@@ -37,7 +37,11 @@ const shots = [
   ["draft", `/matters/${d.lease}/drafts/${d.draft}`, "Parties"],
   ["contract", `${m}/contract-reviews/${d.review}`, "Disputes"],
   ["facts", `${m}/facts`, "We act for the buyer"],
-  ["preferences", "/preferences", "Begin with the conclusion"],
+  ["settings", "/settings", "Begin with the conclusion"],
+  ["search", "/", "Example Textiles", ["text:Search#last", "find:loom"]],
+  ["bell", "/", "Example Textiles", ["bell"]],
+  ["my-threads", "/threads", "No matter. Only you can see it."],
+  ["law-thread", `/threads/${d.threads.own}`, "Nobody else can see this thread"],
   ["skills", "/skills", "Reply to a legal notice"],
   ["skill-menu", `${m}/threads/${d.threads.warning}`, null, ["type:/"]],
   ["people", `${m}/people`, "Arjun"],
@@ -55,6 +59,12 @@ const shots = [
   ["admin-rules", "/control", "Arjun", ["text:Review rules"]],
   ["admin-signin", "/control", "Arjun", ["text:Sign-in"]],
   ["admin-log", "/control", "Arjun", ["text:Activity#last"]],
+];
+
+// The same, on a screen as wide as a phone.
+const phoneShots = [
+  ["phone-thread", `${m}/threads/${d.threads.warning}`],
+  ["phone-contract", `${m}/contract-reviews/${d.review}`, "Accept"],
 ];
 
 const profile = mkdtempSync(join(tmpdir(), "legalai-shots-"));
@@ -130,6 +140,7 @@ async function open(width = 1360, height = 850) {
 }
 const settled = "!/(Loading|Opening|Checking the next point)…?/.test(document.body.innerText)";
 const finders = {
+  bell: `[...document.querySelectorAll('button[aria-label^="Waiting for you"]')].find((b) => b.offsetParent)`,
   source: `[...document.querySelectorAll("article ul button")].at(0)`,
   cell: `[...document.querySelectorAll("table td button")].find((b) => /2024|Rs|INR/.test(b.innerText))`,
   "answer-call": `[...document.querySelectorAll("table tr")].find((r) => /Answers/.test(r.innerText))?.querySelector("button")`,
@@ -164,11 +175,11 @@ try {
     if (words) await page.until(`document.body.innerText.includes(${JSON.stringify(words)})`, `${name}: ${words}`);
     await page.until(settled, name);
     for (const c of clicks) {
-      if (c.startsWith("type:")) {
-        const box = `document.querySelector("form textarea")`;
-        await page.until(`!!${box}`, `${name}: the ask box`);
+      if (c.startsWith("type:") || c.startsWith("find:")) {
+        const box = `document.querySelector(${JSON.stringify(c.startsWith("find:") ? "[role=dialog] input" : "form textarea")})`;
+        await page.until(`!!${box}`, `${name}: the box`);
         await page.js(
-          `(() => { const t = ${box}; t.focus(); Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, "value").set.call(t, ${JSON.stringify(c.slice(5))}); t.dispatchEvent(new Event("input", { bubbles: true })); })()`,
+          `(() => { const t = ${box}; t.focus(); Object.getOwnPropertyDescriptor(Object.getPrototypeOf(t), "value").set.call(t, ${JSON.stringify(c.slice(5))}); t.dispatchEvent(new Event("input", { bubbles: true })); })()`,
         );
         await sleep(1500);
         continue;
@@ -180,6 +191,18 @@ try {
     await page.until(settled, name);
     await sleep(500);
     await page.picture(name);
+  }
+  if (phoneShots.some(([name]) => wanted(name))) {
+    const phone = await open(390, 640);
+    await signIn(phone, "nina@north.test");
+    for (const [name, path, words] of phoneShots) {
+      if (!wanted(name)) continue;
+      await phone.go(path);
+      if (words) await phone.until(`document.body.innerText.includes(${JSON.stringify(words)})`, `${name}: ${words}`);
+      await phone.until(settled, name);
+      await sleep(800);
+      await phone.picture(name);
+    }
   }
   if (d.panel && wanted("word")) {
     // a review whose edits fit the text in our stand-in for Word

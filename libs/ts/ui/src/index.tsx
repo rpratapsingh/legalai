@@ -6,6 +6,7 @@ import type { ButtonHTMLAttributes, InputHTMLAttributes, ReactNode, Ref } from "
 export {
   ArrowLeft,
   ArrowUpDown,
+  Bell,
   BookOpen,
   Check,
   ChevronDown,
@@ -17,10 +18,12 @@ export {
   LayoutGrid,
   LoaderCircle,
   Menu,
+  MessagesSquare,
   Paperclip,
   Search,
   Settings,
   SquarePen,
+  Star,
   TriangleAlert,
   X,
 } from "lucide-react";

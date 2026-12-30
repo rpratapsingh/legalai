@@ -646,13 +646,13 @@ func (e MatterFormKind) Valid() bool {
 
 // Defines values for NewChronologyRunRecipe.
 const (
-	Chronology NewChronologyRunRecipe = "chronology"
+	NewChronologyRunRecipeChronology NewChronologyRunRecipe = "chronology"
 )
 
 // Valid indicates whether the value is a known member of the NewChronologyRunRecipe enum.
 func (e NewChronologyRunRecipe) Valid() bool {
 	switch e {
-	case Chronology:
+	case NewChronologyRunRecipeChronology:
 		return true
 	default:
 		return false
@@ -671,6 +671,42 @@ func (e NewPartVersionKind) Valid() bool {
 	case NewPartVersionKindImprove:
 		return true
 	case NewPartVersionKindQuestion:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for NewsKind.
+const (
+	NewsKindCaseSummary    NewsKind = "case_summary"
+	NewsKindChronology     NewsKind = "chronology"
+	NewsKindContractReview NewsKind = "contract_review"
+	NewsKindDraft          NewsKind = "draft"
+	NewsKindPaper          NewsKind = "paper"
+	NewsKindProblems       NewsKind = "problems"
+	NewsKindTable          NewsKind = "table"
+	NewsKindTask           NewsKind = "task"
+)
+
+// Valid indicates whether the value is a known member of the NewsKind enum.
+func (e NewsKind) Valid() bool {
+	switch e {
+	case NewsKindCaseSummary:
+		return true
+	case NewsKindChronology:
+		return true
+	case NewsKindContractReview:
+		return true
+	case NewsKindDraft:
+		return true
+	case NewsKindPaper:
+		return true
+	case NewsKindProblems:
+		return true
+	case NewsKindTable:
+		return true
+	case NewsKindTask:
 		return true
 	default:
 		return false
@@ -2194,6 +2230,23 @@ type NewWrittenVersion struct {
 	Title     *string            `json:"title,omitempty"`
 }
 
+// News Work this person started that has finished, or a missing paper a colleague gave that can now be read. Newest first, from the last 14 days.
+type News struct {
+	At     time.Time `json:"at"`
+	Failed bool      `json:"failed"`
+
+	// Id What to open: the thread, table, review or draft. The run, summary or paper for the rest.
+	Id       openapi_types.UUID `json:"id"`
+	Kind     NewsKind           `json:"kind"`
+	MatterId openapi_types.UUID `json:"matterId"`
+
+	// Title Empty when the kind says it all.
+	Title string `json:"title"`
+}
+
+// NewsKind defines model for News.Kind.
+type NewsKind string
+
 // OutlineSection defines model for OutlineSection.
 type OutlineSection struct {
 	// Ask What it should hold beyond the template's words.
@@ -2789,7 +2842,11 @@ type Topic string
 // WaitingList defines model for WaitingList.
 type WaitingList struct {
 	ChronologyRuns []ChronologyRun `json:"chronologyRuns"`
-	Tasks          []WaitingTask   `json:"tasks"`
+	News           []News          `json:"news"`
+
+	// SeenUntil News up to here was seen before.
+	SeenUntil time.Time     `json:"seenUntil"`
+	Tasks     []WaitingTask `json:"tasks"`
 }
 
 // WaitingTask defines model for WaitingTask.
@@ -3064,6 +3121,11 @@ type ExportTableParams struct {
 	As As `form:"as" json:"as"`
 }
 
+// SeeNewsJSONBody defines body for SeeNews for application/json ContentType.
+type SeeNewsJSONBody struct {
+	Until time.Time `json:"until"`
+}
+
 // GetWrittenDocumentParams defines parameters for GetWrittenDocument.
 type GetWrittenDocumentParams struct {
 	// Version An earlier version. The one in use when left out.
@@ -3183,6 +3245,9 @@ type ReviewTimeLimitJSONRequestBody = Decision
 
 // SetTimeLimitStartJSONRequestBody defines body for SetTimeLimitStart for application/json ContentType.
 type SetTimeLimitStartJSONRequestBody = TimeLimitStart
+
+// SeeNewsJSONRequestBody defines body for SeeNews for application/json ContentType.
+type SeeNewsJSONRequestBody SeeNewsJSONBody
 
 // SetWrittenDocumentReadyJSONRequestBody defines body for SetWrittenDocumentReady for application/json ContentType.
 type SetWrittenDocumentReadyJSONRequestBody = WrittenReady
@@ -3426,6 +3491,9 @@ type ServerInterface interface {
 
 	// (GET /v1/waiting)
 	ListWaiting(w http.ResponseWriter, r *http.Request)
+
+	// (POST /v1/waiting/seen)
+	SeeNews(w http.ResponseWriter, r *http.Request)
 
 	// (GET /v1/written-documents/{documentId})
 	GetWrittenDocument(w http.ResponseWriter, r *http.Request, documentId WrittenDocumentId, params GetWrittenDocumentParams)
@@ -3836,6 +3904,11 @@ func (_ Unimplemented) SetTimeLimitStart(w http.ResponseWriter, r *http.Request,
 
 // (GET /v1/waiting)
 func (_ Unimplemented) ListWaiting(w http.ResponseWriter, r *http.Request) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// (POST /v1/waiting/seen)
+func (_ Unimplemented) SeeNews(w http.ResponseWriter, r *http.Request) {
 	w.WriteHeader(http.StatusNotImplemented)
 }
 
@@ -5993,6 +6066,20 @@ func (siw *ServerInterfaceWrapper) ListWaiting(w http.ResponseWriter, r *http.Re
 	handler.ServeHTTP(w, r)
 }
 
+// SeeNews operation middleware
+func (siw *ServerInterfaceWrapper) SeeNews(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.SeeNews(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
 // GetWrittenDocument operation middleware
 func (siw *ServerInterfaceWrapper) GetWrittenDocument(w http.ResponseWriter, r *http.Request) {
 
@@ -6297,6 +6384,9 @@ func HandlerWithOptions(si ServerInterface, options ChiServerOptions) http.Handl
 
 	r.Group(func(r chi.Router) {
 		r.Get(options.BaseURL+"/v1/waiting", wrapper.ListWaiting)
+	})
+	r.Group(func(r chi.Router) {
+		r.Post(options.BaseURL+"/v1/waiting/seen", wrapper.SeeNews)
 	})
 	r.Group(func(r chi.Router) {
 		r.Get(options.BaseURL+"/v1/matters/{matterId}/chronology-runs", wrapper.ListChronologyRuns)
@@ -8151,6 +8241,22 @@ func (response ListWaiting200JSONResponse) VisitListWaitingResponse(w http.Respo
 	return err
 }
 
+type SeeNewsRequestObject struct {
+	Body *SeeNewsJSONRequestBody
+}
+
+type SeeNewsResponseObject interface {
+	VisitSeeNewsResponse(w http.ResponseWriter) error
+}
+
+type SeeNews204Response struct {
+}
+
+func (response SeeNews204Response) VisitSeeNewsResponse(w http.ResponseWriter) error {
+	w.WriteHeader(204)
+	return nil
+}
+
 type GetWrittenDocumentRequestObject struct {
 	DocumentId WrittenDocumentId `json:"documentId"`
 	Params     GetWrittenDocumentParams
@@ -8525,6 +8631,9 @@ type StrictServerInterface interface {
 
 	// (GET /v1/waiting)
 	ListWaiting(ctx context.Context, request ListWaitingRequestObject) (ListWaitingResponseObject, error)
+
+	// (POST /v1/waiting/seen)
+	SeeNews(ctx context.Context, request SeeNewsRequestObject) (SeeNewsResponseObject, error)
 
 	// (GET /v1/written-documents/{documentId})
 	GetWrittenDocument(ctx context.Context, request GetWrittenDocumentRequestObject) (GetWrittenDocumentResponseObject, error)
@@ -10863,6 +10972,37 @@ func (sh *strictHandler) ListWaiting(w http.ResponseWriter, r *http.Request) {
 		sh.options.ResponseErrorHandlerFunc(w, r, err)
 	} else if validResponse, ok := response.(ListWaitingResponseObject); ok {
 		if err := validResponse.VisitListWaitingResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// SeeNews operation middleware
+func (sh *strictHandler) SeeNews(w http.ResponseWriter, r *http.Request) {
+	var request SeeNewsRequestObject
+
+	var body SeeNewsJSONRequestBody
+	if err := runtime.BindJSONBody(r, &body); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.SeeNews(ctx, request.(SeeNewsRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "SeeNews")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(SeeNewsResponseObject); ok {
+		if err := validResponse.VisitSeeNewsResponse(w); err != nil {
 			sh.options.ResponseErrorHandlerFunc(w, r, err)
 		}
 	} else if response != nil {

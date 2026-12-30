@@ -22,6 +22,7 @@ func (s *server) GetUsage(ctx context.Context, r GetUsageRequestObject) (GetUsag
 	out := Usage{Month: month.Format("2006-01"), Jobs: []UsageLine{}, People: []UsageLine{}, Matters: []UsageLine{}}
 	err := s.db.Read(ctx, who(ctx), func(tx pgx.Tx) error {
 		var rest, restMatters UsageMore
+		named := int64(0) // the lines that are one matter each
 		q := usage.Query{Month: month, People: searched(r.Params.People), PeoplePage: pageOf(r.Params.PeoplePage),
 			Matters: searched(r.Params.Matters), MattersPage: pageOf(r.Params.MattersPage)}
 		if err := usage.Report(ctx, tx, q, func(row usage.Row) error {
@@ -38,11 +39,16 @@ func (s *server) GetUsage(ctx context.Context, r GetUsageRequestObject) (GetUsag
 				out.Tokens += l.Tokens
 			case "person":
 				out.People = append(out.People, l)
+			case "no-matter":
+				l.Name = "Without a matter"
+				out.Matters = append(out.Matters, l)
 			default:
 				if l.Restricted {
 					l.Name = "Restricted matters"
 				} else if l.Name == "" {
-					l.Name = gone
+					l.Name = "Deleted matters"
+				} else {
+					named++
 				}
 				out.Matters = append(out.Matters, l)
 			}
@@ -57,12 +63,6 @@ func (s *server) GetUsage(ctx context.Context, r GetUsageRequestObject) (GetUsag
 			}
 		}
 		if out.MoreMatters != nil {
-			named := int64(0)
-			for _, m := range out.Matters {
-				if !m.Restricted && m.Name != gone {
-					named++
-				}
-			}
 			if out.MoreMatters.Count = out.MattersFound - named; out.MoreMatters.Count <= 0 {
 				out.MoreMatters = nil
 			}
@@ -77,9 +77,6 @@ func (s *server) GetUsage(ctx context.Context, r GetUsageRequestObject) (GetUsag
 func (s *server) SetUsageLimit(ctx context.Context, r SetUsageLimitRequestObject) (SetUsageLimitResponseObject, error) {
 	return SetUsageLimit204Response{}, s.db.Write(ctx, who(ctx), func(tx pgx.Tx) error { return usage.SetLimit(ctx, tx, r.Body.Tokens) })
 }
-
-// gone names the line for matters deleted since, and work outside any matter.
-const gone = "Deleted matters and work outside a matter"
 
 // searched is a search as typed, without the spaces around it.
 func searched(s *string) string {

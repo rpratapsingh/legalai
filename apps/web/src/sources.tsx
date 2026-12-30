@@ -161,7 +161,7 @@ export function Chip({ children, onRemove, remove }: { children: string; onRemov
 const lengths: Record<Length, string> = { short: "Short answer", medium: "", long: "Long answer" };
 
 /** What the lawyer chose for a question, under its words. Nothing when all was left as it is. */
-export function Chosen({ matterId, of }: { matterId: string; of: Question | Task }) {
+export function Chosen({ matterId, of, plain }: { matterId: string; of: Question | Task; plain?: boolean }) {
   const files = useMatterFiles(matterId, of.fileIds.length > 0);
   const threads = useThreads(matterId, of.readThreads.length > 0);
   const names = of.fileIds.map((id) => files.data?.find((f) => f.id === id)?.name ?? "a file that is no longer here");
@@ -179,5 +179,6 @@ export function Chosen({ matterId, of }: { matterId: string; of: Question | Task
     lengths[of.length],
   ].filter(Boolean);
   if (lines.length === 0) return null;
-  return <p className="-mt-3 mb-4 ml-auto w-fit max-w-[85%] text-right text-xs text-soft">{lines.join(" · ")}</p>;
+  const look = plain ? "m-0 mb-1 text-soft" : "-mt-3 mb-4 ml-auto w-fit max-w-[85%] text-right text-xs text-soft";
+  return <p className={look}>{lines.join(" · ")}</p>;
 }

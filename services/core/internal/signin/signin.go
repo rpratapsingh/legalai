@@ -14,6 +14,7 @@ import (
 	"legalai.local/legalai/libs/go/rpcerr"
 	"log/slog"
 	"net/http"
+	"net/url"
 	"strings"
 	"sync"
 	"time"
@@ -37,7 +38,9 @@ const (
 
 // Provider is one login, such as a firm's own directory. IDP names the firm's
 // directory at a service that stands in front of several, such as Amazon Cognito.
-type Provider struct{ Name, Issuer, ClientID, ClientSecret, IDP string }
+// PasswordPath is where that service lets someone set a new password, on the same
+// host as its sign-in page. Empty when it has no such page.
+type Provider struct{ Name, Issuer, ClientID, ClientSecret, IDP, PasswordPath string }
 
 type Config struct {
 	Main                 Provider
@@ -151,20 +154,39 @@ func (h *Handler) Login(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, "Sign-in is not available right now. Try again.", http.StatusServiceUnavailable)
 		return
 	}
+	h.send(w, r, l, to, "")
+}
+
+// send starts a sign-in at a login, or at another page of the same service that ends
+// in one.
+func (h *Handler) send(w http.ResponseWriter, r *http.Request, l *login, to, path string) {
 	oauth, _, err := l.ready()
 	if err != nil {
-		slog.ErrorContext(r.Context(), "a login does not answer", "login", name)
+		slog.ErrorContext(r.Context(), "a login does not answer", "login", l.Name)
 		http.Error(w, "Your firm's login does not answer right now. Try again.", http.StatusServiceUnavailable)
 		return
 	}
+	age := 600
+	if path != "" {
+		age = 1800 // a code has to arrive by email first
+	}
 	state, nonce, verifier := random(), random(), oauth2.GenerateVerifier()
-	http.SetCookie(w, h.cookie(flowCookie, strings.Join([]string{state, nonce, verifier, name, to}, "|"), flowPath, 600))
+	http.SetCookie(w, h.cookie(flowCookie, strings.Join([]string{state, nonce, verifier, l.Name, to}, "|"), flowPath, age))
 	w.Header().Set("Cache-Control", "no-store")
 	extra := []oauth2.AuthCodeOption{oidc.Nonce(nonce), oauth2.S256ChallengeOption(verifier)}
 	if l.IDP != "" {
 		extra = append(extra, oauth2.SetAuthURLParam("identity_provider", l.IDP))
 	}
-	http.Redirect(w, r, oauth.AuthCodeURL(state, extra...), http.StatusSeeOther)
+	page, err := url.Parse(oauth.AuthCodeURL(state, extra...))
+	if err != nil {
+		slog.ErrorContext(r.Context(), "a login names a page that is not an address", "login", l.Name)
+		http.Error(w, "Sign-in is not available right now. Try again.", http.StatusServiceUnavailable)
+		return
+	}
+	if path != "" {
+		page.Path = path
+	}
+	http.Redirect(w, r, page.String(), http.StatusSeeOther)
 }
 
 func (h *Handler) Callback(w http.ResponseWriter, r *http.Request) {

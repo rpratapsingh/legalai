@@ -42,6 +42,9 @@ func TestUsageAndItsLimit(t *testing.T) {
 	if u.Tokens != 90 || u.ThisMonth != 90 || u.Limit != nil || len(u.Jobs) != 2 || u.Jobs[0].Name != "drafting" || u.People[0].Name != "Asha" || u.Matters[0].Name != "Matter" || u.Matters[0].Client != "Client" {
 		t.Errorf("the admin sees %+v", u)
 	}
+	if len(u.Matters) != 2 || u.Matters[1].Name != "Without a matter" || u.Matters[1].Tokens != 20 {
+		t.Errorf("a question of law is not a deleted matter: %+v", u.Matters)
+	}
 	if old := read(o.boss, "/usage?month=2020-01"); old.Tokens != 0 || old.ThisMonth != 90 {
 		t.Errorf("an old month: %+v", old)
 	}
@@ -98,8 +101,9 @@ func TestUsageSendsTheTopFiftyAndAddsUpTheRest(t *testing.T) {
 			walled = matter
 		}
 	}
-	o.used(o.firm, o.asha, uuid.Nil, "embedding", 7) // outside any matter
-	total += 7
+	o.used(o.firm, o.asha, uuid.Nil, "embedding", 7)  // outside any matter
+	o.used(o.firm, o.asha, uuid.New(), "drafting", 8) // its matter is erased
+	total += 15
 	second := uuid.New()
 	o.sql("INSERT INTO core.people (id,firm_id,email,is_admin) VALUES ($1,$2,'second@f.test',true)", second, o.firm)
 	group := uuid.New()
@@ -133,8 +137,11 @@ func TestUsageSendsTheTopFiftyAndAddsUpTheRest(t *testing.T) {
 			t.Errorf("people: %d lines, first %q, more %+v", len(u.People), u.People[0].Name, u.MorePeople)
 		}
 	}
+	has := func(lines []UsageLine, name string, tokens int64) bool {
+		return slices.ContainsFunc(lines, func(l UsageLine) bool { return strings.HasPrefix(l.Name, name) && l.Tokens == tokens })
+	}
 	all := read(o.boss)
-	if all.Matters[0].Name != "Matter 60" || all.MoreMatters == nil || all.MoreMatters.Count != 10 || !slices.ContainsFunc(all.Matters, func(l UsageLine) bool { return strings.HasPrefix(l.Name, "Deleted matters") }) {
+	if all.Matters[0].Name != "Matter 60" || all.MoreMatters == nil || all.MoreMatters.Count != 10 || !has(all.Matters, "Deleted matters", 8) || !has(all.Matters, "Without a matter", 7) {
 		t.Errorf("the admin's matters: first %q, more %+v", all.Matters[0].Name, all.MoreMatters)
 	}
 	// The next page, and a search, each with what is left added up.

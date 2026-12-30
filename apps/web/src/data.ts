@@ -3,6 +3,7 @@ import {
   ApiError,
   type Client,
   core,
+  type ListedThread,
   type Me,
   type Matter,
   type MatterFile,
@@ -44,9 +45,20 @@ export const useThreads = (matterId: string, wanted = true) =>
 /** This person's skills, and those the firm approved. */
 export const useSkills = (wanted = true) =>
   useQuery<SkillList>({ queryKey: ["skills"], enabled: wanted, queryFn: () => read(core.GET("/v1/skills")) });
-/** Plans and questions that need this person, in any matter. */
+/** The threads this person asked in or pinned, pinned ones first. */
+export const useMyThreads = () =>
+  useQuery<ListedThread[]>({
+    queryKey: ["my-threads"],
+    queryFn: async () => (await read(research.GET("/v1/threads"))).threads,
+  });
+/** Plans and questions that need this person, in any matter, and what has finished
+ *  since. Asked again each minute, while the page is in front. */
 export const useWaiting = () =>
-  useQuery<WaitingList>({ queryKey: ["waiting"], queryFn: () => read(agents.GET("/v1/waiting")) });
+  useQuery<WaitingList>({
+    queryKey: ["waiting"],
+    queryFn: () => read(agents.GET("/v1/waiting")),
+    refetchInterval: (q) => (gone(q.state.error) ? false : 60_000),
+  });
 export const waitsIn = (w: WaitingList | undefined, matterId: string) => ({
   dates: w?.chronologyRuns?.some((r) => r.matterId === matterId) ?? false,
   threads: w?.tasks?.some((t) => t.matterId === matterId) ?? false,

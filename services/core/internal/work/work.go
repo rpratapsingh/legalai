@@ -86,14 +86,15 @@ func (s *Server) ListReadyFiles(ctx context.Context, in *pb.ListReadyFilesReques
 	}
 	out := &pb.ListReadyFilesResponse{}
 	if err := s.DB.Write(ctx, authz.From(ctx), func(tx pgx.Tx) error {
-		rows, err := tx.Query(ctx, `SELECT id::text, name, pages, ARRAY(SELECT (regexp_match(w, '^page ([0-9]+): could not be read'))[1]::int FROM jsonb_array_elements_text(warnings) w WHERE w ~ '^page [0-9]+: could not be read')
+		rows, err := tx.Query(ctx, `SELECT id::text, name, pages, ARRAY(SELECT (regexp_match(w, '^page ([0-9]+): could not be read'))[1]::int FROM jsonb_array_elements_text(warnings) w WHERE w ~ '^page [0-9]+: could not be read'),
+			coalesce((SELECT (extract(epoch FROM s.at) * 1000000)::bigint FROM core.file_steps s WHERE s.firm_id = files.firm_id AND s.file_id = files.id AND s.step = 'ready'), 0)
 			FROM core.files WHERE matter_id=$1 AND status='ready' ORDER BY created_at, id`, matter)
 		if err != nil {
 			return err
 		}
 		out.Files, err = pgx.CollectRows(rows, func(row pgx.CollectableRow) (*pb.ReadyFile, error) {
 			d := &pb.ReadyFile{}
-			return d, row.Scan(&d.Id, &d.Name, &d.Pages, &d.UnreadPages)
+			return d, row.Scan(&d.Id, &d.Name, &d.Pages, &d.UnreadPages, &d.ReadyAt)
 		})
 		return err
 	}); err != nil {
