@@ -167,8 +167,10 @@ var ModelGatewayService_ServiceDesc = grpc.ServiceDesc{
 }
 
 const (
-	RecordService_ListCalls_FullMethodName = "/legalai.modelgw.v1.RecordService/ListCalls"
-	RecordService_GetCall_FullMethodName   = "/legalai.modelgw.v1.RecordService/GetCall"
+	RecordService_ListCalls_FullMethodName  = "/legalai.modelgw.v1.RecordService/ListCalls"
+	RecordService_GetCall_FullMethodName    = "/legalai.modelgw.v1.RecordService/GetCall"
+	RecordService_SumWork_FullMethodName    = "/legalai.modelgw.v1.RecordService/SumWork"
+	RecordService_ListRoutes_FullMethodName = "/legalai.modelgw.v1.RecordService/ListRoutes"
 )
 
 // RecordServiceClient is the client API for RecordService service.
@@ -181,6 +183,9 @@ const (
 type RecordServiceClient interface {
 	ListCalls(ctx context.Context, in *ListCallsRequest, opts ...grpc.CallOption) (*ListCallsResponse, error)
 	GetCall(ctx context.Context, in *GetCallRequest, opts ...grpc.CallOption) (*GetCallResponse, error)
+	// These two are for a firm's admins and hold figures only, never a word.
+	SumWork(ctx context.Context, in *SumWorkRequest, opts ...grpc.CallOption) (*SumWorkResponse, error)
+	ListRoutes(ctx context.Context, in *ListRoutesRequest, opts ...grpc.CallOption) (*ListRoutesResponse, error)
 }
 
 type recordServiceClient struct {
@@ -211,6 +216,26 @@ func (c *recordServiceClient) GetCall(ctx context.Context, in *GetCallRequest, o
 	return out, nil
 }
 
+func (c *recordServiceClient) SumWork(ctx context.Context, in *SumWorkRequest, opts ...grpc.CallOption) (*SumWorkResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(SumWorkResponse)
+	err := c.cc.Invoke(ctx, RecordService_SumWork_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *recordServiceClient) ListRoutes(ctx context.Context, in *ListRoutesRequest, opts ...grpc.CallOption) (*ListRoutesResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(ListRoutesResponse)
+	err := c.cc.Invoke(ctx, RecordService_ListRoutes_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
 // RecordServiceServer is the server API for RecordService service.
 // All implementations must embed UnimplementedRecordServiceServer
 // for forward compatibility.
@@ -221,6 +246,9 @@ func (c *recordServiceClient) GetCall(ctx context.Context, in *GetCallRequest, o
 type RecordServiceServer interface {
 	ListCalls(context.Context, *ListCallsRequest) (*ListCallsResponse, error)
 	GetCall(context.Context, *GetCallRequest) (*GetCallResponse, error)
+	// These two are for a firm's admins and hold figures only, never a word.
+	SumWork(context.Context, *SumWorkRequest) (*SumWorkResponse, error)
+	ListRoutes(context.Context, *ListRoutesRequest) (*ListRoutesResponse, error)
 	mustEmbedUnimplementedRecordServiceServer()
 }
 
@@ -236,6 +264,12 @@ func (UnimplementedRecordServiceServer) ListCalls(context.Context, *ListCallsReq
 }
 func (UnimplementedRecordServiceServer) GetCall(context.Context, *GetCallRequest) (*GetCallResponse, error) {
 	return nil, status.Error(codes.Unimplemented, "method GetCall not implemented")
+}
+func (UnimplementedRecordServiceServer) SumWork(context.Context, *SumWorkRequest) (*SumWorkResponse, error) {
+	return nil, status.Error(codes.Unimplemented, "method SumWork not implemented")
+}
+func (UnimplementedRecordServiceServer) ListRoutes(context.Context, *ListRoutesRequest) (*ListRoutesResponse, error) {
+	return nil, status.Error(codes.Unimplemented, "method ListRoutes not implemented")
 }
 func (UnimplementedRecordServiceServer) mustEmbedUnimplementedRecordServiceServer() {}
 func (UnimplementedRecordServiceServer) testEmbeddedByValue()                       {}
@@ -294,6 +328,42 @@ func _RecordService_GetCall_Handler(srv interface{}, ctx context.Context, dec fu
 	return interceptor(ctx, in, info, handler)
 }
 
+func _RecordService_SumWork_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(SumWorkRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(RecordServiceServer).SumWork(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: RecordService_SumWork_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(RecordServiceServer).SumWork(ctx, req.(*SumWorkRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _RecordService_ListRoutes_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(ListRoutesRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(RecordServiceServer).ListRoutes(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: RecordService_ListRoutes_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(RecordServiceServer).ListRoutes(ctx, req.(*ListRoutesRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
 // RecordService_ServiceDesc is the grpc.ServiceDesc for RecordService service.
 // It's only intended for direct use with grpc.RegisterService,
 // and not to be introspected or modified (even as a copy)
@@ -308,6 +378,14 @@ var RecordService_ServiceDesc = grpc.ServiceDesc{
 		{
 			MethodName: "GetCall",
 			Handler:    _RecordService_GetCall_Handler,
+		},
+		{
+			MethodName: "SumWork",
+			Handler:    _RecordService_SumWork_Handler,
+		},
+		{
+			MethodName: "ListRoutes",
+			Handler:    _RecordService_ListRoutes_Handler,
 		},
 	},
 	Streams:  []grpc.StreamDesc{},

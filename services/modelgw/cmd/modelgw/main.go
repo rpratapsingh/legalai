@@ -110,7 +110,7 @@ func run() error {
 	defer s.Meter.Close()
 	s.Records = store
 	pb.RegisterModelGatewayServiceServer(g, s)
-	kept := &modelcalls.Server{Store: store, Key: ed25519.PublicKey(key)}
+	kept := &modelcalls.Server{Store: store, Key: ed25519.PublicKey(key), Routes: table}
 	pb.RegisterRecordServiceServer(g, kept)
 	pb.RegisterRecordEraseServiceServer(g, kept)
 	go func() { <-ctx.Done(); g.GracefulStop() }()

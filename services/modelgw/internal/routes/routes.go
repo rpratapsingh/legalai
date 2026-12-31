@@ -26,6 +26,10 @@ type Route struct {
 	Thinking        string   `yaml:"thinking"`       // "off" for short checks; otherwise the model decides
 	TimeoutSeconds  int      `yaml:"timeout_seconds"`
 	Needs           []string `yaml:"needs"`
+	// Prices are in US dollars for a million tokens. Without them a call has no cost.
+	InputPrice  float64 `yaml:"input_price"`
+	CachedPrice float64 `yaml:"cached_price"` // of input read from the provider's cache
+	OutputPrice float64 `yaml:"output_price"`
 }
 
 func (r Route) Timeout() time.Duration { return time.Duration(r.TimeoutSeconds) * time.Second }
@@ -104,6 +108,9 @@ func Parse(raw []byte) (*Table, error) {
 			if !slices.Contains(can, n) {
 				bad(job, "needs %q, which %s cannot do", n, route.Provider)
 			}
+		}
+		if route.InputPrice < 0 || route.CachedPrice < 0 || route.OutputPrice < 0 || route.InputPrice == 0 && route.OutputPrice+route.CachedPrice > 0 {
+			bad(job, "prices start with input_price, and none is below zero")
 		}
 		if job == "embedding" && route.Dimensions <= 0 {
 			bad(job, "dimensions must be set")

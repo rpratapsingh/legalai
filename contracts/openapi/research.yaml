@@ -76,6 +76,19 @@ paths:
       operationId: getModelCall
       description: "Exactly what one model call sent and got back. Opening it is written to the activity log."
       responses: { "200": { description: ok, content: { application/json: { schema: { $ref: "#/components/schemas/ModelCall" } } } } }
+  /v1/technical/questions:
+    get:
+      operationId: listTechnicalQuestions
+      description: "For admins; anyone else gets not found. The firm's quick questions, newest first, 50 at a time: when, who, which matter, how each ended and what it took. Never a word of a question or an answer. Questions without a matter are left out."
+      parameters:
+        - { name: state, in: query, description: Only those in this state., schema: { $ref: "#/components/schemas/TechnicalState" } }
+        - { name: before, in: query, description: "The last one already shown, to read further back.", schema: { type: string, format: uuid } }
+      responses: { "200": { description: ok, content: { application/json: { schema: { $ref: "#/components/schemas/TechnicalQuestions" } } } } }
+  /v1/technical/models:
+    get:
+      operationId: listTechnicalModels
+      description: "For admins; anyone else gets not found. Which model does each kind of work, as our settings have it."
+      responses: { "200": { description: ok, content: { application/json: { schema: { $ref: "#/components/schemas/TechnicalModels" } } } } }
   /v1/act-sections/{versionId}:
     parameters: [{ name: versionId, in: path, required: true, schema: { type: string, format: uuid } }]
     get:
@@ -95,6 +108,16 @@ components:
     ThreadId: { name: threadId, in: path, required: true, schema: { type: string, format: uuid } }
   schemas:
     Status: { type: string, enum: [running, answered, nothing_found, refused, needs_confirmation, stopped, failed] }
+    TechnicalState: { type: string, enum: [running, answered, nothing_found, refused, needs_confirmation, stopped, failed] }
+    WorkStage:
+      type: object
+      description: "What one model did in one kind of work. Figures only."
+      required: [job, provider, model, calls, failed, repeats, inputTokens, outputTokens, cachedTokens, ms, dollars, unpriced]
+      properties: { job: { type: string }, provider: { type: string }, model: { type: string }, calls: { type: integer, format: int64 }, failed: { type: integer, format: int64, description: "Failed, declined or cut short." }, repeats: { type: integer, format: int64, description: Tries after the first. }, inputTokens: { type: integer, format: int64 }, outputTokens: { type: integer, format: int64 }, cachedTokens: { type: integer, format: int64, description: "Part of inputTokens, read from the provider's cache." }, ms: { type: integer, format: int64 }, dollars: { type: number, format: double, description: Of the calls that have a price. }, unpriced: { type: integer, format: int64, description: Calls without a price. } }
+    TechnicalQuestion: { type: object, required: [id, at, state, person, matter, client, restricted, removed, retried, stages], properties: { id: { type: string, format: uuid }, at: { type: string, format: date-time }, finishedAt: { type: string, format: date-time }, state: { $ref: "#/components/schemas/TechnicalState" }, person: { type: string }, matter: { type: string, description: Empty for a restricted matter. }, client: { type: string }, restricted: { type: boolean, description: A wall keeps this admin from the matter. }, removed: { type: integer, description: Paragraphs left out because a check failed. }, retried: { type: boolean, description: The answer was written a second time. }, stages: { type: array, items: { $ref: "#/components/schemas/WorkStage" } } } }
+    TechnicalQuestions: { type: object, required: [questions, more, figures], properties: { questions: { type: array, items: { $ref: "#/components/schemas/TechnicalQuestion" } }, more: { type: boolean }, figures: { type: boolean, description: "Whether the model gateway answered. If not, every list of stages is empty." } } }
+    TechnicalModel: { type: object, required: [job, provider, model, fallback, contextTokens, maxOutputTokens], properties: { job: { type: string }, provider: { type: string, description: none when the job is switched off. }, model: { type: string }, fallback: { type: string, description: The job whose model steps in when this one is busy. }, contextTokens: { type: integer, format: int64 }, maxOutputTokens: { type: integer, format: int64 } } }
+    TechnicalModels: { type: object, required: [profile, models], properties: { profile: { type: string }, models: { type: array, items: { $ref: "#/components/schemas/TechnicalModel" } } } }
     ModelCallSummary:
       type: object
       required: [id, at, personId, work, reference, kind, job, provider, model, inputTokens, outputTokens, cachedTokens, ms, attempts, outcome, erased]

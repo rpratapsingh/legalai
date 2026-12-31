@@ -28,6 +28,7 @@ import (
 	"legalai.local/legalai/libs/go/firmdb"
 	"legalai.local/legalai/libs/go/telemetry"
 	"legalai.local/legalai/libs/go/usage"
+	"legalai.local/legalai/services/modelgw/internal/routes"
 )
 
 // Store writes as modelgw_record, which may only start and finish a record, and
@@ -186,8 +187,9 @@ func (c *Call) Finish(model string, input, output, cached int64, outcome string)
 type Server struct {
 	pb.UnimplementedRecordServiceServer
 	pb.UnimplementedRecordEraseServiceServer
-	Store *Store
-	Key   ed25519.PublicKey
+	Store  *Store
+	Key    ed25519.PublicKey
+	Routes *routes.Table
 }
 
 func (s *Server) who(ctx context.Context) (authz.AccessScope, error) {

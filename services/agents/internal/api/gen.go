@@ -1367,6 +1367,42 @@ func (e TaskStepStatus) Valid() bool {
 	}
 }
 
+// Defines values for TechnicalState.
+const (
+	TechnicalStateAnswered          TechnicalState = "answered"
+	TechnicalStateFailed            TechnicalState = "failed"
+	TechnicalStateNeedsConfirmation TechnicalState = "needs_confirmation"
+	TechnicalStateNothingFound      TechnicalState = "nothing_found"
+	TechnicalStateRefused           TechnicalState = "refused"
+	TechnicalStateStopped           TechnicalState = "stopped"
+	TechnicalStateWaiting           TechnicalState = "waiting"
+	TechnicalStateWorking           TechnicalState = "working"
+)
+
+// Valid indicates whether the value is a known member of the TechnicalState enum.
+func (e TechnicalState) Valid() bool {
+	switch e {
+	case TechnicalStateAnswered:
+		return true
+	case TechnicalStateFailed:
+		return true
+	case TechnicalStateNeedsConfirmation:
+		return true
+	case TechnicalStateNothingFound:
+		return true
+	case TechnicalStateRefused:
+		return true
+	case TechnicalStateStopped:
+		return true
+	case TechnicalStateWaiting:
+		return true
+	case TechnicalStateWorking:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for TimeLimitStartFrom.
 const (
 	TimeLimitStartFromFile    TimeLimitStartFrom = "file"
@@ -2875,6 +2911,45 @@ type TaskStep struct {
 // TaskStepStatus defines model for TaskStep.Status.
 type TaskStepStatus string
 
+// TechnicalState defines model for TechnicalState.
+type TechnicalState string
+
+// TechnicalTask defines model for TechnicalTask.
+type TechnicalTask struct {
+	At         time.Time          `json:"at"`
+	Client     string             `json:"client"`
+	FinishedAt *time.Time         `json:"finishedAt,omitempty"`
+	Id         openapi_types.UUID `json:"id"`
+
+	// Matter Empty for a restricted matter.
+	Matter string `json:"matter"`
+	Person string `json:"person"`
+
+	// Removed Paragraphs left out because a check failed.
+	Removed int `json:"removed"`
+
+	// Repaired Points the second reader had repaired.
+	Repaired int `json:"repaired"`
+
+	// Restricted A wall keeps this admin from the matter.
+	Restricted bool           `json:"restricted"`
+	Stages     []WorkStage    `json:"stages"`
+	State      TechnicalState `json:"state"`
+	Tools      []ToolUse      `json:"tools"`
+	Turns      int            `json:"turns"`
+
+	// WaitedSeconds Time spent waiting for the lawyer.
+	WaitedSeconds int64 `json:"waitedSeconds"`
+}
+
+// TechnicalTasks defines model for TechnicalTasks.
+type TechnicalTasks struct {
+	// Figures Whether the model gateway answered. If not, every list of stages is empty.
+	Figures bool            `json:"figures"`
+	More    bool            `json:"more"`
+	Tasks   []TechnicalTask `json:"tasks"`
+}
+
 // TimeLimit A time limit such as "within fifteen days of receipt". The words and the sentence are exactly as the document
 // has them. The end date is not in the document: our code worked it out, and a lawyer must confirm it.
 type TimeLimit struct {
@@ -2914,6 +2989,15 @@ type TimeLimitStart struct {
 	Day string `json:"day"`
 }
 
+// ToolUse defines model for ToolUse.
+type ToolUse struct {
+	Calls  int64 `json:"calls"`
+	Failed int64 `json:"failed"`
+
+	// Tool unknown when the model asked for a tool that does not exist.
+	Tool string `json:"tool"`
+}
+
 // Topic What the date is about, from the words of its sentence. Our code decides it, not a model.
 type Topic string
 
@@ -2951,6 +3035,31 @@ type WorkItem struct {
 // WorkList defines model for WorkList.
 type WorkList struct {
 	Work []WorkItem `json:"work"`
+}
+
+// WorkStage What one model did in one kind of work. Figures only.
+type WorkStage struct {
+	// CachedTokens Part of inputTokens, read from the provider's cache.
+	CachedTokens int64 `json:"cachedTokens"`
+	Calls        int64 `json:"calls"`
+
+	// Dollars Of the calls that have a price.
+	Dollars float64 `json:"dollars"`
+
+	// Failed Failed, declined or cut short.
+	Failed       int64  `json:"failed"`
+	InputTokens  int64  `json:"inputTokens"`
+	Job          string `json:"job"`
+	Model        string `json:"model"`
+	Ms           int64  `json:"ms"`
+	OutputTokens int64  `json:"outputTokens"`
+	Provider     string `json:"provider"`
+
+	// Repeats Tries after the first.
+	Repeats int64 `json:"repeats"`
+
+	// Unpriced Calls without a price.
+	Unpriced int64 `json:"unpriced"`
 }
 
 // WrittenBlock One paragraph, heading or point of a list. Sourced passed the checks, check is open until a lawyer settles it, lawyer was written by a person.
@@ -3197,6 +3306,15 @@ type SettleProblemJSONBodySettled string
 // ExportTableParams defines parameters for ExportTable.
 type ExportTableParams struct {
 	As As `form:"as" json:"as"`
+}
+
+// ListTechnicalTasksParams defines parameters for ListTechnicalTasks.
+type ListTechnicalTasksParams struct {
+	// State Only those in this state.
+	State *TechnicalState `form:"state,omitempty" json:"state,omitempty"`
+
+	// Before The last one already shown, to read further back.
+	Before *openapi_types.UUID `form:"before,omitempty" json:"before,omitempty"`
 }
 
 // SeeNewsJSONBody defines body for SeeNews for application/json ContentType.
@@ -3560,6 +3678,9 @@ type ServerInterface interface {
 
 	// (POST /v1/tasks/{taskId}/stop)
 	StopTask(w http.ResponseWriter, r *http.Request, taskId TaskId)
+
+	// (GET /v1/technical/tasks)
+	ListTechnicalTasks(w http.ResponseWriter, r *http.Request, params ListTechnicalTasksParams)
 
 	// (PUT /v1/time-limits/{itemId}/review)
 	ReviewTimeLimit(w http.ResponseWriter, r *http.Request, itemId ItemId)
@@ -3967,6 +4088,11 @@ func (_ Unimplemented) ReplyToTask(w http.ResponseWriter, r *http.Request, taskI
 
 // (POST /v1/tasks/{taskId}/stop)
 func (_ Unimplemented) StopTask(w http.ResponseWriter, r *http.Request, taskId TaskId) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// (GET /v1/technical/tasks)
+func (_ Unimplemented) ListTechnicalTasks(w http.ResponseWriter, r *http.Request, params ListTechnicalTasksParams) {
 	w.WriteHeader(http.StatusNotImplemented)
 }
 
@@ -6078,6 +6204,52 @@ func (siw *ServerInterfaceWrapper) StopTask(w http.ResponseWriter, r *http.Reque
 	handler.ServeHTTP(w, r)
 }
 
+// ListTechnicalTasks operation middleware
+func (siw *ServerInterfaceWrapper) ListTechnicalTasks(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params ListTechnicalTasksParams
+
+	// ------------- Optional query parameter "state" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "state", r.URL.Query(), &params.State, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "state"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "state", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "before" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "before", r.URL.Query(), &params.Before, runtime.BindQueryParameterOptions{Type: "string", Format: "uuid"})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "before"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "before", Err: err})
+		}
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ListTechnicalTasks(w, r, params)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
 // ReviewTimeLimit operation middleware
 func (siw *ServerInterfaceWrapper) ReviewTimeLimit(w http.ResponseWriter, r *http.Request) {
 
@@ -6460,6 +6632,9 @@ func HandlerWithOptions(si ServerInterface, options ChiServerOptions) http.Handl
 		ErrorHandlerFunc:   options.ErrorHandlerFunc,
 	}
 
+	r.Group(func(r chi.Router) {
+		r.Get(options.BaseURL+"/v1/technical/tasks", wrapper.ListTechnicalTasks)
+	})
 	r.Group(func(r chi.Router) {
 		r.Get(options.BaseURL+"/v1/waiting", wrapper.ListWaiting)
 	})
@@ -8264,6 +8439,28 @@ func (response StopTask202Response) VisitStopTaskResponse(w http.ResponseWriter)
 	return nil
 }
 
+type ListTechnicalTasksRequestObject struct {
+	Params ListTechnicalTasksParams
+}
+
+type ListTechnicalTasksResponseObject interface {
+	VisitListTechnicalTasksResponse(w http.ResponseWriter) error
+}
+
+type ListTechnicalTasks200JSONResponse TechnicalTasks
+
+func (response ListTechnicalTasks200JSONResponse) VisitListTechnicalTasksResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
 type ReviewTimeLimitRequestObject struct {
 	ItemId ItemId `json:"itemId"`
 	Body   *ReviewTimeLimitJSONRequestBody
@@ -8700,6 +8897,9 @@ type StrictServerInterface interface {
 
 	// (POST /v1/tasks/{taskId}/stop)
 	StopTask(ctx context.Context, request StopTaskRequestObject) (StopTaskResponseObject, error)
+
+	// (GET /v1/technical/tasks)
+	ListTechnicalTasks(ctx context.Context, request ListTechnicalTasksRequestObject) (ListTechnicalTasksResponseObject, error)
 
 	// (PUT /v1/time-limits/{itemId}/review)
 	ReviewTimeLimit(ctx context.Context, request ReviewTimeLimitRequestObject) (ReviewTimeLimitResponseObject, error)
@@ -10960,6 +11160,32 @@ func (sh *strictHandler) StopTask(w http.ResponseWriter, r *http.Request, taskId
 		sh.options.ResponseErrorHandlerFunc(w, r, err)
 	} else if validResponse, ok := response.(StopTaskResponseObject); ok {
 		if err := validResponse.VisitStopTaskResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// ListTechnicalTasks operation middleware
+func (sh *strictHandler) ListTechnicalTasks(w http.ResponseWriter, r *http.Request, params ListTechnicalTasksParams) {
+	var request ListTechnicalTasksRequestObject
+
+	request.Params = params
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.ListTechnicalTasks(ctx, request.(ListTechnicalTasksRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "ListTechnicalTasks")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(ListTechnicalTasksResponseObject); ok {
+		if err := validResponse.VisitListTechnicalTasksResponse(w); err != nil {
 			sh.options.ResponseErrorHandlerFunc(w, r, err)
 		}
 	} else if response != nil {

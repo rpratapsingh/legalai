@@ -90,7 +90,7 @@ test("the last admin cannot go, and the reason is given", async () => {
 test("a matter without an owner gets one, and never the admin", async () => {
   const sent = serve(firm());
   show(<ControlCenter />);
-  await userEvent.click(await screen.findByRole("button", { name: /Matters without an owner/ }));
+  await userEvent.click(await screen.findByRole("button", { name: /Without an owner/ }));
   const choose = await screen.findByLabelText("New owner of Mill dispute");
   await waitFor(() =>
     expect(

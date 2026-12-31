@@ -38,6 +38,8 @@ the code would differ, the screen's word wins.
 | The only service that reaches the internet | not shown | none | none | service and package `outbound` |
 | A matter for which nothing is searched outside | Never search outside | `/matters/{matterId}/kept-inside`, `keptInside` | `core.matters_kept_inside` | `KeptInside` |
 | A case as its court's site shows it | the court's record, Start from a court record | `/courts`, `/court-record` | not kept | `CourtRecord` |
+| Figures about questions and tasks, without their words | Technical | `/technical/questions`, `/technical/tasks`, `/technical/models` | views `admin_questions`, `admin_tasks`, `admin_task_tools`, `admin_calls` | `Technical` |
+| One kind of work a model does for a question | stage | `stages`, `job` | `job` | `WorkStage` |
 | A thread kept at the top | pinned, the star | `/threads/{threadId}/pin`, `pinned` | `research.thread_pins` | `ListedThread` |
 | Everything a person can find | Search | `/search`, `/threads/search` | not kept | `Search`, `SearchThreads` |
 | What waits for a person, and what is new for them | the bell, Waiting for you | `/waiting`, `news`, `/waiting/seen` | `agents.waiting_seen` | `News` |

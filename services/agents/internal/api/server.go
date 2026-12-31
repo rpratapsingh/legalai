@@ -75,7 +75,9 @@ type Needs struct {
 	Preferences corepb.PreferenceServiceClient
 	// Models fills in a new matter's form from a lawyer's description.
 	Models mpb.ModelGatewayServiceClient
-	Key    ed25519.PublicKey
+	// Records is the gateway's too: what the model calls of a task took.
+	Records mpb.RecordServiceClient
+	Key     ed25519.PublicKey
 }
 
 func New(n Needs) http.Handler {

@@ -14,6 +14,11 @@ const jobs: Record<string, string> = {
   date_sorting: "Sorting dates",
   embedding: "Making text searchable",
   drafting: "Drafting",
+  second_reader: "Reading the answer a second time",
+  query_rewrite: "Wording a question or a search",
+  rerank: "Putting search results in order",
+  ocr: "Reading scanned pages",
+  vision_ocr: "Reading the hardest pages",
 };
 /** Plain words for a kind of work. One we have no words for still reads well. */
 export const jobName = (job: string) => jobs[job] ?? job.replaceAll("_", " ").replace(/^./, (c) => c.toUpperCase());

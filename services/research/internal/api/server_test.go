@@ -82,6 +82,7 @@ func (e *engine) Run(ctx context.Context, q answer.Question, out answer.Out) (an
 }
 
 type world struct {
+	figures                 *gatewayFigures
 	t                       *testing.T
 	url                     string
 	key                     ed25519.PrivateKey
@@ -118,7 +119,8 @@ func setup(t *testing.T) *world {
 	w.svc.Beat = 20 * time.Millisecond
 	pub, key, _ := ed25519.GenerateKey(nil)
 	w.key = key
-	srv := httptest.NewServer(New(w.svc, w.law, nil, nil, rewriter{}, pub))
+	w.figures = &gatewayFigures{}
+	srv := httptest.NewServer(New(w.svc, w.law, nil, w.figures, rewriter{}, pub))
 	t.Cleanup(srv.Close)
 	t.Cleanup(func() { c, cancel := context.WithCancel(ctx); cancel(); w.svc.Close(c) })
 	w.url = srv.URL

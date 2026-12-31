@@ -331,6 +331,39 @@ func (e Status) Valid() bool {
 	}
 }
 
+// Defines values for TechnicalState.
+const (
+	TechnicalStateAnswered          TechnicalState = "answered"
+	TechnicalStateFailed            TechnicalState = "failed"
+	TechnicalStateNeedsConfirmation TechnicalState = "needs_confirmation"
+	TechnicalStateNothingFound      TechnicalState = "nothing_found"
+	TechnicalStateRefused           TechnicalState = "refused"
+	TechnicalStateRunning           TechnicalState = "running"
+	TechnicalStateStopped           TechnicalState = "stopped"
+)
+
+// Valid indicates whether the value is a known member of the TechnicalState enum.
+func (e TechnicalState) Valid() bool {
+	switch e {
+	case TechnicalStateAnswered:
+		return true
+	case TechnicalStateFailed:
+		return true
+	case TechnicalStateNeedsConfirmation:
+		return true
+	case TechnicalStateNothingFound:
+		return true
+	case TechnicalStateRefused:
+		return true
+	case TechnicalStateRunning:
+		return true
+	case TechnicalStateStopped:
+		return true
+	default:
+		return false
+	}
+}
+
 // ActSection defines model for ActSection.
 type ActSection struct {
 	Act string `json:"act"`
@@ -814,6 +847,60 @@ type Started struct {
 // Status defines model for Status.
 type Status string
 
+// TechnicalModel defines model for TechnicalModel.
+type TechnicalModel struct {
+	ContextTokens int64 `json:"contextTokens"`
+
+	// Fallback The job whose model steps in when this one is busy.
+	Fallback        string `json:"fallback"`
+	Job             string `json:"job"`
+	MaxOutputTokens int64  `json:"maxOutputTokens"`
+	Model           string `json:"model"`
+
+	// Provider none when the job is switched off.
+	Provider string `json:"provider"`
+}
+
+// TechnicalModels defines model for TechnicalModels.
+type TechnicalModels struct {
+	Models  []TechnicalModel `json:"models"`
+	Profile string           `json:"profile"`
+}
+
+// TechnicalQuestion defines model for TechnicalQuestion.
+type TechnicalQuestion struct {
+	At         time.Time          `json:"at"`
+	Client     string             `json:"client"`
+	FinishedAt *time.Time         `json:"finishedAt,omitempty"`
+	Id         openapi_types.UUID `json:"id"`
+
+	// Matter Empty for a restricted matter.
+	Matter string `json:"matter"`
+	Person string `json:"person"`
+
+	// Removed Paragraphs left out because a check failed.
+	Removed int `json:"removed"`
+
+	// Restricted A wall keeps this admin from the matter.
+	Restricted bool `json:"restricted"`
+
+	// Retried The answer was written a second time.
+	Retried bool           `json:"retried"`
+	Stages  []WorkStage    `json:"stages"`
+	State   TechnicalState `json:"state"`
+}
+
+// TechnicalQuestions defines model for TechnicalQuestions.
+type TechnicalQuestions struct {
+	// Figures Whether the model gateway answered. If not, every list of stages is empty.
+	Figures   bool                `json:"figures"`
+	More      bool                `json:"more"`
+	Questions []TechnicalQuestion `json:"questions"`
+}
+
+// TechnicalState defines model for TechnicalState.
+type TechnicalState string
+
 // Thread defines model for Thread.
 type Thread struct {
 	Id openapi_types.UUID `json:"id"`
@@ -848,6 +935,31 @@ type ThreadSummary struct {
 	Title          string              `json:"title"`
 }
 
+// WorkStage What one model did in one kind of work. Figures only.
+type WorkStage struct {
+	// CachedTokens Part of inputTokens, read from the provider's cache.
+	CachedTokens int64 `json:"cachedTokens"`
+	Calls        int64 `json:"calls"`
+
+	// Dollars Of the calls that have a price.
+	Dollars float64 `json:"dollars"`
+
+	// Failed Failed, declined or cut short.
+	Failed       int64  `json:"failed"`
+	InputTokens  int64  `json:"inputTokens"`
+	Job          string `json:"job"`
+	Model        string `json:"model"`
+	Ms           int64  `json:"ms"`
+	OutputTokens int64  `json:"outputTokens"`
+	Provider     string `json:"provider"`
+
+	// Repeats Tries after the first.
+	Repeats int64 `json:"repeats"`
+
+	// Unpriced Calls without a price.
+	Unpriced int64 `json:"unpriced"`
+}
+
 // MatterId defines model for MatterId.
 type MatterId = openapi_types.UUID
 
@@ -876,6 +988,15 @@ type ListModelCallsParams struct {
 // SectionNotesJSONBody defines body for SectionNotes for application/json ContentType.
 type SectionNotesJSONBody struct {
 	Text string `json:"text"`
+}
+
+// ListTechnicalQuestionsParams defines parameters for ListTechnicalQuestions.
+type ListTechnicalQuestionsParams struct {
+	// State Only those in this state.
+	State *TechnicalState `form:"state,omitempty" json:"state,omitempty"`
+
+	// Before The last one already shown, to read further back.
+	Before *openapi_types.UUID `form:"before,omitempty" json:"before,omitempty"`
 }
 
 // SearchThreadsJSONBody defines body for SearchThreads for application/json ContentType.
@@ -933,6 +1054,12 @@ type ServerInterface interface {
 
 	// (POST /v1/section-notes)
 	SectionNotes(w http.ResponseWriter, r *http.Request)
+
+	// (GET /v1/technical/models)
+	ListTechnicalModels(w http.ResponseWriter, r *http.Request)
+
+	// (GET /v1/technical/questions)
+	ListTechnicalQuestions(w http.ResponseWriter, r *http.Request, params ListTechnicalQuestionsParams)
 
 	// (GET /v1/threads)
 	ListMyThreads(w http.ResponseWriter, r *http.Request)
@@ -1008,6 +1135,16 @@ func (_ Unimplemented) Stop(w http.ResponseWriter, r *http.Request, questionId Q
 
 // (POST /v1/section-notes)
 func (_ Unimplemented) SectionNotes(w http.ResponseWriter, r *http.Request) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// (GET /v1/technical/models)
+func (_ Unimplemented) ListTechnicalModels(w http.ResponseWriter, r *http.Request) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// (GET /v1/technical/questions)
+func (_ Unimplemented) ListTechnicalQuestions(w http.ResponseWriter, r *http.Request, params ListTechnicalQuestionsParams) {
 	w.WriteHeader(http.StatusNotImplemented)
 }
 
@@ -1359,6 +1496,66 @@ func (siw *ServerInterfaceWrapper) SectionNotes(w http.ResponseWriter, r *http.R
 	handler.ServeHTTP(w, r)
 }
 
+// ListTechnicalModels operation middleware
+func (siw *ServerInterfaceWrapper) ListTechnicalModels(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ListTechnicalModels(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// ListTechnicalQuestions operation middleware
+func (siw *ServerInterfaceWrapper) ListTechnicalQuestions(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params ListTechnicalQuestionsParams
+
+	// ------------- Optional query parameter "state" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "state", r.URL.Query(), &params.State, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "state"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "state", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "before" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "before", r.URL.Query(), &params.Before, runtime.BindQueryParameterOptions{Type: "string", Format: "uuid"})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "before"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "before", Err: err})
+		}
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ListTechnicalQuestions(w, r, params)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
 // ListMyThreads operation middleware
 func (siw *ServerInterfaceWrapper) ListMyThreads(w http.ResponseWriter, r *http.Request) {
 
@@ -1651,6 +1848,12 @@ func HandlerWithOptions(si ServerInterface, options ChiServerOptions) http.Handl
 		r.Get(options.BaseURL+"/v1/matters/{matterId}/model-calls/{callId}", wrapper.GetModelCall)
 	})
 	r.Group(func(r chi.Router) {
+		r.Get(options.BaseURL+"/v1/technical/questions", wrapper.ListTechnicalQuestions)
+	})
+	r.Group(func(r chi.Router) {
+		r.Get(options.BaseURL+"/v1/technical/models", wrapper.ListTechnicalModels)
+	})
+	r.Group(func(r chi.Router) {
 		r.Get(options.BaseURL+"/v1/act-sections/{versionId}", wrapper.GetActSection)
 	})
 	r.Group(func(r chi.Router) {
@@ -1901,6 +2104,49 @@ func (response SectionNotes200JSONResponse) VisitSectionNotesResponse(w http.Res
 	return err
 }
 
+type ListTechnicalModelsRequestObject struct {
+}
+
+type ListTechnicalModelsResponseObject interface {
+	VisitListTechnicalModelsResponse(w http.ResponseWriter) error
+}
+
+type ListTechnicalModels200JSONResponse TechnicalModels
+
+func (response ListTechnicalModels200JSONResponse) VisitListTechnicalModelsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListTechnicalQuestionsRequestObject struct {
+	Params ListTechnicalQuestionsParams
+}
+
+type ListTechnicalQuestionsResponseObject interface {
+	VisitListTechnicalQuestionsResponse(w http.ResponseWriter) error
+}
+
+type ListTechnicalQuestions200JSONResponse TechnicalQuestions
+
+func (response ListTechnicalQuestions200JSONResponse) VisitListTechnicalQuestionsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
 type ListMyThreadsRequestObject struct {
 }
 
@@ -2049,6 +2295,12 @@ type StrictServerInterface interface {
 
 	// (POST /v1/section-notes)
 	SectionNotes(ctx context.Context, request SectionNotesRequestObject) (SectionNotesResponseObject, error)
+
+	// (GET /v1/technical/models)
+	ListTechnicalModels(ctx context.Context, request ListTechnicalModelsRequestObject) (ListTechnicalModelsResponseObject, error)
+
+	// (GET /v1/technical/questions)
+	ListTechnicalQuestions(ctx context.Context, request ListTechnicalQuestionsRequestObject) (ListTechnicalQuestionsResponseObject, error)
 
 	// (GET /v1/threads)
 	ListMyThreads(ctx context.Context, request ListMyThreadsRequestObject) (ListMyThreadsResponseObject, error)
@@ -2417,6 +2669,56 @@ func (sh *strictHandler) SectionNotes(w http.ResponseWriter, r *http.Request) {
 		sh.options.ResponseErrorHandlerFunc(w, r, err)
 	} else if validResponse, ok := response.(SectionNotesResponseObject); ok {
 		if err := validResponse.VisitSectionNotesResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// ListTechnicalModels operation middleware
+func (sh *strictHandler) ListTechnicalModels(w http.ResponseWriter, r *http.Request) {
+	var request ListTechnicalModelsRequestObject
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.ListTechnicalModels(ctx, request.(ListTechnicalModelsRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "ListTechnicalModels")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(ListTechnicalModelsResponseObject); ok {
+		if err := validResponse.VisitListTechnicalModelsResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// ListTechnicalQuestions operation middleware
+func (sh *strictHandler) ListTechnicalQuestions(w http.ResponseWriter, r *http.Request, params ListTechnicalQuestionsParams) {
+	var request ListTechnicalQuestionsRequestObject
+
+	request.Params = params
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.ListTechnicalQuestions(ctx, request.(ListTechnicalQuestionsRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "ListTechnicalQuestions")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(ListTechnicalQuestionsResponseObject); ok {
+		if err := validResponse.VisitListTechnicalQuestionsResponse(w); err != nil {
 			sh.options.ResponseErrorHandlerFunc(w, r, err)
 		}
 	} else if response != nil {

@@ -4,6 +4,23 @@
  */
 
 export interface paths {
+    "/v1/technical/tasks": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** @description For admins; anyone else gets not found. The firm's longer tasks, newest first, 50 at a time: when, who, which matter, how each ended and what it took. Never a word of a request, a step or an answer. */
+        get: operations["listTechnicalTasks"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/waiting": {
         parameters: {
             query?: never;
@@ -2532,6 +2549,88 @@ export interface components {
             description: string;
         };
         /** @enum {string} */
+        TechnicalState: "working" | "waiting" | "answered" | "nothing_found" | "refused" | "needs_confirmation" | "stopped" | "failed";
+        /** @description What one model did in one kind of work. Figures only. */
+        WorkStage: {
+            job: string;
+            provider: string;
+            model: string;
+            /** Format: int64 */
+            calls: number;
+            /**
+             * Format: int64
+             * @description Failed, declined or cut short.
+             */
+            failed: number;
+            /**
+             * Format: int64
+             * @description Tries after the first.
+             */
+            repeats: number;
+            /** Format: int64 */
+            inputTokens: number;
+            /** Format: int64 */
+            outputTokens: number;
+            /**
+             * Format: int64
+             * @description Part of inputTokens, read from the provider's cache.
+             */
+            cachedTokens: number;
+            /** Format: int64 */
+            ms: number;
+            /**
+             * Format: double
+             * @description Of the calls that have a price.
+             */
+            dollars: number;
+            /**
+             * Format: int64
+             * @description Calls without a price.
+             */
+            unpriced: number;
+        };
+        ToolUse: {
+            /** @description unknown when the model asked for a tool that does not exist. */
+            tool: string;
+            /** Format: int64 */
+            calls: number;
+            /** Format: int64 */
+            failed: number;
+        };
+        TechnicalTask: {
+            /** Format: uuid */
+            id: string;
+            /** Format: date-time */
+            at: string;
+            /** Format: date-time */
+            finishedAt?: string;
+            state: components["schemas"]["TechnicalState"];
+            person: string;
+            /** @description Empty for a restricted matter. */
+            matter: string;
+            client: string;
+            /** @description A wall keeps this admin from the matter. */
+            restricted: boolean;
+            /**
+             * Format: int64
+             * @description Time spent waiting for the lawyer.
+             */
+            waitedSeconds: number;
+            turns: number;
+            /** @description Paragraphs left out because a check failed. */
+            removed: number;
+            /** @description Points the second reader had repaired. */
+            repaired: number;
+            tools: components["schemas"]["ToolUse"][];
+            stages: components["schemas"]["WorkStage"][];
+        };
+        TechnicalTasks: {
+            tasks: components["schemas"]["TechnicalTask"][];
+            more: boolean;
+            /** @description Whether the model gateway answered. If not, every list of stages is empty. */
+            figures: boolean;
+        };
+        /** @enum {string} */
         Priority: "high" | "medium" | "low";
         /**
          * @description given: a file was given for it, and is not read yet, could not be read, or is no longer in the matter.
@@ -2623,6 +2722,31 @@ export interface components {
 }
 export type $defs = Record<string, never>;
 export interface operations {
+    listTechnicalTasks: {
+        parameters: {
+            query?: {
+                /** @description Only those in this state. */
+                state?: components["schemas"]["TechnicalState"];
+                /** @description The last one already shown, to read further back. */
+                before?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description ok */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TechnicalTasks"];
+                };
+            };
+        };
+    };
     listWaiting: {
         parameters: {
             query?: never;
