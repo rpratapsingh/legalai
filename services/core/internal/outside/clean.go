@@ -46,6 +46,7 @@ const (
 	ones    = `(?:one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve|thirteen|fourteen|fifteen|sixteen|seventeen|eighteen|nineteen|twenty|thirty|forty|fifty|sixty|seventy|eighty|ninety|half|quarter|a)`
 	first   = `(?:(?:twenty|thirty)[\s-]+)?(?:first|second|third|fourth|fifth|sixth|seventh|eighth|ninth|tenth|eleventh|twelfth|thirteenth|fourteenth|fifteenth|sixteenth|seventeenth|eighteenth|nineteenth|twentieth|thirtieth)`
 	big     = `(?:hundred|thousand|lakhs?|lacs?|crores?|karod|hazaa?r|millions?|billions?)`
+	counted = `(?:cheques?|units?|shares?|bags?|boxes|cartons|pieces|pcs|sets|items|goods|machines?|looms?|vehicles?|trucks?|cars|flats?|plots?|shops?|rooms|houses|acres?|hectares?|bighas?|kathas?|cents|guntas?|yards|metres?|meters?|feet|km|kms|kilometres?|kg|kgs|grams?|gms|tonnes?|tons?|litres?|quintals?|workers|workmen|employees|persons|people|tenants|buyers|investors|instalments|installments|invoices|bills|receipts|times)`
 	section = `\d{1,3}[A-Za-z]{0,3}(?:\(\w{1,4}\))*`
 )
 

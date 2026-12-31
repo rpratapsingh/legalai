@@ -130,8 +130,8 @@ func TestTheFilesOwnWordsAndNamesAreFound(t *testing.T) {
 	}
 	for search, want := range map[string]string{
 		"kavita late delivery of looms": "kavita",
-		"tamarind road pereira refusal": "tamarind,road,pereira",
-		"payment on delivery interest":  "", // only ever begins a sentence or stands in a heading
+		"tamarind road pereira refusal": "pereira", // trees and roads are ordinary words
+		"payment on delivery interest":  "",        // only ever begins a sentence or stands in a heading
 		"negotiable instruments act":    "",
 		"loss of a client":              "",
 	} {
@@ -146,8 +146,21 @@ func TestTheFilesOwnWordsAndNamesAreFound(t *testing.T) {
 		"shanthakumars payment":        "shanthakumars",
 		"dsouza payment late":          "dsouza",
 		"payment late":                 "",
+		"harsh penalty cheque":         "",
 	} {
 		if got := strings.Join(NamesIn(search, hard), ","); got != want {
+			t.Errorf("%q: %q", search, got)
+		}
+	}
+	paper := []string{"DEVRAJ PILLAI ... Petitioner\nName: Kuttan\nWitness: Harsh, aged 40\nVelayudhan signed.\nVelayudhan left.\nThe Supplier shall, subject to Force Majeure, pay Liquidated Damages on Termination, Delay or Dispute under the SARFAESI Act."}
+	for search, want := range map[string]string{
+		"devraj pillai petition":                  "devraj,pillai",
+		"kuttan velayudhan loan":                  "kuttan,velayudhan",
+		"harsh treatment":                         "harsh",
+		"force majeure termination delay":         "",
+		"liquidated damages sarfaesi act dispute": "",
+	} {
+		if got := strings.Join(NamesIn(search, paper), ","); got != want {
 			t.Errorf("%q: %q", search, got)
 		}
 	}
@@ -159,6 +172,59 @@ func TestTheFilesOwnWordsAndNamesAreFound(t *testing.T) {
 	} {
 		if got := strings.Join(Copied(search, files), ","); got != want {
 			t.Errorf("%q: %q", search, got)
+		}
+	}
+}
+
+// Typical searches must come through whole, beside parties and a contract as firms have them.
+func TestOrdinaryLegalSearchesAreLeftAlone(t *testing.T) {
+	c := New(Names{Parties: []string{"Harish Mehta", "Sunrise Steel Traders Pvt Ltd", "Lakshmi Narayan Agarwal", "Kaveri Constructions LLP"}, Titles: []string{"Unpaid price of steel"}})
+	files := []string{"SUPPLY AGREEMENT\nThis Agreement is made between Sunrise Steel Traders and Mr. Harish Mehta (the Purchaser). The Vendor shall give Possession, subject to Force Majeure.\nLiquidated Damages: for each week of Delay. Specific Performance and Injunction are open to either Party. Any Dispute goes to Arbitration at Chennai under the Arbitration and Conciliation Act, 1996. Termination needs Notice. Indemnity and Limitation of Liability apply. Confidentiality survives."}
+	for _, search := range strings.Split(`section 138 proceedings against a director who resigned
+section 34 objections limitation condonation of delay
+section 482 powers quashing of a criminal case
+article 21 rights speedy trial
+section 5 applies to arbitration appeals
+section 5 may be invoked for condonation of delay
+section 17 does not bar interim relief
+specific performance readiness and willingness
+liquidated damages without proof of loss
+force majeure and frustration of contract
+termination of contract without notice
+dishonour of cheque security cheque defence
+delay in delivery time essence of contract
+possession of flat delay compensation homebuyer
+harsh penalty clause unconscionable bargain
+dispute arbitrable fraud allegations
+injunction against invocation of bank guarantee
+limitation for suit on unpaid invoice
+unstamped agreement arbitration clause enforceable
+order 39 rules 1 and 2 temporary injunction balance of convenience
+order 7 rule 11 rejection of plaint cause of action
+sections 420 and 406 cheating breach of contract distinction
+anticipatory bail economic offences
+SARFAESI Act section 13(4) secured creditor possession
+Consumer Protection Act, 2019 deficiency in service builder
+adverse possession twelve years burden
+will execution attesting witness suspicious circumstances
+maintenance under section 125 working wife
+eviction bona fide requirement landlord
+gratuity withheld without an order
+insolvency pre-existing dispute operational creditor
+patent infringement interim injunction prima facie case
+indemnity and limitation of liability clause
+non-compete after termination restraint of trade
+hearsay electronic evidence section 65B certificate
+Bombay High Court on delay in possession of a flat`, "\n") {
+		got := c.Clean(search)
+		named, copied := NamesIn(got.Words, files), Copied(got.Words, files)
+		if len(got.Taken)+len(named)+len(copied) > 0 {
+			t.Errorf("%q became %q, names %v, copied %v", search, got.Marked, named, copied)
+		}
+	}
+	for _, search := range []string{"Harish Mehta cheque", "Hareesh delay", "Agrawal possession", "Kaveri flats", "sunrise steel termination"} {
+		if got := c.Clean(search); len(got.Taken) == 0 {
+			t.Errorf("%q was let through", search)
 		}
 	}
 }

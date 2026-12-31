@@ -40,7 +40,7 @@ func near(w, name string) bool {
 		return true
 	}
 	most := 1
-	if min(len(a), len(b)) >= 8 {
+	if min(len(a), len(b)) >= 6 {
 		most = 2
 	}
 	if max(len(a), len(b))-min(len(a), len(b)) > most {
@@ -106,7 +106,7 @@ func (of Cleaner) variants(text string) string {
 	put(oneWord, OtherScript, func(w string) bool { return !latin(w) })
 	put(oneWord, Name, func(w string) bool {
 		w = strings.ToLower(strings.NewReplacer("'s", "", "’s", "").Replace(w))
-		return !common[w] && !proper[w] && slices.ContainsFunc(of.alone, func(name string) bool { return near(w, name) })
+		return !common[w] && !proper[w] && !ordinary[w] && slices.ContainsFunc(of.alone, func(name string) bool { return near(w, name) })
 	})
 	put(letters, Name, func(w string) bool {
 		w = strings.ToLower(inName.ReplaceAllString(w, ""))
@@ -124,7 +124,9 @@ var (
 	lastLaw  = regexp.MustCompile(`(?i)(?:\s*,\s+(?:and\s+)?|\s*/\s*|\s+(?:and|or|read with|r/w)\s+)` + section + `$`)
 	// What shows that the number before it is no section but a figure: more digits, a
 	// unit, a month, or things that are counted ("420 cheques").
-	aFigure = regexp.MustCompile(`(?i)^(?:[\p{L}\p{N}(]|[,.:/-]+\p{N}|\s*/-|\s*(?:` + big + `|rupees?|rs|inr|` + months + `|st|nd|rd|th|per\s?cent|percent|%)\b|\s+\p{L}+s\b)`)
+	aFigure = regexp.MustCompile(`(?i)^(?:[\p{L}\p{N}(]|[,.:/-]+\p{N}|\s*/-|\s*(?:` + big + `|rupees?|rs|inr|` + months + `|st|nd|rd|th|per\s?cent|percent|%|` + counted + `)\b)`)
+	// "Section 5 may be invoked" is no fifth of May.
+	mayBe = regexp.MustCompile(`^\s+may\s+(?:be|not|also|still|only|have|apply|extend|cover|include|bar|attract|lie|the|a|an|it)\b`)
 )
 
 // lawsOwn finds the numbers that belong to the law and name nobody.
@@ -132,7 +134,7 @@ func lawsOwn(s string) [][]int {
 	out := others.FindAllStringIndex(s, -1)
 	for _, re := range []*regexp.Regexp{oneLaw, manyLaws} {
 		for _, m := range re.FindAllStringIndex(s, -1) {
-			for m[1] > m[0] && aFigure.MatchString(s[m[1]:]) {
+			for m[1] > m[0] && aFigure.MatchString(s[m[1]:]) && !mayBe.MatchString(s[m[1]:]) {
 				last := lastLaw.FindStringIndex(s[m[0]:m[1]])
 				if last == nil {
 					m[1] = m[0]
