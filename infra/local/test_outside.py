@@ -25,7 +25,7 @@ switch = CORE + "/outside-searches"
 
 def seen():
     with urllib.request.urlopen(STANDIN + "/seen", timeout=10) as r:
-        return json.load(r)
+        return json.load(r) or []  # null when nothing was asked yet
 
 
 def log():
