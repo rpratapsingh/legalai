@@ -11,6 +11,7 @@ import (
 	"io"
 	"maps"
 	"slices"
+	"strconv"
 	"strings"
 
 	"golang.org/x/sync/errgroup"
@@ -39,6 +40,8 @@ type Source struct {
 	Paragraph, Page int
 	SourceID        string // the judgment's name in the open dataset, for evaluations
 	InFile          string // the file's ID, when it comes from one
+	Matter          string // the ID of the matter it comes from, when two were read
+	MatterName      string // and its name, so the writer keeps the two apart
 }
 
 // FileID is the passage's ID when it comes from a file of the matter, so the record
@@ -277,6 +280,9 @@ func lay(passages []Source) laid {
 		label := fmt.Sprintf("S%d", i+1)
 		on.given[label], on.byLabel[label] = p.Text, p
 		what := map[Kind]string{Law: "Judgment of the Supreme Court", File: "Document from the case", Act: "Section of an Act, as it stood on " + p.Decided}[p.Kind]
+		if p.MatterName != "" {
+			what += ", in the matter " + strconv.Quote(p.MatterName)
+		}
 		on.sources = append(on.sources, &mpb.Source{Id: label, Text: "(" + what + ")\n" + p.Text, PassageId: fileID(p)})
 	}
 	return on

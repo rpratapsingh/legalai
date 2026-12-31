@@ -42,6 +42,9 @@ func (e *Eraser) EraseThreads(ctx context.Context, in *pb.EraseThreadsRequest) (
 	return out, nil
 }
 
+// readBoth finds the paragraphs of a question that read $2 beside another matter.
+const readBoth = `question_id IN (SELECT id FROM research.questions WHERE firm_id = $1 AND second_matter_id = $2)`
+
 // Erase erases, or counts, research's part of a deletion that is being erased: a
 // matter's threads, or an erased file's words inside saved answers. It runs as
 // research_erase, which may touch only a matter being erased. research.scrub
@@ -49,25 +52,34 @@ func (e *Eraser) EraseThreads(ctx context.Context, in *pb.EraseThreadsRequest) (
 func Erase(ctx context.Context, db firmdb.Beginner, deletion uuid.UUID, passages []string, countOnly bool) (n int64, err error) {
 	_, err = firmdb.Erase(ctx, db, "research_erase", deletion, func(tx pgx.Tx, what firmdb.Erased) error {
 		if what.File == nil {
-			if err := tx.QueryRow(ctx, `SELECT (SELECT count(*) FROM research.threads WHERE firm_id = $1 AND matter_id = $2)
-				+ (SELECT count(*) FROM research.questions WHERE firm_id = $1 AND matter_id = $2)
-				+ (SELECT count(*) FROM research.paragraphs WHERE firm_id = $1 AND matter_id = $2)`, what.Firm, what.Matter).Scan(&n); err != nil || countOnly {
+			if err := tx.QueryRow(ctx, `SELECT (SELECT count(*) FROM research.threads WHERE firm_id = $1 AND (matter_id = $2 OR second_matter_id = $2))
+				+ (SELECT count(*) FROM research.questions WHERE firm_id = $1 AND (matter_id = $2 OR second_matter_id = $2))
+				+ (SELECT count(*) FROM research.paragraphs WHERE firm_id = $1 AND (matter_id = $2 OR `+readBoth+`))`, what.Firm, what.Matter).Scan(&n); err != nil || countOnly {
 				return err
 			}
-			_, err := tx.Exec(ctx, `DELETE FROM research.threads WHERE firm_id = $1 AND matter_id = $2`, what.Firm, what.Matter)
-			return err
+			for _, q := range []string{
+				`DELETE FROM research.threads WHERE firm_id = $1 AND (matter_id = $2 OR second_matter_id = $2 AND began_with_both)`,
+				// The rest of the other matter's threads stays, without the answers that read this one.
+				`DELETE FROM research.questions WHERE firm_id = $1 AND second_matter_id = $2`,
+				`UPDATE research.threads SET second_matter_id = NULL, erased_matter_id = $2 WHERE firm_id = $1 AND second_matter_id = $2`,
+			} {
+				if _, err := tx.Exec(ctx, q, what.Firm, what.Matter); err != nil {
+					return err
+				}
+			}
+			return nil
 		}
 		file := what.File.String()
-		if err := tx.QueryRow(ctx, `SELECT (SELECT count(*) FROM research.paragraphs WHERE firm_id = $1 AND matter_id = $2 AND sources <> research.scrub(sources, $3, $4))
-			+ (SELECT count(*) FROM research.questions WHERE firm_id = $1 AND matter_id = $2 AND sources_read <> research.scrub(sources_read, $3, $4))`,
+		if err := tx.QueryRow(ctx, `SELECT (SELECT count(*) FROM research.paragraphs WHERE firm_id = $1 AND (matter_id = $2 OR `+readBoth+`) AND sources <> research.scrub(sources, $3, $4))
+			+ (SELECT count(*) FROM research.questions WHERE firm_id = $1 AND (matter_id = $2 OR second_matter_id = $2) AND sources_read <> research.scrub(sources_read, $3, $4))`,
 			what.Firm, what.Matter, file, passages).Scan(&n); err != nil || countOnly {
 			return err
 		}
-		if _, err := tx.Exec(ctx, `UPDATE research.questions SET sources_read = research.scrub(sources_read, $3, $4) WHERE firm_id = $1 AND matter_id = $2 AND sources_read <> research.scrub(sources_read, $3, $4)`,
+		if _, err := tx.Exec(ctx, `UPDATE research.questions SET sources_read = research.scrub(sources_read, $3, $4) WHERE firm_id = $1 AND (matter_id = $2 OR second_matter_id = $2) AND sources_read <> research.scrub(sources_read, $3, $4)`,
 			what.Firm, what.Matter, file, passages); err != nil {
 			return err
 		}
-		_, err := tx.Exec(ctx, `UPDATE research.paragraphs SET sources = research.scrub(sources, $3, $4) WHERE firm_id = $1 AND matter_id = $2 AND sources <> research.scrub(sources, $3, $4)`,
+		_, err := tx.Exec(ctx, `UPDATE research.paragraphs SET sources = research.scrub(sources, $3, $4) WHERE firm_id = $1 AND (matter_id = $2 OR `+readBoth+`) AND sources <> research.scrub(sources, $3, $4)`,
 			what.Firm, what.Matter, file, passages)
 		return err
 	})

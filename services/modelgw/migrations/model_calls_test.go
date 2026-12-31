@@ -240,3 +240,39 @@ func TestEveryTableOfAMatterIsErased(t *testing.T) {
 		}
 	}
 }
+
+// A call that read two matters is open only to someone who can open both, and goes with either.
+func TestACallThatReadTwoMattersNeedsBoth(t *testing.T) {
+	w := setup(t)
+	both := func(passage string) uuid.UUID {
+		id := w.record(w.matter, passage, "The loom zanzibar stopped.")
+		w.sql("UPDATE modelgw.model_calls SET second_matter_id=$2 WHERE id=$1", id, w.elsewhere)
+		return id
+	}
+	id := both("p1")
+	w.record(w.matter, "p3", "Of the first matter alone.")
+	w.sql("INSERT INTO core.matter_access (firm_id,person_id,matter_id,role) VALUES ($1,$2,$3,'viewer')", w.firm, w.editor, w.elsewhere)
+	for who, want := range map[uuid.UUID]int{w.owner: 1, w.editor: 2, w.viewer: 0, w.boss: 0} {
+		if got := w.as(w.firm, who, "SELECT count(*) FROM modelgw.model_calls"); got != want {
+			t.Errorf("%v sees %d calls", who, got)
+		}
+		if got := w.as(w.firm, who, "SELECT count(*) FROM modelgw.model_call_sources"); got != 2*want {
+			t.Errorf("%v sees %d sources", who, got)
+		}
+	}
+	// A file of the second matter is erased: its words leave the call as well.
+	doc := uuid.New()
+	if n := w.erase(w.deletionOf(w.elsewhere, &doc, "erasing"), []string{"p1"}, false); n != 1 {
+		t.Errorf("erased a file from %d calls", n)
+	}
+	if w.number("SELECT count(*) FROM modelgw.model_calls c JOIN modelgw.model_call_sources s ON s.call_id=c.id WHERE c.id=$1 AND (c.reply<>'' OR s.passage_id='p1' AND s.text<>'')", id) != 0 {
+		t.Error("the erased file's words are still in the call")
+	}
+	both("p2")
+	if n := w.erase(w.deletionOf(w.elsewhere, nil, "erasing"), nil, false); n != 2 {
+		t.Errorf("erasing the second matter took %d calls", n)
+	}
+	if w.number("SELECT count(*) FROM modelgw.model_calls") != 1 {
+		t.Error("the call of the first matter alone should stay")
+	}
+}

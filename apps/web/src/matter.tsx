@@ -306,6 +306,7 @@ export function ThreadsTab() {
       {p && canEdit(p) && (
         <div className="mb-7">
           <AskBox
+            mayAdd
             matter={p}
             label={`Ask about ${p.name}`}
             busy={ask.isPending}

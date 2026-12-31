@@ -8,6 +8,8 @@ import type {
 } from "@legalai/api-client";
 import { type ReactNode, useEffect, useRef, useState } from "react";
 import { caseTitle, citation, day, laterMark, place } from "./format";
+import { useMatters } from "./data";
+import { MatterName } from "./twomatters";
 import { Button, Eyebrow, Label, TriangleAlert } from "./ui";
 
 /** Why a lawyer should look at something first. */
@@ -35,6 +37,11 @@ export function SourceButton({ s, onOpen }: { s: Source; onOpen: (s: Source) => 
       className="cursor-pointer rounded border border-line bg-page px-2 py-1 text-left text-xs text-ink hover:bg-side"
     >
       {named(s)}
+      {s.matterId && (
+        <span className="block text-soft">
+          <MatterName id={s.matterId} />
+        </span>
+      )}
       {laterMark(s.later) && (
         <span
           className={s.later?.checked ? "mt-1 flex items-center gap-1 font-medium text-warn" : "mt-1 block text-soft"}
@@ -236,6 +243,7 @@ export function Confidence({ of }: { of: Sure }) {
 }
 
 const looked = { both: "the case files and the law", files: "the case files only", law: "the law only" };
+const lookedInBoth = { ...looked, both: "the files of both matters and the law", files: "the files of both matters" };
 const count = (n: number, one: string) => `${n} ${n === 1 ? one : `${one}s`}`;
 
 /** The steps behind an answer: what was searched, read, checked and left out. */
@@ -247,8 +255,10 @@ export function HowItGotThere({ q, onSource }: { q: Question; onSource: (s: Sour
       <summary className="cursor-pointer text-soft hover:text-ink">How it got there</summary>
       <ol className="m-0 mt-2 grid gap-1 pl-5 text-soft">
         <li>
-          Searched {looked[q.lookIn]}
-          {q.fileIds.length > 0 && `, reading only the ${count(q.fileIds.length, "file")} you chose`}.
+          Searched {(q.secondMatterId ? lookedInBoth : looked)[q.lookIn]}
+          {q.fileIds.length > 0 &&
+            `, reading only the ${count(q.fileIds.length, "file")} you chose${q.secondMatterId ? " of this matter" : ""}`}
+          .
         </li>
         {q.skill && <li>Followed the skill “{q.skill.name}”.</li>}
         {q.facts > 0 && <li>Took {count(q.facts, "saved case fact")} into account.</li>}
@@ -287,7 +297,11 @@ export function HowItGotThere({ q, onSource }: { q: Question; onSource: (s: Sour
 }
 
 /** The answer in plain words with its sources, to paste into a note or a letter. */
-export function asText(q: Question) {
+export function asText(q: Question, matters: { id: string; name: string }[] = []) {
+  const from = (s: Source) => {
+    const matter = s.matterId && matters.find((m) => m.id === s.matterId);
+    return matter ? `${named(s)}, in the matter ${matter.name}` : named(s);
+  };
   const parts = inOrder(q.paragraphs).map(({ section, points }) =>
     [
       ...(section ? [headings[section]] : []),
@@ -295,7 +309,7 @@ export function asText(q: Question) {
         [
           p.text,
           ...(p.warning ? [`Look at this first: ${p.warning}`] : []),
-          `[${p.sources.map(named).join("; ")}]`,
+          `[${p.sources.map(from).join("; ")}]`,
         ].join("\n"),
       ),
     ].join("\n\n"),
@@ -303,10 +317,15 @@ export function asText(q: Question) {
   return [q.text, ...parts].join("\n\n");
 }
 
-export function CopyAnswer({ q }: { q: Question }) {
+/** Two matters can hold files of the same name, so their names are copied with it. */
+const CopyOfTwo = ({ q }: { q: Question }) => <CopyText text={asText(q, useMatters().data)} />;
+export const CopyAnswer = ({ q }: { q: Question }) =>
+  q.secondMatterId ? <CopyOfTwo q={q} /> : <CopyText text={asText(q)} />;
+
+function CopyText({ text }: { text: string }) {
   const [copied, setCopied] = useState<"yes" | "failed">();
   const copy = () =>
-    navigator.clipboard.writeText(asText(q)).then(
+    navigator.clipboard.writeText(text).then(
       () => setCopied("yes"),
       () => setCopied("failed"),
     );

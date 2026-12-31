@@ -191,9 +191,11 @@ export const ThreadLink = ({
 
 export function MatterOf({ thread }: { thread: ListedThread }) {
   const matters = useMatters();
+  const nameOf = (id: string) => matters.data?.find((m) => m.id === id)?.name ?? "";
   return (
     <span className="block truncate text-soft">
-      {thread.matterId ? matters.data?.find((m) => m.id === thread.matterId)?.name : "No matter. Only you can see it."}
+      {thread.matterId ? nameOf(thread.matterId) : "No matter. Only you can see it."}
+      {thread.secondMatterId && ` with ${nameOf(thread.secondMatterId)}`}
     </span>
   );
 }

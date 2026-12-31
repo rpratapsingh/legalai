@@ -6,6 +6,7 @@ import { canEdit } from "./data";
 import { day } from "./format";
 import { MatterDetailsView } from "./matterform";
 import { SourcePanel } from "./thread";
+import { CompareMatters } from "./twomatters";
 import { Button, Eyebrow, ErrorNote, Label, Waiting } from "./ui";
 
 const done = new Set(["ready", "failed", "needs_password", "duplicate", "unpacked"]);
@@ -131,6 +132,7 @@ export function Dashboard({ matter }: { matter: Matter }) {
           </div>
         </section>
       )}
+      <CompareMatters matter={matter} />
       <MatterDetailsView matter={matter} />
       {source && <SourcePanel matterId={matter.id} source={source} onClose={() => setSource(undefined)} />}
     </div>

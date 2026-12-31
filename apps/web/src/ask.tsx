@@ -17,6 +17,7 @@ import { useMatterFiles, useSkills, useThreads } from "./data";
 import { AttachFiles } from "./files";
 import { remembered, Saving, useSaving } from "./savedfacts";
 import { Chip, count, matching, mentioned, type Pick, running, type Runs, skillsNamed, SourcePicker } from "./sources";
+import { AddMatter, BeforeAdding, MatterName } from "./twomatters";
 import { Button, ErrorNote, Send } from "./ui";
 
 /** A question and what was chosen for it. Whatever is left out stays as usual:
@@ -37,13 +38,18 @@ export type Asked = {
   lookDeeper?: boolean;
   /** A saved instruction to run. */
   skillId?: string;
+  /** Another matter for the thread to read from now on. */
+  secondMatterId?: string;
 };
 
-/** The choices of an earlier question, to ask it, or the next one, the same way. */
-export const sameAs = (q: Question | Task): Omit<Asked, "text"> => ({
+/** The choices of an earlier question, to ask it, or the next one, the same way. A thread that
+ *  reads another second matter by now can't be named here again. */
+export const sameAs = (q: Question | Task, second?: string): Omit<Asked, "text"> => ({
   lookIn: "lookIn" in q ? q.lookIn : undefined,
   fileIds: q.fileIds,
-  readThreads: q.readThreads.map((t) => (typeof t === "string" ? t : t.id)),
+  readThreads: q.readThreads.flatMap((t) =>
+    typeof t === "string" ? t : t.secondMatterId && t.secondMatterId !== second ? [] : t.id,
+  ),
   length: q.length,
   kind: "kind" in q ? q.kind : undefined,
   planFirst: "planFirst" in q ? q.planFirst : undefined,
@@ -81,7 +87,7 @@ export function useAsk(
     mutationFn: async (asked: Asked): Promise<{ threadId: string; matterId?: string }> => {
       const { text, confirmed = false, lookIn = "both", work = false } = asked;
       const { fileIds = [], readThreads = [], length = "medium", lookDeeper = false } = asked;
-      const { planFirst = false, kind = "answer", skillId } = asked;
+      const { planFirst = false, kind = "answer", skillId, secondMatterId } = asked;
       const key = JSON.stringify([
         matterId,
         threadId,
@@ -96,6 +102,7 @@ export function useAsk(
         planFirst,
         kind,
         skillId,
+        secondMatterId,
       ]);
       if (attempt.current?.key !== key) attempt.current = { key, id: crypto.randomUUID() };
       const body = { id: attempt.current.id, threadId, text, confirmed, fileIds, readThreads, length, skillId };
@@ -115,7 +122,7 @@ export function useAsk(
           : read(
               research.POST("/v1/matters/{matterId}/questions", {
                 params: { path: { matterId } },
-                body: { ...body, lookIn, lookDeeper },
+                body: { ...body, lookIn, lookDeeper, secondMatterId },
               }),
             );
       const { threadId: started } = await sent.catch((e: unknown) => {
@@ -152,6 +159,9 @@ export function AskBox({
   law,
   start = "",
   add,
+  second,
+  mayAdd,
+  startWith,
 }: {
   start?: string;
   /** Words to put in the box, after what is there. A new number puts them in again. */
@@ -164,13 +174,23 @@ export function AskBox({
   /** The open thread, which is read anyway and so is not offered after an @. */
   threadId?: string;
   plain?: boolean;
+  /** The other matter this thread reads. */
+  second?: string;
+  /** A second matter may be added, if the firm allows it. */
+  mayAdd?: boolean;
+  /** One to begin with, until it is taken out. */
+  startWith?: string;
   /** For a question of law without a matter: it reads no file and no other thread. */
   law?: boolean;
 }) {
   const [text, setText] = useState(start);
   const [lookIn, setLookIn] = useState<LookIn>("both");
   const [way, setWay] = useState<Way>("quick");
-  const work = way !== "quick";
+  const [adding, setAdding] = useState(startWith);
+  const [noFact, setNoFact] = useState(false); // said that a fact can't be saved from here
+  const both = second ?? adding;
+  // The agent works for one matter only: its rows are open to everyone on it.
+  const work = way !== "quick" && !both;
   const [length, setLength] = useState<Length>("medium");
   const [files, setFiles] = useState<string[]>([]);
   const [threads, setThreads] = useState<Pick[]>([]);
@@ -199,7 +219,8 @@ export function AskBox({
     ? matching(
         words,
         allFiles.data ?? [],
-        (allThreads.data ?? []).filter((t) => t.id !== threadId),
+        // What was said about another matter stays with the people who can open that one too.
+        (allThreads.data ?? []).filter((t) => t.id !== threadId && (!t.secondMatterId || t.secondMatterId === both)),
       )
     : [];
   const found = runs.length > 0 ? runs : named;
@@ -210,13 +231,14 @@ export function AskBox({
       read(
         research.POST("/v1/matters/{matterId}/clearer-question", {
           params: { path: { matterId: matter!.id } },
-          body: { text: asked },
+          body: { text: asked, secondMatterId: both },
         }),
       ),
   });
   const write = (next: string) => {
     setText(next.slice(0, 2000));
     clearer.reset(); // a proposal is for the words it was made from
+    setNoFact(false);
   };
   useEffect(() => {
     if (!add || put.current === add.n) return;
@@ -245,7 +267,7 @@ export function AskBox({
     setSlash(undefined);
     setAt(0);
     setSkill(s);
-    if (chooses && s.hasFormat && way !== "document") {
+    if (chooses && !both && s.hasFormat && way !== "document") {
       setUsual((u) => u ?? way);
       setWay("document"); // a format is for something written, not for an answer
     }
@@ -277,6 +299,7 @@ export function AskBox({
     if (!says || busy || saving.busy) return;
     if (slash !== undefined && skills.isPending) return; // it may name a skill that is still loading
     const fact = chooses && !skill ? remembered(text) : undefined;
+    if (fact && both) return setNoFact(true);
     if (fact) {
       try {
         await saving.save([{ id: crypto.randomUUID(), text: fact }]);
@@ -297,6 +320,7 @@ export function AskBox({
       if (!lawOnly) asked.fileIds = files;
       asked.readThreads = threads.map((t) => t.id);
       if (skill) asked.skillId = skill.id;
+      if (adding && !second) asked.secondMatterId = adding;
     }
     try {
       await onAsk(asked);
@@ -311,6 +335,7 @@ export function AskBox({
     setFiles([]);
     setThreads([]);
     setOpen(false);
+    setAdding(undefined); // the thread keeps it from now on
   };
   const keys = (e: KeyboardEvent) => {
     if (e.nativeEvent.isComposing) return;
@@ -355,6 +380,12 @@ export function AskBox({
       {clearer.error && <ErrorNote error={clearer.error} />}
       {clearer.data && <Proposal of={clearer.data} onUse={write} onIgnore={() => clearer.reset()} />}
       <Saving of={saving} />
+      {noFact && (
+        <p role="alert" className="my-3 rounded bg-warn-bg px-3 py-2 text-[13px] text-warn">
+          A fact can't be saved from a thread that reads two matters. Save it under Case facts of the matter it belongs
+          to.
+        </p>
+      )}
       <div className="relative rounded border border-line bg-page p-3 focus-within:border-soft">
         {found.length > 0 && (
           <div
@@ -391,7 +422,7 @@ export function AskBox({
           aria-activedescendant={found.length > 0 ? `${listId}-${marked}` : undefined}
           placeholder={
             chooses
-              ? `${label}… Type @ to name a file or a thread, / to run a skill, or “Remember …” to save a fact.`
+              ? `${label}… Type @ to name a file or a thread, / to run a skill${both ? "" : ", or “Remember …” to save a fact"}.`
               : law
                 ? `${label}… Type / to run a skill.`
                 : `${label}…`
@@ -418,7 +449,7 @@ export function AskBox({
           </p>
         )}
         {skills.error && slash !== undefined && <ErrorNote error={skills.error} />}
-        {runsSkills && (skill || files.length > 0 || threads.length > 0) && (
+        {runsSkills && (skill || files.length > 0 || threads.length > 0 || (chooses && both)) && (
           <div aria-label="Chosen for this question" role="group" className="mt-2 flex flex-wrap items-center gap-1.5">
             {skill && <span className="text-xs text-soft">With the skill</span>}
             {skill && (
@@ -438,6 +469,29 @@ export function AskBox({
                 </Chip>
               ))}
             {!lawOnly && files.length > 5 && <span className="text-xs text-soft">and {files.length - 5} more</span>}
+            {chooses && both && (
+              <span className="text-xs text-soft">
+                {files.length > 0 && !lawOnly ? "of this matter, and every file of" : "Also reads"}
+              </span>
+            )}
+            {chooses &&
+              both &&
+              (second ? (
+                <span className="rounded bg-side px-2 py-1 text-xs">
+                  <MatterName id={both} />
+                </span>
+              ) : (
+                <Chip
+                  remove="Leave out the other matter"
+                  onRemove={() => {
+                    setAdding(undefined);
+                    // A thread that read that matter goes with it.
+                    setThreads((all) => all.filter((t) => !t.secondMatterId));
+                  }}
+                >
+                  <MatterName id={both} />
+                </Chip>
+              ))}
             {threads.length > 0 && <span className="text-xs text-soft">With the thread</span>}
             {threads.map((t) => (
               <Chip
@@ -450,6 +504,7 @@ export function AskBox({
             ))}
           </div>
         )}
+        {chooses && adding && !second && <BeforeAdding matter={matter} second={adding} threadId={threadId} />}
         <div className="mt-2 flex items-end justify-between gap-3">
           <div className="flex flex-wrap items-center gap-2">
             {matter && <AttachFiles matterId={matter.id} />}
@@ -458,12 +513,12 @@ export function AskBox({
                 <Button quiet aria-expanded={all} onClick={() => setAll((a) => !a)}>
                   {all
                     ? "Fewer choices"
-                    : `Choices: ${ways[way]}${!work && lookIn !== "both" ? `, ${places[lookIn]}` : ""}`}
+                    : `Choices: ${ways[both ? "quick" : way]}${!work && lookIn !== "both" ? `, ${places[lookIn]}` : ""}`}
                 </Button>
               </span>
             )}
             <div className={`flex flex-wrap items-center gap-2 ${all || law ? "" : "max-md:hidden"}`}>
-              {!plain && !law && (
+              {!plain && !law && !both && (
                 <label className="text-[13px] text-soft">
                   <span className="sr-only">How to answer</span>
                   <select
@@ -486,11 +541,13 @@ export function AskBox({
                 <label className="text-[13px] text-soft">
                   <span className="sr-only">Look in</span>
                   <select value={lookIn} onChange={(e) => setLookIn(e.target.value as LookIn)} className={select}>
-                    {(Object.keys(places) as LookIn[]).map((p) => (
-                      <option key={p} value={p}>
-                        {places[p]}
-                      </option>
-                    ))}
+                    {(Object.keys(places) as LookIn[])
+                      .filter((p) => !both || p !== "law")
+                      .map((p) => (
+                        <option key={p} value={p}>
+                          {places[p]}
+                        </option>
+                      ))}
                   </select>
                 </label>
               )}
@@ -498,6 +555,15 @@ export function AskBox({
                 <Button quiet aria-expanded={open} onClick={() => setOpen((o) => !o)}>
                   {files.length > 0 ? `Sources: ${count(files.length, "file")}` : "Sources: every file"}
                 </Button>
+              )}
+              {chooses && mayAdd && !both && (
+                <AddMatter
+                  matterId={matter.id}
+                  onPick={(id) => {
+                    setAdding(id);
+                    if (lookIn === "law") setLookIn("both");
+                  }}
+                />
               )}
               {!plain && (
                 <label className="text-[13px] text-soft">

@@ -66,29 +66,47 @@ func (s *server) ChangeMatterDetails(ctx context.Context, r ChangeMatterDetailsR
 	})
 }
 
-// The firm's switch for work legalAI does by itself after files are added. Only
-// an admin reads or changes it.
-func (s *server) GetAutomaticWork(ctx context.Context, _ GetAutomaticWorkRequestObject) (GetAutomaticWorkResponseObject, error) {
-	var out AutomaticWork
-	err := s.db.Read(ctx, who(ctx), func(tx pgx.Tx) error {
-		err := tx.QueryRow(ctx, `SELECT f.auto_work FROM core.firms f JOIN core.people p ON p.firm_id = f.id AND p.id = core.me() AND p.is_admin WHERE f.id = core.my_firm()`).Scan(&out.On)
+// The firm's switches. Only an admin reads or changes them: the row rules let nobody
+// else change the firm.
+func (s *server) firmSwitch(ctx context.Context, query string) (on bool, err error) {
+	return on, s.db.Write(ctx, who(ctx), func(tx pgx.Tx) error {
+		err := tx.QueryRow(ctx, query+` FROM core.firms f JOIN core.people p ON p.firm_id = f.id AND p.id = core.me() AND p.is_admin WHERE f.id = core.my_firm()`).Scan(&on)
 		if errors.Is(err, pgx.ErrNoRows) {
 			return rpcerr.ErrNotFound
 		}
 		return err
 	})
-	return GetAutomaticWork200JSONResponse(out), err
 }
 
-func (s *server) SetAutomaticWork(ctx context.Context, r SetAutomaticWorkRequestObject) (SetAutomaticWorkResponseObject, error) {
-	return SetAutomaticWork204Response{}, s.db.Write(ctx, who(ctx), func(tx pgx.Tx) error {
-		done, err := tx.Exec(ctx, `UPDATE core.firms SET auto_work = $1 WHERE id = core.my_firm()`, r.Body.On)
+func (s *server) setFirmSwitch(ctx context.Context, update, action, word string, on bool) error {
+	return s.db.Write(ctx, who(ctx), func(tx pgx.Tx) error {
+		done, err := tx.Exec(ctx, update+` WHERE id = core.my_firm()`, on)
 		if err != nil {
 			return err
 		}
-		if done.RowsAffected() != 1 { // the row rules let only an admin change it
+		if done.RowsAffected() != 1 {
 			return rpcerr.ErrNotFound
 		}
-		return activity.Note(ctx, tx, nil, "firm.automatic_work", map[string]any{"automatic": r.Body.On})
+		return activity.Note(ctx, tx, nil, action, map[string]any{word: on})
 	})
+}
+
+// Work legalAI does by itself after files are added.
+func (s *server) GetAutomaticWork(ctx context.Context, _ GetAutomaticWorkRequestObject) (GetAutomaticWorkResponseObject, error) {
+	on, err := s.firmSwitch(ctx, `SELECT f.auto_work`)
+	return GetAutomaticWork200JSONResponse{On: on}, err
+}
+
+func (s *server) SetAutomaticWork(ctx context.Context, r SetAutomaticWorkRequestObject) (SetAutomaticWorkResponseObject, error) {
+	return SetAutomaticWork204Response{}, s.setFirmSwitch(ctx, `UPDATE core.firms SET auto_work = $1`, "firm.automatic_work", "automatic", r.Body.On)
+}
+
+// A thread that reads a second matter.
+func (s *server) GetTwoMatters(ctx context.Context, _ GetTwoMattersRequestObject) (GetTwoMattersResponseObject, error) {
+	on, err := s.firmSwitch(ctx, `SELECT f.two_matters`)
+	return GetTwoMatters200JSONResponse{On: on}, err
+}
+
+func (s *server) SetTwoMatters(ctx context.Context, r SetTwoMattersRequestObject) (SetTwoMattersResponseObject, error) {
+	return SetTwoMatters204Response{}, s.setFirmSwitch(ctx, `UPDATE core.firms SET two_matters = $1`, "firm.two_matters", "allowed", r.Body.On)
 }

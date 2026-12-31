@@ -20,14 +20,15 @@ type ReadFrom struct {
 }
 
 // named reads the threads a lawyer named. One of another matter is not found, also
-// when this person can open that matter: nothing crosses from one to the other.
-func named(ctx context.Context, tx pgx.Tx, matter uuid.UUID, ids []uuid.UUID) ([]answer.Exchange, []ReadFrom, error) {
+// when this person can open that matter: nothing crosses from one to the other. A thread
+// that read a second matter can be named only where that same matter is read too.
+func named(ctx context.Context, tx pgx.Tx, matter, second uuid.UUID, ids []uuid.UUID) ([]answer.Exchange, []ReadFrom, error) {
 	from := make([]ReadFrom, len(ids))
 	if len(ids) == 0 {
 		return nil, from, nil
 	}
 	var known int
-	if err := tx.QueryRow(ctx, `SELECT count(*) FROM research.threads WHERE id = ANY ($1) AND matter_id = $2`, ids, matter).Scan(&known); err != nil {
+	if err := tx.QueryRow(ctx, `SELECT count(*) FROM research.threads WHERE id = ANY ($1) AND matter_id = $2 AND (second_matter_id IS NULL OR second_matter_id = $3)`, ids, matter, second).Scan(&known); err != nil {
 		return nil, nil, err
 	}
 	if known != len(ids) {
@@ -52,7 +53,7 @@ func named(ctx context.Context, tx pgx.Tx, matter uuid.UUID, ids []uuid.UUID) ([
 		from[slices.Index(ids, thread)].Answers++
 		for _, s := range slices.Concat(sources...) {
 			if s.PassageID != "" { // empty once the file was erased
-				e.Cited = append(e.Cited, answer.Cited{Kind: answer.Kind(s.Kind), ID: s.PassageID})
+				e.Cited = append(e.Cited, answer.Cited{Kind: answer.Kind(s.Kind), ID: s.PassageID, Matter: s.MatterID})
 			}
 		}
 		return e, nil

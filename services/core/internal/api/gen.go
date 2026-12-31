@@ -995,6 +995,9 @@ type Me struct {
 
 	// IsReviewer One of our own lawyers, who sees only the law review.
 	IsReviewer bool `json:"isReviewer"`
+
+	// TwoMatters The firm lets a thread read a second matter.
+	TwoMatters bool `json:"twoMatters"`
 }
 
 // Move defines model for Move.
@@ -1302,6 +1305,11 @@ type TrashedMatter struct {
 	EraseAfter time.Time          `json:"eraseAfter"`
 	Id         openapi_types.UUID `json:"id"`
 	Name       string             `json:"name"`
+}
+
+// TwoMatters defines model for TwoMatters.
+type TwoMatters struct {
+	On bool `json:"on"`
 }
 
 // Unlock defines model for Unlock.
@@ -1712,6 +1720,9 @@ type ShareSkillJSONRequestBody ShareSkillJSONBody
 // SetTrashDaysJSONRequestBody defines body for SetTrashDays for application/json ContentType.
 type SetTrashDaysJSONRequestBody SetTrashDaysJSONBody
 
+// SetTwoMattersJSONRequestBody defines body for SetTwoMatters for application/json ContentType.
+type SetTwoMattersJSONRequestBody = TwoMatters
+
 // SetUsageLimitJSONRequestBody defines body for SetUsageLimit for application/json ContentType.
 type SetUsageLimitJSONRequestBody SetUsageLimitJSONBody
 
@@ -1993,6 +2004,12 @@ type ServerInterface interface {
 
 	// (DELETE /v1/trash/{matterId})
 	RestoreMatter(w http.ResponseWriter, r *http.Request, matterId MatterId)
+
+	// (GET /v1/two-matters)
+	GetTwoMatters(w http.ResponseWriter, r *http.Request)
+
+	// (PUT /v1/two-matters)
+	SetTwoMatters(w http.ResponseWriter, r *http.Request)
 
 	// (GET /v1/usage)
 	GetUsage(w http.ResponseWriter, r *http.Request, params GetUsageParams)
@@ -2464,6 +2481,16 @@ func (_ Unimplemented) SetTrashDays(w http.ResponseWriter, r *http.Request) {
 
 // (DELETE /v1/trash/{matterId})
 func (_ Unimplemented) RestoreMatter(w http.ResponseWriter, r *http.Request, matterId MatterId) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// (GET /v1/two-matters)
+func (_ Unimplemented) GetTwoMatters(w http.ResponseWriter, r *http.Request) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// (PUT /v1/two-matters)
+func (_ Unimplemented) SetTwoMatters(w http.ResponseWriter, r *http.Request) {
 	w.WriteHeader(http.StatusNotImplemented)
 }
 
@@ -4986,6 +5013,34 @@ func (siw *ServerInterfaceWrapper) RestoreMatter(w http.ResponseWriter, r *http.
 	handler.ServeHTTP(w, r)
 }
 
+// GetTwoMatters operation middleware
+func (siw *ServerInterfaceWrapper) GetTwoMatters(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.GetTwoMatters(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// SetTwoMatters operation middleware
+func (siw *ServerInterfaceWrapper) SetTwoMatters(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.SetTwoMatters(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
 // GetUsage operation middleware
 func (siw *ServerInterfaceWrapper) GetUsage(w http.ResponseWriter, r *http.Request) {
 
@@ -5297,6 +5352,12 @@ func HandlerWithOptions(si ServerInterface, options ChiServerOptions) http.Handl
 	})
 	r.Group(func(r chi.Router) {
 		r.Put(options.BaseURL+"/v1/automatic-work", wrapper.SetAutomaticWork)
+	})
+	r.Group(func(r chi.Router) {
+		r.Get(options.BaseURL+"/v1/two-matters", wrapper.GetTwoMatters)
+	})
+	r.Group(func(r chi.Router) {
+		r.Put(options.BaseURL+"/v1/two-matters", wrapper.SetTwoMatters)
 	})
 	r.Group(func(r chi.Router) {
 		r.Delete(options.BaseURL+"/v1/matters/{matterId}/members/{personId}", wrapper.RemoveMember)
@@ -7396,6 +7457,43 @@ func (response RestoreMatter204Response) VisitRestoreMatterResponse(w http.Respo
 	return nil
 }
 
+type GetTwoMattersRequestObject struct {
+}
+
+type GetTwoMattersResponseObject interface {
+	VisitGetTwoMattersResponse(w http.ResponseWriter) error
+}
+
+type GetTwoMatters200JSONResponse TwoMatters
+
+func (response GetTwoMatters200JSONResponse) VisitGetTwoMattersResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type SetTwoMattersRequestObject struct {
+	Body *SetTwoMattersJSONRequestBody
+}
+
+type SetTwoMattersResponseObject interface {
+	VisitSetTwoMattersResponse(w http.ResponseWriter) error
+}
+
+type SetTwoMatters204Response struct {
+}
+
+func (response SetTwoMatters204Response) VisitSetTwoMattersResponse(w http.ResponseWriter) error {
+	w.WriteHeader(204)
+	return nil
+}
+
 type GetUsageRequestObject struct {
 	Params GetUsageParams
 }
@@ -7734,6 +7832,12 @@ type StrictServerInterface interface {
 
 	// (DELETE /v1/trash/{matterId})
 	RestoreMatter(ctx context.Context, request RestoreMatterRequestObject) (RestoreMatterResponseObject, error)
+
+	// (GET /v1/two-matters)
+	GetTwoMatters(ctx context.Context, request GetTwoMattersRequestObject) (GetTwoMattersResponseObject, error)
+
+	// (PUT /v1/two-matters)
+	SetTwoMatters(ctx context.Context, request SetTwoMattersRequestObject) (SetTwoMattersResponseObject, error)
 
 	// (GET /v1/usage)
 	GetUsage(ctx context.Context, request GetUsageRequestObject) (GetUsageResponseObject, error)
@@ -10387,6 +10491,61 @@ func (sh *strictHandler) RestoreMatter(w http.ResponseWriter, r *http.Request, m
 		sh.options.ResponseErrorHandlerFunc(w, r, err)
 	} else if validResponse, ok := response.(RestoreMatterResponseObject); ok {
 		if err := validResponse.VisitRestoreMatterResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// GetTwoMatters operation middleware
+func (sh *strictHandler) GetTwoMatters(w http.ResponseWriter, r *http.Request) {
+	var request GetTwoMattersRequestObject
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.GetTwoMatters(ctx, request.(GetTwoMattersRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "GetTwoMatters")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(GetTwoMattersResponseObject); ok {
+		if err := validResponse.VisitGetTwoMattersResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// SetTwoMatters operation middleware
+func (sh *strictHandler) SetTwoMatters(w http.ResponseWriter, r *http.Request) {
+	var request SetTwoMattersRequestObject
+
+	var body SetTwoMattersJSONRequestBody
+	if err := runtime.BindJSONBody(r, &body); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.SetTwoMatters(ctx, request.(SetTwoMattersRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "SetTwoMatters")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(SetTwoMattersResponseObject); ok {
+		if err := validResponse.VisitSetTwoMattersResponse(w); err != nil {
 			sh.options.ResponseErrorHandlerFunc(w, r, err)
 		}
 	} else if response != nil {

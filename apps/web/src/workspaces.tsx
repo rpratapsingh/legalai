@@ -234,7 +234,7 @@ export function ClientPage() {
 const noMatter = "none";
 
 export function NewThread() {
-  const { matter } = useSearch({ strict: false });
+  const { matter, with: second } = useSearch({ strict: false });
   const [first] = useState(takeAsked);
   const matters = useMatters();
   const go = useNavigate();
@@ -284,6 +284,8 @@ export function NewThread() {
             <AskBox
               key={chosen?.id ?? noMatter}
               start={first}
+              mayAdd
+              startWith={second !== chosen?.id ? second : undefined}
               matter={chosen}
               law={!chosen}
               label={chosen ? `Ask about ${chosen.name}` : "Ask about the law"}

@@ -90,8 +90,10 @@ const start = createRoute({
   getParentRoute: () => root,
   path: "/new",
   component: NewThread,
-  validateSearch: (s: Record<string, unknown>): { matter?: string } =>
-    typeof s.matter === "string" ? { matter: s.matter } : {},
+  validateSearch: (s: Record<string, unknown>): { matter?: string; with?: string } => ({
+    ...(typeof s.matter === "string" && { matter: s.matter }),
+    ...(typeof s.with === "string" && { with: s.with }),
+  }),
 });
 const library = createRoute({ getParentRoute: () => root, path: "/library", component: Library });
 const libraryItem = createRoute({ getParentRoute: () => root, path: "/library/$itemId", component: LibraryItemPage });

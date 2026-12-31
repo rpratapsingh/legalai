@@ -22,6 +22,7 @@ const asha: Me = {
   isAdmin: false,
   isReviewer: false,
   isLibraryApprover: false,
+  twoMatters: false,
   firm: "Example Firm",
 };
 const matter = {

@@ -101,7 +101,13 @@ func (s *server) Ask(ctx context.Context, r AskRequestObject) (AskResponseObject
 	if !okFiles || !okThreads || lookIn == "law" && len(files) > 0 || !okLength || r.MatterId == uuid.Nil {
 		return nil, errInvalid
 	}
-	thread, err := s.threads.Start(ctx, authz.From(ctx), threads.Ask{Skill: r.Body.SkillId, Files: files, Threads: read, Length: length, ID: r.Body.Id, Matter: r.MatterId, Thread: r.Body.ThreadId, Text: text, Confirmed: r.Body.Confirmed != nil && *r.Body.Confirmed, LookIn: lookIn, Deeper: r.Body.LookDeeper != nil && *r.Body.LookDeeper})
+	var second uuid.UUID
+	if r.Body.SecondMatterId != nil {
+		if second = *r.Body.SecondMatterId; second == uuid.Nil || second == r.MatterId {
+			return nil, errInvalid
+		}
+	}
+	thread, err := s.threads.Start(ctx, authz.From(ctx), threads.Ask{Second: second, Skill: r.Body.SkillId, Files: files, Threads: read, Length: length, ID: r.Body.Id, Matter: r.MatterId, Thread: r.Body.ThreadId, Text: text, Confirmed: r.Body.Confirmed != nil && *r.Body.Confirmed, LookIn: lookIn, Deeper: r.Body.LookDeeper != nil && *r.Body.LookDeeper})
 	return Ask202JSONResponse{QuestionId: r.Body.Id, ThreadId: thread}, err
 }
 
@@ -133,6 +139,11 @@ func (s *server) ClearerQuestion(ctx context.Context, r ClearerQuestionRequestOb
 		if !may {
 			return pgx.ErrNoRows
 		}
+		if second := r.Body.SecondMatterId; second != nil {
+			// The record of this call belongs to both matters, so they count as read together from here.
+			_, err := s.threads.Activity.ReadTogether(authz.Pass(ctx, who), &corepb.ReadTogetherRequest{MatterId: r.MatterId.String(), SecondMatterId: second.String(), NoQuestion: true})
+			return err
+		}
 		return nil
 	}); err != nil {
 		return nil, err
@@ -142,6 +153,9 @@ func (s *server) ClearerQuestion(ctx context.Context, r ClearerQuestionRequestOb
 	}
 	ctx, cancel := context.WithTimeout(usage.Work(usage.With(ctx, who, r.MatterId), "clearer", uuid.New()), 25*time.Second)
 	defer cancel()
+	if second := r.Body.SecondMatterId; second != nil {
+		ctx = usage.Together(ctx, r.MatterId, *second)
+	}
 	ask := func(job string) guard.Ask {
 		return func(c context.Context, rules, prompt, schema string) (string, error) {
 			return writer.Ask(c, s.models, job, rules, nil, prompt, schema)
@@ -165,12 +179,12 @@ func (s *server) ListThreads(ctx context.Context, r ListThreadsRequestObject) (L
 		return nil, err
 	}
 	err := s.threads.DB.Read(ctx, authz.From(ctx), func(tx pgx.Tx) error {
-		rows, err := tx.Query(ctx, `SELECT created_at, id, title FROM research.threads WHERE matter_id=$1 ORDER BY created_at DESC, id LIMIT 200`, r.MatterId)
+		rows, err := tx.Query(ctx, `SELECT created_at, id, title, second_matter_id FROM research.threads WHERE matter_id=$1 ORDER BY created_at DESC, id LIMIT 200`, r.MatterId)
 		if err != nil {
 			return err
 		}
 		out, err = pgx.CollectRows(rows, func(row pgx.CollectableRow) (t ThreadSummary, err error) {
-			return t, row.Scan(&t.CreatedAt, &t.Id, &t.Title)
+			return t, row.Scan(&t.CreatedAt, &t.Id, &t.Title, &t.SecondMatterId)
 		})
 		return err
 	})
@@ -180,11 +194,11 @@ func (s *server) ListThreads(ctx context.Context, r ListThreadsRequestObject) (L
 func (s *server) GetThread(ctx context.Context, r GetThreadRequestObject) (GetThreadResponseObject, error) {
 	out := Thread{Id: r.ThreadId, Questions: []Question{}}
 	err := s.threads.DB.Write(ctx, authz.From(ctx), func(tx pgx.Tx) error {
-		if err := tx.QueryRow(ctx, `SELECT matter_id, title, EXISTS (SELECT 1 FROM research.thread_pins p WHERE p.thread_id=t.id) FROM research.threads t WHERE id=$1`, r.ThreadId).Scan(&out.MatterId, &out.Title, &out.Pinned); err != nil {
+		if err := tx.QueryRow(ctx, `SELECT matter_id, second_matter_id, `+threads.MayAddMatter+`, title, EXISTS (SELECT 1 FROM research.thread_pins p WHERE p.thread_id=t.id) FROM research.threads t WHERE id=$1`, r.ThreadId).Scan(&out.MatterId, &out.SecondMatterId, &out.MayAddMatter, &out.Title, &out.Pinned); err != nil {
 			return err
 		}
-		rows, err := tx.Query(ctx, `SELECT q.skill, q.id, q.body, q.asked_at, q.status, q.removed, q.keyword_only, q.look_in, q.file_ids, q.length,
-				COALESCE((SELECT jsonb_agg(jsonb_build_object('id',t.id,'title',t.title,'answers',x.read->'answers') ORDER BY x.place)
+		rows, err := tx.Query(ctx, `SELECT q.second_matter_id, q.skill, q.id, q.body, q.asked_at, q.status, q.removed, q.keyword_only, q.look_in, q.file_ids, q.length,
+				COALESCE((SELECT jsonb_agg(jsonb_build_object('id',t.id,'title',t.title,'answers',x.read->'answers','secondMatterId',t.second_matter_id) ORDER BY x.place)
 					FROM jsonb_array_elements(q.read_threads) WITH ORDINALITY x(read, place) JOIN research.threads t ON t.id=(x.read->>'id')::uuid),'[]'), q.sources_read, q.removed_why, q.retried, q.ask_next, cardinality(q.fact_ids), q.from_facts, COALESCE((SELECT jsonb_agg(jsonb_build_object('number',p.ordinal,'text',p.body,'sources',p.sources,'warning',nullif(p.warning,''),
 				'section',nullif(p.section,''),'quoted',p.quoted,'calculation',p.calculation,'table',p.answer_table) ORDER BY p.ordinal)
 			FROM research.paragraphs p WHERE p.question_id=q.id),'[]') FROM research.questions q WHERE q.thread_id=$1 ORDER BY q.asked_at, q.id`, r.ThreadId)
@@ -193,7 +207,7 @@ func (s *server) GetThread(ctx context.Context, r GetThreadRequestObject) (GetTh
 		}
 		out.Questions, err = pgx.CollectRows(rows, func(row pgx.CollectableRow) (q Question, err error) {
 			points := map[string]int{}
-			err = row.Scan(&q.Skill, &q.Id, &q.Text, &q.AskedAt, &q.Status, &q.Removed, &q.KeywordOnly, &q.LookIn, &q.FileIds, &q.Length, &q.ReadThreads, &q.SourcesRead, &points, &q.Retried, &q.AskNext, &q.Facts, &q.FromFacts, &q.Paragraphs)
+			err = row.Scan(&q.SecondMatterId, &q.Skill, &q.Id, &q.Text, &q.AskedAt, &q.Status, &q.Removed, &q.KeywordOnly, &q.LookIn, &q.FileIds, &q.Length, &q.ReadThreads, &q.SourcesRead, &points, &q.Retried, &q.AskNext, &q.Facts, &q.FromFacts, &q.Paragraphs)
 			q.RemovedWhy = removedWhy(points)
 			return q, err
 		})

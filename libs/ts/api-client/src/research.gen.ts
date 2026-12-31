@@ -379,6 +379,11 @@ export interface components {
              * @description Leave out to start a new thread.
              */
             threadId?: string;
+            /**
+             * Format: uuid
+             * @description Another matter to read as well. The person must be able to open it, and the firm must allow it. The thread keeps it: from then on only people who can open both can open the thread. Only the author of a thread that nobody else asked in can add one, and only one. Left out, a thread that has one still reads it.
+             */
+            secondMatterId?: string;
             text: string;
             /** @description The person said this is for their matter. */
             confirmed?: boolean;
@@ -426,6 +431,11 @@ export interface components {
             title: string;
             /** @description How many quick answers were read from it. 0 when it holds only longer work, which a quick answer does not read. */
             answers: number;
+            /**
+             * Format: uuid
+             * @description The second matter that thread reads by now, if any. Only a question that reads the same one can name it again.
+             */
+            secondMatterId?: string;
         };
         Started: {
             /** Format: uuid */
@@ -448,6 +458,11 @@ export interface components {
             text: string;
         };
         ThreadSummary: {
+            /**
+             * Format: uuid
+             * @description The other matter it reads, if any.
+             */
+            secondMatterId?: string;
             /** Format: uuid */
             id: string;
             title: string;
@@ -455,6 +470,11 @@ export interface components {
             createdAt: string;
         };
         ListedThread: {
+            /**
+             * Format: uuid
+             * @description The other matter it reads, if any.
+             */
+            secondMatterId?: string;
             /** Format: uuid */
             id: string;
             /**
@@ -496,6 +516,11 @@ export interface components {
             later?: components["schemas"]["LaterSummary"];
             /** @enum {string} */
             kind: "law" | "file" | "act";
+            /**
+             * Format: uuid
+             * @description The matter the file belongs to. Set only when the question read two.
+             */
+            matterId?: string;
             passageId: string;
             title: string;
             citations: string[];
@@ -607,6 +632,11 @@ export interface components {
             keywordOnly: boolean;
         };
         Question: {
+            /**
+             * Format: uuid
+             * @description The second matter it read, if any.
+             */
+            secondMatterId?: string;
             skill?: components["schemas"]["SkillUsed"];
             /** @description How many saved case facts it took into account. */
             facts: number;
@@ -637,6 +667,13 @@ export interface components {
             paragraphs: components["schemas"]["Paragraph"][];
         };
         Thread: {
+            /**
+             * Format: uuid
+             * @description The other matter it reads, if any. Everyone who sees this can open both.
+             */
+            secondMatterId?: string;
+            /** @description This person may add a second matter, if the firm allows it: they started the thread, nobody else asked in it, no longer work was started in it, and it has none yet. */
+            mayAddMatter: boolean;
             /** Format: uuid */
             id: string;
             /**
@@ -851,6 +888,11 @@ export interface operations {
             content: {
                 "application/json": {
                     text: string;
+                    /**
+                     * Format: uuid
+                     * @description The second matter the question will read, if any.
+                     */
+                    secondMatterId?: string;
                 };
             };
         };

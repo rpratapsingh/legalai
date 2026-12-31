@@ -16,6 +16,7 @@ import (
 	corepb "legalai.local/legalai/contracts/gen/go/corev1"
 	"legalai.local/legalai/libs/go/authz"
 	"legalai.local/legalai/libs/go/firmdb"
+	"legalai.local/legalai/libs/go/rpcerr"
 	"legalai.local/legalai/libs/go/telemetry"
 	"legalai.local/legalai/libs/go/usage"
 	"legalai.local/legalai/libs/go/writer"
@@ -34,6 +35,7 @@ type Source struct {
 	Decided   string   `json:"decided"`
 	Paragraph int      `json:"paragraph"`
 	Page      int      `json:"page"`
+	MatterID  string   `json:"matterId,omitempty"` // set only when two matters were read
 }
 
 type Paragraph struct {
@@ -97,6 +99,7 @@ func (s *Service) Close(ctx context.Context) {
 type Ask struct {
 	ID        uuid.UUID
 	Matter    uuid.UUID // uuid.Nil for a question of law that belongs to no matter
+	Second    uuid.UUID // another matter to read as well; uuid.Nil for none
 	Thread    *uuid.UUID
 	Text      string
 	Confirmed bool
@@ -127,6 +130,7 @@ func ref(matter uuid.UUID) *uuid.UUID {
 func (s *Service) Start(ctx context.Context, who authz.AccessScope, asked Ask) (thread uuid.UUID, err error) {
 	fresh := false
 	var said, soFar []answer.Exchange
+	var both *corepb.ReadTogetherResponse
 	var skill writer.Skill
 	var ran *Skill
 	if asked.Skill != nil {
@@ -158,29 +162,50 @@ func (s *Service) Start(ctx context.Context, who authz.AccessScope, asked Ask) (
 		if _, err := s.Activity.CheckUsage(authz.Pass(ctx, who), &corepb.CheckUsageRequest{}); err != nil {
 			return err
 		}
+		if asked.Thread != nil {
+			if err := alone(ctx, tx, *asked.Thread); err != nil {
+				return err
+			}
+		}
+		if asked.Second, err = second(ctx, tx, asked); err != nil {
+			return err
+		}
 		if len(asked.Files) > 0 {
 			if _, err := s.Activity.CheckFiles(authz.Pass(ctx, who), &corepb.CheckFilesRequest{MatterId: asked.Matter.String(), FileIds: texts(asked.Files)}); err != nil {
 				return err
 			}
 		}
 		var from []ReadFrom
-		if said, from, err = named(ctx, tx, asked.Matter, asked.Threads); err != nil {
+		if said, from, err = named(ctx, tx, asked.Matter, asked.Second, asked.Threads); err != nil {
 			return err
+		}
+		if asked.Second != uuid.Nil {
+			// Core knows whether the firm allows it, and that this person can open both. It notes
+			// that the two were read together, so everything that can refuse the question comes first.
+			if both, err = s.Activity.ReadTogether(authz.Pass(ctx, who), &corepb.ReadTogetherRequest{MatterId: asked.Matter.String(), SecondMatterId: asked.Second.String()}); err != nil {
+				return err
+			}
 		}
 		if asked.Thread != nil {
 			thread = *asked.Thread
+			if asked.Second != uuid.Nil {
+				if _, err = tx.Exec(ctx, `UPDATE research.threads SET second_matter_id = $2 WHERE id = $1 AND second_matter_id IS NULL`, thread, asked.Second); err != nil {
+					return err
+				}
+			}
 			if soFar, err = latest(ctx, tx, asked.Matter, thread); err != nil {
 				return err
 			}
 		} else {
 			thread = uuid.Must(uuid.NewV7())
-			if _, err := tx.Exec(ctx, `INSERT INTO research.threads (id,firm_id,matter_id,title,created_by) VALUES ($1,$2,$3,$4,$5)`, thread, who.FirmID(), ref(asked.Matter), title(asked.Text), who.PersonID()); err != nil {
+			if _, err := tx.Exec(ctx, `INSERT INTO research.threads (id,firm_id,matter_id,title,created_by,second_matter_id,began_with_both) VALUES ($1,$2,$3,$4,$5,$6,$7)`, thread, who.FirmID(), ref(asked.Matter), title(asked.Text), who.PersonID(),
+				ref(asked.Second), asked.Second != uuid.Nil); err != nil {
 				return err
 			}
 		}
 		fresh = true
-		_, err = tx.Exec(ctx, `INSERT INTO research.questions (id,firm_id,matter_id,thread_id,asked_by,body,confirmed,look_in,file_ids,read_threads,length,skill) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12)`,
-			asked.ID, who.FirmID(), ref(asked.Matter), thread, who.PersonID(), asked.Text, asked.Confirmed, asked.LookIn, append([]uuid.UUID{}, asked.Files...), from, asked.Length, ran)
+		_, err = tx.Exec(ctx, `INSERT INTO research.questions (id,firm_id,matter_id,thread_id,asked_by,body,confirmed,look_in,file_ids,read_threads,length,skill,second_matter_id) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13)`,
+			asked.ID, who.FirmID(), ref(asked.Matter), thread, who.PersonID(), asked.Text, asked.Confirmed, asked.LookIn, append([]uuid.UUID{}, asked.Files...), from, asked.Length, ran, ref(asked.Second))
 		if err == nil {
 			// Inside the transaction: no question is saved without its entry.
 			use := &corepb.LogUseRequest{Action: "question.asked", ItemId: asked.ID.String()}
@@ -193,10 +218,47 @@ func (s *Service) Start(ctx context.Context, who authz.AccessScope, asked Ask) (
 	})
 	if err == nil && fresh {
 		s.running.Add(1)
-		go s.run(trace.SpanContextFromContext(ctx), who, thread, asked, skill, said, soFar)
+		go s.run(trace.SpanContextFromContext(ctx), who, thread, asked, both, skill, said, soFar)
 	}
 	return thread, err
 }
+
+// alone makes everything that is put in one thread take turns. Otherwise a colleague could ask in it,
+// or start a task, between the look at who asked there and the matter being added.
+func alone(ctx context.Context, tx pgx.Tx, thread uuid.UUID) error {
+	_, err := tx.Exec(ctx, `SELECT pg_advisory_xact_lock(hashtextextended('thread:' || $1::text, 0))`, thread)
+	return err
+}
+
+// second is the other matter this question reads: the one its thread already reads, or
+// one the lawyer adds now. Only the thread's author adds one, and only while nobody else
+// asked in it or put a task in it, because a colleague who cannot open both would lose their own work.
+func second(ctx context.Context, tx pgx.Tx, asked Ask) (uuid.UUID, error) {
+	if asked.Second != uuid.Nil && (asked.Matter == uuid.Nil || asked.Second == asked.Matter) {
+		return uuid.Nil, rpcerr.ErrInvalid
+	}
+	if asked.Thread == nil {
+		return asked.Second, nil
+	}
+	var has *uuid.UUID
+	var mine bool
+	if err := tx.QueryRow(ctx, `SELECT second_matter_id, `+onlyMine+` FROM research.threads t WHERE id = $1 AND matter_id IS NOT DISTINCT FROM $2`, *asked.Thread, ref(asked.Matter)).Scan(&has, &mine); err != nil {
+		return uuid.Nil, err
+	}
+	switch {
+	case has != nil && (asked.Second == uuid.Nil || asked.Second == *has):
+		return *has, nil
+	case asked.Second != uuid.Nil && (has != nil || !mine):
+		return uuid.Nil, rpcerr.ErrInvalid
+	}
+	return asked.Second, nil
+}
+
+// onlyMine says of a thread t that this person started it, nobody else asked in it, and agents never worked in it.
+const onlyMine = `(t.created_by = core.me() AND NOT EXISTS (SELECT 1 FROM research.questions q WHERE q.thread_id = t.id AND q.asked_by <> core.me()) AND NOT t.has_task)`
+
+// MayAddMatter says of a thread t that this person may add a second matter to it.
+const MayAddMatter = `(t.matter_id IS NOT NULL AND t.second_matter_id IS NULL AND ` + onlyMine + `)`
 
 func texts(ids []uuid.UUID) []string {
 	out := make([]string, len(ids))
@@ -207,12 +269,18 @@ func texts(ids []uuid.UUID) []string {
 }
 
 // run outlives the request that asked, so it keeps only the request's reference.
-func (s *Service) run(from trace.SpanContext, who authz.AccessScope, thread uuid.UUID, ask Ask, skill writer.Skill, said, soFar []answer.Exchange) {
+func (s *Service) run(from trace.SpanContext, who authz.AccessScope, thread uuid.UUID, ask Ask, both *corepb.ReadTogetherResponse, skill writer.Skill, said, soFar []answer.Exchange) {
 	defer s.running.Done()
 	ctx, cancel := context.WithTimeout(trace.ContextWithRemoteSpanContext(s.quit, from), s.Limit)
 	defer cancel()
 	ctx = usage.With(ctx, who, ask.Matter)
 	ctx = usage.Work(ctx, "question", ask.ID)
+	var name string
+	var second answer.Second
+	if both != nil {
+		ctx = usage.Together(ctx, ask.Matter, ask.Second)
+		name, second = both.Name, answer.Second{ID: ask.Second.String(), Name: both.SecondName}
+	}
 	go s.watch(ctx, cancel, who, ask.ID)
 	n := 0
 	began := time.Now()
@@ -220,7 +288,7 @@ func (s *Service) run(from trace.SpanContext, who authz.AccessScope, thread uuid
 	if ask.Matter != uuid.Nil {
 		matter = ask.Matter.String()
 	}
-	r, err := s.Engine.Run(ctx, answer.Question{Text: ask.Text, Confirmed: ask.Confirmed, LookIn: ask.LookIn, Matter: matter, Who: who, Files: texts(ask.Files), Named: said, Length: ask.Length, Thread: thread.String(), SoFar: soFar, Skill: skill, Deeper: ask.Deeper}, answer.Out{
+	r, err := s.Engine.Run(ctx, answer.Question{Text: ask.Text, Confirmed: ask.Confirmed, LookIn: ask.LookIn, Matter: matter, Name: name, Second: second, Who: who, Files: texts(ask.Files), Named: said, Length: ask.Length, Thread: thread.String(), SoFar: soFar, Skill: skill, Deeper: ask.Deeper}, answer.Out{
 		Status: func(string) error { return nil },
 		Paragraph: func(b answer.Block) error {
 			n++
@@ -260,7 +328,7 @@ func (s *Service) run(from trace.SpanContext, who authz.AccessScope, thread uuid
 func stored(all []answer.Source) []Source {
 	out := make([]Source, len(all))
 	for i, p := range all {
-		out[i] = Source{string(p.Kind), p.ID, p.Title, append([]string{}, p.Citations...), p.Decided, p.Paragraph, p.Page}
+		out[i] = Source{string(p.Kind), p.ID, p.Title, append([]string{}, p.Citations...), p.Decided, p.Paragraph, p.Page, p.Matter}
 	}
 	return out
 }

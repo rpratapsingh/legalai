@@ -91,6 +91,20 @@ func TestTheThreadDoorKeepsTheSameRules(t *testing.T) {
 	if _, got := read(stranger); got != codes.NotFound {
 		t.Errorf("a stranger read the thread: %v", got)
 	}
+	// The task marks the thread, also one that a question began, so that no second matter is added to it.
+	var marked bool
+	sql("UPDATE research.threads SET has_task=false WHERE id=$1", thread)
+	if got := open(owner, mine); got != codes.OK {
+		t.Errorf("a task in a thread with questions: %v", got)
+	}
+	if err := admin.QueryRow(ctx, "SELECT has_task FROM research.threads WHERE id=$1", thread).Scan(&marked); err != nil || !marked {
+		t.Errorf("the thread is not marked: %v", err)
+	}
+	// What a task writes is open to everyone on its own matter, so it stays out of a thread that reads two.
+	sql("UPDATE research.threads SET second_matter_id=$2 WHERE id=$1", thread, other)
+	if _, got := read(owner); got != codes.NotFound || open(owner, mine) != codes.NotFound {
+		t.Errorf("a task got into a thread that reads two matters: %v", got)
+	}
 	if _, err := need(ctx, nil, nil, func(context.Context, any) (any, error) { t.Error("let in without an identity"); return nil, nil }); status.Code(err) != codes.Unauthenticated {
 		t.Errorf("no identity: %v", err)
 	}

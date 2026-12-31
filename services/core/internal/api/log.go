@@ -25,7 +25,7 @@ const (
 
 var logKinds = map[ActivityKind][]string{
 	ActivitySignin:    {"session"},
-	ActivityUse:       {"matter.opened", "question", "source", "files", "work", "record"},
+	ActivityUse:       {"matter.opened", "matter.read_with", "question", "source", "files", "work", "record"},
 	ActivityFiles:     {"file", "folder"},
 	ActivityAccess:    {"matter.created", "matter.edited", "firm", "client", "member", "group", "owner", "wall", "person", "sync", "usage"},
 	ActivityDeletions: {"deletion", "hold"},
@@ -117,6 +117,7 @@ type logDetail struct {
 	Gone                     bool
 	Admin, Active, In        *bool
 	Automatic                *bool // the firm's switch for work legalAI does by itself
+	Allowed                  *bool // the firm's switch for a thread that reads two matters
 	What, Format, Kind, Role string
 	On, How                  string // a lawyer's decision on the AI's work
 	Files                    []uuid.UUID
@@ -229,6 +230,11 @@ func said(action, about string, detail logDetail) string {
 		return "Created the matter"
 	case "matter.edited":
 		return "Changed the matter's details"
+	case "firm.two_matters":
+		if isSet(detail.Allowed) {
+			return "Let a thread read two matters"
+		}
+		return "Stopped threads from reading two matters"
 	case "firm.automatic_work":
 		if detail.Automatic != nil && *detail.Automatic {
 			return "Let legalAI work by itself after files are added"
@@ -281,6 +287,8 @@ func said(action, about string, detail logDetail) string {
 		return decision(detail.On, detail.How)
 	case "question.asked":
 		return "Asked a question"
+	case "matter.read_with":
+		return "Asked a question in another matter that also read this one"
 	case "source.opened":
 		return "Opened a source in a file"
 	case "model_call.opened":
