@@ -6,8 +6,11 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"maps"
 	"regexp"
+	"slices"
 	"strings"
+	"unicode"
 
 	"legalai.local/legalai/libs/go/citation"
 	"legalai.local/legalai/libs/go/quote"
@@ -17,6 +20,15 @@ type Paragraph struct {
 	Text    string   `json:"text"`
 	Sources []string `json:"sources"` // labels we gave the model, such as "S2"
 	Quote   string   `json:"quote"`   // exact words from a source, may be empty
+	// Named is what may name an Act beside the sources: the lawyer's own question and
+	// the titles of the sources used. We fill it in, never the model.
+	Named []string `json:"-"`
+}
+
+// Grounds are what may name the Act of a section.
+type Grounds struct {
+	Sources []string // the passages
+	Named   []string // see Paragraph.Named
 }
 
 type Reason string
@@ -35,6 +47,7 @@ const (
 	NoFigure       Reason = "figure is not in the source"
 	NoSum          Reason = "could not be worked out"
 	BadTable       Reason = "table could not be used"
+	WrongAct       Reason = "names an Act that the source does not"
 )
 
 // Verdict is a separate model call's view of one claim. Both must hold: a true
@@ -89,6 +102,11 @@ func Check(ctx context.Context, p Paragraph, given map[string]string, support Su
 			return QuoteMissing, nil
 		}
 	}
+	if len(citation.Sections(p.Text)) > 0 || len(citation.CodeSections(p.Text)) > 0 {
+		if !ActsHold(p.Text, Grounds{slices.Collect(maps.Values(used)), p.Named}) {
+			return WrongAct, nil
+		}
+	}
 	v, err := support(ctx, p.Text, used)
 	switch {
 	case ctx.Err() != nil:
@@ -101,6 +119,47 @@ func Check(ctx context.Context, p Paragraph, given map[string]string, support Su
 		return OffTopic, nil
 	}
 	return OK, nil
+}
+
+// ActsHold says whether the grounds name every Act that a text names. A judgment
+// often says only "Section 25", and a model fills in the Act from memory, at times
+// the wrong one. Where the grounds place a section in one criminal code, the text
+// may not place it in another. A source in another script is left to the model that
+// checks claims, because we know only the English names.
+func ActsHold(text string, on Grounds) bool {
+	if slices.ContainsFunc(on.Sources, otherScript) {
+		return true
+	}
+	all := slices.Clone(on.Sources)
+	for _, n := range on.Named {
+		all = append(all, strings.ReplaceAll(n, "_", " ")) // as in a file's name
+	}
+	for _, act := range citation.ActsNamed(text) {
+		if !slices.ContainsFunc(all, act.NamedIn) {
+			return false
+		}
+	}
+	var placed []citation.CodeRef
+	for _, s := range all {
+		placed = append(placed, citation.CodeSections(s)...)
+	}
+	return !slices.ContainsFunc(citation.CodeSections(text), func(ref citation.CodeRef) bool {
+		return !slices.Contains(placed, ref) && slices.ContainsFunc(placed, func(p citation.CodeRef) bool { return p.Section == ref.Section })
+	})
+}
+
+// otherScript says whether most letters of a text are not Latin ones.
+func otherScript(text string) bool {
+	latin, other := 0, 0
+	for _, r := range text {
+		switch {
+		case unicode.Is(unicode.Latin, r):
+			latin++
+		case unicode.IsLetter(r):
+			other++
+		}
+	}
+	return other > latin
 }
 
 // MayStand says whether a text without a source may stay in a draft, marked for a

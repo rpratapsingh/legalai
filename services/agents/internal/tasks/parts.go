@@ -96,6 +96,7 @@ func partEvent(id, title, state string, found, version int) map[string]any {
 // reading is one version of a part and what it must do.
 type reading struct {
 	part, task, document, title, covers, kind, asked, status string
+	lawyer                                                   string // all that the lawyer wrote for this work; covers is a model's
 	from, number                                             int
 }
 
@@ -168,7 +169,7 @@ func (a *Activities) ReadPart(ctx context.Context, work, version string) error {
 		}
 		next := int(l.Passages[len(l.Passages)-1].Ordinal) + 1
 		var points []point
-		w, err := writer.Writer{Models: a.Models, Job: bulkJob}.Write(ctx, opened.question(), found, func(text string, used []writer.Source, warning string) error {
+		w, err := writer.Writer{Models: a.Models, Job: bulkJob, Asked: opened.lawyer}.Write(ctx, opened.question(), found, func(text string, used []writer.Source, warning string) error {
 			points = append(points, point{text, list(used), warning})
 			return nil
 		})
@@ -212,8 +213,9 @@ type point struct {
 func (a *Activities) reading(ctx context.Context, who authz.AccessScope, version string) (r reading, err error) {
 	err = a.save(ctx, who, "opening the part", func(tx pgx.Tx) error {
 		return tx.QueryRow(ctx, `SELECT p.id::text, p.task_id::text, p.file_id::text, p.title, p.covers, v.kind, v.asked, v.status, v.read_to,
+			(SELECT concat_ws(E'\n', t.body, t.skill->>'text', v.asked, (SELECT string_agg(e.data->>'text', E'\n') FROM agents.events e WHERE e.task_id=t.id AND e.kind IN ('message','reply'))) FROM agents.tasks t WHERE t.id=p.task_id),
 			(SELECT count(*) FROM agents.part_versions o WHERE o.part_id=p.id AND o.kind<>'question' AND o.created_at<=v.created_at)
-			FROM agents.part_versions v JOIN agents.task_parts p ON p.id=v.part_id WHERE v.id=$1`, version).Scan(&r.part, &r.task, &r.document, &r.title, &r.covers, &r.kind, &r.asked, &r.status, &r.from, &r.number)
+			FROM agents.part_versions v JOIN agents.task_parts p ON p.id=v.part_id WHERE v.id=$1`, version).Scan(&r.part, &r.task, &r.document, &r.title, &r.covers, &r.kind, &r.asked, &r.status, &r.from, &r.lawyer, &r.number)
 	})
 	return r, err
 }

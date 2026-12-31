@@ -3,6 +3,7 @@ package writer
 import (
 	"context"
 	"fmt"
+	"maps"
 	"regexp"
 	"slices"
 	"strings"
@@ -165,9 +166,10 @@ func numbers(s string) (out []string) {
 }
 
 // name keeps the model's name for a thing, unless it says more than a name may.
-func name(s string, sources ...string) string {
+// named is what may name an Act beside the sources.
+func name(s string, named []string, sources ...string) string {
 	s = strings.TrimSpace(s)
-	if utf8.RuneCountInString(s) > 120 || !verifier.MayStand(s) || doubt.Orders(s) || !quote.Figures(s, sources...) {
+	if utf8.RuneCountInString(s) > 120 || !verifier.MayStand(s) || doubt.Orders(s) || !quote.Figures(s, sources...) || !verifier.ActsHold(s, verifier.Grounds{Sources: sources, Named: named}) {
 		return ""
 	}
 	return s
@@ -210,22 +212,22 @@ func (w Writer) doubted(s Source, what, written string, files []string) string {
 	return ""
 }
 
-func (w Writer) worked(ctx context.Context, p item, res *Result, given map[string]string, byLabel map[string]Source, files []string, support verifier.Support) (Block, verifier.Reason, error) {
+func (w Writer) worked(ctx context.Context, p item, res *Result, on laid, asked string, support verifier.Support) (Block, verifier.Reason, error) {
 	if p.Calculation != nil {
-		return w.calculation(ctx, p, given, byLabel, files, support)
+		return w.calculation(ctx, p, on, asked, support)
 	}
-	return w.table(ctx, p, res, given, byLabel, files, support)
+	return w.table(ctx, p, res, on, asked, support)
 }
 
 var called = map[string]string{sums.Sum: "Total", sums.Difference: "Difference", sums.Days: "Number of days", sums.DateAfter: "Last day", sums.Interest: "Interest"}
 
-func (w Writer) calculation(ctx context.Context, p item, given map[string]string, byLabel map[string]Source, files []string, support verifier.Support) (Block, verifier.Reason, error) {
+func (w Writer) calculation(ctx context.Context, p item, on laid, lawyer string, support verifier.Support) (Block, verifier.Reason, error) {
 	asked := p.Calculation
 	if called[asked.Kind] == "" || len(asked.Figures) > maxFigures {
 		return Block{}, verifier.NoSum, nil
 	}
 	// A name with a figure in it may already claim a result. Ours does not.
-	label := name(verifier.WithoutLabels(p.Text, given))
+	label := name(verifier.WithoutLabels(p.Text, on.given), on.named(lawyer))
 	if label = strings.TrimRight(label, " .:"); label == "" || hasDigit(label) {
 		label = called[asked.Kind]
 	}
@@ -235,7 +237,7 @@ func (w Writer) calculation(ctx context.Context, p item, given map[string]string
 	var figures []sums.Figure
 	claim := "These figures are the right ones for this: " + label + "."
 	for _, f := range asked.Figures {
-		source, known := byLabel[f.Source]
+		source, known := on.byLabel[f.Source]
 		if !known && !strings.EqualFold(strings.TrimSpace(f.Value), sums.Today) {
 			return Block{}, verifier.UnknownSource, nil
 		}
@@ -243,9 +245,9 @@ func (w Writer) calculation(ctx context.Context, p item, given map[string]string
 		if !ok {
 			return Block{}, verifier.NoFigure, nil
 		}
-		shown := Figure{What: name(f.What, source.Text), Written: read.Written}
+		shown := Figure{What: name(f.What, on.named(lawyer, f.Source), source.Text), Written: read.Written}
 		if !read.Today {
-			shown.Source, shown.Warning = use.of(f.Source, source), w.doubted(source, f.What, f.Value, files)
+			shown.Source, shown.Warning = use.of(f.Source, source), w.doubted(source, f.What, f.Value, on.files)
 			claim += " " + strings.TrimPrefix(shown.What+": ", ": ") + shown.Written + "."
 		}
 		if slices.Contains(made.Figures, shown) { // the same figure twice would count twice
@@ -285,21 +287,18 @@ func backed(ctx context.Context, claim string, read map[string]string, support v
 	return verifier.OK, nil
 }
 
-func (w Writer) table(ctx context.Context, sent item, res *Result, given map[string]string, byLabel map[string]Source, files []string, support verifier.Support) (Block, verifier.Reason, error) {
-	asked := sent.Table
-	all := make([]string, 0, len(given))
-	for _, text := range given {
-		all = append(all, text)
-	}
-	made := Table{Title: name(verifier.WithoutLabels(sent.Text, given), all...)}
-	for _, c := range asked.Columns {
-		c = name(c, all...)
+func (w Writer) table(ctx context.Context, sent item, res *Result, papers laid, asked string, support verifier.Support) (Block, verifier.Reason, error) {
+	table, given, byLabel := sent.Table, papers.given, papers.byLabel
+	all, named := slices.Collect(maps.Values(given)), papers.named(asked, slices.Collect(maps.Keys(given))...)
+	made := Table{Title: name(verifier.WithoutLabels(sent.Text, given), named, all...)}
+	for _, c := range table.Columns {
+		c = name(c, named, all...)
 		if c == "" || slices.Contains(made.Columns, c) {
 			return Block{}, verifier.BadTable, nil
 		}
 		made.Columns = append(made.Columns, c)
 	}
-	if len(made.Columns) < 2 || len(made.Columns) > maxColumns || len(asked.Rows) == 0 {
+	if len(made.Columns) < 2 || len(made.Columns) > maxColumns || len(table.Rows) == 0 {
 		return Block{}, verifier.BadTable, nil
 	}
 	drop := func(why verifier.Reason) {
@@ -308,8 +307,8 @@ func (w Writer) table(ctx context.Context, sent item, res *Result, given map[str
 	}
 	// 1. Exact checks on every cell. They are free, so they come first.
 	var rows [][]askCell
-	whole := len(asked.Rows) <= maxRows // nothing was left out, so a total is honest
-	for _, row := range asked.Rows[:min(len(asked.Rows), maxRows)] {
+	whole := len(table.Rows) <= maxRows // nothing was left out, so a total is honest
+	for _, row := range table.Rows[:min(len(table.Rows), maxRows)] {
 		if len(row) != len(made.Columns) {
 			whole = false
 			drop(verifier.BadTable)
@@ -321,7 +320,7 @@ func (w Writer) table(ctx context.Context, sent item, res *Result, given map[str
 			if row[i].Text == "" {
 				continue
 			}
-			if why := cell(row[i], byLabel); why != verifier.OK {
+			if why := cell(row[i], byLabel, papers.named(asked, row[i].Source)); why != verifier.OK {
 				drop(why)
 				row[i] = askCell{}
 				continue
@@ -370,7 +369,7 @@ func (w Writer) table(ctx context.Context, sent item, res *Result, given map[str
 				continue
 			}
 			source := byLabel[c.Source]
-			out[i] = Cell{Text: c.Text, Source: use.of(c.Source, source), Warning: w.doubted(source, "", c.Text, files)}
+			out[i] = Cell{Text: c.Text, Source: use.of(c.Source, source), Warning: w.doubted(source, "", c.Text, papers.files)}
 			block.Quoted = block.Quoted && strings.TrimSpace(c.Quote) != ""
 			if block.Warning == "" {
 				block.Warning = out[i].Warning
@@ -381,15 +380,16 @@ func (w Writer) table(ctx context.Context, sent item, res *Result, given map[str
 	if len(made.Rows) == 0 {
 		return Block{}, verifier.BadTable, nil
 	}
-	if column := slices.IndexFunc(made.Columns, func(c string) bool { return strings.EqualFold(c, strings.TrimSpace(asked.Total)) }); whole && column >= 0 {
+	if column := slices.IndexFunc(made.Columns, func(c string) bool { return strings.EqualFold(c, strings.TrimSpace(table.Total)) }); whole && column >= 0 {
 		made.Total = total(column, made.Rows, kept, byLabel)
 	}
 	block.Table, block.Sources, block.Text = &made, use.sources, made.words()
 	return block, verifier.OK, nil
 }
 
-// cell checks one cell against the one source it names.
-func cell(c askCell, byLabel map[string]Source) verifier.Reason {
+// cell checks one cell against the one source it names. The column may say "Section"
+// and the cell only the Act, so an Act needs its source here without a section too.
+func cell(c askCell, byLabel map[string]Source, named []string) verifier.Reason {
 	source, known := byLabel[c.Source]
 	switch {
 	case c.Source == "":
@@ -402,6 +402,8 @@ func cell(c askCell, byLabel map[string]Source) verifier.Reason {
 		return verifier.NoFigure
 	case strings.TrimSpace(c.Quote) != "" && !quote.In(source.Text, c.Quote):
 		return verifier.QuoteMissing
+	case !verifier.ActsHold(c.Text, verifier.Grounds{Sources: []string{source.Text}, Named: named}):
+		return verifier.WrongAct
 	}
 	return verifier.OK
 }
@@ -449,17 +451,16 @@ func (t Table) words() string {
 var spaces = regexp.MustCompile(`\s+`)
 
 // goodQuestions keeps up to three questions that say nothing the sources do not. They
-// are only offered: nothing is asked until the lawyer picks one.
-func goodQuestions(all []string, asked string, given map[string]string) (out []string) {
-	texts := []string{asked}
-	for _, t := range given {
-		texts = append(texts, t)
-	}
+// are only offered: nothing is asked until the lawyer picks one. An Act that no source
+// names is left out here too, or a picked question would then vouch for it.
+func goodQuestions(all []string, asked string, named []string, given map[string]string) (out []string) {
+	passages := slices.Collect(maps.Values(given))
+	texts := append([]string{asked}, passages...)
 	for _, q := range all {
 		q = strings.TrimSpace(spaces.ReplaceAllString(verifier.WithoutLabels(q, given), " "))
 		n := utf8.RuneCountInString(q)
 		if len(out) < 3 && n >= 10 && n <= 200 && strings.HasSuffix(q, "?") && !strings.EqualFold(q, strings.TrimSpace(asked)) &&
-			verifier.MayStand(q) && !doubt.Orders(q) && quote.Figures(q, texts...) && !slices.Contains(out, q) {
+			verifier.MayStand(q) && !doubt.Orders(q) && quote.Figures(q, texts...) && verifier.ActsHold(q, verifier.Grounds{Sources: passages, Named: named}) && !slices.Contains(out, q) {
 			out = append(out, q)
 		}
 	}

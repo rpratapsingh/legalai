@@ -317,7 +317,7 @@ func (a *Activities) settle(ctx context.Context, s section, names []string, foun
 			left++
 			continue
 		}
-		why, err := verifier.Check(ctx, verifier.Paragraph{Text: "The " + name + " is: " + value + ".", Sources: []string{source}, Quote: r.Quote}, given, writer.Support(a.Models, "What is the "+name+"?", sources))
+		why, err := verifier.Check(ctx, verifier.Paragraph{Text: "The " + name + " is: " + value + ".", Sources: []string{source}, Quote: r.Quote, Named: []string{name, at[source].Title}}, given, writer.Support(a.Models, "What is the "+name+"?", sources))
 		if err != nil {
 			return nil, 0, err
 		}
@@ -468,7 +468,7 @@ func (a *Activities) FindSource(ctx context.Context, run, id string) error {
 		var r struct{ Source, Quote string }
 		if json.Unmarshal([]byte(raw), &r) == nil && strings.TrimSpace(r.Source) != "" && strings.TrimSpace(r.Quote) != "" {
 			source := strings.Trim(strings.ToUpper(strings.TrimSpace(r.Source)), "[]()")
-			why, err := verifier.Check(ctx, verifier.Paragraph{Text: words, Sources: []string{source}, Quote: r.Quote}, given, writer.Support(a.Models, words, sources))
+			why, err := verifier.Check(ctx, verifier.Paragraph{Text: words, Sources: []string{source}, Quote: r.Quote, Named: []string{at[source].Title}}, given, writer.Support(a.Models, words, sources))
 			if err != nil {
 				return job.Plain("checking the source", err)
 			}

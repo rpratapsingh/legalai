@@ -28,6 +28,16 @@ var (
 	another = regexp.MustCompile(`(?i)\bRanbir\s+$`)
 )
 
+// codeOf says which code a match of codeName is.
+func codeOf(m []int) string {
+	for g := range codes {
+		if m[2*g+2] >= 0 {
+			return codes[g]
+		}
+	}
+	return ""
+}
+
 // CodeSections returns the sections of the criminal codes that a text names
 // together with their code, in order and once each: "s. 302/34 IPC", "section
 // 318(4) of the BNS", "IPC 420". Sub-sections count as the section. A number
@@ -37,12 +47,7 @@ func CodeSections(text string) []CodeRef {
 	from := 0
 	names := codeName.FindAllStringSubmatchIndex(text, -1)
 	for i, m := range names {
-		code := ""
-		for g := range codes {
-			if m[2*g+2] >= 0 {
-				code = codes[g]
-			}
-		}
+		code := codeOf(m)
 		lead := text[from:m[0]]
 		from = m[1]
 		if another.MatchString(lead) {

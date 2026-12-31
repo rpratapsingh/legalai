@@ -372,7 +372,7 @@ func (a *Activities) compare(ctx context.Context, playbookRule rule, passages []
 	if len([]rune(reason)) > 600 || len(strings.Fields(x.Quote)) < 3 {
 		return unproved, nil
 	}
-	why, err := verifier.Check(ctx, verifier.Paragraph{Text: reason, Sources: []string{source}, Quote: x.Quote}, given, writer.Support(a.Models, "What does the contract provide about this: "+playbookRule.topic+"?", sources))
+	why, err := verifier.Check(ctx, verifier.Paragraph{Text: reason, Sources: []string{source}, Quote: x.Quote, Named: []string{playbookRule.words()}}, given, writer.Support(a.Models, "What does the contract provide about this: "+playbookRule.topic+"?", sources))
 	if err != nil {
 		return result{}, err
 	}
