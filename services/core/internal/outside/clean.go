@@ -15,11 +15,11 @@ import (
 
 // What was taken out. The log shows it in its place, such as "[name]".
 const (
-	Name   = "name"
-	Amount = "amount"
-	Date   = "date"
-	Number = "number"
-	Copied = "words from the files"
+	Name      = "name"
+	Amount    = "amount"
+	Date      = "date"
+	Number    = "number"
+	FromFiles = "words from the files"
 )
 
 const (

@@ -14,6 +14,7 @@ import (
 	"legalai.local/legalai/libs/go/authz"
 	"legalai.local/legalai/libs/go/firmdb"
 	"legalai.local/legalai/libs/go/testdb"
+	"legalai.local/legalai/services/core/internal/outside"
 	"legalai.local/legalai/services/core/migrations"
 )
 
@@ -60,7 +61,7 @@ func TestALaggingReaderNeverOpensAWalledMatter(t *testing.T) {
 
 	pub, key, _ := ed25519.GenerateKey(nil)
 	store := &fakes{}
-	h := New(db, store, store, nil, nil, nil, nil, pub)
+	h := New(db, store, store, nil, nil, nil, nil, &outside.Gate{DB: db}, pub)
 	call := func(method, path string) (int, string) {
 		r := httptest.NewRequest(method, "/v1"+path, strings.NewReader("{}"))
 		r.Header.Set("Content-Type", "application/json")

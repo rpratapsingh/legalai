@@ -7,6 +7,7 @@ import (
 	"errors"
 	"legalai.local/legalai/libs/go/rpcerr"
 	"legalai.local/legalai/services/core/internal/activity"
+	"legalai.local/legalai/services/core/internal/outside"
 	"log/slog"
 	"net/http"
 	"path/filepath"
@@ -44,23 +45,24 @@ type Invites interface {
 }
 
 type server struct {
-	db     *firmdb.DB
-	files  Files
-	jobs   Jobs
-	search spb.SearchServiceClient
-	unlock ipb.UnlockServiceClient
-	word   ipb.WordServiceClient
-	invite Invites
+	db      *firmdb.DB
+	files   Files
+	jobs    Jobs
+	search  spb.SearchServiceClient
+	unlock  ipb.UnlockServiceClient
+	word    ipb.WordServiceClient
+	invite  Invites
+	outside *outside.Gate
 }
 
 var errInvalid = errors.New("invalid input")
 
 // New returns the API. Every route needs a scope signed by core itself, so
 // reaching this port without passing the gateway gives nothing.
-func New(db *firmdb.DB, f Files, j Jobs, search spb.SearchServiceClient, unlock ipb.UnlockServiceClient, word ipb.WordServiceClient, invite Invites, key ed25519.PublicKey) http.Handler {
+func New(db *firmdb.DB, f Files, j Jobs, search spb.SearchServiceClient, unlock ipb.UnlockServiceClient, word ipb.WordServiceClient, invite Invites, gate *outside.Gate, key ed25519.PublicKey) http.Handler {
 	r := chi.NewRouter()
 	r.Use(authz.Require(key, "/v1/me")) // the app asks who is signed in before it knows what to show
-	strict := NewStrictHandlerWithOptions(&server{db, f, j, search, unlock, word, invite}, []StrictMiddlewareFunc{longer}, StrictHTTPServerOptions{
+	strict := NewStrictHandlerWithOptions(&server{db, f, j, search, unlock, word, invite, gate}, []StrictMiddlewareFunc{longer}, StrictHTTPServerOptions{
 		RequestErrorHandlerFunc:  func(w http.ResponseWriter, _ *http.Request, _ error) { problem(w, 400, "the request is not valid") },
 		ResponseErrorHandlerFunc: fail,
 	})
@@ -114,8 +116,8 @@ func clean(s *string, limit int, required bool) (string, error) {
 func (s *server) GetMe(ctx context.Context, _ GetMeRequestObject) (GetMeResponseObject, error) {
 	var m Me
 	err := s.db.Write(ctx, who(ctx), func(tx pgx.Tx) error {
-		return tx.QueryRow(ctx, `SELECT u.id, u.email, u.is_admin, u.is_reviewer, u.is_library_approver, f.name, f.two_matters FROM core.people u JOIN core.firms f ON f.id=u.firm_id WHERE u.id=core.me()`).
-			Scan(&m.Id, &m.Email, &m.IsAdmin, &m.IsReviewer, &m.IsLibraryApprover, &m.Firm, &m.TwoMatters)
+		return tx.QueryRow(ctx, `SELECT u.id, u.email, u.is_admin, u.is_reviewer, u.is_library_approver, f.name, f.two_matters, f.outside_searches FROM core.people u JOIN core.firms f ON f.id=u.firm_id WHERE u.id=core.me()`).
+			Scan(&m.Id, &m.Email, &m.IsAdmin, &m.IsReviewer, &m.IsLibraryApprover, &m.Firm, &m.TwoMatters, &m.OutsideSearches)
 	})
 	return GetMe200JSONResponse(m), err
 }

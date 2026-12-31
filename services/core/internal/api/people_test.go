@@ -15,12 +15,14 @@ import (
 	"legalai.local/legalai/libs/go/authz"
 	"legalai.local/legalai/libs/go/firmdb"
 	"legalai.local/legalai/libs/go/testdb"
+	"legalai.local/legalai/services/core/internal/outside"
 	"legalai.local/legalai/services/core/migrations"
 )
 
 // testFirm is a firm with one matter. Asha owns it, Vera only reads it, Omar is
 // outside it, and Boss is the admin. Eve is the admin of another firm.
 type testFirm struct {
+	gate                                     *outside.Gate
 	t                                        *testing.T
 	admin                                    *pgx.Conn
 	db                                       *firmdb.DB
@@ -51,7 +53,8 @@ func newOffice(t *testing.T) *testFirm {
 	o.sql("INSERT INTO core.matter_members VALUES ($1,$2,$3,'owner'),($1,$2,$4,'viewer')", o.firm, o.matter, o.asha, o.vera)
 	pub, key, _ := ed25519.GenerateKey(nil)
 	store := &fakes{}
-	h := New(db, store, store, nil, nil, nil, nil, pub)
+	o.gate = &outside.Gate{DB: db}
+	h := New(db, store, store, nil, nil, nil, nil, o.gate, pub)
 	o.call = func(person uuid.UUID, method, path, body string) (int, string) {
 		r := httptest.NewRequest(method, "/v1"+path, strings.NewReader(body))
 		r.Header.Set("Content-Type", "application/json")

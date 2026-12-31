@@ -210,6 +210,37 @@ service MatterService {
   // Says where each change belongs, for the add-in, which makes it in an open document.
   rpc FindChanges(FindChangesRequest) returns (FindChangesResponse);
 }
+// The one way out of the firm, for searches a lawyer approved. Core cleans the words,
+// writes the log and only then asks the service that may reach the internet.
+service OutsideService {
+  // The sources that may be asked for this matter now. Empty when it is switched off.
+  rpc ListOutsideSources(ListOutsideSourcesRequest) returns (ListOutsideSourcesResponse);
+  // Takes out what could point at the matter. Nothing is sent and nothing is logged.
+  rpc CleanSearch(CleanSearchRequest) returns (CleanSearchResponse);
+  // Sends one search, or holds it back when cleaning would still change it.
+  rpc SendSearch(SendSearchRequest) returns (SendSearchResponse);
+}
+message ListOutsideSourcesRequest { string matter_id = 1; }
+message ListOutsideSourcesResponse { repeated OutsideSource sources = 1; }
+message OutsideSource { string id = 1; string name = 2; repeated OutsideCourt courts = 3; /* a search must name one, unless there are none */ }
+message OutsideCourt { string id = 1; string name = 2; }
+message CleanSearchRequest { string matter_id = 1; string words = 2; }
+message CleanSearchResponse { string words = 1; /* empty when too little is left */ repeated string taken_out = 2; /* kinds: name, amount, date, number, words from the files */ }
+message SendSearchRequest {
+  string id = 1; // the same for the same search, so that trying again is one entry in the log
+  string matter_id = 2;
+  string source = 3;
+  string court = 4;
+  string words = 5; // exactly as the lawyer approved them
+  string held = 6; // why the caller holds it back: points or unchecked. Core then only logs it
+}
+message SendSearchResponse {
+  string state = 1; // sent, failed or held
+  string reason = 2; // why it was held back: named, empty, points, unchecked or not_allowed
+  repeated OutsideLead leads = 3;
+}
+// Something to look at. Never a source of an answer.
+message OutsideLead { string title = 1; string detail = 2; string link = 3; }
 // The firm's own wording. Only what was approved and is in use, so a suggestion
 // or a retired item can never reach a draft or the AI.
 service LibraryService {

@@ -51,7 +51,7 @@ func TestTheLogSaysWhatWasTakenOut(t *testing.T) {
 	if c.Marked != "[name] owes [amount] since [date] for looms" || strings.Join(c.Taken, ",") != "name,amount,date" {
 		t.Errorf("marked %q, taken %v", c.Marked, c.Taken)
 	}
-	c = c.Take(Copied, []string{"since for looms", "looms"}).Take(Name, []string{"owes"})
+	c = c.Take(FromFiles, []string{"since for looms", "looms"}).Take(Name, []string{"owes"})
 	if c.Words != "since for" || !strings.Contains(c.Marked, "[words from the files]") {
 		t.Errorf("then %q, %q", c.Words, c.Marked)
 	}
@@ -95,5 +95,33 @@ func TestALongOddSearchIsQuick(t *testing.T) {
 	}
 	if took := time.Since(start); took > 3*time.Second {
 		t.Errorf("took %v", took)
+	}
+}
+
+func TestTheFilesOwnWordsAndNamesAreFound(t *testing.T) {
+	files := []string{
+		"The looms were delivered late by Kavita of Tamarind Road, and the cheque was dishonoured.\nNotice under section 138 of the Negotiable Instruments Act was sent within thirty days.",
+		"Payment falls due on delivery. Mr. Pereira refused it. LIMITATION AND INTEREST\nDelivery was late. The supplier shall not be liable for any indirect loss whatsoever.",
+	}
+	for search, want := range map[string]string{
+		"kavita late delivery of looms": "kavita",
+		"tamarind road pereira refusal": "tamarind,road,pereira",
+		"payment on delivery interest":  "", // only ever begins a sentence or stands in a heading
+		"negotiable instruments act":    "",
+		"loss of a client":              "",
+	} {
+		if got := strings.Join(NamesIn(search, files), ","); got != want {
+			t.Errorf("%q: %q", search, got)
+		}
+	}
+	for search, want := range map[string]string{
+		"clause saying supplier shall not be liable for any indirect loss": "supplier shall not be liable for any indirect loss",
+		"supplier not liable for indirect loss":                            "",
+		"section 138 of the Negotiable Instruments Act notice":             "",
+		"delivered late": "",
+	} {
+		if got := strings.Join(Copied(search, files), ","); got != want {
+			t.Errorf("%q: %q", search, got)
+		}
 	}
 }
