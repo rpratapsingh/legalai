@@ -64,8 +64,10 @@ type world struct {
 	plans, points, findings  []string            // what it plans, argues for the other side and finds on a second reading
 	asked                    map[string][]string // what it was told for each of these
 	limited, planFirst       bool
-	only                     []string // the files the last search was held to
-	read                     []string // the threads that were read
+	only                     []string                    // the files the last search was held to
+	read                     []string                    // the threads that were read
+	left                     []*corepb.SendSearchRequest // the searches core was asked to send or to log
+	outsideErr               error
 }
 type work struct {
 	corepb.WorkServiceClient
@@ -192,6 +194,12 @@ func (w model) Generate(_ context.Context, in *mpb.GenerateRequest, _ ...grpc.Ca
 	case "second_reader":
 		w.asked["second"] = append(w.asked["second"], in.Turns[0].Text)
 		return &stream{events: []*mpb.GenerateResponse{text(pop(&w.findings, `{"findings":[]}`))}}, nil
+	case "search_check":
+		w.asked["search"] = append(w.asked["search"], in.Turns[0].Text)
+		if strings.Contains(in.Turns[0].Text, "unclear") {
+			return &stream{events: []*mpb.GenerateResponse{text("perhaps")}}, nil
+		}
+		return &stream{events: []*mpb.GenerateResponse{text(fmt.Sprintf(`{"points_at_someone":%v}`, strings.Contains(in.Turns[0].Text, "warehouse")))}}, nil
 	case "scope_check":
 		return &stream{events: []*mpb.GenerateResponse{text(`{"decision":"allowed"}`)}}, nil
 	case "claim_support":

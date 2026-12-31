@@ -84,7 +84,7 @@ func RunTask(ctx workflow.Context, task string, parallel int, planFirst bool) er
 	if verdict != "" {
 		return end(verdict, nil)
 	}
-	answered := 0
+	answered, planned := 0, planFirst
 	// All plans together wait no longer than one question, so that the lent identity
 	// is still good for the work.
 	until := workflow.Now(ctx).Add(waitForLawyer)
@@ -107,6 +107,11 @@ func RunTask(ctx workflow.Context, task string, parallel int, planFirst bool) er
 			return end("stopped", nil)
 		}
 		planFirst = how != Approve
+	}
+	if planned && workflow.GetVersion(work, "outside", workflow.DefaultVersion, 1) == 1 {
+		if err := workflow.ExecuteActivity(steps(work, 10*time.Minute, temporalx.DeadAfter, 5), Prefix+"SearchOutside", task).Get(work, nil); err != nil {
+			return end(failed(stopped), err)
+		}
 	}
 	for n := 0; ; n++ {
 		var t Turn

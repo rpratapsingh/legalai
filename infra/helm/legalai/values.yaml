@@ -39,6 +39,8 @@ settings:
   CORPUS_ADDR: dns:///corpus-grpc:9087
   RESEARCH_GRPC_ADDR: dns:///research-grpc:9082
   AGENTS_GRPC_ADDR: dns:///agents-grpc:9088
+  OUTBOUND_ADDR: dns:///outbound:9093
+  OUTBOUND_SOURCES: ""        # what may be asked outside, as in .env.example; empty means nothing
 
 # Each service: the ports it listens on, who may call it, the settings and
 # secrets it receives, and where it may connect. Anything not listed is blocked.
@@ -49,9 +51,9 @@ services:
     ports: { http: 8081, session: 9081, grpc: 9089, grpc-files: 9090, grpc-usage: 9091, grpc-activity: 9092 }
     listen: { CORE_ADDR: http, CORE_INTERNAL_ADDR: session, CORE_GRPC_ADDR: grpc, CORE_FILES_ADDR: grpc-files, CORE_USAGE_ADDR: grpc-usage, CORE_ACTIVITY_ADDR: grpc-activity }
     callers: { http: [gateway], session: [gateway], grpc: [agents, agents-worker], grpc-files: [ingest], grpc-usage: [modelgw], grpc-activity: [research] }
-    settings: [LEGALAI_ENV, PUBLIC_URL, HOME_URL, OIDC_ISSUER, OIDC_CLIENT_ID, OIDC_PASSWORD_PATH, S3_REGION, S3_ENDPOINT, S3_QUARANTINE_BUCKET, S3_DOCUMENTS_BUCKET, TEMPORAL_ADDR, SEARCH_ADDR, INGEST_ADDR, REQUESTS_PER_MINUTE, COGNITO_PASSWORD_POOL, COGNITO_CODE_POOL]
+    settings: [LEGALAI_ENV, PUBLIC_URL, HOME_URL, OIDC_ISSUER, OIDC_CLIENT_ID, OIDC_PASSWORD_PATH, S3_REGION, S3_ENDPOINT, S3_QUARANTINE_BUCKET, S3_DOCUMENTS_BUCKET, TEMPORAL_ADDR, SEARCH_ADDR, INGEST_ADDR, OUTBOUND_ADDR, REQUESTS_PER_MINUTE, COGNITO_PASSWORD_POOL, COGNITO_CODE_POOL]
     secrets: [DB_WRITE_URL, DB_READ_URL, OIDC_CLIENT_SECRET, SIGNIN_PROVIDERS, SCOPE_SIGNING_SEED]   # SIGNIN_PROVIDERS is [] when no firm has its own login
-    reaches: [postgres, temporal, storage, signin, search, ingest]
+    reaches: [postgres, temporal, storage, signin, search, ingest, outbound]
     migrate: true
   research:
     replicas: 2
@@ -129,6 +131,17 @@ services:
     reaches: [postgres, opensearch, modelgw]
     migrate: true
 
+  # The only one that may reach the internet. It keeps nothing, and core alone may ask it,
+  # after it cleaned and logged the words.
+  outbound:
+    replicas: 1
+    ports: { grpc: 9093 }
+    listen: { OUTBOUND_ADDR: grpc }
+    callers: { grpc: [core] }
+    settings: [LEGALAI_ENV, OUTBOUND_SOURCES, SCOPE_PUBLIC_KEY]
+    secrets: [INDIAN_KANOON_TOKEN]   # empty without the agreement
+    reaches: [sites]
+
 # Where things outside this chart are: address ranges, or a namespace when it runs
 # in the same cluster, as Temporal does. Neither means blocked, so a cell must
 # state its own.
@@ -139,6 +152,9 @@ outside:
   signin: { cidrs: [], port: 443 }
   models: { cidrs: [], port: 443 }
   temporal: { cidrs: [], namespace: temporal, port: 7233 }
+  # Off by default. To switch it on: cidrs [0.0.0.0/0] with every private range under
+  # except, and the names of the sources on the cell's outbound allowlist.
+  sites: { cidrs: [], except: [], port: 443 }
   scanner: { cidrs: [], port: 3310 }   # ClamAV, with the limits in infra/local/scanner/clamd.conf
 
 defaults:

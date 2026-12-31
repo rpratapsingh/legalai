@@ -13,3 +13,4 @@ scrape_configs:
       - { targets: ["host.docker.internal:9107"], labels: { service: ingest } }
       - { targets: ["host.docker.internal:9108"], labels: { service: docproc } }
       - { targets: ["host.docker.internal:9109"], labels: { service: agents } }
+      - { targets: ["host.docker.internal:9113"], labels: { service: outbound } }

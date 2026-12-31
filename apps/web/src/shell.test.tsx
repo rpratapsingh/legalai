@@ -61,6 +61,7 @@ function show(path: string, answers: Record<string, unknown>) {
           isReviewer: false,
           isLibraryApprover: false,
           twoMatters: false,
+          outsideSearches: false,
           firm: "Example Firm",
         }}
       />

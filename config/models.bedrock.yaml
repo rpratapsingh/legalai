@@ -22,6 +22,8 @@ routes:
   # Reads the whole answer of an agent task again, so it must not be the model that wrote it.
   second_reader:   { model: UNCONFIRMED, intended: Claude Opus 5, max_output_tokens: 8000, effort: medium, context_tokens: 200000, needs: [json] }
   scope_check:     { model: UNCONFIRMED, intended: Claude Haiku 4.5, max_output_tokens: 256, needs: [json] }
+  # Reads the words of a search once more before they leave the firm.
+  search_check:    { model: UNCONFIRMED, intended: Claude Haiku 4.5, max_output_tokens: 256, needs: [json] }
   query_rewrite:   { model: UNCONFIRMED, intended: Claude Haiku 4.5, max_output_tokens: 1024, needs: [json] }
   date_sorting:    { model: UNCONFIRMED, intended: Claude Haiku 4.5, max_output_tokens: 2048, needs: [json] }
   # Titan has its own request format. It is not built yet.

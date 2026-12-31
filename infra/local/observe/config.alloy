@@ -2,7 +2,7 @@
 // log/slog; its service and level become labels, and its trace (the request's
 // reference), route and status are kept with the line.
 local.file_match "services" {
-  path_targets = [{"__path__" = "/logs/{modelgw,corpus,core,research,search,ingest,docproc,agents,logins}.log"}]
+  path_targets = [{"__path__" = "/logs/{modelgw,corpus,core,research,search,ingest,docproc,agents,logins,outbound}.log"}]
 }
 
 loki.source.file "services" {

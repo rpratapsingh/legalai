@@ -15,7 +15,7 @@ COPY services services
 RUN --mount=type=cache,target=/go/pkg/mod --mount=type=cache,target=/root/.cache/go-build \
     CGO_ENABLED=0 go build -p ${GO_JOBS} -trimpath -ldflags="-s -w" -o /out/ \
     ./services/agents/cmd/agents ./services/core/cmd/core ./services/corpus/cmd/corpus ./services/ingest/cmd/ingest \
-    ./services/modelgw/cmd/modelgw ./services/research/cmd/research ./services/search/cmd/search
+    ./services/modelgw/cmd/modelgw ./services/outbound/cmd/outbound ./services/outbound/cmd/standin ./services/research/cmd/research ./services/search/cmd/search
 
 # No shell and no package manager, so a break-in finds nothing to use.
 FROM gcr.io/distroless/static-debian12:nonroot

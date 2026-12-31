@@ -30,6 +30,9 @@ network() {
   check "the file reader cannot reach core's door for research" "$(reach legalai deploy/docproc core-grpc-activity 9092)" blocked
   check "an outsider cannot reach the model gateway" "$(reach deps person modelgw.legalai 9086)" blocked
   check "an outsider cannot reach the file opener" "$(reach deps person ingest.legalai 9084)" blocked
+  check "an outsider cannot reach the service that asks outside" "$(reach deps person outbound.legalai 9093)" blocked
+  check "the file reader cannot reach the outside sources" "$(reach legalai deploy/docproc standin.deps 5559)" blocked
+  check "the outside sources are there for others" "$(reach deps person standin.deps 5559)" open
   check "the file reader cannot reach the malware scanner" "$(reach legalai deploy/docproc scanner.deps 3310)" blocked
   check "the malware scanner is there for others" "$(reach deps person scanner.deps 3310)" open
   check "an outsider cannot go around the API gateway" "$(reach deps person core-http.legalai 8081)" blocked
@@ -47,7 +50,7 @@ crashed() {
   done
 }
 # The newest scripts, every time.
-tar -C infra/local -cf - person.py samples.py checks.py test_signin.py test_firms.py test_people.py test_library.py test_research.py test_upload.py test_chronology.py test_tables.py test_drafts.py test_contracts.py test_proposals.py test_addin.py test_walls.py test_log.py test_deletion.py test_usage.py test_problems.py test_agent.py automatic.py test_dashboard.py test_facts.py test_review.py test_requisitions.py test_answers.py test_asking.py test_saved.py test_plans.py test_documents.py test_skills.py test_twomatters.py test_navigation.py | kubectl -n deps exec -i person -- sh -c 'mkdir -p /tmp/flow && tar -C /tmp/flow -xf -'
+tar -C infra/local -cf - person.py samples.py checks.py test_signin.py test_firms.py test_people.py test_library.py test_research.py test_upload.py test_chronology.py test_tables.py test_drafts.py test_contracts.py test_proposals.py test_addin.py test_walls.py test_log.py test_deletion.py test_usage.py test_problems.py test_agent.py automatic.py test_dashboard.py test_facts.py test_review.py test_requisitions.py test_answers.py test_asking.py test_saved.py test_plans.py test_documents.py test_skills.py test_twomatters.py test_outside.py test_navigation.py | kubectl -n deps exec -i person -- sh -c 'mkdir -p /tmp/flow && tar -C /tmp/flow -xf -'
 # Each says how long it took as it ends, so the log of a run that was cut off still
 # tells where. One that hangs is stopped after five minutes, and that is a failure.
 flow() {
@@ -89,8 +92,9 @@ flow plans
 flow documents
 flow skills
 flow twomatters
+flow outside # allows searches outside, and takes it back
 flow navigation # ends Asha's sessions, so it comes last
-for t in signin firms people library research upload chronology tables drafts contracts proposals addin walls log deletion usage problems agent dashboard facts review requisitions answers asking saved plans documents skills twomatters navigation; do
+for t in signin firms people library research upload chronology tables drafts contracts proposals addin walls log deletion usage problems agent dashboard facts review requisitions answers asking saved plans documents skills twomatters outside navigation; do
   check "product flow: $t, $(grep -c '^ok' "$out/$t.txt") checks" "$(cat "$out/$t.code")" 0
   grep -E '^FAIL|Error|gave up' "$out/$t.txt" | head -5
 done

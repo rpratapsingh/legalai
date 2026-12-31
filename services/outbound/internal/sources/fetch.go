@@ -59,13 +59,14 @@ func public(a netip.Addr) bool {
 	return a.IsGlobalUnicast() && !a.IsPrivate() && !a.IsLoopback() && !a.IsLinkLocalUnicast() && !shared.Contains(a)
 }
 
-// may says whether an address of this kind can be asked at all.
+// may says whether an address of this kind can be asked at all. Plain http is for a
+// stand-in only: on this computer, or in the "deps" namespace of the test cluster.
 func (f *fetcher) may(u *url.URL) bool {
 	if u.Scheme == "https" {
 		return true
 	}
 	at, err := netip.ParseAddr(u.Hostname())
-	return f.local && u.Scheme == "http" && err == nil && at.IsLoopback()
+	return f.local && u.Scheme == "http" && (err == nil && at.IsLoopback() || strings.HasSuffix(u.Hostname(), ".deps"))
 }
 
 func (f *fetcher) get(ctx context.Context, method, address string, headers map[string]string) ([]byte, error) {

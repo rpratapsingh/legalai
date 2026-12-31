@@ -30,7 +30,7 @@
 - ports: [{ port: {{ .port }} }]
   to:
     {{- range .cidrs }}
-    - { ipBlock: { cidr: {{ . }} } }
+    - { ipBlock: { cidr: {{ . }}{{ with $.except }}, except: {{ toJson . }}{{ end }} } }
     {{- end }}
     {{- with .namespace }}
     - { namespaceSelector: { matchLabels: { kubernetes.io/metadata.name: {{ . }} } } }

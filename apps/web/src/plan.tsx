@@ -1,6 +1,7 @@
 import { agents, type PlanDecision, type ProposedPlan, read, type SecondReading } from "@legalai/api-client";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
+import { type Choices, fits, PlannedSearches } from "./outside";
 import { count } from "./sources";
 import { Button, Check, Eyebrow, ErrorNote, TriangleAlert } from "./ui";
 
@@ -22,6 +23,12 @@ export function PlanCard({
 }) {
   const queries = useQueryClient();
   const [changes, setChanges] = useState<string>();
+  const searches = plan.searches ?? [];
+  const [chosen, setChosen] = useState<Choices>({});
+  const send = searches.flatMap((s) => {
+    const c = chosen[s.id];
+    return c?.send ? [{ id: s.id, words: c.words.trim() }] : [];
+  });
   const decide = useMutation({
     mutationFn: (d: PlanDecision) =>
       read(agents.POST("/v1/tasks/{taskId}/plan", { params: { path: { taskId } }, body: { planId: plan.id, ...d } })),
@@ -93,6 +100,9 @@ export function PlanCard({
         <div className="mt-2 rounded border border-line p-3">
           {body}
           {plan.decision?.text && <p className="mt-3 mb-0 whitespace-pre-wrap">You asked: {plan.decision.text}</p>}
+          {plan.decision?.how === "approve" && searches.length > 0 && !plan.decision.searches?.length && (
+            <p className="mt-3 mb-0">None of the proposed searches was sent outside the firm.</p>
+          )}
         </div>
       </details>
     );
@@ -100,12 +110,20 @@ export function PlanCard({
     <section aria-label="Proposed plan" className="mb-3 rounded border border-line p-4 text-[13px]">
       <h3 className="mt-0 mb-2 text-sm font-semibold">The plan. Nothing has started yet.</h3>
       {body}
+      {searches.length > 0 && (
+        <PlannedSearches searches={searches} chosen={chosen} onChange={setChosen} disabled={!canEdit || busy} />
+      )}
       {decide.error && <ErrorNote error={decide.error} />}
       {canEdit &&
         (changes === undefined ? (
           <div className="mt-4 flex flex-wrap gap-2">
-            <Button disabled={busy || plan.checks.some((c) => !c.ok)} onClick={() => decide.mutate({ how: "approve" })}>
-              Approve and start
+            <Button
+              disabled={busy || plan.checks.some((c) => !c.ok) || send.some((s) => !fits(s.words))}
+              onClick={() => decide.mutate({ how: "approve", ...(send.length > 0 && { searches: send }) })}
+            >
+              {send.length > 0
+                ? `Approve and send ${send.length === 1 ? "the search" : `${send.length} searches`}`
+                : "Approve and start"}
             </Button>
             {plan.canChange && (
               <Button quiet disabled={busy} onClick={() => setChanges("")}>

@@ -10,7 +10,7 @@ export KUBECONFIG=$PWD/data/kind/kubeconfig
 # A full disk turns the local search index read-only, so stop before that.
 free=$(docker run --rm --entrypoint df temporalio/temporal:1.11.0 -Pk / | awk 'NR==2{print int($4/1048576)}')
 part=${UP_PART:-all}
-SERVICES="agents core corpus ingest modelgw research search docproc"
+SERVICES="agents core corpus ingest modelgw outbound research search standin docproc"
 
 if [ "$part" != rest ]; then
 if [ "$free" -lt 12 ]; then echo "only ${free} GB is free in the container engine, and this needs 12"; exit 1; fi
@@ -46,6 +46,7 @@ if ! kubectl -n legalai get secret legalai >/dev/null 2>&1; then
   db() { echo "postgres://$1:local-only@postgres.deps:5432/legalai?sslmode=disable"; }
   args=(--from-literal=SCOPE_SIGNING_SEED="$(openssl rand -base64 32)" --from-literal=OIDC_CLIENT_SECRET=local-only
         --from-literal=SIGNIN_PROVIDERS='[{"name":"north","issuer":"http://signin-north.deps:5556/dex","clientId":"legalai-north","clientSecret":"local-only"}]'
+        --from-literal=INDIAN_KANOON_TOKEN=stand-in
         --from-literal=S3_ACCESS_KEY=local --from-literal=S3_SECRET_KEY=local-only
         --from-literal=DB_MIGRATE_URL="$(db migrator)" --from-literal=DB_WRITE_URL="$(db app_core)" --from-literal=DB_READ_URL="$(db app_core)" --from-literal=CORPUS_DB_URL="$(db app_corpus)")
   for s in research agents search modelgw; do
@@ -62,7 +63,7 @@ loads=()
 for s in $SERVICES; do kind load docker-image "legalai/$s:dev" --name legalai >/dev/null & loads+=($!); done
 for p in "${loads[@]}"; do wait "$p"; done
 kubectl apply -f infra/kind/deps.yaml >/dev/null
-kubectl -n deps wait --for=condition=Ready pod/person --timeout=120s >/dev/null
+kubectl -n deps wait --for=condition=Ready pod/person pod/standin --timeout=120s >/dev/null
 # Only OpenSearch is shared with the local stack, under its own index names.
 docker network connect legalai_default legalai-control-plane 2>/dev/null || true
 search=$(docker inspect -f '{{(index .NetworkSettings.Networks "legalai_default").IPAddress}}' "$(docker ps -qf name=opensearch)")

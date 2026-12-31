@@ -114,18 +114,20 @@ func TestSettingsThatAreNotSafeStopTheStart(t *testing.T) {
 		settings, token string
 		local, ok       bool
 	}{
-		"nothing set up":            {"", "", false, true},
-		"an https site":             {site("https://www.example.gov.in/?q={words}"), "", false, true},
-		"not https":                 {site("http://www.example.gov.in/?q={words}"), "", true, false},
-		"this computer":             {site("http://127.0.0.1:1/?q={words}"), "", false, false},
-		"this computer, for a test": {site("http://127.0.0.1:1/?q={words}"), "", true, true},
-		"no place for the words":    {site("https://www.example.gov.in/"), "", false, false},
-		"words in the host":         {site("https://{words}.example.com/"), "", false, false},
-		"a password in it":          {site("https://a:b@example.gov.in/?q={words}"), "", false, false},
-		"not a list":                {`{}`, "", false, false},
-		"judgments without a token": {`[{"id":"kanoon","name":"K","kind":"judgments","address":"https://api.example.org"}]`, "", false, false},
-		"judgments with one":        {`[{"id":"kanoon","name":"K","kind":"judgments","address":"https://api.example.org"}]`, "t", false, true},
-		"another kind":              {`[{"id":"x_y","name":"K","kind":"web","address":"https://api.example.org/{words}"}]`, "", false, false},
+		"nothing set up":               {"", "", false, true},
+		"an https site":                {site("https://www.example.gov.in/?q={words}"), "", false, true},
+		"not https":                    {site("http://www.example.gov.in/?q={words}"), "", true, false},
+		"this computer":                {site("http://127.0.0.1:1/?q={words}"), "", false, false},
+		"this computer, for a test":    {site("http://127.0.0.1:1/?q={words}"), "", true, true},
+		"the test cluster":             {site("http://standin.deps:5559/?q={words}"), "", true, true},
+		"the test cluster's in a cell": {site("http://standin.deps:5559/?q={words}"), "", false, false},
+		"no place for the words":       {site("https://www.example.gov.in/"), "", false, false},
+		"words in the host":            {site("https://{words}.example.com/"), "", false, false},
+		"a password in it":             {site("https://a:b@example.gov.in/?q={words}"), "", false, false},
+		"not a list":                   {`{}`, "", false, false},
+		"judgments without a token":    {`[{"id":"kanoon","name":"K","kind":"judgments","address":"https://api.example.org"}]`, "", false, false},
+		"judgments with one":           {`[{"id":"kanoon","name":"K","kind":"judgments","address":"https://api.example.org"}]`, "t", false, true},
+		"another kind":                 {`[{"id":"x_y","name":"K","kind":"web","address":"https://api.example.org/{words}"}]`, "", false, false},
 	} {
 		if _, err := New(c.settings, c.token, c.local); (err == nil) != c.ok {
 			t.Errorf("%s: %v", name, err)

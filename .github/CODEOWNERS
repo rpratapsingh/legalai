@@ -8,6 +8,7 @@
 /services/research/    @legalai/ai
 /services/agents/      @legalai/ai
 /services/modelgw/     @legalai/ai
+/services/outbound/    @legalai/core @legalai/security
 /recipes/               @legalai/ai
 /evals/                 @legalai/ai
 /apps/                  @legalai/web
