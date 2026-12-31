@@ -1,8 +1,9 @@
 import type { Length, MatterFile, Question, SkillList, Task } from "@legalai/api-client";
-import { useMemo, useState } from "react";
+import { type ReactNode, useMemo, useState } from "react";
 import { useMatterFiles, useThreads } from "./data";
 import { useFolders } from "./folders";
 import { KINDS } from "./reading";
+import { MatterName } from "./twomatters";
 import { Button, ErrorNote, Waiting, X } from "./ui";
 
 export const count = (n: number, one: string) => `${n} ${n === 1 ? one : `${one}s`}`;
@@ -147,7 +148,7 @@ export function skillsNamed(words: string, all: SkillList | undefined): (Runs & 
     .map(({ id, name, hasFormat, own }) => ({ kind: "skill", id, name, hasFormat, own }));
 }
 
-export function Chip({ children, onRemove, remove }: { children: string; onRemove: () => void; remove: string }) {
+export function Chip({ children, onRemove, remove }: { children: ReactNode; onRemove: () => void; remove: string }) {
   return (
     <span className="inline-flex max-w-full items-center gap-1 rounded bg-side px-2 py-1 text-xs">
       <span className="truncate">{children}</span>
@@ -178,7 +179,18 @@ export function Chosen({ matterId, of, plain }: { matterId: string; of: Question
       `With ${said.length === 1 ? "the thread" : "the threads"} ${said.map((s) => `“${s}”`).join(", ")}`,
     lengths[of.length],
   ].filter(Boolean);
-  if (lines.length === 0) return null;
+  const second = "secondMatterId" in of ? of.secondMatterId : undefined;
+  if (lines.length === 0 && !second) return null;
   const look = plain ? "m-0 mb-1 text-soft" : "-mt-3 mb-4 ml-auto w-fit max-w-[85%] text-right text-xs text-soft";
-  return <p className={look}>{lines.join(" · ")}</p>;
+  return (
+    <p className={look}>
+      {lines.join(" · ")}
+      {second && (
+        <>
+          {lines.length > 0 && " · "}
+          Also read “<MatterName id={second} />”
+        </>
+      )}
+    </p>
+  );
 }

@@ -2,6 +2,7 @@ import { ApiError, core, read, type EthicalWall, type EthicalWallTarget } from "
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useDeferredValue, useRef, useState } from "react";
 import { people, useGroups, usePeople } from "./access";
+import { TwoMattersSwitch } from "./twomatters";
 import { Button, Field, Label, ErrorNote, Waiting } from "./ui";
 
 export const about = (t: { matterId?: string; clientName: string }) =>
@@ -22,6 +23,7 @@ export function Walls({ myId }: { myId: string }) {
         A wall keeps a person or a group away from a matter or a whole client, whatever else they were given. It applies
         at once, and they are not told about it.
       </p>
+      <TwoMattersSwitch />
       <NewWall myId={myId} onDone={settle} />
       {walls.isPending && <Waiting>Loading walls…</Waiting>}
       {walls.error && <ErrorNote error={walls.error} retry={() => void walls.refetch()} />}

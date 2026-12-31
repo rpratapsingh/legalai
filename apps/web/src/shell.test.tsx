@@ -60,6 +60,7 @@ function show(path: string, answers: Record<string, unknown>) {
           isAdmin: false,
           isReviewer: false,
           isLibraryApprover: false,
+          twoMatters: false,
           firm: "Example Firm",
         }}
       />

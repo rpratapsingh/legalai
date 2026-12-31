@@ -13,13 +13,14 @@ import {
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Link, Navigate } from "@tanstack/react-router";
 import { type ReactNode, useCallback, useEffect, useRef, useState } from "react";
-import { canEdit, useTasks, useThreads } from "./data";
+import { canEdit, useMe, useTasks, useThreads } from "./data";
 import { caseTitle, citation, day, laterLabel, place } from "./format";
 import { AskNext, Confidence, CopyAnswer, HowItGotThere, Paragraphs, PickWords } from "./answer";
 import { ActPanel } from "./act";
 import { SectionNotesView } from "./sections";
 import { AskBox, sameAs, useAsk } from "./ask";
 import { Chosen } from "./sources";
+import { MatterName } from "./twomatters";
 import { PartPanel, partsDone } from "./parts";
 import { planToDecide, TaskBlock, useTell } from "./task";
 import { view } from "./useTask";
@@ -223,7 +224,9 @@ export function SourcePanel(p: { matterId?: string; source: Source; onClose: () 
   return p.source.kind === "act" ? <ActPanel source={p.source} onClose={p.onClose} /> : <PassagePanel {...p} />;
 }
 
-function PassagePanel({ matterId = "", source, onClose }: { matterId?: string; source: Source; onClose: () => void }) {
+function PassagePanel(p: { matterId?: string; source: Source; onClose: () => void }) {
+  const { source, onClose } = p;
+  const matterId = source.matterId ?? p.matterId ?? ""; // a thread can read a second matter
   const isFile = source.kind === "file";
   const view = useQuery<PassageView>({
     // A file can be erased or its matter closed to this person, so its passages are
@@ -263,9 +266,14 @@ function PassagePanel({ matterId = "", source, onClose }: { matterId?: string; s
       top={
         <>
           <p className="my-1 text-[13px] text-soft">
-            {isFile
-              ? "File in this matter. It shows what the file says, not what is proved."
-              : source.citations.map(citation).join(" · ")}
+            {isFile ? (
+              <>
+                File in {source.matterId ? <MatterName id={source.matterId} /> : "this matter"}. It shows what the file
+                says, not what is proved.
+              </>
+            ) : (
+              source.citations.map(citation).join(" · ")
+            )}
           </p>
           {isFile && (
             <p className="my-1 text-[13px]">
@@ -326,6 +334,7 @@ export function ThreadView({ matter, threadId }: { matter: Matter; threadId: str
     queryFn: () => read(research.GET("/v1/threads/{threadId}", { params: { path: { threadId } } })),
   });
   const threads = useThreads(matter.id);
+  const me = useMe();
   const ask = useAsk(matter.id, threadId, () => undefined);
   const tasks = useTasks(matter.id, threadId);
   const refresh = () =>
@@ -376,6 +385,9 @@ export function ThreadView({ matter, threadId }: { matter: Matter; threadId: str
     ...(thread.data?.questions.map((q) => ({ at: q.askedAt, q, task: undefined })) ?? []),
     ...(tasks.data?.map((task) => ({ at: task.createdAt, q: undefined, task })) ?? []),
   ].sort((a, b) => a.at.localeCompare(b.at));
+  const second = thread.data?.secondMatterId;
+  const closed = !!second && me.isSuccess && !me.data.twoMatters; // the firm turned it off again
+  const mayAsk = canEdit(matter) && !(second && !me.data?.twoMatters);
   // An address can name the wrong matter, and the header would then too.
   if (thread.data && thread.data.matterId !== matter.id) {
     const matterId = thread.data.matterId;
@@ -405,6 +417,15 @@ export function ThreadView({ matter, threadId }: { matter: Matter; threadId: str
             </p>
             <p className="m-0 text-xs text-soft">
               {matter.clientName}
+              {second && (
+                <>
+                  {" · Also reads "}
+                  <Link to="/matters/$matterId" params={{ matterId: second }} className="text-soft">
+                    <MatterName id={second} />
+                  </Link>
+                  . Only people who can open both see this.
+                </>
+              )}
               {parts.length > 0 && ` · ${partsDone(parts)}`}
             </p>
           </div>
@@ -446,16 +467,16 @@ export function ThreadView({ matter, threadId }: { matter: Matter; threadId: str
                     onEnd={refresh}
                     onStop={() => stop.mutate(q.id)}
                     onConfirm={() => ask.mutate({ ...sameAs(q), text: q.text, confirmed: true })}
-                    onPick={canEdit(matter) ? pick : undefined}
+                    onPick={mayAsk ? pick : undefined}
                     onDeeper={
-                      canEdit(matter) && !running && !ask.isPending
+                      mayAsk && !running && !ask.isPending
                         ? () => ask.mutate({ ...sameAs(q), text: q.text, confirmed: true, lookDeeper: true })
                         : undefined
                     }
                     next={
-                      canEdit(matter) && q.status === "answered" ? (
+                      mayAsk && q.status === "answered" ? (
                         <>
-                          <FactsFromAnswer matter={matter} question={q} />
+                          {!q.secondMatterId && <FactsFromAnswer matter={matter} question={q} />}
                           {q === turns.at(-1)?.q && (
                             <AskNext
                               all={q.askNext}
@@ -523,7 +544,15 @@ export function ThreadView({ matter, threadId }: { matter: Matter; threadId: str
             )}
           </div>
         </div>
-        {thread.data && canEdit(matter) && (
+        {thread.data && closed && canEdit(matter) && (
+          <div className="px-5 pb-5 md:px-8">
+            <p className="mx-auto my-0 max-w-[760px] rounded border border-line bg-side p-3 text-[13px] text-soft">
+              This thread reads two matters, and your firm no longer allows that. You can still read it. To ask
+              something new, start a thread in one of the matters.
+            </p>
+          </div>
+        )}
+        {thread.data && mayAsk && (
           <div className="px-5 pb-5 md:px-8">
             <div className="mx-auto max-w-[760px]">
               {active && asks === planToDecide ? (
@@ -544,6 +573,8 @@ export function ThreadView({ matter, threadId }: { matter: Matter; threadId: str
               ) : (
                 <AskBox
                   key="ask"
+                  second={second}
+                  mayAdd={thread.data.mayAddMatter && tasks.data?.length === 0}
                   threadId={threadId}
                   add={added}
                   matter={matter}

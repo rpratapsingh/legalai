@@ -25,8 +25,12 @@ export const gone = (error: unknown) =>
 export const useMe = () => useQuery<Me>({ queryKey: ["me"], queryFn: () => read(core.GET("/v1/me")) });
 export const useClients = () =>
   useQuery<Client[]>({ queryKey: ["clients"], queryFn: async () => (await read(core.GET("/v1/clients"))).clients });
-export const useMatters = () =>
-  useQuery<Matter[]>({ queryKey: ["matters"], queryFn: async () => (await read(core.GET("/v1/matters"))).matters });
+export const useMatters = (wanted = true) =>
+  useQuery<Matter[]>({
+    enabled: wanted,
+    queryKey: ["matters"],
+    queryFn: async () => (await read(core.GET("/v1/matters"))).matters,
+  });
 /** The files of a matter, asked for only when they are needed. */
 export const useMatterFiles = (matterId: string, wanted = true) =>
   useQuery<MatterFile[]>({

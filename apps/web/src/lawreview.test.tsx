@@ -65,6 +65,7 @@ function show(all: ReviewItem[]) {
           isAdmin: false,
           isReviewer: true,
           isLibraryApprover: false,
+          twoMatters: false,
           firm: "Law review",
         }}
       />
@@ -153,6 +154,7 @@ test("rows on the criminal codes have a queue of their own", async () => {
           isAdmin: false,
           isReviewer: true,
           isLibraryApprover: false,
+          twoMatters: false,
           firm: "Law review",
         }}
       />
