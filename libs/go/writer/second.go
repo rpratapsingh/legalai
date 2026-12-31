@@ -98,6 +98,7 @@ func (w Writer) Reread(ctx context.Context, question string, passages []Source, 
 		better.Sources = slices.Compact(better.Sources)
 		better.Text = verifier.WithoutLabels(better.Text, on.given)
 		if strings.TrimSpace(better.Text) != "" && strings.TrimSpace(better.Text) != all[i].Text {
+			better.Named = on.named(w.asked(question), better.Sources...)
 			why, err := verifier.Check(ctx, better, on.given, support)
 			if err != nil {
 				return nil, res, err

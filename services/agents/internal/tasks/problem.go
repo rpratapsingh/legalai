@@ -29,14 +29,14 @@ func (a *Activities) proposeProblem(ctx context.Context, toolCall call) (outcome
 		return outcome{}, wrong("Send the passages it rests on, each with an exact quote. A contradiction needs two.")
 	}
 	given, sources, places := map[string]string{}, []*mpb.Source{}, []problems.Place{}
-	var labels []string
+	var labels, named []string
 	for _, e := range asked.Evidence {
 		toolCall.input.Source = e.Source
 		label := strings.Trim(strings.ToUpper(strings.TrimSpace(e.Source)), "[]()")
-		var kind, id, file, body string
+		var kind, id, file, body, wanted string
 		var page int
 		err := a.Base.DB.Write(ctx, toolCall.who, func(tx pgx.Tx) error {
-			return tx.QueryRow(ctx, `SELECT kind, passage_id::text, title, body, page FROM agents.task_passages WHERE task_id=$1 AND 'S'||label=$2`, toolCall.task, label).Scan(&kind, &id, &file, &body, &page)
+			return tx.QueryRow(ctx, `SELECT kind, passage_id::text, title, body, page, (SELECT body FROM agents.tasks WHERE id=$1) FROM agents.task_passages WHERE task_id=$1 AND 'S'||label=$2`, toolCall.task, label).Scan(&kind, &id, &file, &body, &page, &wanted)
 		})
 		if err == pgx.ErrNoRows {
 			return outcome{}, wrong("No passage has the label %s.", e.Source)
@@ -55,6 +55,7 @@ func (a *Activities) proposeProblem(ctx context.Context, toolCall call) (outcome
 		}
 		labels = append(labels, label)
 		given[label] = body
+		named = append(named, wanted, file)
 		sources = append(sources, &mpb.Source{Id: label, Text: "(Document from the case)\n" + body, PassageId: id})
 		places = append(places, problems.Place{Passage: id, File: file, Page: page, Quote: strings.TrimSpace(e.Quote)})
 	}
@@ -62,7 +63,7 @@ func (a *Activities) proposeProblem(ctx context.Context, toolCall call) (outcome
 	if title == "" || len([]rune(title)) > 300 {
 		return outcome{}, wrong("Give the problem a title of one plain sentence.")
 	}
-	why, err := verifier.Check(ctx, verifier.Paragraph{Text: title, Sources: labels}, given, writer.Support(a.Models, "What problem do these passages show?", sources))
+	why, err := verifier.Check(ctx, verifier.Paragraph{Text: title, Sources: labels, Named: named}, given, writer.Support(a.Models, "What problem do these passages show?", sources))
 	if err != nil {
 		return outcome{}, err
 	}

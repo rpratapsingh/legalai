@@ -57,7 +57,7 @@ func (w Writer) Against(ctx context.Context, asked string, sides Sides, passages
 	if err != nil || len(points) > 0 || !res.BadReply && !badForm(res.Reasons) {
 		return points, res, err
 	}
-	points, res, err = w.against(ctx, asked, sides, passages, again)
+	points, res, err = w.against(ctx, asked, sides, passages, whatFailed(res.Reasons))
 	res.Retried = true
 	return points, res, err
 }
@@ -84,6 +84,7 @@ func (w Writer) against(ctx context.Context, asked string, sides Sides, passages
 		slices.Sort(p.Sources)
 		p.Sources = slices.Compact(p.Sources)
 		p.Text = verifier.WithoutLabels(p.Text, on.given)
+		p.Named = on.named(w.asked(asked), p.Sources...)
 		why, err := verifier.Check(ctx, p, on.given, Support(w.Models, about, on.sources))
 		if err != nil {
 			return nil, err

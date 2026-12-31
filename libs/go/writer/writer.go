@@ -9,6 +9,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"maps"
 	"slices"
 	"strconv"
 	"strings"
@@ -82,6 +83,10 @@ type Writer struct {
 	// Context is told to the model before the question. It is no source, so nothing
 	// can rest on it, and the model that checks each claim never sees it.
 	Context string
+	// Asked is the lawyer's own words, for a question that a model had a part in. An
+	// Act may be named because the lawyer named it, never because a model did. Empty
+	// when the question itself is the lawyer's.
+	Asked string
 }
 
 const (
@@ -135,11 +140,7 @@ func (w Writer) write(ctx context.Context, question string, passages []Source, s
 	if err != nil || first.Shown > 0 || w.Unsourced != nil || !badForm(first.Reasons) {
 		return first, err
 	}
-	more := again
-	if first.Reasons[verifier.Empty] > 0 {
-		more = againText
-	}
-	second, err := w.once(ctx, question, passages, show, more)
+	second, err := w.once(ctx, question, passages, show, whatFailed(first.Reasons))
 	second.Retried = true
 	return second, err
 }
@@ -149,14 +150,28 @@ const again = "\n\nAn earlier reply could not be used, because its quote was not
 // A small model at times puts only a label where the sentence belongs.
 const againText = "\n\nAn earlier reply could not be used, because its text was only a label. In \"text\", answer the question in a full sentence. Labels belong only in \"sources\"."
 
+// The section is often the right one. Only the name of its Act was filled in from memory.
+const againAct = "\n\nAn earlier reply could not be used, because it named an Act or a code that its source does not name. Give a section the way the source gives it. Name its Act only when the source you rely on, or the question, names that Act."
+
+// whatFailed tells the model what to do better the second time.
+func whatFailed(why map[verifier.Reason]int) string {
+	switch {
+	case why[verifier.Empty] > 0:
+		return againText
+	case why[verifier.WrongAct] > 0:
+		return againAct
+	}
+	return again
+}
+
 func badForm(why map[verifier.Reason]int) bool {
-	return why[verifier.QuoteMissing]+why[verifier.UnknownSource]+why[verifier.NoSource]+why[verifier.WroteCitation]+why[verifier.Empty] > 0
+	return why[verifier.QuoteMissing]+why[verifier.UnknownSource]+why[verifier.NoSource]+why[verifier.WroteCitation]+why[verifier.Empty]+why[verifier.WrongAct] > 0
 }
 
 func (w Writer) once(ctx context.Context, question string, passages []Source, form form, more string) (Result, error) {
 	res := Result{Reasons: map[verifier.Reason]int{}}
 	papers := lay(passages)
-	given, byLabel, sources, files := papers.given, papers.byLabel, papers.sources, papers.files
+	given, sources := papers.given, papers.sources
 	support := Support(w.Models, question, sources)
 
 	group, gctx := errgroup.WithContext(ctx)
@@ -198,7 +213,7 @@ func (w Writer) once(ctx context.Context, question string, passages []Source, fo
 				continue // not checked and not shown, so it does not count as removed
 			}
 			if sent.Calculation != nil || sent.Table != nil {
-				made, why, err := w.worked(gctx, sent, &res, given, byLabel, files, support)
+				made, why, err := w.worked(gctx, sent, &res, papers, w.asked(question), support)
 				if err != nil {
 					return err
 				}
@@ -216,11 +231,12 @@ func (w Writer) once(ctx context.Context, question string, passages []Source, fo
 			slices.Sort(sent.Sources)
 			sent.Sources = slices.Compact(sent.Sources)
 			sent.Text = verifier.WithoutLabels(sent.Text, given) // before the check, so what is checked is what is shown
+			sent.Named = papers.named(w.asked(question), sent.Sources...)
 			why, err := verifier.Check(gctx, sent.Paragraph, given, support)
 			if err != nil {
 				return err
 			}
-			if w.Unsourced != nil && (why == verifier.NoSource || why == verifier.NotSupported || why == verifier.CouldNotVerify) && verifier.MayStand(sent.Text) {
+			if w.Unsourced != nil && (why == verifier.NoSource || why == verifier.NotSupported || why == verifier.WrongAct || why == verifier.CouldNotVerify) && verifier.MayStand(sent.Text) {
 				if err := w.Unsourced(strings.TrimSpace(sent.Text)); err != nil {
 					return err
 				}
@@ -242,7 +258,7 @@ func (w Writer) once(ctx context.Context, question string, passages []Source, fo
 	_ = reader.Close() // everything was read; closing the reader loses nothing
 	res.BadReply = badReply
 	if res.Shown > 0 {
-		res.AskNext = goodQuestions(next, question, given)
+		res.AskNext = goodQuestions(next, question, papers.named(w.asked(question), slices.Collect(maps.Keys(given))...), given)
 	}
 	return res, err
 }
@@ -271,6 +287,18 @@ func lay(passages []Source) laid {
 	}
 	return on
 }
+
+// named is what may name an Act beside the passages: the lawyer's words and the
+// titles of these sources.
+func (on laid) named(asked string, labels ...string) []string {
+	out := []string{asked}
+	for _, l := range labels {
+		out = append(out, on.byLabel[l].Title)
+	}
+	return out
+}
+
+func (w Writer) asked(question string) string { return cmp.Or(w.Asked, question) }
 
 // passed makes the block of a paragraph that passed every check, with the reason,
 // if plain code finds one, for a lawyer to look at it first.

@@ -293,7 +293,7 @@ func (a *Activities) read(ctx context.Context, document, name string, names []st
 		if r.Kind == Missing {
 			ask = "Which other papers does this document mention?"
 		}
-		why, err := verifier.Check(ctx, verifier.Paragraph{Text: title, Sources: []string{label(r.Source)}, Quote: r.Quote}, given, writer.Support(a.Models, ask, sources))
+		why, err := verifier.Check(ctx, verifier.Paragraph{Text: title, Sources: []string{label(r.Source)}, Quote: r.Quote, Named: []string{name}}, given, writer.Support(a.Models, ask, sources))
 		if err != nil {
 			return nil, nil, err
 		}
@@ -459,7 +459,7 @@ func (a *Activities) disagree(ctx context.Context, these []Place) (out []found, 
 		if none {
 			continue
 		}
-		why, err := verifier.Check(ctx, verifier.Paragraph{Text: "These two statements cannot both be true. " + title, Sources: []string{first, second}}, given, writer.Support(a.Models, "Do these two statements contradict each other?", sources))
+		why, err := verifier.Check(ctx, verifier.Paragraph{Text: "These two statements cannot both be true. " + title, Sources: []string{first, second}, Named: []string{x.File, y.File}}, given, writer.Support(a.Models, "Do these two statements contradict each other?", sources))
 		if err != nil {
 			return nil, err
 		}

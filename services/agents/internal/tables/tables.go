@@ -387,7 +387,7 @@ func (a *Activities) ask(ctx context.Context, tableCell cell, passages []*spb.Pa
 			removed, ordered = removed+1, true
 			continue
 		}
-		why, err := verifier.Check(ctx, verifier.Paragraph{Text: tableCell.claim(shown), Sources: []string{label}, Quote: r.Quote}, given, support)
+		why, err := verifier.Check(ctx, verifier.Paragraph{Text: tableCell.claim(shown), Sources: []string{label}, Quote: r.Quote, Named: append([]string{tableCell.question, tableCell.name}, tableCell.choices...)}, given, support)
 		if err != nil {
 			return nil, 0, false, err
 		}
