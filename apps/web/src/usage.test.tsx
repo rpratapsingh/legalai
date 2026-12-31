@@ -76,7 +76,10 @@ test("the warning starts at 80% and says what happens at 100%", async () => {
   }
 });
 
-test("every kind of work has a readable name", () => expect(jobName("query_rewrite")).toBe("Query rewrite"));
+test("every kind of work has a readable name", () => {
+  expect(jobName("query_rewrite")).toBe("Wording a question or a search");
+  expect(jobName("brand_new_job")).toBe("Brand new job");
+});
 
 test("past the 50 that used most, the rest is one line, so the shares still add up", async () => {
   serve(

@@ -65,6 +65,7 @@ const shots = [
   ["admin-deletion", "/control", "Arjun", ["text:Deletion"]],
   ["admin-holds", "/control", "Arjun", ["text:Legal holds"]],
   ["admin-usage", "/control", "Arjun", ["text:Usage"]],
+  ["admin-technical", "/control", "Arjun", ["text:Technical", "text:Longer tasks", "row"]],
   ["admin-rules", "/control", "Arjun", ["text:Review rules"]],
   ["admin-outside", "/control", "Arjun", ["text:Outside searches"]],
   ["admin-signin", "/control", "Arjun", ["text:Sign-in"]],
@@ -152,6 +153,7 @@ const settled = "!/(Loading|Opening|Checking the next point)…?/.test(document.
 const finders = {
   bell: `[...document.querySelectorAll('button[aria-label^="Waiting for you"]')].find((b) => b.offsetParent)`,
   tick: `document.querySelector("fieldset input[type=checkbox]")`,
+  row: `document.querySelector("table button[aria-expanded]")`,
   source: `[...document.querySelectorAll("article ul button")].at(0)`,
   cell: `[...document.querySelectorAll("table td button")].find((b) => /2024|Rs|INR/.test(b.innerText))`,
   "answer-call": `[...document.querySelectorAll("table tr")].find((r) => /Answers/.test(r.innerText))?.querySelector("button")`,

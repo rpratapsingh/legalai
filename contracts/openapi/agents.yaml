@@ -1,6 +1,14 @@
 openapi: 3.0.3
 info: { title: legalAI agents, version: 0.1.0, description: "Long tasks inside one matter, and what they found. A hidden item always answers 404." }
 paths:
+  /v1/technical/tasks:
+    get:
+      operationId: listTechnicalTasks
+      description: "For admins; anyone else gets not found. The firm's longer tasks, newest first, 50 at a time: when, who, which matter, how each ended and what it took. Never a word of a request, a step or an answer."
+      parameters:
+        - { name: state, in: query, description: Only those in this state., schema: { $ref: "#/components/schemas/TechnicalState" } }
+        - { name: before, in: query, description: "The last one already shown, to read further back.", schema: { type: string, format: uuid } }
+      responses: { "200": { description: ok, content: { application/json: { schema: { $ref: "#/components/schemas/TechnicalTasks" } } } } }
   /v1/waiting:
     get:
       operationId: listWaiting
@@ -636,6 +644,15 @@ components:
       type: object
       required: [name, clientName, kind, opposingParty, court, caseNumber, clientGoal, practiceAreas, ourSide, description]
       properties: { name: { type: string }, clientName: { type: string }, kind: { type: string, enum: [litigation, due_diligence, contract, advisory] }, opposingParty: { type: string }, court: { type: string }, caseNumber: { type: string }, clientGoal: { type: string }, practiceAreas: { type: array, items: { type: string } }, ourSide: { type: string }, description: { type: string } }
+    TechnicalState: { type: string, enum: [working, waiting, answered, nothing_found, refused, needs_confirmation, stopped, failed] }
+    WorkStage:
+      type: object
+      description: "What one model did in one kind of work. Figures only."
+      required: [job, provider, model, calls, failed, repeats, inputTokens, outputTokens, cachedTokens, ms, dollars, unpriced]
+      properties: { job: { type: string }, provider: { type: string }, model: { type: string }, calls: { type: integer, format: int64 }, failed: { type: integer, format: int64, description: "Failed, declined or cut short." }, repeats: { type: integer, format: int64, description: Tries after the first. }, inputTokens: { type: integer, format: int64 }, outputTokens: { type: integer, format: int64 }, cachedTokens: { type: integer, format: int64, description: "Part of inputTokens, read from the provider's cache." }, ms: { type: integer, format: int64 }, dollars: { type: number, format: double, description: Of the calls that have a price. }, unpriced: { type: integer, format: int64, description: Calls without a price. } }
+    ToolUse: { type: object, required: [tool, calls, failed], properties: { tool: { type: string, description: "unknown when the model asked for a tool that does not exist." }, calls: { type: integer, format: int64 }, failed: { type: integer, format: int64 } } }
+    TechnicalTask: { type: object, required: [id, at, state, person, matter, client, restricted, waitedSeconds, turns, removed, repaired, tools, stages], properties: { id: { type: string, format: uuid }, at: { type: string, format: date-time }, finishedAt: { type: string, format: date-time }, state: { $ref: "#/components/schemas/TechnicalState" }, person: { type: string }, matter: { type: string, description: Empty for a restricted matter. }, client: { type: string }, restricted: { type: boolean, description: A wall keeps this admin from the matter. }, waitedSeconds: { type: integer, format: int64, description: Time spent waiting for the lawyer. }, turns: { type: integer }, removed: { type: integer, description: Paragraphs left out because a check failed. }, repaired: { type: integer, description: Points the second reader had repaired. }, tools: { type: array, items: { $ref: "#/components/schemas/ToolUse" } }, stages: { type: array, items: { $ref: "#/components/schemas/WorkStage" } } } }
+    TechnicalTasks: { type: object, required: [tasks, more, figures], properties: { tasks: { type: array, items: { $ref: "#/components/schemas/TechnicalTask" } }, more: { type: boolean }, figures: { type: boolean, description: "Whether the model gateway answered. If not, every list of stages is empty." } } }
     Priority: { type: string, enum: [high, medium, low] }
     PaperState: { type: string, enum: [needed, given, here, not_needed], description: "given: a file was given for it, and is not read yet, could not be read, or is no longer in the matter." }
     Paper: { type: object, required: [id, title, priority, sources, foundBy, state], properties: { id: { type: string, format: uuid }, title: { type: string }, priority: { $ref: "#/components/schemas/Priority" }, sources: { type: array, description: Where it is named. Empty for one a lawyer added., items: { $ref: "#/components/schemas/ProblemSource" } }, foundBy: { type: string, enum: [run, agent, lawyer] }, state: { $ref: "#/components/schemas/PaperState" }, fileId: { type: string, format: uuid } } }

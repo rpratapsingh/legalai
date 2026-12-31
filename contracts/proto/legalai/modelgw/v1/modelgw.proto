@@ -60,10 +60,41 @@ message Vector { repeated float values = 1; }
 service RecordService {
   rpc ListCalls(ListCallsRequest) returns (ListCallsResponse);
   rpc GetCall(GetCallRequest) returns (GetCallResponse);
+  // These two are for a firm's admins and hold figures only, never a word.
+  rpc SumWork(SumWorkRequest) returns (SumWorkResponse);
+  rpc ListRoutes(ListRoutesRequest) returns (ListRoutesResponse);
 }
 // Erasing follows a deletion that core allows, like every other service.
 service RecordEraseService {
   rpc EraseRecords(EraseRecordsRequest) returns (EraseRecordsResponse);
+}
+message SumWorkRequest { repeated string works = 1; } // "question:<id>" and the like, up to 100
+message SumWorkResponse { repeated WorkStage stages = 1; }
+// What one model did in one kind of work for one piece of work.
+message WorkStage {
+  string work = 1;
+  string job = 2;
+  string provider = 3;
+  string model = 4;
+  int64 calls = 5;
+  int64 failed = 6;        // failed, declined or cut short
+  int64 repeats = 7;       // tries after the first
+  int64 input_tokens = 8;
+  int64 output_tokens = 9;
+  int64 cached_tokens = 10;
+  int64 ms = 11;
+  double dollars = 12;     // of the calls that have a price
+  int64 unpriced = 13;     // calls without one
+}
+message ListRoutesRequest {}
+message ListRoutesResponse { string profile = 1; repeated Route routes = 2; }
+message Route {
+  string job = 1;
+  string provider = 2;     // none when the job is switched off
+  string model = 3;
+  string fallback = 4;     // the job whose model steps in when this one is busy
+  int64 context_tokens = 5;
+  int64 max_output_tokens = 6;
 }
 message ListCallsRequest {
   string matter_id = 1;

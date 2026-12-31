@@ -264,6 +264,40 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/technical/questions": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** @description For admins; anyone else gets not found. The firm's quick questions, newest first, 50 at a time: when, who, which matter, how each ended and what it took. Never a word of a question or an answer. Questions without a matter are left out. */
+        get: operations["listTechnicalQuestions"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/technical/models": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** @description For admins; anyone else gets not found. Which model does each kind of work, as our settings have it. */
+        get: operations["listTechnicalModels"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/act-sections/{versionId}": {
         parameters: {
             query?: never;
@@ -306,6 +340,89 @@ export interface components {
     schemas: {
         /** @enum {string} */
         Status: "running" | "answered" | "nothing_found" | "refused" | "needs_confirmation" | "stopped" | "failed";
+        /** @enum {string} */
+        TechnicalState: "running" | "answered" | "nothing_found" | "refused" | "needs_confirmation" | "stopped" | "failed";
+        /** @description What one model did in one kind of work. Figures only. */
+        WorkStage: {
+            job: string;
+            provider: string;
+            model: string;
+            /** Format: int64 */
+            calls: number;
+            /**
+             * Format: int64
+             * @description Failed, declined or cut short.
+             */
+            failed: number;
+            /**
+             * Format: int64
+             * @description Tries after the first.
+             */
+            repeats: number;
+            /** Format: int64 */
+            inputTokens: number;
+            /** Format: int64 */
+            outputTokens: number;
+            /**
+             * Format: int64
+             * @description Part of inputTokens, read from the provider's cache.
+             */
+            cachedTokens: number;
+            /** Format: int64 */
+            ms: number;
+            /**
+             * Format: double
+             * @description Of the calls that have a price.
+             */
+            dollars: number;
+            /**
+             * Format: int64
+             * @description Calls without a price.
+             */
+            unpriced: number;
+        };
+        TechnicalQuestion: {
+            /** Format: uuid */
+            id: string;
+            /** Format: date-time */
+            at: string;
+            /** Format: date-time */
+            finishedAt?: string;
+            state: components["schemas"]["TechnicalState"];
+            person: string;
+            /** @description Empty for a restricted matter. */
+            matter: string;
+            client: string;
+            /** @description A wall keeps this admin from the matter. */
+            restricted: boolean;
+            /** @description Paragraphs left out because a check failed. */
+            removed: number;
+            /** @description The answer was written a second time. */
+            retried: boolean;
+            stages: components["schemas"]["WorkStage"][];
+        };
+        TechnicalQuestions: {
+            questions: components["schemas"]["TechnicalQuestion"][];
+            more: boolean;
+            /** @description Whether the model gateway answered. If not, every list of stages is empty. */
+            figures: boolean;
+        };
+        TechnicalModel: {
+            job: string;
+            /** @description none when the job is switched off. */
+            provider: string;
+            model: string;
+            /** @description The job whose model steps in when this one is busy. */
+            fallback: string;
+            /** Format: int64 */
+            contextTokens: number;
+            /** Format: int64 */
+            maxOutputTokens: number;
+        };
+        TechnicalModels: {
+            profile: string;
+            models: components["schemas"]["TechnicalModel"][];
+        };
         ModelCallSummary: {
             /** Format: uuid */
             id: string;
@@ -1123,6 +1240,51 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ModelCall"];
+                };
+            };
+        };
+    };
+    listTechnicalQuestions: {
+        parameters: {
+            query?: {
+                /** @description Only those in this state. */
+                state?: components["schemas"]["TechnicalState"];
+                /** @description The last one already shown, to read further back. */
+                before?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description ok */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TechnicalQuestions"];
+                };
+            };
+        };
+    };
+    listTechnicalModels: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description ok */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TechnicalModels"];
                 };
             };
         };

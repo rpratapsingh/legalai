@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"maps"
 	"slices"
 	"strings"
 
@@ -352,3 +353,6 @@ func agreedPlan(ctx context.Context, tx pgx.Tx, task string) (string, error) {
 	}
 	return "\n\nThe lawyer approved this plan. Keep to it, and take the assumptions as given:\n" + plan.told(), nil
 }
+
+// ToolNames lists every name a step can rightly have: the tools, and the plan that waits.
+func ToolNames() []string { return append(slices.Sorted(maps.Keys(tools)), planTool) }

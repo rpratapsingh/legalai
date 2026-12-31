@@ -28,6 +28,7 @@ import (
 	"legalai.local/legalai/libs/go/firmdb"
 	"legalai.local/legalai/libs/go/telemetry"
 	"legalai.local/legalai/libs/go/usage"
+	"legalai.local/legalai/services/modelgw/internal/routes"
 )
 
 // Store writes as modelgw_record, which may only start and finish a record, and
@@ -164,7 +165,7 @@ func (c *Call) Try() {
 
 // Finish closes the record once. It does not use the call's own context, which
 // may already be cancelled when a lawyer stops the answer.
-func (c *Call) Finish(model string, input, output, cached int64, outcome string) error {
+func (c *Call) Finish(model string, input, output, cached, cacheWritten int64, outcome string) error {
 	if c == nil {
 		return nil
 	}
@@ -177,7 +178,7 @@ func (c *Call) Finish(model string, input, output, cached int64, outcome string)
 	if c.calls == nil {
 		calls = []byte("[]")
 	}
-	return End(ctx, c.store.Write, c.id, Result{Model: model, Reply: c.reply.String(), Calls: calls, Input: input, Output: output, Cached: cached,
+	return End(ctx, c.store.Write, c.id, Result{Model: model, Reply: c.reply.String(), Calls: calls, Input: input, Output: output, Cached: cached, CacheWritten: cacheWritten,
 		Ms: time.Since(c.began).Milliseconds(), Attempts: c.tries, Outcome: outcome})
 }
 
@@ -186,8 +187,9 @@ func (c *Call) Finish(model string, input, output, cached int64, outcome string)
 type Server struct {
 	pb.UnimplementedRecordServiceServer
 	pb.UnimplementedRecordEraseServiceServer
-	Store *Store
-	Key   ed25519.PublicKey
+	Store  *Store
+	Key    ed25519.PublicKey
+	Routes *routes.Table
 }
 
 func (s *Server) who(ctx context.Context) (authz.AccessScope, error) {

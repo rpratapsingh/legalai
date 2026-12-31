@@ -28,6 +28,7 @@ type Result struct {
 	Model, Reply              string // an empty Model keeps the one asked for
 	Calls                     []byte // JSON
 	Input, Output, Cached, Ms int64
+	CacheWritten              int64 // part of Input, which costs more
 	Attempts                  int
 	Outcome                   string
 }
@@ -66,8 +67,8 @@ func Begin(ctx context.Context, db Beginner, r Record) error {
 func End(ctx context.Context, db Beginner, id uuid.UUID, r Result) error {
 	return asRecorder(ctx, db, func(tx pgx.Tx) error {
 		_, err := tx.Exec(ctx, `UPDATE modelgw.model_calls SET model = coalesce(nullif($2, ''), model), reply = $3, reply_calls = $4, input_tokens = $5,
-			output_tokens = $6, cached_tokens = $7, ms = $8, attempts = $9, outcome = $10 WHERE id = $1 AND outcome = 'running'`,
-			id, r.Model, r.Reply, r.Calls, r.Input, r.Output, r.Cached, r.Ms, r.Attempts, r.Outcome)
+			output_tokens = $6, cached_tokens = $7, ms = $8, attempts = $9, outcome = $10, cache_write_tokens = $11 WHERE id = $1 AND outcome = 'running'`,
+			id, r.Model, r.Reply, r.Calls, r.Input, r.Output, r.Cached, r.Ms, r.Attempts, r.Outcome, r.CacheWritten)
 		return err
 	})
 }

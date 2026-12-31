@@ -7,6 +7,7 @@ import { OutsideAdmin } from "./outside";
 import { ReviewRules } from "./reviewrules";
 import { SignInSettings } from "./signin";
 import { ModelUsage, UsageWarning } from "./usage";
+import { Technical } from "./technical";
 import { Walls } from "./walls";
 import { called, people, useGroups, usePeople } from "./access";
 import { useMe } from "./data";
@@ -21,7 +22,18 @@ const useOrphans = () =>
 const taken = (e: unknown) => e instanceof ApiError && e.status === 409;
 
 type Part =
-  "people" | "groups" | "walls" | "orphans" | "deletions" | "holds" | "usage" | "rules" | "outside" | "signin" | "log";
+  | "people"
+  | "groups"
+  | "walls"
+  | "orphans"
+  | "deletions"
+  | "holds"
+  | "usage"
+  | "technical"
+  | "rules"
+  | "outside"
+  | "signin"
+  | "log";
 
 /** Where a firm's admins run the firm. Nothing here opens a matter. */
 export function ControlCenter() {
@@ -50,10 +62,11 @@ function Admin({ part, onPart, myId, firm }: { part: Part; onPart: (p: Part) => 
             ["people", "People"],
             ["groups", "Groups"],
             ["walls", "Ethical walls"],
-            ["orphans", "Matters without an owner"],
+            ["orphans", "Without an owner"],
             ["deletions", "Deletion"],
             ["holds", "Legal holds"],
             ["usage", "Usage"],
+            ["technical", "Technical"],
             ["rules", "Review rules"],
             ["outside", "Outside searches"],
             ["signin", "Sign-in"],
@@ -86,6 +99,8 @@ function Admin({ part, onPart, myId, firm }: { part: Part; onPart: (p: Part) => 
         <Holds />
       ) : part === "usage" ? (
         <ModelUsage />
+      ) : part === "technical" ? (
+        <Technical />
       ) : part === "rules" ? (
         <ReviewRules />
       ) : part === "outside" ? (
@@ -275,7 +290,7 @@ function PersonLine({
         >
           <p className="m-0 mb-2">
             {called(p)} is signed out everywhere at once, and work running for them stops. Their matters stay. Any that
-            lose their only owner are listed under “Matters without an owner”.
+            lose their only owner are listed under “Without an owner”.
           </p>
           <Button disabled={save.isPending} onClick={() => save.mutate({ active: false })}>
             Deactivate
