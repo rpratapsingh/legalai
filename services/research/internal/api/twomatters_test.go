@@ -69,7 +69,7 @@ func TestOnlyPeopleWhoCanOpenBothSeeAThreadThatReadsTwoMatters(t *testing.T) {
 	w.e.next <- "The second notice is stricter."
 	close(w.e.next)
 	w.until(res, "event: end")
-	if got := w.e.asked; got.Second.ID != second.String() || got.Second.Name != "Second" || got.Name != "First" {
+	if got := w.e.last(nil); got.Second.ID != second.String() || got.Second.Name != "Second" || got.Name != "First" {
 		t.Errorf("the writer was asked %+v", got)
 	}
 	mine := w.thread(w.asha, thread)
