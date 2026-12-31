@@ -28,6 +28,7 @@ type Server struct {
 	pb.UnimplementedFileJobServiceServer
 	DB     *firmdb.DB
 	Key    ed25519.PrivateKey
+	Bring  Bringer // nil: no file comes from Microsoft
 	Briefs Briefer // nil: nothing goes over the matter after its files are read
 }
 
@@ -61,6 +62,33 @@ func (s *Server) open(ctx context.Context, document string) (uuid.UUID, authz.Ac
 	return id, who, out, s.DB.Write(ctx, who, func(tx pgx.Tx) error {
 		return tx.QueryRow(ctx, `SELECT kind, path FROM core.files WHERE firm_id = core.my_firm() AND id = $2 AND core.can_edit($1)`, matter, id).Scan(&out.Kind, &out.Path)
 	})
+}
+
+// Bringer fetches a file that was added by a link.
+type Bringer interface {
+	Collect(ctx context.Context, who authz.AccessScope, matter, file uuid.UUID, most int64) (problem string, err error)
+}
+
+// MostBytes is the largest file that is taken, uploaded or fetched.
+const MostBytes = 200 << 20
+
+func (s *Server) CollectFile(ctx context.Context, in *pb.CollectFileRequest) (*pb.CollectFileResponse, error) {
+	id, who, job, err := s.open(ctx, in.FileId)
+	if err != nil {
+		return nil, rpcerr.Status(ctx, "file job", err)
+	}
+	if s.Bring == nil {
+		return &pb.CollectFileResponse{}, nil
+	}
+	matter, err := uuid.Parse(job.MatterId)
+	if err != nil {
+		return nil, rpcerr.Status(ctx, "file job", err)
+	}
+	problem, err := s.Bring.Collect(ctx, who, matter, id, MostBytes)
+	if err != nil {
+		return nil, rpcerr.Status(ctx, "fetching a file", err)
+	}
+	return &pb.CollectFileResponse{Problem: problem}, nil
 }
 
 func (s *Server) OpenJob(ctx context.Context, in *pb.OpenJobRequest) (*pb.OpenJobResponse, error) {

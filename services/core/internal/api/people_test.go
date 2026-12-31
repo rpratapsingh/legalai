@@ -15,6 +15,7 @@ import (
 	"legalai.local/legalai/libs/go/authz"
 	"legalai.local/legalai/libs/go/firmdb"
 	"legalai.local/legalai/libs/go/testdb"
+	"legalai.local/legalai/services/core/internal/microsoft"
 	"legalai.local/legalai/services/core/internal/outside"
 	"legalai.local/legalai/services/core/migrations"
 )
@@ -23,6 +24,8 @@ import (
 // outside it, and Boss is the admin. Eve is the admin of another firm.
 type testFirm struct {
 	gate                                     *outside.Gate
+	ms                                       *microsoft.Service
+	store                                    *fakes
 	t                                        *testing.T
 	admin                                    *pgx.Conn
 	db                                       *firmdb.DB
@@ -54,7 +57,8 @@ func newOffice(t *testing.T) *testFirm {
 	pub, key, _ := ed25519.GenerateKey(nil)
 	store := &fakes{}
 	o.gate = &outside.Gate{DB: db}
-	h := New(db, store, store, nil, nil, nil, nil, o.gate, pub)
+	o.ms, o.store = &microsoft.Service{DB: db, Files: store}, store
+	h := New(db, store, store, nil, nil, nil, nil, o.gate, o.ms, pub)
 	o.call = func(person uuid.UUID, method, path, body string) (int, string) {
 		r := httptest.NewRequest(method, "/v1"+path, strings.NewReader(body))
 		r.Header.Set("Content-Type", "application/json")

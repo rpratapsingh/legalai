@@ -1,4 +1,4 @@
-// Command standin plays Indian Kanoon, an official site and a court's site, for
+// Command standin plays Indian Kanoon, an official site and a court's site and Microsoft, for
 // `make dev` and the cluster test. Everything it answers is invented.
 package main
 

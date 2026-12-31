@@ -52,16 +52,21 @@ const (
 
 // Problems are codes in Temporal and plain words only in our own database.
 var problems = map[string]string{
-	"size":        "The upload didn't finish. Upload the file again.",
-	"type":        "This isn't a file we can read: a PDF, Word, Excel or PowerPoint file, a photo, an e-mail or a zip.",
-	"too_many":    "This zip or e-mail holds more files than we take from one. Split it and add the parts.",
-	"too_big":     "This file unpacks to more than we can read safely.",
-	needsPassword: "", // a state of its own, not a failure
-	malware:       "This file was stopped because it contains malware. Nobody can open it.",
-	"unscanned":   "This file is too large or too complex to check for malware, so it was not opened.",
-	"damaged":     "This file is damaged and can't be opened.",
-	"unreadable":  "We couldn't read any text in this file.",
-	"":            "Something went wrong while reading this file. Upload it again.",
+	"size":            "The upload didn't finish. Upload the file again.",
+	"type":            "This isn't a file we can read: a PDF, Word, Excel or PowerPoint file, a photo, an e-mail or a zip.",
+	"too_many":        "This zip or e-mail holds more files than we take from one. Split it and add the parts.",
+	"too_big":         "This file unpacks to more than we can read safely.",
+	needsPassword:     "", // a state of its own, not a failure
+	malware:           "This file was stopped because it contains malware. Nobody can open it.",
+	"unscanned":       "This file is too large or too complex to check for malware, so it was not opened.",
+	"damaged":         "This file is damaged and can't be opened.",
+	"link_signed_out": "Your Microsoft account must be connected again. Connect it in Settings, then add the link again.",
+	"link_no_access":  "Your Microsoft account can't open this file, or it is no longer there.",
+	"link_too_big":    "This file is larger than 200 MB.",
+	"link_changed":    "This file changed in SharePoint while it was being fetched. Add it from the link again.",
+	"link_empty":      "This file is empty.",
+	"unreadable":      "We couldn't read any text in this file.",
+	"":                "Something went wrong while reading this file. Upload it again.",
 }
 
 type Extracted struct {
@@ -218,6 +223,14 @@ func (a *Activities) report(ctx context.Context, in *corepb.ReportProgressReques
 // docproc can read nothing but an original. The name is never trusted.
 func (a *Activities) Check(ctx context.Context, document string) error {
 	defer temporalx.KeepAlive(ctx)()
+	// A file added by a link is fetched first, and only then is its size known.
+	got, err := a.Core.CollectFile(ctx, &corepb.CollectFileRequest{FileId: document})
+	if err != nil && status.Code(err) != codes.Unimplemented { // an older core knows only uploads
+		return stop(err)
+	}
+	if got.GetProblem() != "" {
+		return bad("link_" + got.Problem)
+	}
 	job, prefix, err := a.open(ctx, document)
 	if err != nil {
 		return err

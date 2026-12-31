@@ -105,6 +105,42 @@ paths:
       description: "For admins. Every search that was sent or held back, word for word, newest first, 50 to a page. The matter by name only, and no words of a matter walled from this admin."
       parameters: [{ $ref: "#/components/parameters/Before" }]
       responses: { "200": { description: ok, content: { application/json: { schema: { $ref: "#/components/schemas/OutsideLog" } } } } }
+  /v1/microsoft:
+    get:
+      operationId: getMicrosoft
+      description: "Whether files can come from SharePoint and OneDrive: set up here, connected by an admin, and connected by this person."
+      responses: { "200": { description: ok, content: { application/json: { schema: { $ref: "#/components/schemas/MicrosoftState" } } } } }
+  /v1/microsoft/firm:
+    post:
+      operationId: connectFirm
+      description: "For admins. Starts a sign-in at Microsoft with a one-time code. It records whose Microsoft 365 the firm uses and gives no key for the whole firm."
+      responses: { "200": { description: "Type the code at Microsoft, then ask /v1/microsoft/finish.", content: { application/json: { schema: { $ref: "#/components/schemas/MicrosoftCode" } } } }, "409": { description: Connected already. } }
+    delete: { operationId: disconnectFirm, description: "For admins. Forgets the connection and every person's keys. Files already added stay.", responses: { "204": { description: disconnected } } }
+  /v1/microsoft/me:
+    post:
+      operationId: connectMicrosoft
+      description: "Starts the same sign-in for this person's own account, once an admin has connected the firm."
+      responses: { "200": { description: "Type the code at Microsoft, then ask /v1/microsoft/finish.", content: { application/json: { schema: { $ref: "#/components/schemas/MicrosoftCode" } } } } }
+    delete: { operationId: disconnectMicrosoft, description: Forgets this person's keys., responses: { "204": { description: disconnected } } }
+  /v1/microsoft/finish:
+    post:
+      operationId: finishMicrosoft
+      description: "Whether the person is done at Microsoft. Ask again after the pause while it says waiting."
+      responses: { "200": { description: ok, content: { application/json: { schema: { $ref: "#/components/schemas/MicrosoftEnd" } } } } }
+  /v1/matters/{matterId}/link:
+    parameters: [{ $ref: "#/components/parameters/MatterId" }]
+    post:
+      operationId: lookAtLink
+      description: "The files behind a SharePoint or OneDrive link, as this person's own Microsoft account sees them. Nothing is added. For editors of an active matter."
+      requestBody: { required: true, content: { application/json: { schema: { $ref: "#/components/schemas/SharedLink" } } } }
+      responses: { "200": { description: ok, content: { application/json: { schema: { $ref: "#/components/schemas/LinkContents" } } } } }
+  /v1/matters/{matterId}/link/files:
+    parameters: [{ $ref: "#/components/parameters/MatterId" }]
+    post:
+      operationId: addFromLink
+      description: "Adds the chosen files of a link. Each is fetched once, with this person's own account, and checked and read like an upload."
+      requestBody: { required: true, content: { application/json: { schema: { $ref: "#/components/schemas/ChosenFiles" } } } }
+      responses: { "202": { description: Being fetched., content: { application/json: { schema: { $ref: "#/components/schemas/AddedFiles" } } } } }
   /v1/matters/{matterId}/kept-inside:
     parameters: [{ $ref: "#/components/parameters/MatterId" }]
     get: { operationId: getKeptInside, responses: { "200": { description: ok, content: { application/json: { schema: { $ref: "#/components/schemas/KeptInside" } } } } } }
@@ -513,6 +549,17 @@ components:
     OutsideSearch: { type: object, required: [number, at, who, matter, client, restricted, source, court, words, state, reason, results], properties: { number: { type: integer, format: int64 }, at: { type: string, format: date-time }, who: { type: string }, matter: { type: string, description: Empty for a court record looked up before there was a matter. }, client: { type: string }, restricted: { type: boolean }, source: { type: string }, court: { type: string }, words: { type: string, description: "As they were sent. In a search held back, what our code took out is named in its place, such as [name]." }, state: { type: string, enum: [sending, sent, failed, held], x-enum-varnames: [OutsideSending, OutsideSent, OutsideFailed, OutsideHeld] }, reason: { type: string, enum: ["", named, empty, points, unchecked, not_allowed], x-enum-varnames: [HeldNot, HeldNamed, HeldEmpty, HeldPoints, HeldUnchecked, HeldNotAllowed] }, results: { type: integer } } }
     OutsideLog: { type: object, required: [searches, more], properties: { searches: { type: array, items: { $ref: "#/components/schemas/OutsideSearch" } }, more: { type: boolean } } }
     MatterKeptInside: { type: object, required: [matterId, matter, client], properties: { matterId: { type: string, format: uuid }, matter: { type: string }, client: { type: string } } }
+    MicrosoftState: { type: object, required: [ready, firm, mine, address, by], properties: { ready: { type: boolean, description: This installation can reach Microsoft. }, firm: { type: boolean, description: An admin connected the firm. }, mine: { type: boolean, description: This person connected their own account. }, address: { type: string, description: The account that this person connected. }, at: { type: string, format: date-time }, by: { type: string, description: The admin who connected the firm. } } }
+    MicrosoftCode: { type: object, required: [code, address, ends, pause], properties: { code: { type: string }, address: { type: string, description: "Microsoft's own page, where the code is typed." }, ends: { type: string, format: date-time }, pause: { type: integer, description: Seconds to wait before asking whether it is done. } } }
+    MicrosoftEnding: { type: string, enum: [waiting, connected, declined, expired, other_account, other_firm], x-enum-varnames: [EndingWaiting, EndingConnected, EndingDeclined, EndingExpired, EndingOtherAccount, EndingOtherFirm] }
+    MicrosoftEnd: { type: object, required: [state], properties: { state: { $ref: "#/components/schemas/MicrosoftEnding" } } }
+    SharedLink: { type: object, required: [link], properties: { link: { type: string, minLength: 1, maxLength: 2000 } } }
+    LinkProblem: { type: string, enum: ["", signed_out, no_access, not_a_link, too_many, needs_account], x-enum-varnames: [LinkFine, LinkSignedOut, LinkNoAccess, LinkNotALink, LinkTooMany, LinkNeedsAccount] }
+    LinkedFile: { type: object, required: [key, name, path, bytes, left], properties: { key: { type: string }, name: { type: string }, path: { type: string }, bytes: { type: integer, format: int64 }, left: { type: string, enum: ["", type, size, malware], x-enum-varnames: [LeftNot, LeftType, LeftSize, LeftMalware], description: "Why this one cannot be added. Empty when it can." } } }
+    LinkContents: { type: object, required: [files, problem], properties: { files: { type: array, items: { $ref: "#/components/schemas/LinkedFile" } }, problem: { $ref: "#/components/schemas/LinkProblem" } } }
+    ChosenFiles: { type: object, required: [link, keys], properties: { link: { type: string, minLength: 1, maxLength: 2000 }, keys: { type: array, minItems: 1, maxItems: 500, items: { type: string } }, folderId: { type: string, format: uuid } } }
+    AddedFiles: { type: object, required: [added, problem], properties: { added: { type: integer }, problem: { $ref: "#/components/schemas/LinkProblem" } } }
+    CameFrom: { type: object, required: [place, page], properties: { place: { type: string, description: "The site, such as firm.sharepoint.com." }, page: { type: string, description: "The file's own page there. Empty when it came by a link that anyone may open." } } }
     KeptInside: { type: object, required: ["on", mayStop], properties: { "on": { type: boolean }, mayStop: { type: boolean, description: This person may let the matter be searched for outside again. } } }
     Court: { type: object, required: [id, name, caseTypes], properties: { id: { type: string }, name: { type: string }, caseTypes: { type: array, items: { type: string } } } }
     CourtList: { type: object, required: [courts], properties: { courts: { type: array, items: { $ref: "#/components/schemas/Court" } } } }
@@ -531,7 +578,7 @@ components:
     MatterFile:
       type: object
       required: [id, name, bytes, status, problem, pages, warnings, createdAt, kind, path, title, docType, summary, summarySources, figures]
-      properties: { id: { type: string, format: uuid }, name: { type: string }, bytes: { type: integer, format: int64 }, status: { $ref: "#/components/schemas/FileStatus" }, problem: { type: string }, pages: { type: integer }, warnings: { type: array, items: { type: string } }, createdAt: { type: string, format: date-time }, folderId: { type: string, format: uuid, description: Left out when the file is in no folder. }, sameAs: { $ref: "#/components/schemas/SameAs" }, kind: { $ref: "#/components/schemas/FileKind" }, path: { type: string, description: The folders it came in. Empty when it came alone. }, partOf: { type: string, format: uuid, description: The zip or e-mail it came out of. }, title: { type: string, description: "A title drawn from what the file says, or one a lawyer gave it. Empty until then." }, docDate: { type: string, format: date, description: The date the paper bears, when it gives one. }, docType: { $ref: "#/components/schemas/DocType" }, summary: { type: string, description: "A short summary drawn from the file; each sentence quotes it." }, summarySources: { type: array, items: { $ref: "#/components/schemas/SummarySource" } }, figures: { type: string, enum: ["", checked, partly], description: "checked: every figure was exact or read the same twice. partly: some were not, and wait in readings to check." } }
+      properties: { id: { type: string, format: uuid }, name: { type: string }, bytes: { type: integer, format: int64 }, status: { $ref: "#/components/schemas/FileStatus" }, problem: { type: string }, pages: { type: integer }, warnings: { type: array, items: { type: string } }, createdAt: { type: string, format: date-time }, folderId: { type: string, format: uuid, description: Left out when the file is in no folder. }, sameAs: { $ref: "#/components/schemas/SameAs" }, cameFrom: { $ref: "#/components/schemas/CameFrom" }, kind: { $ref: "#/components/schemas/FileKind" }, path: { type: string, description: The folders it came in. Empty when it came alone. }, partOf: { type: string, format: uuid, description: The zip or e-mail it came out of. }, title: { type: string, description: "A title drawn from what the file says, or one a lawyer gave it. Empty until then." }, docDate: { type: string, format: date, description: The date the paper bears, when it gives one. }, docType: { $ref: "#/components/schemas/DocType" }, summary: { type: string, description: "A short summary drawn from the file; each sentence quotes it." }, summarySources: { type: array, items: { $ref: "#/components/schemas/SummarySource" } }, figures: { type: string, enum: ["", checked, partly], description: "checked: every figure was exact or read the same twice. partly: some were not, and wait in readings to check." } }
     DocType: { type: string, enum: ["", contract, correspondence, evidence, court_order, invoice, other], description: "The kind of paper, from what it says. Empty until it has been read." }
     FileAbout: { type: object, properties: { title: { type: string, maxLength: 200 }, docType: { $ref: "#/components/schemas/DocType" } } }
     SummarySource: { type: object, required: [passageId, page, quote], properties: { passageId: { type: string, format: uuid }, page: { type: integer }, quote: { type: string } } }

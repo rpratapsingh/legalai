@@ -7,6 +7,10 @@ option go_package = "legalai.local/legalai/contracts/gen/go/corev1;corev1";
 service FileJobService {
   rpc OpenJob(OpenJobRequest) returns (OpenJobResponse);
   rpc ReportProgress(ReportProgressRequest) returns (ReportProgressResponse);
+  // Brings a file that was added by a SharePoint link into quarantine, as the person who
+  // added it, with their own Microsoft account. An uploaded file, or one that is there
+  // already, is left alone.
+  rpc CollectFile(CollectFileRequest) returns (CollectFileResponse);
   // Notes the file's fingerprint and says whether another file of the same matter
   // has the same bytes. Files are never compared across matters.
   rpc NoteFingerprint(NoteFingerprintRequest) returns (NoteFingerprintResponse);
@@ -20,6 +24,8 @@ service FileJobService {
   rpc Describe(DescribeRequest) returns (DescribeResponse);
 }
 message OpenJobRequest { string file_id = 1; }
+message CollectFileRequest { string file_id = 1; }
+message CollectFileResponse { string problem = 1; } // empty, or signed_out, no_access, too_big, changed or empty
 message OpenJobResponse {
   string scope = 1; // a signed identity that lasts one minute
   string firm_id = 2;

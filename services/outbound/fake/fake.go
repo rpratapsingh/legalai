@@ -1,4 +1,4 @@
-// Package fake stands in for Indian Kanoon, an official site and a court's site.
+// Package fake stands in for Indian Kanoon, an official site, a court's site and Microsoft.
 // Everything in it is invented. It writes down what reached it, so a test can show
 // that a client's name never did.
 package fake
@@ -27,8 +27,9 @@ func Sources(at string) string {
 }
 
 type Server struct {
-	mu   sync.Mutex
-	seen []string
+	mu        sync.Mutex
+	seen      []string
+	microsoft Microsoft
 }
 
 // Seen is every address that was asked, as it arrived.
@@ -42,6 +43,10 @@ func (s *Server) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	if r.URL.Path == "/seen" { // for the flow test, not something a real site has
 		w.Header().Set("Content-Type", "application/json")
 		_ = json.NewEncoder(w).Encode(s.Seen())
+		return
+	}
+	if s.microsoft.serves(r.URL.Path) {
+		s.microsoft.ServeHTTP(w, r)
 		return
 	}
 	s.mu.Lock()

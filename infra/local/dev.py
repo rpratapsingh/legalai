@@ -88,7 +88,7 @@ SERVICES = {
     "agents": (["bin/agents"], env["AGENTS_ADDR"]),
     "web": (["pnpm", "--dir", "apps/web", "dev"], "127.0.0.1:5173"),
     "word-addin": (["pnpm", "--dir", "apps/word-addin", "dev"], "127.0.0.1:5174"),  # with a stand-in for Word
-    "standin": (["bin/standin"], "127.0.0.1:5559"),  # plays Indian Kanoon, an official site and a court
+    "standin": (["bin/standin"], "127.0.0.1:5559"),  # plays Indian Kanoon, an official site, a court and Microsoft
     "outbound": (["bin/outbound"], env["OUTBOUND_ADDR"]),
 }
 GO = [name for name in SERVICES if name not in ("web", "word-addin", "docproc")]

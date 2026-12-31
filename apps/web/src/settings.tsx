@@ -2,6 +2,7 @@ import { core, read } from "@legalai/api-client";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
 import { useState } from "react";
+import { MyMicrosoft } from "./microsoft";
 import { MyPreferences } from "./preferences";
 import { Page } from "./shell";
 import { Button, ErrorNote, Waiting } from "./ui";
@@ -31,6 +32,7 @@ export function Settings() {
             </Link>
           </p>
         </section>
+        <MyMicrosoft />
         <Password />
         <EverywhereOut />
       </div>

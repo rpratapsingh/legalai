@@ -144,6 +144,11 @@ type core struct {
 	job *corepb.OpenJobResponse
 }
 
+// A copy we made ourselves is never fetched from elsewhere.
+func (c core) CollectFile(context.Context, *corepb.CollectFileRequest, ...grpc.CallOption) (*corepb.CollectFileResponse, error) {
+	return &corepb.CollectFileResponse{}, nil
+}
+
 func (c core) OpenJob(context.Context, *corepb.OpenJobRequest, ...grpc.CallOption) (*corepb.OpenJobResponse, error) {
 	return c.job, nil
 }

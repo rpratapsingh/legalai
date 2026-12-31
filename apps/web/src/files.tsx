@@ -5,6 +5,7 @@ import { type DragEvent, type FormEvent, useRef, useState } from "react";
 import { FolderHead, Folders, inside, MoveBar, type Shelf, useFolders } from "./folders";
 import { FilesInTrash, TrashFile } from "./deletions";
 import { SaveFile } from "./export";
+import { CameFrom, FromLink, useHasMicrosoft } from "./microsoft";
 import { Details, type KindShelf, KindShelves, kindName, WhatHappened } from "./reading";
 import { MadeByUs, useWrittenDocuments } from "./writtendocuments";
 import { Unlock } from "./unlock";
@@ -53,7 +54,7 @@ export async function upload(matterId: string, file: File, folderId?: string, pa
 }
 
 const busy: Partial<Record<MatterFile["status"], string>> = {
-  uploading: "Uploading…",
+  uploading: "Coming in…",
   checking: "Checking the file…",
   reading: "Reading pages…",
   indexing: "Making it searchable…",
@@ -220,6 +221,8 @@ export function MatterFiles({ matter }: { matter: Matter }) {
   const [byKind, setByKind] = useState(true); // legalAI's folders, or the lawyer's own
   const [kind, setKind] = useState<KindShelf>("all");
   const [feed, setFeed] = useState(false);
+  const [linking, setLinking] = useState(false);
+  const hasMicrosoft = useHasMicrosoft();
   const [chosen, setChosen] = useState<string[]>([]);
   const [words, setWords] = useState("");
   const look = useMutation<FileHits, Error, string>({
@@ -355,6 +358,11 @@ export function MatterFiles({ matter }: { matter: Matter }) {
                   e.target.value = "";
                 }}
               />
+              {hasMicrosoft && (
+                <Button quiet aria-expanded={linking} onClick={() => setLinking((l) => !l)}>
+                  SharePoint link
+                </Button>
+              )}
               <Button quiet onClick={() => whole.current?.click()}>
                 Add a folder
               </Button>
@@ -364,6 +372,7 @@ export function MatterFiles({ matter }: { matter: Matter }) {
         </div>
       </div>
       {feed && <WhatHappened matterId={matter.id} />}
+      {canAdd && linking && <FromLink matterId={matter.id} folderId={folder?.id} onClose={() => setLinking(false)} />}
       {(look.isPending || look.error || look.data) && <Found matterId={matter.id} look={look} docs={docs} />}
       {some && (
         <div role="group" aria-label="How files are grouped" className="mb-3 flex gap-1 text-[13px]">
@@ -498,6 +507,7 @@ export function MatterFiles({ matter }: { matter: Matter }) {
                       {d.path}
                     </span>
                   )}
+                  <CameFrom d={d} />
                   {(name || shelf === "all") && d.folderId && (
                     <span className="shrink-0 text-sm text-soft">
                       {folders.data?.find((f) => f.id === d.folderId)?.name}

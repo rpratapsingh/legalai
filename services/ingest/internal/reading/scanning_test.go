@@ -65,8 +65,16 @@ type keeper struct {
 	job  *corepb.OpenJobResponse
 	mu   sync.Mutex
 	said []*corepb.ReportProgressRequest
-	copy string   // the file this one copies, as core would answer
-	sums [][]byte // the fingerprints it was given
+	copy string        // the file this one copies, as core would answer
+	sums [][]byte      // the fingerprints it was given
+	link func() string // fetches a file added by a link, as core would, and says what went wrong
+}
+
+func (k *keeper) CollectFile(context.Context, *corepb.CollectFileRequest, ...grpc.CallOption) (*corepb.CollectFileResponse, error) {
+	if k.link == nil {
+		return &corepb.CollectFileResponse{}, nil
+	}
+	return &corepb.CollectFileResponse{Problem: k.link()}, nil
 }
 
 func (k *keeper) NoteFingerprint(_ context.Context, in *corepb.NoteFingerprintRequest, _ ...grpc.CallOption) (*corepb.NoteFingerprintResponse, error) {
@@ -285,5 +293,31 @@ func TestLogsSayNothingAboutTheFile(t *testing.T) {
 	newWorld(t, scantest.Eicar(), "q/original").run()
 	if !strings.Contains(logged.String(), "malware stopped") || strings.Contains(logged.String(), "agreement") || strings.Contains(logged.String(), "X5O!") {
 		t.Errorf("logged %s", logged.String())
+	}
+}
+
+func TestAFileBehindALinkIsFetchedFirstAndThenScanned(t *testing.T) {
+	data := clean
+	w := newWorld(t, nil, "q/nothing")
+	w.core.link = func() string {
+		w.store.mu.Lock()
+		defer w.store.mu.Unlock()
+		w.store.now[w.path("q/original")] = data
+		w.core.job.Bytes = int64(len(data)) // known only now
+		return ""
+	}
+	w.env.ExecuteWorkflow(ReadFile, w.doc)
+	if string(w.opened) != string(data) {
+		t.Errorf("docproc was given %d bytes", len(w.opened))
+	}
+
+	for _, problem := range []string{"signed_out", "no_access", "too_big", "empty"} {
+		w := newWorld(t, nil, "q/nothing")
+		w.core.link = func() string { return problem }
+		w.env.ExecuteWorkflow(ReadFile, w.doc)
+		last := w.core.said[len(w.core.said)-1]
+		if w.opened != nil || last.Status != "failed" || last.Problem != problems["link_"+problem] || last.Problem == "" {
+			t.Errorf("%s: %v", problem, last)
+		}
 	}
 }

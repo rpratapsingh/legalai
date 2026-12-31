@@ -302,6 +302,60 @@ func (e LibraryVersionState) Valid() bool {
 	}
 }
 
+// Defines values for LinkProblem.
+const (
+	LinkFine         LinkProblem = ""
+	LinkNeedsAccount LinkProblem = "needs_account"
+	LinkNoAccess     LinkProblem = "no_access"
+	LinkNotALink     LinkProblem = "not_a_link"
+	LinkSignedOut    LinkProblem = "signed_out"
+	LinkTooMany      LinkProblem = "too_many"
+)
+
+// Valid indicates whether the value is a known member of the LinkProblem enum.
+func (e LinkProblem) Valid() bool {
+	switch e {
+	case LinkFine:
+		return true
+	case LinkNeedsAccount:
+		return true
+	case LinkNoAccess:
+		return true
+	case LinkNotALink:
+		return true
+	case LinkSignedOut:
+		return true
+	case LinkTooMany:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for LinkedFileLeft.
+const (
+	LeftMalware LinkedFileLeft = "malware"
+	LeftNot     LinkedFileLeft = ""
+	LeftSize    LinkedFileLeft = "size"
+	LeftType    LinkedFileLeft = "type"
+)
+
+// Valid indicates whether the value is a known member of the LinkedFileLeft enum.
+func (e LinkedFileLeft) Valid() bool {
+	switch e {
+	case LeftMalware:
+		return true
+	case LeftNot:
+		return true
+	case LeftSize:
+		return true
+	case LeftType:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for MatterFileFigures.
 const (
 	MatterFileFiguresChecked MatterFileFigures = "checked"
@@ -317,6 +371,36 @@ func (e MatterFileFigures) Valid() bool {
 	case MatterFileFiguresEmpty:
 		return true
 	case MatterFileFiguresPartly:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for MicrosoftEnding.
+const (
+	EndingConnected    MicrosoftEnding = "connected"
+	EndingDeclined     MicrosoftEnding = "declined"
+	EndingExpired      MicrosoftEnding = "expired"
+	EndingOtherAccount MicrosoftEnding = "other_account"
+	EndingOtherFirm    MicrosoftEnding = "other_firm"
+	EndingWaiting      MicrosoftEnding = "waiting"
+)
+
+// Valid indicates whether the value is a known member of the MicrosoftEnding enum.
+func (e MicrosoftEnding) Valid() bool {
+	switch e {
+	case EndingConnected:
+		return true
+	case EndingDeclined:
+		return true
+	case EndingExpired:
+		return true
+	case EndingOtherAccount:
+		return true
+	case EndingOtherFirm:
+		return true
+	case EndingWaiting:
 		return true
 	default:
 		return false
@@ -595,9 +679,31 @@ type ActivityEntry struct {
 // ActivityKind defines model for ActivityKind.
 type ActivityKind string
 
+// AddedFiles defines model for AddedFiles.
+type AddedFiles struct {
+	Added   int         `json:"added"`
+	Problem LinkProblem `json:"problem"`
+}
+
 // AutomaticWork defines model for AutomaticWork.
 type AutomaticWork struct {
 	On bool `json:"on"`
+}
+
+// CameFrom defines model for CameFrom.
+type CameFrom struct {
+	// Page The file's own page there. Empty when it came by a link that anyone may open.
+	Page string `json:"page"`
+
+	// Place The site, such as firm.sharepoint.com.
+	Place string `json:"place"`
+}
+
+// ChosenFiles defines model for ChosenFiles.
+type ChosenFiles struct {
+	FolderId *openapi_types.UUID `json:"folderId,omitempty"`
+	Keys     []string            `json:"keys"`
+	Link     string              `json:"link"`
 }
 
 // Client defines model for Client.
@@ -1000,6 +1106,29 @@ type LibraryVersion struct {
 // LibraryVersionState defines model for LibraryVersion.State.
 type LibraryVersionState string
 
+// LinkContents defines model for LinkContents.
+type LinkContents struct {
+	Files   []LinkedFile `json:"files"`
+	Problem LinkProblem  `json:"problem"`
+}
+
+// LinkProblem defines model for LinkProblem.
+type LinkProblem string
+
+// LinkedFile defines model for LinkedFile.
+type LinkedFile struct {
+	Bytes int64  `json:"bytes"`
+	Key   string `json:"key"`
+
+	// Left Why this one cannot be added. Empty when it can.
+	Left LinkedFileLeft `json:"left"`
+	Name string         `json:"name"`
+	Path string         `json:"path"`
+}
+
+// LinkedFileLeft Why this one cannot be added. Empty when it can.
+type LinkedFileLeft string
+
 // Matter defines model for Matter.
 type Matter struct {
 	CaseNumber    string             `json:"caseNumber"`
@@ -1040,6 +1169,7 @@ type MatterDetails struct {
 // MatterFile defines model for MatterFile.
 type MatterFile struct {
 	Bytes     int64     `json:"bytes"`
+	CameFrom  *CameFrom `json:"cameFrom,omitempty"`
 	CreatedAt time.Time `json:"createdAt"`
 
 	// DocDate The date the paper bears
@@ -1123,6 +1253,44 @@ type Me struct {
 
 	// TwoMatters The firm lets a thread read a second matter.
 	TwoMatters bool `json:"twoMatters"`
+}
+
+// MicrosoftCode defines model for MicrosoftCode.
+type MicrosoftCode struct {
+	// Address Microsoft's own page, where the code is typed.
+	Address string    `json:"address"`
+	Code    string    `json:"code"`
+	Ends    time.Time `json:"ends"`
+
+	// Pause Seconds to wait before asking whether it is done.
+	Pause int `json:"pause"`
+}
+
+// MicrosoftEnd defines model for MicrosoftEnd.
+type MicrosoftEnd struct {
+	State MicrosoftEnding `json:"state"`
+}
+
+// MicrosoftEnding defines model for MicrosoftEnding.
+type MicrosoftEnding string
+
+// MicrosoftState defines model for MicrosoftState.
+type MicrosoftState struct {
+	// Address The account that this person connected.
+	Address string     `json:"address"`
+	At      *time.Time `json:"at,omitempty"`
+
+	// By The admin who connected the firm.
+	By string `json:"by"`
+
+	// Firm An admin connected the firm.
+	Firm bool `json:"firm"`
+
+	// Mine This person connected their own account.
+	Mine bool `json:"mine"`
+
+	// Ready This installation can reach Microsoft.
+	Ready bool `json:"ready"`
 }
 
 // Move defines model for Move.
@@ -1378,6 +1546,11 @@ type Role string
 type SameAs struct {
 	Id   openapi_types.UUID `json:"id"`
 	Name string             `json:"name"`
+}
+
+// SharedLink defines model for SharedLink.
+type SharedLink struct {
+	Link string `json:"link"`
 }
 
 // SignIn defines model for SignIn.
@@ -1876,6 +2049,12 @@ type RenameFolderJSONRequestBody = FolderName
 // SetGroupRoleJSONRequestBody defines body for SetGroupRole for application/json ContentType.
 type SetGroupRoleJSONRequestBody SetGroupRoleJSONBody
 
+// LookAtLinkJSONRequestBody defines body for LookAtLink for application/json ContentType.
+type LookAtLinkJSONRequestBody = SharedLink
+
+// AddFromLinkJSONRequestBody defines body for AddFromLink for application/json ContentType.
+type AddFromLinkJSONRequestBody = ChosenFiles
+
 // SetMemberJSONRequestBody defines body for SetMember for application/json ContentType.
 type SetMemberJSONRequestBody SetMemberJSONBody
 
@@ -2116,6 +2295,12 @@ type ServerInterface interface {
 	// (PUT /v1/matters/{matterId}/kept-inside)
 	KeepInside(w http.ResponseWriter, r *http.Request, matterId MatterId)
 
+	// (POST /v1/matters/{matterId}/link)
+	LookAtLink(w http.ResponseWriter, r *http.Request, matterId MatterId)
+
+	// (POST /v1/matters/{matterId}/link/files)
+	AddFromLink(w http.ResponseWriter, r *http.Request, matterId MatterId)
+
 	// (DELETE /v1/matters/{matterId}/members/{personId})
 	RemoveMember(w http.ResponseWriter, r *http.Request, matterId MatterId, personId openapi_types.UUID)
 
@@ -2145,6 +2330,24 @@ type ServerInterface interface {
 
 	// (GET /v1/me)
 	GetMe(w http.ResponseWriter, r *http.Request)
+
+	// (GET /v1/microsoft)
+	GetMicrosoft(w http.ResponseWriter, r *http.Request)
+
+	// (POST /v1/microsoft/finish)
+	FinishMicrosoft(w http.ResponseWriter, r *http.Request)
+
+	// (DELETE /v1/microsoft/firm)
+	DisconnectFirm(w http.ResponseWriter, r *http.Request)
+
+	// (POST /v1/microsoft/firm)
+	ConnectFirm(w http.ResponseWriter, r *http.Request)
+
+	// (DELETE /v1/microsoft/me)
+	DisconnectMicrosoft(w http.ResponseWriter, r *http.Request)
+
+	// (POST /v1/microsoft/me)
+	ConnectMicrosoft(w http.ResponseWriter, r *http.Request)
 
 	// (GET /v1/outside-searches)
 	GetOutsideSearches(w http.ResponseWriter, r *http.Request)
@@ -2559,6 +2762,16 @@ func (_ Unimplemented) KeepInside(w http.ResponseWriter, r *http.Request, matter
 	w.WriteHeader(http.StatusNotImplemented)
 }
 
+// (POST /v1/matters/{matterId}/link)
+func (_ Unimplemented) LookAtLink(w http.ResponseWriter, r *http.Request, matterId MatterId) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// (POST /v1/matters/{matterId}/link/files)
+func (_ Unimplemented) AddFromLink(w http.ResponseWriter, r *http.Request, matterId MatterId) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
 // (DELETE /v1/matters/{matterId}/members/{personId})
 func (_ Unimplemented) RemoveMember(w http.ResponseWriter, r *http.Request, matterId MatterId, personId openapi_types.UUID) {
 	w.WriteHeader(http.StatusNotImplemented)
@@ -2606,6 +2819,36 @@ func (_ Unimplemented) TrashFile(w http.ResponseWriter, r *http.Request, matterI
 
 // (GET /v1/me)
 func (_ Unimplemented) GetMe(w http.ResponseWriter, r *http.Request) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// (GET /v1/microsoft)
+func (_ Unimplemented) GetMicrosoft(w http.ResponseWriter, r *http.Request) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// (POST /v1/microsoft/finish)
+func (_ Unimplemented) FinishMicrosoft(w http.ResponseWriter, r *http.Request) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// (DELETE /v1/microsoft/firm)
+func (_ Unimplemented) DisconnectFirm(w http.ResponseWriter, r *http.Request) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// (POST /v1/microsoft/firm)
+func (_ Unimplemented) ConnectFirm(w http.ResponseWriter, r *http.Request) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// (DELETE /v1/microsoft/me)
+func (_ Unimplemented) DisconnectMicrosoft(w http.ResponseWriter, r *http.Request) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// (POST /v1/microsoft/me)
+func (_ Unimplemented) ConnectMicrosoft(w http.ResponseWriter, r *http.Request) {
 	w.WriteHeader(http.StatusNotImplemented)
 }
 
@@ -4600,6 +4843,58 @@ func (siw *ServerInterfaceWrapper) KeepInside(w http.ResponseWriter, r *http.Req
 	handler.ServeHTTP(w, r)
 }
 
+// LookAtLink operation middleware
+func (siw *ServerInterfaceWrapper) LookAtLink(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "matterId" -------------
+	var matterId MatterId
+
+	err = runtime.BindStyledParameterWithOptions("simple", "matterId", chi.URLParam(r, "matterId"), &matterId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "matterId", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.LookAtLink(w, r, matterId)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// AddFromLink operation middleware
+func (siw *ServerInterfaceWrapper) AddFromLink(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "matterId" -------------
+	var matterId MatterId
+
+	err = runtime.BindStyledParameterWithOptions("simple", "matterId", chi.URLParam(r, "matterId"), &matterId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "matterId", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.AddFromLink(w, r, matterId)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
 // RemoveMember operation middleware
 func (siw *ServerInterfaceWrapper) RemoveMember(w http.ResponseWriter, r *http.Request) {
 
@@ -4893,6 +5188,90 @@ func (siw *ServerInterfaceWrapper) GetMe(w http.ResponseWriter, r *http.Request)
 
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		siw.Handler.GetMe(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// GetMicrosoft operation middleware
+func (siw *ServerInterfaceWrapper) GetMicrosoft(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.GetMicrosoft(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// FinishMicrosoft operation middleware
+func (siw *ServerInterfaceWrapper) FinishMicrosoft(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.FinishMicrosoft(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// DisconnectFirm operation middleware
+func (siw *ServerInterfaceWrapper) DisconnectFirm(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.DisconnectFirm(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// ConnectFirm operation middleware
+func (siw *ServerInterfaceWrapper) ConnectFirm(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ConnectFirm(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// DisconnectMicrosoft operation middleware
+func (siw *ServerInterfaceWrapper) DisconnectMicrosoft(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.DisconnectMicrosoft(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// ConnectMicrosoft operation middleware
+func (siw *ServerInterfaceWrapper) ConnectMicrosoft(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ConnectMicrosoft(w, r)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -5799,6 +6178,30 @@ func HandlerWithOptions(si ServerInterface, options ChiServerOptions) http.Handl
 	})
 	r.Group(func(r chi.Router) {
 		r.Get(options.BaseURL+"/v1/outside-searches/log", wrapper.ListOutsideSearches)
+	})
+	r.Group(func(r chi.Router) {
+		r.Get(options.BaseURL+"/v1/microsoft", wrapper.GetMicrosoft)
+	})
+	r.Group(func(r chi.Router) {
+		r.Delete(options.BaseURL+"/v1/microsoft/firm", wrapper.DisconnectFirm)
+	})
+	r.Group(func(r chi.Router) {
+		r.Post(options.BaseURL+"/v1/microsoft/firm", wrapper.ConnectFirm)
+	})
+	r.Group(func(r chi.Router) {
+		r.Delete(options.BaseURL+"/v1/microsoft/me", wrapper.DisconnectMicrosoft)
+	})
+	r.Group(func(r chi.Router) {
+		r.Post(options.BaseURL+"/v1/microsoft/me", wrapper.ConnectMicrosoft)
+	})
+	r.Group(func(r chi.Router) {
+		r.Post(options.BaseURL+"/v1/microsoft/finish", wrapper.FinishMicrosoft)
+	})
+	r.Group(func(r chi.Router) {
+		r.Post(options.BaseURL+"/v1/matters/{matterId}/link", wrapper.LookAtLink)
+	})
+	r.Group(func(r chi.Router) {
+		r.Post(options.BaseURL+"/v1/matters/{matterId}/link/files", wrapper.AddFromLink)
 	})
 	r.Group(func(r chi.Router) {
 		r.Delete(options.BaseURL+"/v1/matters/{matterId}/kept-inside", wrapper.StopKeepingInside)
@@ -7367,6 +7770,52 @@ func (response KeepInside204Response) VisitKeepInsideResponse(w http.ResponseWri
 	return nil
 }
 
+type LookAtLinkRequestObject struct {
+	MatterId MatterId `json:"matterId"`
+	Body     *LookAtLinkJSONRequestBody
+}
+
+type LookAtLinkResponseObject interface {
+	VisitLookAtLinkResponse(w http.ResponseWriter) error
+}
+
+type LookAtLink200JSONResponse LinkContents
+
+func (response LookAtLink200JSONResponse) VisitLookAtLinkResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type AddFromLinkRequestObject struct {
+	MatterId MatterId `json:"matterId"`
+	Body     *AddFromLinkJSONRequestBody
+}
+
+type AddFromLinkResponseObject interface {
+	VisitAddFromLinkResponse(w http.ResponseWriter) error
+}
+
+type AddFromLink202JSONResponse AddedFiles
+
+func (response AddFromLink202JSONResponse) VisitAddFromLinkResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(202)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
 type RemoveMemberRequestObject struct {
 	MatterId MatterId           `json:"matterId"`
 	PersonId openapi_types.UUID `json:"personId"`
@@ -7553,6 +8002,128 @@ type GetMeResponseObject interface {
 type GetMe200JSONResponse Me
 
 func (response GetMe200JSONResponse) VisitGetMeResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetMicrosoftRequestObject struct {
+}
+
+type GetMicrosoftResponseObject interface {
+	VisitGetMicrosoftResponse(w http.ResponseWriter) error
+}
+
+type GetMicrosoft200JSONResponse MicrosoftState
+
+func (response GetMicrosoft200JSONResponse) VisitGetMicrosoftResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type FinishMicrosoftRequestObject struct {
+}
+
+type FinishMicrosoftResponseObject interface {
+	VisitFinishMicrosoftResponse(w http.ResponseWriter) error
+}
+
+type FinishMicrosoft200JSONResponse MicrosoftEnd
+
+func (response FinishMicrosoft200JSONResponse) VisitFinishMicrosoftResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type DisconnectFirmRequestObject struct {
+}
+
+type DisconnectFirmResponseObject interface {
+	VisitDisconnectFirmResponse(w http.ResponseWriter) error
+}
+
+type DisconnectFirm204Response struct {
+}
+
+func (response DisconnectFirm204Response) VisitDisconnectFirmResponse(w http.ResponseWriter) error {
+	w.WriteHeader(204)
+	return nil
+}
+
+type ConnectFirmRequestObject struct {
+}
+
+type ConnectFirmResponseObject interface {
+	VisitConnectFirmResponse(w http.ResponseWriter) error
+}
+
+type ConnectFirm200JSONResponse MicrosoftCode
+
+func (response ConnectFirm200JSONResponse) VisitConnectFirmResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ConnectFirm409Response struct {
+}
+
+func (response ConnectFirm409Response) VisitConnectFirmResponse(w http.ResponseWriter) error {
+	w.WriteHeader(409)
+	return nil
+}
+
+type DisconnectMicrosoftRequestObject struct {
+}
+
+type DisconnectMicrosoftResponseObject interface {
+	VisitDisconnectMicrosoftResponse(w http.ResponseWriter) error
+}
+
+type DisconnectMicrosoft204Response struct {
+}
+
+func (response DisconnectMicrosoft204Response) VisitDisconnectMicrosoftResponse(w http.ResponseWriter) error {
+	w.WriteHeader(204)
+	return nil
+}
+
+type ConnectMicrosoftRequestObject struct {
+}
+
+type ConnectMicrosoftResponseObject interface {
+	VisitConnectMicrosoftResponse(w http.ResponseWriter) error
+}
+
+type ConnectMicrosoft200JSONResponse MicrosoftCode
+
+func (response ConnectMicrosoft200JSONResponse) VisitConnectMicrosoftResponse(w http.ResponseWriter) error {
 
 	var buf bytes.Buffer
 	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
@@ -8363,6 +8934,12 @@ type StrictServerInterface interface {
 	// (PUT /v1/matters/{matterId}/kept-inside)
 	KeepInside(ctx context.Context, request KeepInsideRequestObject) (KeepInsideResponseObject, error)
 
+	// (POST /v1/matters/{matterId}/link)
+	LookAtLink(ctx context.Context, request LookAtLinkRequestObject) (LookAtLinkResponseObject, error)
+
+	// (POST /v1/matters/{matterId}/link/files)
+	AddFromLink(ctx context.Context, request AddFromLinkRequestObject) (AddFromLinkResponseObject, error)
+
 	// (DELETE /v1/matters/{matterId}/members/{personId})
 	RemoveMember(ctx context.Context, request RemoveMemberRequestObject) (RemoveMemberResponseObject, error)
 
@@ -8392,6 +8969,24 @@ type StrictServerInterface interface {
 
 	// (GET /v1/me)
 	GetMe(ctx context.Context, request GetMeRequestObject) (GetMeResponseObject, error)
+
+	// (GET /v1/microsoft)
+	GetMicrosoft(ctx context.Context, request GetMicrosoftRequestObject) (GetMicrosoftResponseObject, error)
+
+	// (POST /v1/microsoft/finish)
+	FinishMicrosoft(ctx context.Context, request FinishMicrosoftRequestObject) (FinishMicrosoftResponseObject, error)
+
+	// (DELETE /v1/microsoft/firm)
+	DisconnectFirm(ctx context.Context, request DisconnectFirmRequestObject) (DisconnectFirmResponseObject, error)
+
+	// (POST /v1/microsoft/firm)
+	ConnectFirm(ctx context.Context, request ConnectFirmRequestObject) (ConnectFirmResponseObject, error)
+
+	// (DELETE /v1/microsoft/me)
+	DisconnectMicrosoft(ctx context.Context, request DisconnectMicrosoftRequestObject) (DisconnectMicrosoftResponseObject, error)
+
+	// (POST /v1/microsoft/me)
+	ConnectMicrosoft(ctx context.Context, request ConnectMicrosoftRequestObject) (ConnectMicrosoftResponseObject, error)
 
 	// (GET /v1/outside-searches)
 	GetOutsideSearches(ctx context.Context, request GetOutsideSearchesRequestObject) (GetOutsideSearchesResponseObject, error)
@@ -10291,6 +10886,72 @@ func (sh *strictHandler) KeepInside(w http.ResponseWriter, r *http.Request, matt
 	}
 }
 
+// LookAtLink operation middleware
+func (sh *strictHandler) LookAtLink(w http.ResponseWriter, r *http.Request, matterId MatterId) {
+	var request LookAtLinkRequestObject
+
+	request.MatterId = matterId
+
+	var body LookAtLinkJSONRequestBody
+	if err := runtime.BindJSONBody(r, &body); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.LookAtLink(ctx, request.(LookAtLinkRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "LookAtLink")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(LookAtLinkResponseObject); ok {
+		if err := validResponse.VisitLookAtLinkResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// AddFromLink operation middleware
+func (sh *strictHandler) AddFromLink(w http.ResponseWriter, r *http.Request, matterId MatterId) {
+	var request AddFromLinkRequestObject
+
+	request.MatterId = matterId
+
+	var body AddFromLinkJSONRequestBody
+	if err := runtime.BindJSONBody(r, &body); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.AddFromLink(ctx, request.(AddFromLinkRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "AddFromLink")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(AddFromLinkResponseObject); ok {
+		if err := validResponse.VisitAddFromLinkResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
 // RemoveMember operation middleware
 func (sh *strictHandler) RemoveMember(w http.ResponseWriter, r *http.Request, matterId MatterId, personId openapi_types.UUID) {
 	var request RemoveMemberRequestObject
@@ -10562,6 +11223,150 @@ func (sh *strictHandler) GetMe(w http.ResponseWriter, r *http.Request) {
 		sh.options.ResponseErrorHandlerFunc(w, r, err)
 	} else if validResponse, ok := response.(GetMeResponseObject); ok {
 		if err := validResponse.VisitGetMeResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// GetMicrosoft operation middleware
+func (sh *strictHandler) GetMicrosoft(w http.ResponseWriter, r *http.Request) {
+	var request GetMicrosoftRequestObject
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.GetMicrosoft(ctx, request.(GetMicrosoftRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "GetMicrosoft")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(GetMicrosoftResponseObject); ok {
+		if err := validResponse.VisitGetMicrosoftResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// FinishMicrosoft operation middleware
+func (sh *strictHandler) FinishMicrosoft(w http.ResponseWriter, r *http.Request) {
+	var request FinishMicrosoftRequestObject
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.FinishMicrosoft(ctx, request.(FinishMicrosoftRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "FinishMicrosoft")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(FinishMicrosoftResponseObject); ok {
+		if err := validResponse.VisitFinishMicrosoftResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// DisconnectFirm operation middleware
+func (sh *strictHandler) DisconnectFirm(w http.ResponseWriter, r *http.Request) {
+	var request DisconnectFirmRequestObject
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.DisconnectFirm(ctx, request.(DisconnectFirmRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "DisconnectFirm")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(DisconnectFirmResponseObject); ok {
+		if err := validResponse.VisitDisconnectFirmResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// ConnectFirm operation middleware
+func (sh *strictHandler) ConnectFirm(w http.ResponseWriter, r *http.Request) {
+	var request ConnectFirmRequestObject
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.ConnectFirm(ctx, request.(ConnectFirmRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "ConnectFirm")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(ConnectFirmResponseObject); ok {
+		if err := validResponse.VisitConnectFirmResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// DisconnectMicrosoft operation middleware
+func (sh *strictHandler) DisconnectMicrosoft(w http.ResponseWriter, r *http.Request) {
+	var request DisconnectMicrosoftRequestObject
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.DisconnectMicrosoft(ctx, request.(DisconnectMicrosoftRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "DisconnectMicrosoft")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(DisconnectMicrosoftResponseObject); ok {
+		if err := validResponse.VisitDisconnectMicrosoftResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// ConnectMicrosoft operation middleware
+func (sh *strictHandler) ConnectMicrosoft(w http.ResponseWriter, r *http.Request) {
+	var request ConnectMicrosoftRequestObject
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.ConnectMicrosoft(ctx, request.(ConnectMicrosoftRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "ConnectMicrosoft")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(ConnectMicrosoftResponseObject); ok {
+		if err := validResponse.VisitConnectMicrosoftResponse(w); err != nil {
 			sh.options.ResponseErrorHandlerFunc(w, r, err)
 		}
 	} else if response != nil {

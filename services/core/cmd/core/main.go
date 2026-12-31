@@ -42,6 +42,7 @@ import (
 	"legalai.local/legalai/services/core/internal/api"
 	"legalai.local/legalai/services/core/internal/filejobs"
 	"legalai.local/legalai/services/core/internal/jobs"
+	"legalai.local/legalai/services/core/internal/microsoft"
 	"legalai.local/legalai/services/core/internal/outside"
 	"legalai.local/legalai/services/core/internal/preferences"
 	"legalai.local/legalai/services/core/internal/scim"
@@ -110,6 +111,14 @@ func serve(ctx context.Context) error {
 	}
 	defer ingest.Close()
 	gate := &outside.Gate{DB: db, Files: searchpb.NewSearchServiceClient(search)}
+	seal, err := microsoft.NewSealer(os.Getenv("MICROSOFT_TOKEN_KEY"))
+	if err != nil {
+		return err
+	}
+	if os.Getenv("MICROSOFT_CLIENT_ID") == "" {
+		seal = nil // legalAI is not registered with Microsoft here, so nothing can be connected
+	}
+	sharepoint := &microsoft.Service{DB: db, Seal: seal, Files: store}
 	if at := os.Getenv("OUTBOUND_ADDR"); at != "" { // without it nothing can leave
 		outbound, err := rpc.Dial(at)
 		if err != nil {
@@ -117,6 +126,7 @@ func serve(ctx context.Context) error {
 		}
 		defer outbound.Close()
 		gate.Outbound = outboundpb.NewOutboundServiceClient(outbound)
+		sharepoint.Outbound = outboundpb.NewMicrosoftServiceClient(outbound)
 	}
 	perMinute, err := strconv.Atoi(env("REQUESTS_PER_MINUTE"))
 	if err != nil || perMinute < 0 {
@@ -155,7 +165,7 @@ func serve(ctx context.Context) error {
 	public.Post("/v1/auth/addin/end", si.EndAddin)
 	after, _ := time.ParseDuration(os.Getenv("BRIEF_AFTER")) // empty: the default
 	starter := jobs.Starter{Temporal: temporal, BriefAfter: after}
-	public.Mount("/", api.New(db, store, starter, searchpb.NewSearchServiceClient(search), ingestpb.NewUnlockServiceClient(ingest), ingestpb.NewWordServiceClient(ingest), invites, gate, key.Public().(ed25519.PublicKey)))
+	public.Mount("/", api.New(db, store, starter, searchpb.NewSearchServiceClient(search), ingestpb.NewUnlockServiceClient(ingest), ingestpb.NewWordServiceClient(ingest), invites, gate, sharepoint, key.Public().(ed25519.PublicKey)))
 	internal := http.NewServeMux()
 	internal.HandleFunc("/internal/session/", si.Check)
 
@@ -175,7 +185,7 @@ func serve(ctx context.Context) error {
 	liked := &preferences.Server{DB: db}
 	corepb.RegisterPreferenceServiceServer(forAgents, liked)
 	corepb.RegisterPreferenceServiceServer(forResearch, liked)
-	corepb.RegisterFileJobServiceServer(forIngest, &filejobs.Server{DB: db, Key: key, Briefs: starter})
+	corepb.RegisterFileJobServiceServer(forIngest, &filejobs.Server{DB: db, Key: key, Bring: sharepoint, Briefs: starter})
 	corepb.RegisterDeletionServiceServer(forIngest, &work.Eraser{DB: db})
 	corepb.RegisterUsageServiceServer(forModels, &work.Usage{DB: db})
 	go work.WatchErasing(ctx, db)
