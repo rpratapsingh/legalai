@@ -129,7 +129,7 @@ func setup(t *testing.T) *world {
 type activity struct {
 	mu       sync.Mutex
 	logs     []string
-	together bool // the firm lets a thread read two matters
+	together bool   // the firm lets a thread read two matters
 	during   func() // what happens while core is asked
 }
 
