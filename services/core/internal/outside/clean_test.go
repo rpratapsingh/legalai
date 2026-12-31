@@ -118,7 +118,8 @@ func TestALongOddSearchIsQuick(t *testing.T) {
 	for _, s := range []string{"name ", "aaa,", "one a ", "5 ", "[", "a@", "banyan-"} {
 		c.Clean(strings.Repeat(s, 4000/len(s)))
 	}
-	if took := time.Since(start); took > 3*time.Second {
+	// A tenth of a second normally. The race detector in CI makes it about 20 times slower.
+	if took := time.Since(start); took > 15*time.Second {
 		t.Errorf("took %v", took)
 	}
 }
