@@ -344,7 +344,7 @@ export function Dates({ matter }: { matter: Matter }) {
   const row = (d: FoundDate) => (
     <li
       key={d.id}
-      className={`grid grid-cols-[150px_1fr_auto] items-start gap-4 border-t border-line py-3 ${d.review === "dismissed" ? "opacity-60" : ""}`}
+      className={`grid grid-cols-[150px_1fr_auto] items-start gap-4 max-md:grid-cols-1 max-md:gap-2 border-t border-line py-3 ${d.review === "dismissed" ? "opacity-60" : ""}`}
     >
       <span className="font-medium">
         {when(d)}
@@ -365,7 +365,7 @@ export function Dates({ matter }: { matter: Matter }) {
   const limitRow = (l: TimeLimit) => (
     <li
       key={l.id}
-      className={`grid grid-cols-[150px_1fr_auto] items-start gap-4 border-t border-dashed border-line py-3 ${l.review === "dismissed" ? "opacity-60" : ""}`}
+      className={`grid grid-cols-[150px_1fr_auto] items-start gap-4 max-md:grid-cols-1 max-md:gap-2 border-t border-dashed border-line py-3 ${l.review === "dismissed" ? "opacity-60" : ""}`}
     >
       <span className="font-medium italic">
         {ending(l)}
@@ -397,7 +397,7 @@ export function Dates({ matter }: { matter: Matter }) {
     <div className="flex min-h-0 flex-1">
       <main className="flex-1 overflow-y-auto px-5 py-7 md:px-9">
         <div className="mx-auto max-w-[960px]">
-          <div className="flex items-center justify-between gap-4">
+          <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
             <h2 className="m-0 text-base font-semibold">Dates</h2>
             <span className="ml-auto">
               {!!(dates.data && dates.data.dates.length + dates.data.timeLimits.length) && (

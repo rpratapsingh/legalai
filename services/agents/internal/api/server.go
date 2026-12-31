@@ -166,14 +166,22 @@ func visible(ctx context.Context, tx pgx.Tx, matter uuid.UUID) error {
 
 func (s *server) ListWaiting(ctx context.Context, _ ListWaitingRequestObject) (ListWaitingResponseObject, error) {
 	out := WaitingList{}
+	var all []heard
 	err := s.DB.Write(ctx, authz.From(ctx), func(tx pgx.Tx) (err error) {
 		if out.ChronologyRuns, err = s.runs(ctx, tx, `WHERE r.status='waiting' AND core.can_edit(r.matter_id) ORDER BY r.created_at LIMIT 50`); err != nil {
 			return err
 		}
-		out.Tasks, err = waitingTasks(ctx, tx)
+		if out.Tasks, err = waitingTasks(ctx, tx); err != nil {
+			return err
+		}
+		all, out.SeenUntil, err = news(ctx, tx)
 		return err
 	})
-	return ListWaiting200JSONResponse(out), err
+	if err != nil {
+		return nil, err
+	}
+	out.News = s.readable(ctx, all)
+	return ListWaiting200JSONResponse(out), nil
 }
 
 func (s *server) ListChronologyRuns(ctx context.Context, r ListChronologyRunsRequestObject) (ListChronologyRunsResponseObject, error) {

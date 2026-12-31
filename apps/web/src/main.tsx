@@ -28,7 +28,8 @@ import {
   WrittenDocumentPage,
 } from "./matter";
 import { LawReview } from "./lawreview";
-import { Preferences } from "./preferences";
+import { LawThread, MyThreads } from "./mythreads";
+import { Settings } from "./settings";
 import { Skills } from "./skills";
 import { Page, Shell } from "./shell";
 import "./styles.css";
@@ -95,7 +96,10 @@ const start = createRoute({
 const library = createRoute({ getParentRoute: () => root, path: "/library", component: Library });
 const libraryItem = createRoute({ getParentRoute: () => root, path: "/library/$itemId", component: LibraryItemPage });
 const skills = createRoute({ getParentRoute: () => root, path: "/skills", component: Skills });
-const preferences = createRoute({ getParentRoute: () => root, path: "/preferences", component: Preferences });
+const settings = createRoute({ getParentRoute: () => root, path: "/settings", component: Settings });
+const preferences = createRoute({ getParentRoute: () => root, path: "/preferences", component: Settings }); // its earlier address
+const myThreads = createRoute({ getParentRoute: () => root, path: "/threads", component: MyThreads });
+const lawThread = createRoute({ getParentRoute: () => root, path: "/threads/$threadId", component: LawThread });
 const control = createRoute({ getParentRoute: () => root, path: "/control", component: ControlCenter });
 const client = createRoute({ getParentRoute: () => root, path: "/clients/$clientId", component: ClientPage });
 const matter = createRoute({ getParentRoute: () => root, path: "/matters/$matterId", component: MatterLayout });
@@ -149,7 +153,10 @@ const router = createRouter({
     start,
     library,
     libraryItem,
+    settings,
     preferences,
+    myThreads,
+    lawThread,
     skills,
     control,
     client,

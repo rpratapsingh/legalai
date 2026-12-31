@@ -6,6 +6,12 @@ paths:
       operationId: listWaiting
       description: Plans and questions that need this person, across all their matters.
       responses: { "200": { description: ok, content: { application/json: { schema: { $ref: "#/components/schemas/WaitingList" } } } } }
+  /v1/waiting/seen:
+    post:
+      operationId: seeNews
+      description: "This person has seen the news up to a moment, which never moves back or past now."
+      requestBody: { required: true, content: { application/json: { schema: { type: object, required: [until], properties: { until: { type: string, format: date-time } } } } } }
+      responses: { "204": { description: saved } }
   /v1/matters/{matterId}/chronology-runs:
     parameters: [{ $ref: "#/components/parameters/MatterId" }]
     get: { operationId: listChronologyRuns, description: The latest 20., responses: { "200": { description: ok, content: { application/json: { schema: { $ref: "#/components/schemas/ChronologyRunList" } } } } } }
@@ -421,7 +427,12 @@ components:
       required: [id, matterId, title, status, problem, files, pages, filesDone, modelCalls, createdAt]
       properties: { id: { type: string, format: uuid }, matterId: { type: string, format: uuid }, title: { type: string }, status: { $ref: "#/components/schemas/ChronologyRunStatus" }, problem: { type: string }, files: { type: integer }, pages: { type: integer }, filesDone: { type: integer }, modelCalls: { type: integer }, createdAt: { type: string, format: date-time } }
     ChronologyRunList: { type: object, required: [chronologyRuns], properties: { chronologyRuns: { type: array, items: { $ref: "#/components/schemas/ChronologyRun" } } } }
-    WaitingList: { type: object, required: [chronologyRuns, tasks], properties: { chronologyRuns: { type: array, items: { $ref: "#/components/schemas/ChronologyRun" } }, tasks: { type: array, items: { $ref: "#/components/schemas/WaitingTask" } } } }
+    News:
+      type: object
+      description: "Work this person started that has finished, or a missing paper a colleague gave that can now be read. Newest first, from the last 14 days."
+      required: [kind, id, matterId, title, failed, at]
+      properties: { kind: { type: string, enum: [task, table, contract_review, draft, problems, chronology, case_summary, paper] }, id: { type: string, format: uuid, description: "What to open: the thread, table, review or draft. The run, summary or paper for the rest." }, matterId: { type: string, format: uuid }, title: { type: string, description: Empty when the kind says it all. }, failed: { type: boolean }, at: { type: string, format: date-time } }
+    WaitingList: { type: object, required: [chronologyRuns, tasks, news, seenUntil], properties: { news: { type: array, items: { $ref: "#/components/schemas/News" } }, seenUntil: { type: string, format: date-time, description: "News up to here was seen before." },  chronologyRuns: { type: array, items: { $ref: "#/components/schemas/ChronologyRun" } }, tasks: { type: array, items: { $ref: "#/components/schemas/WaitingTask" } } } }
     WaitingTask: { type: object, required: [id, matterId, threadId, question], properties: { id: { type: string, format: uuid }, matterId: { type: string, format: uuid }, threadId: { type: string, format: uuid }, question: { type: string } } }
     Length: { type: string, enum: [short, medium, long], description: "How much to write. Medium when left out." }
     NewTask:

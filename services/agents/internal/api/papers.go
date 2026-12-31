@@ -3,6 +3,7 @@ package api
 import (
 	"context"
 	"encoding/json"
+	"time"
 
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
@@ -54,16 +55,18 @@ func (s *server) ListPapers(ctx context.Context, r ListPapersRequestObject) (Lis
 		if p.FileId == nil {
 			continue
 		}
-		if out.Papers[i].State = PaperStateGiven; ready[p.FileId.String()] {
+		out.Papers[i].State = PaperStateGiven
+		if _, here := ready[p.FileId.String()]; here {
 			out.Papers[i].State = PaperStateHere
 		}
 	}
 	return ListPapers200JSONResponse(out), nil
 }
 
-// usable asks core which files of the matter can be used now, when it matters.
-func (s *server) usable(ctx context.Context, matter uuid.UUID, needed bool) (map[string]bool, error) {
-	ready := map[string]bool{}
+// usable asks core which files of the matter can be used now, when it matters, and
+// since when.
+func (s *server) usable(ctx context.Context, matter uuid.UUID, needed bool) (map[string]time.Time, error) {
+	ready := map[string]time.Time{}
 	if !needed {
 		return ready, nil
 	}
@@ -72,7 +75,7 @@ func (s *server) usable(ctx context.Context, matter uuid.UUID, needed bool) (map
 		return nil, err
 	}
 	for _, f := range files.Files {
-		ready[f.Id] = true
+		ready[f.Id] = time.UnixMicro(f.ReadyAt)
 	}
 	return ready, nil
 }

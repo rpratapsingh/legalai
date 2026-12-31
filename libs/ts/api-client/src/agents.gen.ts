@@ -21,6 +21,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/waiting/seen": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** @description This person has seen the news up to a moment, which never moves back or past now. */
+        post: operations["seeNews"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/matters/{matterId}/chronology-runs": {
         parameters: {
             query?: never;
@@ -1377,7 +1394,30 @@ export interface components {
         ChronologyRunList: {
             chronologyRuns: components["schemas"]["ChronologyRun"][];
         };
+        /** @description Work this person started that has finished, or a missing paper a colleague gave that can now be read. Newest first, from the last 14 days. */
+        News: {
+            /** @enum {string} */
+            kind: "task" | "table" | "contract_review" | "draft" | "problems" | "chronology" | "case_summary" | "paper";
+            /**
+             * Format: uuid
+             * @description What to open: the thread, table, review or draft. The run, summary or paper for the rest.
+             */
+            id: string;
+            /** Format: uuid */
+            matterId: string;
+            /** @description Empty when the kind says it all. */
+            title: string;
+            failed: boolean;
+            /** Format: date-time */
+            at: string;
+        };
         WaitingList: {
+            news: components["schemas"]["News"][];
+            /**
+             * Format: date-time
+             * @description News up to here was seen before.
+             */
+            seenUntil: string;
             chronologyRuns: components["schemas"]["ChronologyRun"][];
             tasks: components["schemas"]["WaitingTask"][];
         };
@@ -2561,6 +2601,31 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["WaitingList"];
                 };
+            };
+        };
+    };
+    seeNews: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    /** Format: date-time */
+                    until: string;
+                };
+            };
+        };
+        responses: {
+            /** @description saved */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
         };
     };

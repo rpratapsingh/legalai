@@ -103,8 +103,11 @@ func TestAnAnswerBuildsOnTheCaseFacts(t *testing.T) {
 			}
 		}
 	}
-	e := Engine{Files: deeds{}, Facts: saved{err: errors.New("down")}, Models: model{say: func(*mpb.GenerateRequest) ([]any, error) { return []any{`{"decision":"allowed"}`}, nil }}}
-	if _, err := e.Run(context.Background(), Question{Text: question, LookIn: "files", Confirmed: true}, Out{Status: func(string) error { return nil }}); err == nil {
+	e := Engine{Law: law{}, Files: deeds{}, Facts: saved{err: errors.New("down")}, Models: model{say: func(*mpb.GenerateRequest) ([]any, error) { return []any{`{"decision":"allowed"}`}, nil }}}
+	if _, err := e.Run(context.Background(), Question{Text: question, LookIn: "files", Matter: "m", Confirmed: true}, Out{Status: func(string) error { return nil }}); err == nil {
 		t.Error("the facts were left out without a word")
+	}
+	if known, err := e.Run(context.Background(), Question{Text: question, LookIn: "law", Confirmed: true}, Out{Status: func(string) error { return nil }, Paragraph: func(Block) error { return nil }}); err != nil || len(known.Facts) != 0 {
+		t.Errorf("without a matter there are no facts to ask for: %v", err)
 	}
 }

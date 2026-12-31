@@ -1,7 +1,7 @@
 import type { Matter, WorkItem } from "@legalai/api-client";
 import { useQuery } from "@tanstack/react-query";
-import { useState } from "react";
-import { Link, Outlet, useNavigate, useParams, useSearch } from "@tanstack/react-router";
+import { useEffect, useRef, useState } from "react";
+import { Link, Outlet, useLocation, useNavigate, useParams, useSearch } from "@tanstack/react-router";
 import { Dates, DateChecks } from "./chronology";
 import { canEdit, useThreads, useWaiting, useWork, waitsIn } from "./data";
 import { Dashboard } from "./dashboard";
@@ -34,6 +34,12 @@ export function MatterLayout() {
   const { threadId } = useParams({ strict: false });
   const matter = useQuery(matterQuery(matterId));
   const waiting = useWaiting();
+  const tabRow = useRef<HTMLElement>(null);
+  const { pathname } = useLocation();
+  // On a narrow screen the open tab may be out of sight.
+  useEffect(() => {
+    tabRow.current?.querySelector('[aria-current="page"]')?.scrollIntoView?.({ block: "nearest", inline: "center" });
+  }, [pathname, matter.isSuccess]);
   if (matter.isPending)
     return (
       <Page>
@@ -98,7 +104,11 @@ export function MatterLayout() {
               </Link>
             )}
           </div>
-          <nav aria-label="Matter" className="mt-4 flex gap-5 overflow-x-auto overflow-y-hidden border-b border-line">
+          <nav
+            ref={tabRow}
+            aria-label="Matter"
+            className="mt-4 flex gap-5 overflow-x-auto overflow-y-hidden border-b border-line"
+          >
             {tabs.map(([to, name]) => (
               <Link
                 key={to}
@@ -287,7 +297,8 @@ export function ThreadsTab() {
   const ask = useAsk(
     matterId,
     undefined,
-    (threadId) => void go({ to: "/matters/$matterId/threads/$threadId", params: { matterId, threadId } }),
+    (threadId, sentTo = matterId) =>
+      void go({ to: "/matters/$matterId/threads/$threadId", params: { matterId: sentTo, threadId } }),
   );
   const p = matter.data;
   return (

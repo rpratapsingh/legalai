@@ -20,6 +20,40 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/search": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** @description Matters and files this person can open whose names hold every word. A POST, so that the words never appear in an address or its logs. */
+        post: operations["search"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/sessions": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /** @description Ends every session of this person, this one and the Word panel's included. */
+        delete: operations["signOutEverywhere"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/preferences": {
         parameters: {
             query?: never;
@@ -1421,6 +1455,27 @@ export interface components {
             isAdmin: boolean;
             firm: string;
         };
+        Found: {
+            matters: components["schemas"]["FoundMatter"][];
+            files: components["schemas"]["FoundFile"][];
+        };
+        FoundMatter: {
+            /** Format: uuid */
+            id: string;
+            name: string;
+            clientName: string;
+            matterNumber: string;
+        };
+        FoundFile: {
+            /** Format: uuid */
+            id: string;
+            name: string;
+            /** @description The title legalAI gave it, if any. */
+            title: string;
+            /** Format: uuid */
+            matterId: string;
+            matterName: string;
+        };
         NewClient: {
             name: string;
         };
@@ -1946,7 +2001,7 @@ export interface components {
             peopleFound: number;
             /**
              * Format: int64
-             * @description How many named matters match. Restricted and deleted matters are lines of their own.
+             * @description How many named matters match. Restricted and deleted matters, and use without a matter, are lines of their own.
              */
             mattersFound: number;
             morePeople?: components["schemas"]["UsageMore"];
@@ -2145,6 +2200,50 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["Me"];
                 };
+            };
+        };
+    };
+    search: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    query: string;
+                };
+            };
+        };
+        responses: {
+            /** @description ok */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Found"];
+                };
+            };
+        };
+    };
+    signOutEverywhere: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description signed out */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
         };
     };

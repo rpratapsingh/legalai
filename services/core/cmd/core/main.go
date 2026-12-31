@@ -118,7 +118,7 @@ func serve(ctx context.Context) error {
 	var si *signin.Handler
 	err = health.Reach(ctx, "the sign-in service", func(context.Context) error {
 		// It keeps the context it is given, so it gets the one that lasts.
-		si, err = signin.New(ctx, db, key, signin.Config{Main: signin.Provider{Issuer: env("OIDC_ISSUER"), ClientID: env("OIDC_CLIENT_ID"), ClientSecret: env("OIDC_CLIENT_SECRET")}, More: more,
+		si, err = signin.New(ctx, db, key, signin.Config{Main: signin.Provider{Issuer: env("OIDC_ISSUER"), ClientID: env("OIDC_CLIENT_ID"), ClientSecret: env("OIDC_CLIENT_SECRET"), PasswordPath: os.Getenv("OIDC_PASSWORD_PATH")}, More: more,
 			RedirectURL: base + "/api/core/v1/auth/callback", HomeURL: env("HOME_URL"), SecureCookies: os.Getenv("LEGALAI_ENV") != "local", PerMinute: perMinute})
 		return err
 	})
@@ -138,6 +138,8 @@ func serve(ctx context.Context) error {
 	public.Mount("/v1/scim/v2", scim.New(db, perMinute)) // a firm's directory, with a key of its own
 	public.Get("/v1/auth/callback", si.Callback)
 	public.Post("/v1/auth/logout", si.Logout)
+	public.Get("/v1/auth/password", si.Password)
+	public.Post("/v1/auth/password", si.Password)
 	public.Post("/v1/auth/addin", si.StartAddin)
 	public.Post("/v1/auth/addin/end", si.EndAddin)
 	after, _ := time.ParseDuration(os.Getenv("BRIEF_AFTER")) // empty: the default

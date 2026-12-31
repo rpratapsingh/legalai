@@ -50,8 +50,9 @@ func Note(ctx context.Context, tx pgx.Tx, matter *uuid.UUID, action string, deta
 var uses = map[string]bool{"matter.opened": true, "question.asked": true, "source.opened": true, "files.searched": true, "activity.opened": true, "model_call.opened": true}
 
 // Use logs that the person opened or asked something. They must be on the
-// matter; the firm's own log, opened with no matter, is for admins. Something
-// opened again within the hour is logged once.
+// matter; the firm's own log, opened with no matter, is for admins, and a
+// question of law may belong to no matter. Something opened again within the hour
+// is logged once.
 func Use(ctx context.Context, tx pgx.Tx, matter *uuid.UUID, action string, item *uuid.UUID) error {
 	if !uses[action] {
 		return rpcerr.ErrNotFound
@@ -60,6 +61,8 @@ func Use(ctx context.Context, tx pgx.Tx, matter *uuid.UUID, action string, item 
 	var err error
 	if action == "activity.opened" && matter == nil {
 		err = tx.QueryRow(ctx, `SELECT core.am_admin()`).Scan(&ok)
+	} else if action == "question.asked" && matter == nil {
+		err = tx.QueryRow(ctx, `SELECT core.is_member()`).Scan(&ok)
 	} else {
 		err = tx.QueryRow(ctx, `SELECT EXISTS (SELECT 1 FROM core.matter_access WHERE firm_id = core.my_firm() AND person_id = core.me() AND matter_id = $1)`, matter).Scan(&ok)
 	}

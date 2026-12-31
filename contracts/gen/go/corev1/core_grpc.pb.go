@@ -646,7 +646,8 @@ const (
 type ActivityServiceClient interface {
 	// RESOURCE_EXHAUSTED when the firm's monthly limit is used up.
 	CheckUsage(ctx context.Context, in *CheckUsageRequest, opts ...grpc.CallOption) (*CheckUsageResponse, error)
-	// NOT_FOUND unless the person is on the matter. An entry repeated within the
+	// NOT_FOUND unless the person is on the matter. A question of law asked without
+	// a matter has none, and its entry names none. An entry repeated within the
 	// hour is written once.
 	LogUse(ctx context.Context, in *LogUseRequest, opts ...grpc.CallOption) (*LogUseResponse, error)
 	// Lines that were read two ways and that no lawyer has settled. Empty when the
@@ -714,7 +715,8 @@ func (c *activityServiceClient) CheckFiles(ctx context.Context, in *CheckFilesRe
 type ActivityServiceServer interface {
 	// RESOURCE_EXHAUSTED when the firm's monthly limit is used up.
 	CheckUsage(context.Context, *CheckUsageRequest) (*CheckUsageResponse, error)
-	// NOT_FOUND unless the person is on the matter. An entry repeated within the
+	// NOT_FOUND unless the person is on the matter. A question of law asked without
+	// a matter has none, and its entry names none. An entry repeated within the
 	// hour is written once.
 	LogUse(context.Context, *LogUseRequest) (*LogUseResponse, error)
 	// Lines that were read two ways and that no lawyer has settled. Empty when the

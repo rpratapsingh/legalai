@@ -13,6 +13,8 @@ import (
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
 	"google.golang.org/grpc"
+	"google.golang.org/grpc/codes"
+	"google.golang.org/grpc/status"
 
 	corepb "legalai.local/legalai/contracts/gen/go/corev1"
 	mpb "legalai.local/legalai/contracts/gen/go/modelgwv1"
@@ -27,12 +29,17 @@ import (
 type briefCore struct {
 	core
 	ready []string
+	since time.Time // when they were ready
+	down  bool
 }
 
 func (c briefCore) ListReadyFiles(context.Context, *corepb.ListReadyFilesRequest, ...grpc.CallOption) (*corepb.ListReadyFilesResponse, error) {
+	if c.down {
+		return nil, status.Error(codes.Unavailable, "core is down")
+	}
 	out := &corepb.ListReadyFilesResponse{}
 	for _, id := range c.ready {
-		out.Files = append(out.Files, &corepb.ReadyFile{Id: id, Name: "f.pdf"})
+		out.Files = append(out.Files, &corepb.ReadyFile{Id: id, Name: "f.pdf", ReadyAt: c.since.UnixMicro()})
 	}
 	return out, nil
 }

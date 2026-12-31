@@ -66,12 +66,19 @@ class SkillGone extends Error {}
 
 /** Asks in a thread, or starts one. "work" hands it to the agent, which chooses
  *  its own steps; otherwise it is a quick answer. A retry after a failure
- *  reuses the same id, so nothing can be asked twice. */
-export function useAsk(matterId: string, threadId: string | undefined, done: (threadId: string) => void) {
+ *  reuses the same id, so nothing can be asked twice. Without a matter it asks about the
+ *  law alone, and nothing else is sent. */
+/** Sends a question. done hears where it went, because the page may show another
+ *  matter by the time the answer comes. */
+export function useAsk(
+  matterId: string | undefined,
+  threadId: string | undefined,
+  done: (threadId: string, matterId: string | undefined) => void,
+) {
   const queries = useQueryClient();
   const attempt = useRef<{ key: string; id: string }>(undefined);
   return useMutation({
-    mutationFn: async (asked: Asked): Promise<{ threadId: string }> => {
+    mutationFn: async (asked: Asked): Promise<{ threadId: string; matterId?: string }> => {
       const { text, confirmed = false, lookIn = "both", work = false } = asked;
       const { fileIds = [], readThreads = [], length = "medium", lookDeeper = false } = asked;
       const { planFirst = false, kind = "answer", skillId } = asked;
@@ -92,31 +99,39 @@ export function useAsk(matterId: string, threadId: string | undefined, done: (th
       ]);
       if (attempt.current?.key !== key) attempt.current = { key, id: crypto.randomUUID() };
       const body = { id: attempt.current.id, threadId, text, confirmed, fileIds, readThreads, length, skillId };
-      const sent = work
+      const sent = !matterId
         ? read(
-            agents.POST("/v1/matters/{matterId}/tasks", {
-              params: { path: { matterId } },
-              body: { ...body, planFirst, kind },
+            research.POST("/v1/questions", {
+              body: { id: attempt.current.id, threadId, text, confirmed, length, skillId },
             }),
           )
-        : read(
-            research.POST("/v1/matters/{matterId}/questions", {
-              params: { path: { matterId } },
-              body: { ...body, lookIn, lookDeeper },
-            }),
-          );
-      return sent.catch((e: unknown) => {
+        : work
+          ? read(
+              agents.POST("/v1/matters/{matterId}/tasks", {
+                params: { path: { matterId } },
+                body: { ...body, planFirst, kind },
+              }),
+            )
+          : read(
+              research.POST("/v1/matters/{matterId}/questions", {
+                params: { path: { matterId } },
+                body: { ...body, lookIn, lookDeeper },
+              }),
+            );
+      const { threadId: started } = await sent.catch((e: unknown) => {
         throw skillId && e instanceof ApiError && e.status === 404 ? new SkillGone() : e;
       });
+      return { threadId: started, matterId };
     },
     onSuccess: async (r) => {
       attempt.current = undefined;
       await Promise.all([
         queries.invalidateQueries({ queryKey: ["thread", r.threadId] }),
         queries.invalidateQueries({ queryKey: ["tasks", r.threadId] }),
-        queries.invalidateQueries({ queryKey: ["threads", matterId] }),
+        queries.invalidateQueries({ queryKey: ["threads", r.matterId] }),
+        queries.invalidateQueries({ queryKey: ["my-threads"] }),
       ]);
-      done(r.threadId);
+      done(r.threadId, r.matterId);
     },
   });
 }
@@ -134,6 +149,7 @@ export function AskBox({
   matter,
   threadId,
   plain,
+  law,
   start = "",
   add,
 }: {
@@ -148,6 +164,8 @@ export function AskBox({
   /** The open thread, which is read anyway and so is not offered after an @. */
   threadId?: string;
   plain?: boolean;
+  /** For a question of law without a matter: it reads no file and no other thread. */
+  law?: boolean;
 }) {
   const [text, setText] = useState(start);
   const [lookIn, setLookIn] = useState<LookIn>("both");
@@ -157,6 +175,7 @@ export function AskBox({
   const [files, setFiles] = useState<string[]>([]);
   const [threads, setThreads] = useState<Pick[]>([]);
   const [open, setOpen] = useState(false); // the list of sources
+  const [all, setAll] = useState(false); // on a phone: every choice, not only the way to answer
   const [words, setWords] = useState<string>(); // what stands behind an @
   const [slash, setSlash] = useState<string>(); // what stands behind a / at the start
   const [skill, setSkill] = useState<Runs>();
@@ -168,13 +187,14 @@ export function AskBox({
   const listId = useId();
 
   const chooses = !!matter && !plain;
+  const runsSkills = chooses || !!law;
   const saving = useSaving(matter?.id ?? "");
   const lawOnly = lookIn === "law" && !work;
   const naming = chooses && words !== undefined;
   const allFiles = useMatterFiles(matter?.id ?? "", naming || (chooses && files.length > 0));
   const allThreads = useThreads(matter?.id ?? "", naming);
-  const skills = useSkills(chooses && slash !== undefined);
-  const runs = chooses && slash !== undefined ? skillsNamed(slash, skills.data) : [];
+  const skills = useSkills(runsSkills && slash !== undefined);
+  const runs = runsSkills && slash !== undefined ? skillsNamed(slash, skills.data) : [];
   const named = naming
     ? matching(
         words,
@@ -225,7 +245,7 @@ export function AskBox({
     setSlash(undefined);
     setAt(0);
     setSkill(s);
-    if (s.hasFormat && way !== "document") {
+    if (chooses && s.hasFormat && way !== "document") {
       setUsual((u) => u ?? way);
       setWay("document"); // a format is for something written, not for an answer
     }
@@ -267,7 +287,9 @@ export function AskBox({
       return;
     }
     const asked: Asked = { text: says };
-    if (!plain) {
+    if (law) {
+      Object.assign(asked, { length, skillId: skill?.id });
+    } else if (!plain) {
       Object.assign(asked, { work, length });
       if (!work) asked.lookIn = lookIn;
       if (way === "plan") asked.planFirst = true;
@@ -364,13 +386,15 @@ export function AskBox({
         <textarea
           ref={area}
           aria-label={label}
-          aria-autocomplete={chooses ? "list" : undefined}
+          aria-autocomplete={runsSkills ? "list" : undefined}
           aria-controls={found.length > 0 ? listId : undefined}
           aria-activedescendant={found.length > 0 ? `${listId}-${marked}` : undefined}
           placeholder={
             chooses
               ? `${label}… Type @ to name a file or a thread, / to run a skill, or “Remember …” to save a fact.`
-              : `${label}…`
+              : law
+                ? `${label}… Type / to run a skill.`
+                : `${label}…`
           }
           rows={2}
           maxLength={2000}
@@ -388,13 +412,13 @@ export function AskBox({
           onKeyDown={keys}
           className="block w-full resize-none bg-transparent outline-none placeholder:text-soft"
         />
-        {chooses && slash !== undefined && skills.isSuccess && runs.length === 0 && (
+        {runsSkills && slash !== undefined && skills.isSuccess && runs.length === 0 && (
           <p role="status" className="m-0 mt-1 text-xs text-soft">
             No skill has this name. You can write one in My skills.
           </p>
         )}
         {skills.error && slash !== undefined && <ErrorNote error={skills.error} />}
-        {chooses && (skill || files.length > 0 || threads.length > 0) && (
+        {runsSkills && (skill || files.length > 0 || threads.length > 0) && (
           <div aria-label="Chosen for this question" role="group" className="mt-2 flex flex-wrap items-center gap-1.5">
             {skill && <span className="text-xs text-soft">With the skill</span>}
             {skill && (
@@ -429,59 +453,70 @@ export function AskBox({
         <div className="mt-2 flex items-end justify-between gap-3">
           <div className="flex flex-wrap items-center gap-2">
             {matter && <AttachFiles matterId={matter.id} />}
-            {!plain && (
-              <label className="text-[13px] text-soft">
-                <span className="sr-only">How to answer</span>
-                <select
-                  value={way}
-                  onChange={(e) => {
-                    setWay(e.target.value as Way);
-                    setUsual(undefined);
-                  }}
-                  className={select}
-                >
-                  {(Object.keys(ways) as Way[]).map((w) => (
-                    <option key={w} value={w}>
-                      {ways[w]}
-                    </option>
-                  ))}
-                </select>
-              </label>
+            {!plain && !law && (
+              <span className="md:hidden">
+                <Button quiet aria-expanded={all} onClick={() => setAll((a) => !a)}>
+                  {all
+                    ? "Fewer choices"
+                    : `Choices: ${ways[way]}${!work && lookIn !== "both" ? `, ${places[lookIn]}` : ""}`}
+                </Button>
+              </span>
             )}
-            {!plain && !work && (
-              <label className="text-[13px] text-soft">
-                <span className="sr-only">Look in</span>
-                <select value={lookIn} onChange={(e) => setLookIn(e.target.value as LookIn)} className={select}>
-                  {(Object.keys(places) as LookIn[]).map((p) => (
-                    <option key={p} value={p}>
-                      {places[p]}
-                    </option>
-                  ))}
-                </select>
-              </label>
-            )}
-            {chooses && !lawOnly && (
-              <Button quiet aria-expanded={open} onClick={() => setOpen((o) => !o)}>
-                {files.length > 0 ? `Sources: ${count(files.length, "file")}` : "Sources: every file"}
-              </Button>
-            )}
-            {!plain && (
-              <label className="text-[13px] text-soft">
-                Length{" "}
-                <select value={length} onChange={(e) => setLength(e.target.value as Length)} className={select}>
-                  {(Object.keys(lengths) as Length[]).map((l) => (
-                    <option key={l} value={l}>
-                      {lengths[l]}
-                    </option>
-                  ))}
-                </select>
-              </label>
-            )}
-            {chooses && (
-              <Button quiet disabled={!text.trim() || clearer.isPending} onClick={() => clearer.mutate(text.trim())}>
-                {clearer.isPending ? "Rewording…" : "Make my question clearer"}
-              </Button>
-            )}
+            <div className={`flex flex-wrap items-center gap-2 ${all || law ? "" : "max-md:hidden"}`}>
+              {!plain && !law && (
+                <label className="text-[13px] text-soft">
+                  <span className="sr-only">How to answer</span>
+                  <select
+                    value={way}
+                    onChange={(e) => {
+                      setWay(e.target.value as Way);
+                      setUsual(undefined);
+                    }}
+                    className={select}
+                  >
+                    {(Object.keys(ways) as Way[]).map((w) => (
+                      <option key={w} value={w}>
+                        {ways[w]}
+                      </option>
+                    ))}
+                  </select>
+                </label>
+              )}
+              {!plain && !law && !work && (
+                <label className="text-[13px] text-soft">
+                  <span className="sr-only">Look in</span>
+                  <select value={lookIn} onChange={(e) => setLookIn(e.target.value as LookIn)} className={select}>
+                    {(Object.keys(places) as LookIn[]).map((p) => (
+                      <option key={p} value={p}>
+                        {places[p]}
+                      </option>
+                    ))}
+                  </select>
+                </label>
+              )}
+              {chooses && !lawOnly && (
+                <Button quiet aria-expanded={open} onClick={() => setOpen((o) => !o)}>
+                  {files.length > 0 ? `Sources: ${count(files.length, "file")}` : "Sources: every file"}
+                </Button>
+              )}
+              {!plain && (
+                <label className="text-[13px] text-soft">
+                  Length{" "}
+                  <select value={length} onChange={(e) => setLength(e.target.value as Length)} className={select}>
+                    {(Object.keys(lengths) as Length[]).map((l) => (
+                      <option key={l} value={l}>
+                        {lengths[l]}
+                      </option>
+                    ))}
+                  </select>
+                </label>
+              )}
+              {chooses && (
+                <Button quiet disabled={!text.trim() || clearer.isPending} onClick={() => clearer.mutate(text.trim())}>
+                  {clearer.isPending ? "Rewording…" : "Make my question clearer"}
+                </Button>
+              )}
+            </div>
           </div>
           <Send disabled={busy || saving.busy || (!text.trim() && !skill)} />
         </div>

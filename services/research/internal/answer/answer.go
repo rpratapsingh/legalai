@@ -37,8 +37,8 @@ const (
 	File = writer.File
 )
 
-// Question is asked by one person about one matter. LookIn narrows it to
-// "files" or "law"; anything else means both.
+// Question is asked by one person about one matter, or about the law alone, with
+// Matter empty. LookIn narrows it to "files" or "law"; anything else means both.
 type Question struct {
 	Text      string
 	Confirmed bool
@@ -166,7 +166,7 @@ func (e *Engine) Run(ctx context.Context, asked Question, out Out) (Result, erro
 			return nil
 		})
 	}
-	if e.Facts != nil {
+	if e.Facts != nil && asked.Matter != "" { // without a matter there are none
 		group.Go(func() (err error) {
 			known, err = e.facts(gctx, asked, int(limit))
 			return err

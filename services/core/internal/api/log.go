@@ -219,6 +219,8 @@ func said(action, about string, detail logDetail) string {
 		return "User sync deleted a group"
 	case "sync.members":
 		return fmt.Sprintf("User sync changed a group, %d added and %d removed: %s", detail.Added, detail.Removed, group)
+	case "session.ended_everywhere":
+		return "Signed out everywhere"
 	case "session.ended":
 		return "Signed out"
 	case "client.created":

@@ -34,9 +34,16 @@ func (a *Activity) CheckUsage(ctx context.Context, _ *pb.CheckUsageRequest) (*pb
 var researched = map[string]bool{"question.asked": true, "source.opened": true, "model_call.opened": true}
 
 func (a *Activity) LogUse(ctx context.Context, in *pb.LogUseRequest) (*pb.LogUseResponse, error) {
-	matter, err := uuid.Parse(in.MatterId)
-	if err != nil || !researched[in.Action] {
-		return nil, status.Error(codes.InvalidArgument, "send a matter and what was opened or asked")
+	if !researched[in.Action] {
+		return nil, status.Error(codes.InvalidArgument, "send what was opened or asked")
+	}
+	var matter *uuid.UUID
+	if in.MatterId != "" || in.Action != "question.asked" { // only a question of law may have none
+		id, err := uuid.Parse(in.MatterId)
+		if err != nil {
+			return nil, status.Error(codes.InvalidArgument, "send a matter")
+		}
+		matter = &id
 	}
 	var item *uuid.UUID
 	if in.ItemId != "" {
@@ -46,7 +53,7 @@ func (a *Activity) LogUse(ctx context.Context, in *pb.LogUseRequest) (*pb.LogUse
 		}
 		item = &id
 	}
-	if err := a.DB.Write(ctx, authz.From(ctx), func(tx pgx.Tx) error { return activity.Use(ctx, tx, &matter, in.Action, item) }); err != nil {
+	if err := a.DB.Write(ctx, authz.From(ctx), func(tx pgx.Tx) error { return activity.Use(ctx, tx, matter, in.Action, item) }); err != nil {
 		return nil, rpcerr.Status(ctx, "activity", err)
 	}
 	return &pb.LogUseResponse{}, nil

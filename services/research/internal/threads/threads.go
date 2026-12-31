@@ -95,16 +95,17 @@ func (s *Service) Close(ctx context.Context) {
 }
 
 type Ask struct {
-	ID, Matter uuid.UUID
-	Thread     *uuid.UUID
-	Text       string
-	Confirmed  bool
-	LookIn     string      // both, files or law
-	Files      []uuid.UUID // read only these; empty for every file
-	Threads    []uuid.UUID // other threads of the matter to take into account
-	Length     string      // short, medium or long
-	Skill      *uuid.UUID  // the saved instruction it runs
-	Deeper     bool        // search again, also when the case facts could answer it
+	ID        uuid.UUID
+	Matter    uuid.UUID // uuid.Nil for a question of law that belongs to no matter
+	Thread    *uuid.UUID
+	Text      string
+	Confirmed bool
+	LookIn    string      // both, files or law
+	Files     []uuid.UUID // read only these; empty for every file
+	Threads   []uuid.UUID // other threads of the matter to take into account
+	Length    string      // short, medium or long
+	Skill     *uuid.UUID  // the saved instruction it runs
+	Deeper    bool        // search again, also when the case facts could answer it
 }
 
 // Skill is what a question keeps of the saved instruction it ran. Its words stay with its
@@ -112,6 +113,14 @@ type Ask struct {
 type Skill struct {
 	ID   uuid.UUID `json:"id"`
 	Name string    `json:"name"`
+}
+
+// ref is a matter as the tables hold it: empty when there is none.
+func ref(matter uuid.UUID) *uuid.UUID {
+	if matter == uuid.Nil {
+		return nil
+	}
+	return &matter
 }
 
 // Start saves the question and begins the answer. A repeated ID changes nothing.
@@ -125,7 +134,7 @@ func (s *Service) Start(ctx context.Context, who authz.AccessScope, asked Ask) (
 		if err != nil {
 			// Sent again after the skill was deleted, a question that was saved still counts.
 			if lost := s.DB.Write(ctx, who, func(tx pgx.Tx) error {
-				return tx.QueryRow(ctx, `SELECT thread_id FROM research.questions WHERE id = $1 AND matter_id = $2 AND asked_by = $3`, asked.ID, asked.Matter, who.PersonID()).Scan(&thread)
+				return tx.QueryRow(ctx, `SELECT thread_id FROM research.questions WHERE id = $1 AND matter_id IS NOT DISTINCT FROM $2 AND asked_by = $3`, asked.ID, ref(asked.Matter), who.PersonID()).Scan(&thread)
 			}); lost == nil {
 				return thread, nil
 			}
@@ -134,10 +143,11 @@ func (s *Service) Start(ctx context.Context, who authz.AccessScope, asked Ask) (
 		skill, ran = writer.Skill{Name: k.Name, Text: k.Text, Format: k.Format}, &Skill{ID: *asked.Skill, Name: k.Name}
 	}
 	err = s.DB.Write(ctx, who, func(tx pgx.Tx) error {
-		var matter, by uuid.UUID
+		var matter *uuid.UUID
+		var by uuid.UUID
 		err := tx.QueryRow(ctx, `SELECT thread_id, matter_id, asked_by FROM research.questions WHERE id=$1`, asked.ID).Scan(&thread, &matter, &by)
 		if err == nil {
-			if matter != asked.Matter || by != who.PersonID() {
+			if (matter == nil) != (asked.Matter == uuid.Nil) || matter != nil && *matter != asked.Matter || by != who.PersonID() {
 				return pgx.ErrNoRows
 			}
 			return nil
@@ -164,16 +174,20 @@ func (s *Service) Start(ctx context.Context, who authz.AccessScope, asked Ask) (
 			}
 		} else {
 			thread = uuid.Must(uuid.NewV7())
-			if _, err := tx.Exec(ctx, `INSERT INTO research.threads (id,firm_id,matter_id,title,created_by) VALUES ($1,$2,$3,$4,$5)`, thread, who.FirmID(), asked.Matter, title(asked.Text), who.PersonID()); err != nil {
+			if _, err := tx.Exec(ctx, `INSERT INTO research.threads (id,firm_id,matter_id,title,created_by) VALUES ($1,$2,$3,$4,$5)`, thread, who.FirmID(), ref(asked.Matter), title(asked.Text), who.PersonID()); err != nil {
 				return err
 			}
 		}
 		fresh = true
 		_, err = tx.Exec(ctx, `INSERT INTO research.questions (id,firm_id,matter_id,thread_id,asked_by,body,confirmed,look_in,file_ids,read_threads,length,skill) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12)`,
-			asked.ID, who.FirmID(), asked.Matter, thread, who.PersonID(), asked.Text, asked.Confirmed, asked.LookIn, append([]uuid.UUID{}, asked.Files...), from, asked.Length, ran)
+			asked.ID, who.FirmID(), ref(asked.Matter), thread, who.PersonID(), asked.Text, asked.Confirmed, asked.LookIn, append([]uuid.UUID{}, asked.Files...), from, asked.Length, ran)
 		if err == nil {
 			// Inside the transaction: no question is saved without its entry.
-			_, err = s.Activity.LogUse(authz.Pass(ctx, who), &corepb.LogUseRequest{MatterId: asked.Matter.String(), Action: "question.asked", ItemId: asked.ID.String()})
+			use := &corepb.LogUseRequest{Action: "question.asked", ItemId: asked.ID.String()}
+			if asked.Matter != uuid.Nil {
+				use.MatterId = asked.Matter.String()
+			}
+			_, err = s.Activity.LogUse(authz.Pass(ctx, who), use)
 		}
 		return err
 	})
@@ -202,14 +216,18 @@ func (s *Service) run(from trace.SpanContext, who authz.AccessScope, thread uuid
 	go s.watch(ctx, cancel, who, ask.ID)
 	n := 0
 	began := time.Now()
-	r, err := s.Engine.Run(ctx, answer.Question{Text: ask.Text, Confirmed: ask.Confirmed, LookIn: ask.LookIn, Matter: ask.Matter.String(), Who: who, Files: texts(ask.Files), Named: said, Length: ask.Length, Thread: thread.String(), SoFar: soFar, Skill: skill, Deeper: ask.Deeper}, answer.Out{
+	matter := ""
+	if ask.Matter != uuid.Nil {
+		matter = ask.Matter.String()
+	}
+	r, err := s.Engine.Run(ctx, answer.Question{Text: ask.Text, Confirmed: ask.Confirmed, LookIn: ask.LookIn, Matter: matter, Who: who, Files: texts(ask.Files), Named: said, Length: ask.Length, Thread: thread.String(), SoFar: soFar, Skill: skill, Deeper: ask.Deeper}, answer.Out{
 		Status: func(string) error { return nil },
 		Paragraph: func(b answer.Block) error {
 			n++
 			// The row rules check access again here, before anyone can see it.
 			return s.DB.Write(ctx, who, func(tx pgx.Tx) error {
 				_, err := tx.Exec(ctx, `INSERT INTO research.paragraphs (question_id,ordinal,firm_id,matter_id,body,sources,warning,section,quoted,calculation,answer_table) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11)`,
-					ask.ID, n, who.FirmID(), ask.Matter, b.Text, stored(b.Sources), b.Warning, b.Section, b.Quoted, b.Calculation, b.Table)
+					ask.ID, n, who.FirmID(), ref(ask.Matter), b.Text, stored(b.Sources), b.Warning, b.Section, b.Quoted, b.Calculation, b.Table)
 				return err
 			})
 		},
