@@ -32,15 +32,30 @@ import (
 	"sync"
 )
 
-// engine writes one paragraph each time the test allows it.
+// engine writes one paragraph each time the test allows it. Questions run side by side.
 type engine struct {
-	asked answer.Question // the last one
+	mu    sync.Mutex
+	asked []answer.Question
 	next  chan string
 	gone  chan error
 }
 
+// last is the first question that fits, looking from the newest, or an empty one.
+func (e *engine) last(fits func(answer.Question) bool) answer.Question {
+	e.mu.Lock()
+	defer e.mu.Unlock()
+	for i := len(e.asked) - 1; i >= 0; i-- {
+		if fits == nil || fits(e.asked[i]) {
+			return e.asked[i]
+		}
+	}
+	return answer.Question{}
+}
+
 func (e *engine) Run(ctx context.Context, q answer.Question, out answer.Out) (answer.Result, error) {
-	e.asked = q
+	e.mu.Lock()
+	e.asked = append(e.asked, q)
+	e.mu.Unlock()
 	for {
 		select {
 		case <-ctx.Done():
@@ -431,7 +446,7 @@ func TestTheLawyerChoosesFilesThreadsAndLength(t *testing.T) {
 	res = w.open(w.asha, "GET", "/v1/questions/"+q+"/events", "", "")
 	w.until(res, "event: end")
 	res.Body.Close()
-	got := w.e.asked
+	got := w.e.last(nil)
 	if len(got.Files) != 1 || got.Files[0] != knownFile || got.Length != "short" || len(got.Named) != 1 {
 		t.Fatalf("the engine was asked %+v", got)
 	}
@@ -500,7 +515,7 @@ func TestAQuestionRunsASkill(t *testing.T) {
 	res := w.open(w.asha, "GET", "/v1/questions/"+q+"/events", "", "")
 	w.until(res, "event: end")
 	res.Body.Close()
-	if got := w.e.asked.Skill; got.Name != "Short note" || got.Text != "Use three private words." || got.Format != "Re: [[subject]]" {
+	if got := w.e.last(nil).Skill; got.Name != "Short note" || got.Text != "Use three private words." || got.Format != "Re: [[subject]]" {
 		t.Errorf("the engine was given %+v", got)
 	}
 	// Everyone on the matter sees which skill ran, and nobody sees its words.
