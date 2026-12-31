@@ -67,3 +67,31 @@ func TestAWorkKeepsItsNameAcrossServices(t *testing.T) {
 		}
 	}
 }
+
+func TestACallSaysWhichTwoMattersItReads(t *testing.T) {
+	one, other := uuid.New(), uuid.New()
+	arrive := func(ctx context.Context) context.Context {
+		md, _ := metadata.FromOutgoingContext(sendTogether(ctx))
+		return metadata.NewIncomingContext(context.Background(), md)
+	}
+	at := arrive(Together(context.Background(), one, other))
+	for name, ctx := range map[string]context.Context{"at once": at, "after search": arrive(Carry(at))} {
+		if got, err := OtherFrom(ctx, one); err != nil || got != other {
+			t.Errorf("%s: %v %v", name, got, err)
+		}
+		if got, err := OtherFrom(ctx, other); err != nil || got != one {
+			t.Errorf("%s, from the other side: %v %v", name, got, err)
+		}
+		if _, err := OtherFrom(ctx, uuid.New()); err == nil {
+			t.Errorf("%s: it fits a matter that is neither", name)
+		}
+	}
+	if got, err := OtherFrom(context.Background(), one); err != nil || got != uuid.Nil {
+		t.Errorf("one matter alone: %v %v", got, err)
+	}
+	for _, bad := range [][]string{{""}, {"x"}, {one.String()}, {one.String() + "/" + one.String()}, {one.String() + "/" + other.String(), "x"}} {
+		if _, err := OtherFrom(metadata.NewIncomingContext(context.Background(), metadata.MD{togetherHeader: bad}), one); err == nil {
+			t.Errorf("%q was taken", bad)
+		}
+	}
+}

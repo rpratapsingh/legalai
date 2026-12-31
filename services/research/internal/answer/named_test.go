@@ -44,7 +44,7 @@ func (books) SearchLaw(context.Context, *cpb.SearchLawRequest, ...grpc.CallOptio
 }
 
 func TestANamedThreadIsReadAgainAndNeverCited(t *testing.T) {
-	named := []Exchange{{Question: "When does it end?", Answer: "It ends in May, as we said.", Cited: []Cited{{File, "a1"}, {File, "b2"}, {File, "gone"}, {Law, "old"}}}}
+	named := []Exchange{{Question: "When does it end?", Answer: "It ends in May, as we said.", Cited: []Cited{{Kind: File, ID: "a1"}, {Kind: File, ID: "b2"}, {Kind: File, ID: "gone"}, {Kind: Law, ID: "old"}}}}
 	for name, c := range map[string]struct {
 		look  string
 		files []string

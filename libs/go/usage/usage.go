@@ -4,6 +4,7 @@ package usage
 
 import (
 	"context"
+	"errors"
 	"regexp"
 	"strings"
 	"sync/atomic"
@@ -15,7 +16,7 @@ import (
 	"legalai.local/legalai/libs/go/authz"
 )
 
-const header, workHeader = "x-legalai-for", "x-legalai-work"
+const header, workHeader, togetherHeader = "x-legalai-for", "x-legalai-work", "x-legalai-together"
 
 // For is whom a call is counted for. Matter is the zero ID when there is none.
 type For struct{ Firm, Person, Matter uuid.UUID }
@@ -55,19 +56,61 @@ func Work(ctx context.Context, kind string, id uuid.UUID, part ...string) contex
 
 var work = regexp.MustCompile(`^[a-z_]{1,20}:[0-9a-f-]{36}(/[a-z0-9_-]{1,40})?$`)
 
-// Carry keeps the work an incoming call names for the model calls it makes in
-// turn, as when search turns an agent's query into numbers.
-func Carry(ctx context.Context) context.Context {
-	if w := WorkFrom(ctx); w != "" {
-		return context.WithValue(ctx, workKey{}, w)
+type togetherKey struct{}
+
+// Together says that the calls are for a question that reads two matters, so that the
+// record of each is open only to people who can open both.
+func Together(ctx context.Context, one, other uuid.UUID) context.Context {
+	return context.WithValue(ctx, togetherKey{}, one.String()+"/"+other.String())
+}
+
+func sendTogether(ctx context.Context) context.Context {
+	if t, ok := ctx.Value(togetherKey{}).(string); ok {
+		return metadata.AppendToOutgoingContext(ctx, togetherHeader, t)
 	}
 	return ctx
 }
 
-// DialWork sends only the work's name, to a service such as search that makes
+// OtherFrom is the matter an incoming call reads beside this one, or the zero ID when
+// there is none. A header that does not fit is an error: the record of such a call
+// must not be left open to people who can open only one of the two.
+func OtherFrom(ctx context.Context, matter uuid.UUID) (uuid.UUID, error) {
+	md, _ := metadata.FromIncomingContext(ctx)
+	v := md.Get(togetherHeader)
+	if len(v) == 0 {
+		return uuid.Nil, nil
+	}
+	one, other, _ := strings.Cut(v[0], "/")
+	a, e1 := uuid.Parse(one)
+	b, e2 := uuid.Parse(other)
+	switch {
+	case len(v) > 1 || e1 != nil || e2 != nil || a == b:
+	case a == matter:
+		return b, nil
+	case b == matter:
+		return a, nil
+	}
+	return uuid.Nil, errors.New("usage: the two matters do not fit the call")
+}
+
+// Carry keeps the work an incoming call names for the model calls it makes in
+// turn, as when search turns an agent's query into numbers.
+func Carry(ctx context.Context) context.Context {
+	if w := WorkFrom(ctx); w != "" {
+		ctx = context.WithValue(ctx, workKey{}, w)
+	}
+	md, _ := metadata.FromIncomingContext(ctx)
+	if t := md.Get(togetherHeader); len(t) > 0 {
+		ctx = context.WithValue(ctx, togetherKey{}, strings.Join(t, "/"))
+	}
+	return ctx
+}
+
+// DialWork sends only the work's name, and whether it reads two matters, to a service such as search that makes
 // model calls for its callers.
 func DialWork() []grpc.DialOption {
 	send := func(ctx context.Context) context.Context {
+		ctx = sendTogether(ctx)
 		if w, ok := ctx.Value(workKey{}).(string); ok {
 			return metadata.AppendToOutgoingContext(ctx, workHeader, w)
 		}
@@ -93,6 +136,7 @@ func WorkFrom(ctx context.Context) string {
 }
 
 func pass(ctx context.Context) context.Context {
+	ctx = sendTogether(ctx)
 	if w, ok := ctx.Value(workKey{}).(string); ok {
 		ctx = metadata.AppendToOutgoingContext(ctx, workHeader, w)
 	}

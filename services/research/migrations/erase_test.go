@@ -88,3 +88,75 @@ func TestErasingThreads(t *testing.T) {
 		t.Error("a new table of a matter must be added to threads.Erase")
 	}
 }
+
+// Threads of one matter that also read another: erasing either takes every answer that read it.
+func TestErasingOneOfTwoMattersReadTogether(t *testing.T) {
+	ctx := context.Background()
+	admin, _ := testdb.NewWith(t, "app_research", testdb.Set{Schema: "core", Files: coredb.FS}, testdb.Set{Schema: "research", Files: migrations.FS})
+	db, err := pgx.Connect(ctx, admin)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer db.Close(ctx)
+	sql := func(q string, a ...any) {
+		t.Helper()
+		if _, err := db.Exec(ctx, q, a...); err != nil {
+			t.Fatal(err)
+		}
+	}
+	state := func() (s string) {
+		t.Helper()
+		if err := db.QueryRow(ctx, `SELECT coalesce(string_agg(t.title||':'||(t.second_matter_id IS NOT NULL)||':'||(SELECT string_agg(q.body||'='||(SELECT p.sources->0->>'title' FROM research.paragraphs p WHERE p.question_id=q.id), ',' ORDER BY q.body) FROM research.questions q WHERE q.thread_id=t.id), ' ' ORDER BY t.title), '') FROM research.threads t`).Scan(&s); err != nil {
+			t.Fatal(err)
+		}
+		return s
+	}
+	firm, asha, client, first, second := uuid.New(), uuid.New(), uuid.New(), uuid.New(), uuid.New()
+	sql("INSERT INTO core.firms VALUES ($1,'F')", firm)
+	sql("INSERT INTO core.people (id,firm_id,email) VALUES ($1,$2,'a@f.test')", asha, firm)
+	// "began" read both from its first question; "added" began with the first matter alone.
+	fill := func() {
+		sql("TRUNCATE research.threads CASCADE")
+		for title, began := range map[string]bool{"began": true, "added": false} {
+			thread := uuid.New()
+			sql("INSERT INTO research.threads (id,firm_id,matter_id,second_matter_id,began_with_both,title,created_by) VALUES ($1,$2,$3,$4,$5,$6,$7)", thread, firm, first, second, began, title, asha)
+			for body, both := range map[string]bool{"1": began, "2": true} {
+				question := uuid.New()
+				of := &second
+				if !both {
+					of = nil
+				}
+				sql("INSERT INTO research.questions (id,firm_id,matter_id,second_matter_id,thread_id,asked_by,body,confirmed,look_in) VALUES ($1,$2,$3,$4,$5,$6,$7,false,'both')", question, firm, first, of, thread, asha, body)
+				sql(`INSERT INTO research.paragraphs (question_id,ordinal,firm_id,matter_id,body,sources) VALUES ($1,1,$2,$3,'A.','[{"kind":"file","title":"zanzibar.pdf","passageId":"p"}]')`, question, firm, first)
+			}
+		}
+	}
+	erase := func(matter uuid.UUID, file *uuid.UUID) {
+		t.Helper()
+		sql("DELETE FROM core.deletions")
+		id := uuid.New()
+		sql("INSERT INTO core.deletions (id,firm_id,matter_id,client_id,file_id,matter,client,state,asked_by,decided_by,erase_after) VALUES ($1,$2,$3,$4,$5,'P','C','erasing',$6,$7,now())", id, firm, matter, client, file, asha, uuid.New())
+		counted, e1 := threads.Erase(ctx, db, id, []string{"p"}, true)
+		_, e2 := threads.Erase(ctx, db, id, []string{"p"}, false)
+		left, e3 := threads.Erase(ctx, db, id, []string{"p"}, true)
+		if e1 != nil || e2 != nil || e3 != nil || counted == 0 || left != 0 {
+			t.Errorf("counted %d, left %d, %v %v %v", counted, left, e1, e2, e3)
+		}
+	}
+	file := uuid.New()
+	for name, c := range map[string]struct {
+		matter uuid.UUID
+		file   *uuid.UUID
+		want   string
+	}{
+		"the first matter":     {first, nil, ""},
+		"the second matter":    {second, nil, "added:false:1=zanzibar.pdf"},
+		"a file of the second": {second, &file, "added:true:1=zanzibar.pdf,2=Erased file began:true:1=Erased file,2=Erased file"},
+	} {
+		fill()
+		erase(c.matter, c.file)
+		if got := state(); got != c.want {
+			t.Errorf("%s: %q, want %q", name, got, c.want)
+		}
+	}
+}

@@ -54,13 +54,16 @@ func (s *Store) Start(ctx context.Context, kind, job, provider, model string, se
 	if s == nil || !ok || who.Matter == uuid.Nil {
 		return nil, nil
 	}
+	second, err := usage.OtherFrom(ctx, who.Matter)
+	if err != nil {
+		return nil, err
+	}
 	c := &Call{store: s, id: uuid.Must(uuid.NewV7()), began: time.Now()}
 	var instructions, schema string
 	turns, tools, sources := []byte("[]"), []byte("[]"), []byte("[]")
 	passages := []string{}
 	if in != nil {
 		instructions, schema = in.Rules+Evidence+recipe(in.Recipe), in.JsonSchema
-		var err error
 		if turns, err = list(in.Turns); err != nil {
 			return nil, err
 		}
@@ -85,7 +88,7 @@ func (s *Store) Start(ctx context.Context, kind, job, provider, model string, se
 	if err != nil {
 		return nil, err
 	}
-	err = Begin(ctx, s.Write, Record{ID: c.id, Firm: who.Firm, Matter: who.Matter, Person: who.Person, Kind: kind, Work: usage.WorkFrom(ctx),
+	err = Begin(ctx, s.Write, Record{ID: c.id, Firm: who.Firm, Matter: who.Matter, Second: second, Person: who.Person, Kind: kind, Work: usage.WorkFrom(ctx),
 		Reference: telemetry.Reference(ctx), Job: job, Provider: provider, Model: model, Settings: route, Instructions: instructions,
 		Tools: tools, Schema: schema, Turns: turns, Sources: sources, Passages: passages, PromptSHA: sum})
 	if err != nil {

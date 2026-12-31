@@ -32,6 +32,7 @@ the code would differ, the screen's word wins.
 | The check of a whole answer by another model | a second reader | `secondReading` | event `second_reading`, model job `second_reader` | `SecondReading`, `writer.Reread` |
 | A document written without a template | document, Made by legalAI | `kind: document`, `/matters/{id}/written-documents`, `/written-documents/{documentId}`, `writtenDocument` | `agents.written_documents`, `written_versions`, event and recipe `written_document` | `WrittenDocument`, package `written` |
 | A thread without a matter | a question of law, No matter | `/questions`, no `matterId` | `research` rows whose `matter_id` is empty | `uuid.Nil` as the matter |
+| Another matter a thread may read | a second matter, Add a matter, Compare with another matter; Two matters in one thread in the Control center | `secondMatterId`, `/two-matters`, `twoMatters` | `second_matter_id`, `core.firms.two_matters`, `core.matters_read_together` | `Second`, `secondMatterId` |
 | A thread kept at the top | pinned, the star | `/threads/{threadId}/pin`, `pinned` | `research.thread_pins` | `ListedThread` |
 | Everything a person can find | Search | `/search`, `/threads/search` | not kept | `Search`, `SearchThreads` |
 | What waits for a person, and what is new for them | the bell, Waiting for you | `/waiting`, `news`, `/waiting/seen` | `agents.waiting_seen` | `News` |

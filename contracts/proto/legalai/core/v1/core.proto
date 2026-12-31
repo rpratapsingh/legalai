@@ -129,7 +129,13 @@ service ActivityService {
   // NOT_FOUND unless each is a file of this matter that is ready and that the
   // person can open.
   rpc CheckFiles(CheckFilesRequest) returns (CheckFilesResponse);
+  // Before a question reads a second matter. Not found unless the firm allows it and the
+  // person can open both. It notes that the two were read together, which a legal hold
+  // on either follows, and logs it in the second matter without naming the first.
+  rpc ReadTogether(ReadTogetherRequest) returns (ReadTogetherResponse);
 }
+message ReadTogetherRequest { string matter_id = 1; string second_matter_id = 2; }
+message ReadTogetherResponse { string name = 1; string second_name = 2; }
 message CheckFilesRequest { string matter_id = 1; repeated string file_ids = 2; }
 message CheckFilesResponse {}
 message ListUnsureReadingsRequest { string matter_id = 1; }

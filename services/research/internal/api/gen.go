@@ -507,8 +507,11 @@ type ListedThread struct {
 	MatterId *openapi_types.UUID `json:"matterId,omitempty"`
 
 	// Pinned By this person.
-	Pinned bool   `json:"pinned"`
-	Title  string `json:"title"`
+	Pinned bool `json:"pinned"`
+
+	// SecondMatterId The other matter it reads, if any.
+	SecondMatterId *openapi_types.UUID `json:"secondMatterId,omitempty"`
+	Title          string              `json:"title"`
 }
 
 // ListedThreads defines model for ListedThreads.
@@ -623,6 +626,9 @@ type NewQuestion struct {
 	// ReadThreads Other threads of this matter to take into account. What was asked and answered there is context; it is never a source.
 	ReadThreads *[]openapi_types.UUID `json:"readThreads,omitempty"`
 
+	// SecondMatterId Another matter to read as well. The person must be able to open it, and the firm must allow it. The thread keeps it: from then on only people who can open both can open the thread. Only the author of a thread that nobody else asked in can add one, and only one. Left out, a thread that has one still reads it.
+	SecondMatterId *openapi_types.UUID `json:"secondMatterId,omitempty"`
+
 	// SkillId Run this skill: one of the person's own, or one the firm approved.
 	SkillId *openapi_types.UUID `json:"skillId,omitempty"`
 	Text    string              `json:"text"`
@@ -712,6 +718,9 @@ type Question struct {
 	// Retried The first reply failed its checks, so this is the second.
 	Retried bool `json:"retried"`
 
+	// SecondMatterId The second matter it read, if any.
+	SecondMatterId *openapi_types.UUID `json:"secondMatterId,omitempty"`
+
 	// Skill The skill it ran, with the name it had then. Its words stay with its owner.
 	Skill *SkillUsed `json:"skill,omitempty"`
 
@@ -779,7 +788,10 @@ type Source struct {
 
 	// Later The worst thing a later judgment did to this one. Left out for a case file. Looked up each time, so an old thread shows what is known now.
 	Later *LaterSummary `json:"later,omitempty"`
-	Page  int           `json:"page"`
+
+	// MatterId The matter the file belongs to. Set only when the question read two.
+	MatterId *openapi_types.UUID `json:"matterId,omitempty"`
+	Page     int                 `json:"page"`
 
 	// Paragraph 0 when the judgment has no paragraph numbers.
 	Paragraph int    `json:"paragraph"`
@@ -806,10 +818,16 @@ type Thread struct {
 	// MatterId Left out for a question of law without a matter.
 	MatterId *openapi_types.UUID `json:"matterId,omitempty"`
 
+	// MayAddMatter This person may add a second matter, if the firm allows it: they started the thread, nobody else asked in it, and it has none yet.
+	MayAddMatter bool `json:"mayAddMatter"`
+
 	// Pinned By this person.
 	Pinned    bool       `json:"pinned"`
 	Questions []Question `json:"questions"`
-	Title     string     `json:"title"`
+
+	// SecondMatterId The other matter it reads, if any. Everyone who sees this can open both.
+	SecondMatterId *openapi_types.UUID `json:"secondMatterId,omitempty"`
+	Title          string              `json:"title"`
 }
 
 // ThreadList defines model for ThreadList.
@@ -821,7 +839,10 @@ type ThreadList struct {
 type ThreadSummary struct {
 	CreatedAt time.Time          `json:"createdAt"`
 	Id        openapi_types.UUID `json:"id"`
-	Title     string             `json:"title"`
+
+	// SecondMatterId The other matter it reads, if any.
+	SecondMatterId *openapi_types.UUID `json:"secondMatterId,omitempty"`
+	Title          string              `json:"title"`
 }
 
 // MatterId defines model for MatterId.
@@ -835,7 +856,9 @@ type ThreadId = openapi_types.UUID
 
 // ClearerQuestionJSONBody defines body for ClearerQuestion for application/json ContentType.
 type ClearerQuestionJSONBody struct {
-	Text string `json:"text"`
+	// SecondMatterId The second matter the question will read, if any.
+	SecondMatterId *openapi_types.UUID `json:"secondMatterId,omitempty"`
+	Text           string              `json:"text"`
 }
 
 // ListModelCallsParams defines parameters for ListModelCalls.

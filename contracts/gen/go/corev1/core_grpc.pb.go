@@ -635,6 +635,7 @@ const (
 	ActivityService_LogUse_FullMethodName             = "/legalai.core.v1.ActivityService/LogUse"
 	ActivityService_ListUnsureReadings_FullMethodName = "/legalai.core.v1.ActivityService/ListUnsureReadings"
 	ActivityService_CheckFiles_FullMethodName         = "/legalai.core.v1.ActivityService/CheckFiles"
+	ActivityService_ReadTogether_FullMethodName       = "/legalai.core.v1.ActivityService/ReadTogether"
 )
 
 // ActivityServiceClient is the client API for ActivityService service.
@@ -656,6 +657,10 @@ type ActivityServiceClient interface {
 	// NOT_FOUND unless each is a file of this matter that is ready and that the
 	// person can open.
 	CheckFiles(ctx context.Context, in *CheckFilesRequest, opts ...grpc.CallOption) (*CheckFilesResponse, error)
+	// Before a question reads a second matter. Not found unless the firm allows it and the
+	// person can open both. It notes that the two were read together, which a legal hold
+	// on either follows, and logs it in the second matter without naming the first.
+	ReadTogether(ctx context.Context, in *ReadTogetherRequest, opts ...grpc.CallOption) (*ReadTogetherResponse, error)
 }
 
 type activityServiceClient struct {
@@ -706,6 +711,16 @@ func (c *activityServiceClient) CheckFiles(ctx context.Context, in *CheckFilesRe
 	return out, nil
 }
 
+func (c *activityServiceClient) ReadTogether(ctx context.Context, in *ReadTogetherRequest, opts ...grpc.CallOption) (*ReadTogetherResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(ReadTogetherResponse)
+	err := c.cc.Invoke(ctx, ActivityService_ReadTogether_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
 // ActivityServiceServer is the server API for ActivityService service.
 // All implementations must embed UnimplementedActivityServiceServer
 // for forward compatibility.
@@ -725,6 +740,10 @@ type ActivityServiceServer interface {
 	// NOT_FOUND unless each is a file of this matter that is ready and that the
 	// person can open.
 	CheckFiles(context.Context, *CheckFilesRequest) (*CheckFilesResponse, error)
+	// Before a question reads a second matter. Not found unless the firm allows it and the
+	// person can open both. It notes that the two were read together, which a legal hold
+	// on either follows, and logs it in the second matter without naming the first.
+	ReadTogether(context.Context, *ReadTogetherRequest) (*ReadTogetherResponse, error)
 	mustEmbedUnimplementedActivityServiceServer()
 }
 
@@ -746,6 +765,9 @@ func (UnimplementedActivityServiceServer) ListUnsureReadings(context.Context, *L
 }
 func (UnimplementedActivityServiceServer) CheckFiles(context.Context, *CheckFilesRequest) (*CheckFilesResponse, error) {
 	return nil, status.Error(codes.Unimplemented, "method CheckFiles not implemented")
+}
+func (UnimplementedActivityServiceServer) ReadTogether(context.Context, *ReadTogetherRequest) (*ReadTogetherResponse, error) {
+	return nil, status.Error(codes.Unimplemented, "method ReadTogether not implemented")
 }
 func (UnimplementedActivityServiceServer) mustEmbedUnimplementedActivityServiceServer() {}
 func (UnimplementedActivityServiceServer) testEmbeddedByValue()                         {}
@@ -840,6 +862,24 @@ func _ActivityService_CheckFiles_Handler(srv interface{}, ctx context.Context, d
 	return interceptor(ctx, in, info, handler)
 }
 
+func _ActivityService_ReadTogether_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(ReadTogetherRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(ActivityServiceServer).ReadTogether(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: ActivityService_ReadTogether_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(ActivityServiceServer).ReadTogether(ctx, req.(*ReadTogetherRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
 // ActivityService_ServiceDesc is the grpc.ServiceDesc for ActivityService service.
 // It's only intended for direct use with grpc.RegisterService,
 // and not to be introspected or modified (even as a copy)
@@ -862,6 +902,10 @@ var ActivityService_ServiceDesc = grpc.ServiceDesc{
 		{
 			MethodName: "CheckFiles",
 			Handler:    _ActivityService_CheckFiles_Handler,
+		},
+		{
+			MethodName: "ReadTogether",
+			Handler:    _ActivityService_ReadTogether_Handler,
 		},
 	},
 	Streams:  []grpc.StreamDesc{},

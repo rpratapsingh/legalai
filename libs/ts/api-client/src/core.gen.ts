@@ -271,6 +271,24 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/two-matters": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** @description For admins. Whether a thread may read a second matter. Off until an admin turns it on. */
+        get: operations["getTwoMatters"];
+        /** @description For admins. Counts from the next question. Turned off, threads that read two matters stay readable for people who can open both, and take no new question. */
+        put: operations["setTwoMatters"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/matters/{matterId}/members/{personId}": {
         parameters: {
             query?: never;
@@ -1446,6 +1464,8 @@ export interface components {
         /** @enum {string} */
         Kind: "litigation" | "due_diligence" | "contract" | "advisory";
         Me: {
+            /** @description The firm lets a thread read a second matter. */
+            twoMatters: boolean;
             isLibraryApprover: boolean;
             /** @description One of our own lawyers, who sees only the law review. */
             isReviewer: boolean;
@@ -1518,6 +1538,9 @@ export interface components {
             description?: string;
             /** @description The side the firm acts for, such as petitioner or buyer. */
             ourSide?: string;
+        };
+        TwoMatters: {
+            on: boolean;
         };
         AutomaticWork: {
             on: boolean;
@@ -2660,6 +2683,48 @@ export interface operations {
         requestBody: {
             content: {
                 "application/json": components["schemas"]["AutomaticWork"];
+            };
+        };
+        responses: {
+            /** @description saved */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    getTwoMatters: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description ok */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TwoMatters"];
+                };
+            };
+        };
+    };
+    setTwoMatters: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["TwoMatters"];
             };
         };
         responses: {

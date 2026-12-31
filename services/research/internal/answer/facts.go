@@ -4,6 +4,7 @@ import (
 	"context"
 	"regexp"
 	"slices"
+	"strconv"
 	"strings"
 	"unicode/utf8"
 
@@ -29,25 +30,27 @@ type settled struct {
 // advice marks a question that wants the law or a view, which no fact can settle.
 var advice = regexp.MustCompile(`(?i)\b(?:can|could|may|might|should|must|ought|why|whether|law|legal|legally|lawful|valid|liable|liability|entitled|entitlement|remed(?:y|ies)|claim|argue|argument|section|act|court|judgments?|limitation|advise|draft|risk)\b`)
 
-// facts reads the matter's case facts under the person's own access. A failure stops
+// facts reads the case facts of the matter, or of both, under the person's own access. A failure stops
 // the answer: leaving them out without saying so would mislead.
 func (e *Engine) facts(ctx context.Context, asked Question, most int) (out settled, err error) {
-	r, err := e.Facts.ListFacts(authz.Pass(ctx, asked.Who), &apb.ListFactsRequest{MatterId: asked.Matter, ThreadId: asked.Thread})
-	if err != nil {
-		return out, err
-	}
 	question := alike.Read(asked.Text)
 	type candidate struct {
 		*apb.Fact
-		near int
+		near   int
+		matter Second
 	}
-	all := make([]candidate, len(r.Facts))
+	var all []candidate
+	for _, m := range asked.matters() {
+		r, err := e.Facts.ListFacts(authz.Pass(ctx, asked.Who), &apb.ListFactsRequest{MatterId: m.ID, ThreadId: asked.Thread})
+		if err != nil {
+			return out, err
+		}
+		for _, f := range r.Facts {
+			all = append(all, candidate{f, alike.Shared(question, alike.Read(f.Text)), m})
+		}
+	}
 	found := alike.Said{Words: map[string]bool{}}
 	var want []Cited
-	for i, f := range r.Facts {
-		about := alike.Read(f.Text)
-		all[i] = candidate{f, alike.Shared(question, about)}
-	}
 	slices.SortStableFunc(all, func(a, b candidate) int { return b.near - a.near })
 	var told []writer.Fact
 	letters := 0
@@ -56,6 +59,9 @@ func (e *Engine) facts(ctx context.Context, asked Question, most int) (out settl
 			break
 		}
 		fact := writer.Fact{Text: f.Text}
+		if f.matter.Name != "" {
+			fact.Text = "In the matter " + strconv.Quote(f.matter.Name) + ": " + f.Text
+		}
 		if len(f.PassageIds) > 0 {
 			fact.From = []string{"the matter's files"}
 		}
@@ -68,7 +74,7 @@ func (e *Engine) facts(ctx context.Context, asked Question, most int) (out settl
 			found.Words[w] = true
 		}
 		for _, id := range f.PassageIds {
-			if c := (Cited{Kind: File, ID: id}); !slices.Contains(want, c) {
+			if c := (Cited{Kind: File, ID: id, Matter: f.matter.ID}); !slices.Contains(want, c) {
 				want = append(want, c)
 			}
 		}

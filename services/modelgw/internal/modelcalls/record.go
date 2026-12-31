@@ -15,6 +15,7 @@ type Beginner interface {
 // Record is what a call's record starts with: what goes to the model.
 type Record struct {
 	ID, Firm, Matter, Person        uuid.UUID
+	Second                          uuid.UUID // the other matter the question reads, or the zero ID
 	Kind, Work, Reference, Job      string
 	Provider, Model                 string
 	Settings, Tools, Turns, Sources []byte // JSON; Sources is a list of {id, text, passageId}
@@ -49,9 +50,9 @@ func asRecorder(ctx context.Context, db Beginner, fn func(pgx.Tx) error) error {
 func Begin(ctx context.Context, db Beginner, r Record) error {
 	return asRecorder(ctx, db, func(tx pgx.Tx) error {
 		if _, err := tx.Exec(ctx, `INSERT INTO modelgw.model_calls (id, firm_id, matter_id, person_id, kind, work, reference, job, provider, model,
-			settings, instructions, tools, json_schema, turns, passages, prompt_sha256) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17)`,
+			settings, instructions, tools, json_schema, turns, passages, prompt_sha256, second_matter_id) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17,nullif($18, '00000000-0000-0000-0000-000000000000'::uuid))`,
 			r.ID, r.Firm, r.Matter, r.Person, r.Kind, r.Work, r.Reference, r.Job, r.Provider, r.Model,
-			r.Settings, r.Instructions, r.Tools, r.Schema, r.Turns, r.Passages, r.PromptSHA); err != nil {
+			r.Settings, r.Instructions, r.Tools, r.Schema, r.Turns, r.Passages, r.PromptSHA, r.Second); err != nil {
 			return err
 		}
 		_, err := tx.Exec(ctx, `INSERT INTO modelgw.model_call_sources (call_id, ordinal, firm_id, matter_id, label, passage_id, text)

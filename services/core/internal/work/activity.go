@@ -113,6 +113,32 @@ func (a *Activity) CheckFiles(ctx context.Context, in *pb.CheckFilesRequest) (*p
 	return &pb.CheckFilesResponse{}, nil
 }
 
+// ReadTogether answers "not found" for every reason alike: the firm does not allow it, or
+// one of the two is hidden, gone or in the trash.
+func (a *Activity) ReadTogether(ctx context.Context, in *pb.ReadTogetherRequest) (*pb.ReadTogetherResponse, error) {
+	matter, e1 := uuid.Parse(in.MatterId)
+	second, e2 := uuid.Parse(in.SecondMatterId)
+	if e1 != nil || e2 != nil || matter == second {
+		return nil, status.Error(codes.InvalidArgument, "send two matters")
+	}
+	out := &pb.ReadTogetherResponse{}
+	if err := a.DB.Write(ctx, authz.From(ctx), func(tx pgx.Tx) error {
+		// Nobody has access to a matter in the trash, also not its owner, who can still see its name.
+		if err := tx.QueryRow(ctx, `SELECT a.name, b.name FROM core.firms f JOIN core.matters a ON a.firm_id = f.id AND a.id = $1 JOIN core.matters b ON b.firm_id = f.id AND b.id = $2
+			WHERE f.id = core.my_firm() AND f.two_matters
+			  AND 2 = (SELECT count(*) FROM core.matter_access x WHERE x.firm_id = f.id AND x.person_id = core.me() AND x.matter_id IN (a.id, b.id))`, matter, second).Scan(&out.Name, &out.SecondName); err != nil {
+			return err
+		}
+		if _, err := tx.Exec(ctx, `INSERT INTO core.matters_read_together (firm_id, matter_id, second_matter_id) VALUES (core.my_firm(), $1, $2) ON CONFLICT DO NOTHING`, matter, second); err != nil {
+			return err
+		}
+		return activity.Note(ctx, tx, &second, "matter.read_with", nil)
+	}); err != nil {
+		return nil, rpcerr.Status(ctx, "reading together", err)
+	}
+	return out, nil
+}
+
 // Decisions is for agents, as the lawyer deciding about the AI's work.
 type Decisions struct {
 	pb.UnimplementedDecisionServiceServer

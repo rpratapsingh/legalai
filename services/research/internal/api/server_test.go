@@ -112,8 +112,9 @@ func setup(t *testing.T) *world {
 
 // activity stands in for core's: no limit, and it keeps what it was told.
 type activity struct {
-	mu   sync.Mutex
-	logs []string
+	mu       sync.Mutex
+	logs     []string
+	together bool // the firm lets a thread read two matters
 }
 
 func (a *activity) CheckUsage(context.Context, *corepb.CheckUsageRequest, ...grpc.CallOption) (*corepb.CheckUsageResponse, error) {

@@ -1,6 +1,7 @@
 package answer
 
 import (
+	"cmp"
 	"context"
 	"fmt"
 	"slices"
@@ -22,8 +23,9 @@ type Exchange struct {
 }
 
 type Cited struct {
-	Kind Kind
-	ID   string
+	Kind   Kind
+	ID     string
+	Matter string // where the file belongs, when known; else the question's own matter
 }
 
 const longestAnswer = 1000
@@ -85,8 +87,8 @@ func (e *Engine) fetch(ctx context.Context, asked Question, want []Cited, most i
 				return nil, err
 			}
 			for _, p := range r.Passages { // it comes with its neighbours, in the order of the file
-				if p.Id == c.ID && (len(asked.Files) == 0 || slices.Contains(asked.Files, p.FileId)) {
-					out = append(out, fromFile(p))
+				if p.Id == c.ID && (len(asked.Files) == 0 || c.Matter != "" && c.Matter != asked.Matter || slices.Contains(asked.Files, p.FileId)) {
+					out = append(out, asked.from(fromFile(p), cmp.Or(c.Matter, asked.Matter)))
 				}
 			}
 		}

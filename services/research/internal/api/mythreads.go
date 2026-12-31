@@ -35,7 +35,7 @@ func (s *server) AskLaw(ctx context.Context, r AskLawRequestObject) (AskLawRespo
 
 // listed is what a list of threads across matters shows. The row rules leave out every
 // thread this person cannot open.
-const listed = `SELECT t.id, t.matter_id, t.title, p.thread_id IS NOT NULL, coalesce((SELECT max(q.asked_at) FROM research.questions q WHERE q.thread_id = t.id), t.created_at) AS at
+const listed = `SELECT t.id, t.matter_id, t.second_matter_id, t.title, p.thread_id IS NOT NULL, coalesce((SELECT max(q.asked_at) FROM research.questions q WHERE q.thread_id = t.id), t.created_at) AS at
 	FROM research.threads t LEFT JOIN research.thread_pins p ON p.thread_id = t.id `
 
 func listThreads(ctx context.Context, tx pgx.Tx, rest string, args ...any) ([]ListedThread, error) {
@@ -44,7 +44,7 @@ func listThreads(ctx context.Context, tx pgx.Tx, rest string, args ...any) ([]Li
 		return nil, err
 	}
 	return pgx.CollectRows(rows, func(row pgx.CollectableRow) (t ListedThread, err error) {
-		return t, row.Scan(&t.Id, &t.MatterId, &t.Title, &t.Pinned, &t.At)
+		return t, row.Scan(&t.Id, &t.MatterId, &t.SecondMatterId, &t.Title, &t.Pinned, &t.At)
 	})
 }
 

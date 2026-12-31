@@ -48,3 +48,16 @@ func TestTakingBackThePrivateCallsShowsNobodyTheirWords(t *testing.T) {
 		}
 	})
 }
+
+// The rules before this one show a call to people who can open only one of its two matters.
+func TestTakingBackTwoMattersShowsNobodyTheOther(t *testing.T) {
+	w := setup(t)
+	w.record(w.matter, "p1", "Of one matter.")
+	both := w.record(w.matter, "p1", "Of two matters.")
+	w.sql("UPDATE modelgw.model_calls SET second_matter_id=$2 WHERE id=$1", both, w.elsewhere)
+	back(t, w.admin.Config().ConnString(), 20270211090000-1, func() {
+		if n := w.number("SELECT count(*) FROM modelgw.model_calls"); n != 1 || w.number("SELECT count(*) FROM modelgw.model_calls WHERE id=$1", both) != 0 {
+			t.Errorf("%d calls are left, or the one of two matters is", n)
+		}
+	})
+}
