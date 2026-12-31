@@ -165,12 +165,19 @@ async function signIn(page, email, name) {
   await page.until(`location.origin === ${JSON.stringify(BASE)} && document.body.innerText.length > 60`, "the app");
 }
 
+/** The firm's switch, off by default. Off, such a thread can only be read. */
+const twoMatters = (page, on) =>
+  page.js(
+    `fetch("/api/core/v1/two-matters", { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ on: ${on} }) }).then((r) => { if (!r.ok) throw new Error(r.status); })`,
+  );
+
 try {
   const wanted = (name) => !only || only.split(",").includes(name);
   const page = await open();
   await signIn(page, "nina@north.test", wanted("sign-in") && "sign-in");
   for (const [name, path, words, clicks = []] of shots) {
     if (!wanted(name)) continue;
+    if (name === "two-matters") await twoMatters(page, true);
     await page.go(path);
     if (words) await page.until(`document.body.innerText.includes(${JSON.stringify(words)})`, `${name}: ${words}`);
     await page.until(settled, name);
@@ -191,6 +198,7 @@ try {
     await page.until(settled, name);
     await sleep(500);
     await page.picture(name);
+    if (name === "two-matters") await twoMatters(page, false);
   }
   if (wanted("settings")) {
     const other = await open();
