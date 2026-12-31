@@ -57,6 +57,10 @@ func Change(ctx context.Context, tx pgx.Tx, id uuid.UUID, name string, admin, ac
 		return err
 	}
 	admin = admin && active
+	// The keys to a Microsoft account go with the person, and none wait for their return.
+	if _, err := tx.Exec(ctx, `DELETE FROM core.microsoft_accounts a USING core.people p WHERE a.firm_id = core.my_firm() AND a.person_id = $1 AND p.firm_id = a.firm_id AND p.id = a.person_id AND NOT (p.active AND $2)`, id, active); err != nil {
+		return err
+	}
 	done, err := tx.Exec(ctx, `UPDATE core.people SET name = $2, is_admin = $3, active = $4 WHERE firm_id = core.my_firm() AND id = $1`, id, name, admin, active)
 	if err != nil {
 		return err // 23514: the firm would have no admin

@@ -46,7 +46,7 @@ if ! kubectl -n legalai get secret legalai >/dev/null 2>&1; then
   db() { echo "postgres://$1:local-only@postgres.deps:5432/legalai?sslmode=disable"; }
   args=(--from-literal=SCOPE_SIGNING_SEED="$(openssl rand -base64 32)" --from-literal=OIDC_CLIENT_SECRET=local-only
         --from-literal=SIGNIN_PROVIDERS='[{"name":"north","issuer":"http://signin-north.deps:5556/dex","clientId":"legalai-north","clientSecret":"local-only"}]'
-        --from-literal=INDIAN_KANOON_TOKEN=stand-in
+        --from-literal=INDIAN_KANOON_TOKEN=stand-in --from-literal=MICROSOFT_TOKEN_KEY="$(openssl rand -base64 32)"
         --from-literal=S3_ACCESS_KEY=local --from-literal=S3_SECRET_KEY=local-only
         --from-literal=DB_MIGRATE_URL="$(db migrator)" --from-literal=DB_WRITE_URL="$(db app_core)" --from-literal=DB_READ_URL="$(db app_core)" --from-literal=CORPUS_DB_URL="$(db app_corpus)")
   for s in research agents search modelgw; do

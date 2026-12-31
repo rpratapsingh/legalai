@@ -1,6 +1,7 @@
 import { core, type NewSyncKey, read, type SignIn } from "@legalai/api-client";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
+import { FirmMicrosoft } from "./microsoft";
 import { Button, Eyebrow, Mark, ErrorNote, SignInForm, Waiting } from "./ui";
 
 export function SignInPage() {
@@ -40,6 +41,8 @@ export function SignInSettings() {
     <>
       <Eyebrow className="mb-1">Login</Eyebrow>
       <Ways now={now.data} onDone={settle} />
+      <Eyebrow className="mb-1">SharePoint and OneDrive</Eyebrow>
+      <FirmMicrosoft />
       <Eyebrow className="mb-1">User sync</Eyebrow>
       <p className="mt-0 mb-3 text-soft">
         Let your directory, such as Entra ID or Okta, add and remove people and groups by itself. Someone who leaves is

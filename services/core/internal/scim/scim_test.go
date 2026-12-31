@@ -107,11 +107,24 @@ func TestPeopleComeAndGoWithTheDirectory(t *testing.T) {
 		t.Errorf("by external ID: %v", got)
 	}
 	d.sql("INSERT INTO core.sessions (token_hash,firm_id,person_id) VALUES ('\\x01',$1,$2)", d.firm, made["id"])
+	// Their Microsoft keys go when their address changes, and when they leave.
+	d.sql("INSERT INTO core.microsoft_firms (firm_id,tenant,connected_by) VALUES ($1,'aaaaaaaa-0000-4000-8000-000000000001',$2)", d.firm, made["id"])
+	connected := func() {
+		d.sql("INSERT INTO core.microsoft_accounts (firm_id,person_id,address,sealed) VALUES ($1,$2,'omar@f.test','\\x01')", d.firm, made["id"])
+	}
+	connected()
+	d.call(200, "ours", "PATCH", at, `{"Operations":[{"op":"replace","value":{"userName":"omar.khan@f.test"}}]}`)
+	if d.number("SELECT count(*) FROM core.microsoft_accounts") != 0 {
+		t.Error("the keys outlived the address they were given for")
+	}
+	d.call(200, "ours", "PATCH", at, `{"Operations":[{"op":"replace","value":{"userName":"omar@f.test"}}]}`)
+	connected()
+	d.sql("INSERT INTO core.sessions (token_hash,firm_id,person_id) VALUES ('\\x02',$1,$2)", d.firm, made["id"])
 	// As Entra ID sends it, with a text for false.
 	if got := d.call(200, "ours", "PATCH", at, `{"schemas":["urn:ietf:params:scim:api:messages:2.0:PatchOp"],"Operations":[{"op":"Replace","path":"active","value":"False"},{"op":"Add","path":"title","value":"Partner"}]}`); got["active"] != false || got["displayName"] != "Omar Khan" {
 		t.Errorf("after leaving: %v", got)
 	}
-	if d.number("SELECT count(*) FROM core.sessions") != 0 {
+	if d.number("SELECT (SELECT count(*) FROM core.sessions) + (SELECT count(*) FROM core.microsoft_accounts)") != 0 {
 		t.Error("someone who left is still signed in")
 	}
 	// As Okta sends it, without a path.

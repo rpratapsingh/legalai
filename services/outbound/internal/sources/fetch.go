@@ -28,11 +28,9 @@ type fetcher struct {
 	local  bool
 }
 
-// newFetcher keeps no cookies, says nothing about who asks, and follows no page to
-// another place. It checks the address it really connects to, so a name that points
-// inside our own network reaches nothing.
-func newFetcher(local bool) *fetcher {
-	f := &fetcher{local: local}
+// Guarded is the only way this service connects to the internet. It checks the address
+// it really connects to, so a name that points inside our own network reaches nothing.
+func Guarded(local bool) *http.Transport {
 	dialer := &net.Dialer{Timeout: 5 * time.Second, Control: func(_, address string, _ syscall.RawConn) error {
 		at, err := netip.ParseAddrPort(address)
 		if err != nil || !local && !public(at.Addr()) {
@@ -40,8 +38,15 @@ func newFetcher(local bool) *fetcher {
 		}
 		return nil
 	}}
+	return &http.Transport{Proxy: nil, DialContext: dialer.DialContext, TLSHandshakeTimeout: 5 * time.Second, ResponseHeaderTimeout: patience, MaxResponseHeaderBytes: 64 << 10, DisableKeepAlives: true}
+}
+
+// newFetcher keeps no cookies, says nothing about who asks, and follows no page to
+// another place.
+func newFetcher(local bool) *fetcher {
+	f := &fetcher{local: local}
 	f.client = &http.Client{Timeout: patience,
-		Transport: &http.Transport{Proxy: nil, DialContext: dialer.DialContext, TLSHandshakeTimeout: 5 * time.Second, ResponseHeaderTimeout: patience, MaxResponseHeaderBytes: 64 << 10, DisableKeepAlives: true},
+		Transport: Guarded(local),
 		CheckRedirect: func(next *http.Request, before []*http.Request) error {
 			if len(before) > 3 || next.URL.Scheme != before[0].URL.Scheme || next.URL.Host != before[0].URL.Host {
 				return failure("sent on to another place")

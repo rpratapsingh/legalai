@@ -59,6 +59,16 @@ func (s *Store) UploadURL(ctx context.Context, key string, size int64) (string, 
 	return r.URL, nil
 }
 
+// DropURL allows one of our own services to put one file in quarantine, when its size
+// is not known yet. It is never given to a browser.
+func (s *Store) DropURL(ctx context.Context, key string) (string, error) {
+	r, err := s.signer.PresignPutObject(ctx, &s3.PutObjectInput{Bucket: &s.Quarantine, Key: &key}, s3.WithPresignExpires(linkLife))
+	if err != nil {
+		return "", err
+	}
+	return r.URL, nil
+}
+
 // OpenURL lets a browser fetch one checked file for a minute. Opened by itself it
 // is saved and never shown, so nothing inside a file can run as a page.
 func (s *Store) OpenURL(ctx context.Context, key string) (string, error) {

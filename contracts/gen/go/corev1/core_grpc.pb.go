@@ -21,6 +21,7 @@ const _ = grpc.SupportPackageIsVersion9
 const (
 	FileJobService_OpenJob_FullMethodName         = "/legalai.core.v1.FileJobService/OpenJob"
 	FileJobService_ReportProgress_FullMethodName  = "/legalai.core.v1.FileJobService/ReportProgress"
+	FileJobService_CollectFile_FullMethodName     = "/legalai.core.v1.FileJobService/CollectFile"
 	FileJobService_NoteFingerprint_FullMethodName = "/legalai.core.v1.FileJobService/NoteFingerprint"
 	FileJobService_AddPart_FullMethodName         = "/legalai.core.v1.FileJobService/AddPart"
 	FileJobService_MayDescribe_FullMethodName     = "/legalai.core.v1.FileJobService/MayDescribe"
@@ -36,6 +37,10 @@ const (
 type FileJobServiceClient interface {
 	OpenJob(ctx context.Context, in *OpenJobRequest, opts ...grpc.CallOption) (*OpenJobResponse, error)
 	ReportProgress(ctx context.Context, in *ReportProgressRequest, opts ...grpc.CallOption) (*ReportProgressResponse, error)
+	// Brings a file that was added by a SharePoint link into quarantine, as the person who
+	// added it, with their own Microsoft account. An uploaded file, or one that is there
+	// already, is left alone.
+	CollectFile(ctx context.Context, in *CollectFileRequest, opts ...grpc.CallOption) (*CollectFileResponse, error)
 	// Notes the file's fingerprint and says whether another file of the same matter
 	// has the same bytes. Files are never compared across matters.
 	NoteFingerprint(ctx context.Context, in *NoteFingerprintRequest, opts ...grpc.CallOption) (*NoteFingerprintResponse, error)
@@ -71,6 +76,16 @@ func (c *fileJobServiceClient) ReportProgress(ctx context.Context, in *ReportPro
 	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
 	out := new(ReportProgressResponse)
 	err := c.cc.Invoke(ctx, FileJobService_ReportProgress_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *fileJobServiceClient) CollectFile(ctx context.Context, in *CollectFileRequest, opts ...grpc.CallOption) (*CollectFileResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(CollectFileResponse)
+	err := c.cc.Invoke(ctx, FileJobService_CollectFile_FullMethodName, in, out, cOpts...)
 	if err != nil {
 		return nil, err
 	}
@@ -126,6 +141,10 @@ func (c *fileJobServiceClient) Describe(ctx context.Context, in *DescribeRequest
 type FileJobServiceServer interface {
 	OpenJob(context.Context, *OpenJobRequest) (*OpenJobResponse, error)
 	ReportProgress(context.Context, *ReportProgressRequest) (*ReportProgressResponse, error)
+	// Brings a file that was added by a SharePoint link into quarantine, as the person who
+	// added it, with their own Microsoft account. An uploaded file, or one that is there
+	// already, is left alone.
+	CollectFile(context.Context, *CollectFileRequest) (*CollectFileResponse, error)
 	// Notes the file's fingerprint and says whether another file of the same matter
 	// has the same bytes. Files are never compared across matters.
 	NoteFingerprint(context.Context, *NoteFingerprintRequest) (*NoteFingerprintResponse, error)
@@ -152,6 +171,9 @@ func (UnimplementedFileJobServiceServer) OpenJob(context.Context, *OpenJobReques
 }
 func (UnimplementedFileJobServiceServer) ReportProgress(context.Context, *ReportProgressRequest) (*ReportProgressResponse, error) {
 	return nil, status.Error(codes.Unimplemented, "method ReportProgress not implemented")
+}
+func (UnimplementedFileJobServiceServer) CollectFile(context.Context, *CollectFileRequest) (*CollectFileResponse, error) {
+	return nil, status.Error(codes.Unimplemented, "method CollectFile not implemented")
 }
 func (UnimplementedFileJobServiceServer) NoteFingerprint(context.Context, *NoteFingerprintRequest) (*NoteFingerprintResponse, error) {
 	return nil, status.Error(codes.Unimplemented, "method NoteFingerprint not implemented")
@@ -218,6 +240,24 @@ func _FileJobService_ReportProgress_Handler(srv interface{}, ctx context.Context
 	}
 	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
 		return srv.(FileJobServiceServer).ReportProgress(ctx, req.(*ReportProgressRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _FileJobService_CollectFile_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(CollectFileRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(FileJobServiceServer).CollectFile(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: FileJobService_CollectFile_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(FileJobServiceServer).CollectFile(ctx, req.(*CollectFileRequest))
 	}
 	return interceptor(ctx, in, info, handler)
 }
@@ -308,6 +348,10 @@ var FileJobService_ServiceDesc = grpc.ServiceDesc{
 		{
 			MethodName: "ReportProgress",
 			Handler:    _FileJobService_ReportProgress_Handler,
+		},
+		{
+			MethodName: "CollectFile",
+			Handler:    _FileJobService_CollectFile_Handler,
 		},
 		{
 			MethodName: "NoteFingerprint",

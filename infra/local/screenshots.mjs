@@ -40,6 +40,12 @@ const shots = [
   ["document", `${m}/threads/${d.threads.document}`, null, ["text:Open#last"]],
   ["work", `${m}/work`, "looms"],
   ["files", `${m}/files`, "notice scan.pdf"],
+  [
+    "sharepoint",
+    `${m}/files`,
+    "notice scan.pdf",
+    ["text:SharePoint link", "link:http://127.0.0.1:5559/sites/claims/claim", "text:Show files"],
+  ],
   ["dates", `${m}/dates`, "2024"],
   ["findings", `${m}/findings`, null],
   ["table", `${m}/tables/${d.table}`, "amendment.docx", ["cell"]],
@@ -189,6 +195,21 @@ const outside = (page, on) =>
     on,
     sources: on ? ["indian_kanoon", "example_board", "example_court"] : [],
   });
+/** Nina connects the firm to the invented Microsoft, as an admin who also adds files. */
+const connect = async (page) => {
+  await disconnect(page);
+  const { code, address } = await page.js(
+    `fetch("/api/core/v1/microsoft/firm", { method: "POST" }).then((r) => r.json())`,
+  );
+  await fetch(address, { method: "POST", body: new URLSearchParams({ code, who: "nina@north.test" }) });
+  await page.until(
+    `fetch("/api/core/v1/microsoft/finish", { method: "POST" }).then((r) => r.json()).then((r) => r.state === "connected")`,
+    "Microsoft",
+  );
+};
+const disconnect = (page) =>
+  page.js(`fetch("/api/core/v1/microsoft/firm", { method: "DELETE" }).then((r) => r.status)`);
+const needsMicrosoft = ["sharepoint", "admin-signin"];
 const needsOutside = ["outside-plan", "outside", "court-record", "admin-outside"];
 
 try {
@@ -199,10 +220,20 @@ try {
     if (!wanted(name)) continue;
     if (name === "two-matters") await twoMatters(page, true);
     if (needsOutside.includes(name)) await outside(page, true);
+    if (needsMicrosoft.includes(name)) await connect(page);
     await page.go(path);
     if (words) await page.until(`document.body.innerText.includes(${JSON.stringify(words)})`, `${name}: ${words}`);
     await page.until(settled, name);
     for (const c of clicks) {
+      if (c.startsWith("link:")) {
+        const box = `document.querySelector('section[aria-label="Add from a SharePoint link"] input')`;
+        await page.until(`!!${box}`, `${name}: the box`);
+        await page.js(
+          `(() => { const t = ${box}; Object.getOwnPropertyDescriptor(Object.getPrototypeOf(t), "value").set.call(t, ${JSON.stringify(c.slice(5))}); t.dispatchEvent(new Event("input", { bubbles: true })); })()`,
+        );
+        await sleep(300);
+        continue;
+      }
       if (c.startsWith("type:") || c.startsWith("find:")) {
         const box = `document.querySelector(${JSON.stringify(c.startsWith("find:") ? "[role=dialog] input" : "form textarea")})`;
         await page.until(`!!${box}`, `${name}: the box`);
@@ -222,6 +253,7 @@ try {
     await page.picture(name);
     if (name === "two-matters") await twoMatters(page, false);
     if (needsOutside.includes(name)) await outside(page, false);
+    if (needsMicrosoft.includes(name)) await disconnect(page);
   }
   if (wanted("settings")) {
     const other = await open();

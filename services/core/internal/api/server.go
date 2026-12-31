@@ -7,6 +7,8 @@ import (
 	"errors"
 	"legalai.local/legalai/libs/go/rpcerr"
 	"legalai.local/legalai/services/core/internal/activity"
+	"legalai.local/legalai/services/core/internal/filejobs"
+	"legalai.local/legalai/services/core/internal/microsoft"
 	"legalai.local/legalai/services/core/internal/outside"
 	"log/slog"
 	"net/http"
@@ -53,16 +55,17 @@ type server struct {
 	word    ipb.WordServiceClient
 	invite  Invites
 	outside *outside.Gate
+	ms      *microsoft.Service
 }
 
 var errInvalid = errors.New("invalid input")
 
 // New returns the API. Every route needs a scope signed by core itself, so
 // reaching this port without passing the gateway gives nothing.
-func New(db *firmdb.DB, f Files, j Jobs, search spb.SearchServiceClient, unlock ipb.UnlockServiceClient, word ipb.WordServiceClient, invite Invites, gate *outside.Gate, key ed25519.PublicKey) http.Handler {
+func New(db *firmdb.DB, f Files, j Jobs, search spb.SearchServiceClient, unlock ipb.UnlockServiceClient, word ipb.WordServiceClient, invite Invites, gate *outside.Gate, ms *microsoft.Service, key ed25519.PublicKey) http.Handler {
 	r := chi.NewRouter()
 	r.Use(authz.Require(key, "/v1/me")) // the app asks who is signed in before it knows what to show
-	strict := NewStrictHandlerWithOptions(&server{db, f, j, search, unlock, word, invite, gate}, []StrictMiddlewareFunc{longer}, StrictHTTPServerOptions{
+	strict := NewStrictHandlerWithOptions(&server{db, f, j, search, unlock, word, invite, gate, ms}, []StrictMiddlewareFunc{longer}, StrictHTTPServerOptions{
 		RequestErrorHandlerFunc:  func(w http.ResponseWriter, _ *http.Request, _ error) { problem(w, 400, "the request is not valid") },
 		ResponseErrorHandlerFunc: fail,
 	})
@@ -73,6 +76,9 @@ func New(db *firmdb.DB, f Files, j Jobs, search spb.SearchServiceClient, unlock 
 // longer gives opening a big file more time than other answers get.
 func longer(next StrictHandlerFunc, operation string) StrictHandlerFunc {
 	return func(ctx context.Context, w http.ResponseWriter, r *http.Request, in any) (any, error) {
+		if operation == "LookAtLink" || operation == "AddFromLink" {
+			_ = http.NewResponseController(w).SetWriteDeadline(time.Now().Add(linkTime + 30*time.Second))
+		}
 		if operation == "UnlockFile" || operation == "ReadAsTemplate" {
 			_ = http.NewResponseController(w).SetWriteDeadline(time.Now().Add(unlockTime + 5*time.Second))
 		}
@@ -229,7 +235,7 @@ func (s *server) RemoveMember(ctx context.Context, r RemoveMemberRequestObject) 
 	return RemoveMember204Response{}, s.member(ctx, r.MatterId, r.PersonId, nil)
 }
 
-const maxUpload = 200 << 20
+const maxUpload = filejobs.MostBytes
 
 func (s *server) ListFiles(ctx context.Context, r ListFilesRequestObject) (ListFilesResponseObject, error) {
 	var out []MatterFile
@@ -238,17 +244,20 @@ func (s *server) ListFiles(ctx context.Context, r ListFilesRequestObject) (ListF
 	}
 	err := s.db.Read(ctx, who(ctx), func(tx pgx.Tx) error {
 		// The file a copy copies is joined under the same rules, so one in the trash is left out.
-		rows, err := tx.Query(ctx, `SELECT d.id, d.name, d.bytes, CASE WHEN late THEN 'failed' ELSE d.status END, CASE WHEN late THEN 'The upload didn''t finish. Upload the file again.' ELSE d.problem END, d.pages, d.warnings, d.created_at, d.folder_id, o.id, o.name, d.kind, d.path, d.part_of, d.title, d.doc_date, d.doc_type, d.summary, d.summary_sources, d.figures
+		rows, err := tx.Query(ctx, `SELECT d.id, d.name, d.bytes, CASE WHEN late THEN 'failed' ELSE d.status END, CASE WHEN late THEN 'The upload didn''t finish. Upload the file again.' ELSE d.problem END, d.pages, d.warnings, d.created_at, d.folder_id, o.id, o.name, d.kind, d.path, d.part_of, d.title, d.doc_date, d.doc_type, d.summary, d.summary_sources, d.figures, g.place, g.page
 			FROM (SELECT *, status='uploading' AND created_at < now() - interval '1 hour' AS late FROM core.files WHERE matter_id=$1) d
-			LEFT JOIN core.files o ON o.firm_id = d.firm_id AND o.id = d.same_as ORDER BY d.created_at DESC, d.id`, r.MatterId)
+			LEFT JOIN core.files o ON o.firm_id = d.firm_id AND o.id = d.same_as LEFT JOIN core.file_origins g ON g.firm_id = d.firm_id AND g.file_id = d.id ORDER BY d.created_at DESC, d.id`, r.MatterId)
 		if err != nil {
 			return err
 		}
 		out, err = pgx.CollectRows(rows, func(row pgx.CollectableRow) (d MatterFile, err error) {
 			var same *uuid.UUID
-			var sameName *string
+			var sameName, place, page *string
 			var date *time.Time
-			err = row.Scan(&d.Id, &d.Name, &d.Bytes, &d.Status, &d.Problem, &d.Pages, &d.Warnings, &d.CreatedAt, &d.FolderId, &same, &sameName, &d.Kind, &d.Path, &d.PartOf, &d.Title, &date, &d.DocType, &d.Summary, &d.SummarySources, &d.Figures)
+			err = row.Scan(&d.Id, &d.Name, &d.Bytes, &d.Status, &d.Problem, &d.Pages, &d.Warnings, &d.CreatedAt, &d.FolderId, &same, &sameName, &d.Kind, &d.Path, &d.PartOf, &d.Title, &date, &d.DocType, &d.Summary, &d.SummarySources, &d.Figures, &place, &page)
+			if place != nil && page != nil {
+				d.CameFrom = &CameFrom{Place: *place, Page: *page}
+			}
 			if date != nil {
 				d.DocDate = &openapi_types.Date{Time: *date}
 			}

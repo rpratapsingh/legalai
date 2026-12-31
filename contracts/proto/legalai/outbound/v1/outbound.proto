@@ -28,3 +28,31 @@ message Lead { string title = 1; string detail = 2; string link = 3; }
 message FindCaseRequest { string source = 1; string case_type = 2; string number = 3; int32 year = 4; }
 // Any of it may be empty. NOT_FOUND when the court's site shows no such case.
 message FindCaseResponse { string title = 1; repeated string petitioners = 2; repeated string respondents = 3; string court = 4; string case_number = 5; string filed_on = 6; string next_hearing = 7; string link = 8; }
+
+// Reads files from SharePoint and OneDrive for work, and never writes there. Only core
+// calls it. The keys come with each call and are not kept or logged here.
+// "problem" is empty, or why it did not work: waiting, declined, expired, signed_out,
+// no_access, not_a_link, too_many, needs_account, too_big, changed or empty. A call that got no
+// answer fails instead, and may be tried again.
+service MicrosoftService {
+  // Asks Microsoft for a one-time code. Without a tenant, any company's account may use it.
+  rpc StartSignIn(StartSignInRequest) returns (StartSignInResponse);
+  rpc FinishSignIn(FinishSignInRequest) returns (FinishSignInResponse);
+  rpc RenewKeys(RenewKeysRequest) returns (RenewKeysResponse);
+  // The files behind a link. Without a key, the one file behind a link that anyone may open.
+  rpc LookAtLink(LookAtLinkRequest) returns (LookAtLinkResponse);
+  // Fetches one file and puts it where upload_url says. Its bytes pass through and are not kept.
+  rpc FetchFile(FetchFileRequest) returns (FetchFileResponse);
+}
+message StartSignInRequest { string tenant = 1; }
+message StartSignInResponse { string device_code = 1; string user_code = 2; string address = 3; int32 seconds = 4; int32 pause = 5; }
+message FinishSignInRequest { string tenant = 1; string device_code = 2; }
+message FinishSignInResponse { MicrosoftKeys keys = 1; string problem = 2; }
+message RenewKeysRequest { string tenant = 1; string refresh = 2; }
+message MicrosoftKeys { string access = 1; string refresh = 2; int32 seconds = 3; string tenant = 4; repeated string addresses = 5; }
+message RenewKeysResponse { MicrosoftKeys keys = 1; string problem = 2; }
+message LookAtLinkRequest { string access = 1; string link = 2; }
+message LookAtLinkResponse { repeated LinkedFile files = 1; string problem = 2; }
+message LinkedFile { string drive = 1; string id = 2; string name = 3; string path = 4; int64 bytes = 5; string page = 6; bool malware = 7; }
+message FetchFileRequest { string access = 1; string drive = 2; string id = 3; string link = 4; string upload_url = 5; int64 most_bytes = 6; int64 expected_bytes = 7; }
+message FetchFileResponse { int64 bytes = 1; string problem = 2; }

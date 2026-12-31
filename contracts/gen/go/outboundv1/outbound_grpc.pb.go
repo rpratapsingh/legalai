@@ -205,3 +205,275 @@ var OutboundService_ServiceDesc = grpc.ServiceDesc{
 	Streams:  []grpc.StreamDesc{},
 	Metadata: "legalai/outbound/v1/outbound.proto",
 }
+
+const (
+	MicrosoftService_StartSignIn_FullMethodName  = "/legalai.outbound.v1.MicrosoftService/StartSignIn"
+	MicrosoftService_FinishSignIn_FullMethodName = "/legalai.outbound.v1.MicrosoftService/FinishSignIn"
+	MicrosoftService_RenewKeys_FullMethodName    = "/legalai.outbound.v1.MicrosoftService/RenewKeys"
+	MicrosoftService_LookAtLink_FullMethodName   = "/legalai.outbound.v1.MicrosoftService/LookAtLink"
+	MicrosoftService_FetchFile_FullMethodName    = "/legalai.outbound.v1.MicrosoftService/FetchFile"
+)
+
+// MicrosoftServiceClient is the client API for MicrosoftService service.
+//
+// For semantics around ctx use and closing/ending streaming RPCs, please refer to https://pkg.go.dev/google.golang.org/grpc/?tab=doc#ClientConn.NewStream.
+//
+// Reads files from SharePoint and OneDrive for work, and never writes there. Only core
+// calls it. The keys come with each call and are not kept or logged here.
+// "problem" is empty, or why it did not work: waiting, declined, expired, signed_out,
+// no_access, not_a_link, too_many, needs_account, too_big, changed or empty. A call that got no
+// answer fails instead, and may be tried again.
+type MicrosoftServiceClient interface {
+	// Asks Microsoft for a one-time code. Without a tenant, any company's account may use it.
+	StartSignIn(ctx context.Context, in *StartSignInRequest, opts ...grpc.CallOption) (*StartSignInResponse, error)
+	FinishSignIn(ctx context.Context, in *FinishSignInRequest, opts ...grpc.CallOption) (*FinishSignInResponse, error)
+	RenewKeys(ctx context.Context, in *RenewKeysRequest, opts ...grpc.CallOption) (*RenewKeysResponse, error)
+	// The files behind a link. Without a key, the one file behind a link that anyone may open.
+	LookAtLink(ctx context.Context, in *LookAtLinkRequest, opts ...grpc.CallOption) (*LookAtLinkResponse, error)
+	// Fetches one file and puts it where upload_url says. Its bytes pass through and are not kept.
+	FetchFile(ctx context.Context, in *FetchFileRequest, opts ...grpc.CallOption) (*FetchFileResponse, error)
+}
+
+type microsoftServiceClient struct {
+	cc grpc.ClientConnInterface
+}
+
+func NewMicrosoftServiceClient(cc grpc.ClientConnInterface) MicrosoftServiceClient {
+	return &microsoftServiceClient{cc}
+}
+
+func (c *microsoftServiceClient) StartSignIn(ctx context.Context, in *StartSignInRequest, opts ...grpc.CallOption) (*StartSignInResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(StartSignInResponse)
+	err := c.cc.Invoke(ctx, MicrosoftService_StartSignIn_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *microsoftServiceClient) FinishSignIn(ctx context.Context, in *FinishSignInRequest, opts ...grpc.CallOption) (*FinishSignInResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(FinishSignInResponse)
+	err := c.cc.Invoke(ctx, MicrosoftService_FinishSignIn_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *microsoftServiceClient) RenewKeys(ctx context.Context, in *RenewKeysRequest, opts ...grpc.CallOption) (*RenewKeysResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(RenewKeysResponse)
+	err := c.cc.Invoke(ctx, MicrosoftService_RenewKeys_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *microsoftServiceClient) LookAtLink(ctx context.Context, in *LookAtLinkRequest, opts ...grpc.CallOption) (*LookAtLinkResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(LookAtLinkResponse)
+	err := c.cc.Invoke(ctx, MicrosoftService_LookAtLink_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *microsoftServiceClient) FetchFile(ctx context.Context, in *FetchFileRequest, opts ...grpc.CallOption) (*FetchFileResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(FetchFileResponse)
+	err := c.cc.Invoke(ctx, MicrosoftService_FetchFile_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+// MicrosoftServiceServer is the server API for MicrosoftService service.
+// All implementations must embed UnimplementedMicrosoftServiceServer
+// for forward compatibility.
+//
+// Reads files from SharePoint and OneDrive for work, and never writes there. Only core
+// calls it. The keys come with each call and are not kept or logged here.
+// "problem" is empty, or why it did not work: waiting, declined, expired, signed_out,
+// no_access, not_a_link, too_many, needs_account, too_big, changed or empty. A call that got no
+// answer fails instead, and may be tried again.
+type MicrosoftServiceServer interface {
+	// Asks Microsoft for a one-time code. Without a tenant, any company's account may use it.
+	StartSignIn(context.Context, *StartSignInRequest) (*StartSignInResponse, error)
+	FinishSignIn(context.Context, *FinishSignInRequest) (*FinishSignInResponse, error)
+	RenewKeys(context.Context, *RenewKeysRequest) (*RenewKeysResponse, error)
+	// The files behind a link. Without a key, the one file behind a link that anyone may open.
+	LookAtLink(context.Context, *LookAtLinkRequest) (*LookAtLinkResponse, error)
+	// Fetches one file and puts it where upload_url says. Its bytes pass through and are not kept.
+	FetchFile(context.Context, *FetchFileRequest) (*FetchFileResponse, error)
+	mustEmbedUnimplementedMicrosoftServiceServer()
+}
+
+// UnimplementedMicrosoftServiceServer must be embedded to have
+// forward compatible implementations.
+//
+// NOTE: this should be embedded by value instead of pointer to avoid a nil
+// pointer dereference when methods are called.
+type UnimplementedMicrosoftServiceServer struct{}
+
+func (UnimplementedMicrosoftServiceServer) StartSignIn(context.Context, *StartSignInRequest) (*StartSignInResponse, error) {
+	return nil, status.Error(codes.Unimplemented, "method StartSignIn not implemented")
+}
+func (UnimplementedMicrosoftServiceServer) FinishSignIn(context.Context, *FinishSignInRequest) (*FinishSignInResponse, error) {
+	return nil, status.Error(codes.Unimplemented, "method FinishSignIn not implemented")
+}
+func (UnimplementedMicrosoftServiceServer) RenewKeys(context.Context, *RenewKeysRequest) (*RenewKeysResponse, error) {
+	return nil, status.Error(codes.Unimplemented, "method RenewKeys not implemented")
+}
+func (UnimplementedMicrosoftServiceServer) LookAtLink(context.Context, *LookAtLinkRequest) (*LookAtLinkResponse, error) {
+	return nil, status.Error(codes.Unimplemented, "method LookAtLink not implemented")
+}
+func (UnimplementedMicrosoftServiceServer) FetchFile(context.Context, *FetchFileRequest) (*FetchFileResponse, error) {
+	return nil, status.Error(codes.Unimplemented, "method FetchFile not implemented")
+}
+func (UnimplementedMicrosoftServiceServer) mustEmbedUnimplementedMicrosoftServiceServer() {}
+func (UnimplementedMicrosoftServiceServer) testEmbeddedByValue()                          {}
+
+// UnsafeMicrosoftServiceServer may be embedded to opt out of forward compatibility for this service.
+// Use of this interface is not recommended, as added methods to MicrosoftServiceServer will
+// result in compilation errors.
+type UnsafeMicrosoftServiceServer interface {
+	mustEmbedUnimplementedMicrosoftServiceServer()
+}
+
+func RegisterMicrosoftServiceServer(s grpc.ServiceRegistrar, srv MicrosoftServiceServer) {
+	// If the following call panics, it indicates UnimplementedMicrosoftServiceServer was
+	// embedded by pointer and is nil.  This will cause panics if an
+	// unimplemented method is ever invoked, so we test this at initialization
+	// time to prevent it from happening at runtime later due to I/O.
+	if t, ok := srv.(interface{ testEmbeddedByValue() }); ok {
+		t.testEmbeddedByValue()
+	}
+	s.RegisterService(&MicrosoftService_ServiceDesc, srv)
+}
+
+func _MicrosoftService_StartSignIn_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(StartSignInRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(MicrosoftServiceServer).StartSignIn(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: MicrosoftService_StartSignIn_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(MicrosoftServiceServer).StartSignIn(ctx, req.(*StartSignInRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _MicrosoftService_FinishSignIn_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(FinishSignInRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(MicrosoftServiceServer).FinishSignIn(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: MicrosoftService_FinishSignIn_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(MicrosoftServiceServer).FinishSignIn(ctx, req.(*FinishSignInRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _MicrosoftService_RenewKeys_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(RenewKeysRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(MicrosoftServiceServer).RenewKeys(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: MicrosoftService_RenewKeys_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(MicrosoftServiceServer).RenewKeys(ctx, req.(*RenewKeysRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _MicrosoftService_LookAtLink_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(LookAtLinkRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(MicrosoftServiceServer).LookAtLink(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: MicrosoftService_LookAtLink_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(MicrosoftServiceServer).LookAtLink(ctx, req.(*LookAtLinkRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _MicrosoftService_FetchFile_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(FetchFileRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(MicrosoftServiceServer).FetchFile(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: MicrosoftService_FetchFile_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(MicrosoftServiceServer).FetchFile(ctx, req.(*FetchFileRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+// MicrosoftService_ServiceDesc is the grpc.ServiceDesc for MicrosoftService service.
+// It's only intended for direct use with grpc.RegisterService,
+// and not to be introspected or modified (even as a copy)
+var MicrosoftService_ServiceDesc = grpc.ServiceDesc{
+	ServiceName: "legalai.outbound.v1.MicrosoftService",
+	HandlerType: (*MicrosoftServiceServer)(nil),
+	Methods: []grpc.MethodDesc{
+		{
+			MethodName: "StartSignIn",
+			Handler:    _MicrosoftService_StartSignIn_Handler,
+		},
+		{
+			MethodName: "FinishSignIn",
+			Handler:    _MicrosoftService_FinishSignIn_Handler,
+		},
+		{
+			MethodName: "RenewKeys",
+			Handler:    _MicrosoftService_RenewKeys_Handler,
+		},
+		{
+			MethodName: "LookAtLink",
+			Handler:    _MicrosoftService_LookAtLink_Handler,
+		},
+		{
+			MethodName: "FetchFile",
+			Handler:    _MicrosoftService_FetchFile_Handler,
+		},
+	},
+	Streams:  []grpc.StreamDesc{},
+	Metadata: "legalai/outbound/v1/outbound.proto",
+}

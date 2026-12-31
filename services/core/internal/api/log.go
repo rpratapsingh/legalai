@@ -27,7 +27,7 @@ var logKinds = map[ActivityKind][]string{
 	ActivitySignin:    {"session"},
 	ActivityUse:       {"matter.opened", "matter.read_with", "question", "source", "files", "work", "record", "outside"},
 	ActivityFiles:     {"file", "folder"},
-	ActivityAccess:    {"matter.created", "matter.edited", "matter.kept_inside", "matter.not_kept_inside", "firm", "client", "member", "group", "owner", "wall", "person", "sync", "usage"},
+	ActivityAccess:    {"matter.created", "matter.edited", "matter.kept_inside", "matter.not_kept_inside", "firm", "client", "member", "group", "owner", "wall", "person", "sync", "usage", "account"},
 	ActivityDeletions: {"deletion", "hold"},
 	ActivityExports:   {"file", "log"},
 	ActivityLibrary:   {"library"},
@@ -236,6 +236,16 @@ func said(action, about string, detail logDetail) string {
 			return "Let a thread read two matters"
 		}
 		return "Stopped threads from reading two matters"
+	case "firm.microsoft":
+		if isSet(detail.Allowed) {
+			return "Connected the firm's Microsoft 365"
+		}
+		return "Disconnected the firm's Microsoft 365"
+	case "account.microsoft":
+		if isSet(detail.Allowed) {
+			return "Connected their Microsoft account"
+		}
+		return "Disconnected their Microsoft account"
 	case "firm.outside_searches":
 		if isSet(detail.Outside) {
 			return fmt.Sprintf("Let legalAI search outside the firm, sources allowed: %d", detail.Entries)
@@ -313,6 +323,9 @@ func said(action, about string, detail logDetail) string {
 	case "work.started":
 		return map[string]string{"task": "Started a longer task", "part": "Asked a part of a task again", "table": "Started filling a table", "dates": "Started looking for dates", "problems": "Started looking for problems", "draft": "Started writing a draft", "contract": "Started reviewing a contract", "brief": "Asked legalAI to go over the matter"}[detail.Kind] + map[bool]string{true: "Started work", false: ""}[detail.Kind == ""]
 	case "file.added":
+		if detail.What == "sharepoint" {
+			return "Added a file from SharePoint or OneDrive"
+		}
 		return "Uploaded a file"
 	case "file.opened":
 		return "Opened a file"

@@ -324,6 +324,114 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/microsoft": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** @description Whether files can come from SharePoint and OneDrive: set up here, connected by an admin, and connected by this person. */
+        get: operations["getMicrosoft"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/microsoft/firm": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** @description For admins. Starts a sign-in at Microsoft with a one-time code. It records whose Microsoft 365 the firm uses and gives no key for the whole firm. */
+        post: operations["connectFirm"];
+        /** @description For admins. Forgets the connection and every person's keys. Files already added stay. */
+        delete: operations["disconnectFirm"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/microsoft/me": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** @description Starts the same sign-in for this person's own account, once an admin has connected the firm. */
+        post: operations["connectMicrosoft"];
+        /** @description Forgets this person's keys. */
+        delete: operations["disconnectMicrosoft"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/microsoft/finish": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** @description Whether the person is done at Microsoft. Ask again after the pause while it says waiting. */
+        post: operations["finishMicrosoft"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/matters/{matterId}/link": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                matterId: components["parameters"]["MatterId"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** @description The files behind a SharePoint or OneDrive link, as this person's own Microsoft account sees them. Nothing is added. For editors of an active matter. */
+        post: operations["lookAtLink"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/matters/{matterId}/link/files": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                matterId: components["parameters"]["MatterId"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** @description Adds the chosen files of a link. Each is fetched once, with this person's own account, and checked and read like an upload. */
+        post: operations["addFromLink"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/matters/{matterId}/kept-inside": {
         parameters: {
             query?: never;
@@ -1681,6 +1789,71 @@ export interface components {
             matter: string;
             client: string;
         };
+        MicrosoftState: {
+            /** @description This installation can reach Microsoft. */
+            ready: boolean;
+            /** @description An admin connected the firm. */
+            firm: boolean;
+            /** @description This person connected their own account. */
+            mine: boolean;
+            /** @description The account that this person connected. */
+            address: string;
+            /** Format: date-time */
+            at?: string;
+            /** @description The admin who connected the firm. */
+            by: string;
+        };
+        MicrosoftCode: {
+            code: string;
+            /** @description Microsoft's own page, where the code is typed. */
+            address: string;
+            /** Format: date-time */
+            ends: string;
+            /** @description Seconds to wait before asking whether it is done. */
+            pause: number;
+        };
+        /** @enum {string} */
+        MicrosoftEnding: "waiting" | "connected" | "declined" | "expired" | "other_account" | "other_firm";
+        MicrosoftEnd: {
+            state: components["schemas"]["MicrosoftEnding"];
+        };
+        SharedLink: {
+            link: string;
+        };
+        /** @enum {string} */
+        LinkProblem: "" | "signed_out" | "no_access" | "not_a_link" | "too_many" | "needs_account";
+        LinkedFile: {
+            key: string;
+            name: string;
+            path: string;
+            /** Format: int64 */
+            bytes: number;
+            /**
+             * @description Why this one cannot be added. Empty when it can.
+             * @enum {string}
+             */
+            left: "" | "type" | "size" | "malware";
+        };
+        LinkContents: {
+            files: components["schemas"]["LinkedFile"][];
+            problem: components["schemas"]["LinkProblem"];
+        };
+        ChosenFiles: {
+            link: string;
+            keys: string[];
+            /** Format: uuid */
+            folderId?: string;
+        };
+        AddedFiles: {
+            added: number;
+            problem: components["schemas"]["LinkProblem"];
+        };
+        CameFrom: {
+            /** @description The site, such as firm.sharepoint.com. */
+            place: string;
+            /** @description The file's own page there. Empty when it came by a link that anyone may open. */
+            page: string;
+        };
         KeptInside: {
             on: boolean;
             /** @description This person may let the matter be searched for outside again. */
@@ -1778,6 +1951,7 @@ export interface components {
              */
             folderId?: string;
             sameAs?: components["schemas"]["SameAs"];
+            cameFrom?: components["schemas"]["CameFrom"];
             kind: components["schemas"]["FileKind"];
             /** @description The folders it came in. Empty when it came alone. */
             path: string;
@@ -2969,6 +3143,181 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["OutsideLog"];
+                };
+            };
+        };
+    };
+    getMicrosoft: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description ok */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MicrosoftState"];
+                };
+            };
+        };
+    };
+    connectFirm: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Type the code at Microsoft, then ask /v1/microsoft/finish. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MicrosoftCode"];
+                };
+            };
+            /** @description Connected already. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    disconnectFirm: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description disconnected */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    connectMicrosoft: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Type the code at Microsoft, then ask /v1/microsoft/finish. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MicrosoftCode"];
+                };
+            };
+        };
+    };
+    disconnectMicrosoft: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description disconnected */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    finishMicrosoft: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description ok */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MicrosoftEnd"];
+                };
+            };
+        };
+    };
+    lookAtLink: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                matterId: components["parameters"]["MatterId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SharedLink"];
+            };
+        };
+        responses: {
+            /** @description ok */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LinkContents"];
+                };
+            };
+        };
+    };
+    addFromLink: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                matterId: components["parameters"]["MatterId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ChosenFiles"];
+            };
+        };
+        responses: {
+            /** @description Being fetched. */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AddedFiles"];
                 };
             };
         };

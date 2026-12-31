@@ -69,8 +69,11 @@ func savePerson(ctx context.Context, tx pgx.Tx, who *uuid.UUID, external, email,
 		WHERE firm_id = core.my_firm() AND id = $1`, *who, email, name, active, external); err != nil {
 		return uuid.Nil, err
 	}
-	if !active || strings.ToLower(oldEmail) != email {
+	if !active || !wasActive || strings.ToLower(oldEmail) != email {
 		if _, err := tx.Exec(ctx, `DELETE FROM core.sessions WHERE firm_id = core.my_firm() AND person_id = $1`, *who); err != nil {
+			return uuid.Nil, err
+		}
+		if _, err := tx.Exec(ctx, `DELETE FROM core.microsoft_accounts WHERE firm_id = core.my_firm() AND person_id = $1`, *who); err != nil {
 			return uuid.Nil, err
 		}
 	}

@@ -20,6 +20,7 @@ import (
 	"legalai.local/legalai/libs/go/health"
 	"legalai.local/legalai/libs/go/rpc"
 	"legalai.local/legalai/libs/go/telemetry"
+	"legalai.local/legalai/services/outbound/internal/microsoft"
 	"legalai.local/legalai/services/outbound/internal/sources"
 )
 
@@ -48,6 +49,7 @@ func run(ctx context.Context) error {
 	}
 	g := rpc.NewServer(grpc.UnaryInterceptor(authz.RequireGRPC(key)))
 	pb.RegisterOutboundServiceServer(g, server)
+	pb.RegisterMicrosoftServiceServer(g, microsoft.New(os.Getenv("MICROSOFT_CLIENT_ID"), os.Getenv("MICROSOFT_STANDIN"), os.Getenv("LEGALAI_ENV") == "local"))
 	errs := make(chan error, 1)
 	go func() { errs <- g.Serve(at) }()
 	health.Ready(ctx)

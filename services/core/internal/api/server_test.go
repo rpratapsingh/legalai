@@ -29,6 +29,7 @@ type fakes struct {
 func (f *fakes) UploadURL(_ context.Context, key string, size int64) (string, error) {
 	return fmt.Sprintf("put %d %s", size, key), nil
 }
+func (f *fakes) DropURL(_ context.Context, key string) (string, error) { return "drop " + key, nil }
 func (f *fakes) OpenURL(_ context.Context, key string) (string, error) { return "get " + key, nil }
 func (f *fakes) ReadUnlocked(ctx context.Context, id uuid.UUID) error  { return f.ReadFile(ctx, id) }
 func (f *fakes) ReadCopy(ctx context.Context, id uuid.UUID) error {
@@ -64,7 +65,7 @@ func TestMattersOverHTTP(t *testing.T) {
 	}
 	pub, key, _ := ed25519.GenerateKey(nil)
 	store := &fakes{}
-	h := New(db, store, store, nil, nil, nil, nil, &outside.Gate{DB: db}, pub)
+	h := New(db, store, store, nil, nil, nil, nil, &outside.Gate{DB: db}, nil, pub)
 	call := func(person uuid.UUID, method, path, body string) (int, string) {
 		r := httptest.NewRequest(method, path, strings.NewReader(body))
 		r.Header.Set("Content-Type", "application/json")

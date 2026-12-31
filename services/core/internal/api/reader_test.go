@@ -61,7 +61,7 @@ func TestALaggingReaderNeverOpensAWalledMatter(t *testing.T) {
 
 	pub, key, _ := ed25519.GenerateKey(nil)
 	store := &fakes{}
-	h := New(db, store, store, nil, nil, nil, nil, &outside.Gate{DB: db}, pub)
+	h := New(db, store, store, nil, nil, nil, nil, &outside.Gate{DB: db}, nil, pub)
 	call := func(method, path string) (int, string) {
 		r := httptest.NewRequest(method, "/v1"+path, strings.NewReader("{}"))
 		r.Header.Set("Content-Type", "application/json")

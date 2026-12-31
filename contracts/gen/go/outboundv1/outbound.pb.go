@@ -563,6 +563,750 @@ func (x *FindCaseResponse) GetLink() string {
 	return ""
 }
 
+type StartSignInRequest struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Tenant        string                 `protobuf:"bytes,1,opt,name=tenant,proto3" json:"tenant,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *StartSignInRequest) Reset() {
+	*x = StartSignInRequest{}
+	mi := &file_legalai_outbound_v1_outbound_proto_msgTypes[9]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *StartSignInRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*StartSignInRequest) ProtoMessage() {}
+
+func (x *StartSignInRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_legalai_outbound_v1_outbound_proto_msgTypes[9]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use StartSignInRequest.ProtoReflect.Descriptor instead.
+func (*StartSignInRequest) Descriptor() ([]byte, []int) {
+	return file_legalai_outbound_v1_outbound_proto_rawDescGZIP(), []int{9}
+}
+
+func (x *StartSignInRequest) GetTenant() string {
+	if x != nil {
+		return x.Tenant
+	}
+	return ""
+}
+
+type StartSignInResponse struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	DeviceCode    string                 `protobuf:"bytes,1,opt,name=device_code,json=deviceCode,proto3" json:"device_code,omitempty"`
+	UserCode      string                 `protobuf:"bytes,2,opt,name=user_code,json=userCode,proto3" json:"user_code,omitempty"`
+	Address       string                 `protobuf:"bytes,3,opt,name=address,proto3" json:"address,omitempty"`
+	Seconds       int32                  `protobuf:"varint,4,opt,name=seconds,proto3" json:"seconds,omitempty"`
+	Pause         int32                  `protobuf:"varint,5,opt,name=pause,proto3" json:"pause,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *StartSignInResponse) Reset() {
+	*x = StartSignInResponse{}
+	mi := &file_legalai_outbound_v1_outbound_proto_msgTypes[10]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *StartSignInResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*StartSignInResponse) ProtoMessage() {}
+
+func (x *StartSignInResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_legalai_outbound_v1_outbound_proto_msgTypes[10]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use StartSignInResponse.ProtoReflect.Descriptor instead.
+func (*StartSignInResponse) Descriptor() ([]byte, []int) {
+	return file_legalai_outbound_v1_outbound_proto_rawDescGZIP(), []int{10}
+}
+
+func (x *StartSignInResponse) GetDeviceCode() string {
+	if x != nil {
+		return x.DeviceCode
+	}
+	return ""
+}
+
+func (x *StartSignInResponse) GetUserCode() string {
+	if x != nil {
+		return x.UserCode
+	}
+	return ""
+}
+
+func (x *StartSignInResponse) GetAddress() string {
+	if x != nil {
+		return x.Address
+	}
+	return ""
+}
+
+func (x *StartSignInResponse) GetSeconds() int32 {
+	if x != nil {
+		return x.Seconds
+	}
+	return 0
+}
+
+func (x *StartSignInResponse) GetPause() int32 {
+	if x != nil {
+		return x.Pause
+	}
+	return 0
+}
+
+type FinishSignInRequest struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Tenant        string                 `protobuf:"bytes,1,opt,name=tenant,proto3" json:"tenant,omitempty"`
+	DeviceCode    string                 `protobuf:"bytes,2,opt,name=device_code,json=deviceCode,proto3" json:"device_code,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *FinishSignInRequest) Reset() {
+	*x = FinishSignInRequest{}
+	mi := &file_legalai_outbound_v1_outbound_proto_msgTypes[11]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *FinishSignInRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*FinishSignInRequest) ProtoMessage() {}
+
+func (x *FinishSignInRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_legalai_outbound_v1_outbound_proto_msgTypes[11]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use FinishSignInRequest.ProtoReflect.Descriptor instead.
+func (*FinishSignInRequest) Descriptor() ([]byte, []int) {
+	return file_legalai_outbound_v1_outbound_proto_rawDescGZIP(), []int{11}
+}
+
+func (x *FinishSignInRequest) GetTenant() string {
+	if x != nil {
+		return x.Tenant
+	}
+	return ""
+}
+
+func (x *FinishSignInRequest) GetDeviceCode() string {
+	if x != nil {
+		return x.DeviceCode
+	}
+	return ""
+}
+
+type FinishSignInResponse struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Keys          *MicrosoftKeys         `protobuf:"bytes,1,opt,name=keys,proto3" json:"keys,omitempty"`
+	Problem       string                 `protobuf:"bytes,2,opt,name=problem,proto3" json:"problem,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *FinishSignInResponse) Reset() {
+	*x = FinishSignInResponse{}
+	mi := &file_legalai_outbound_v1_outbound_proto_msgTypes[12]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *FinishSignInResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*FinishSignInResponse) ProtoMessage() {}
+
+func (x *FinishSignInResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_legalai_outbound_v1_outbound_proto_msgTypes[12]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use FinishSignInResponse.ProtoReflect.Descriptor instead.
+func (*FinishSignInResponse) Descriptor() ([]byte, []int) {
+	return file_legalai_outbound_v1_outbound_proto_rawDescGZIP(), []int{12}
+}
+
+func (x *FinishSignInResponse) GetKeys() *MicrosoftKeys {
+	if x != nil {
+		return x.Keys
+	}
+	return nil
+}
+
+func (x *FinishSignInResponse) GetProblem() string {
+	if x != nil {
+		return x.Problem
+	}
+	return ""
+}
+
+type RenewKeysRequest struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Tenant        string                 `protobuf:"bytes,1,opt,name=tenant,proto3" json:"tenant,omitempty"`
+	Refresh       string                 `protobuf:"bytes,2,opt,name=refresh,proto3" json:"refresh,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *RenewKeysRequest) Reset() {
+	*x = RenewKeysRequest{}
+	mi := &file_legalai_outbound_v1_outbound_proto_msgTypes[13]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *RenewKeysRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*RenewKeysRequest) ProtoMessage() {}
+
+func (x *RenewKeysRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_legalai_outbound_v1_outbound_proto_msgTypes[13]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use RenewKeysRequest.ProtoReflect.Descriptor instead.
+func (*RenewKeysRequest) Descriptor() ([]byte, []int) {
+	return file_legalai_outbound_v1_outbound_proto_rawDescGZIP(), []int{13}
+}
+
+func (x *RenewKeysRequest) GetTenant() string {
+	if x != nil {
+		return x.Tenant
+	}
+	return ""
+}
+
+func (x *RenewKeysRequest) GetRefresh() string {
+	if x != nil {
+		return x.Refresh
+	}
+	return ""
+}
+
+type MicrosoftKeys struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Access        string                 `protobuf:"bytes,1,opt,name=access,proto3" json:"access,omitempty"`
+	Refresh       string                 `protobuf:"bytes,2,opt,name=refresh,proto3" json:"refresh,omitempty"`
+	Seconds       int32                  `protobuf:"varint,3,opt,name=seconds,proto3" json:"seconds,omitempty"`
+	Tenant        string                 `protobuf:"bytes,4,opt,name=tenant,proto3" json:"tenant,omitempty"`
+	Addresses     []string               `protobuf:"bytes,5,rep,name=addresses,proto3" json:"addresses,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *MicrosoftKeys) Reset() {
+	*x = MicrosoftKeys{}
+	mi := &file_legalai_outbound_v1_outbound_proto_msgTypes[14]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *MicrosoftKeys) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*MicrosoftKeys) ProtoMessage() {}
+
+func (x *MicrosoftKeys) ProtoReflect() protoreflect.Message {
+	mi := &file_legalai_outbound_v1_outbound_proto_msgTypes[14]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use MicrosoftKeys.ProtoReflect.Descriptor instead.
+func (*MicrosoftKeys) Descriptor() ([]byte, []int) {
+	return file_legalai_outbound_v1_outbound_proto_rawDescGZIP(), []int{14}
+}
+
+func (x *MicrosoftKeys) GetAccess() string {
+	if x != nil {
+		return x.Access
+	}
+	return ""
+}
+
+func (x *MicrosoftKeys) GetRefresh() string {
+	if x != nil {
+		return x.Refresh
+	}
+	return ""
+}
+
+func (x *MicrosoftKeys) GetSeconds() int32 {
+	if x != nil {
+		return x.Seconds
+	}
+	return 0
+}
+
+func (x *MicrosoftKeys) GetTenant() string {
+	if x != nil {
+		return x.Tenant
+	}
+	return ""
+}
+
+func (x *MicrosoftKeys) GetAddresses() []string {
+	if x != nil {
+		return x.Addresses
+	}
+	return nil
+}
+
+type RenewKeysResponse struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Keys          *MicrosoftKeys         `protobuf:"bytes,1,opt,name=keys,proto3" json:"keys,omitempty"`
+	Problem       string                 `protobuf:"bytes,2,opt,name=problem,proto3" json:"problem,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *RenewKeysResponse) Reset() {
+	*x = RenewKeysResponse{}
+	mi := &file_legalai_outbound_v1_outbound_proto_msgTypes[15]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *RenewKeysResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*RenewKeysResponse) ProtoMessage() {}
+
+func (x *RenewKeysResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_legalai_outbound_v1_outbound_proto_msgTypes[15]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use RenewKeysResponse.ProtoReflect.Descriptor instead.
+func (*RenewKeysResponse) Descriptor() ([]byte, []int) {
+	return file_legalai_outbound_v1_outbound_proto_rawDescGZIP(), []int{15}
+}
+
+func (x *RenewKeysResponse) GetKeys() *MicrosoftKeys {
+	if x != nil {
+		return x.Keys
+	}
+	return nil
+}
+
+func (x *RenewKeysResponse) GetProblem() string {
+	if x != nil {
+		return x.Problem
+	}
+	return ""
+}
+
+type LookAtLinkRequest struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Access        string                 `protobuf:"bytes,1,opt,name=access,proto3" json:"access,omitempty"`
+	Link          string                 `protobuf:"bytes,2,opt,name=link,proto3" json:"link,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *LookAtLinkRequest) Reset() {
+	*x = LookAtLinkRequest{}
+	mi := &file_legalai_outbound_v1_outbound_proto_msgTypes[16]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *LookAtLinkRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*LookAtLinkRequest) ProtoMessage() {}
+
+func (x *LookAtLinkRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_legalai_outbound_v1_outbound_proto_msgTypes[16]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use LookAtLinkRequest.ProtoReflect.Descriptor instead.
+func (*LookAtLinkRequest) Descriptor() ([]byte, []int) {
+	return file_legalai_outbound_v1_outbound_proto_rawDescGZIP(), []int{16}
+}
+
+func (x *LookAtLinkRequest) GetAccess() string {
+	if x != nil {
+		return x.Access
+	}
+	return ""
+}
+
+func (x *LookAtLinkRequest) GetLink() string {
+	if x != nil {
+		return x.Link
+	}
+	return ""
+}
+
+type LookAtLinkResponse struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Files         []*LinkedFile          `protobuf:"bytes,1,rep,name=files,proto3" json:"files,omitempty"`
+	Problem       string                 `protobuf:"bytes,2,opt,name=problem,proto3" json:"problem,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *LookAtLinkResponse) Reset() {
+	*x = LookAtLinkResponse{}
+	mi := &file_legalai_outbound_v1_outbound_proto_msgTypes[17]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *LookAtLinkResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*LookAtLinkResponse) ProtoMessage() {}
+
+func (x *LookAtLinkResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_legalai_outbound_v1_outbound_proto_msgTypes[17]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use LookAtLinkResponse.ProtoReflect.Descriptor instead.
+func (*LookAtLinkResponse) Descriptor() ([]byte, []int) {
+	return file_legalai_outbound_v1_outbound_proto_rawDescGZIP(), []int{17}
+}
+
+func (x *LookAtLinkResponse) GetFiles() []*LinkedFile {
+	if x != nil {
+		return x.Files
+	}
+	return nil
+}
+
+func (x *LookAtLinkResponse) GetProblem() string {
+	if x != nil {
+		return x.Problem
+	}
+	return ""
+}
+
+type LinkedFile struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Drive         string                 `protobuf:"bytes,1,opt,name=drive,proto3" json:"drive,omitempty"`
+	Id            string                 `protobuf:"bytes,2,opt,name=id,proto3" json:"id,omitempty"`
+	Name          string                 `protobuf:"bytes,3,opt,name=name,proto3" json:"name,omitempty"`
+	Path          string                 `protobuf:"bytes,4,opt,name=path,proto3" json:"path,omitempty"`
+	Bytes         int64                  `protobuf:"varint,5,opt,name=bytes,proto3" json:"bytes,omitempty"`
+	Page          string                 `protobuf:"bytes,6,opt,name=page,proto3" json:"page,omitempty"`
+	Malware       bool                   `protobuf:"varint,7,opt,name=malware,proto3" json:"malware,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *LinkedFile) Reset() {
+	*x = LinkedFile{}
+	mi := &file_legalai_outbound_v1_outbound_proto_msgTypes[18]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *LinkedFile) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*LinkedFile) ProtoMessage() {}
+
+func (x *LinkedFile) ProtoReflect() protoreflect.Message {
+	mi := &file_legalai_outbound_v1_outbound_proto_msgTypes[18]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use LinkedFile.ProtoReflect.Descriptor instead.
+func (*LinkedFile) Descriptor() ([]byte, []int) {
+	return file_legalai_outbound_v1_outbound_proto_rawDescGZIP(), []int{18}
+}
+
+func (x *LinkedFile) GetDrive() string {
+	if x != nil {
+		return x.Drive
+	}
+	return ""
+}
+
+func (x *LinkedFile) GetId() string {
+	if x != nil {
+		return x.Id
+	}
+	return ""
+}
+
+func (x *LinkedFile) GetName() string {
+	if x != nil {
+		return x.Name
+	}
+	return ""
+}
+
+func (x *LinkedFile) GetPath() string {
+	if x != nil {
+		return x.Path
+	}
+	return ""
+}
+
+func (x *LinkedFile) GetBytes() int64 {
+	if x != nil {
+		return x.Bytes
+	}
+	return 0
+}
+
+func (x *LinkedFile) GetPage() string {
+	if x != nil {
+		return x.Page
+	}
+	return ""
+}
+
+func (x *LinkedFile) GetMalware() bool {
+	if x != nil {
+		return x.Malware
+	}
+	return false
+}
+
+type FetchFileRequest struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Access        string                 `protobuf:"bytes,1,opt,name=access,proto3" json:"access,omitempty"`
+	Drive         string                 `protobuf:"bytes,2,opt,name=drive,proto3" json:"drive,omitempty"`
+	Id            string                 `protobuf:"bytes,3,opt,name=id,proto3" json:"id,omitempty"`
+	Link          string                 `protobuf:"bytes,4,opt,name=link,proto3" json:"link,omitempty"`
+	UploadUrl     string                 `protobuf:"bytes,5,opt,name=upload_url,json=uploadUrl,proto3" json:"upload_url,omitempty"`
+	MostBytes     int64                  `protobuf:"varint,6,opt,name=most_bytes,json=mostBytes,proto3" json:"most_bytes,omitempty"`
+	ExpectedBytes int64                  `protobuf:"varint,7,opt,name=expected_bytes,json=expectedBytes,proto3" json:"expected_bytes,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *FetchFileRequest) Reset() {
+	*x = FetchFileRequest{}
+	mi := &file_legalai_outbound_v1_outbound_proto_msgTypes[19]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *FetchFileRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*FetchFileRequest) ProtoMessage() {}
+
+func (x *FetchFileRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_legalai_outbound_v1_outbound_proto_msgTypes[19]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use FetchFileRequest.ProtoReflect.Descriptor instead.
+func (*FetchFileRequest) Descriptor() ([]byte, []int) {
+	return file_legalai_outbound_v1_outbound_proto_rawDescGZIP(), []int{19}
+}
+
+func (x *FetchFileRequest) GetAccess() string {
+	if x != nil {
+		return x.Access
+	}
+	return ""
+}
+
+func (x *FetchFileRequest) GetDrive() string {
+	if x != nil {
+		return x.Drive
+	}
+	return ""
+}
+
+func (x *FetchFileRequest) GetId() string {
+	if x != nil {
+		return x.Id
+	}
+	return ""
+}
+
+func (x *FetchFileRequest) GetLink() string {
+	if x != nil {
+		return x.Link
+	}
+	return ""
+}
+
+func (x *FetchFileRequest) GetUploadUrl() string {
+	if x != nil {
+		return x.UploadUrl
+	}
+	return ""
+}
+
+func (x *FetchFileRequest) GetMostBytes() int64 {
+	if x != nil {
+		return x.MostBytes
+	}
+	return 0
+}
+
+func (x *FetchFileRequest) GetExpectedBytes() int64 {
+	if x != nil {
+		return x.ExpectedBytes
+	}
+	return 0
+}
+
+type FetchFileResponse struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Bytes         int64                  `protobuf:"varint,1,opt,name=bytes,proto3" json:"bytes,omitempty"`
+	Problem       string                 `protobuf:"bytes,2,opt,name=problem,proto3" json:"problem,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *FetchFileResponse) Reset() {
+	*x = FetchFileResponse{}
+	mi := &file_legalai_outbound_v1_outbound_proto_msgTypes[20]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *FetchFileResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*FetchFileResponse) ProtoMessage() {}
+
+func (x *FetchFileResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_legalai_outbound_v1_outbound_proto_msgTypes[20]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use FetchFileResponse.ProtoReflect.Descriptor instead.
+func (*FetchFileResponse) Descriptor() ([]byte, []int) {
+	return file_legalai_outbound_v1_outbound_proto_rawDescGZIP(), []int{20}
+}
+
+func (x *FetchFileResponse) GetBytes() int64 {
+	if x != nil {
+		return x.Bytes
+	}
+	return 0
+}
+
+func (x *FetchFileResponse) GetProblem() string {
+	if x != nil {
+		return x.Problem
+	}
+	return ""
+}
+
 var File_legalai_outbound_v1_outbound_proto protoreflect.FileDescriptor
 
 const file_legalai_outbound_v1_outbound_proto_rawDesc = "" +
@@ -605,11 +1349,74 @@ const file_legalai_outbound_v1_outbound_proto_rawDesc = "" +
 	"caseNumber\x12\x19\n" +
 	"\bfiled_on\x18\x06 \x01(\tR\afiledOn\x12!\n" +
 	"\fnext_hearing\x18\a \x01(\tR\vnextHearing\x12\x12\n" +
-	"\x04link\x18\b \x01(\tR\x04link2\x9f\x02\n" +
+	"\x04link\x18\b \x01(\tR\x04link\",\n" +
+	"\x12StartSignInRequest\x12\x16\n" +
+	"\x06tenant\x18\x01 \x01(\tR\x06tenant\"\x9d\x01\n" +
+	"\x13StartSignInResponse\x12\x1f\n" +
+	"\vdevice_code\x18\x01 \x01(\tR\n" +
+	"deviceCode\x12\x1b\n" +
+	"\tuser_code\x18\x02 \x01(\tR\buserCode\x12\x18\n" +
+	"\aaddress\x18\x03 \x01(\tR\aaddress\x12\x18\n" +
+	"\aseconds\x18\x04 \x01(\x05R\aseconds\x12\x14\n" +
+	"\x05pause\x18\x05 \x01(\x05R\x05pause\"N\n" +
+	"\x13FinishSignInRequest\x12\x16\n" +
+	"\x06tenant\x18\x01 \x01(\tR\x06tenant\x12\x1f\n" +
+	"\vdevice_code\x18\x02 \x01(\tR\n" +
+	"deviceCode\"h\n" +
+	"\x14FinishSignInResponse\x126\n" +
+	"\x04keys\x18\x01 \x01(\v2\".legalai.outbound.v1.MicrosoftKeysR\x04keys\x12\x18\n" +
+	"\aproblem\x18\x02 \x01(\tR\aproblem\"D\n" +
+	"\x10RenewKeysRequest\x12\x16\n" +
+	"\x06tenant\x18\x01 \x01(\tR\x06tenant\x12\x18\n" +
+	"\arefresh\x18\x02 \x01(\tR\arefresh\"\x91\x01\n" +
+	"\rMicrosoftKeys\x12\x16\n" +
+	"\x06access\x18\x01 \x01(\tR\x06access\x12\x18\n" +
+	"\arefresh\x18\x02 \x01(\tR\arefresh\x12\x18\n" +
+	"\aseconds\x18\x03 \x01(\x05R\aseconds\x12\x16\n" +
+	"\x06tenant\x18\x04 \x01(\tR\x06tenant\x12\x1c\n" +
+	"\taddresses\x18\x05 \x03(\tR\taddresses\"e\n" +
+	"\x11RenewKeysResponse\x126\n" +
+	"\x04keys\x18\x01 \x01(\v2\".legalai.outbound.v1.MicrosoftKeysR\x04keys\x12\x18\n" +
+	"\aproblem\x18\x02 \x01(\tR\aproblem\"?\n" +
+	"\x11LookAtLinkRequest\x12\x16\n" +
+	"\x06access\x18\x01 \x01(\tR\x06access\x12\x12\n" +
+	"\x04link\x18\x02 \x01(\tR\x04link\"e\n" +
+	"\x12LookAtLinkResponse\x125\n" +
+	"\x05files\x18\x01 \x03(\v2\x1f.legalai.outbound.v1.LinkedFileR\x05files\x12\x18\n" +
+	"\aproblem\x18\x02 \x01(\tR\aproblem\"\x9e\x01\n" +
+	"\n" +
+	"LinkedFile\x12\x14\n" +
+	"\x05drive\x18\x01 \x01(\tR\x05drive\x12\x0e\n" +
+	"\x02id\x18\x02 \x01(\tR\x02id\x12\x12\n" +
+	"\x04name\x18\x03 \x01(\tR\x04name\x12\x12\n" +
+	"\x04path\x18\x04 \x01(\tR\x04path\x12\x14\n" +
+	"\x05bytes\x18\x05 \x01(\x03R\x05bytes\x12\x12\n" +
+	"\x04page\x18\x06 \x01(\tR\x04page\x12\x18\n" +
+	"\amalware\x18\a \x01(\bR\amalware\"\xc9\x01\n" +
+	"\x10FetchFileRequest\x12\x16\n" +
+	"\x06access\x18\x01 \x01(\tR\x06access\x12\x14\n" +
+	"\x05drive\x18\x02 \x01(\tR\x05drive\x12\x0e\n" +
+	"\x02id\x18\x03 \x01(\tR\x02id\x12\x12\n" +
+	"\x04link\x18\x04 \x01(\tR\x04link\x12\x1d\n" +
+	"\n" +
+	"upload_url\x18\x05 \x01(\tR\tuploadUrl\x12\x1d\n" +
+	"\n" +
+	"most_bytes\x18\x06 \x01(\x03R\tmostBytes\x12%\n" +
+	"\x0eexpected_bytes\x18\a \x01(\x03R\rexpectedBytes\"C\n" +
+	"\x11FetchFileResponse\x12\x14\n" +
+	"\x05bytes\x18\x01 \x01(\x03R\x05bytes\x12\x18\n" +
+	"\aproblem\x18\x02 \x01(\tR\aproblem2\x9f\x02\n" +
 	"\x0fOutboundService\x12`\n" +
 	"\vListSources\x12'.legalai.outbound.v1.ListSourcesRequest\x1a(.legalai.outbound.v1.ListSourcesResponse\x12Q\n" +
 	"\x06Search\x12\".legalai.outbound.v1.SearchRequest\x1a#.legalai.outbound.v1.SearchResponse\x12W\n" +
-	"\bFindCase\x12$.legalai.outbound.v1.FindCaseRequest\x1a%.legalai.outbound.v1.FindCaseResponseB>Z<legalai.local/legalai/contracts/gen/go/outboundv1;outboundv1b\x06proto3"
+	"\bFindCase\x12$.legalai.outbound.v1.FindCaseRequest\x1a%.legalai.outbound.v1.FindCaseResponse2\xf0\x03\n" +
+	"\x10MicrosoftService\x12`\n" +
+	"\vStartSignIn\x12'.legalai.outbound.v1.StartSignInRequest\x1a(.legalai.outbound.v1.StartSignInResponse\x12c\n" +
+	"\fFinishSignIn\x12(.legalai.outbound.v1.FinishSignInRequest\x1a).legalai.outbound.v1.FinishSignInResponse\x12Z\n" +
+	"\tRenewKeys\x12%.legalai.outbound.v1.RenewKeysRequest\x1a&.legalai.outbound.v1.RenewKeysResponse\x12]\n" +
+	"\n" +
+	"LookAtLink\x12&.legalai.outbound.v1.LookAtLinkRequest\x1a'.legalai.outbound.v1.LookAtLinkResponse\x12Z\n" +
+	"\tFetchFile\x12%.legalai.outbound.v1.FetchFileRequest\x1a&.legalai.outbound.v1.FetchFileResponseB>Z<legalai.local/legalai/contracts/gen/go/outboundv1;outboundv1b\x06proto3"
 
 var (
 	file_legalai_outbound_v1_outbound_proto_rawDescOnce sync.Once
@@ -623,34 +1430,59 @@ func file_legalai_outbound_v1_outbound_proto_rawDescGZIP() []byte {
 	return file_legalai_outbound_v1_outbound_proto_rawDescData
 }
 
-var file_legalai_outbound_v1_outbound_proto_msgTypes = make([]protoimpl.MessageInfo, 9)
+var file_legalai_outbound_v1_outbound_proto_msgTypes = make([]protoimpl.MessageInfo, 21)
 var file_legalai_outbound_v1_outbound_proto_goTypes = []any{
-	(*ListSourcesRequest)(nil),  // 0: legalai.outbound.v1.ListSourcesRequest
-	(*ListSourcesResponse)(nil), // 1: legalai.outbound.v1.ListSourcesResponse
-	(*Source)(nil),              // 2: legalai.outbound.v1.Source
-	(*Choice)(nil),              // 3: legalai.outbound.v1.Choice
-	(*SearchRequest)(nil),       // 4: legalai.outbound.v1.SearchRequest
-	(*SearchResponse)(nil),      // 5: legalai.outbound.v1.SearchResponse
-	(*Lead)(nil),                // 6: legalai.outbound.v1.Lead
-	(*FindCaseRequest)(nil),     // 7: legalai.outbound.v1.FindCaseRequest
-	(*FindCaseResponse)(nil),    // 8: legalai.outbound.v1.FindCaseResponse
+	(*ListSourcesRequest)(nil),   // 0: legalai.outbound.v1.ListSourcesRequest
+	(*ListSourcesResponse)(nil),  // 1: legalai.outbound.v1.ListSourcesResponse
+	(*Source)(nil),               // 2: legalai.outbound.v1.Source
+	(*Choice)(nil),               // 3: legalai.outbound.v1.Choice
+	(*SearchRequest)(nil),        // 4: legalai.outbound.v1.SearchRequest
+	(*SearchResponse)(nil),       // 5: legalai.outbound.v1.SearchResponse
+	(*Lead)(nil),                 // 6: legalai.outbound.v1.Lead
+	(*FindCaseRequest)(nil),      // 7: legalai.outbound.v1.FindCaseRequest
+	(*FindCaseResponse)(nil),     // 8: legalai.outbound.v1.FindCaseResponse
+	(*StartSignInRequest)(nil),   // 9: legalai.outbound.v1.StartSignInRequest
+	(*StartSignInResponse)(nil),  // 10: legalai.outbound.v1.StartSignInResponse
+	(*FinishSignInRequest)(nil),  // 11: legalai.outbound.v1.FinishSignInRequest
+	(*FinishSignInResponse)(nil), // 12: legalai.outbound.v1.FinishSignInResponse
+	(*RenewKeysRequest)(nil),     // 13: legalai.outbound.v1.RenewKeysRequest
+	(*MicrosoftKeys)(nil),        // 14: legalai.outbound.v1.MicrosoftKeys
+	(*RenewKeysResponse)(nil),    // 15: legalai.outbound.v1.RenewKeysResponse
+	(*LookAtLinkRequest)(nil),    // 16: legalai.outbound.v1.LookAtLinkRequest
+	(*LookAtLinkResponse)(nil),   // 17: legalai.outbound.v1.LookAtLinkResponse
+	(*LinkedFile)(nil),           // 18: legalai.outbound.v1.LinkedFile
+	(*FetchFileRequest)(nil),     // 19: legalai.outbound.v1.FetchFileRequest
+	(*FetchFileResponse)(nil),    // 20: legalai.outbound.v1.FetchFileResponse
 }
 var file_legalai_outbound_v1_outbound_proto_depIdxs = []int32{
-	2, // 0: legalai.outbound.v1.ListSourcesResponse.sources:type_name -> legalai.outbound.v1.Source
-	3, // 1: legalai.outbound.v1.Source.courts:type_name -> legalai.outbound.v1.Choice
-	3, // 2: legalai.outbound.v1.Source.case_types:type_name -> legalai.outbound.v1.Choice
-	6, // 3: legalai.outbound.v1.SearchResponse.leads:type_name -> legalai.outbound.v1.Lead
-	0, // 4: legalai.outbound.v1.OutboundService.ListSources:input_type -> legalai.outbound.v1.ListSourcesRequest
-	4, // 5: legalai.outbound.v1.OutboundService.Search:input_type -> legalai.outbound.v1.SearchRequest
-	7, // 6: legalai.outbound.v1.OutboundService.FindCase:input_type -> legalai.outbound.v1.FindCaseRequest
-	1, // 7: legalai.outbound.v1.OutboundService.ListSources:output_type -> legalai.outbound.v1.ListSourcesResponse
-	5, // 8: legalai.outbound.v1.OutboundService.Search:output_type -> legalai.outbound.v1.SearchResponse
-	8, // 9: legalai.outbound.v1.OutboundService.FindCase:output_type -> legalai.outbound.v1.FindCaseResponse
-	7, // [7:10] is the sub-list for method output_type
-	4, // [4:7] is the sub-list for method input_type
-	4, // [4:4] is the sub-list for extension type_name
-	4, // [4:4] is the sub-list for extension extendee
-	0, // [0:4] is the sub-list for field type_name
+	2,  // 0: legalai.outbound.v1.ListSourcesResponse.sources:type_name -> legalai.outbound.v1.Source
+	3,  // 1: legalai.outbound.v1.Source.courts:type_name -> legalai.outbound.v1.Choice
+	3,  // 2: legalai.outbound.v1.Source.case_types:type_name -> legalai.outbound.v1.Choice
+	6,  // 3: legalai.outbound.v1.SearchResponse.leads:type_name -> legalai.outbound.v1.Lead
+	14, // 4: legalai.outbound.v1.FinishSignInResponse.keys:type_name -> legalai.outbound.v1.MicrosoftKeys
+	14, // 5: legalai.outbound.v1.RenewKeysResponse.keys:type_name -> legalai.outbound.v1.MicrosoftKeys
+	18, // 6: legalai.outbound.v1.LookAtLinkResponse.files:type_name -> legalai.outbound.v1.LinkedFile
+	0,  // 7: legalai.outbound.v1.OutboundService.ListSources:input_type -> legalai.outbound.v1.ListSourcesRequest
+	4,  // 8: legalai.outbound.v1.OutboundService.Search:input_type -> legalai.outbound.v1.SearchRequest
+	7,  // 9: legalai.outbound.v1.OutboundService.FindCase:input_type -> legalai.outbound.v1.FindCaseRequest
+	9,  // 10: legalai.outbound.v1.MicrosoftService.StartSignIn:input_type -> legalai.outbound.v1.StartSignInRequest
+	11, // 11: legalai.outbound.v1.MicrosoftService.FinishSignIn:input_type -> legalai.outbound.v1.FinishSignInRequest
+	13, // 12: legalai.outbound.v1.MicrosoftService.RenewKeys:input_type -> legalai.outbound.v1.RenewKeysRequest
+	16, // 13: legalai.outbound.v1.MicrosoftService.LookAtLink:input_type -> legalai.outbound.v1.LookAtLinkRequest
+	19, // 14: legalai.outbound.v1.MicrosoftService.FetchFile:input_type -> legalai.outbound.v1.FetchFileRequest
+	1,  // 15: legalai.outbound.v1.OutboundService.ListSources:output_type -> legalai.outbound.v1.ListSourcesResponse
+	5,  // 16: legalai.outbound.v1.OutboundService.Search:output_type -> legalai.outbound.v1.SearchResponse
+	8,  // 17: legalai.outbound.v1.OutboundService.FindCase:output_type -> legalai.outbound.v1.FindCaseResponse
+	10, // 18: legalai.outbound.v1.MicrosoftService.StartSignIn:output_type -> legalai.outbound.v1.StartSignInResponse
+	12, // 19: legalai.outbound.v1.MicrosoftService.FinishSignIn:output_type -> legalai.outbound.v1.FinishSignInResponse
+	15, // 20: legalai.outbound.v1.MicrosoftService.RenewKeys:output_type -> legalai.outbound.v1.RenewKeysResponse
+	17, // 21: legalai.outbound.v1.MicrosoftService.LookAtLink:output_type -> legalai.outbound.v1.LookAtLinkResponse
+	20, // 22: legalai.outbound.v1.MicrosoftService.FetchFile:output_type -> legalai.outbound.v1.FetchFileResponse
+	15, // [15:23] is the sub-list for method output_type
+	7,  // [7:15] is the sub-list for method input_type
+	7,  // [7:7] is the sub-list for extension type_name
+	7,  // [7:7] is the sub-list for extension extendee
+	0,  // [0:7] is the sub-list for field type_name
 }
 
 func init() { file_legalai_outbound_v1_outbound_proto_init() }
@@ -664,9 +1496,9 @@ func file_legalai_outbound_v1_outbound_proto_init() {
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_legalai_outbound_v1_outbound_proto_rawDesc), len(file_legalai_outbound_v1_outbound_proto_rawDesc)),
 			NumEnums:      0,
-			NumMessages:   9,
+			NumMessages:   21,
 			NumExtensions: 0,
-			NumServices:   1,
+			NumServices:   2,
 		},
 		GoTypes:           file_legalai_outbound_v1_outbound_proto_goTypes,
 		DependencyIndexes: file_legalai_outbound_v1_outbound_proto_depIdxs,
