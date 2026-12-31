@@ -8,6 +8,7 @@ import (
 	"time"
 
 	"github.com/google/uuid"
+	"legalai.local/legalai/services/research/internal/answer"
 )
 
 // askLaw asks a question that belongs to no matter.
@@ -46,8 +47,8 @@ func TestAQuestionOfLawBelongsToItsAuthor(t *testing.T) {
 	w.e.next <- "A point of law."
 	close(w.e.next)
 	w.until(res, "event: end")
-	if w.e.asked.Matter != "" || w.e.asked.LookIn != "law" || len(w.e.asked.Files) != 0 {
-		t.Errorf("asked as %+v", w.e.asked)
+	if asked := w.e.last(nil); asked.Matter != "" || asked.LookIn != "law" || len(asked.Files) != 0 {
+		t.Errorf("asked as %+v", asked)
 	}
 	path := "/v1/threads/" + thread
 	if got := w.call(200, w.asha, "GET", path, ""); strings.Contains(got, "matterId") || !strings.Contains(got, "A point of law.") {
@@ -81,10 +82,11 @@ func TestAQuestionOfLawBelongsToItsAuthor(t *testing.T) {
 
 	// The next question knows what was said before.
 	w.askLaw(202, w.asha, `,"threadId":"`+thread+`"`)
-	for end := time.Now().Add(5 * time.Second); len(w.e.asked.SoFar) != 1 && time.Now().Before(end); {
+	knows := func(q answer.Question) bool { return len(q.SoFar) == 1 }
+	for end := time.Now().Add(5 * time.Second); !knows(w.e.last(knows)) && time.Now().Before(end); {
 		time.Sleep(10 * time.Millisecond)
 	}
-	if len(w.e.asked.SoFar) != 1 {
+	if !knows(w.e.last(knows)) {
 		t.Error("the thread so far was not read")
 	}
 
