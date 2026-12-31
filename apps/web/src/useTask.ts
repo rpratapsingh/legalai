@@ -1,5 +1,6 @@
 import type {
   Counterpoint,
+  OutsideSearch,
   PlanDecision,
   ProposedDraft,
   ProposedPlan,
@@ -28,6 +29,8 @@ export type View = {
   counterpoints: (View["paragraphs"][number] & { counterpoint: Counterpoint })[];
   /** Every plan shown, each with what was decided about it. The last may still wait. */
   proposed: (ProposedPlan & { decision?: PlanDecision })[];
+  /** What became of each search the lawyer sent outside the firm. */
+  outside: OutsideSearch[];
   reading?: SecondReading;
   steps: number;
   parts: TaskPart[];
@@ -48,7 +51,8 @@ export function view(events: TaskEvent[]): View {
   let reading: SecondReading | undefined;
   let document: string | undefined;
   const counterpoints: View["counterpoints"] = [],
-    proposed: View["proposed"] = [];
+    proposed: View["proposed"] = [],
+    outside: OutsideSearch[] = [];
   const tables: ProposedTable[] = [],
     drafts: ProposedDraft[] = [],
     reviews: ProposedReview[] = [];
@@ -76,6 +80,7 @@ export function view(events: TaskEvent[]): View {
     else if (e.kind === "draft" && e.draft) drafts.push(e.draft);
     else if (e.kind === "contract" && e.contract) reviews.push(e.contract);
     else if (e.kind === "written_document" && e.writtenDocument) document = e.writtenDocument.id;
+    else if (e.kind === "outside_search" && e.outsideSearch) outside.push(e.outsideSearch);
     else if (e.kind === "part" && e.part) parts.set(e.part.id, e.part);
     else if (e.kind === "question" && e.question)
       items.push({ number: e.number, kind: "question", ...e.question, open: true });
@@ -93,6 +98,7 @@ export function view(events: TaskEvent[]): View {
     paragraphs,
     counterpoints,
     proposed,
+    outside,
     reading,
     steps: items.filter((x) => x.kind === "step").length,
     parts: [...parts.values()],

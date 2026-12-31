@@ -43,6 +43,8 @@ type Plan struct {
 	Checks      []PlanCheck `json:"checks"`
 	Rules       []string    `json:"rules"`
 	CanChange   bool        `json:"canChange"`
+	// Searches are those it would send outside the firm. The lawyer sends each or not.
+	Searches []PlannedSearch `json:"searches,omitempty"`
 }
 
 type PlanCheck struct {
@@ -98,10 +100,16 @@ func (a *Activities) ProposePlan(ctx context.Context, id string, round int) erro
 		return err
 	}
 	made := Plan{ID: uuid.Must(uuid.NewV7()).String(), Rules: append([]string{}, rules...), CanChange: round+1 < mostPlan}
-	if made.Checks, err = a.planChecks(ctx, agentTask, ready.Files); err != nil {
+	outside := a.outsideSources(ctx, agentTask)
+	said, err := a.drawUp(ctx, agentTask, ready.Files, before, outside)
+	if err != nil {
 		return err
 	}
-	if made.Steps, made.Assumptions, err = a.drawUp(ctx, agentTask, ready.Files, before); err != nil {
+	made.Steps, made.Assumptions = said.Steps, said.Assumptions
+	if made.Searches, err = a.searches(ctx, agentTask, round, outside, said.Searches); err != nil {
+		return err
+	}
+	if made.Checks, err = a.planChecks(ctx, agentTask, ready.Files, len(made.Searches) > 0); err != nil {
 		return err
 	}
 	return a.save(ctx, agentTask.who, "saving the plan", func(tx pgx.Tx) error {
@@ -129,16 +137,26 @@ func Resume(ctx context.Context, tx pgx.Tx, task uuid.UUID) error {
 	return err
 }
 
+// drawn is what the model said its plan is.
+type drawn struct {
+	Steps, Assumptions []string
+	Searches           []wantedSearch
+}
+
 // drawUp asks the model for a plan. When its reply is of no use twice, the lawyer sees
 // what this recipe does anyway, so work never starts without a plan being approved.
-func (a *Activities) drawUp(ctx context.Context, agentTask task, files []*corepb.ReadyFile, before string) (steps, assumptions []string, err error) {
+func (a *Activities) drawUp(ctx context.Context, agentTask task, files []*corepb.ReadyFile, before string, outside []*corepb.OutsideSource) (drawn, error) {
 	earlier, err := a.earlier(ctx, agentTask)
 	if err != nil {
-		return nil, nil, err
+		return drawn{}, err
 	}
 	sides, err := a.sides(ctx, agentTask)
 	if err != nil {
-		return nil, nil, err
+		return drawn{}, err
+	}
+	rules, schema := planRules, planSchema
+	if len(outside) > 0 {
+		rules, schema = planRules+searchRules, planSchemaWithSearches
 	}
 	var prompt strings.Builder
 	prompt.WriteString(earlier + sides.Told() + "\n\nThe tools:\n")
@@ -159,21 +177,21 @@ func (a *Activities) drawUp(ctx context.Context, agentTask task, files []*corepb
 		}
 		fmt.Fprintf(&prompt, "- %s, %s\n", f.Name, count(int(f.Pages), "page"))
 	}
-	prompt.WriteString("\nThe lawyer asks:\n" + agentTask.body + agentTask.runs() + agentTask.only() + before)
+	prompt.WriteString(toldSources(outside) + "\nThe lawyer asks:\n" + agentTask.body + agentTask.runs() + agentTask.only() + before)
 	for range 2 {
-		reply, err := writer.Ask(ctx, a.Models, agentTask.recipe.Job, planRules, nil, prompt.String(), planSchema)
+		reply, err := writer.Ask(ctx, a.Models, agentTask.recipe.Job, rules, nil, prompt.String(), schema)
 		if err != nil {
-			return nil, nil, job.Plain("planning", err)
+			return drawn{}, job.Plain("planning", err)
 		}
-		var said struct{ Steps, Assumptions []string }
+		var said drawn
 		if json.Unmarshal([]byte(reply), &said) != nil {
 			continue
 		}
-		if steps = lines(said.Steps, 6); len(steps) > 0 {
-			return steps, lines(said.Assumptions, 5), nil
+		if steps := lines(said.Steps, 6); len(steps) > 0 {
+			return drawn{Steps: steps, Assumptions: lines(said.Assumptions, 5), Searches: said.Searches}, nil
 		}
 	}
-	return slices.Clone(agentTask.recipe.Plan), []string{}, nil
+	return drawn{Steps: slices.Clone(agentTask.recipe.Plan), Assumptions: []string{}}, nil
 }
 
 // lines keeps short plain sentences, without a case name or a citation.
@@ -188,7 +206,7 @@ func lines(all []string, most int) []string {
 }
 
 // planChecks holds the task against the rules that no plan and no firm can change.
-func (a *Activities) planChecks(ctx context.Context, t task, files []*corepb.ReadyFile) ([]PlanCheck, error) {
+func (a *Activities) planChecks(ctx context.Context, t task, files []*corepb.ReadyFile, outside bool) ([]PlanCheck, error) {
 	reads := PlanCheck{"Reads only this matter's files. " + count(len(files), "file") + " can be read now.", true}
 	if len(t.files) > 0 {
 		reads = PlanCheck{"Reads only the " + count(len(t.files), "file") + " you chose.", true}
@@ -211,9 +229,14 @@ func (a *Activities) planChecks(ctx context.Context, t task, files []*corepb.Rea
 		changes = "Sends nothing and changes nothing else. It writes one document that only you can open until you add it to the matter."
 		stands = "Marks everything in the document that has no source, and a second reader checks the rest."
 	}
+	looks := "Looks only in sources that are switched on: this matter, the law library and the firm library. Nothing on the internet."
+	if outside {
+		looks = "Looks only in this matter, the law library and the firm library. Outside the firm go only the searches you tick, word for word as you see them."
+		changes = strings.Replace(changes, "Sends nothing", "Sends nothing else", 1)
+	}
 	return []PlanCheck{
 		reads,
-		{"Looks only in sources that are switched on: this matter, the law library and the firm library. Nothing on the internet.", judged},
+		{looks, judged},
 		{changes, judged},
 		{fmt.Sprintf("Stops by itself after %d turns, %d lookups or %d minutes of work.", l.Turns, l.Calls, l.Minutes), l.Turns > 0 && l.Calls > 0 && l.Minutes > 0},
 		{stands, true},
@@ -240,6 +263,9 @@ func plans(ctx context.Context, tx pgx.Tx, task string) (string, error) {
 		}
 		if kind == "proposed_plan" {
 			out += "\n\nYou proposed this plan:\n" + e.ProposedPlan.told()
+			for i, s := range e.ProposedPlan.Searches {
+				out += []string{"\nSearches outside the firm:", ""}[min(i, 1)] + "\n- " + s.Source + " " + s.Court + ": " + s.Words
+			}
 		} else {
 			out += "\nThe lawyer wants it changed:\n" + e.PlanDecision.Text
 		}

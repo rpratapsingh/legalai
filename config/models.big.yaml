@@ -10,6 +10,8 @@ routes:
   claim_support:   { model: finder, needs: [json] }
   second_reader:   { model: fake, needs: [json] }
   scope_check:     { model: finder, needs: [json] }
+  # Reads the words of a search once more before they leave the firm.
+  search_check:    { model: finder, needs: [json] }
   query_rewrite:   { model: finder, needs: [json] }
   date_sorting:    { model: finder, needs: [json] }
   embedding:       { provider: ollama, model: "qwen3-embedding:0.6b", dimensions: 1024 }

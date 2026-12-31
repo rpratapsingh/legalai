@@ -55,6 +55,8 @@ type Activities struct {
 	Library corepb.LibraryServiceClient
 	// Preferences is core's: how the person who asked likes answers written.
 	Preferences corepb.PreferenceServiceClient
+	// Outside is core's: the only way a search leaves the firm.
+	Outside corepb.OutsideServiceClient
 }
 
 func (a *Activities) open(ctx context.Context, id string) (authz.AccessScope, uuid.UUID, error) {
@@ -336,14 +338,17 @@ func (a *Activities) told(ctx context.Context, agentTask *task, n int) (*mpb.Tur
 		if err != nil {
 			return nil, err
 		}
-		agreed := ""
+		agreed, found := "", ""
 		if err := a.save(ctx, agentTask.who, "reading the plan", func(tx pgx.Tx) (err error) {
-			agreed, err = agreedPlan(ctx, tx, agentTask.id)
+			if agreed, err = agreedPlan(ctx, tx, agentTask.id); err != nil {
+				return err
+			}
+			found, err = leads(ctx, tx, agentTask.id)
 			return err
 		}); err != nil {
 			return nil, err
 		}
-		say(earlier + sides + "The lawyer asks:\n" + agentTask.body + agentTask.runs() + agentTask.only() + agreed)
+		say(earlier + sides + "The lawyer asks:\n" + agentTask.body + agentTask.runs() + agentTask.only() + agreed + found)
 	}
 	err := a.save(ctx, agentTask.who, "saving the turn", func(tx pgx.Tx) error {
 		if agentTask.full {

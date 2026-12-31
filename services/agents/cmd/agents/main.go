@@ -292,7 +292,7 @@ func serve(ctx context.Context, web, work bool) error {
 		w.RegisterWorkflowWithOptions(tasks.RunPartTalk, workflow.RegisterOptions{Name: tasks.TalkName})
 		// Named apart from the recipe steps, because both have a Finish and a Plan.
 		w.RegisterActivityWithOptions(&tasks.Activities{Base: job.Base{DB: db, Work: corepb.NewWorkServiceClient(links["CORE_GRPC_ADDR"]), Public: key}, Matters: core, Files: spb.NewSearchServiceClient(links["SEARCH_ADDR"]),
-			Law: law, Threads: threads, Models: mpb.NewModelGatewayServiceClient(links["MODELGW_ADDR"]), Recipes: agents, Table: table, Draft: draft, Library: corepb.NewLibraryServiceClient(links["CORE_GRPC_ADDR"]), Preferences: corepb.NewPreferenceServiceClient(links["CORE_GRPC_ADDR"]), Sources: sources}, activity.RegisterOptions{Name: tasks.Prefix})
+			Law: law, Threads: threads, Models: mpb.NewModelGatewayServiceClient(links["MODELGW_ADDR"]), Recipes: agents, Table: table, Draft: draft, Library: corepb.NewLibraryServiceClient(links["CORE_GRPC_ADDR"]), Preferences: corepb.NewPreferenceServiceClient(links["CORE_GRPC_ADDR"]), Outside: corepb.NewOutsideServiceClient(links["CORE_GRPC_ADDR"]), Sources: sources}, activity.RegisterOptions{Name: tasks.Prefix})
 		w.RegisterWorkflowWithOptions(tables.FillTable, workflow.RegisterOptions{Name: tables.WorkflowName})
 		w.RegisterActivityWithOptions(&tables.Activities{Base: job.Base{DB: db, Work: corepb.NewWorkServiceClient(links["CORE_GRPC_ADDR"]), Public: key}, Files: spb.NewSearchServiceClient(links["SEARCH_ADDR"]),
 			Models: mpb.NewModelGatewayServiceClient(links["MODELGW_ADDR"]), Recipe: table, Batch: sources}, activity.RegisterOptions{Name: tables.Prefix})

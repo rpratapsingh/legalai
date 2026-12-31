@@ -713,6 +713,27 @@ func (e NewsKind) Valid() bool {
 	}
 }
 
+// Defines values for OutsideSearchState.
+const (
+	OutsideSearchStateFailed OutsideSearchState = "failed"
+	OutsideSearchStateHeld   OutsideSearchState = "held"
+	OutsideSearchStateSent   OutsideSearchState = "sent"
+)
+
+// Valid indicates whether the value is a known member of the OutsideSearchState enum.
+func (e OutsideSearchState) Valid() bool {
+	switch e {
+	case OutsideSearchStateFailed:
+		return true
+	case OutsideSearchStateHeld:
+		return true
+	case OutsideSearchStateSent:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for PaperFoundBy.
 const (
 	PaperFoundByAgent  PaperFoundBy = "agent"
@@ -1191,6 +1212,7 @@ const (
 	TaskEventKindDraft           TaskEventKind = "draft"
 	TaskEventKindMessage         TaskEventKind = "message"
 	TaskEventKindNote            TaskEventKind = "note"
+	TaskEventKindOutsideSearch   TaskEventKind = "outside_search"
 	TaskEventKindParagraph       TaskEventKind = "paragraph"
 	TaskEventKindPart            TaskEventKind = "part"
 	TaskEventKindPlan            TaskEventKind = "plan"
@@ -1216,6 +1238,8 @@ func (e TaskEventKind) Valid() bool {
 	case TaskEventKindMessage:
 		return true
 	case TaskEventKindNote:
+		return true
+	case TaskEventKindOutsideSearch:
 		return true
 	case TaskEventKindParagraph:
 		return true
@@ -1627,6 +1651,14 @@ type CellReviewAction string
 
 // CellStatus defines model for CellStatus.
 type CellStatus string
+
+// ChosenSearch defines model for ChosenSearch.
+type ChosenSearch struct {
+	Id string `json:"id"`
+
+	// Words At most 16 words.
+	Words string `json:"words"`
+}
 
 // ChronologyRun defines model for ChronologyRun.
 type ChronologyRun struct {
@@ -2169,6 +2201,9 @@ type NewPlanDecision struct {
 	How    PlanDecisionHow    `json:"how"`
 	PlanId openapi_types.UUID `json:"planId"`
 
+	// Searches The searches of the plan to send outside the firm, with the words to send. Only for approve. One left out is not sent.
+	Searches *[]ChosenSearch `json:"searches,omitempty"`
+
 	// Text What to change. Only for change.
 	Text *string `json:"text,omitempty"`
 }
@@ -2254,6 +2289,29 @@ type OutlineSection struct {
 	Heading string             `json:"heading"`
 	Id      openapi_types.UUID `json:"id"`
 }
+
+// OutsideLead Something to look at. Never a source of an answer.
+type OutsideLead struct {
+	Detail string `json:"detail"`
+	Link   string `json:"link"`
+	Title  string `json:"title"`
+}
+
+// OutsideSearch defines model for OutsideSearch.
+type OutsideSearch struct {
+	Court string        `json:"court"`
+	Id    string        `json:"id"`
+	Leads []OutsideLead `json:"leads"`
+
+	// Reason Why it was held back: named, empty, points, unchecked or not_allowed.
+	Reason string             `json:"reason"`
+	Source string             `json:"source"`
+	State  OutsideSearchState `json:"state"`
+	Words  string             `json:"words"`
+}
+
+// OutsideSearchState defines model for OutsideSearch.State.
+type OutsideSearchState string
 
 // Paper defines model for Paper.
 type Paper struct {
@@ -2343,8 +2401,9 @@ type PlanCheck struct {
 
 // PlanDecision defines model for PlanDecision.
 type PlanDecision struct {
-	How  PlanDecisionHow `json:"how"`
-	Text *string         `json:"text,omitempty"`
+	How      PlanDecisionHow `json:"how"`
+	Searches *[]ChosenSearch `json:"searches,omitempty"`
+	Text     *string         `json:"text,omitempty"`
 }
 
 // PlanDecisionHow defines model for PlanDecisionHow.
@@ -2358,6 +2417,21 @@ type PlanStep struct {
 
 // PlanStepState defines model for PlanStep.State.
 type PlanStepState string
+
+// PlannedSearch defines model for PlannedSearch.
+type PlannedSearch struct {
+	Court      string `json:"court"`
+	CourtName  string `json:"courtName"`
+	Id         string `json:"id"`
+	Source     string `json:"source"`
+	SourceName string `json:"sourceName"`
+
+	// TakenOut The kinds of words our code took out: name, amount, date, number or words from the files.
+	TakenOut []string `json:"takenOut"`
+
+	// Words Exactly what would leave.
+	Words string `json:"words"`
+}
 
 // Priority defines model for Priority.
 type Priority string
@@ -2476,7 +2550,10 @@ type ProposedPlan struct {
 	Checks    []PlanCheck `json:"checks"`
 	Id        string      `json:"id"`
 	Rules     []string    `json:"rules"`
-	Steps     []string    `json:"steps"`
+
+	// Searches What it would send outside the firm. Nothing leaves before the plan is approved with it.
+	Searches *[]PlannedSearch `json:"searches,omitempty"`
+	Steps    []string         `json:"steps"`
 }
 
 // ProposedReview A contract review the agent suggests. It exists once someone starts it with this id.
@@ -2700,12 +2777,13 @@ type TaskEvent struct {
 	Counterpoint *Counterpoint   `json:"counterpoint,omitempty"`
 
 	// Draft A draft the agent suggests. It exists once someone creates it with this id.
-	Draft        *ProposedDraft `json:"draft,omitempty"`
-	Kind         TaskEventKind  `json:"kind"`
-	Number       int            `json:"number"`
-	Part         *TaskPart      `json:"part,omitempty"`
-	Plan         *[]PlanStep    `json:"plan,omitempty"`
-	PlanDecision *PlanDecision  `json:"planDecision,omitempty"`
+	Draft         *ProposedDraft `json:"draft,omitempty"`
+	Kind          TaskEventKind  `json:"kind"`
+	Number        int            `json:"number"`
+	OutsideSearch *OutsideSearch `json:"outsideSearch,omitempty"`
+	Part          *TaskPart      `json:"part,omitempty"`
+	Plan          *[]PlanStep    `json:"plan,omitempty"`
+	PlanDecision  *PlanDecision  `json:"planDecision,omitempty"`
 
 	// ProposedPlan Steps and assumptions are the AI's words. The checks are made by our own code. The rules are the firm's review rules.
 	ProposedPlan  *ProposedPlan  `json:"proposedPlan,omitempty"`

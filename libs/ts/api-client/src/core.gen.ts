@@ -289,6 +289,95 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/outside-searches": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** @description For admins. Whether legalAI may search outside the firm, which sources there are and which of them the firm allows, and the matters kept inside. Off until an admin turns it on. */
+        get: operations["getOutsideSearches"];
+        /** @description For admins. Counts from the next search. */
+        put: operations["setOutsideSearches"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/outside-searches/log": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** @description For admins. Every search that was sent or held back, word for word, newest first, 50 to a page. The matter by name only, and no words of a matter walled from this admin. */
+        get: operations["listOutsideSearches"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/matters/{matterId}/kept-inside": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                matterId: components["parameters"]["MatterId"];
+            };
+            cookie?: never;
+        };
+        get: operations["getKeptInside"];
+        /** @description Nothing is searched outside for this matter from now on. Anyone on the matter may. */
+        put: operations["keepInside"];
+        post?: never;
+        /** @description Only the matter's owner or an admin may. */
+        delete: operations["stopKeepingInside"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/courts": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** @description The courts where a case can be looked up by its number. Empty unless the firm allows it. */
+        get: operations["listCourts"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/court-record": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** @description Looks up one case on its court's official site. Only the court, the case type, the number and the year go out. 404 when the court shows no such case, 502 when its site did not answer. */
+        post: operations["findCourtRecord"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/matters/{matterId}/members/{personId}": {
         parameters: {
             query?: never;
@@ -1464,6 +1553,8 @@ export interface components {
         /** @enum {string} */
         Kind: "litigation" | "due_diligence" | "contract" | "advisory";
         Me: {
+            /** @description The firm lets legalAI search outside, each time after a lawyer approved the words. */
+            outsideSearches: boolean;
             /** @description The firm lets a thread read a second matter. */
             twoMatters: boolean;
             isLibraryApprover: boolean;
@@ -1538,6 +1629,86 @@ export interface components {
             description?: string;
             /** @description The side the firm acts for, such as petitioner or buyer. */
             ourSide?: string;
+        };
+        OutsideChoice: {
+            on: boolean;
+            /** @description The IDs of the sources the firm allows. */
+            sources: string[];
+        };
+        OutsideSource: {
+            id: string;
+            name: string;
+            /** @enum {string} */
+            kind: "judgments" | "site" | "court";
+            allowed: boolean;
+        };
+        OutsideSearches: {
+            on: boolean;
+            /** @description While the service that knows them does not answer, only those the firm allows, by ID. */
+            sources: components["schemas"]["OutsideSource"][];
+            /** @description By name, 200 at most. */
+            keptInside: components["schemas"]["MatterKeptInside"][];
+            /** @description There are more matters kept inside than shown. */
+            more: boolean;
+        };
+        OutsideSearch: {
+            /** Format: int64 */
+            number: number;
+            /** Format: date-time */
+            at: string;
+            who: string;
+            /** @description Empty for a court record looked up before there was a matter. */
+            matter: string;
+            client: string;
+            restricted: boolean;
+            source: string;
+            court: string;
+            /** @description As they were sent. In a search held back, what our code took out is named in its place, such as [name]. */
+            words: string;
+            /** @enum {string} */
+            state: "sending" | "sent" | "failed" | "held";
+            /** @enum {string} */
+            reason: "" | "named" | "empty" | "points" | "unchecked" | "not_allowed";
+            results: number;
+        };
+        OutsideLog: {
+            searches: components["schemas"]["OutsideSearch"][];
+            more: boolean;
+        };
+        MatterKeptInside: {
+            /** Format: uuid */
+            matterId: string;
+            matter: string;
+            client: string;
+        };
+        KeptInside: {
+            on: boolean;
+            /** @description This person may let the matter be searched for outside again. */
+            mayStop: boolean;
+        };
+        Court: {
+            id: string;
+            name: string;
+            caseTypes: string[];
+        };
+        CourtList: {
+            courts: components["schemas"]["Court"][];
+        };
+        CourtCase: {
+            court: string;
+            caseType: string;
+            number: string;
+            year: number;
+        };
+        CourtRecord: {
+            title: string;
+            petitioners: string[];
+            respondents: string[];
+            court: string;
+            caseNumber: string;
+            /** @description As the court writes it. */
+            filedOn: string;
+            nextHearing: string;
         };
         TwoMatters: {
             on: boolean;
@@ -2730,6 +2901,184 @@ export interface operations {
         responses: {
             /** @description saved */
             204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    getOutsideSearches: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description ok */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OutsideSearches"];
+                };
+            };
+        };
+    };
+    setOutsideSearches: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["OutsideChoice"];
+            };
+        };
+        responses: {
+            /** @description saved */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    listOutsideSearches: {
+        parameters: {
+            query?: {
+                /** @description Entries older than this one. */
+                before?: components["parameters"]["Before"];
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description ok */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OutsideLog"];
+                };
+            };
+        };
+    };
+    getKeptInside: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                matterId: components["parameters"]["MatterId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description ok */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["KeptInside"];
+                };
+            };
+        };
+    };
+    keepInside: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                matterId: components["parameters"]["MatterId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description saved */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    stopKeepingInside: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                matterId: components["parameters"]["MatterId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description saved */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    listCourts: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description ok */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CourtList"];
+                };
+            };
+        };
+    };
+    findCourtRecord: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CourtCase"];
+            };
+        };
+        responses: {
+            /** @description ok */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CourtRecord"];
+                };
+            };
+            /** @description the court's site did not answer */
+            502: {
                 headers: {
                     [name: string]: unknown;
                 };

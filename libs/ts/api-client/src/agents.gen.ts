@@ -1477,12 +1477,20 @@ export interface components {
             how: components["schemas"]["PlanDecisionHow"];
             /** @description What to change. Only for change. */
             text?: string;
+            /** @description The searches of the plan to send outside the firm, with the words to send. Only for approve. One left out is not sent. */
+            searches?: components["schemas"]["ChosenSearch"][];
+        };
+        ChosenSearch: {
+            id: string;
+            /** @description At most 16 words. */
+            words: string;
         };
         /** @enum {string} */
         PlanDecisionHow: "approve" | "change" | "reject";
         PlanDecision: {
             how: components["schemas"]["PlanDecisionHow"];
             text?: string;
+            searches?: components["schemas"]["ChosenSearch"][];
         };
         PlanCheck: {
             text: string;
@@ -1498,6 +1506,36 @@ export interface components {
             rules: string[];
             /** @description False once the plan was changed as often as it may be. */
             canChange: boolean;
+            /** @description What it would send outside the firm. Nothing leaves before the plan is approved with it. */
+            searches?: components["schemas"]["PlannedSearch"][];
+        };
+        PlannedSearch: {
+            id: string;
+            source: string;
+            sourceName: string;
+            court: string;
+            courtName: string;
+            /** @description Exactly what would leave. */
+            words: string;
+            /** @description The kinds of words our code took out: name, amount, date, number or words from the files. */
+            takenOut: string[];
+        };
+        /** @description Something to look at. Never a source of an answer. */
+        OutsideLead: {
+            title: string;
+            detail: string;
+            link: string;
+        };
+        OutsideSearch: {
+            id: string;
+            source: string;
+            court: string;
+            words: string;
+            /** @enum {string} */
+            state: "sent" | "failed" | "held";
+            /** @description Why it was held back: named, empty, points, unchecked or not_allowed. */
+            reason: string;
+            leads: components["schemas"]["OutsideLead"][];
         };
         CounterReply: {
             text: string;
@@ -1576,7 +1614,8 @@ export interface components {
         TaskEvent: {
             number: number;
             /** @enum {string} */
-            kind: "step" | "note" | "plan" | "message" | "question" | "reply" | "paragraph" | "part" | "table" | "draft" | "contract" | "proposed_plan" | "plan_decision" | "counterpoint" | "second_reading" | "written_document";
+            kind: "step" | "note" | "plan" | "message" | "question" | "reply" | "paragraph" | "part" | "table" | "draft" | "contract" | "proposed_plan" | "plan_decision" | "counterpoint" | "second_reading" | "written_document" | "outside_search";
+            outsideSearch?: components["schemas"]["OutsideSearch"];
             /** @description Which one was written. Its title and words are only for who may open it. */
             writtenDocument?: {
                 /** Format: uuid */

@@ -33,6 +33,11 @@ the code would differ, the screen's word wins.
 | A document written without a template | document, Made by legalAI | `kind: document`, `/matters/{id}/written-documents`, `/written-documents/{documentId}`, `writtenDocument` | `agents.written_documents`, `written_versions`, event and recipe `written_document` | `WrittenDocument`, package `written` |
 | A thread without a matter | a question of law, No matter | `/questions`, no `matterId` | `research` rows whose `matter_id` is empty | `uuid.Nil` as the matter |
 | Another matter a thread may read | a second matter, Add a matter, Compare with another matter; Two matters in one thread in the Control center | `secondMatterId`, `/two-matters`, `twoMatters` | `second_matter_id`, `core.firms.two_matters`, `core.matters_read_together` | `Second`, `secondMatterId` |
+| A search that leaves the firm | an outside search, Outside searches in the Control center | `/outside-searches`, `outsideSearches`, `searches` on a plan | `core.firms.outside_searches`, `core.firms.outside_sources`, `core.outside_searches` | package `outside`, `OutsideSearch` |
+| What an outside search found | a lead, never a source | `leads` | event `outside_search` | `Lead`, `OutsideLead` |
+| The only service that reaches the internet | not shown | none | none | service and package `outbound` |
+| A matter for which nothing is searched outside | Never search outside | `/matters/{matterId}/kept-inside`, `keptInside` | `core.matters_kept_inside` | `KeptInside` |
+| A case as its court's site shows it | the court's record, Start from a court record | `/courts`, `/court-record` | not kept | `CourtRecord` |
 | A thread kept at the top | pinned, the star | `/threads/{threadId}/pin`, `pinned` | `research.thread_pins` | `ListedThread` |
 | Everything a person can find | Search | `/search`, `/threads/search` | not kept | `Search`, `SearchThreads` |
 | What waits for a person, and what is new for them | the bell, Waiting for you | `/waiting`, `news`, `/waiting/seen` | `agents.waiting_seen` | `News` |

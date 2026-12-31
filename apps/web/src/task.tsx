@@ -5,6 +5,7 @@ import { useEffect, useRef, useState } from "react";
 import { caseTitle } from "./format";
 import { CounterpointList } from "./counterview";
 import { PartList } from "./parts";
+import { OutsideResults } from "./outside";
 import { PlanCard, SecondReader } from "./plan";
 import { SectionNotesView } from "./sections";
 import { ProposedDraftCard, ProposedReviewCard } from "./proposed";
@@ -230,6 +231,7 @@ export function TaskBlock({
       {v.proposed.map((p) => (
         <PlanCard key={p.id} taskId={task.id} plan={p} canEdit={canEdit} open={open && p === plan} />
       ))}
+      <OutsideResults all={v.outside} />
       {(stop.error ?? tell.error) && <ErrorNote error={stop.error ?? tell.error} />}
       {open
         ? items

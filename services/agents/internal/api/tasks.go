@@ -412,6 +412,26 @@ func (s *server) ReplyToTask(ctx context.Context, r ReplyToTaskRequestObject) (R
 	return ReplyToTask202Response{}, s.Jobs.Tell(ctx, r.TaskId, tasks.Replied)
 }
 
+// chosenSearches are those the lawyer ticked, with the words as they stand. One that is
+// left out is not sent.
+func chosenSearches(how string, all *[]ChosenSearch) ([]tasks.SentSearch, error) {
+	if all == nil || len(*all) == 0 {
+		return nil, nil
+	}
+	if how != tasks.Approve {
+		return nil, errInvalid
+	}
+	out := []tasks.SentSearch{}
+	for _, one := range *all {
+		words := strings.Join(strings.Fields(one.Words), " ")
+		if words == "" || len(strings.Fields(words)) > tasks.MostWords || utf8.RuneCountInString(words) > tasks.MostSearch || slices.ContainsFunc(out, func(s tasks.SentSearch) bool { return s.ID == one.Id }) {
+			return nil, errInvalid
+		}
+		out = append(out, tasks.SentSearch{ID: one.Id, Words: words})
+	}
+	return out, nil
+}
+
 func (s *server) DecidePlan(ctx context.Context, req DecidePlanRequestObject) (DecidePlanResponseObject, error) {
 	how, said := string(req.Body.How), ""
 	if how != tasks.Approve && how != tasks.Change && how != tasks.Reject {
@@ -425,6 +445,10 @@ func (s *server) DecidePlan(ctx context.Context, req DecidePlanRequestObject) (D
 		if said, err = text(*req.Body.Text, 1000); err != nil {
 			return nil, err
 		}
+	}
+	send, err := chosenSearches(how, req.Body.Searches)
+	if err != nil {
+		return nil, err
 	}
 	who := authz.From(ctx)
 	if err := s.DB.Write(ctx, who, func(tx pgx.Tx) error {
@@ -446,6 +470,11 @@ func (s *server) DecidePlan(ctx context.Context, req DecidePlanRequestObject) (D
 		if how == tasks.Approve && !shown.ProposedPlan.Passes() || how == tasks.Change && !shown.ProposedPlan.CanChange {
 			return errInvalid
 		}
+		for _, one := range send {
+			if !slices.ContainsFunc(shown.ProposedPlan.Searches, func(p tasks.PlannedSearch) bool { return p.ID == one.ID }) {
+				return errInvalid
+			}
+		}
 		if _, err := tx.Exec(ctx, `UPDATE agents.steps SET status='done', result=$2 WHERE id=$1`, req.Body.PlanId, how); err != nil {
 			return err
 		}
@@ -455,6 +484,9 @@ func (s *server) DecidePlan(ctx context.Context, req DecidePlanRequestObject) (D
 		decision := map[string]any{"how": how}
 		if said != "" {
 			decision["text"] = said
+		}
+		if len(send) > 0 {
+			decision["searches"] = send
 		}
 		_, err := tasks.Show(ctx, tx, who.FirmID(), matter, req.TaskId.String(), "plan_decision:"+req.Body.PlanId.String(), "plan_decision", map[string]any{"planDecision": decision})
 		if err != nil {

@@ -4,6 +4,7 @@ import { Link, useNavigate } from "@tanstack/react-router";
 import { type FormEvent, useState } from "react";
 import { canEdit, useClients } from "./data";
 import { kinds } from "./format";
+import { CourtLookup, partiesOf, useCourts } from "./outside";
 import { Button, Eyebrow, Field, ErrorNote } from "./ui";
 
 /** The words of a new matter's form, as the lawyer sees them. */
@@ -85,6 +86,8 @@ export function NewMatter({ client, onCancel }: { client?: Client; onCancel: () 
   const [f, setF] = useState<Form>({ ...blank, client: client?.name ?? "" });
   const [more, setMore] = useState(false);
   const [describe, setDescribe] = useState(false);
+  const [lookUp, setLookUp] = useState(false);
+  const courts = useCourts();
   const [words, setWords] = useState("");
   const [made, setMade] = useState<string>();
   const set = (k: keyof Form) => (e: { target: { value: string } }) => setF({ ...f, [k]: e.target.value });
@@ -168,14 +171,53 @@ export function NewMatter({ client, onCancel }: { client?: Client; onCancel: () 
               </Button>
             </div>
           </div>
+        ) : lookUp ? (
+          <CourtLookup
+            onCancel={() => setLookUp(false)}
+            onUse={(r, side) => {
+              const ours = partiesOf(r, side),
+                other = partiesOf(r, side === "petitioner" ? "respondent" : "petitioner");
+              setF({
+                ...f,
+                client: client?.name ?? (ours[0] || f.client).slice(0, 200),
+                name: r.title.slice(0, 200) || f.name,
+                kind: "litigation",
+                opposing: other.join(", ").slice(0, 200),
+                court: r.court.slice(0, 200),
+                number: r.caseNumber.slice(0, 100),
+                side,
+                about: [
+                  f.about.trim(),
+                  r.filedOn && `Filed on ${r.filedOn}.`,
+                  r.nextHearing && `Next hearing on ${r.nextHearing}.`,
+                ]
+                  .filter(Boolean)
+                  .join(" ")
+                  .slice(0, 2000),
+              });
+              setMore(true);
+              setLookUp(false);
+            }}
+          />
         ) : (
-          <button
-            type="button"
-            onClick={() => setDescribe(true)}
-            className="cursor-pointer border-0 bg-transparent p-0 text-[13px] text-soft underline underline-offset-2 hover:text-ink"
-          >
-            Start from a description
-          </button>
+          <div className="flex flex-wrap gap-4">
+            {[
+              { name: "Start from a description", go: setDescribe, shown: true },
+              { name: "Start from a court record", go: setLookUp, shown: courts.length > 0 },
+            ].map(
+              (w) =>
+                w.shown && (
+                  <button
+                    key={w.name}
+                    type="button"
+                    onClick={() => w.go(true)}
+                    className="cursor-pointer border-0 bg-transparent p-0 text-[13px] text-soft underline underline-offset-2 hover:text-ink"
+                  >
+                    {w.name}
+                  </button>
+                ),
+            )}
+          </div>
         )}
       </div>
       {!client && (

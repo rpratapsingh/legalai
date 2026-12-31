@@ -5,6 +5,7 @@ import { Button, Eyebrow, Field, ErrorNote, Waiting } from "./ui";
 
 const jobs: Record<string, string> = {
   scope_check: "Checking that a request is legal work",
+  search_check: "Checking searches before they leave",
   research_answer: "Answers",
   legal_reasoning: "Legal reasoning",
   claim_support: "Checking sources",

@@ -25,9 +25,9 @@ const (
 
 var logKinds = map[ActivityKind][]string{
 	ActivitySignin:    {"session"},
-	ActivityUse:       {"matter.opened", "matter.read_with", "question", "source", "files", "work", "record"},
+	ActivityUse:       {"matter.opened", "matter.read_with", "question", "source", "files", "work", "record", "outside"},
 	ActivityFiles:     {"file", "folder"},
-	ActivityAccess:    {"matter.created", "matter.edited", "firm", "client", "member", "group", "owner", "wall", "person", "sync", "usage"},
+	ActivityAccess:    {"matter.created", "matter.edited", "matter.kept_inside", "matter.not_kept_inside", "firm", "client", "member", "group", "owner", "wall", "person", "sync", "usage"},
 	ActivityDeletions: {"deletion", "hold"},
 	ActivityExports:   {"file", "log"},
 	ActivityLibrary:   {"library"},
@@ -118,6 +118,7 @@ type logDetail struct {
 	Admin, Active, In        *bool
 	Automatic                *bool // the firm's switch for work legalAI does by itself
 	Allowed                  *bool // the firm's switch for a thread that reads two matters
+	Outside                  *bool // the firm's switch for searches outside
 	What, Format, Kind, Role string
 	On, How                  string // a lawyer's decision on the AI's work
 	Files                    []uuid.UUID
@@ -235,6 +236,20 @@ func said(action, about string, detail logDetail) string {
 			return "Let a thread read two matters"
 		}
 		return "Stopped threads from reading two matters"
+	case "firm.outside_searches":
+		if isSet(detail.Outside) {
+			return fmt.Sprintf("Let legalAI search outside the firm, sources allowed: %d", detail.Entries)
+		}
+		return "Stopped searches outside the firm"
+	case "matter.kept_inside":
+		return "Never search outside: turned on for this matter"
+	case "matter.not_kept_inside":
+		return "Never search outside: turned off for this matter"
+	case "outside.search":
+		if detail.How == "held" {
+			return "A search outside the firm was held back"
+		}
+		return "Sent a search outside the firm"
 	case "firm.automatic_work":
 		if detail.Automatic != nil && *detail.Automatic {
 			return "Let legalAI work by itself after files are added"

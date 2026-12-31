@@ -270,6 +270,22 @@ t = post(base + "/tasks", {"id": new(), "confirmed": True, **letter})
 out["threads"]["document"] = t["threadId"]
 planned = {"text": "Was the notice to the supplier sent in time?", "planFirst": True}
 out["threads"]["plan"] = post(base + "/tasks", {"id": new(), "confirmed": True, **planned})["threadId"]
+# As above: on only while this plan is drawn up.
+sources = [s["id"] for s in nina.call("GET", CORE + "/outside-searches")[1]["sources"]]
+nina.call("PUT", CORE + "/outside-searches", {"on": True, "sources": sources})
+planned["text"] = (
+    "Look outside for judgments on late delivery of machinery that Example Textiles bought for Rs 10,50,000"
+)
+t = post(base + "/tasks", {"id": new(), "confirmed": True, **planned})
+out["threads"]["outside"] = t["threadId"]
+wait(
+    "the plan with a search",
+    lambda: (
+        nina.call("GET", f"{base}/threads/{t['threadId']}/tasks")[1]["tasks"][-1]["status"] not in ("queued", "working")
+        or None
+    ),
+)
+nina.call("PUT", CORE + "/outside-searches", {"on": False, "sources": []})
 out["run"], out["table"], out["draft"], out["review"] = new(), new(), new(), new()
 post(base + "/chronology-runs", {"id": out["run"], "recipe": "chronology"})
 wait(

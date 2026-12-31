@@ -143,6 +143,24 @@ spec:
           volumeMounts: [{ name: config, mountPath: /etc/scanner }]
       volumes: [{ name: config, configMap: { name: scanner } }]
 ---
+apiVersion: v1
+kind: Service
+metadata: { name: standin, namespace: deps }
+spec: { selector: { app: standin }, ports: [{ port: 5559 }] }
+---
+# Plays Indian Kanoon, an official site and a court's site, on our own image.
+apiVersion: v1
+kind: Pod
+metadata: { name: standin, namespace: deps, labels: { app: standin, image: ours } }
+spec:
+  terminationGracePeriodSeconds: 1
+  containers:
+    - name: standin
+      image: legalai/standin:dev
+      imagePullPolicy: Never
+      env: [{ name: STANDIN_ADDR, value: ":5559" }]
+      readinessProbe: { tcpSocket: { port: 5559 }, periodSeconds: 2 }
+---
 # A person's computer, outside the product's own network rules. It may kill
 # copies of services, to test recovery.
 apiVersion: v1
@@ -182,5 +200,6 @@ spec:
         - { name: S3_QUARANTINE_BUCKET, value: legalai-quarantine }
         - { name: S3_DOCUMENTS_BUCKET, value: legalai-documents }
         - { name: SCANNING, value: "on" }   # so the flow tests check malware too
+        - { name: STANDIN_URL, value: "http://standin.deps:5559" }
       volumeMounts: [{ name: flow, mountPath: /flow }]
   volumes: [{ name: flow, configMap: { name: flow } }]

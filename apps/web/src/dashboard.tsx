@@ -6,6 +6,7 @@ import { canEdit } from "./data";
 import { day } from "./format";
 import { MatterDetailsView } from "./matterform";
 import { SourcePanel } from "./thread";
+import { NeverOutside } from "./outside";
 import { CompareMatters } from "./twomatters";
 import { Button, Eyebrow, ErrorNote, Label, Waiting } from "./ui";
 
@@ -133,6 +134,7 @@ export function Dashboard({ matter }: { matter: Matter }) {
         </section>
       )}
       <CompareMatters matter={matter} />
+      <NeverOutside matter={matter} />
       <MatterDetailsView matter={matter} />
       {source && <SourcePanel matterId={matter.id} source={source} onClose={() => setSource(undefined)} />}
     </div>

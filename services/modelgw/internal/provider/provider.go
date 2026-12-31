@@ -108,6 +108,9 @@ func (Fake) Generate(_ context.Context, r routes.Route, p Prompt, emit Emit) (Us
 	return Usage{Input: int64(len(p.System) / 4), Output: int64(len(words))}, nil
 }
 
+// outsideSource is the first source outside the firm that a planner is told of, and its first court.
+var outsideSource = regexp.MustCompile(`Sources outside the firm, by ID:\n- ([^:\n]+): [^;\n]*(?:; courts: (\S+) \()?`)
+
 var firstSource = regexp.MustCompile(`<source id="([^"]+)">\n(?:\([^)\n]*\)\n)?((?:\S+\s+){5,9})`)
 
 // played fills the two forms an answer needs, so tests cover the whole path: a
@@ -130,7 +133,19 @@ func played(prompt Prompt) string {
 		if _, change, ok := strings.Cut(asked, "The lawyer wants it changed:\n"); ok {
 			steps = append(steps, "Do this too: "+strings.TrimSpace(change))
 		}
-		b, _ := json.Marshal(map[string]any{"steps": steps, "assumptions": []string{"The files hold the whole correspondence."}})
+		plan := map[string]any{"steps": steps, "assumptions": []string{"The files hold the whole correspondence."}}
+		// Asked to look outside, it repeats the whole question, names and all: our code has to clean it.
+		_, question, _ := strings.Cut(asked, "The lawyer asks:\n")
+		question, _, _ = strings.Cut(question, "\n")
+		if from := outsideSource.FindStringSubmatch(asked); from != nil && strings.HasPrefix(question, "Look outside for ") {
+			words := strings.TrimPrefix(question, "Look outside for ")
+			plan["searches"] = []map[string]string{{"source": from[1], "court": from[2], "words": words}}
+		}
+		b, _ := json.Marshal(plan)
+		return string(b)
+	}
+	if strings.Contains(string(prompt.Schema), `"points_at_someone"`) { // the second check of a search
+		b, _ := json.Marshal(map[string]bool{"points_at_someone": strings.Contains(prompt.Messages[len(prompt.Messages)-1].Text(), "our own warehouse")})
 		return string(b)
 	}
 	found := firstSource.FindStringSubmatch(prompt.System)

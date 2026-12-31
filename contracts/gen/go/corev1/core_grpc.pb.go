@@ -1745,6 +1745,196 @@ var MatterService_ServiceDesc = grpc.ServiceDesc{
 }
 
 const (
+	OutsideService_ListOutsideSources_FullMethodName = "/legalai.core.v1.OutsideService/ListOutsideSources"
+	OutsideService_CleanSearch_FullMethodName        = "/legalai.core.v1.OutsideService/CleanSearch"
+	OutsideService_SendSearch_FullMethodName         = "/legalai.core.v1.OutsideService/SendSearch"
+)
+
+// OutsideServiceClient is the client API for OutsideService service.
+//
+// For semantics around ctx use and closing/ending streaming RPCs, please refer to https://pkg.go.dev/google.golang.org/grpc/?tab=doc#ClientConn.NewStream.
+//
+// The one way out of the firm, for searches a lawyer approved. Core cleans the words,
+// writes the log and only then asks the service that may reach the internet.
+type OutsideServiceClient interface {
+	// The sources that may be asked for this matter now. Empty when it is switched off.
+	ListOutsideSources(ctx context.Context, in *ListOutsideSourcesRequest, opts ...grpc.CallOption) (*ListOutsideSourcesResponse, error)
+	// Takes out what could point at the matter. Nothing is sent and nothing is logged.
+	CleanSearch(ctx context.Context, in *CleanSearchRequest, opts ...grpc.CallOption) (*CleanSearchResponse, error)
+	// Sends one search, or holds it back when cleaning would still change it.
+	SendSearch(ctx context.Context, in *SendSearchRequest, opts ...grpc.CallOption) (*SendSearchResponse, error)
+}
+
+type outsideServiceClient struct {
+	cc grpc.ClientConnInterface
+}
+
+func NewOutsideServiceClient(cc grpc.ClientConnInterface) OutsideServiceClient {
+	return &outsideServiceClient{cc}
+}
+
+func (c *outsideServiceClient) ListOutsideSources(ctx context.Context, in *ListOutsideSourcesRequest, opts ...grpc.CallOption) (*ListOutsideSourcesResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(ListOutsideSourcesResponse)
+	err := c.cc.Invoke(ctx, OutsideService_ListOutsideSources_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *outsideServiceClient) CleanSearch(ctx context.Context, in *CleanSearchRequest, opts ...grpc.CallOption) (*CleanSearchResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(CleanSearchResponse)
+	err := c.cc.Invoke(ctx, OutsideService_CleanSearch_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *outsideServiceClient) SendSearch(ctx context.Context, in *SendSearchRequest, opts ...grpc.CallOption) (*SendSearchResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(SendSearchResponse)
+	err := c.cc.Invoke(ctx, OutsideService_SendSearch_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+// OutsideServiceServer is the server API for OutsideService service.
+// All implementations must embed UnimplementedOutsideServiceServer
+// for forward compatibility.
+//
+// The one way out of the firm, for searches a lawyer approved. Core cleans the words,
+// writes the log and only then asks the service that may reach the internet.
+type OutsideServiceServer interface {
+	// The sources that may be asked for this matter now. Empty when it is switched off.
+	ListOutsideSources(context.Context, *ListOutsideSourcesRequest) (*ListOutsideSourcesResponse, error)
+	// Takes out what could point at the matter. Nothing is sent and nothing is logged.
+	CleanSearch(context.Context, *CleanSearchRequest) (*CleanSearchResponse, error)
+	// Sends one search, or holds it back when cleaning would still change it.
+	SendSearch(context.Context, *SendSearchRequest) (*SendSearchResponse, error)
+	mustEmbedUnimplementedOutsideServiceServer()
+}
+
+// UnimplementedOutsideServiceServer must be embedded to have
+// forward compatible implementations.
+//
+// NOTE: this should be embedded by value instead of pointer to avoid a nil
+// pointer dereference when methods are called.
+type UnimplementedOutsideServiceServer struct{}
+
+func (UnimplementedOutsideServiceServer) ListOutsideSources(context.Context, *ListOutsideSourcesRequest) (*ListOutsideSourcesResponse, error) {
+	return nil, status.Error(codes.Unimplemented, "method ListOutsideSources not implemented")
+}
+func (UnimplementedOutsideServiceServer) CleanSearch(context.Context, *CleanSearchRequest) (*CleanSearchResponse, error) {
+	return nil, status.Error(codes.Unimplemented, "method CleanSearch not implemented")
+}
+func (UnimplementedOutsideServiceServer) SendSearch(context.Context, *SendSearchRequest) (*SendSearchResponse, error) {
+	return nil, status.Error(codes.Unimplemented, "method SendSearch not implemented")
+}
+func (UnimplementedOutsideServiceServer) mustEmbedUnimplementedOutsideServiceServer() {}
+func (UnimplementedOutsideServiceServer) testEmbeddedByValue()                        {}
+
+// UnsafeOutsideServiceServer may be embedded to opt out of forward compatibility for this service.
+// Use of this interface is not recommended, as added methods to OutsideServiceServer will
+// result in compilation errors.
+type UnsafeOutsideServiceServer interface {
+	mustEmbedUnimplementedOutsideServiceServer()
+}
+
+func RegisterOutsideServiceServer(s grpc.ServiceRegistrar, srv OutsideServiceServer) {
+	// If the following call panics, it indicates UnimplementedOutsideServiceServer was
+	// embedded by pointer and is nil.  This will cause panics if an
+	// unimplemented method is ever invoked, so we test this at initialization
+	// time to prevent it from happening at runtime later due to I/O.
+	if t, ok := srv.(interface{ testEmbeddedByValue() }); ok {
+		t.testEmbeddedByValue()
+	}
+	s.RegisterService(&OutsideService_ServiceDesc, srv)
+}
+
+func _OutsideService_ListOutsideSources_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(ListOutsideSourcesRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(OutsideServiceServer).ListOutsideSources(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: OutsideService_ListOutsideSources_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(OutsideServiceServer).ListOutsideSources(ctx, req.(*ListOutsideSourcesRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _OutsideService_CleanSearch_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(CleanSearchRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(OutsideServiceServer).CleanSearch(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: OutsideService_CleanSearch_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(OutsideServiceServer).CleanSearch(ctx, req.(*CleanSearchRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _OutsideService_SendSearch_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(SendSearchRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(OutsideServiceServer).SendSearch(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: OutsideService_SendSearch_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(OutsideServiceServer).SendSearch(ctx, req.(*SendSearchRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+// OutsideService_ServiceDesc is the grpc.ServiceDesc for OutsideService service.
+// It's only intended for direct use with grpc.RegisterService,
+// and not to be introspected or modified (even as a copy)
+var OutsideService_ServiceDesc = grpc.ServiceDesc{
+	ServiceName: "legalai.core.v1.OutsideService",
+	HandlerType: (*OutsideServiceServer)(nil),
+	Methods: []grpc.MethodDesc{
+		{
+			MethodName: "ListOutsideSources",
+			Handler:    _OutsideService_ListOutsideSources_Handler,
+		},
+		{
+			MethodName: "CleanSearch",
+			Handler:    _OutsideService_CleanSearch_Handler,
+		},
+		{
+			MethodName: "SendSearch",
+			Handler:    _OutsideService_SendSearch_Handler,
+		},
+	},
+	Streams:  []grpc.StreamDesc{},
+	Metadata: "legalai/core/v1/core.proto",
+}
+
+const (
 	LibraryService_ListApproved_FullMethodName = "/legalai.core.v1.LibraryService/ListApproved"
 	LibraryService_ReadApproved_FullMethodName = "/legalai.core.v1.LibraryService/ReadApproved"
 )

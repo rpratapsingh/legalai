@@ -27,6 +27,15 @@ const shots = [
   ["agent", `${m}/threads/${d.threads.agent}`, null, ["text:Worked through"]],
   ["part", `${m}/threads/${d.threads.agent}`, null, ["text:letter from the supplier.docx"]],
   ["plan", `${m}/threads/${d.threads.plan}`, "Approve and start"],
+  // The second one sends the search, so the first works once for each demo matter.
+  ["outside-plan", `${m}/threads/${d.threads.outside}`, "Tick the ones to send", ["tick"]],
+  ["outside", `${m}/threads/${d.threads.outside}`, "Tick the ones to send", ["tick", "text:Approve and send"]],
+  [
+    "court-record",
+    `/clients/${d.client}`,
+    "Loom supply dispute",
+    ["text:Create matter", "text:Start from a court record"],
+  ],
   ["counterview", `${m}/threads/${d.threads.counterview}`, "What the other side could argue"],
   ["document", `${m}/threads/${d.threads.document}`, null, ["text:Open#last"]],
   ["work", `${m}/work`, "looms"],
@@ -57,6 +66,7 @@ const shots = [
   ["admin-holds", "/control", "Arjun", ["text:Legal holds"]],
   ["admin-usage", "/control", "Arjun", ["text:Usage"]],
   ["admin-rules", "/control", "Arjun", ["text:Review rules"]],
+  ["admin-outside", "/control", "Arjun", ["text:Outside searches"]],
   ["admin-signin", "/control", "Arjun", ["text:Sign-in"]],
   ["admin-log", "/control", "Arjun", ["text:Activity#last"]],
 ];
@@ -141,6 +151,7 @@ async function open(width = 1360, height = 850) {
 const settled = "!/(Loading|Opening|Checking the next point)…?/.test(document.body.innerText)";
 const finders = {
   bell: `[...document.querySelectorAll('button[aria-label^="Waiting for you"]')].find((b) => b.offsetParent)`,
+  tick: `document.querySelector("fieldset input[type=checkbox]")`,
   source: `[...document.querySelectorAll("article ul button")].at(0)`,
   cell: `[...document.querySelectorAll("table td button")].find((b) => /2024|Rs|INR/.test(b.innerText))`,
   "answer-call": `[...document.querySelectorAll("table tr")].find((r) => /Answers/.test(r.innerText))?.querySelector("button")`,
@@ -166,10 +177,17 @@ async function signIn(page, email, name) {
 }
 
 /** The firm's switch, off by default. Off, such a thread can only be read. */
-const twoMatters = (page, on) =>
+const firmSwitch = (page, path, body) =>
   page.js(
-    `fetch("/api/core/v1/two-matters", { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ on: ${on} }) }).then((r) => { if (!r.ok) throw new Error(r.status); })`,
+    `fetch("/api/core/v1/${path}", { method: "PUT", headers: { "Content-Type": "application/json" }, body: ${JSON.stringify(JSON.stringify(body))} }).then((r) => { if (!r.ok) throw new Error(r.status); })`,
   );
+const twoMatters = (page, on) => firmSwitch(page, "two-matters", { on });
+const outside = (page, on) =>
+  firmSwitch(page, "outside-searches", {
+    on,
+    sources: on ? ["indian_kanoon", "example_board", "example_court"] : [],
+  });
+const needsOutside = ["outside-plan", "outside", "court-record", "admin-outside"];
 
 try {
   const wanted = (name) => !only || only.split(",").includes(name);
@@ -178,6 +196,7 @@ try {
   for (const [name, path, words, clicks = []] of shots) {
     if (!wanted(name)) continue;
     if (name === "two-matters") await twoMatters(page, true);
+    if (needsOutside.includes(name)) await outside(page, true);
     await page.go(path);
     if (words) await page.until(`document.body.innerText.includes(${JSON.stringify(words)})`, `${name}: ${words}`);
     await page.until(settled, name);
@@ -193,12 +212,14 @@ try {
       }
       await page.until(`!!(${finder(c)})`, `${name}: ${c}`);
       await page.js(`(${finder(c)})?.click()`);
+      if (c === "tick") await page.js(`(${finder(c)}).closest("fieldset").scrollIntoView({ block: "center" })`);
       await sleep(600);
     }
     await page.until(settled, name);
     await sleep(500);
     await page.picture(name);
     if (name === "two-matters") await twoMatters(page, false);
+    if (needsOutside.includes(name)) await outside(page, false);
   }
   if (wanted("settings")) {
     const other = await open();

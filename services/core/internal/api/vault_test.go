@@ -28,6 +28,7 @@ import (
 	"legalai.local/legalai/libs/go/firmdb"
 	"legalai.local/legalai/libs/go/testdb"
 	"legalai.local/legalai/services/core/internal/jobs"
+	"legalai.local/legalai/services/core/internal/outside"
 	"legalai.local/legalai/services/core/migrations"
 )
 
@@ -162,7 +163,7 @@ func newVault(t *testing.T) *vault {
 	v.sql("INSERT INTO core.matter_members VALUES ($1,$2,$3,'viewer')", v.firm, v.matter, v.vera)
 	var pub ed25519.PublicKey
 	pub, v.key, _ = ed25519.GenerateKey(nil)
-	v.h = New(db, &fakes{}, jobs.Starter{Temporal: v.temporal}, v.search, v.unlock, v.word, nil, pub)
+	v.h = New(db, &fakes{}, jobs.Starter{Temporal: v.temporal}, v.search, v.unlock, v.word, nil, &outside.Gate{DB: db, Files: v.search}, pub)
 	return v
 }
 

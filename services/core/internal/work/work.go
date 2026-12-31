@@ -41,7 +41,7 @@ func Guard(key ed25519.PublicKey) grpc.UnaryServerInterceptor {
 		service, _, _ := strings.Cut(strings.TrimPrefix(info.FullMethod, "/"), "/")
 		if service == pb.MatterService_ServiceDesc.ServiceName || service == pb.LibraryService_ServiceDesc.ServiceName ||
 			service == pb.ActivityService_ServiceDesc.ServiceName || service == pb.DecisionService_ServiceDesc.ServiceName ||
-			service == pb.PreferenceService_ServiceDesc.ServiceName {
+			service == pb.PreferenceService_ServiceDesc.ServiceName || service == pb.OutsideService_ServiceDesc.ServiceName {
 			return need(ctx, in, info, next)
 		}
 		return next(ctx, in)

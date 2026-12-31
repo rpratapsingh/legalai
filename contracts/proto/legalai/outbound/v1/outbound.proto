@@ -1,0 +1,30 @@
+syntax = "proto3";
+package legalai.outbound.v1;
+option go_package = "legalai.local/legalai/contracts/gen/go/outboundv1;outboundv1";
+
+// The only service that may reach the internet. Only core calls it, after it has
+// cleaned the words and written them to the log. It knows no matter and keeps nothing.
+service OutboundService {
+  // What our own settings name. Nothing else can be reached.
+  rpc ListSources(ListSourcesRequest) returns (ListSourcesResponse);
+  rpc Search(SearchRequest) returns (SearchResponse);
+  // The public details of one case, from a court's official site.
+  rpc FindCase(FindCaseRequest) returns (FindCaseResponse);
+}
+message ListSourcesRequest {}
+message ListSourcesResponse { repeated Source sources = 1; }
+message Source {
+  string id = 1;
+  string name = 2;
+  string kind = 3;           // judgments, site or court
+  repeated Choice courts = 4; // of judgments: a search must name one
+  repeated Choice case_types = 5; // of a court: as its site writes them
+}
+message Choice { string id = 1; string name = 2; }
+message SearchRequest { string source = 1; string court = 2; string words = 3; }
+message SearchResponse { repeated Lead leads = 1; }
+// Something to look at. It is never a source of an answer.
+message Lead { string title = 1; string detail = 2; string link = 3; }
+message FindCaseRequest { string source = 1; string case_type = 2; string number = 3; int32 year = 4; }
+// Any of it may be empty. NOT_FOUND when the court's site shows no such case.
+message FindCaseResponse { string title = 1; repeated string petitioners = 2; repeated string respondents = 3; string court = 4; string case_number = 5; string filed_on = 6; string next_hearing = 7; string link = 8; }

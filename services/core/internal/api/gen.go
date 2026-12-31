@@ -323,6 +323,81 @@ func (e MatterFileFigures) Valid() bool {
 	}
 }
 
+// Defines values for OutsideSearchReason.
+const (
+	HeldEmpty      OutsideSearchReason = "empty"
+	HeldNamed      OutsideSearchReason = "named"
+	HeldNot        OutsideSearchReason = ""
+	HeldNotAllowed OutsideSearchReason = "not_allowed"
+	HeldPoints     OutsideSearchReason = "points"
+	HeldUnchecked  OutsideSearchReason = "unchecked"
+)
+
+// Valid indicates whether the value is a known member of the OutsideSearchReason enum.
+func (e OutsideSearchReason) Valid() bool {
+	switch e {
+	case HeldEmpty:
+		return true
+	case HeldNamed:
+		return true
+	case HeldNot:
+		return true
+	case HeldNotAllowed:
+		return true
+	case HeldPoints:
+		return true
+	case HeldUnchecked:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for OutsideSearchState.
+const (
+	OutsideFailed  OutsideSearchState = "failed"
+	OutsideHeld    OutsideSearchState = "held"
+	OutsideSending OutsideSearchState = "sending"
+	OutsideSent    OutsideSearchState = "sent"
+)
+
+// Valid indicates whether the value is a known member of the OutsideSearchState enum.
+func (e OutsideSearchState) Valid() bool {
+	switch e {
+	case OutsideFailed:
+		return true
+	case OutsideHeld:
+		return true
+	case OutsideSending:
+		return true
+	case OutsideSent:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for OutsideSourceKind.
+const (
+	OutsideCourt     OutsideSourceKind = "court"
+	OutsideJudgments OutsideSourceKind = "judgments"
+	OutsideSite      OutsideSourceKind = "site"
+)
+
+// Valid indicates whether the value is a known member of the OutsideSourceKind enum.
+func (e OutsideSourceKind) Valid() bool {
+	switch e {
+	case OutsideCourt:
+		return true
+	case OutsideJudgments:
+		return true
+	case OutsideSite:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for ReadingState.
 const (
 	Corrected ReadingState = "corrected"
@@ -537,6 +612,39 @@ type Client struct {
 // ClientList defines model for ClientList.
 type ClientList struct {
 	Clients []Client `json:"clients"`
+}
+
+// Court defines model for Court.
+type Court struct {
+	CaseTypes []string `json:"caseTypes"`
+	Id        string   `json:"id"`
+	Name      string   `json:"name"`
+}
+
+// CourtCase defines model for CourtCase.
+type CourtCase struct {
+	CaseType string `json:"caseType"`
+	Court    string `json:"court"`
+	Number   string `json:"number"`
+	Year     int    `json:"year"`
+}
+
+// CourtList defines model for CourtList.
+type CourtList struct {
+	Courts []Court `json:"courts"`
+}
+
+// CourtRecord defines model for CourtRecord.
+type CourtRecord struct {
+	CaseNumber string `json:"caseNumber"`
+	Court      string `json:"court"`
+
+	// FiledOn As the court writes it.
+	FiledOn     string   `json:"filedOn"`
+	NextHearing string   `json:"nextHearing"`
+	Petitioners []string `json:"petitioners"`
+	Respondents []string `json:"respondents"`
+	Title       string   `json:"title"`
 }
 
 // CreatedMatter defines model for CreatedMatter.
@@ -759,6 +867,13 @@ type GroupList struct {
 	Groups []Group `json:"groups"`
 }
 
+// KeptInside defines model for KeptInside.
+type KeptInside struct {
+	// MayStop This person may let the matter be searched for outside again.
+	MayStop bool `json:"mayStop"`
+	On      bool `json:"on"`
+}
+
 // Kind defines model for Kind.
 type Kind string
 
@@ -975,6 +1090,13 @@ type MatterFileList struct {
 	Files []MatterFile `json:"files"`
 }
 
+// MatterKeptInside defines model for MatterKeptInside.
+type MatterKeptInside struct {
+	Client   string             `json:"client"`
+	Matter   string             `json:"matter"`
+	MatterId openapi_types.UUID `json:"matterId"`
+}
+
 // MatterList defines model for MatterList.
 type MatterList struct {
 	Matters []Matter `json:"matters"`
@@ -995,6 +1117,9 @@ type Me struct {
 
 	// IsReviewer One of our own lawyers, who sees only the law review.
 	IsReviewer bool `json:"isReviewer"`
+
+	// OutsideSearches The firm lets legalAI search outside, each time after a lawyer approved the words.
+	OutsideSearches bool `json:"outsideSearches"`
 
 	// TwoMatters The firm lets a thread read a second matter.
 	TwoMatters bool `json:"twoMatters"`
@@ -1105,6 +1230,70 @@ type Orphan struct {
 type OrphanList struct {
 	Matters []Orphan `json:"matters"`
 }
+
+// OutsideChoice defines model for OutsideChoice.
+type OutsideChoice struct {
+	On bool `json:"on"`
+
+	// Sources The IDs of the sources the firm allows.
+	Sources []string `json:"sources"`
+}
+
+// OutsideLog defines model for OutsideLog.
+type OutsideLog struct {
+	More     bool            `json:"more"`
+	Searches []OutsideSearch `json:"searches"`
+}
+
+// OutsideSearch defines model for OutsideSearch.
+type OutsideSearch struct {
+	At     time.Time `json:"at"`
+	Client string    `json:"client"`
+	Court  string    `json:"court"`
+
+	// Matter Empty for a court record looked up before there was a matter.
+	Matter     string              `json:"matter"`
+	Number     int64               `json:"number"`
+	Reason     OutsideSearchReason `json:"reason"`
+	Restricted bool                `json:"restricted"`
+	Results    int                 `json:"results"`
+	Source     string              `json:"source"`
+	State      OutsideSearchState  `json:"state"`
+	Who        string              `json:"who"`
+
+	// Words As they were sent. In a search held back, what our code took out is named in its place, such as [name].
+	Words string `json:"words"`
+}
+
+// OutsideSearchReason defines model for OutsideSearch.Reason.
+type OutsideSearchReason string
+
+// OutsideSearchState defines model for OutsideSearch.State.
+type OutsideSearchState string
+
+// OutsideSearches defines model for OutsideSearches.
+type OutsideSearches struct {
+	// KeptInside By name, 200 at most.
+	KeptInside []MatterKeptInside `json:"keptInside"`
+
+	// More There are more matters kept inside than shown.
+	More bool `json:"more"`
+	On   bool `json:"on"`
+
+	// Sources While the service that knows them does not answer, only those the firm allows, by ID.
+	Sources []OutsideSource `json:"sources"`
+}
+
+// OutsideSource defines model for OutsideSource.
+type OutsideSource struct {
+	Allowed bool              `json:"allowed"`
+	Id      string            `json:"id"`
+	Kind    OutsideSourceKind `json:"kind"`
+	Name    string            `json:"name"`
+}
+
+// OutsideSourceKind defines model for OutsideSource.Kind.
+type OutsideSourceKind string
 
 // PeopleList defines model for PeopleList.
 type PeopleList struct {
@@ -1540,6 +1729,12 @@ type SetMemberJSONBody struct {
 	Role Role `json:"role"`
 }
 
+// ListOutsideSearchesParams defines parameters for ListOutsideSearches.
+type ListOutsideSearchesParams struct {
+	// Before Entries older than this one.
+	Before *Before `form:"before,omitempty" json:"before,omitempty"`
+}
+
 // SetLibraryApproverJSONBody defines body for SetLibraryApprover for application/json ContentType.
 type SetLibraryApproverJSONBody struct {
 	Approver bool `json:"approver"`
@@ -1618,6 +1813,9 @@ type SetAutomaticWorkJSONRequestBody = AutomaticWork
 // CreateClientJSONRequestBody defines body for CreateClient for application/json ContentType.
 type CreateClientJSONRequestBody = NewClient
 
+// FindCourtRecordJSONRequestBody defines body for FindCourtRecord for application/json ContentType.
+type FindCourtRecordJSONRequestBody = CourtCase
+
 // DecideDeletionJSONRequestBody defines body for DecideDeletion for application/json ContentType.
 type DecideDeletionJSONRequestBody DecideDeletionJSONBody
 
@@ -1684,6 +1882,9 @@ type SetMemberJSONRequestBody SetMemberJSONBody
 // DecideReadingJSONRequestBody defines body for DecideReading for application/json ContentType.
 type DecideReadingJSONRequestBody = ReadingDecision
 
+// SetOutsideSearchesJSONRequestBody defines body for SetOutsideSearches for application/json ContentType.
+type SetOutsideSearchesJSONRequestBody = OutsideChoice
+
 // AddPersonJSONRequestBody defines body for AddPerson for application/json ContentType.
 type AddPersonJSONRequestBody = NewPerson
 
@@ -1746,6 +1947,12 @@ type ServerInterface interface {
 
 	// (POST /v1/clients)
 	CreateClient(w http.ResponseWriter, r *http.Request)
+
+	// (POST /v1/court-record)
+	FindCourtRecord(w http.ResponseWriter, r *http.Request)
+
+	// (GET /v1/courts)
+	ListCourts(w http.ResponseWriter, r *http.Request)
 
 	// (GET /v1/deletions)
 	ListDeletions(w http.ResponseWriter, r *http.Request)
@@ -1900,6 +2107,15 @@ type ServerInterface interface {
 	// (PUT /v1/matters/{matterId}/groups/{groupId})
 	SetGroupRole(w http.ResponseWriter, r *http.Request, matterId MatterId, groupId openapi_types.UUID)
 
+	// (DELETE /v1/matters/{matterId}/kept-inside)
+	StopKeepingInside(w http.ResponseWriter, r *http.Request, matterId MatterId)
+
+	// (GET /v1/matters/{matterId}/kept-inside)
+	GetKeptInside(w http.ResponseWriter, r *http.Request, matterId MatterId)
+
+	// (PUT /v1/matters/{matterId}/kept-inside)
+	KeepInside(w http.ResponseWriter, r *http.Request, matterId MatterId)
+
 	// (DELETE /v1/matters/{matterId}/members/{personId})
 	RemoveMember(w http.ResponseWriter, r *http.Request, matterId MatterId, personId openapi_types.UUID)
 
@@ -1929,6 +2145,15 @@ type ServerInterface interface {
 
 	// (GET /v1/me)
 	GetMe(w http.ResponseWriter, r *http.Request)
+
+	// (GET /v1/outside-searches)
+	GetOutsideSearches(w http.ResponseWriter, r *http.Request)
+
+	// (PUT /v1/outside-searches)
+	SetOutsideSearches(w http.ResponseWriter, r *http.Request)
+
+	// (GET /v1/outside-searches/log)
+	ListOutsideSearches(w http.ResponseWriter, r *http.Request, params ListOutsideSearchesParams)
 
 	// (GET /v1/people)
 	ListPeople(w http.ResponseWriter, r *http.Request)
@@ -2051,6 +2276,16 @@ func (_ Unimplemented) ListClients(w http.ResponseWriter, r *http.Request) {
 
 // (POST /v1/clients)
 func (_ Unimplemented) CreateClient(w http.ResponseWriter, r *http.Request) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// (POST /v1/court-record)
+func (_ Unimplemented) FindCourtRecord(w http.ResponseWriter, r *http.Request) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// (GET /v1/courts)
+func (_ Unimplemented) ListCourts(w http.ResponseWriter, r *http.Request) {
 	w.WriteHeader(http.StatusNotImplemented)
 }
 
@@ -2309,6 +2544,21 @@ func (_ Unimplemented) SetGroupRole(w http.ResponseWriter, r *http.Request, matt
 	w.WriteHeader(http.StatusNotImplemented)
 }
 
+// (DELETE /v1/matters/{matterId}/kept-inside)
+func (_ Unimplemented) StopKeepingInside(w http.ResponseWriter, r *http.Request, matterId MatterId) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// (GET /v1/matters/{matterId}/kept-inside)
+func (_ Unimplemented) GetKeptInside(w http.ResponseWriter, r *http.Request, matterId MatterId) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// (PUT /v1/matters/{matterId}/kept-inside)
+func (_ Unimplemented) KeepInside(w http.ResponseWriter, r *http.Request, matterId MatterId) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
 // (DELETE /v1/matters/{matterId}/members/{personId})
 func (_ Unimplemented) RemoveMember(w http.ResponseWriter, r *http.Request, matterId MatterId, personId openapi_types.UUID) {
 	w.WriteHeader(http.StatusNotImplemented)
@@ -2356,6 +2606,21 @@ func (_ Unimplemented) TrashFile(w http.ResponseWriter, r *http.Request, matterI
 
 // (GET /v1/me)
 func (_ Unimplemented) GetMe(w http.ResponseWriter, r *http.Request) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// (GET /v1/outside-searches)
+func (_ Unimplemented) GetOutsideSearches(w http.ResponseWriter, r *http.Request) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// (PUT /v1/outside-searches)
+func (_ Unimplemented) SetOutsideSearches(w http.ResponseWriter, r *http.Request) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// (GET /v1/outside-searches/log)
+func (_ Unimplemented) ListOutsideSearches(w http.ResponseWriter, r *http.Request, params ListOutsideSearchesParams) {
 	w.WriteHeader(http.StatusNotImplemented)
 }
 
@@ -2748,6 +3013,34 @@ func (siw *ServerInterfaceWrapper) CreateClient(w http.ResponseWriter, r *http.R
 
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		siw.Handler.CreateClient(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// FindCourtRecord operation middleware
+func (siw *ServerInterfaceWrapper) FindCourtRecord(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.FindCourtRecord(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// ListCourts operation middleware
+func (siw *ServerInterfaceWrapper) ListCourts(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ListCourts(w, r)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -4229,6 +4522,84 @@ func (siw *ServerInterfaceWrapper) SetGroupRole(w http.ResponseWriter, r *http.R
 	handler.ServeHTTP(w, r)
 }
 
+// StopKeepingInside operation middleware
+func (siw *ServerInterfaceWrapper) StopKeepingInside(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "matterId" -------------
+	var matterId MatterId
+
+	err = runtime.BindStyledParameterWithOptions("simple", "matterId", chi.URLParam(r, "matterId"), &matterId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "matterId", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.StopKeepingInside(w, r, matterId)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// GetKeptInside operation middleware
+func (siw *ServerInterfaceWrapper) GetKeptInside(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "matterId" -------------
+	var matterId MatterId
+
+	err = runtime.BindStyledParameterWithOptions("simple", "matterId", chi.URLParam(r, "matterId"), &matterId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "matterId", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.GetKeptInside(w, r, matterId)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// KeepInside operation middleware
+func (siw *ServerInterfaceWrapper) KeepInside(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "matterId" -------------
+	var matterId MatterId
+
+	err = runtime.BindStyledParameterWithOptions("simple", "matterId", chi.URLParam(r, "matterId"), &matterId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "matterId", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.KeepInside(w, r, matterId)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
 // RemoveMember operation middleware
 func (siw *ServerInterfaceWrapper) RemoveMember(w http.ResponseWriter, r *http.Request) {
 
@@ -4522,6 +4893,67 @@ func (siw *ServerInterfaceWrapper) GetMe(w http.ResponseWriter, r *http.Request)
 
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		siw.Handler.GetMe(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// GetOutsideSearches operation middleware
+func (siw *ServerInterfaceWrapper) GetOutsideSearches(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.GetOutsideSearches(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// SetOutsideSearches operation middleware
+func (siw *ServerInterfaceWrapper) SetOutsideSearches(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.SetOutsideSearches(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// ListOutsideSearches operation middleware
+func (siw *ServerInterfaceWrapper) ListOutsideSearches(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params ListOutsideSearchesParams
+
+	// ------------- Optional query parameter "before" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "before", r.URL.Query(), &params.Before, runtime.BindQueryParameterOptions{Type: "integer", Format: "int64"})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "before"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "before", Err: err})
+		}
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ListOutsideSearches(w, r, params)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -5360,6 +5792,30 @@ func HandlerWithOptions(si ServerInterface, options ChiServerOptions) http.Handl
 		r.Put(options.BaseURL+"/v1/two-matters", wrapper.SetTwoMatters)
 	})
 	r.Group(func(r chi.Router) {
+		r.Get(options.BaseURL+"/v1/outside-searches", wrapper.GetOutsideSearches)
+	})
+	r.Group(func(r chi.Router) {
+		r.Put(options.BaseURL+"/v1/outside-searches", wrapper.SetOutsideSearches)
+	})
+	r.Group(func(r chi.Router) {
+		r.Get(options.BaseURL+"/v1/outside-searches/log", wrapper.ListOutsideSearches)
+	})
+	r.Group(func(r chi.Router) {
+		r.Delete(options.BaseURL+"/v1/matters/{matterId}/kept-inside", wrapper.StopKeepingInside)
+	})
+	r.Group(func(r chi.Router) {
+		r.Get(options.BaseURL+"/v1/matters/{matterId}/kept-inside", wrapper.GetKeptInside)
+	})
+	r.Group(func(r chi.Router) {
+		r.Put(options.BaseURL+"/v1/matters/{matterId}/kept-inside", wrapper.KeepInside)
+	})
+	r.Group(func(r chi.Router) {
+		r.Get(options.BaseURL+"/v1/courts", wrapper.ListCourts)
+	})
+	r.Group(func(r chi.Router) {
+		r.Post(options.BaseURL+"/v1/court-record", wrapper.FindCourtRecord)
+	})
+	r.Group(func(r chi.Router) {
 		r.Delete(options.BaseURL+"/v1/matters/{matterId}/members/{personId}", wrapper.RemoveMember)
 	})
 	r.Group(func(r chi.Router) {
@@ -5722,6 +6178,57 @@ func (response CreateClient201JSONResponse) VisitCreateClientResponse(w http.Res
 	}
 	w.Header().Set("Content-Type", "application/json")
 	w.WriteHeader(201)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type FindCourtRecordRequestObject struct {
+	Body *FindCourtRecordJSONRequestBody
+}
+
+type FindCourtRecordResponseObject interface {
+	VisitFindCourtRecordResponse(w http.ResponseWriter) error
+}
+
+type FindCourtRecord200JSONResponse CourtRecord
+
+func (response FindCourtRecord200JSONResponse) VisitFindCourtRecordResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type FindCourtRecord502Response struct {
+}
+
+func (response FindCourtRecord502Response) VisitFindCourtRecordResponse(w http.ResponseWriter) error {
+	w.WriteHeader(502)
+	return nil
+}
+
+type ListCourtsRequestObject struct {
+}
+
+type ListCourtsResponseObject interface {
+	VisitListCourtsResponse(w http.ResponseWriter) error
+}
+
+type ListCourts200JSONResponse CourtList
+
+func (response ListCourts200JSONResponse) VisitListCourtsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
 	_, err := buf.WriteTo(w)
 	return err
 }
@@ -6806,6 +7313,60 @@ func (response SetGroupRole204Response) VisitSetGroupRoleResponse(w http.Respons
 	return nil
 }
 
+type StopKeepingInsideRequestObject struct {
+	MatterId MatterId `json:"matterId"`
+}
+
+type StopKeepingInsideResponseObject interface {
+	VisitStopKeepingInsideResponse(w http.ResponseWriter) error
+}
+
+type StopKeepingInside204Response struct {
+}
+
+func (response StopKeepingInside204Response) VisitStopKeepingInsideResponse(w http.ResponseWriter) error {
+	w.WriteHeader(204)
+	return nil
+}
+
+type GetKeptInsideRequestObject struct {
+	MatterId MatterId `json:"matterId"`
+}
+
+type GetKeptInsideResponseObject interface {
+	VisitGetKeptInsideResponse(w http.ResponseWriter) error
+}
+
+type GetKeptInside200JSONResponse KeptInside
+
+func (response GetKeptInside200JSONResponse) VisitGetKeptInsideResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type KeepInsideRequestObject struct {
+	MatterId MatterId `json:"matterId"`
+}
+
+type KeepInsideResponseObject interface {
+	VisitKeepInsideResponse(w http.ResponseWriter) error
+}
+
+type KeepInside204Response struct {
+}
+
+func (response KeepInside204Response) VisitKeepInsideResponse(w http.ResponseWriter) error {
+	w.WriteHeader(204)
+	return nil
+}
+
 type RemoveMemberRequestObject struct {
 	MatterId MatterId           `json:"matterId"`
 	PersonId openapi_types.UUID `json:"personId"`
@@ -6992,6 +7553,65 @@ type GetMeResponseObject interface {
 type GetMe200JSONResponse Me
 
 func (response GetMe200JSONResponse) VisitGetMeResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetOutsideSearchesRequestObject struct {
+}
+
+type GetOutsideSearchesResponseObject interface {
+	VisitGetOutsideSearchesResponse(w http.ResponseWriter) error
+}
+
+type GetOutsideSearches200JSONResponse OutsideSearches
+
+func (response GetOutsideSearches200JSONResponse) VisitGetOutsideSearchesResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type SetOutsideSearchesRequestObject struct {
+	Body *SetOutsideSearchesJSONRequestBody
+}
+
+type SetOutsideSearchesResponseObject interface {
+	VisitSetOutsideSearchesResponse(w http.ResponseWriter) error
+}
+
+type SetOutsideSearches204Response struct {
+}
+
+func (response SetOutsideSearches204Response) VisitSetOutsideSearchesResponse(w http.ResponseWriter) error {
+	w.WriteHeader(204)
+	return nil
+}
+
+type ListOutsideSearchesRequestObject struct {
+	Params ListOutsideSearchesParams
+}
+
+type ListOutsideSearchesResponseObject interface {
+	VisitListOutsideSearchesResponse(w http.ResponseWriter) error
+}
+
+type ListOutsideSearches200JSONResponse OutsideLog
+
+func (response ListOutsideSearches200JSONResponse) VisitListOutsideSearchesResponse(w http.ResponseWriter) error {
 
 	var buf bytes.Buffer
 	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
@@ -7575,6 +8195,12 @@ type StrictServerInterface interface {
 	// (POST /v1/clients)
 	CreateClient(ctx context.Context, request CreateClientRequestObject) (CreateClientResponseObject, error)
 
+	// (POST /v1/court-record)
+	FindCourtRecord(ctx context.Context, request FindCourtRecordRequestObject) (FindCourtRecordResponseObject, error)
+
+	// (GET /v1/courts)
+	ListCourts(ctx context.Context, request ListCourtsRequestObject) (ListCourtsResponseObject, error)
+
 	// (GET /v1/deletions)
 	ListDeletions(ctx context.Context, request ListDeletionsRequestObject) (ListDeletionsResponseObject, error)
 
@@ -7728,6 +8354,15 @@ type StrictServerInterface interface {
 	// (PUT /v1/matters/{matterId}/groups/{groupId})
 	SetGroupRole(ctx context.Context, request SetGroupRoleRequestObject) (SetGroupRoleResponseObject, error)
 
+	// (DELETE /v1/matters/{matterId}/kept-inside)
+	StopKeepingInside(ctx context.Context, request StopKeepingInsideRequestObject) (StopKeepingInsideResponseObject, error)
+
+	// (GET /v1/matters/{matterId}/kept-inside)
+	GetKeptInside(ctx context.Context, request GetKeptInsideRequestObject) (GetKeptInsideResponseObject, error)
+
+	// (PUT /v1/matters/{matterId}/kept-inside)
+	KeepInside(ctx context.Context, request KeepInsideRequestObject) (KeepInsideResponseObject, error)
+
 	// (DELETE /v1/matters/{matterId}/members/{personId})
 	RemoveMember(ctx context.Context, request RemoveMemberRequestObject) (RemoveMemberResponseObject, error)
 
@@ -7757,6 +8392,15 @@ type StrictServerInterface interface {
 
 	// (GET /v1/me)
 	GetMe(ctx context.Context, request GetMeRequestObject) (GetMeResponseObject, error)
+
+	// (GET /v1/outside-searches)
+	GetOutsideSearches(ctx context.Context, request GetOutsideSearchesRequestObject) (GetOutsideSearchesResponseObject, error)
+
+	// (PUT /v1/outside-searches)
+	SetOutsideSearches(ctx context.Context, request SetOutsideSearchesRequestObject) (SetOutsideSearchesResponseObject, error)
+
+	// (GET /v1/outside-searches/log)
+	ListOutsideSearches(ctx context.Context, request ListOutsideSearchesRequestObject) (ListOutsideSearchesResponseObject, error)
 
 	// (GET /v1/people)
 	ListPeople(ctx context.Context, request ListPeopleRequestObject) (ListPeopleResponseObject, error)
@@ -8046,6 +8690,61 @@ func (sh *strictHandler) CreateClient(w http.ResponseWriter, r *http.Request) {
 		sh.options.ResponseErrorHandlerFunc(w, r, err)
 	} else if validResponse, ok := response.(CreateClientResponseObject); ok {
 		if err := validResponse.VisitCreateClientResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// FindCourtRecord operation middleware
+func (sh *strictHandler) FindCourtRecord(w http.ResponseWriter, r *http.Request) {
+	var request FindCourtRecordRequestObject
+
+	var body FindCourtRecordJSONRequestBody
+	if err := runtime.BindJSONBody(r, &body); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.FindCourtRecord(ctx, request.(FindCourtRecordRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "FindCourtRecord")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(FindCourtRecordResponseObject); ok {
+		if err := validResponse.VisitFindCourtRecordResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// ListCourts operation middleware
+func (sh *strictHandler) ListCourts(w http.ResponseWriter, r *http.Request) {
+	var request ListCourtsRequestObject
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.ListCourts(ctx, request.(ListCourtsRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "ListCourts")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(ListCourtsResponseObject); ok {
+		if err := validResponse.VisitListCourtsResponse(w); err != nil {
 			sh.options.ResponseErrorHandlerFunc(w, r, err)
 		}
 	} else if response != nil {
@@ -9514,6 +10213,84 @@ func (sh *strictHandler) SetGroupRole(w http.ResponseWriter, r *http.Request, ma
 	}
 }
 
+// StopKeepingInside operation middleware
+func (sh *strictHandler) StopKeepingInside(w http.ResponseWriter, r *http.Request, matterId MatterId) {
+	var request StopKeepingInsideRequestObject
+
+	request.MatterId = matterId
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.StopKeepingInside(ctx, request.(StopKeepingInsideRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "StopKeepingInside")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(StopKeepingInsideResponseObject); ok {
+		if err := validResponse.VisitStopKeepingInsideResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// GetKeptInside operation middleware
+func (sh *strictHandler) GetKeptInside(w http.ResponseWriter, r *http.Request, matterId MatterId) {
+	var request GetKeptInsideRequestObject
+
+	request.MatterId = matterId
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.GetKeptInside(ctx, request.(GetKeptInsideRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "GetKeptInside")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(GetKeptInsideResponseObject); ok {
+		if err := validResponse.VisitGetKeptInsideResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// KeepInside operation middleware
+func (sh *strictHandler) KeepInside(w http.ResponseWriter, r *http.Request, matterId MatterId) {
+	var request KeepInsideRequestObject
+
+	request.MatterId = matterId
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.KeepInside(ctx, request.(KeepInsideRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "KeepInside")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(KeepInsideResponseObject); ok {
+		if err := validResponse.VisitKeepInsideResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
 // RemoveMember operation middleware
 func (sh *strictHandler) RemoveMember(w http.ResponseWriter, r *http.Request, matterId MatterId, personId openapi_types.UUID) {
 	var request RemoveMemberRequestObject
@@ -9785,6 +10562,87 @@ func (sh *strictHandler) GetMe(w http.ResponseWriter, r *http.Request) {
 		sh.options.ResponseErrorHandlerFunc(w, r, err)
 	} else if validResponse, ok := response.(GetMeResponseObject); ok {
 		if err := validResponse.VisitGetMeResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// GetOutsideSearches operation middleware
+func (sh *strictHandler) GetOutsideSearches(w http.ResponseWriter, r *http.Request) {
+	var request GetOutsideSearchesRequestObject
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.GetOutsideSearches(ctx, request.(GetOutsideSearchesRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "GetOutsideSearches")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(GetOutsideSearchesResponseObject); ok {
+		if err := validResponse.VisitGetOutsideSearchesResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// SetOutsideSearches operation middleware
+func (sh *strictHandler) SetOutsideSearches(w http.ResponseWriter, r *http.Request) {
+	var request SetOutsideSearchesRequestObject
+
+	var body SetOutsideSearchesJSONRequestBody
+	if err := runtime.BindJSONBody(r, &body); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.SetOutsideSearches(ctx, request.(SetOutsideSearchesRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "SetOutsideSearches")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(SetOutsideSearchesResponseObject); ok {
+		if err := validResponse.VisitSetOutsideSearchesResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// ListOutsideSearches operation middleware
+func (sh *strictHandler) ListOutsideSearches(w http.ResponseWriter, r *http.Request, params ListOutsideSearchesParams) {
+	var request ListOutsideSearchesRequestObject
+
+	request.Params = params
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.ListOutsideSearches(ctx, request.(ListOutsideSearchesRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "ListOutsideSearches")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(ListOutsideSearchesResponseObject); ok {
+		if err := validResponse.VisitListOutsideSearchesResponse(w); err != nil {
 			sh.options.ResponseErrorHandlerFunc(w, r, err)
 		}
 	} else if response != nil {

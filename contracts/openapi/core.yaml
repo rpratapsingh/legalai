@@ -89,6 +89,38 @@ paths:
       description: "For admins. Counts from the next question. Turned off, threads that read two matters stay readable for people who can open both, and take no new question."
       requestBody: { required: true, content: { application/json: { schema: { $ref: "#/components/schemas/TwoMatters" } } } }
       responses: { "204": { description: saved } }
+  /v1/outside-searches:
+    get:
+      operationId: getOutsideSearches
+      description: "For admins. Whether legalAI may search outside the firm, which sources there are and which of them the firm allows, and the matters kept inside. Off until an admin turns it on."
+      responses: { "200": { description: ok, content: { application/json: { schema: { $ref: "#/components/schemas/OutsideSearches" } } } } }
+    put:
+      operationId: setOutsideSearches
+      description: For admins. Counts from the next search.
+      requestBody: { required: true, content: { application/json: { schema: { $ref: "#/components/schemas/OutsideChoice" } } } }
+      responses: { "204": { description: saved } }
+  /v1/outside-searches/log:
+    get:
+      operationId: listOutsideSearches
+      description: "For admins. Every search that was sent or held back, word for word, newest first, 50 to a page. The matter by name only, and no words of a matter walled from this admin."
+      parameters: [{ $ref: "#/components/parameters/Before" }]
+      responses: { "200": { description: ok, content: { application/json: { schema: { $ref: "#/components/schemas/OutsideLog" } } } } }
+  /v1/matters/{matterId}/kept-inside:
+    parameters: [{ $ref: "#/components/parameters/MatterId" }]
+    get: { operationId: getKeptInside, responses: { "200": { description: ok, content: { application/json: { schema: { $ref: "#/components/schemas/KeptInside" } } } } } }
+    put: { operationId: keepInside, description: "Nothing is searched outside for this matter from now on. Anyone on the matter may.", responses: { "204": { description: saved } } }
+    delete: { operationId: stopKeepingInside, description: "Only the matter's owner or an admin may.", responses: { "204": { description: saved } } }
+  /v1/courts:
+    get:
+      operationId: listCourts
+      description: "The courts where a case can be looked up by its number. Empty unless the firm allows it."
+      responses: { "200": { description: ok, content: { application/json: { schema: { $ref: "#/components/schemas/CourtList" } } } } }
+  /v1/court-record:
+    post:
+      operationId: findCourtRecord
+      description: "Looks up one case on its court's official site. Only the court, the case type, the number and the year go out. 404 when the court shows no such case, 502 when its site did not answer."
+      requestBody: { required: true, content: { application/json: { schema: { $ref: "#/components/schemas/CourtCase" } } } }
+      responses: { "200": { description: ok, content: { application/json: { schema: { $ref: "#/components/schemas/CourtRecord" } } } }, "502": { description: the court's site did not answer } }
   /v1/matters/{matterId}/members/{personId}:
     parameters: [{ $ref: "#/components/parameters/MatterId" }, { name: personId, in: path, required: true, schema: { type: string, format: uuid } }]
     put:
@@ -463,7 +495,7 @@ components:
     ReviewRuleList: { type: object, required: [rules, most], properties: { rules: { type: array, items: { $ref: "#/components/schemas/ReviewRule" } }, most: { type: integer } } }
     Role: { type: string, enum: [owner, editor, viewer] }
     Kind: { type: string, enum: [litigation, due_diligence, contract, advisory] }
-    Me: { type: object, required: [id, email, isAdmin, isReviewer, isLibraryApprover, firm, twoMatters], properties: { twoMatters: { type: boolean, description: "The firm lets a thread read a second matter." }, isLibraryApprover: { type: boolean }, isReviewer: { type: boolean, description: "One of our own lawyers, who sees only the law review." }, id: { type: string, format: uuid }, email: { type: string }, isAdmin: { type: boolean }, firm: { type: string } } }
+    Me: { type: object, required: [id, email, isAdmin, isReviewer, isLibraryApprover, firm, twoMatters, outsideSearches], properties: { outsideSearches: { type: boolean, description: "The firm lets legalAI search outside, each time after a lawyer approved the words." }, twoMatters: { type: boolean, description: "The firm lets a thread read a second matter." }, isLibraryApprover: { type: boolean }, isReviewer: { type: boolean, description: "One of our own lawyers, who sees only the law review." }, id: { type: string, format: uuid }, email: { type: string }, isAdmin: { type: boolean }, firm: { type: string } } }
     Found: { type: object, required: [matters, files], properties: { matters: { type: array, items: { $ref: "#/components/schemas/FoundMatter" } }, files: { type: array, items: { $ref: "#/components/schemas/FoundFile" } } } }
     FoundMatter: { type: object, required: [id, name, clientName, matterNumber], properties: { id: { type: string, format: uuid }, name: { type: string }, clientName: { type: string }, matterNumber: { type: string } } }
     FoundFile: { type: object, required: [id, name, title, matterId, matterName], properties: { id: { type: string, format: uuid }, name: { type: string }, title: { type: string, description: "The title legalAI gave it, if any." }, matterId: { type: string, format: uuid }, matterName: { type: string } } }
@@ -475,6 +507,17 @@ components:
       required: [clientId, name, kind]
       properties: { clientId: { type: string, format: uuid }, name: { type: string, minLength: 1, maxLength: 200 }, kind: { $ref: "#/components/schemas/Kind" }, opposingParty: { type: string, maxLength: 200 }, court: { type: string, maxLength: 200 }, caseNumber: { type: string, maxLength: 100 }, clientGoal: { type: string, maxLength: 1000, description: What the client wants from this matter. }, practiceAreas: { type: array, maxItems: 10, items: { type: string, minLength: 1, maxLength: 60 } }, matterNumber: { type: string, maxLength: 100, description: "The firm's own number for the matter." }, description: { type: string, maxLength: 2000 }, ourSide: { type: string, maxLength: 100, description: "The side the firm acts for, such as petitioner or buyer." } }
     MatterDetails: { type: object, properties: { opposingParty: { type: string, maxLength: 200 }, court: { type: string, maxLength: 200 }, caseNumber: { type: string, maxLength: 100 }, clientGoal: { type: string, maxLength: 1000, description: What the client wants from this matter. }, practiceAreas: { type: array, maxItems: 10, items: { type: string, minLength: 1, maxLength: 60 } }, matterNumber: { type: string, maxLength: 100, description: "The firm's own number for the matter." }, description: { type: string, maxLength: 2000 }, ourSide: { type: string, maxLength: 100, description: "The side the firm acts for, such as petitioner or buyer." } } }
+    OutsideChoice: { type: object, required: ["on", sources], properties: { "on": { type: boolean }, sources: { type: array, maxItems: 50, items: { type: string, maxLength: 60 }, description: The IDs of the sources the firm allows. } } }
+    OutsideSource: { type: object, required: [id, name, kind, allowed], properties: { id: { type: string }, name: { type: string }, kind: { type: string, enum: [judgments, site, court], x-enum-varnames: [OutsideJudgments, OutsideSite, OutsideCourt] }, allowed: { type: boolean } } }
+    OutsideSearches: { type: object, required: ["on", sources, keptInside, more], properties: { "on": { type: boolean }, sources: { type: array, description: "While the service that knows them does not answer, only those the firm allows, by ID.", items: { $ref: "#/components/schemas/OutsideSource" } }, keptInside: { type: array, description: "By name, 200 at most.", items: { $ref: "#/components/schemas/MatterKeptInside" } }, more: { type: boolean, description: There are more matters kept inside than shown. } } }
+    OutsideSearch: { type: object, required: [number, at, who, matter, client, restricted, source, court, words, state, reason, results], properties: { number: { type: integer, format: int64 }, at: { type: string, format: date-time }, who: { type: string }, matter: { type: string, description: Empty for a court record looked up before there was a matter. }, client: { type: string }, restricted: { type: boolean }, source: { type: string }, court: { type: string }, words: { type: string, description: "As they were sent. In a search held back, what our code took out is named in its place, such as [name]." }, state: { type: string, enum: [sending, sent, failed, held], x-enum-varnames: [OutsideSending, OutsideSent, OutsideFailed, OutsideHeld] }, reason: { type: string, enum: ["", named, empty, points, unchecked, not_allowed], x-enum-varnames: [HeldNot, HeldNamed, HeldEmpty, HeldPoints, HeldUnchecked, HeldNotAllowed] }, results: { type: integer } } }
+    OutsideLog: { type: object, required: [searches, more], properties: { searches: { type: array, items: { $ref: "#/components/schemas/OutsideSearch" } }, more: { type: boolean } } }
+    MatterKeptInside: { type: object, required: [matterId, matter, client], properties: { matterId: { type: string, format: uuid }, matter: { type: string }, client: { type: string } } }
+    KeptInside: { type: object, required: ["on", mayStop], properties: { "on": { type: boolean }, mayStop: { type: boolean, description: This person may let the matter be searched for outside again. } } }
+    Court: { type: object, required: [id, name, caseTypes], properties: { id: { type: string }, name: { type: string }, caseTypes: { type: array, items: { type: string } } } }
+    CourtList: { type: object, required: [courts], properties: { courts: { type: array, items: { $ref: "#/components/schemas/Court" } } } }
+    CourtCase: { type: object, required: [court, caseType, number, year], properties: { court: { type: string, maxLength: 60 }, caseType: { type: string, maxLength: 60 }, number: { type: string, pattern: "^[0-9]{1,7}$" }, year: { type: integer, minimum: 1900, maximum: 2100 } } }
+    CourtRecord: { type: object, required: [title, petitioners, respondents, court, caseNumber, filedOn, nextHearing], properties: { title: { type: string }, petitioners: { type: array, items: { type: string } }, respondents: { type: array, items: { type: string } }, court: { type: string }, caseNumber: { type: string }, filedOn: { type: string, description: As the court writes it. }, nextHearing: { type: string } } }
     TwoMatters: { type: object, required: ["on"], properties: { "on": { type: boolean } } }
     AutomaticWork: { type: object, required: ["on"], properties: { "on": { type: boolean } } }
     CreatedMatter: { type: object, required: [id, possibleConflict], properties: { id: { type: string, format: uuid }, possibleConflict: { type: boolean, description: The opposing party may already be a client. Never says which one. } } }

@@ -193,10 +193,11 @@ func TestTasksAreSeenOnlyByTheirMatter(t *testing.T) {
 
 	// A plan waits for an editor, who decides once.
 	plan, told := uuid.New(), len(jobs.lines)
+	searches := ""
 	propose := func(ok, more string) string {
 		plan = uuid.New()
 		sql("INSERT INTO agents.steps (id,firm_id,matter_id,task_id,turn,position,call_id,tool,input,status) VALUES ($1,$2,$3,$4,-1,(SELECT count(*) FROM agents.steps WHERE turn=-1),'p','propose_plan','{}','waiting')", plan, firm, matter, task)
-		sql("INSERT INTO agents.events (task_id,number,firm_id,matter_id,key,kind,data) SELECT id, 1000+events, firm_id, matter_id, 'proposed_plan:'||$2::text, 'proposed_plan', $3::jsonb FROM agents.tasks WHERE id=$1", task, plan, `{"proposedPlan":{"id":"`+plan.String()+`","steps":["Read."],"assumptions":[],"checks":[{"text":"Room.","ok":`+ok+`}],"rules":[],"canChange":`+more+`}}`)
+		sql("INSERT INTO agents.events (task_id,number,firm_id,matter_id,key,kind,data) SELECT id, 1000+events, firm_id, matter_id, 'proposed_plan:'||$2::text, 'proposed_plan', $3::jsonb FROM agents.tasks WHERE id=$1", task, plan, `{"proposedPlan":{"id":"`+plan.String()+`","steps":["Read."],"assumptions":[],"checks":[{"text":"Room.","ok":`+ok+`}],"rules":[],"canChange":`+more+searches+`}}`)
 		sql("UPDATE agents.tasks SET status='waiting', events=events+1, waiting_since=now()-interval '2 hours'")
 		return `{"planId":"` + plan.String() + `","how":`
 	}
@@ -222,8 +223,16 @@ func TestTasksAreSeenOnlyByTheirMatter(t *testing.T) {
 	decide = propose("true", "true")
 	call(owner, 400, "POST", before, decide+`"change","text":" "}`)
 	call(owner, 202, "POST", before, decide+`"change","text":"Less."}`)
+	searches = `,"searches":[{"id":"s1","source":"k","sourceName":"K","court":"sc","courtName":"SC","words":"limitation for loans","takenOut":[]}]`
 	decide = propose("true", "true")
-	call(owner, 202, "POST", before, decide+`"approve"}`)
+	for _, bad := range []string{`"reject","searches":[{"id":"s1","words":"x y"}]}`, `"approve","searches":[{"id":"s2","words":"x y"}]}`, `"approve","searches":[{"id":"s1","words":" "}]}`,
+		`"approve","searches":[{"id":"s1","words":"` + strings.Repeat("a ", 17) + `"}]}`, `"approve","searches":[{"id":"s1","words":"x y"},{"id":"s1","words":"z"}]}`} {
+		call(owner, 400, "POST", before, decide+bad)
+	}
+	call(owner, 202, "POST", before, decide+`"approve","searches":[{"id":"s1","words":"limitation  for old loans"}]}`)
+	if got := call(owner, 200, "GET", list, ""); !strings.Contains(got, `"searches":[{"id":"s1","words":"limitation for old loans"}]`) {
+		t.Errorf("the approved words are not kept: %s", got)
+	}
 	if got := call(viewer, 200, "GET", list, ""); !strings.Contains(got, `"planDecision":{"how":"change","text":"Less."}`) || !strings.Contains(got, `"kind":"answer"`) {
 		t.Errorf("the list gave %s", got)
 	}

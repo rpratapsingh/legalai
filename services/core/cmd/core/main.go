@@ -31,6 +31,7 @@ import (
 
 	corepb "legalai.local/legalai/contracts/gen/go/corev1"
 	ingestpb "legalai.local/legalai/contracts/gen/go/ingestv1"
+	outboundpb "legalai.local/legalai/contracts/gen/go/outboundv1"
 	searchpb "legalai.local/legalai/contracts/gen/go/searchv1"
 	"legalai.local/legalai/libs/go/files"
 	"legalai.local/legalai/libs/go/firmdb"
@@ -41,6 +42,7 @@ import (
 	"legalai.local/legalai/services/core/internal/api"
 	"legalai.local/legalai/services/core/internal/filejobs"
 	"legalai.local/legalai/services/core/internal/jobs"
+	"legalai.local/legalai/services/core/internal/outside"
 	"legalai.local/legalai/services/core/internal/preferences"
 	"legalai.local/legalai/services/core/internal/scim"
 	"legalai.local/legalai/services/core/internal/signin"
@@ -107,6 +109,15 @@ func serve(ctx context.Context) error {
 		return err
 	}
 	defer ingest.Close()
+	gate := &outside.Gate{DB: db, Files: searchpb.NewSearchServiceClient(search)}
+	if at := os.Getenv("OUTBOUND_ADDR"); at != "" { // without it nothing can leave
+		outbound, err := rpc.Dial(at)
+		if err != nil {
+			return err
+		}
+		defer outbound.Close()
+		gate.Outbound = outboundpb.NewOutboundServiceClient(outbound)
+	}
 	perMinute, err := strconv.Atoi(env("REQUESTS_PER_MINUTE"))
 	if err != nil || perMinute < 0 {
 		return errors.New("REQUESTS_PER_MINUTE must be a number, 0 for no limit")
@@ -144,7 +155,7 @@ func serve(ctx context.Context) error {
 	public.Post("/v1/auth/addin/end", si.EndAddin)
 	after, _ := time.ParseDuration(os.Getenv("BRIEF_AFTER")) // empty: the default
 	starter := jobs.Starter{Temporal: temporal, BriefAfter: after}
-	public.Mount("/", api.New(db, store, starter, searchpb.NewSearchServiceClient(search), ingestpb.NewUnlockServiceClient(ingest), ingestpb.NewWordServiceClient(ingest), invites, key.Public().(ed25519.PublicKey)))
+	public.Mount("/", api.New(db, store, starter, searchpb.NewSearchServiceClient(search), ingestpb.NewUnlockServiceClient(ingest), ingestpb.NewWordServiceClient(ingest), invites, gate, key.Public().(ed25519.PublicKey)))
 	internal := http.NewServeMux()
 	internal.HandleFunc("/internal/session/", si.Check)
 
@@ -159,6 +170,7 @@ func serve(ctx context.Context) error {
 	corepb.RegisterMatterServiceServer(forAgents, tasks)
 	corepb.RegisterLibraryServiceServer(forAgents, &work.Library{DB: db})
 	corepb.RegisterDecisionServiceServer(forAgents, &work.Decisions{DB: db})
+	corepb.RegisterOutsideServiceServer(forAgents, &work.Outside{Gate: gate})
 	corepb.RegisterActivityServiceServer(forResearch, &work.Activity{DB: db})
 	liked := &preferences.Server{DB: db}
 	corepb.RegisterPreferenceServiceServer(forAgents, liked)
