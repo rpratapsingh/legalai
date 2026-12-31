@@ -1090,6 +1090,13 @@ type MatterFileList struct {
 	Files []MatterFile `json:"files"`
 }
 
+// MatterKeptInside defines model for MatterKeptInside.
+type MatterKeptInside struct {
+	Client   string             `json:"client"`
+	Matter   string             `json:"matter"`
+	MatterId openapi_types.UUID `json:"matterId"`
+}
+
 // MatterList defines model for MatterList.
 type MatterList struct {
 	Matters []Matter `json:"matters"`
@@ -1267,15 +1274,13 @@ type OutsideSearchState string
 // OutsideSearches defines model for OutsideSearches.
 type OutsideSearches struct {
 	// KeptInside By name, 200 at most.
-	KeptInside []struct {
-		Client   string             `json:"client"`
-		Matter   string             `json:"matter"`
-		MatterId openapi_types.UUID `json:"matterId"`
-	} `json:"keptInside"`
+	KeptInside []MatterKeptInside `json:"keptInside"`
 
 	// More There are more matters kept inside than shown.
-	More    bool            `json:"more"`
-	On      bool            `json:"on"`
+	More bool `json:"more"`
+	On   bool `json:"on"`
+
+	// Sources While the service that knows them does not answer, only those the firm allows, by ID.
 	Sources []OutsideSource `json:"sources"`
 }
 

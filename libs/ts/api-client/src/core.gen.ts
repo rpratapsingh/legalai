@@ -1644,14 +1644,10 @@ export interface components {
         };
         OutsideSearches: {
             on: boolean;
+            /** @description While the service that knows them does not answer, only those the firm allows, by ID. */
             sources: components["schemas"]["OutsideSource"][];
             /** @description By name, 200 at most. */
-            keptInside: {
-                /** Format: uuid */
-                matterId: string;
-                matter: string;
-                client: string;
-            }[];
+            keptInside: components["schemas"]["MatterKeptInside"][];
             /** @description There are more matters kept inside than shown. */
             more: boolean;
         };
@@ -1678,6 +1674,12 @@ export interface components {
         OutsideLog: {
             searches: components["schemas"]["OutsideSearch"][];
             more: boolean;
+        };
+        MatterKeptInside: {
+            /** Format: uuid */
+            matterId: string;
+            matter: string;
+            client: string;
         };
         KeptInside: {
             on: boolean;

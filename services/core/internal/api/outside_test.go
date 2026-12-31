@@ -26,10 +26,14 @@ type wayOut struct {
 	outpb.OutboundServiceClient
 	got  []string
 	fail error
+	gone bool   // the whole service does not answer
 	also func() // runs while a search is on its way
 }
 
 func (w *wayOut) ListSources(context.Context, *outpb.ListSourcesRequest, ...grpc.CallOption) (*outpb.ListSourcesResponse, error) {
+	if w.gone {
+		return nil, status.Error(codes.Unavailable, "down")
+	}
 	return &outpb.ListSourcesResponse{Sources: []*outpb.Source{
 		{Id: "kanoon", Name: "Indian Kanoon", Kind: "judgments", Courts: []*outpb.Choice{{Id: "delhi", Name: "Delhi High Court"}}},
 		{Id: "board", Name: "Example Board", Kind: "site"},
@@ -107,7 +111,7 @@ func TestNothingLeavesUntilAnAdminAllowsIt(t *testing.T) {
 		o.ok(404, o.asha, "GET", path, "")
 	}
 	o.ok(404, o.asha, "PUT", "/outside-searches", allowAll)
-	if got := o.ok(200, o.boss, "GET", "/outside-searches", ""); !strings.Contains(got, `"on":false`) || strings.Contains(got, `"allowed":true`) {
+	if got := o.ok(200, o.boss, "GET", "/outside-searches", ""); !strings.Contains(got, `"on":false`) || strings.Contains(got, `"allowed":true`) || !strings.Contains(got, `"keptInside":[]`) {
 		t.Errorf("at first %s", got)
 	}
 	never := func(when string) {
@@ -275,5 +279,18 @@ func TestACourtsRecord(t *testing.T) {
 	}
 	if got := strings.Join(o.way.got, ";"); got != "court|CS|412;court|CS|412;court|CS|412" {
 		t.Errorf("left: %s", got)
+	}
+}
+
+func TestAnAdminCanTurnItOffWhileTheWayOutIsDown(t *testing.T) {
+	o := newGoingOut(t)
+	o.ok(204, o.boss, "PUT", "/outside-searches", allowAll)
+	o.way.gone = true
+	if got := o.ok(200, o.boss, "GET", "/outside-searches", ""); !strings.Contains(got, `"on":true`) || !strings.Contains(got, `"id":"kanoon"`) {
+		t.Errorf("the page does not show what is allowed: %s", got)
+	}
+	o.ok(204, o.boss, "PUT", "/outside-searches", `{"on":false,"sources":["kanoon"]}`)
+	if got := o.ok(200, o.boss, "GET", "/outside-searches", ""); !strings.Contains(got, `"on":false`) {
+		t.Errorf("still on: %s", got)
 	}
 }

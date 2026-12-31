@@ -179,7 +179,15 @@ def state(what):
 
 local = "KUBERNETES_SERVICE_HOST" not in os.environ
 if local:
+    # The matter is kept inside, and one search of it is in the log.
+    check("the matter is kept inside", asha.call("PUT", at + "/kept-inside")[0] == 204)
+    sql(
+        "INSERT INTO core.outside_searches (id, firm_id, matter_id, person_id, source, words, state, reason)"
+        f" SELECT gen_random_uuid(), firm_id, matter_id, person_id, 'Example', '{ODD} loom', 'held', 'points'"
+        f" FROM core.matters_kept_inside WHERE matter_id = '{gone}'"
+    )
     before = traces(ODD)
+    check("the search is in the log", "core.outside_searches" in before, before)
     check("the word is in many tables to begin with", len(before) >= 8, before)
     erase_now("NOT NULL")
     wait("the file to be erased", lambda: state("NOT NULL") == "erased" or None)

@@ -143,9 +143,11 @@ func TestAFailureIsLoggedWithoutTheWords(t *testing.T) {
 	elsewhere := httptest.NewServer(http.HandlerFunc(func(http.ResponseWriter, *http.Request) { t.Error("followed to another place") }))
 	defer elsewhere.Close()
 	for name, answer := range map[string]http.HandlerFunc{
-		"an error":      func(w http.ResponseWriter, _ *http.Request) { http.Error(w, "secretword", 500) },
-		"another place": func(w http.ResponseWriter, r *http.Request) { http.Redirect(w, r, elsewhere.URL+"/secretword", 302) },
-		"too long":      func(w http.ResponseWriter, _ *http.Request) { _, _ = w.Write(make([]byte, mostRead+10)) },
+		"an error": func(w http.ResponseWriter, _ *http.Request) { http.Error(w, "secretword", 500) },
+		"another place": func(w http.ResponseWriter, r *http.Request) {
+			http.Redirect(w, r, elsewhere.URL+"/secretword", http.StatusFound)
+		},
+		"too long": func(w http.ResponseWriter, _ *http.Request) { _, _ = w.Write(make([]byte, mostRead+10)) },
 		"cut off": func(w http.ResponseWriter, _ *http.Request) {
 			w.Header().Set("Content-Length", "100")
 			_, _ = w.Write([]byte("x"))

@@ -2,9 +2,9 @@ package api
 
 import (
 	"context"
+	"log/slog"
 	"slices"
 
-	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
 
 	"legalai.local/legalai/libs/go/rpcerr"
@@ -16,28 +16,26 @@ import (
 
 func (s *server) GetOutsideSearches(ctx context.Context, _ GetOutsideSearchesRequestObject) (GetOutsideSearchesResponseObject, error) {
 	var chosen outside.Settings
-	out := OutsideSearches{Sources: []OutsideSource{}}
+	out := OutsideSearches{Sources: []OutsideSource{}, KeptInside: []MatterKeptInside{}}
 	if err := s.db.Write(ctx, who(ctx), func(tx pgx.Tx) (err error) {
 		if chosen, err = outside.Read(ctx, tx); err != nil {
 			return err
 		}
 		kept, more, err := outside.AllKept(ctx, tx)
 		out.On, out.More = chosen.On, more
-		out.KeptInside = slices.Grow(out.KeptInside, len(kept))
 		for _, k := range kept {
-			out.KeptInside = append(out.KeptInside, struct {
-				Client   string    `json:"client"`
-				Matter   string    `json:"matter"`
-				MatterId uuid.UUID `json:"matterId"`
-			}{k.Client, k.Name, k.ID})
+			out.KeptInside = append(out.KeptInside, MatterKeptInside{Client: k.Client, Matter: k.Name, MatterId: k.ID})
 		}
 		return err
 	}); err != nil {
 		return nil, err
 	}
 	all, err := s.outside.All(ctx)
-	if err != nil {
-		return nil, err
+	if err != nil { // an admin must be able to turn it off all the same
+		slog.WarnContext(ctx, "the sources outside cannot be listed")
+		for _, id := range chosen.Sources {
+			out.Sources = append(out.Sources, OutsideSource{Id: id, Name: id, Kind: OutsideSite, Allowed: true})
+		}
 	}
 	for _, x := range all {
 		out.Sources = append(out.Sources, OutsideSource{Id: x.Id, Name: x.Name, Kind: OutsideSourceKind(x.Kind), Allowed: slices.Contains(chosen.Sources, x.Id)})
