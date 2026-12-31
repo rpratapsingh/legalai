@@ -8,8 +8,9 @@
 #   aws bedrock get-inference-profile ...   (every region listed must be in India)
 # before replacing UNCONFIRMED.
 #
-# Prices for the admin's Technical page: input_price, cached_price and output_price, in US
-# dollars for a million tokens. Take them from the AWS price list for the India route when
+# Prices for the admin's Technical page: input_price, cached_price (read
+# from the cache), cache_write_price and output_price, all four or none, in US dollars for a
+# million tokens. An embedding model has input_price alone. Take them from the AWS price list for the India route when
 # a model is confirmed. Without them the page says that a call has no price.
 #
 # Thinking counts towards max_output_tokens, so the long jobs leave room for it

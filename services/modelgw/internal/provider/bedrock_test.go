@@ -89,7 +89,7 @@ func TestClaudeThinksThenCallsATool(t *testing.T) {
 	if err != nil || len(all) != 4 || all[0].State == nil || all[1].Text != "Looking." || all[2].Call.ID != "c1" || string(all[2].Call.Input) != `{"query":"notice"}` || string(all[3].Call.Input) != "{}" {
 		t.Fatalf("got %+v, %v", all, err)
 	}
-	if u != (Usage{Input: 105, Output: 7, Cached: 90}) {
+	if u != (Usage{Input: 105, Output: 7, Cached: 90, CacheWritten: 5}) {
 		t.Errorf("usage %+v", u)
 	}
 	if got.path != "/model/in.anthropic.claude-opus-5/invoke-with-response-stream" || !strings.Contains(got.auth, "/ap-south-1/bedrock/") {

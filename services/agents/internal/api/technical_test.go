@@ -102,6 +102,11 @@ func TestAnAdminSeesWhatATaskTookAndNoneOfItsWords(t *testing.T) {
 	if len(used) != 3 || used["search_files"].Calls != 2 || used["search_files"].Failed != 1 || used["unknown"].Failed != 1 || used["propose_plan"].Calls != 1 {
 		t.Errorf("its tools: %+v", one.Tools)
 	}
+	// Stopped while the lawyer was still deciding: the hour it was open is waiting, not work.
+	sql("UPDATE agents.tasks SET waited='1 minute', finished_at=created_at+interval '2 hours', waiting_since=created_at+interval '1 hour' WHERE id=$1", task)
+	if got := call(boss, 200, "").Tasks[0].WaitedSeconds; got != 3660 {
+		t.Errorf("it waited %d seconds", got)
+	}
 	if n := len(call(boss, 200, "?state=failed").Tasks); n != 0 {
 		t.Errorf("%d failed", n)
 	}

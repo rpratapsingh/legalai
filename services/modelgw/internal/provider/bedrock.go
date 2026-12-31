@@ -79,7 +79,7 @@ func (b Bedrock) Generate(ctx context.Context, r routes.Route, p Prompt, emit Em
 		return Usage{}, fmt.Errorf("%w: the answer ended early", ErrBusy)
 	}
 	u := all.Usage
-	return Usage{Input: u.InputTokens + u.CacheReadInputTokens + u.CacheCreationInputTokens, Output: u.OutputTokens, Cached: u.CacheReadInputTokens,
+	return Usage{Input: u.InputTokens + u.CacheReadInputTokens + u.CacheCreationInputTokens, Output: u.OutputTokens, Cached: u.CacheReadInputTokens, CacheWritten: u.CacheCreationInputTokens,
 		CutShort: all.StopReason == anthropic.StopReasonMaxTokens || all.StopReason == anthropic.StopReasonModelContextWindowExceeded,
 		Declined: all.StopReason == anthropic.StopReasonRefusal}, nil
 }

@@ -72,6 +72,7 @@ type Emit func(Event) error
 
 type Usage struct {
 	Input, Output, Cached int64
+	CacheWritten          int64 // part of Input, like Cached
 	CutShort, Declined    bool
 }
 

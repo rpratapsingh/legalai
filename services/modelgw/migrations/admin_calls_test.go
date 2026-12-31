@@ -53,9 +53,9 @@ func TestTheGatewayAddsUpOnlyForAnAdmin(t *testing.T) {
 	first := w.record(w.matter, "p1", "One.")
 	second, fell, private := w.record(w.matter, "p1", "Two."), w.record(w.matter, "p1", "Three."), w.record(w.matter, "p1", "Dear Sir.")
 	work := "task:" + uuid.NewString()
-	priced := `{"Model":"qwen3:1.7b","InputPrice":2,"CachedPrice":1,"OutputPrice":10}`
-	w.sql("UPDATE modelgw.model_calls SET work=$2, settings=$3, cached_tokens=4 WHERE id=$1", first, work, priced)
-	w.sql("UPDATE modelgw.model_calls SET work=$2, outcome='failed', attempts=3 WHERE id=$1", second, work)
+	priced := `{"Model":"qwen3:1.7b","InputPrice":2,"CachedPrice":1,"CacheWritePrice":3,"OutputPrice":10}`
+	w.sql("UPDATE modelgw.model_calls SET work=$2, settings=$3, cached_tokens=4, cache_write_tokens=2 WHERE id=$1", first, work, priced)
+	w.sql("UPDATE modelgw.model_calls SET work=$2, outcome='failed', attempts=3, input_tokens=0, output_tokens=0, settings=$3 WHERE id=$1", second, work, priced)
 	w.sql("UPDATE modelgw.model_calls SET work=$2, model='another', settings=$3 WHERE id=$1", fell, work, priced)
 	w.sql("UPDATE modelgw.model_calls SET work=$2 WHERE id=$1", private, work+"/written")
 
@@ -89,8 +89,9 @@ func TestTheGatewayAddsUpOnlyForAnAdmin(t *testing.T) {
 	if err != nil || len(got.Stages) != 2 {
 		t.Fatalf("got %v, %v", got, err)
 	}
-	// Three calls of the first model: 10 read and 5 written each, 4 of one from the cache.
-	if g := got.Stages[0]; g.Calls != 3 || g.Failed != 1 || g.Repeats != 2 || g.InputTokens != 30 || g.OutputTokens != 15 || g.CachedTokens != 4 || g.Unpriced != 2 || g.Dollars < 0.0000659 || g.Dollars > 0.0000661 {
+	// Three calls of the first model: 10 read and 5 written by two, 4 of one from the cache and 2 put into it:
+	// 4 at 2, 4 at 1, 2 at 3 and 5 at 10 is 68 millionths. The failed one said nothing.
+	if g := got.Stages[0]; g.Calls != 3 || g.Failed != 1 || g.Repeats != 2 || g.InputTokens != 20 || g.OutputTokens != 10 || g.CachedTokens != 4 || g.Unpriced != 2 || g.Dollars < 0.0000679 || g.Dollars > 0.0000681 {
 		t.Errorf("the first model: %+v", g)
 	}
 	if g := got.Stages[1]; g.Model != "another" || g.Unpriced != 1 || g.Dollars != 0 {

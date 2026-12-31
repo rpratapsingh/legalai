@@ -283,7 +283,7 @@ func (s *Server) Generate(request *pb.GenerateRequest, out pb.ModelGatewayServic
 	}
 	measure(request.Job, route.Model, use, err, began)
 	s.count(out.Context(), request.Job, route.Model, use) // a call that failed halfway was paid for too
-	if ferr := rec.Finish(route.Model, use.Input, use.Output, use.Cached, ending(err, use)); ferr != nil {
+	if ferr := rec.Finish(route.Model, use.Input, use.Output, use.Cached, use.CacheWritten, ending(err, use)); ferr != nil {
 		slog.ErrorContext(out.Context(), "the end of a model call could not be recorded", "job", request.Job)
 	}
 	// Never log the prompt or the answer.
@@ -373,7 +373,7 @@ func (s *Server) Embed(ctx context.Context, request *pb.EmbedRequest) (*pb.Embed
 		return u, err
 	}, func() bool { return true })
 	measure(request.Job, route.Model, use, err, began)
-	if ferr := rec.Finish(route.Model, use.Input, 0, 0, ending(err, use)); ferr != nil {
+	if ferr := rec.Finish(route.Model, use.Input, 0, 0, 0, ending(err, use)); ferr != nil {
 		slog.ErrorContext(ctx, "the end of a model call could not be recorded", "job", request.Job)
 	}
 	// A line for a firm's work only: loading public law makes thousands of these.

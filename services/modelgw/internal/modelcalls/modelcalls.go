@@ -165,7 +165,7 @@ func (c *Call) Try() {
 
 // Finish closes the record once. It does not use the call's own context, which
 // may already be cancelled when a lawyer stops the answer.
-func (c *Call) Finish(model string, input, output, cached int64, outcome string) error {
+func (c *Call) Finish(model string, input, output, cached, cacheWritten int64, outcome string) error {
 	if c == nil {
 		return nil
 	}
@@ -178,7 +178,7 @@ func (c *Call) Finish(model string, input, output, cached int64, outcome string)
 	if c.calls == nil {
 		calls = []byte("[]")
 	}
-	return End(ctx, c.store.Write, c.id, Result{Model: model, Reply: c.reply.String(), Calls: calls, Input: input, Output: output, Cached: cached,
+	return End(ctx, c.store.Write, c.id, Result{Model: model, Reply: c.reply.String(), Calls: calls, Input: input, Output: output, Cached: cached, CacheWritten: cacheWritten,
 		Ms: time.Since(c.began).Milliseconds(), Attempts: c.tries, Outcome: outcome})
 }
 

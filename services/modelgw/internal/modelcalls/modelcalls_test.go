@@ -46,7 +46,7 @@ func TestNoRecordNoCall(t *testing.T) {
 	c := (*Call)(nil)
 	c.Text("x")
 	c.Try()
-	if c.Finish("m", 1, 1, 0, "ok") != nil {
+	if c.Finish("m", 1, 1, 0, 0, "ok") != nil {
 		t.Error("finishing no record failed")
 	}
 }

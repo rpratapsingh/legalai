@@ -30,6 +30,8 @@ type Route struct {
 	InputPrice  float64 `yaml:"input_price"`
 	CachedPrice float64 `yaml:"cached_price"` // of input read from the provider's cache
 	OutputPrice float64 `yaml:"output_price"`
+	// CacheWritePrice is of input the provider put into its cache.
+	CacheWritePrice float64 `yaml:"cache_write_price"`
 }
 
 func (r Route) Timeout() time.Duration { return time.Duration(r.TimeoutSeconds) * time.Second }
@@ -109,8 +111,10 @@ func Parse(raw []byte) (*Table, error) {
 				bad(job, "needs %q, which %s cannot do", n, route.Provider)
 			}
 		}
-		if route.InputPrice < 0 || route.CachedPrice < 0 || route.OutputPrice < 0 || route.InputPrice == 0 && route.OutputPrice+route.CachedPrice > 0 {
-			bad(job, "prices start with input_price, and none is below zero")
+		// A missing price would count as free, so there are four or none. A model
+		// that makes vectors writes nothing and has no cache: it has the first alone.
+		if prices := []float64{route.InputPrice, route.CachedPrice, route.CacheWritePrice, route.OutputPrice}; route.Dimensions == 0 && slices.Max(prices) != 0 && slices.Min(prices) <= 0 || slices.Min(prices) < 0 {
+			bad(job, "needs all four prices, each above zero, or none")
 		}
 		if job == "embedding" && route.Dimensions <= 0 {
 			bad(job, "dimensions must be set")

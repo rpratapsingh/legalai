@@ -1,9 +1,11 @@
 -- +goose Up
 -- What an admin reads of the longer tasks in the firm: when, by whom, in which matter,
 -- how it ended and how much work it was. No column holds a word of a request, a step
--- or an answer. A matter walled from the admin has no name here.
+-- or an answer. A task stopped while it waited for the lawyer never got to add up that
+-- wait, so it is added here. A matter walled from the admin has no name here.
 CREATE VIEW agents.admin_tasks WITH (security_barrier = true) AS
-  SELECT t.id, t.created_at AS at, t.finished_at, t.waited, t.status AS state, coalesce(nullif(p.name, ''), p.email) AS who,
+  SELECT t.id, t.created_at AS at, t.finished_at, 
+    t.waited + CASE WHEN t.waiting_since IS NULL THEN interval '0' ELSE coalesce(t.finished_at, clock_timestamp()) - t.waiting_since END AS waited, t.status AS state, coalesce(nullif(p.name, ''), p.email) AS who,
     m.restricted, coalesce(m.name, '') AS matter, coalesce(m.client, '') AS client, t.turns, t.removed
   FROM agents.tasks t
   JOIN core.people p ON p.firm_id = t.firm_id AND p.id = t.started_by
