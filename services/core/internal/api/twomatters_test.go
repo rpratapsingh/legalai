@@ -111,3 +111,19 @@ func TestTwoMattersAreReadTogetherOnlyWhenTheFirmAllowsIt(t *testing.T) {
 		t.Errorf("behind a wall: %v", code)
 	}
 }
+
+// Answers that read both go with the first of the two that is erased, so a hold on the other
+// comes too late, and saying "held" would be untrue.
+func TestAHoldComesTooLateWhenAMatterReadTogetherIsBeingErased(t *testing.T) {
+	o := newOffice(t)
+	client, second := uuid.New(), uuid.New()
+	o.sql("INSERT INTO core.clients (id,firm_id,name,created_by) VALUES ($1,$2,'Second client',$3)", client, o.firm, o.asha)
+	o.sql("INSERT INTO core.matters (id,firm_id,client_id,name,kind) VALUES ($1,$2,$3,'Second matter','litigation')", second, o.firm, client)
+	o.sql("INSERT INTO core.deletions (firm_id,matter_id,state,asked_by,decided_by,decided_at,erase_after) VALUES ($1,$2,'erasing',$3,$4,now(),now())", o.firm, second, o.asha, o.boss)
+	o.hold(400, o.boss, "matterId", second)
+	id := o.hold(204, o.boss, "matterId", o.matter) // never read together
+	o.sql("UPDATE core.legal_holds SET lifted_at=now(), lift_asked_by=$2, lift_asked_at=now(), lifted_by=$3 WHERE id=$1", id, o.boss, o.asha)
+	o.sql("INSERT INTO core.matters_read_together (firm_id,matter_id,second_matter_id) VALUES ($1,$2,$3)", o.firm, o.matter, second)
+	o.hold(400, o.boss, "matterId", o.matter)
+	o.hold(400, o.boss, "clientId", o.client)
+}

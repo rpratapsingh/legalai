@@ -13,7 +13,7 @@ import userEvent from "@testing-library/user-event";
 import type { ReactNode } from "react";
 import { afterEach, expect, test, vi } from "vitest";
 import { asText } from "./answer";
-import { AskBox, type Asked } from "./ask";
+import { AskBox, type Asked, sameAs } from "./ask";
 import { ThreadView } from "./thread";
 import { CompareMatters, TwoMattersSwitch } from "./twomatters";
 
@@ -242,6 +242,56 @@ test("an agent's work in a thread keeps a second matter out", async () => {
   show(<ThreadView matter={loom} threadId="t" />);
   expect(await screen.findByText("Work on it")).toBeTruthy();
   expect(screen.queryByLabelText("Add a matter")).toBeNull();
+});
+
+test("a thread that read the other matter is left out together with that matter", async () => {
+  serve(true);
+  const asked: Asked[] = [];
+  show(box(asked, { startWith: "other" }));
+  await userEvent.type(await screen.findByLabelText("Ask"), "As in @notice of both");
+  await userEvent.click(await screen.findByRole("option", { name: /Notice of both/ }));
+  await screen.findByRole("button", { name: "Leave out Notice of both" });
+  await userEvent.click(screen.getByRole("button", { name: "Leave out the other matter" }));
+  expect(screen.queryByRole("button", { name: "Leave out Notice of both" })).toBeNull();
+  await userEvent.type(screen.getByLabelText("Ask"), " what now?{Enter}");
+  await waitFor(() => expect(asked).toHaveLength(1));
+  expect(asked[0]?.readThreads ?? []).toEqual([]);
+});
+
+test("the next question names a thread again only while this one may read it", () => {
+  const readThreads = [
+    { id: "one", title: "One", answers: 1 },
+    { id: "both", title: "Both", answers: 1, secondMatterId: "other" },
+  ];
+  expect(sameAs(question({ readThreads })).readThreads).toEqual(["one"]);
+  expect(sameAs(question({ readThreads }), "third").readThreads).toEqual(["one"]);
+  expect(sameAs(question({ readThreads }), "other").readThreads).toEqual(["one", "both"]);
+});
+
+test("a question that waits for a yes can't be confirmed once the firm switched it off", async () => {
+  const waits = thread({ questions: [question({ status: "needs_confirmation", paragraphs: [] })] });
+  serve(true, waits);
+  show(<ThreadView matter={loom} threadId="t" />);
+  expect(await screen.findByRole("button", { name: /Yes, it's for my matter/ })).toBeTruthy();
+  cleanup();
+  serve(false, waits);
+  show(<ThreadView matter={loom} threadId="t" />);
+  expect(await screen.findByText(/your firm no longer allows that/)).toBeTruthy();
+  expect(screen.getByText(/^Not answered/)).toBeTruthy();
+  expect(screen.queryByRole("button", { name: /Yes, it's for my matter/ })).toBeNull();
+});
+
+test("the case facts of both matters are shown, each with its matter", async () => {
+  const fact = (id: string, text: string) => ({ id, text, state: "saved", leftOut: false, sources: [] });
+  serve(true, {
+    ...thread(),
+    "GET /api/agents/v1/matters/m/facts": { facts: [] },
+    "GET /api/agents/v1/matters/other/facts": { facts: [fact("f", "The rent is due on the fifth.")] },
+  });
+  show(<ThreadView matter={loom} threadId="t" />);
+  const used = (await screen.findByText(/Case facts used here/)).closest("details")!;
+  await waitFor(() => expect(used.textContent).toContain("Case facts used here from Shop lease: 1"));
+  expect(used.textContent).toContain("The rent is due on the fifth.");
 });
 
 test("the dashboard starts a thread with the chosen matter", async () => {

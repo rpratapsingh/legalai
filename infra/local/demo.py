@@ -194,11 +194,11 @@ out = {
 }
 
 
-def ask(name, look, *texts):
+def ask(name, look, *texts, **more):
     """The small local model finds nothing at times, so there are other ways to ask.
     Without a place to look it is a question of law without a matter."""
     for text in texts:
-        said = {"id": new(), "text": text, "confirmed": True}
+        said = {"id": new(), "text": text, "confirmed": True, **more}
         s = (
             post(f"{RESEARCH}/matters/{m}/questions", {**said, "lookIn": look})
             if look
@@ -245,6 +245,17 @@ ask(
     "When is an arbitration award set aside?",
     "Can an employer withhold gratuity without an order?",
 )
+# On only while this one thread is made: the other pictures show the firm as it starts.
+nina.call("PUT", CORE + "/two-matters", {"on": True})
+ask(
+    "both",
+    "files",
+    "What sum is owed or must be paid, and by whom?",
+    "How much money must be paid?",
+    "What sum must be paid under the agreement or the lease?",
+    secondMatterId=lease,
+)
+nina.call("PUT", CORE + "/two-matters", {"on": False})
 assert nina.call("PUT", f"{RESEARCH}/threads/{out['threads']['law']}/pin")[0] == 204
 t = post(
     base + "/tasks",

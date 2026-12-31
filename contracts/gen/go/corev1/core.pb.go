@@ -1329,10 +1329,12 @@ func (*RecordUsageResponse) Descriptor() ([]byte, []int) {
 	return file_legalai_core_v1_core_proto_rawDescGZIP(), []int{22}
 }
 
+// no_question: only the wording of a question is looked at, so nothing is logged as asked.
 type ReadTogetherRequest struct {
 	state          protoimpl.MessageState `protogen:"open.v1"`
 	MatterId       string                 `protobuf:"bytes,1,opt,name=matter_id,json=matterId,proto3" json:"matter_id,omitempty"`
 	SecondMatterId string                 `protobuf:"bytes,2,opt,name=second_matter_id,json=secondMatterId,proto3" json:"second_matter_id,omitempty"`
+	NoQuestion     bool                   `protobuf:"varint,3,opt,name=no_question,json=noQuestion,proto3" json:"no_question,omitempty"`
 	unknownFields  protoimpl.UnknownFields
 	sizeCache      protoimpl.SizeCache
 }
@@ -1379,6 +1381,13 @@ func (x *ReadTogetherRequest) GetSecondMatterId() string {
 		return x.SecondMatterId
 	}
 	return ""
+}
+
+func (x *ReadTogetherRequest) GetNoQuestion() bool {
+	if x != nil {
+		return x.NoQuestion
+	}
+	return false
 }
 
 type ReadTogetherResponse struct {
@@ -4001,10 +4010,12 @@ const file_legalai_core_v1_core_proto_rawDesc = "" +
 	"\x12RecordUsageRequest\x12\x1b\n" +
 	"\treport_id\x18\x01 \x01(\tR\breportId\x12)\n" +
 	"\x04used\x18\x02 \x03(\v2\x15.legalai.core.v1.UsedR\x04used\"\x15\n" +
-	"\x13RecordUsageResponse\"\\\n" +
+	"\x13RecordUsageResponse\"}\n" +
 	"\x13ReadTogetherRequest\x12\x1b\n" +
 	"\tmatter_id\x18\x01 \x01(\tR\bmatterId\x12(\n" +
-	"\x10second_matter_id\x18\x02 \x01(\tR\x0esecondMatterId\"K\n" +
+	"\x10second_matter_id\x18\x02 \x01(\tR\x0esecondMatterId\x12\x1f\n" +
+	"\vno_question\x18\x03 \x01(\bR\n" +
+	"noQuestion\"K\n" +
 	"\x14ReadTogetherResponse\x12\x12\n" +
 	"\x04name\x18\x01 \x01(\tR\x04name\x12\x1f\n" +
 	"\vsecond_name\x18\x02 \x01(\tR\n" +

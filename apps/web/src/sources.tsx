@@ -109,13 +109,13 @@ export function SourcePicker({
   );
 }
 
-export type Pick = { kind: "file" | "thread"; id: string; name: string };
+export type Pick = { kind: "file" | "thread"; id: string; name: string; secondMatterId?: string };
 
 /** What the caret stands behind: the words after an @ that begins a word. */
 export const mentioned = (before: string) => /(?:^|\s)@([^@\n]{0,60})$/.exec(before)?.[1];
 
 /** Files and threads with these words in their name, files first. */
-export function matching(words: string, files: MatterFile[], threads: { id: string; title: string }[]): Pick[] {
+export function matching(words: string, files: MatterFile[], threads: { id: string; title: string; secondMatterId?: string }[]): Pick[] {
   const want = words.trim().toLowerCase();
   return [
     ...files
@@ -127,7 +127,7 @@ export function matching(words: string, files: MatterFile[], threads: { id: stri
     ...threads
       .filter((t) => t.title.toLowerCase().includes(want))
       .slice(0, 4)
-      .map((t) => ({ kind: "thread" as const, id: t.id, name: t.title })),
+      .map((t) => ({ kind: "thread" as const, id: t.id, name: t.title, secondMatterId: t.secondMatterId })),
   ];
 }
 

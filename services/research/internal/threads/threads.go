@@ -162,14 +162,13 @@ func (s *Service) Start(ctx context.Context, who authz.AccessScope, asked Ask) (
 		if _, err := s.Activity.CheckUsage(authz.Pass(ctx, who), &corepb.CheckUsageRequest{}); err != nil {
 			return err
 		}
-		if asked.Second, err = second(ctx, tx, asked); err != nil {
-			return err
-		}
-		if asked.Second != uuid.Nil {
-			// Core knows whether the firm allows it, and that this person can open both.
-			if both, err = s.Activity.ReadTogether(authz.Pass(ctx, who), &corepb.ReadTogetherRequest{MatterId: asked.Matter.String(), SecondMatterId: asked.Second.String()}); err != nil {
+		if asked.Thread != nil {
+			if err := alone(ctx, tx, *asked.Thread); err != nil {
 				return err
 			}
+		}
+		if asked.Second, err = second(ctx, tx, asked); err != nil {
+			return err
 		}
 		if len(asked.Files) > 0 {
 			if _, err := s.Activity.CheckFiles(authz.Pass(ctx, who), &corepb.CheckFilesRequest{MatterId: asked.Matter.String(), FileIds: texts(asked.Files)}); err != nil {
@@ -179,6 +178,13 @@ func (s *Service) Start(ctx context.Context, who authz.AccessScope, asked Ask) (
 		var from []ReadFrom
 		if said, from, err = named(ctx, tx, asked.Matter, asked.Second, asked.Threads); err != nil {
 			return err
+		}
+		if asked.Second != uuid.Nil {
+			// Core knows whether the firm allows it, and that this person can open both. It notes
+			// that the two were read together, so everything that can refuse the question comes first.
+			if both, err = s.Activity.ReadTogether(authz.Pass(ctx, who), &corepb.ReadTogetherRequest{MatterId: asked.Matter.String(), SecondMatterId: asked.Second.String()}); err != nil {
+				return err
+			}
 		}
 		if asked.Thread != nil {
 			thread = *asked.Thread
@@ -217,9 +223,16 @@ func (s *Service) Start(ctx context.Context, who authz.AccessScope, asked Ask) (
 	return thread, err
 }
 
+// alone makes everything that is put in one thread take turns. Otherwise a colleague could ask in it,
+// or start a task, between the look at who asked there and the matter being added.
+func alone(ctx context.Context, tx pgx.Tx, thread uuid.UUID) error {
+	_, err := tx.Exec(ctx, `SELECT pg_advisory_xact_lock(hashtextextended('thread:' || $1::text, 0))`, thread)
+	return err
+}
+
 // second is the other matter this question reads: the one its thread already reads, or
 // one the lawyer adds now. Only the thread's author adds one, and only while nobody else
-// asked in it, because a colleague who cannot open both would lose their own answers.
+// asked in it or put a task in it, because a colleague who cannot open both would lose their own work.
 func second(ctx context.Context, tx pgx.Tx, asked Ask) (uuid.UUID, error) {
 	if asked.Second != uuid.Nil && (asked.Matter == uuid.Nil || asked.Second == asked.Matter) {
 		return uuid.Nil, rpcerr.ErrInvalid
@@ -241,8 +254,8 @@ func second(ctx context.Context, tx pgx.Tx, asked Ask) (uuid.UUID, error) {
 	return asked.Second, nil
 }
 
-// onlyMine says of a thread t that this person started it and nobody else asked in it.
-const onlyMine = `(t.created_by = core.me() AND NOT EXISTS (SELECT 1 FROM research.questions q WHERE q.thread_id = t.id AND q.asked_by <> core.me()))`
+// onlyMine says of a thread t that this person started it, nobody else asked in it, and agents never worked in it.
+const onlyMine = `(t.created_by = core.me() AND NOT EXISTS (SELECT 1 FROM research.questions q WHERE q.thread_id = t.id AND q.asked_by <> core.me()) AND NOT t.has_task)`
 
 // MayAddMatter says of a thread t that this person may add a second matter to it.
 const MayAddMatter = `(t.matter_id IS NOT NULL AND t.second_matter_id IS NULL AND ` + onlyMine + `)`

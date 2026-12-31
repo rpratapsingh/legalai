@@ -42,11 +42,14 @@ export type Asked = {
   secondMatterId?: string;
 };
 
-/** The choices of an earlier question, to ask it, or the next one, the same way. */
-export const sameAs = (q: Question | Task): Omit<Asked, "text"> => ({
+/** The choices of an earlier question, to ask it, or the next one, the same way. A thread that
+ *  reads another second matter by now can't be named here again. */
+export const sameAs = (q: Question | Task, second?: string): Omit<Asked, "text"> => ({
   lookIn: "lookIn" in q ? q.lookIn : undefined,
   fileIds: q.fileIds,
-  readThreads: q.readThreads.map((t) => (typeof t === "string" ? t : t.id)),
+  readThreads: q.readThreads.flatMap((t) =>
+    typeof t === "string" ? t : t.secondMatterId && t.secondMatterId !== second ? [] : t.id,
+  ),
   length: q.length,
   kind: "kind" in q ? q.kind : undefined,
   planFirst: "planFirst" in q ? q.planFirst : undefined,
@@ -478,7 +481,14 @@ export function AskBox({
                   <MatterName id={both} />
                 </span>
               ) : (
-                <Chip remove="Leave out the other matter" onRemove={() => setAdding(undefined)}>
+                <Chip
+                  remove="Leave out the other matter"
+                  onRemove={() => {
+                    setAdding(undefined);
+                    // A thread that read that matter goes with it.
+                    setThreads((all) => all.filter((t) => !t.secondMatterId));
+                  }}
+                >
                   <MatterName id={both} />
                 </Chip>
               ))}

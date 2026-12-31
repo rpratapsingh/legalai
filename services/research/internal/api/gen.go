@@ -738,7 +738,10 @@ type ReadThread struct {
 	// Answers How many quick answers were read from it. 0 when it holds only longer work, which a quick answer does not read.
 	Answers int                `json:"answers"`
 	Id      openapi_types.UUID `json:"id"`
-	Title   string             `json:"title"`
+
+	// SecondMatterId The second matter that thread reads by now, if any. Only a question that reads the same one can name it again.
+	SecondMatterId *openapi_types.UUID `json:"secondMatterId,omitempty"`
+	Title          string              `json:"title"`
 }
 
 // RemovedWhy defines model for RemovedWhy.
@@ -818,7 +821,7 @@ type Thread struct {
 	// MatterId Left out for a question of law without a matter.
 	MatterId *openapi_types.UUID `json:"matterId,omitempty"`
 
-	// MayAddMatter This person may add a second matter, if the firm allows it: they started the thread, nobody else asked in it, and it has none yet.
+	// MayAddMatter This person may add a second matter, if the firm allows it: they started the thread, nobody else asked in it, no longer work was started in it, and it has none yet.
 	MayAddMatter bool `json:"mayAddMatter"`
 
 	// Pinned By this person.

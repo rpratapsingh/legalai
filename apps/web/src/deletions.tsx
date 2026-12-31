@@ -166,7 +166,7 @@ export function DeleteMatter({ matter }: { matter: Matter }) {
     <section className="mt-10 border-t border-line pt-4">
       <h2 className="m-0 text-base font-semibold">Delete this matter</h2>
       {d.held ? (
-        <p className="m-0 mt-1 text-soft">A legal hold applies, so this matter and its files cannot be deleted.</p>
+        <p className="m-0 mt-1 text-soft">A legal hold applies, on this matter, its client or a matter it was read together with, so this matter and its files cannot be deleted.</p>
       ) : d.askedBy ? (
         <div className="mt-1 flex flex-wrap items-center justify-between gap-3">
           <p className="m-0 text-soft">
@@ -286,7 +286,7 @@ export function Deletions() {
                 <span className="block text-[13px] text-soft">
                   {d.client}. Asked by {d.askedBy}, approved by {d.decidedBy}.{" "}
                   {d.held
-                    ? "Kept while the legal hold lasts."
+                    ? "Kept while the legal hold lasts. It may be on a matter this one was read together with."
                     : d.state === "trash" && `Erased for good after ${day(d.eraseAfter)}. Its owner can bring it back.`}
                 </span>
               </li>
@@ -441,7 +441,7 @@ export function Holds() {
     <>
       <p className="mt-0 mb-4 text-soft">
         While a legal hold lasts, nothing of that matter or client can be deleted or erased, also what is already in the
-        trash. Two admins are needed to lift it.
+        trash. The same goes for a matter that one thread read together with it. Two admins are needed to lift it.
       </p>
       <form
         className="mb-6 grid gap-3 rounded border border-line p-4 md:grid-cols-2"

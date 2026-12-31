@@ -58,7 +58,8 @@ export function Outcome({
 }: {
   status: string;
   removed: number;
-  onConfirm: () => void;
+  /** Left out for someone who can't ask here. */
+  onConfirm?: () => void;
   /** Asked without a matter. */
   law?: boolean;
 }) {
@@ -72,8 +73,14 @@ export function Outcome({
       )}
       {status === "needs_confirmation" && (
         <div className="flex flex-wrap items-center gap-3">
-          <span>Is this question for your {law ? "legal work" : "matter"}?</span>
-          <Button onClick={onConfirm}>Yes, it's for my {law ? "work" : "matter"}</Button>
+          {onConfirm ? (
+            <>
+              <span>Is this question for your {law ? "legal work" : "matter"}?</span>
+              <Button onClick={onConfirm}>Yes, it's for my {law ? "work" : "matter"}</Button>
+            </>
+          ) : (
+            <span>Not answered. legalAI asked whether this question is for the matter.</span>
+          )}
         </div>
       )}
       {status === "rejected" && <p>You rejected the plan, so nothing was done.</p>}
@@ -106,7 +113,8 @@ export function QuestionBlock({
   onDeeper?: () => void;
   matterId?: string;
   onSource: (s: Source) => void;
-  onConfirm: () => void;
+  /** Left out for someone who can't ask here. */
+  onConfirm?: () => void;
   onEnd: () => void;
   onStop: () => void;
   /** Puts words in the reply box. Left out for someone who can only read. */
@@ -456,7 +464,8 @@ export function ThreadView({ matter, threadId }: { matter: Matter; threadId: str
             {stop.error && <ErrorNote error={stop.error} />}
             {tasks.error && <ErrorNote error={tasks.error} retry={() => void tasks.refetch()} />}
             <SoFar turns={turns} />
-            <ThreadFacts matterId={matter.id} threadId={threadId} />
+            <ThreadFacts matterId={matter.id} threadId={threadId} named={!!second} />
+            {second && <ThreadFacts matterId={second} threadId={threadId} named />}
             {turns.map(({ q, task }) =>
               q ? (
                 <div key={q.id}>
@@ -466,11 +475,13 @@ export function ThreadView({ matter, threadId }: { matter: Matter; threadId: str
                     onSource={setSource}
                     onEnd={refresh}
                     onStop={() => stop.mutate(q.id)}
-                    onConfirm={() => ask.mutate({ ...sameAs(q), text: q.text, confirmed: true })}
+                    onConfirm={
+                      mayAsk ? () => ask.mutate({ ...sameAs(q, second), text: q.text, confirmed: true }) : undefined
+                    }
                     onPick={mayAsk ? pick : undefined}
                     onDeeper={
                       mayAsk && !running && !ask.isPending
-                        ? () => ask.mutate({ ...sameAs(q), text: q.text, confirmed: true, lookDeeper: true })
+                        ? () => ask.mutate({ ...sameAs(q, second), text: q.text, confirmed: true, lookDeeper: true })
                         : undefined
                     }
                     next={
@@ -481,7 +492,7 @@ export function ThreadView({ matter, threadId }: { matter: Matter; threadId: str
                             <AskNext
                               all={q.askNext}
                               busy={ask.isPending}
-                              onAsk={(text) => ask.mutate({ ...sameAs(q), skillId: undefined, text })}
+                              onAsk={(text) => ask.mutate({ ...sameAs(q, second), skillId: undefined, text })}
                             />
                           )}
                         </>

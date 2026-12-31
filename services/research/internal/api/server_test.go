@@ -130,6 +130,7 @@ type activity struct {
 	mu       sync.Mutex
 	logs     []string
 	together bool // the firm lets a thread read two matters
+	during   func() // what happens while core is asked
 }
 
 func (a *activity) CheckUsage(context.Context, *corepb.CheckUsageRequest, ...grpc.CallOption) (*corepb.CheckUsageResponse, error) {

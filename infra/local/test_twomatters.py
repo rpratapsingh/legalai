@@ -52,6 +52,9 @@ check("an admin turns it off", switch(False) == 204)
 wall = str(uuid.uuid4())
 try:
     check("switched off, a second matter is refused", ask(secondMatterId=shop)[0] == 404)
+    clearer = f"{RESEARCH}/matters/{loom}/clearer-question"
+    wording = {"text": "notice period how long", "secondMatterId": shop}
+    check("also for a clearer wording", asha.call("POST", clearer, wording)[0] == 404)
     check("and nothing was started", asha.call("GET", f"{RESEARCH}/matters/{loom}/threads")[1]["threads"] == [])
     check("an admin turns it on", switch(True) == 204)
     check("and everyone is told", asha.call("GET", CORE + "/me")[1]["twoMatters"] is True)
@@ -115,6 +118,15 @@ try:
     check(
         "which closes it, earlier answers too", bilal.call("GET", f"{RESEARCH}/threads/{alone['threadId']}")[0] == 404
     )
+    _, worked = ask()
+    answered(worked)
+    task = {"id": str(uuid.uuid4()), "threadId": worked["threadId"], "text": question, "confirmed": True}
+    check(
+        "the agent works in a thread of one matter", asha.call("POST", f"{AGENTS}/matters/{loom}/tasks", task)[0] == 202
+    )
+    check("which then takes no second one", ask(thread=worked["threadId"], secondMatterId=shop)[0] == 400)
+    check("so a colleague can still read it", bilal.call("GET", f"{RESEARCH}/threads/{worked['threadId']}")[0] == 200)
+    list(asha.stream(f"{AGENTS}/tasks/{task['id']}/events"))
     said = asha.call("GET", f"{CORE}/matters/{shop}/activity")[1]
     check("the second matter's log says it was read", "matter.read_with" in str(said) or "also read" in str(said), said)
     check("without naming the first", loom not in str(said) and "Loom sale" not in str(said))

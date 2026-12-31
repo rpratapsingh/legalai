@@ -39,6 +39,7 @@ const shots = [
   ["facts", `${m}/facts`, "We act for the buyer"],
   ["search", "/", "Example Textiles", ["text:Search#last", "find:loom"]],
   ["bell", "/", "Example Textiles", ["bell"]],
+  ["two-matters", `${m}/threads/${d.threads.both}`, "Lease of 21 River Street"],
   ["my-threads", "/threads", "No matter. Only you can see it."],
   ["law-thread", `/threads/${d.threads.own}`, "Nobody else can see this thread"],
   ["skills", "/skills", "Reply to a legal notice"],

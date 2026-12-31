@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/google/uuid"
 	"google.golang.org/grpc"
@@ -16,10 +17,17 @@ import (
 
 // ReadTogether stands in for core's: it refuses while the firm's switch is off.
 func (a *activity) ReadTogether(_ context.Context, in *corepb.ReadTogetherRequest, _ ...grpc.CallOption) (*corepb.ReadTogetherResponse, error) {
+	if a.during != nil {
+		a.during()
+	}
 	a.mu.Lock()
 	defer a.mu.Unlock()
 	if !a.together {
 		return nil, status.Error(codes.NotFound, "not found")
+	}
+	if in.NoQuestion {
+		a.logs = append(a.logs, "wording:"+in.SecondMatterId)
+		return &corepb.ReadTogetherResponse{Name: "First", SecondName: "Second"}, nil
 	}
 	a.logs = append(a.logs, "together:"+in.SecondMatterId)
 	return &corepb.ReadTogetherResponse{Name: "First", SecondName: "Second"}, nil
@@ -154,6 +162,83 @@ func TestAddingAMatterToAThread(t *testing.T) {
 	}
 	ask(400, w.asha, shared, add(third))
 	w.call(200, w.bilal, "GET", "/v1/threads/"+shared, "")
+}
+
+// Two people in one thread take turns, so nobody's own question is closed to them.
+func TestAColleagueWhoAsksWhileAMatterIsAdded(t *testing.T) {
+	w := setup(t)
+	close(w.e.next)
+	w.member(w.bilal, "editor")
+	w.used.together = true
+	second := w.another(w.asha)
+	_, thread := w.ask("")
+	path := "/v1/matters/" + w.proj.String() + "/questions"
+	done := make(chan int)
+	w.used.during = func() {
+		w.used.during = nil
+		go func() {
+			res := w.open(w.bilal, "POST", path, `{"id":"`+uuid.NewString()+`","threadId":"`+thread+`","text":"And mine?"}`, "")
+			res.Body.Close()
+			done <- res.StatusCode
+		}()
+		select {
+		case code := <-done:
+			t.Errorf("the colleague did not wait: %d", code)
+		case <-time.After(300 * time.Millisecond):
+		}
+	}
+	w.call(202, w.asha, "POST", path, `{"id":"`+uuid.NewString()+`","threadId":"`+thread+`","text":"Next?","secondMatterId":"`+second.String()+`"}`)
+	if code := <-done; code != 404 {
+		t.Errorf("the colleague asked in a closed thread: %d", code)
+	}
+	if n := w.count("SELECT count(*) FROM research.questions WHERE thread_id=$1 AND asked_by=$2", thread, w.bilal); n != 0 {
+		t.Errorf("%d questions their author cannot open", n)
+	}
+}
+
+// What an agent wrote in a thread is open to everyone on the matter, and stays so.
+func TestAThreadWithATaskTakesNoMatter(t *testing.T) {
+	w := setup(t)
+	close(w.e.next)
+	w.used.together = true
+	second := w.another(w.asha)
+	_, thread := w.ask("")
+	w.sql("UPDATE research.threads SET has_task=true WHERE id=$1", thread)
+	if w.thread(w.asha, thread).MayAddMatter {
+		t.Error("a matter may be added to a thread with a task")
+	}
+	w.call(400, w.asha, "POST", "/v1/matters/"+w.proj.String()+"/questions", `{"id":"`+uuid.NewString()+`","threadId":"`+thread+`","text":"Next?","secondMatterId":"`+second.String()+`"}`)
+}
+
+func TestARefusedQuestionTiesNoMattersTogether(t *testing.T) {
+	w := setup(t)
+	w.used.together = true
+	second := w.another(w.asha)
+	path := "/v1/matters/" + w.proj.String()
+	more := `,"secondMatterId":"` + second.String() + `"`
+	w.call(404, w.asha, "POST", path+"/questions", `{"id":"`+uuid.NewString()+`","text":"Which?","readThreads":["`+uuid.NewString()+`"]`+more+`}`)
+	if got := strings.Join(w.used.logs, ","); got != "" {
+		t.Errorf("core was told %s", got)
+	}
+	// A clearer wording is recorded under both, so it needs the same yes. Nothing was asked yet.
+	w.used.together = false
+	w.call(404, w.asha, "POST", path+"/clearer-question", `{"text":"Which?"`+more+`}`)
+}
+
+func TestAThreadNamedEarlierSaysWhatItReadsNow(t *testing.T) {
+	w := setup(t)
+	close(w.e.next)
+	w.used.together = true
+	second := w.another(w.asha)
+	_, named := w.ask("")
+	_, thread := w.ask(`,"readThreads":["` + named + `"]`)
+	if got := w.thread(w.asha, thread).Questions[0].ReadThreads; len(got) != 1 || got[0].SecondMatterId != nil {
+		t.Errorf("at first %+v", got)
+	}
+	w.call(202, w.asha, "POST", "/v1/matters/"+w.proj.String()+"/questions", `{"id":"`+uuid.NewString()+`","threadId":"`+named+`","text":"Next?","secondMatterId":"`+second.String()+`"}`)
+	if got := w.thread(w.asha, thread).Questions[0].ReadThreads; len(got) != 1 || got[0].SecondMatterId == nil || *got[0].SecondMatterId != second {
+		t.Errorf("then %+v", got)
+	}
 }
 
 func (w *world) count(q string, a ...any) (n int) {

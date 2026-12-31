@@ -7,7 +7,11 @@ ALTER TABLE research.threads ADD COLUMN second_matter_id uuid,
   ADD COLUMN began_with_both boolean NOT NULL DEFAULT false,
   -- The second matter it read until that was erased. Only the ID is left, as in core's record of the deletion.
   ADD COLUMN erased_matter_id uuid,
+  -- Agents worked in it, and everyone on the matter can read that, so no matter is added.
+  -- Threads from before this change count as such, because research cannot tell.
+  ADD COLUMN has_task boolean NOT NULL DEFAULT true,
   ADD CONSTRAINT threads_second_matter_check CHECK (second_matter_id IS NULL OR matter_id IS NOT NULL AND second_matter_id <> matter_id);
+ALTER TABLE research.threads ALTER COLUMN has_task SET DEFAULT false;
 ALTER TABLE research.questions ADD COLUMN second_matter_id uuid,
   ADD CONSTRAINT questions_second_matter_check CHECK (second_matter_id IS NULL OR matter_id IS NOT NULL AND second_matter_id <> matter_id);
 CREATE INDEX threads_second_matter_idx ON research.threads (firm_id, second_matter_id) WHERE second_matter_id IS NOT NULL;
@@ -23,9 +27,13 @@ CREATE POLICY both_matters ON research.paragraphs AS RESTRICTIVE TO app_research
 
 -- Only the thread's author adds one, only once, and nobody takes it away again.
 CREATE POLICY add_matter ON research.threads FOR UPDATE TO app_research
-    USING (firm_id = (SELECT core.my_firm()) AND created_by = (SELECT core.me()) AND second_matter_id IS NULL AND core.can_edit(matter_id))
-    WITH CHECK (firm_id = (SELECT core.my_firm()) AND created_by = (SELECT core.me()) AND second_matter_id IS NOT NULL);
-GRANT UPDATE (second_matter_id) ON research.threads TO app_research;
+    USING (firm_id = (SELECT core.my_firm()) AND created_by = (SELECT core.me()) AND second_matter_id IS NULL AND NOT has_task AND core.can_edit(matter_id))
+    WITH CHECK (firm_id = (SELECT core.my_firm()) AND created_by = (SELECT core.me()) AND second_matter_id IS NOT NULL AND NOT has_task);
+-- Whoever may ask here may put a task in it, and then it stays with its one matter.
+CREATE POLICY take_task ON research.threads FOR UPDATE TO app_research
+    USING (firm_id = (SELECT core.my_firm()) AND second_matter_id IS NULL AND core.can_edit(matter_id))
+    WITH CHECK (firm_id = (SELECT core.my_firm()) AND second_matter_id IS NULL AND has_task);
+GRANT UPDATE (second_matter_id, has_task) ON research.threads TO app_research;
 
 -- When either matter is erased, so is every answer that read it. The rest of a thread
 -- that began with one matter stays with that matter.
@@ -52,10 +60,11 @@ DROP POLICY erasing_only ON research.questions;
 CREATE POLICY erasing_only ON research.questions AS RESTRICTIVE TO research_erase USING (core.erasing_in(firm_id, matter_id)) WITH CHECK (core.erasing_in(firm_id, matter_id));
 DROP POLICY erasing_only ON research.threads;
 CREATE POLICY erasing_only ON research.threads AS RESTRICTIVE TO research_erase USING (core.erasing_in(firm_id, matter_id)) WITH CHECK (core.erasing_in(firm_id, matter_id));
-REVOKE UPDATE (second_matter_id) ON research.threads FROM app_research;
+REVOKE UPDATE (second_matter_id, has_task) ON research.threads FROM app_research;
+DROP POLICY take_task ON research.threads;
 DROP POLICY add_matter ON research.threads;
 DROP POLICY both_matters ON research.paragraphs;
 DROP POLICY both_matters ON research.questions;
 DROP POLICY both_matters ON research.threads;
 ALTER TABLE research.questions DROP COLUMN second_matter_id;
-ALTER TABLE research.threads DROP COLUMN erased_matter_id, DROP COLUMN began_with_both, DROP COLUMN second_matter_id;
+ALTER TABLE research.threads DROP COLUMN has_task, DROP COLUMN erased_matter_id, DROP COLUMN began_with_both, DROP COLUMN second_matter_id;

@@ -132,6 +132,9 @@ func (a *Activity) ReadTogether(ctx context.Context, in *pb.ReadTogetherRequest)
 		if _, err := tx.Exec(ctx, `INSERT INTO core.matters_read_together (firm_id, matter_id, second_matter_id) VALUES (core.my_firm(), $1, $2) ON CONFLICT DO NOTHING`, matter, second); err != nil {
 			return err
 		}
+		if in.NoQuestion {
+			return nil
+		}
 		return activity.Note(ctx, tx, &second, "matter.read_with", nil)
 	}); err != nil {
 		return nil, rpcerr.Status(ctx, "reading together", err)

@@ -140,8 +140,9 @@ func (s *server) ClearerQuestion(ctx context.Context, r ClearerQuestionRequestOb
 			return pgx.ErrNoRows
 		}
 		if second := r.Body.SecondMatterId; second != nil {
-			var one int
-			return tx.QueryRow(ctx, `SELECT 1 FROM core.matter_access WHERE matter_id = $1 AND matter_id <> $2`, second, r.MatterId).Scan(&one)
+			// The record of this call belongs to both matters, so they count as read together from here.
+			_, err := s.threads.Activity.ReadTogether(authz.Pass(ctx, who), &corepb.ReadTogetherRequest{MatterId: r.MatterId.String(), SecondMatterId: second.String(), NoQuestion: true})
+			return err
 		}
 		return nil
 	}); err != nil {
@@ -197,7 +198,7 @@ func (s *server) GetThread(ctx context.Context, r GetThreadRequestObject) (GetTh
 			return err
 		}
 		rows, err := tx.Query(ctx, `SELECT q.second_matter_id, q.skill, q.id, q.body, q.asked_at, q.status, q.removed, q.keyword_only, q.look_in, q.file_ids, q.length,
-				COALESCE((SELECT jsonb_agg(jsonb_build_object('id',t.id,'title',t.title,'answers',x.read->'answers') ORDER BY x.place)
+				COALESCE((SELECT jsonb_agg(jsonb_build_object('id',t.id,'title',t.title,'answers',x.read->'answers','secondMatterId',t.second_matter_id) ORDER BY x.place)
 					FROM jsonb_array_elements(q.read_threads) WITH ORDINALITY x(read, place) JOIN research.threads t ON t.id=(x.read->>'id')::uuid),'[]'), q.sources_read, q.removed_why, q.retried, q.ask_next, cardinality(q.fact_ids), q.from_facts, COALESCE((SELECT jsonb_agg(jsonb_build_object('number',p.ordinal,'text',p.body,'sources',p.sources,'warning',nullif(p.warning,''),
 				'section',nullif(p.section,''),'quoted',p.quoted,'calculation',p.calculation,'table',p.answer_table) ORDER BY p.ordinal)
 			FROM research.paragraphs p WHERE p.question_id=q.id),'[]') FROM research.questions q WHERE q.thread_id=$1 ORDER BY q.asked_at, q.id`, r.ThreadId)

@@ -37,11 +37,18 @@ func (s *Server) OpenThread(ctx context.Context, in *pb.OpenThreadRequest) (*pb.
 	}
 	who := authz.From(ctx)
 	if err := s.Threads.DB.Write(ctx, who, func(tx pgx.Tx) error {
-		if _, err := tx.Exec(ctx, `INSERT INTO research.threads (id,firm_id,matter_id,title,created_by) VALUES ($1,$2,$3,$4,$5) ON CONFLICT (id) DO NOTHING`, id, who.FirmID(), matter, title(in.Title), who.PersonID()); err != nil {
+		if err := alone(ctx, tx, id); err != nil {
+			return err
+		}
+		if _, err := tx.Exec(ctx, `INSERT INTO research.threads (id,firm_id,matter_id,title,created_by,has_task) VALUES ($1,$2,$3,$4,$5,true) ON CONFLICT (id) DO NOTHING`, id, who.FirmID(), matter, title(in.Title), who.PersonID()); err != nil {
+			return err
+		}
+		// From now on no second matter is added: it would close the task to colleagues.
+		if _, err := tx.Exec(ctx, `UPDATE research.threads SET has_task = true WHERE id=$1 AND matter_id=$2 AND NOT has_task AND second_matter_id IS NULL`, id, matter); err != nil {
 			return err
 		}
 		var one int
-		return tx.QueryRow(ctx, `SELECT 1 FROM research.threads WHERE id=$1 AND matter_id=$2 AND second_matter_id IS NULL`, id, matter).Scan(&one)
+		return tx.QueryRow(ctx, `SELECT 1 FROM research.threads WHERE id=$1 AND matter_id=$2 AND has_task AND second_matter_id IS NULL`, id, matter).Scan(&one)
 	}); err != nil {
 		return nil, rpcerr.Status(ctx, "thread", err)
 	}

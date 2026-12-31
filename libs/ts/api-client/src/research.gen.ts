@@ -431,6 +431,11 @@ export interface components {
             title: string;
             /** @description How many quick answers were read from it. 0 when it holds only longer work, which a quick answer does not read. */
             answers: number;
+            /**
+             * Format: uuid
+             * @description The second matter that thread reads by now, if any. Only a question that reads the same one can name it again.
+             */
+            secondMatterId?: string;
         };
         Started: {
             /** Format: uuid */
@@ -667,7 +672,7 @@ export interface components {
              * @description The other matter it reads, if any. Everyone who sees this can open both.
              */
             secondMatterId?: string;
-            /** @description This person may add a second matter, if the firm allows it: they started the thread, nobody else asked in it, and it has none yet. */
+            /** @description This person may add a second matter, if the firm allows it: they started the thread, nobody else asked in it, no longer work was started in it, and it has none yet. */
             mayAddMatter: boolean;
             /** Format: uuid */
             id: string;
