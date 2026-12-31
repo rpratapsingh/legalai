@@ -79,6 +79,26 @@ held = files(gone, f"{ODD} agreement.pdf", f"{ODD} letter.pdf", f"{ODD} notice.p
 files(kept, "kept.pdf")
 table = use(gone)
 use(kept)
+
+
+def read_both():
+    """A thread of the other matter that reads this one as well. Its answer holds words of both."""
+    admin.call("PUT", CORE + "/two-matters", {"on": True})
+    try:
+        question = {"id": str(uuid.uuid4()), "text": f"Is the {ODD} loom delivered on the same day in both contracts?"}
+        code, made = asha.call(
+            "POST",
+            f"{RESEARCH}/matters/{kept}/questions",
+            {**question, "confirmed": True, "lookIn": "files", "secondMatterId": gone},
+        )
+        check("a thread of the other matter reads this one too", code == 202, (code, made))
+        list(asha.stream(f"{RESEARCH}/questions/{question['id']}/events"))
+        return made["threadId"]
+    finally:
+        admin.call("PUT", CORE + "/two-matters", {"on": False})
+
+
+both = read_both()
 letter = held[f"{ODD} letter.pdf"]
 
 
@@ -231,6 +251,18 @@ if local:
         and (n := int(sql(f"SELECT count(*) FROM {t} WHERE matter_id = '{gone}'")))
     }
     check("no table holds a row of the matter", not left, left)
+    second = {
+        t: n
+        for t in sql(
+            "SELECT string_agg(format('%I.%I', table_schema, table_name), ' ') FROM information_schema.columns WHERE column_name='second_matter_id'"
+        ).split()
+        if (n := int(sql(f"SELECT count(*) FROM {t} WHERE second_matter_id = '{gone}'")))
+    }
+    check(
+        "nor what another matter's thread read in it",
+        not second and asha.call("GET", f"{RESEARCH}/threads/{both}")[0] == 404,
+        second,
+    )
     others = {
         t: n
         for t, n in traces(ODD).items()
