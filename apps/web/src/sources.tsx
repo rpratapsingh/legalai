@@ -115,7 +115,11 @@ export type Pick = { kind: "file" | "thread"; id: string; name: string; secondMa
 export const mentioned = (before: string) => /(?:^|\s)@([^@\n]{0,60})$/.exec(before)?.[1];
 
 /** Files and threads with these words in their name, files first. */
-export function matching(words: string, files: MatterFile[], threads: { id: string; title: string; secondMatterId?: string }[]): Pick[] {
+export function matching(
+  words: string,
+  files: MatterFile[],
+  threads: { id: string; title: string; secondMatterId?: string }[],
+): Pick[] {
   const want = words.trim().toLowerCase();
   return [
     ...files

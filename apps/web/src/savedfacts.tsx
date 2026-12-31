@@ -440,7 +440,14 @@ export function ThreadFacts({ matterId, threadId, named }: { matterId: string; t
   return (
     <details className="mb-3 text-[13px]">
       <summary className="cursor-pointer text-soft hover:text-ink">
-        Case facts used here{named && <> from <MatterName id={matterId} /></>}: {used === saved.length ? used : `${used} of ${saved.length}`}
+        Case facts used here
+        {named && (
+          <>
+            {" "}
+            from <MatterName id={matterId} />
+          </>
+        )}
+        : {used === saved.length ? used : `${used} of ${saved.length}`}
       </summary>
       <p className="m-0 mt-2 text-soft">Untick one to leave it out of this thread. Only your answers here change.</p>
       {tick.error && <ErrorNote error={tick.error} />}
