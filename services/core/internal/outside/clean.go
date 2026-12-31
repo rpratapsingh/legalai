@@ -20,6 +20,8 @@ const (
 	Date      = "date"
 	Number    = "number"
 	FromFiles = "words from the files"
+	// Our names are in Latin letters, so a word in others cannot be compared with them.
+	OtherScript = "words in another script"
 )
 
 const (
@@ -41,19 +43,13 @@ func (c Cleaned) Enough() bool { return len(strings.Fields(c.Words)) >= fewest }
 const (
 	months  = `(?:jan(?:uary)?|feb(?:ruary)?|mar(?:ch)?|apr(?:il)?|may|june?|july?|aug(?:ust)?|sept?(?:ember)?|oct(?:ober)?|nov(?:ember)?|dec(?:ember)?)`
 	digits  = `\p{Nd}[\p{Nd}.,]*`
-	ones    = `(?:one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve|thirteen|fourteen|fifteen|sixteen|seventeen|eighteen|nineteen|twenty|thirty|forty|fifty|sixty|seventy|eighty|ninety|half|a)`
-	big     = `(?:hundred|thousand|lakhs?|lacs?|crores?|millions?|billions?)`
+	ones    = `(?:one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve|thirteen|fourteen|fifteen|sixteen|seventeen|eighteen|nineteen|twenty|thirty|forty|fifty|sixty|seventy|eighty|ninety|half|quarter|a)`
+	first   = `(?:(?:twenty|thirty)[\s-]+)?(?:first|second|third|fourth|fifth|sixth|seventh|eighth|ninth|tenth|eleventh|twelfth|thirteenth|fourteenth|fifteenth|sixteenth|seventeenth|eighteenth|nineteenth|twentieth|thirtieth)`
+	big     = `(?:hundred|thousand|lakhs?|lacs?|crores?|karod|hazaa?r|millions?|billions?)`
 	section = `\d{1,3}[A-Za-z]{0,3}(?:\(\w{1,4}\))*`
 )
 
 var (
-	// The law's own numbers name nobody, so they stay: "section 138", "order 39 rule 1",
-	// "article 21", "the Arms Act, 1959". So does a length of time such as "15 days".
-	stays = regexp.MustCompile(`(?i)\b(?:sections?|secs?\.?|articles?|rules?|regulations?|schedule|chapter)\s+` + section + `(?:\s*(?:,|/|and|or|read with|r/w)\s*` + section + `)*\b` +
-		`|\border\s+(?:\d{1,2}|[ivxl]{1,7})\s+rules?\s+` + section + `(?:\s*(?:,|/|and|or|read with|r/w)\s*` + section + `)*\b` +
-		`|\b(?:act|code|sanhita|adhiniyam|ordinance|rules|regulations),?\s+(?:of\s+)?(?:18|19|20)\d\d\b` +
-		`|\b\d{1,3}\s+(?:days?|weeks?|months?|years?)\b`)
-
 	takes = []struct {
 		kind string
 		re   *regexp.Regexp
@@ -62,6 +58,11 @@ var (
 		{Amount, regexp.MustCompile(`(?i)(?:\brs\b\.?|\binr\b|\busd\b|₹|\$|€|£)\s*` + digits + `(?:\s*(?:/-|` + big + `))*(?:\s*rupees)?`)},
 		{Amount, regexp.MustCompile(`(?i)` + digits + `\s*(?:` + big + `\b\s*)+(?:rupees\b)?|` + digits + `\s*(?:rupees\b|/-)`)},
 		{Amount, regexp.MustCompile(`(?i)\b(?:` + ones + `[\s-]+)*(?:` + ones + `[\s-]+` + big + `\b(?:\s+(?:and\s+)?)?)+(?:(?:` + ones + `[\s-]*)*\b)?(?:rupees\b)?|\b(?:` + ones + `[\s-]+)+rupees\b`)},
+		// Any word before a lakh or a crore says how many, in whatever language.
+		{Amount, regexp.MustCompile(`(?i)(?:\b\p{L}+\s+)?\b` + big + `\b(?:\s+(?:rupees?|rupaye)\b)?`)},
+		{Date, regexp.MustCompile(`(?i)\b(?:` + first + `|(?:` + ones + `[\s-]+)+)\s*(?:day\s+)?(?:of\s+)?` + months + `\b|\b` + months + `\s+(?:of\s+)?(?:last|this|next)\s+year\b`)},
+		{Number, regexp.MustCompile(`(?i)\b(?:(?:zero|double|triple|one|two|three|four|five|six|seven|eight|nine)[\s-]+){2,}(?:zero|one|two|three|four|five|six|seven|eight|nine)\b`)},
+		{Number, regexp.MustCompile(`\b(?i:no)\.?\s+[IVXLCDM]+\b|\bMM[XVI]+\b|\bMCM[LXVI]+\b`)},
 		{Date, regexp.MustCompile(`(?i)\b\p{Nd}{1,2}(?:st|nd|rd|th)?\s*(?:day\s+)?(?:of\s+)?` + months + `\b\.?,?(?:\s*\p{Nd}{2,4}\b)?|\b` + months + `\.?\s+\p{Nd}{1,2}(?:st|nd|rd|th)?(?:,?\s*\p{Nd}{4})?\b|\b` + months + `\.?,?\s+\p{Nd}{4}\b`)},
 		{Date, regexp.MustCompile(`\p{Nd}{1,4}[-/.]\p{Nd}{1,2}[-/.]\p{Nd}{1,4}`)},
 		// Whatever else holds a digit: a cheque, a case, a plot, a phone.
@@ -122,12 +123,16 @@ func byLength(all []string) []string {
 	return out
 }
 
-// taker finds a name however it is spaced or punctuated, as a word of its own.
+// taker finds a name however it is spaced or punctuated, as a word of its own. A longer
+// name is also found when it is pulled apart: "Shar-ma".
 func taker(name string) *regexp.Regexp {
 	parts := []string{}
 	for _, p := range inName.Split(name, -1) {
 		if p != "" {
-			parts = append(parts, regexp.QuoteMeta(p))
+			if utf8.RuneCountInString(p) >= 5 {
+				p = strings.Join(strings.Split(p, ""), `[^\p{L}\p{M}\p{N}\[\]]*`)
+			}
+			parts = append(parts, p)
 		}
 	}
 	if len(parts) == 0 {
@@ -141,12 +146,21 @@ func taker(name string) *regexp.Regexp {
 type Names struct{ Parties, Titles []string }
 
 // Cleaner takes out of a search what could point at one matter.
-type Cleaner struct{ takers []*regexp.Regexp }
+type Cleaner struct {
+	takers   []*regexp.Regexp
+	alone    []string // in small letters
+	initials []string
+}
 
 // New makes the patterns of a matter's names once.
 func New(of Names) (c Cleaner) {
-	whole, alone := names(of.Parties)
+	known := []string{}
+	for _, name := range of.Parties {
+		known = append(known, plain(name))
+	}
+	whole, alone := names(known)
 	for _, t := range of.Titles {
+		t = plain(t)
 		if len(against.Split(t, -1)) > 1 { // "Banyan v. Orvane" is two parties
 			w, a := names([]string{t})
 			whole, alone = append(whole, w...), append(alone, a...)
@@ -154,6 +168,12 @@ func New(of Names) (c Cleaner) {
 			whole = append(whole, t)
 		}
 	}
+	for _, name := range whole {
+		if i := initials(name); i != "" && len(against.Split(name, -1)) == 1 {
+			c.initials = append(c.initials, i)
+		}
+	}
+	c.alone = low(alone)
 	for _, list := range [][]string{byLength(whole), byLength(alone)} {
 		for _, name := range list {
 			if re := taker(name); re != nil {
@@ -183,11 +203,11 @@ func (of Cleaner) Clean(words string) Cleaned {
 }
 
 func (of Cleaner) once(words string) Cleaned {
-	marked := commands.ReplaceAllString(words, " ")
+	marked := commands.ReplaceAllString(plain(words), " ")
 	for _, re := range of.takers {
 		marked = mark(marked, re, Name)
 	}
-	return finish(figures(marked))
+	return finish(figures(of.variants(marked)))
 }
 
 // Take takes more words out of a search that was cleaned: what its matter's files showed.
@@ -233,7 +253,7 @@ func figures(text string) string {
 		text = outsideMarks(text, func(s string) string {
 			var out strings.Builder
 			at := 0
-			for _, k := range append(stays.FindAllStringIndex(s, -1), []int{len(s), len(s)}) {
+			for _, k := range append(lawsOwn(s), []int{len(s), len(s)}) {
 				out.WriteString(t.re.ReplaceAllString(s[at:k[0]], " ["+t.kind+"] "))
 				out.WriteString(s[k[0]:k[1]])
 				at = k[1]

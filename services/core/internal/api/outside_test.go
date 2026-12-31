@@ -177,7 +177,8 @@ func TestANameOrAnAmountNeverLeaves(t *testing.T) {
 		"Banyan Example Textiles cheque of Rs 10,50,000 dishonoured on 2 May 2024": "cheque of dishonoured on",
 		"pereira cheque dishonour": "cheque dishonour", // only the files name him
 		"clause supplier shall not be liable for any indirect loss valid": "clause valid",
-		"orvane 445566": "",
+		"orvane 445566":     "",
+		"Pereira Rs 500000": "", // too short to send, and still no name in the log
 	} {
 		r, _ := o.as(o.asha, func(ctx context.Context, w *work.Outside) (any, error) {
 			return w.CleanSearch(ctx, &corepb.CleanSearchRequest{MatterId: o.matter.String(), Words: asked})
@@ -201,7 +202,7 @@ func TestANameOrAnAmountNeverLeaves(t *testing.T) {
 			t.Errorf("the log holds %q: %s", bad, all)
 		}
 	}
-	if len(log) != 5 || log[0].Reason != HeldPoints || log[0].Matter != "Matter" || !strings.Contains(string(all), "[amount]") || !strings.Contains(string(all), "[date]") {
+	if len(log) != 6 || log[0].Reason != HeldPoints || log[0].Matter != "Matter" || !strings.Contains(string(all), "[amount]") || !strings.Contains(string(all), "[date]") {
 		t.Errorf("the log says %s", all)
 	}
 
@@ -226,10 +227,15 @@ func TestTheLogIsWrittenFirstAndHidesAWalledMatter(t *testing.T) {
 	}
 	o.send(o.asha, id, "dishonour of cheque", "")
 	o.way.also = nil
-	o.send(o.asha, id, "dishonour of cheque", "") // tried again after a crash: one entry
-	if _, code := o.send(o.asha, id, "another search here", ""); code != codes.InvalidArgument {
-		t.Errorf("other words under the same ID: %v", code)
+	// Tried again after a crash, also when the matter was kept inside meanwhile: it does
+	// not leave twice, and nobody is told that it never left.
+	o.ok(204, o.asha, "PUT", "/matters/"+o.matter.String()+"/kept-inside", "")
+	for _, words := range []string{"dishonour of cheque", "another search here"} {
+		if r, code := o.send(o.asha, id, words, ""); code != codes.OK || r.State != "failed" || len(o.way.got) != 1 {
+			t.Errorf("again with %q: %v %v, sent %q", words, r, code, o.way.got)
+		}
 	}
+	o.ok(204, o.boss, "DELETE", "/matters/"+o.matter.String()+"/kept-inside", "")
 	o.way.fail = status.Error(codes.Unavailable, "down")
 	if r, code := o.send(o.asha, uuid.New(), "limitation for a suit", ""); code != codes.OK || r.State != "failed" {
 		t.Errorf("%v %v", r, code)

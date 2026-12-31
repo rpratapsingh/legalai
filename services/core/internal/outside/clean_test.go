@@ -25,16 +25,41 @@ func TestWhatPointsAtTheMatterIsTakenOut(t *testing.T) {
 		"May 2nd, 2024 cheque dishonoured":                          "cheque dishonoured",
 		"cheque no. 445566 dishonoured":                             "cheque no dishonoured",
 		"CS(COMM) 412/2025 interim relief":                          "interim relief",
-		"रकम १०५०० बकाया":                                           "रकम बकाया",
-		"write to nina@north.test about rent":                       "write to about rent",
-		"section 138 Negotiable Instruments Act, 1881 notice":       "section 138 Negotiable Instruments Act, 1881 notice",
-		"order 39 rules 1 and 2 injunction":                         "order 39 rules 1 and 2 injunction",
-		"notice within 15 days section 138(b)":                      "notice within 15 days section 138(b)",
-		"sections 420, 406 and 120B cheating":                       "sections 420, 406 and 120B cheating",
-		`cheque doctypes:delhi ORR "secret phrase"`:                 "cheque doctypes delhi secret phrase",
-		"cheque [name] bounce":                                      "cheque name bounce",
-		"order 4521 of 2024 stay":                                   "order of stay",
-		"plot 21B River Street lease":                               "plot River Street lease",
+		"रकम १०५०० बकाया":                                           "",
+		// Figures after a section, and figures in words.
+		"section 138 and 25,00,000 cheque":           "section 138 and cheque",
+		"section 138 and 50 lakh penalty":            "section 138 and penalty",
+		"sections 138 and 90 lakhs due":              "sections 138 and due",
+		"rule 4 and 90 lakhs":                        "rule 4 and",
+		"sections 138 and 420 cheques bounced":       "sections 138 and cheques bounced",
+		"order 12 rule 5 and 12 May hearing":         "order 12 rule 5 and hearing",
+		"section 138 read with 141 company":          "section 138 read with 141 company",
+		"section 5,00,000 paid":                      "section paid",
+		"chaar lakh rupaye unpaid loan":              "unpaid loan",
+		"quarter crore unpaid loan":                  "unpaid loan",
+		"incident on the fifth of March injury":      "incident on the injury",
+		"phone nine eight seven six five harassment": "phone harassment",
+		"CC No XIV of MMXXV cheating":                "CC of cheating",
+		"पांच लाख recovery of money":                 "recovery of money",
+		// A known name in another dress.
+		"Tam\u200bwick breach of contract":                    "breach of contract",
+		"Т\u0430mwick breach of contract":                     "breach of contract",
+		"Ｔａｍｗｉｃｋ breach of contract":                          "breach of contract",
+		"Tám wick breach of contract":                         "breach of contract",
+		"Tam-wick breach of contract":                         "breach of contract",
+		"Tamwik's breach of contract":                         "breach of contract",
+		"DevikaTamwick breach of contract":                    "breach of contract",
+		"D. S. breach of contract":                            "breach of contract",
+		"N. I. Act dishonour":                                 "N I Act dishonour",
+		"write to nina@north.test about rent":                 "write to about rent",
+		"section 138 Negotiable Instruments Act, 1881 notice": "section 138 Negotiable Instruments Act, 1881 notice",
+		"order 39 rules 1 and 2 injunction":                   "order 39 rules 1 and 2 injunction",
+		"notice within 15 days section 138(b)":                "notice within 15 days section 138(b)",
+		"sections 420, 406 and 120B cheating":                 "sections 420, 406 and 120B cheating",
+		`cheque doctypes:delhi ORR "secret phrase"`:           "cheque doctypes delhi secret phrase",
+		"cheque [name] bounce":                                "cheque name bounce",
+		"order 4521 of 2024 stay":                             "order of stay",
+		"plot 21B River Street lease":                         "plot River Street lease",
 	} {
 		c := matter.Clean(asked)
 		if c.Words != want {
@@ -111,6 +136,18 @@ func TestTheFilesOwnWordsAndNamesAreFound(t *testing.T) {
 		"loss of a client":              "",
 	} {
 		if got := strings.Join(NamesIn(search, files), ","); got != want {
+			t.Errorf("%q: %q", search, got)
+		}
+	}
+	hard := []string{"SHANTHAKUMAR, aged 40, states as follows. Write to shanthakumar@example.test today.\nPereira Dsouza s/o Example, deposed.\nPayment was late."}
+	for search, want := range map[string]string{
+		"shanthakumar evidence cheque": "shanthakumar",
+		"shantakumar evidence":         "shantakumar",
+		"shanthakumars payment":        "shanthakumars",
+		"dsouza payment late":          "dsouza",
+		"payment late":                 "",
+	} {
+		if got := strings.Join(NamesIn(search, hard), ","); got != want {
 			t.Errorf("%q: %q", search, got)
 		}
 	}

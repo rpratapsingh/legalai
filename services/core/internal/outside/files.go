@@ -1,6 +1,7 @@
 package outside
 
 import (
+	"maps"
 	"regexp"
 	"slices"
 	"strings"
@@ -47,7 +48,7 @@ func Copied(search string, files []string) (out []string) {
 	}
 	taken := make([]int, len(asked)) // the longest run that begins at each word
 	for _, f := range files {
-		text := low(word.FindAllString(f, -1))
+		text := low(word.FindAllString(plain(f), -1))
 		for i := range asked {
 			for j := range text {
 				n := 0
@@ -76,38 +77,62 @@ func Copied(search string, files []string) (out []string) {
 // inside a sentence, and nowhere without one. So a name is found that nobody entered
 // in the matter's details, also when the search writes it small.
 func NamesIn(search string, files []string) (out []string) {
+	known := inFiles(files)
 	for _, w := range word.FindAllString(search, -1) {
 		small := strings.ToLower(w)
 		if utf8.RuneCountInString(w) < 3 || common[small] || proper[small] || slices.Contains(out, small) || strings.ContainsFunc(w, unicode.IsNumber) {
 			continue
 		}
-		if named(small, files) {
+		if known.names[small] || !known.ordinary[small] && slices.ContainsFunc(slices.Collect(maps.Keys(known.names)), func(name string) bool { return near(small, name) }) {
 			out = append(out, small)
 		}
 	}
 	return out
 }
 
-func named(small string, files []string) (is bool) {
+type written struct{ names, ordinary map[string]bool }
+
+var (
+	address = regexp.MustCompile(`\S*@\S*|https?\S+|www\.\S+`)
+	// How a paper introduces a person, also at the start of a line or in capitals.
+	person = regexp.MustCompile(`(\p{Lu}[\p{L}\p{M}]+)(?:[ \t]+(\p{Lu}[\p{L}\p{M}]+))?(?:[ \t]+(\p{Lu}[\p{L}\p{M}]+))?[ \t]*,?[ \t]*(?i:\(?\s*(?:aged|age)\b|[sdwc]/o\b|r/o\b|(?:son|daughter|wife|widow) of\b|residing\b|resident of\b|deposed\b|\(?(?:pw|dw|cw)[\s.-]*\d)`)
+)
+
+// inFiles sorts the words of the files: those that are only ever written as a name, and
+// those that are also ordinary words.
+func inFiles(files []string) written {
+	out := written{map[string]bool{}, map[string]bool{}}
 	for _, f := range files {
+		f = address.ReplaceAllString(plain(f), " ")
 		before := 0
 		for _, at := range word.FindAllStringIndex(f, -1) {
 			w := f[at[0]:at[1]]
-			if strings.EqualFold(w, small) {
-				first, _ := utf8.DecodeRuneInString(w)
-				if !unicode.IsUpper(first) {
-					return false // also an ordinary word, or a script without capitals
-				}
+			small := strings.ToLower(w)
+			switch first, _ := utf8.DecodeRuneInString(w); {
+			case !unicode.IsUpper(first):
+				out.ordinary[small] = true
+			case before > 0 && w != strings.ToUpper(w):
 				// The first word of a sentence or a line has a capital anyway, and a heading all of them.
-				gap := f[before:at[0]]
-				if before > 0 && !strings.ContainsAny(gap, "\n?!:") && (!strings.Contains(gap, ".") || title(f[:before])) && w != strings.ToUpper(w) {
-					is = true
+				if gap := f[before:at[0]]; !strings.ContainsAny(gap, "\n?!:") && (!strings.Contains(gap, ".") || title(f[:before])) {
+					out.names[small] = true
 				}
 			}
 			before = at[1]
 		}
+		for _, m := range person.FindAllStringSubmatch(f, -1) {
+			for _, w := range m[1:] {
+				if w != "" {
+					out.names[strings.ToLower(w)] = true
+				}
+			}
+		}
 	}
-	return is
+	for w := range out.names {
+		if out.ordinary[w] || common[w] || proper[w] || utf8.RuneCountInString(w) < 3 {
+			delete(out.names, w)
+		}
+	}
+	return out
 }
 
 // title says whether the text ends with a form of address, so that the dot after it ends no sentence.

@@ -41,7 +41,6 @@ CREATE TABLE core.outside_searches (
     state text NOT NULL,
     reason text NOT NULL DEFAULT '',
     results integer NOT NULL DEFAULT 0,
-    tries integer NOT NULL DEFAULT 1,
     PRIMARY KEY (firm_id, id),
     CONSTRAINT outside_searches_state_check CHECK (state = ANY (ARRAY['sending', 'sent', 'failed', 'held'])),
     CONSTRAINT outside_searches_reason_check CHECK (reason = ANY (ARRAY['', 'named', 'empty', 'points', 'unchecked', 'not_allowed']) AND (reason <> '') = (state = 'held')),
@@ -56,14 +55,14 @@ CREATE POLICY own ON core.outside_searches FOR SELECT TO app_core USING (firm_id
 CREATE POLICY add ON core.outside_searches FOR INSERT TO app_core WITH CHECK (firm_id = (SELECT core.my_firm()) AND person_id = (SELECT core.me()) AND (matter_id IS NULL OR core.can_edit(matter_id)));
 CREATE POLICY finish ON core.outside_searches FOR UPDATE TO app_core USING (firm_id = (SELECT core.my_firm()) AND person_id = (SELECT core.me()) AND state <> 'held')
   WITH CHECK (firm_id = (SELECT core.my_firm()) AND person_id = (SELECT core.me()));
-GRANT SELECT, INSERT, UPDATE (state, results, tries) ON core.outside_searches TO app_core;
+GRANT SELECT, INSERT, UPDATE (state, results) ON core.outside_searches TO app_core;
 
 -- What an admin reads of it: the words, and the matter by name only. Of a matter walled
 -- from them they learn that something was sent, and no words.
 CREATE VIEW core.admin_outside_searches WITH (security_barrier = true) AS
   SELECT s.number, s.at, coalesce(nullif(p.name, ''), p.email) AS who, s.matter_id IS NOT NULL AS of_matter, coalesce(m.restricted, false) AS restricted,
     coalesce(m.name, '') AS matter, coalesce(m.client, '') AS client, s.source, s.court,
-    CASE WHEN m.restricted THEN '' ELSE s.words END AS words, s.state, s.reason, s.results, s.tries
+    CASE WHEN m.restricted THEN '' ELSE s.words END AS words, s.state, s.reason, s.results
   FROM core.outside_searches s
   JOIN core.people p ON p.firm_id = s.firm_id AND p.id = s.person_id
   LEFT JOIN core.admin_matters m ON m.id = s.matter_id

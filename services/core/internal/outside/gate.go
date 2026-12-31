@@ -3,9 +3,9 @@ package outside
 import (
 	"context"
 	"errors"
+	"log/slog"
 	"slices"
 	"strconv"
-	"strings"
 
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
@@ -94,18 +94,19 @@ func (g *Gate) Clean(ctx context.Context, matter uuid.UUID, words string) (Clean
 	cleaner := New(of)
 	c := cleaner.Clean(words)
 	for range 4 { // fewer words can find other passages
-		if !c.Enough() {
+		if c.Words == "" { // one word can still be a name, and the log must not hold it
 			return c, nil
 		}
 		r, err := g.Files.SearchMatter(authz.Pass(ctx, who), &spb.SearchMatterRequest{MatterId: matter.String(), Query: c.Words, Limit: 50})
 		if err != nil {
 			return Cleaned{}, err
 		}
-		texts := []string{}
+		texts, fileNames := []string{}, []string{}
 		for _, p := range r.Passages {
-			texts = append(texts, p.Text, "\n"+strings.TrimSuffix(p.FileName, ".pdf"))
+			texts = append(texts, p.Text)
+			fileNames = append(fileNames, p.FileName) // written small, also when it holds a name
 		}
-		next := c.Take(FromFiles, Copied(c.Words, texts)).Take(Name, NamesIn(c.Words, texts))
+		next := c.Take(FromFiles, Copied(c.Words, append(fileNames, texts...))).Take(Name, NamesIn(c.Words, texts))
 		again := cleaner.Clean(next.Words)
 		if again.Words != next.Words {
 			again.Taken = append(next.Taken, again.Taken...)
@@ -136,47 +137,95 @@ type Result struct {
 	Leads         []*out.Lead
 }
 
-// Send sends one search, or holds it back. Either way it is in the log first.
-func (g *Gate) Send(ctx context.Context, s Search) (Result, error) {
-	allowed, err := g.Allowed(ctx, &s.Matter)
+// Send sends one search, or holds it back. Either way it is in the log first. The same
+// ID is never sent twice: after a crash it is not known whether the words had left.
+func (g *Gate) Send(ctx context.Context, search Search) (Result, error) {
+	if before, err := g.earlier(ctx, search); before != nil || err != nil {
+		return deref(before), err
+	}
+	allowed, err := g.Allowed(ctx, &search.Matter)
 	if err != nil {
 		return Result{}, err
 	}
-	c, err := g.Clean(ctx, s.Matter, s.Words)
+	c, err := g.Clean(ctx, search.Matter, search.Words)
 	if err != nil {
 		return Result{}, err
 	}
-	i := slices.IndexFunc(allowed, func(x *out.Source) bool { return x.Id == s.Source && x.Kind != "court" })
-	entry := row{id: s.ID, matter: &s.Matter, source: s.Source, words: c.Marked}
+	i := slices.IndexFunc(allowed, func(x *out.Source) bool { return x.Id == search.Source && x.Kind != "court" })
+	entry := row{id: search.ID, matter: &search.Matter, source: search.Source, words: c.Marked}
 	switch {
 	case i < 0:
 		entry.reason = NotAllowed
 	case !c.Enough():
 		entry.reason = Empty
-	case c.Words != strings.TrimSpace(s.Words):
+	case len(c.Taken) > 0: // only a full stop or a sign that a search engine reads as a command may differ
 		entry.reason = Named
-	case s.Held == Points || s.Held == Unchecked:
-		entry.reason = s.Held
+	case search.Held == Points || search.Held == Unchecked:
+		entry.reason = search.Held
 	}
 	if i >= 0 {
 		entry.source = allowed[i].Name
 		for _, court := range allowed[i].Courts {
-			if court.Id == s.Court {
+			if court.Id == search.Court {
 				entry.court = court.Name
 			}
 		}
 	}
-	if entry.reason != "" {
-		return Result{State: "held", Reason: entry.reason, Clean: c.Words}, g.write(ctx, entry)
-	}
-	if err := g.write(ctx, entry); err != nil {
+	fresh, err := g.write(ctx, entry)
+	if err != nil {
 		return Result{}, err
 	}
-	r, err := g.Outbound.Search(authz.Pass(ctx, authz.From(ctx)), &out.SearchRequest{Source: s.Source, Court: s.Court, Words: c.Words})
-	if err != nil {
-		return Result{State: "failed"}, g.finish(ctx, s.ID, "failed", 0)
+	if !fresh { // the same step runs twice at once
+		before, err := g.earlier(ctx, search)
+		if before == nil && err == nil { // the ID belongs to another search
+			err = rpcerr.ErrInvalid
+		}
+		return deref(before), err
 	}
-	return Result{State: "sent", Leads: r.Leads}, g.finish(ctx, s.ID, "sent", len(r.Leads))
+	if entry.reason != "" {
+		return Result{State: "held", Reason: entry.reason, Clean: c.Words}, nil
+	}
+	r, err := g.Outbound.Search(authz.Pass(ctx, authz.From(ctx)), &out.SearchRequest{Source: search.Source, Court: search.Court, Words: c.Words})
+	if err != nil {
+		g.end(ctx, search.ID, "failed", 0)
+		return Result{State: "failed"}, nil
+	}
+	g.end(ctx, search.ID, "sent", len(r.Leads))
+	return Result{State: "sent", Leads: r.Leads}, nil
+}
+
+func deref(r *Result) Result {
+	if r == nil {
+		return Result{}
+	}
+	return *r
+}
+
+// earlier tells what became of a search that is in the log already. One that was let
+// through and whose answer did not arrive counts as failed: its words may have left.
+func (g *Gate) earlier(ctx context.Context, s Search) (*Result, error) {
+	var state, reason string
+	err := g.DB.Write(ctx, authz.From(ctx), func(tx pgx.Tx) error {
+		return tx.QueryRow(ctx, `SELECT state, reason FROM core.outside_searches WHERE firm_id = core.my_firm() AND person_id = core.me() AND id = $1 AND matter_id = $2`, s.ID, s.Matter).Scan(&state, &reason)
+	})
+	if errors.Is(err, pgx.ErrNoRows) {
+		return nil, nil
+	}
+	if err != nil {
+		return nil, err
+	}
+	if state == "held" {
+		return &Result{State: state, Reason: reason}, nil
+	}
+	return &Result{State: "failed"}, nil
+}
+
+// end writes how a search ended. It has left by then, so what came back is shown also
+// when this fails; the log then keeps saying "being sent".
+func (g *Gate) end(ctx context.Context, id uuid.UUID, state string, results int) {
+	if err := g.finish(ctx, id, state, results); err != nil {
+		slog.ErrorContext(ctx, "the end of an outside search is not in the log", "id", id)
+	}
 }
 
 // FindCase looks up one case at a court. Only its type, number and year go out.
@@ -194,7 +243,7 @@ func (g *Gate) FindCase(ctx context.Context, source, kind, number string, year i
 	}
 	number = strconv.Itoa(n)
 	id := uuid.New()
-	if err := g.write(ctx, row{id: id, source: allowed[i].Name, words: kind + " " + number + "/" + strconv.Itoa(year)}); err != nil {
+	if _, err := g.write(ctx, row{id: id, source: allowed[i].Name, words: kind + " " + number + "/" + strconv.Itoa(year)}); err != nil {
 		return nil, err
 	}
 	r, err := g.Outbound.FindCase(authz.Pass(ctx, authz.From(ctx)), &out.FindCaseRequest{Source: source, CaseType: kind, Number: number, Year: int32(year)})
@@ -213,32 +262,22 @@ type row struct {
 	source, court, words, reason string
 }
 
-// write puts it in the log, before anything leaves. Sent again after a crash it is
-// the same entry, with one more try.
-func (g *Gate) write(ctx context.Context, r row) error {
+// write puts it in the log, before anything leaves. It says whether the entry is new.
+func (g *Gate) write(ctx context.Context, r row) (fresh bool, err error) {
 	state := "sending"
 	if r.reason != "" {
 		state = "held"
 	}
-	return g.DB.Write(ctx, authz.From(ctx), func(tx pgx.Tx) error {
-		done, err := tx.Exec(ctx, `UPDATE core.outside_searches SET state = 'sending', tries = tries + 1 WHERE firm_id = core.my_firm() AND id = $1 AND $2 = 'sending' AND state <> 'held' AND words = $3 AND source = $4 AND court = $5 AND matter_id IS NOT DISTINCT FROM $6`,
-			r.id, state, r.words, r.source, r.court, r.matter)
-		if err != nil || done.RowsAffected() == 1 {
-			return err
-		}
-		done, err = tx.Exec(ctx, `INSERT INTO core.outside_searches (id, firm_id, matter_id, person_id, source, court, words, state, reason) VALUES ($1, core.my_firm(), $2, core.me(), $3, $4, $5, $6, $7) ON CONFLICT (firm_id, id) DO NOTHING`,
+	err = g.DB.Write(ctx, authz.From(ctx), func(tx pgx.Tx) error {
+		done, err := tx.Exec(ctx, `INSERT INTO core.outside_searches (id, firm_id, matter_id, person_id, source, court, words, state, reason) VALUES ($1, core.my_firm(), $2, core.me(), $3, $4, $5, $6, $7) ON CONFLICT (firm_id, id) DO NOTHING`,
 			r.id, r.matter, r.source, r.court, r.words, state, r.reason)
-		if err != nil {
+		if err != nil || done.RowsAffected() == 0 {
 			return err
 		}
-		if done.RowsAffected() == 0 {
-			if state == "held" {
-				return nil // held back before, or sent before it could no longer be
-			}
-			return rpcerr.ErrInvalid
-		}
+		fresh = true
 		return activity.Note(ctx, tx, r.matter, "outside.search", map[string]any{"how": activity.Word(state)})
 	})
+	return fresh, err
 }
 
 func (g *Gate) finish(ctx context.Context, id uuid.UUID, state string, results int) error {

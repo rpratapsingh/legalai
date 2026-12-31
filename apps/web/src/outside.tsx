@@ -28,6 +28,7 @@ const takenOut: Record<string, string> = {
   amount: "an amount",
   date: "a date",
   number: "a number",
+  "words in another script": "words that are not in Latin letters",
 };
 
 export const mostWords = 16;
@@ -116,7 +117,7 @@ export function OutsideResults({ all }: { all: OutsideSearch[] }) {
           {s.state === "held" ? (
             <p className="m-0 mt-1 text-warn">Held back, so nothing left the firm. {heldBecause[s.reason]}</p>
           ) : s.state === "failed" ? (
-            <p className="m-0 mt-1 text-warn">The source did not answer. The words may have reached it.</p>
+            <p className="m-0 mt-1 text-warn">No answer came back. The words may have reached the source.</p>
           ) : s.leads.length === 0 ? (
             <p className="m-0 mt-1 text-soft">It found nothing.</p>
           ) : (

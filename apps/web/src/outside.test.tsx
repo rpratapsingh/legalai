@@ -134,7 +134,7 @@ test("leads are shown as leads, and a script is never a link", () => {
   expect(links[0]!.getAttribute("rel")).toContain("noreferrer");
   expect(screen.getByText(/never a source of the answer/)).toBeTruthy();
   expect(screen.getByText(/nothing left the firm. It still held a name/)).toBeTruthy();
-  expect(screen.getByText(/The words may have reached it/)).toBeTruthy();
+  expect(screen.getByText(/The words may have reached the source/)).toBeTruthy();
 });
 
 const m = { id: "m", name: "Loom", role: "viewer", status: "active" } as Matter;
