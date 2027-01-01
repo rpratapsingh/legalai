@@ -99,8 +99,8 @@ export function Review({ matter }: { matter: Matter }) {
       <section aria-label="Hard to read">
         <Eyebrow as="h2">Hard to read{!!readings.data?.open && ` · ${readings.data.open}`}</Eyebrow>
         <p className="m-0 mt-1 text-[13px] text-soft">
-          Lines of scanned pages whose figures came out differently when they were read a second time. Look at the page,
-          then say what it says.
+          Lines of scanned pages whose figures came out differently when they were read a second time, or look mistyped.
+          Look at the page, then say what it says.
         </p>
         {readings.isPending && <Waiting>Loading…</Waiting>}
         {readings.error && <ErrorNote error={readings.error} retry={() => void readings.refetch()} />}
@@ -275,9 +275,13 @@ function Reading({ r, matterId, edit }: { r: UnsureReading; matterId: string; ed
             {r.fileName}, page {r.page}
           </Link>
           {line("Read as", r.readAs, r.decision === "corrected" ? r.corrected : r.second)}
-          {r.decision === "corrected"
-            ? line("Corrected to", r.corrected, r.readAs)
-            : line("Second time", r.second, r.readAs)}
+          {r.decision === "corrected" ? (
+            line("Corrected to", r.corrected, r.readAs)
+          ) : r.second !== r.readAs ? (
+            line("Second time", r.second, r.readAs)
+          ) : (
+            <p className="m-0 text-[13px] text-soft">It read the same twice, but a figure here has an unusual form.</p>
+          )}
         </div>
         {r.decision !== "open" ? (
           <span className="flex items-center gap-2">

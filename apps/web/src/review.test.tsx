@@ -69,10 +69,10 @@ const unsure: UnsureReading = {
 };
 
 /** A small server that remembers what was decided. */
-function serve(used = true) {
+function serve(used = true, second = unsure.second) {
   const sent: { url: string; body: unknown }[] = [];
   let problem = clash,
-    reading = unsure;
+    reading: UnsureReading = { ...unsure, second };
   vi.stubGlobal("fetch", async (r: Request) => {
     const url = new URL(r.url).pathname;
     if (r.method === "PUT") {
@@ -211,6 +211,13 @@ test("an unsure line is corrected, and says when answers cannot use it", async (
   expect(within(settled).getByText("Corrected")).toBeTruthy();
   expect(await screen.findByText(/search and answers still use the first reading/)).toBeTruthy();
   expect(within(hard).getByText("No line waits for you.")).toBeTruthy();
+});
+
+test("a line read the same twice says why it is here", async () => {
+  serve(true, unsure.readAs);
+  show();
+  expect(await screen.findByText(/a figure here has an unusual form/)).toBeTruthy();
+  expect(screen.queryByText("Second time")).toBeNull();
 });
 
 test("a viewer sees everything and decides nothing", async () => {

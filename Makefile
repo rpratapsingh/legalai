@@ -4,7 +4,7 @@ SHELL := /bin/bash
 export PATH := /opt/homebrew/bin:$(PATH)
 COMPOSE := docker-compose -f infra/local/compose.yaml
 
-.PHONY: help lint format observe observe-down reset-firms load-firm load-report load-firm-drop setup up down check-stack test dev restart test-flow test-signin load-sample evals evals-agent evals-contracts evals-drafts evals-tables evals-misleading pictures load index-law test-big word-manifest
+.PHONY: help table-models lint format observe observe-down reset-firms load-firm load-report load-firm-drop setup up down check-stack test dev restart test-flow test-signin load-sample evals evals-agent evals-contracts evals-drafts evals-tables evals-misleading pictures load index-law test-big word-manifest
 help:        ## Show commands
 	@grep -hE '^[a-z-]+:.*##' $(MAKEFILE_LIST) | sed 's/:.*##/\t/' | column -t -s $$'\t'
 setup:       ## Create .env and start the container engine
@@ -19,6 +19,8 @@ observe:     ## Start the observe kit: Grafana, Prometheus, Loki, Jaeger, pgweb,
 	@echo "started; restart make dev so traces go to Jaeger. Addresses and logins: the guide's Walkthrough tab"
 observe-down: ## Stop the observe kit (what it collected is kept)
 	$(COMPOSE) --profile observe stop prometheus loki alloy jaeger grafana pgweb search-ui api-docs
+table-models: ## Fetch the two models that find tables on a page (365 MB, once)
+	cd services/docproc && .venv/bin/python -m docproc.models ../../data/docling-models
 lint:        ## Check Go, TypeScript and Python, names included. CI runs the same and fails on any error
 	go tool -modfile=tools/go.mod golangci-lint run ./...
 	go tool -modfile=tools/go.mod golangci-lint run -c .golangci-names.yml ./...

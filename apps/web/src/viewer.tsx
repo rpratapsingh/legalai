@@ -55,6 +55,10 @@ type Opened = { name: string } & (
   | { kind: "image"; url: string }
 );
 
+/** A page as we read it. A table is a run of its lines, one for each row, with the
+ *  cells between bars. */
+type ReadPage = { number: number; text: string; method: string; tables?: { line: number; rows: number }[] };
+
 /** The link lasts a minute, so it is used at once, without our cookies, and forgotten. */
 async function open(matterId: string, fileId: string, signal: AbortSignal): Promise<Opened> {
   const link = await read(
@@ -135,7 +139,7 @@ export function FileView({ matter, place, onPage }: { matter: Matter; place: Pla
   const [zoom, setZoom] = useState(1);
   const [view, setView] = useState<"original" | "text" | "both">("original");
   const fileId = place.file ?? cited.data?.fileId;
-  const transcript = useQuery<{ number: number; text: string; method: string }[]>({
+  const transcript = useQuery<ReadPage[]>({
     queryKey: ["transcript", matterId, fileId],
     enabled: !!fileId && view !== "original",
     staleTime: Infinity,
@@ -147,7 +151,7 @@ export function FileView({ matter, place, onPage }: { matter: Matter; place: Pla
       );
       const got = await fetch(link.url, { credentials: "omit", referrerPolicy: "no-referrer", cache: "no-store" });
       if (!got.ok) throw new Error("the text could not be fetched");
-      return ((await got.json()) as { pages: { number: number; text: string; method: string }[] }).pages;
+      return ((await got.json()) as { pages: ReadPage[] }).pages;
     },
   });
   const readings = useQuery({ ...readingsQuery(matterId), enabled: view !== "original" });
@@ -176,7 +180,7 @@ export function FileView({ matter, place, onPage }: { matter: Matter; place: Pla
             ))}
           </nav>
         )}
-        {file?.kind === "pdf" && (
+        {(file?.kind === "pdf" || file?.kind === "image") && (
           <div className="flex flex-wrap items-center gap-2 text-[13px]">
             <div role="group" aria-label="Show" className="flex gap-1">
               {(
@@ -202,18 +206,22 @@ export function FileView({ matter, place, onPage }: { matter: Matter; place: Pla
                 </Button>
               </>
             )}
-            <Button quiet aria-label="Smaller" disabled={step <= 0} onClick={() => setZoom(zooms[step - 1]!)}>
-              −
-            </Button>
-            <span className="w-10 text-center text-soft">{zoom * 100}%</span>
-            <Button
-              quiet
-              aria-label="Larger"
-              disabled={step >= zooms.length - 1}
-              onClick={() => setZoom(zooms[step + 1]!)}
-            >
-              +
-            </Button>
+            {file.kind === "pdf" && (
+              <>
+                <Button quiet aria-label="Smaller" disabled={step <= 0} onClick={() => setZoom(zooms[step - 1]!)}>
+                  −
+                </Button>
+                <span className="w-10 text-center text-soft">{zoom * 100}%</span>
+                <Button
+                  quiet
+                  aria-label="Larger"
+                  disabled={step >= zooms.length - 1}
+                  onClick={() => setZoom(zooms[step + 1]!)}
+                >
+                  +
+                </Button>
+              </>
+            )}
           </div>
         )}
       </header>
@@ -221,11 +229,22 @@ export function FileView({ matter, place, onPage }: { matter: Matter; place: Pla
         {cited.error && <ErrorNote error={cited.error} retry={() => void cited.refetch()} />}
         {error ? <ErrorNote error={error} retry={again} /> : null}
         {!file && !error && !cited.error && <Waiting>Opening the file…</Waiting>}
-        {file?.kind === "pdf" && (
+        {(file?.kind === "pdf" || file?.kind === "image") && (
           <div className={view === "both" ? "grid gap-4 md:grid-cols-2" : undefined}>
             {view !== "text" && (
               <div className={view === "both" ? "min-w-0 overflow-auto" : undefined}>
-                <PdfSheet pdf={file.pdf} page={page} zoom={zoom} cited={words} />
+                {file.kind === "pdf" ? (
+                  <PdfSheet pdf={file.pdf} page={page} zoom={zoom} cited={words} />
+                ) : (
+                  <figure className="m-0 mx-auto max-w-[1100px]">
+                    <img
+                      src={file.url}
+                      alt={file.name}
+                      className="block h-auto max-w-full rounded border border-line bg-page"
+                    />
+                    {words && view === "original" && <Unmarked cited={words} why="The words read from this photo:" />}
+                  </figure>
+                )}
               </div>
             )}
             {view !== "original" && (
@@ -243,16 +262,6 @@ export function FileView({ matter, place, onPage }: { matter: Matter; place: Pla
         )}
         {file?.kind === "text" && <WordText text={file.text} cited={words} />}
         {file?.kind === "sheet" && <SheetView sheet={file.sheets[page - 1]} cited={words} />}
-        {file?.kind === "image" && (
-          <figure className="m-0 mx-auto max-w-[1100px]">
-            <img
-              src={file.url}
-              alt={file.name}
-              className="block h-auto max-w-full rounded border border-line bg-page"
-            />
-            {words && <Unmarked cited={words} why="The words read from this photo:" />}
-          </figure>
-        )}
       </main>
     </div>
   );
@@ -341,7 +350,7 @@ function PageText({
   corrections,
 }: {
   corrections: { readAs: string; corrected: string }[];
-  page?: { text: string; method: string };
+  page?: ReadPage;
   pending: boolean;
   error: unknown;
   cited?: string;
@@ -357,16 +366,81 @@ function PageText({
         {page.method === "ocr" ? "Read from the scan. Check figures against the page." : "From the file's own text."}
         {corrected > 0 && ` ${corrected === 1 ? "1 line was" : `${corrected} lines were`} corrected by a lawyer.`}
       </p>
-      {span ? (
-        <>
-          {text.slice(0, span[0])}
-          <mark className="bg-wait/35 text-ink">{text.slice(...span)}</mark>
-          {text.slice(span[1])}
-        </>
-      ) : (
-        text
+      {blocks(text, page.tables ?? []).map((b) =>
+        b.rows ? (
+          <ReadTable key={b.from} rows={b.rows} span={span} />
+        ) : (
+          <Marked key={b.from} text={b.text} from={b.from} span={span} />
+        ),
       )}
     </article>
+  );
+}
+
+type Row = { text: string; from: number };
+type Block = Row & { rows?: Row[] };
+
+/** The text cut where its tables begin and end. */
+function blocks(text: string, tables: { line: number; rows: number }[]): Block[] {
+  const lines: Row[] = [];
+  let from = 0;
+  for (const line of text.split("\n")) {
+    lines.push({ text: line, from });
+    from += line.length + 1;
+  }
+  const out: Block[] = [];
+  const words = (some: Row[]) => {
+    if (some[0]) out.push({ text: some.map((l) => l.text).join("\n"), from: some[0].from });
+  };
+  let next = 0;
+  for (const t of [...tables].sort((a, b) => a.line - b.line)) {
+    if (t.line < next || t.line + t.rows > lines.length) continue;
+    words(lines.slice(next, t.line));
+    const rows = lines.slice(t.line, t.line + t.rows);
+    if (rows[0]) out.push({ text: "", from: rows[0].from, rows });
+    next = t.line + t.rows;
+  }
+  words(lines.slice(next));
+  return out;
+}
+
+/** Words of the page, with the part that is cited marked. */
+function Marked({ text, from, span }: Row & { span?: [number, number] }) {
+  const start = Math.max((span?.[0] ?? 0) - from, 0);
+  const end = Math.min((span?.[1] ?? 0) - from, text.length);
+  if (end <= start) return <span className="block">{text}</span>;
+  return (
+    <span className="block">
+      {text.slice(0, start)}
+      <mark className="bg-wait/35 text-ink">{text.slice(start, end)}</mark>
+      {text.slice(end)}
+    </span>
+  );
+}
+
+/** A table read from the page. The rows with cited words are marked. */
+function ReadTable({ rows, span }: { rows: Row[]; span?: [number, number] }) {
+  const cells = rows.map((r) => r.text.split("|").map((c) => c.trim()));
+  const width = Math.max(...cells.map((c) => c.length));
+  return (
+    <div className="my-3 overflow-x-auto whitespace-normal">
+      <table className="border-collapse text-[13px]">
+        <tbody>
+          {rows.map((r, i) => {
+            const cited = !!span && span[0] < r.from + r.text.length && span[1] > r.from;
+            return (
+              <tr key={r.from} className={cited ? "bg-wait/35" : undefined}>
+                {Array.from({ length: width }, (_, j) => (
+                  <td key={j} className="border border-line px-2 py-1 align-top">
+                    {cells[i]?.[j] ?? ""}
+                  </td>
+                ))}
+              </tr>
+            );
+          })}
+        </tbody>
+      </table>
+    </div>
   );
 }
 

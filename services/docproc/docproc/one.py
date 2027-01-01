@@ -16,9 +16,10 @@ from pathlib import Path
 
 PASSWORD, DAMAGED = 3, 4
 CPU_SECONDS = 11 * 3600
-# Below the pod's 4 GiB, so a file that needs more ends this process, not the
-# worker and the other file it may be reading.
-MEMORY_BYTES = 3 << 30
+# Below the pod's 5 GiB, so a file that needs more ends this process, not the
+# worker and the other file it may be reading. Linux counts memory that was asked
+# for and not yet used: a scan with tables counts 3.3 GiB while it uses 1.6.
+MEMORY_BYTES = 4 << 30
 # The same limits as ingest's check (services/ingest/internal/reading).
 MAX_UNPACKED, MAX_ENTRIES, MAX_RATIO = 1 << 30, 10_000, 200
 

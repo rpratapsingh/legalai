@@ -1,6 +1,6 @@
 # First day
 
-1. `make setup`, then `make up`, then `make check-stack`.
+1. `make setup`, then `make up`, then `make check-stack`. `make table-models` fetches the two models that find tables on a page (365 MB, once); without them tables are read as plain lines.
 2. `make load-sample` fetches about 1,000 public Supreme Court judgments. It needs `make dev` running, and indexing takes about 40 minutes on an M3. `make index-law` then adds the 10,000 most-cited judgments after `make load-all`; it can be stopped and run again.
 3. `make dev`, then open http://127.0.0.1:8080. Sign in as `asha@example.test` with the password `local-only`.
 4. `make evals-agent` scores the agent on invented files, after any change to its rules, tools or model.
@@ -22,7 +22,7 @@ The local models are tiny. They show that the parts work together, not how good 
 |---|---|
 | Who can see what | `services/core/migrations`, then the row rules in each service's own migrations |
 | How an answer is written and checked | `services/research/internal/answer`, `internal/verifier` |
-| How a file is read | `services/ingest/internal/reading` (order of steps), `services/docproc` (text and OCR) |
+| How a file is read | `services/ingest/internal/reading` (order of steps), `services/docproc` (`extract.py` picks the way, `ocr.py` reads, `tables.py` finds cells, `figures.py` reads figures again). `infra/local/score_ocr.py` measures it |
 | Folders, search and passwords in Files | `services/core/internal/api/vault.go` (who may do it), `services/ingest/internal/unlock` (opening a locked file), `apps/web/src/files.tsx` |
 | Word files: reading, tracked changes, drafts | `libs/go/docx` (the engine), `services/ingest/internal/word` (the service, in a process of its own) |
 | How a file is scanned for malware | `services/ingest/internal/scan` (the scanner), `reading.go` (what happens next) |

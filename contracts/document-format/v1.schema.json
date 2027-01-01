@@ -16,11 +16,16 @@
         "text": { "type": "string" },
         "confidence": { "type": "number", "minimum": 0, "maximum": 1 },
         "figures": { "enum": ["", "checked", "partly"], "description": "checked: every figure on the page is exact or was read the same twice. partly: some were read differently the second time (see doubts). Empty: the page has no figures." },
+        "tables": { "type": "array", "description": "Tables found on the page. Each row is one line of the text, with its cells between bars. line is the first one, from 0.", "items": {
+          "type": "object",
+          "required": ["line", "rows"],
+          "properties": { "line": { "type": "integer", "minimum": 0 }, "rows": { "type": "integer", "minimum": 1 } }
+        } },
         "sheet": { "type": "string", "description": "For a workbook: the sheet's name. Each sheet is one page." },
         "rows": { "type": "array", "items": { "type": "array", "items": { "type": "string" } }, "description": "For a workbook: the sheet's cells as last saved, row by row." }
       } } },
     "warnings": { "type": "array", "items": { "type": "string" } },
-    "doubts": { "type": "array", "description": "Lines of scanned pages whose figures were read differently the second time. The first reading stays the page's text.", "items": {
+    "doubts": { "type": "array", "description": "Lines of scanned pages whose figures were read differently the second time, or have a form nobody writes. The first reading stays the page's text.", "items": {
       "type": "object",
       "required": ["page", "read_as", "second"],
       "properties": {
