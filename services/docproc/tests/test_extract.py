@@ -1,5 +1,18 @@
+import numpy as np
+
 from docproc.extract import usable, well_read
-from docproc.ocr import EnglishAndHindi, Reading, foreign
+from docproc.ocr import (
+    TALL,
+    EnglishAndHindi,
+    Piece,
+    Reading,
+    devanagari,
+    foreign,
+    in_lines,
+    level,
+    tilt,
+    without_foreign,
+)
 
 
 def test_real_text_is_usable():
@@ -40,25 +53,86 @@ def test_a_page_of_amounts_must_be_read_with_confidence():
     assert well_read(Reading("The appellant was dismissed from service after an inquiry.", 0.7))
 
 
-def engine(english: Reading, hindi: Reading) -> EnglishAndHindi:
-    class Says:
-        def __init__(self, r):
-            self.r = r
+class Models(EnglishAndHindi):
+    """The real way of choosing, with two models whose readings the test sets."""
 
-        def read(self, _):
-            return self.r
+    def __init__(self, english: list, hindi: list):
+        self._english, self._hindi, self.asked = "english", "hindi", 0
+        self.readings = {"english": english, "hindi": hindi}
 
-    e = EnglishAndHindi.__new__(EnglishAndHindi)
-    e._english, e._hindi = Says(english), Says(hindi)
-    return e
+    def _as_hindi(self):
+        return self._hindi
+
+    def _words(self, model, images):
+        if model == "hindi":
+            self.asked += len(images)
+        return [self.readings[model][int(i[0, 0, 0])] for i in images]
 
 
-def test_the_better_language_wins_and_nonsense_never_does():
-    english = Reading("The appeal is allowed and the order of the High Court is set aside.", 0.97)
-    hindi = Reading("अपील स्वीकार की जाती है और उच्च न्यायालय का आदेश रद्द किया जाता है।", 0.93)
-    nonsense = Reading("市政可前即市师阿 1013 HR.THT 市市灭浙意前即市师阿可守", 0.66)
-    assert engine(english, nonsense).read(None) == english
-    chosen = engine(nonsense, hindi).read(None)
-    assert chosen.text == hindi.text and chosen.hindi
-    assert engine(nonsense, nonsense).read(None).text == ""
-    assert foreign(hindi.text) == 0 and foreign(nonsense.text) > 0.5
+def line(number: int) -> np.ndarray:
+    """A picture that carries the number of its reading, and is as wide as a line."""
+    return np.full((TALL, TALL * 20, 3), number, np.uint8)
+
+
+def test_each_piece_is_read_in_the_language_that_fits():
+    english = ("The appeal is allowed and the order is set aside.", 0.97)
+    hindi = ("अपील स्वीकार की जाती है और आदेश रद्द किया जाता है।", 0.96)
+    nonsense = ("市政可前即市师阿 1013 HR.THT 市市灭浙意前即市师阿可守", 0.92)
+    both = Models([english, nonsense], [("The appeal is a lowed", 0.99), hindi])
+    assert both._best([line(0), line(1)]) == [english, hindi]
+    assert both.asked == 1  # a piece that is good in English is not read again
+    assert foreign(hindi[0]) == 0 and foreign(nonsense[0]) > 0.5
+    assert devanagari(hindi[0]) == 1 and devanagari(english[0]) == 0
+
+
+def test_a_hindi_line_of_which_only_the_digits_were_read_is_tried_again():
+    hindi = ("प्रतिवादी को 90,94,828 रुपये की राशि चेक संख्या 757688 द्वारा दी गई।", 0.96)
+    assert Models([("90,94,828 757688", 0.98)], [hindi])._best([line(0)]) == [hindi]
+
+
+def piece(text: str, left: float, top: float, right: float, bottom: float) -> Piece:
+    return Piece(text, 0.99, left, top, right, bottom)
+
+
+def test_pieces_at_one_height_make_a_line():
+    lines = in_lines([piece("2", 10, 60, 30, 80), piece("paid", 200, 11, 260, 31), piece("1", 10, 10, 30, 30)])
+    assert [x.text for x in lines] == ["1 paid", "2"]
+
+
+def test_a_page_that_lies_askew_is_straightened():
+    drop = 0.03
+    boxes = []
+    for row in range(12):
+        for left in (100, 500, 900):
+            top = 100 + row * 60 + drop * left
+            boxes.append(
+                np.float32(
+                    [[left, top], [left + 200, top + 200 * drop], [left + 200, top + 30 + 200 * drop], [left, top + 30]]
+                )
+            )
+    assert abs(tilt(boxes) - drop) < 0.003
+    _, straight = level(np.full((1000, 1200, 3), 255, np.uint8), boxes)
+    assert abs(tilt(straight)) < 0.003
+    image = np.zeros((50, 50, 3), np.uint8)
+    assert level(image, straight[:1])[0] is image  # one piece says nothing about the page
+
+
+def test_a_figure_below_its_label_stays_on_its_own_line():
+    flat = lambda x, y, w: np.float32([[x, y], [x + w, y], [x + w, y + 30], [x, y + 30]])
+    for boxes in (
+        [flat(100, 100, 150), flat(1100, 160, 150)],
+        [flat(100, 100 + 60 * n, 1200) for n in range(8)]
+        + [flat(100, 600, 150), flat(1100, 640, 150), flat(100, 700, 150), flat(1100, 740, 150)],
+    ):
+        assert abs(tilt(boxes)) < 0.002
+
+
+def test_one_stray_sign_does_not_cost_the_line():
+    assert without_foreign("Paid 元 4,34,192 on 15/05/2017") == "Paid  4,34,192 on 15/05/2017"
+    assert without_foreign("市政可前即市师阿 1013 HR") == ""
+
+
+def test_a_hindi_reading_too_poor_to_use_does_not_replace_an_english_one():
+    english = ("Paid 700", 0.55)
+    longer = ("क ख ग घ च छ ज झ ट ठ ड ढ त थ द ध न प फ ब भ म", 0.45)
+    assert Models([english], [longer])._best([line(0)]) == [english]

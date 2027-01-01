@@ -101,7 +101,7 @@ services:
     settings: [TEMPORAL_ADDR, S3_REGION, S3_ENDPOINT, S3_DOCUMENTS_BUCKET]
     reaches: [temporal, storage]
     tmp: 2Gi
-    resources: { requests: { cpu: "1", memory: 2Gi }, limits: { memory: 4Gi } }
+    resources: { requests: { cpu: "1", memory: 3Gi }, limits: { memory: 5Gi } }
     queue: { name: docproc, max: 40 }
   search:
     replicas: 2

@@ -101,7 +101,7 @@ func TestFilesReadNudgeOneBriefUntilItBegins(t *testing.T) {
 	}
 	// Past the monthly limit, not even then.
 	v.sql("UPDATE core.firms SET auto_work=true, monthly_tokens=10 WHERE id=$1", v.firm)
-	v.sql("INSERT INTO core.usage (firm_id, day, matter_id, person_id, job, model, input_tokens, output_tokens, cached_tokens, calls) VALUES ($1, current_date, $3, $2, 'answer', 'm', 100, 0, 0, 1)", v.firm, v.asha, v.matter)
+	v.sql("INSERT INTO core.usage (firm_id, day, matter_id, person_id, job, model, input_tokens, output_tokens, cached_tokens, calls) VALUES ($1, (now() AT TIME ZONE 'Asia/Kolkata')::date, $3, $2, 'answer', 'm', 100, 0, 0, 1)", v.firm, v.asha, v.matter)
 	again := uuid.NewString()
 	v.sql("INSERT INTO core.work (id,firm_id,matter_id,started_by,kind) VALUES ($1,$2,$3,$4,'brief')", again, v.firm, v.matter, v.asha)
 	if got := begin(again, true); got.May {

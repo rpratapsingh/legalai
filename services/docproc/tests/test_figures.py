@@ -6,29 +6,25 @@ import numpy as np
 from PIL import Image, ImageDraw, ImageFont
 
 from docproc import extract, figures, office
-from docproc.ocr import Reading
+from docproc.ocr import Line, Piece, Reading
 
 
 class Twice:
-    """An engine whose second reading of a line is set by the test."""
+    """An engine whose second reading of every piece is set by the test."""
 
     def __init__(self, second: str):
         self.second = second
 
-    def read(self, _image):
-        return Reading(self.second, 0.9)
+    def read_pieces(self, images):
+        return [self.second for _ in images]
+
+
+def lines(*texts: str) -> tuple[Line, ...]:
+    return tuple(Line((Piece(t, 0.9, 10, 10 + 50 * n, 600, 40 + 50 * n),)) for n, t in enumerate(texts))
 
 
 PAGE = np.full((400, 900, 3), 250, dtype=np.uint8)
-READ = Reading(
-    "Invented schedule of spare parts\nBearing sets 40 5,1 100\nTotal 29,92,850",
-    0.9,
-    lines=(
-        ("Invented schedule of spare parts", 10, 10, 600, 40),
-        ("Bearing sets 40 5,1 100", 10, 60, 600, 90),
-        ("Total 29,92,850", 10, 110, 400, 140),
-    ),
-)
+READ = Reading("", 0.9, lines=lines("Invented schedule of spare parts", "Bearing sets 40 5,1 100", "Total 29,92,850"))
 
 
 def test_figures_keep_the_marks_that_join_them():
@@ -45,21 +41,54 @@ def test_a_figure_read_differently_is_marked_and_kept_as_first_read():
 
 def test_figures_read_the_same_twice_are_checked():
     class Same:
-        def read(self, image):
-            # A line is cut out larger, so it is never the whole page.
-            assert image.shape[0] < PAGE.shape[0]
-            return Reading(self.text, 0.9)
+        def read_pieces(self, images):
+            # Each piece is cut out, so it is never the whole page.
+            assert all(i.shape[0] < PAGE.shape[0] for i in images)
+            return ["Total 29,92,850"]
 
-    for line in READ.lines[1:]:
-        same = Same()
-        same.text = line[0]
-        state, doubts = figures.check(PAGE, Reading(line[0], 0.9, lines=(line,)), same, page=1)
-        assert (state, doubts) == ("checked", [])
+    assert figures.check(PAGE, Reading("", 0.9, lines=lines("Total 29,92,850")), Same(), page=1) == ("checked", [])
 
 
 def test_a_page_without_figures_has_nothing_to_check():
-    words = Reading("Only words", 0.9, lines=(("Only words", 0, 0, 100, 20),))
-    assert figures.check(PAGE, words, Twice("1 2 3"), page=1) == ("", [])
+    assert figures.check(PAGE, Reading("", 0.9, lines=lines("Only words")), Twice("1 2 3"), page=1) == ("", [])
+
+
+def test_figures_run_together_the_second_time_are_no_doubt_but_the_first_time_they_are():
+    assert figures.same("1 05/08/2017", "105/08/2017")
+    assert not figures.same("105/08/2017", "1 05/08/2017")
+    assert not figures.same("5,100", "5,700")
+    # The second look lost a mark; it is no doubt while the digits agree and the first is well formed.
+    assert figures.same("Rs. 70,58,233.00", "Rs. 70,58,23300")
+    assert not figures.same("Rs. 70,58,23300", "Rs. 70,58,233.00")
+    assert not figures.same("Rs. 1,250", "Rs. 12.50")
+
+
+def test_only_the_piece_that_differs_changes_in_a_row_of_a_table():
+    row = Line(
+        (Piece("4", 0.9, 10, 10, 30, 40), Piece("Yarn", 0.9, 60, 10, 200, 40), Piece("8,100", 0.9, 300, 10, 400, 40)),
+        cells=("4", "Yarn", "8,100"),
+    )
+
+    class Last:
+        def read_pieces(self, images):
+            assert len(images) == 2  # the words hold no figure
+            return ["4", "8,700"]
+
+    _, doubts = figures.check(PAGE, Reading("", 0.9, lines=(row,)), Last(), page=2)
+    assert [(d["read_as"], d["second"]) for d in doubts] == [("4 | Yarn | 8,100", "4 Yarn 8,700")]
+
+
+def test_a_figure_of_a_form_nobody_writes_is_marked_even_when_read_the_same_twice():
+    good = "1,32,000.00 1,250 12,500,000 05/08/2017 14.10.24 1041/2012 2012-13 12.3.1 10:30 3,4,5 18 0.5"
+    assert all(figures.possible(f) for f in good.split())
+    assert not any(
+        figures.possible(f)
+        for f in "84.57.669.37 0411/2019 99/99/2020 38,5,953 15.98.799 45-13-2019 31/13/2019".split()
+    )
+    state, doubts = figures.check(
+        PAGE, Reading("", 0.9, lines=lines("Paid 84.57.669.37")), Twice("Paid 84.57.669.37"), 1
+    )
+    assert state == "partly" and doubts[0]["read_as"] == doubts[0]["second"]
 
 
 def test_a_typed_page_is_exact_and_a_real_scan_is_read_twice():
@@ -124,25 +153,35 @@ def test_a_typed_page_of_amounts_uses_its_text_layer():
     assert "4,34,192" in doc["pages"][0]["text"] and doc["warnings"] == []
 
 
+def test_an_amount_cut_by_a_space_is_marked():
+    assert figures.split("paid Rs. 6,96, 117 by cheque") and figures.split("paid Rs. 6,96 117")
+    for line in ("Rs. 6,96,117 and 200", "sections 12, 117", "4,34,192 200", "1,250, 300 of them", "clauses 4,5, 6"):
+        assert not figures.split(line), line
+
+
 def test_a_scanned_page_of_amounts_is_read_and_its_figures_are_read_twice(monkeypatch):
     again = []
     engine = extract.ocr.engine()
-    read_line = engine.read_line
-    monkeypatch.setattr(engine, "read_line", lambda image: again.append(1) or read_line(image))
-    scanned = extract.extract(saved(picture(AMOUNTS), "PDF"))
-    photo = office.image(saved(picture(AMOUNTS), "PNG"))
-    for doc in (scanned, photo):
+    read_pieces = engine.read_pieces
+    monkeypatch.setattr(engine, "read_pieces", lambda images: again.append(1) or read_pieces(images))
+    for doc in (extract.extract(saved(picture(AMOUNTS), "PDF")), office.image(saved(picture(AMOUNTS), "PNG"))):
         page = doc["pages"][0]
         assert page["method"] == "ocr" and page["figures"] in ("checked", "partly")
         assert "4,34,192" in page["text"].replace(" ", "")
         assert not any("could not be read" in w for w in doc["warnings"])
-    assert len(again) == 2 * len(AMOUNTS)
+    assert len(again) == 2
 
 
 def test_a_broken_text_layer_is_still_read_by_ocr(monkeypatch):
     class Page:
         def read(self, _image):
-            return Reading("\n".join(AMOUNTS), 0.98)
+            return Reading("\n".join(AMOUNTS), 0.98, lines=lines(*AMOUNTS))
+
+        def read_pieces(self, images):
+            return ["" for _ in images]
+
+        def find(self, _image):
+            return []
 
     monkeypatch.setattr(extract.ocr, "engine", Page)
     doc = extract.extract(typed(["4 1 ; 7 , 0 | 3 9 # 2 = 8 5 ~ 6 *"] * 8))

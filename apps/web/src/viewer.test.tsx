@@ -169,3 +169,40 @@ test("the source panel links to the cited page", async () => {
     "/matters/p/file?passage=x",
   );
 });
+
+const scanned = (number: number) =>
+  JSON.stringify({
+    pages: [
+      {
+        number,
+        method: "ocr",
+        text: "Schedule of looms\nNo. | Date | Amount\n1 | 05/08/2017 | 58,77,610.65\n2 | | 44,29,392.16\nSigned at Jaipur",
+        tables: [{ line: 1, rows: 3 }],
+      },
+    ],
+  });
+
+test.each([
+  ["pdf", 4],
+  ["image", 1],
+])("a table on a scanned %s is shown as cells", async (kind, page) => {
+  URL.createObjectURL = () => "blob:photo";
+  URL.revokeObjectURL = vi.fn();
+  open(`/matters/p/file?file=d&page=${page}`, { kind, file: scanned(page) });
+  await userEvent.click(await screen.findByRole("button", { name: "Transcription" }));
+  const cells = (await screen.findAllByRole("cell")).map((c) => c.textContent);
+  expect(cells).toEqual(["No.", "Date", "Amount", "1", "05/08/2017", "58,77,610.65", "2", "", "44,29,392.16"]);
+  expect(screen.getByText(/Schedule of looms/)).toBeTruthy();
+  expect(screen.getByText(/Signed at Jaipur/)).toBeTruthy();
+  // Zoom is for the drawn page of a PDF; a photo has none.
+  expect(!!screen.queryByRole("button", { name: "Larger" })).toBe(kind === "pdf");
+});
+
+test("cited words that run into a table mark only the rows they are in", async () => {
+  const text = "Notice\nCrates | 40 | on sixty\ndays notice | 12 | Seals\nBolts | 9 | nothing\nSigned";
+  const file = JSON.stringify({ pages: [{ number: 4, method: "ocr", text, tables: [{ line: 1, rows: 3 }] }] });
+  open("/matters/p/file?passage=x", { file });
+  await userEvent.click(await screen.findByRole("button", { name: "Transcription" }));
+  const rows = await screen.findAllByRole("row");
+  await waitFor(() => expect(rows.map((r) => r.className !== "")).toEqual([true, true, false]));
+});

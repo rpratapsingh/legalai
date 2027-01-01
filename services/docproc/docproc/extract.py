@@ -10,15 +10,24 @@ import re
 import sys
 import unicodedata
 from concurrent.futures import ProcessPoolExecutor
+from dataclasses import asdict, replace
 from pathlib import Path
 
+import numpy as np
 import pypdfium2 as pdfium
 
-from docproc import figures, ocr
+from docproc import figures, ocr, tables, textlayer
 
 FORMAT_VERSION = 1
 OCR_DPI = 200
-DOUBTFUL = 0.85  # below this a lawyer is asked to check the page
+DOUBTFUL = 0.85  # below this a page that is mostly figures is not used at all
+# When a lawyer is asked to check a whole page. The reader is sure of itself even
+# where it is wrong: a poor photocopy with one word in five wrong still gives 0.97.
+# So these limits come from measuring (infra/local/score_ocr.py), not from what the
+# number seems to say. The Hindi model gives lower numbers for work as good.
+SURE_ENGLISH, SURE_HINDI = 0.987, 0.952
+MOST_LOST = 0.01  # share of the text on the page that could not be read at all: less than one line
+MANY_DOUBTS = 0.4  # share of the lines with figures that were marked
 MAX_SIDE = 5000  # pixels; a page can claim any size
 
 
@@ -57,21 +66,88 @@ def well_read(reading: ocr.Reading) -> bool:
     return _words(reading.text) / visible > 0.55 or reading.confidence >= DOUBTFUL
 
 
-def scan(page: pdfium.PdfPage, number: int = 0) -> tuple[ocr.Reading, str, list[dict]]:
-    """Reads a page by OCR, then its figures a second time (see figures.py)."""
+def drawn(page: pdfium.PdfPage) -> np.ndarray:
     width, height = page.get_size()
     scale = min(OCR_DPI / 72, MAX_SIDE / max(width, height, 1))
-    image = page.render(scale=scale).to_numpy()[:, :, :3]
+    return page.render(scale=scale).to_numpy()[:, :, :3]
+
+
+def hard(reading: ocr.Reading, doubts: list[dict]) -> bool:
+    """Whether a lawyer is asked to check the whole page, and not only single lines."""
+    sure = SURE_ENGLISH + (SURE_HINDI - SURE_ENGLISH) * reading.hindi
+    with_figures = sum(bool(figures.figures(line.text)) for line in reading.lines)
+    many = len(doubts) >= 3 and len(doubts) >= MANY_DOUBTS * with_figures
+    return reading.confidence < sure or reading.lost > MOST_LOST or many
+
+
+def with_tables(
+    image: np.ndarray, lines: tuple[ocr.Line, ...], number: int
+) -> tuple[tuple[ocr.Line, ...], list[tables.Table], list[str]]:
+    """The lines with their tables laid out. The words are already read by now, so
+    a table that cannot be laid out must not cost the lawyer the page."""
+    try:
+        return *tables.place(image, lines), []
+    except Exception as error:  # noqa: BLE001 - whatever stops the table models, the lines stay
+        print("tables:", type(error).__name__, file=sys.stderr)  # the message may quote the file
+        return lines, [], [f"page {number}: a table could not be laid out, so it is shown as plain lines"]
+
+
+def read_image(image: np.ndarray, number: int) -> tuple[dict, list[str], list[dict]]:
+    """Reads a scanned page or a photo: its words, then its tables, then its figures
+    a second time. Gives the page, its warnings and the lines to check."""
     reading = ocr.engine().read(image)
     if not well_read(reading):
-        return reading, "", []
-    state, doubts = figures.check(image, reading, ocr.engine(), number)
-    return reading, state, doubts
+        return (
+            {"number": number, "method": "unreadable", "text": ""},
+            [f"page {number}: could not be read"],
+            [],
+        )
+    page = image if reading.page is None else reading.page
+    lines, found, warnings = with_tables(page, reading.lines, number)
+    reading = replace(reading, lines=lines, text="\n".join(line.text for line in lines))
+    state, doubts = figures.check(page, reading, ocr.engine(), number)
+    out = {
+        "number": number,
+        "method": "ocr",
+        "text": reading.text,
+        "confidence": round(reading.confidence, 3),
+        "figures": state,
+    }
+    if found:
+        out["tables"] = [asdict(t) for t in found]
+    if hard(reading, doubts):
+        warnings.append(f"page {number}: hard to read, please check")
+    return out, warnings, doubts
 
 
 def exact(text: str) -> str:
     """A text layer gives each figure as it was typed, so there is nothing to doubt."""
     return "checked" if figures.figures(text) else ""
+
+
+def read_typed(page: pdfium.PdfPage, number: int, text: str) -> tuple[dict, list[str], list[dict]]:
+    """A page whose own text can be used, unless most of what it shows is a picture."""
+    layer = textlayer.Layer(page)
+    warnings = []
+    if textlayer.pictured(page):  # such as a scan that a court's system stamped with one typed line
+        missing = layer.missing(ocr.engine().find(drawn(page)))
+        if missing > 0.5:
+            return read_image(drawn(page), number)
+        if missing > 0.2:
+            warnings = [f"page {number}: part of this page is a picture, and its words were not read"]
+    if textlayer.broken_spaces(text):
+        if len(text) > textlayer.MOST_LETTERS:
+            warnings.append(f"page {number}: spaces may stand inside its words")
+        else:
+            text = layer.respaced(ocr.engine().read(drawn(page)).text)
+    out = {"number": number, "method": "text_layer", "text": text, "figures": exact(text)}
+    lines = layer.lines(text)
+    if lines and tables.likely(lines):
+        placed, found, problems = with_tables(drawn(page), lines, number)
+        warnings += problems
+        if found:
+            out |= {"text": "\n".join(line.text for line in placed), "tables": [asdict(t) for t in found]}
+    return out, warnings, []
 
 
 def extract(data: bytes, use_ocr: bool = True) -> dict:
@@ -81,28 +157,18 @@ def extract(data: bytes, use_ocr: bool = True) -> dict:
         for number, page in enumerate(pdf, 1):
             text = page.get_textpage().get_text_range()
             text = unicodedata.normalize("NFC", text.replace("\r\n", "\n").replace("\x00", ""))
-            if usable(text):
-                pages.append({"number": number, "method": "text_layer", "text": text, "figures": exact(text)})
-                continue
-            reading, checked, doubted = scan(page, number) if use_ocr else (ocr.Reading("", 0.0), "", [])
-            if well_read(reading):
-                pages.append(
-                    {
-                        "number": number,
-                        "method": "ocr",
-                        "text": reading.text,
-                        "confidence": round(reading.confidence, 3),
-                        "figures": checked,
-                    }
-                )
-                doubts += doubted
-                # The Hindi engine claims far more confidence than it earns: on public
-                # judgments it matched 38% of words while reporting about 0.9.
-                if reading.hindi or reading.confidence < DOUBTFUL:
-                    warnings.append(f"page {number}: hard to read, please check")
+            if not use_ocr:
+                good = usable(text)
+                out = {"number": number, "method": "text_layer", "text": text, "figures": exact(text)}
+                bad = {"number": number, "method": "unreadable", "text": ""}
+                read = (out, [], []) if good else (bad, [f"page {number}: could not be read"], [])
+            elif usable(text):
+                read = read_typed(page, number, text)
             else:
-                pages.append({"number": number, "method": "unreadable", "text": ""})
-                warnings.append(f"page {number}: could not be read")
+                read = read_image(drawn(page), number)
+            pages.append(read[0])
+            warnings += read[1]
+            doubts += read[2]
     finally:
         pdf.close()
     return {

@@ -21,7 +21,7 @@ from temporalio.converter import PayloadConverter
 from temporalio.exceptions import ApplicationError
 from temporalio.worker import ActivityInboundInterceptor, ExecuteActivityInput, Interceptor, Worker
 
-from docproc import one
+from docproc import one, tables
 
 QUEUE = "docproc"
 # Numbers only. "again" is tried again, "ended" is a file nobody can read.
@@ -138,7 +138,11 @@ class Reader:
                 str(source),
                 str(target),
                 # No storage keys or settings reach the process that opens the file.
-                env={k: v for k, v in os.environ.items() if k in ("PATH", "HOME", "OCR_ENGINE", "LANG", "TMPDIR")},
+                env={
+                    k: v
+                    for k, v in os.environ.items()
+                    if k in ("PATH", "HOME", "OCR_ENGINE", "TABLE_MODELS", "LANG", "TMPDIR")
+                },
                 cwd=Path(__file__).resolve().parents[1],
                 stdout=asyncio.subprocess.DEVNULL,
                 stderr=asyncio.subprocess.DEVNULL,
@@ -216,6 +220,8 @@ async def main() -> None:
         max_concurrent_activities=int(os.environ.get("DOCPROC_PARALLEL", "2")),
     ):
         await health(stop)
+        if not tables.available():
+            log("WARN", "the table models are not here, so tables are read as plain lines")
         log("INFO", "ready")
         await stop.wait()
 
