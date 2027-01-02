@@ -39,6 +39,8 @@ type Starter interface {
 	StopTable(ctx context.Context, fill uuid.UUID) error
 	FindProblems(ctx context.Context, run uuid.UUID, parallel int) error
 	StopProblems(ctx context.Context, run uuid.UUID) error
+	FindRelations(ctx context.Context, run uuid.UUID, parallel int) error
+	StopRelations(ctx context.Context, run uuid.UUID) error
 	WriteDraft(ctx context.Context, run uuid.UUID, parallel int) error
 	StopDraft(ctx context.Context, run uuid.UUID) error
 	ReviewContract(ctx context.Context, run uuid.UUID, parallel int) error
@@ -71,6 +73,7 @@ type Needs struct {
 	// Decisions is core's: where a lawyer's decisions are logged.
 	Decisions corepb.DecisionServiceClient
 	Problems  recipes.Problems
+	Relations recipes.Relations
 	// Preferences is core's: where the skill a person runs is read.
 	Preferences corepb.PreferenceServiceClient
 	// Models fills in a new matter's form from a lawyer's description.

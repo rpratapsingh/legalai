@@ -75,6 +75,8 @@ function open(
           link === 200 ? { url: "http://storage/for-a-minute", kind, name: "lease.pdf" } : { error: "not found" },
           link,
         );
+      if (url.endsWith("/files")) return json({ files: [] });
+      if (url.endsWith("/file-relations")) return json({ relations: [] });
       return json(url.includes("/passages/") ? cited : matter);
     }),
   );
@@ -205,4 +207,16 @@ test("cited words that run into a table mark only the rows they are in", async (
   await userEvent.click(await screen.findByRole("button", { name: "Transcription" }));
   const rows = await screen.findAllByRole("row");
   await waitFor(() => expect(rows.map((r) => r.className !== "")).toEqual([true, true, false]));
+});
+
+test("the related files open beside the page, and the address keeps them open", async () => {
+  const { history } = open("/matters/p/file?file=d&page=2");
+  const button = await screen.findByRole("button", { name: /^Related files/ });
+  expect(screen.queryByText(/and the words that say so/)).toBeNull();
+  await userEvent.click(button);
+  expect(await screen.findByText(/and the words that say so/)).toBeTruthy();
+  expect(history.location.search).toContain("page=2&related=true");
+  await userEvent.click(button);
+  await waitFor(() => expect(screen.queryByText(/and the words that say so/)).toBeNull());
+  expect(placeFrom({ file: "d", related: "yes" }).related).toBeUndefined();
 });

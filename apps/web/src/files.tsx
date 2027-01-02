@@ -7,6 +7,7 @@ import { FilesInTrash, TrashFile } from "./deletions";
 import { SaveFile } from "./export";
 import { CameFrom, FromLink, useHasMicrosoft } from "./microsoft";
 import { Details, type KindShelf, KindShelves, kindName, WhatHappened } from "./reading";
+import { FindRelated } from "./relations";
 import { MadeByUs, useWrittenDocuments } from "./writtendocuments";
 import { Unlock } from "./unlock";
 import { gone } from "./data";
@@ -372,6 +373,7 @@ export function MatterFiles({ matter }: { matter: Matter }) {
         </div>
       </div>
       {feed && <WhatHappened matterId={matter.id} />}
+      {docs.filter((d) => d.status === "ready").length > 1 && <FindRelated matter={matter} docs={docs} />}
       {canAdd && linking && <FromLink matterId={matter.id} folderId={folder?.id} onClose={() => setLinking(false)} />}
       {(look.isPending || look.error || look.data) && <Found matterId={matter.id} look={look} docs={docs} />}
       {some && (

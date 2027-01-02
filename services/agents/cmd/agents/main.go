@@ -166,6 +166,25 @@ func (s starter) StopProblems(ctx context.Context, run uuid.UUID) error {
 	return err
 }
 
+func (s starter) FindRelations(ctx context.Context, run uuid.UUID, parallel int) error {
+	_, err := s.ExecuteWorkflow(ctx, client.StartWorkflowOptions{ID: "relations-" + run.String(), TaskQueue: runs.Queue,
+		WorkflowIDReusePolicy: enums.WORKFLOW_ID_REUSE_POLICY_REJECT_DUPLICATE, WorkflowExecutionTimeout: relations.Longest}, relations.WorkflowName, run.String(), parallel)
+	var already *serviceerror.WorkflowExecutionAlreadyStarted
+	if errors.As(err, &already) {
+		return nil
+	}
+	return err
+}
+
+func (s starter) StopRelations(ctx context.Context, run uuid.UUID) error {
+	err := s.SignalWorkflow(ctx, "relations-"+run.String(), "", relations.Signal, "stop")
+	var gone *serviceerror.NotFound
+	if errors.As(err, &gone) {
+		return nil // it has just finished
+	}
+	return err
+}
+
 func (s starter) WriteDraft(ctx context.Context, run uuid.UUID, parallel int) error {
 	_, err := s.ExecuteWorkflow(ctx, client.StartWorkflowOptions{ID: "draft-" + run.String(), TaskQueue: runs.Queue,
 		WorkflowIDReusePolicy: enums.WORKFLOW_ID_REUSE_POLICY_REJECT_DUPLICATE, WorkflowExecutionTimeout: drafts.Longest}, drafts.WorkflowName, run.String(), parallel)
@@ -333,7 +352,7 @@ func serve(ctx context.Context, web, work bool) error {
 		apb.RegisterFactServiceServer(door, &facts.Server{DB: db})
 		defer door.GracefulStop()
 		go func() { errs <- door.Serve(l) }()
-		s := &http.Server{Addr: os.Getenv("AGENTS_ADDR"), Handler: api.New(api.Needs{DB: db, Core: core, Threads: threads, Law: law, Files: spb.NewSearchServiceClient(links["SEARCH_ADDR"]), Jobs: starter{jobs}, Recipes: known, Agents: agents, Table: table, Problems: problemRecipe, Models: mpb.NewModelGatewayServiceClient(links["MODELGW_ADDR"]), Records: mpb.NewRecordServiceClient(links["MODELGW_ADDR"]), Draft: draft, Contract: contract, Library: corepb.NewLibraryServiceClient(links["CORE_GRPC_ADDR"]), Decisions: corepb.NewDecisionServiceClient(links["CORE_GRPC_ADDR"]), Preferences: corepb.NewPreferenceServiceClient(links["CORE_GRPC_ADDR"]), Key: key}), ReadHeaderTimeout: 5 * time.Second, ReadTimeout: 15 * time.Second, WriteTimeout: 30 * time.Second, IdleTimeout: 2 * time.Minute}
+		s := &http.Server{Addr: os.Getenv("AGENTS_ADDR"), Handler: api.New(api.Needs{DB: db, Core: core, Threads: threads, Law: law, Files: spb.NewSearchServiceClient(links["SEARCH_ADDR"]), Jobs: starter{jobs}, Recipes: known, Agents: agents, Table: table, Problems: problemRecipe, Relations: relationRecipe, Models: mpb.NewModelGatewayServiceClient(links["MODELGW_ADDR"]), Records: mpb.NewRecordServiceClient(links["MODELGW_ADDR"]), Draft: draft, Contract: contract, Library: corepb.NewLibraryServiceClient(links["CORE_GRPC_ADDR"]), Decisions: corepb.NewDecisionServiceClient(links["CORE_GRPC_ADDR"]), Preferences: corepb.NewPreferenceServiceClient(links["CORE_GRPC_ADDR"]), Key: key}), ReadHeaderTimeout: 5 * time.Second, ReadTimeout: 15 * time.Second, WriteTimeout: 30 * time.Second, IdleTimeout: 2 * time.Minute}
 		go func() { errs <- s.ListenAndServe() }()
 		defer func() {
 			bye, cancel := context.WithTimeout(context.Background(), 20*time.Second)

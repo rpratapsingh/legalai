@@ -1202,6 +1202,82 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/matters/{matterId}/file-relations": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                matterId: components["parameters"]["MatterId"];
+            };
+            cookie?: never;
+        };
+        /** @description How the files of this matter belong together, and the latest run that looked. A relation with a file that cannot be used now, such as one in the trash, is left out. */
+        get: operations["listRelations"];
+        put?: never;
+        /** @description For editors. A lawyer says how two files belong together. It takes the place of what legalAI found for them. 400 when a lawyer has already said so in another way. Sending the same again adds it once. */
+        post: operations["addRelation"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/matters/{matterId}/relation-runs": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                matterId: components["parameters"]["MatterId"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** @description For editors. Reads the files that were not read for this yet, and looks for what belongs together. 400 while another run works. Sending the same id again starts it once. */
+        post: operations["findRelations"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/relation-runs/{runId}/stop": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                runId: components["parameters"]["RunId"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["stopRelations"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/file-relations/{itemId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                itemId: components["parameters"]["ItemId"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        /** @description For editors. Confirms a relation, says that the two files are not related, or takes that back with open. No later run changes a lawyer's decision. open is only for one that legalAI found; it then waits to be checked. 400 when a lawyer has confirmed another relation of the two files. */
+        put: operations["decideRelation"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/papers/{itemId}": {
         parameters: {
             query?: never;
@@ -2649,6 +2725,57 @@ export interface components {
             state: components["schemas"]["PaperState"];
             /** Format: uuid */
             fileId?: string;
+            /** @description Files of the matter that may be this paper, by its kind and its number or date. Only for one that is needed. A lawyer decides. */
+            mayBe: string[];
+        };
+        /**
+         * @description Read from fromFile to toFile: from replies to to.
+         * @enum {string}
+         */
+        RelationKind: "replies_to" | "attached_to" | "changes" | "made_under" | "proves" | "decides" | "mentions";
+        FileRelation: {
+            /** Format: uuid */
+            id: string;
+            /** Format: uuid */
+            fromFile: string;
+            /** Format: uuid */
+            toFile: string;
+            kind: components["schemas"]["RelationKind"];
+            /**
+             * @description exact: one file fits by its number or date, and by who it is between. unclear: it waits for a lawyer.
+             * @enum {string}
+             */
+            state: "exact" | "unclear" | "confirmed" | "dismissed";
+            /** @enum {string} */
+            foundBy: "run" | "lawyer";
+            /**
+             * Format: uuid
+             * @description Which of the two holds the words. Left out when a lawyer added it.
+             */
+            inFile?: string;
+            /** Format: uuid */
+            passageId?: string;
+            page?: number;
+            /** @description The words that say so. Empty when a lawyer added it. */
+            quote: string;
+        };
+        RelationRun: {
+            /** Format: uuid */
+            id: string;
+            /** @enum {string} */
+            status: "working" | "done" | "stopped" | "failed";
+            problem: string;
+            /** Format: date-time */
+            createdAt: string;
+            /** @description The files this run reads. Those read before are not read again. */
+            files: number;
+            filesDone: number;
+            /** @description Files it could not read. */
+            notRead: string[];
+        };
+        FileRelationList: {
+            relations: components["schemas"]["FileRelation"][];
+            run?: components["schemas"]["RelationRun"];
         };
         PaperList: {
             /** @description Whether anyone has looked for problems here yet. */
@@ -4430,6 +4557,137 @@ export interface operations {
         };
         responses: {
             /** @description added */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    listRelations: {
+        parameters: {
+            query?: {
+                /** @description Only those of this file. */
+                fileId?: string;
+            };
+            header?: never;
+            path: {
+                matterId: components["parameters"]["MatterId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description ok */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FileRelationList"];
+                };
+            };
+        };
+    };
+    addRelation: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                matterId: components["parameters"]["MatterId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    /** Format: uuid */
+                    id: string;
+                    /** Format: uuid */
+                    fromFile: string;
+                    /** Format: uuid */
+                    toFile: string;
+                    kind: components["schemas"]["RelationKind"];
+                };
+            };
+        };
+        responses: {
+            /** @description added */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    findRelations: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                matterId: components["parameters"]["MatterId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    /** Format: uuid */
+                    id: string;
+                };
+            };
+        };
+        responses: {
+            /** @description started */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    stopRelations: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                runId: components["parameters"]["RunId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description stopping */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    decideRelation: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                itemId: components["parameters"]["ItemId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    /** @enum {string} */
+                    state: "confirmed" | "dismissed" | "open";
+                };
+            };
+        };
+        responses: {
+            /** @description saved */
             204: {
                 headers: {
                     [name: string]: unknown;

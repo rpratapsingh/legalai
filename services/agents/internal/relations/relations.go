@@ -421,6 +421,12 @@ func (a *Activities) pick(ctx context.Context, m *mention, near []*paper) (strin
 	return "", nil
 }
 
+// Lock lets one at a time change the relations of a matter, a run or a lawyer.
+func Lock(ctx context.Context, tx pgx.Tx, matter uuid.UUID) error {
+	_, err := tx.Exec(ctx, `SELECT pg_advisory_xact_lock(hashtextextended('relations ' || $1::text, 0))`, matter)
+	return err
+}
+
 // Match holds every mention of the matter against all its files, so a new file is
 // also tried against papers that older files name. It replaces what earlier runs
 // proposed and leaves what a lawyer decided.
@@ -504,7 +510,7 @@ func (a *Activities) Match(ctx context.Context, run string) error {
 	}
 	return a.Base.Save(ctx, who, "saving the relations", func(tx pgx.Tx) error {
 		// One run at a time writes, and it starts from what lawyers have decided by now.
-		if _, err := tx.Exec(ctx, `SELECT pg_advisory_xact_lock(hashtextextended('relations ' || $1::text, 0))`, matter); err != nil {
+		if err := Lock(ctx, tx, matter); err != nil {
 			return err
 		}
 		rows, err := tx.Query(ctx, `SELECT least(from_file::text,to_file::text) || greatest(from_file::text,to_file::text) FROM agents.file_relations WHERE matter_id=$1 AND decided_by IS NOT NULL`, matter)

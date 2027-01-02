@@ -10,23 +10,26 @@ import (
 
 	corepb "legalai.local/legalai/contracts/gen/go/corev1"
 	"legalai.local/legalai/libs/go/authz"
+	"legalai.local/legalai/services/agents/internal/relations"
 )
 
 // ListPapers is the requisition list. A paper is here only while the file given
 // for it is read and in the matter, so a file that fails or goes to the trash
 // puts the paper back on the list by itself.
-func (s *server) ListPapers(ctx context.Context, r ListPapersRequestObject) (ListPapersResponseObject, error) {
+func (s *server) ListPapers(ctx context.Context, request ListPapersRequestObject) (ListPapersResponseObject, error) {
 	who := authz.From(ctx)
 	out := PaperList{Papers: []Paper{}}
+	named := map[uuid.UUID][]relations.Place{}
+	var known *relations.Known
 	if err := s.DB.Read(ctx, who, func(tx pgx.Tx) error {
-		if err := visible(ctx, tx, r.MatterId); err != nil {
+		if err := visible(ctx, tx, request.MatterId); err != nil {
 			return err
 		}
-		if err := tx.QueryRow(ctx, `SELECT EXISTS (SELECT 1 FROM agents.problem_runs WHERE matter_id=$1)`, r.MatterId).Scan(&out.Looked); err != nil {
+		if err := tx.QueryRow(ctx, `SELECT EXISTS (SELECT 1 FROM agents.problem_runs WHERE matter_id=$1)`, request.MatterId).Scan(&out.Looked); err != nil {
 			return err
 		}
 		rows, err := tx.Query(ctx, `SELECT id, title, serious, sources, found_by, CASE WHEN review='dismissed' THEN 'not_needed' ELSE 'needed' END, answered_by FROM agents.problems
-			WHERE matter_id=$1 AND kind='missing_paper' ORDER BY CASE serious WHEN 'high' THEN 0 WHEN 'medium' THEN 1 ELSE 2 END, created_at, id LIMIT 500`, r.MatterId)
+			WHERE matter_id=$1 AND kind='missing_paper' ORDER BY CASE serious WHEN 'high' THEN 0 WHEN 'medium' THEN 1 ELSE 2 END, created_at, id LIMIT 500`, request.MatterId)
 		if err != nil {
 			return err
 		}
@@ -35,23 +38,41 @@ func (s *server) ListPapers(ctx context.Context, r ListPapersRequestObject) (Lis
 			if err := row.Scan(&p.Id, &p.Title, &p.Priority, &raw, &p.FoundBy, &p.State, &p.FileId); err != nil {
 				return p, err
 			}
+			var at []struct{ PassageID, FileID, Quote string }
+			if err := json.Unmarshal(raw, &at); err != nil {
+				return p, err
+			}
+			for _, a := range at {
+				named[p.Id] = append(named[p.Id], relations.Place{File: a.FileID, Passage: a.PassageID, Quote: a.Quote})
+			}
+			p.MayBe = []uuid.UUID{}
 			return p, json.Unmarshal(raw, &p.Sources)
 		})
+		if err != nil {
+			return err
+		}
+		known, err = relations.Know(ctx, tx, request.MatterId)
 		return err
 	}); err != nil {
 		return nil, err
 	}
-	var given []uuid.UUID
+	maybe, ask := map[uuid.UUID][]string{}, false
 	for _, p := range out.Papers {
-		if p.FileId != nil {
-			given = append(given, *p.FileId)
+		if p.State == PaperStateNeeded && p.FileId == nil {
+			maybe[p.Id] = known.MayBe(p.Title, named[p.Id])
 		}
+		ask = ask || p.FileId != nil || len(maybe[p.Id]) > 0
 	}
-	ready, err := s.usable(ctx, r.MatterId, len(given) > 0)
+	ready, err := s.usable(ctx, request.MatterId, ask)
 	if err != nil {
 		return nil, err
 	}
 	for i, p := range out.Papers {
+		for _, f := range maybe[p.Id] {
+			if _, here := ready[f]; here {
+				out.Papers[i].MayBe = append(out.Papers[i].MayBe, uuid.MustParse(f))
+			}
+		}
 		if p.FileId == nil {
 			continue
 		}

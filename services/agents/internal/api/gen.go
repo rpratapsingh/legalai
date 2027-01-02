@@ -542,6 +542,48 @@ func (e FactState) Valid() bool {
 	}
 }
 
+// Defines values for FileRelationFoundBy.
+const (
+	FileRelationFoundByLawyer FileRelationFoundBy = "lawyer"
+	FileRelationFoundByRun    FileRelationFoundBy = "run"
+)
+
+// Valid indicates whether the value is a known member of the FileRelationFoundBy enum.
+func (e FileRelationFoundBy) Valid() bool {
+	switch e {
+	case FileRelationFoundByLawyer:
+		return true
+	case FileRelationFoundByRun:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for FileRelationState.
+const (
+	FileRelationStateConfirmed FileRelationState = "confirmed"
+	FileRelationStateDismissed FileRelationState = "dismissed"
+	FileRelationStateExact     FileRelationState = "exact"
+	FileRelationStateUnclear   FileRelationState = "unclear"
+)
+
+// Valid indicates whether the value is a known member of the FileRelationState enum.
+func (e FileRelationState) Valid() bool {
+	switch e {
+	case FileRelationStateConfirmed:
+		return true
+	case FileRelationStateDismissed:
+		return true
+	case FileRelationStateExact:
+		return true
+	case FileRelationStateUnclear:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for FoundDateKind.
 const (
 	FoundDateKindDeadline  FoundDateKind = "deadline"
@@ -1076,6 +1118,63 @@ func (e ReadingStatus) Valid() bool {
 	}
 }
 
+// Defines values for RelationKind.
+const (
+	AttachedTo RelationKind = "attached_to"
+	Changes    RelationKind = "changes"
+	Decides    RelationKind = "decides"
+	MadeUnder  RelationKind = "made_under"
+	Mentions   RelationKind = "mentions"
+	Proves     RelationKind = "proves"
+	RepliesTo  RelationKind = "replies_to"
+)
+
+// Valid indicates whether the value is a known member of the RelationKind enum.
+func (e RelationKind) Valid() bool {
+	switch e {
+	case AttachedTo:
+		return true
+	case Changes:
+		return true
+	case Decides:
+		return true
+	case MadeUnder:
+		return true
+	case Mentions:
+		return true
+	case Proves:
+		return true
+	case RepliesTo:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for RelationRunStatus.
+const (
+	RelationRunStatusDone    RelationRunStatus = "done"
+	RelationRunStatusFailed  RelationRunStatus = "failed"
+	RelationRunStatusStopped RelationRunStatus = "stopped"
+	RelationRunStatusWorking RelationRunStatus = "working"
+)
+
+// Valid indicates whether the value is a known member of the RelationRunStatus enum.
+func (e RelationRunStatus) Valid() bool {
+	switch e {
+	case RelationRunStatusDone:
+		return true
+	case RelationRunStatusFailed:
+		return true
+	case RelationRunStatusStopped:
+		return true
+	case RelationRunStatusWorking:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for Review.
 const (
 	ReviewConfirmed Review = "confirmed"
@@ -1511,6 +1610,27 @@ func (e As) Valid() bool {
 	case Excel:
 		return true
 	case Word:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for DecideRelationJSONBodyState.
+const (
+	DecideRelationJSONBodyStateConfirmed DecideRelationJSONBodyState = "confirmed"
+	DecideRelationJSONBodyStateDismissed DecideRelationJSONBodyState = "dismissed"
+	DecideRelationJSONBodyStateOpen      DecideRelationJSONBodyState = "open"
+)
+
+// Valid indicates whether the value is a known member of the DecideRelationJSONBodyState enum.
+func (e DecideRelationJSONBodyState) Valid() bool {
+	switch e {
+	case DecideRelationJSONBodyStateConfirmed:
+		return true
+	case DecideRelationJSONBodyStateDismissed:
+		return true
+	case DecideRelationJSONBodyStateOpen:
 		return true
 	default:
 		return false
@@ -2109,6 +2229,40 @@ type FactSource struct {
 	Title     string `json:"title"`
 }
 
+// FileRelation defines model for FileRelation.
+type FileRelation struct {
+	FoundBy  FileRelationFoundBy `json:"foundBy"`
+	FromFile openapi_types.UUID  `json:"fromFile"`
+	Id       openapi_types.UUID  `json:"id"`
+
+	// InFile Which of the two holds the words. Left out when a lawyer added it.
+	InFile *openapi_types.UUID `json:"inFile,omitempty"`
+
+	// Kind Read from fromFile to toFile: from replies to to.
+	Kind      RelationKind        `json:"kind"`
+	Page      *int                `json:"page,omitempty"`
+	PassageId *openapi_types.UUID `json:"passageId,omitempty"`
+
+	// Quote The words that say so. Empty when a lawyer added it.
+	Quote string `json:"quote"`
+
+	// State exact: one file fits by its number or date, and by who it is between. unclear: it waits for a lawyer.
+	State  FileRelationState  `json:"state"`
+	ToFile openapi_types.UUID `json:"toFile"`
+}
+
+// FileRelationFoundBy defines model for FileRelation.FoundBy.
+type FileRelationFoundBy string
+
+// FileRelationState exact: one file fits by its number or date, and by who it is between. unclear: it waits for a lawyer.
+type FileRelationState string
+
+// FileRelationList defines model for FileRelationList.
+type FileRelationList struct {
+	Relations []FileRelation `json:"relations"`
+	Run       *RelationRun   `json:"run,omitempty"`
+}
+
 // FoundDate The date and the sentence are exactly as the document has them.
 type FoundDate struct {
 	// Day YYYY-MM-DD. When noYear is true the year here means nothing.
@@ -2351,10 +2505,13 @@ type OutsideSearchState string
 
 // Paper defines model for Paper.
 type Paper struct {
-	FileId   *openapi_types.UUID `json:"fileId,omitempty"`
-	FoundBy  PaperFoundBy        `json:"foundBy"`
-	Id       openapi_types.UUID  `json:"id"`
-	Priority Priority            `json:"priority"`
+	FileId  *openapi_types.UUID `json:"fileId,omitempty"`
+	FoundBy PaperFoundBy        `json:"foundBy"`
+	Id      openapi_types.UUID  `json:"id"`
+
+	// MayBe Files of the matter that may be this paper, by its kind and its number or date. Only for one that is needed. A lawyer decides.
+	MayBe    []openapi_types.UUID `json:"mayBe"`
+	Priority Priority             `json:"priority"`
 
 	// Sources Where it is named. Empty for one a lawyer added.
 	Sources []ProblemSource `json:"sources"`
@@ -2613,6 +2770,27 @@ type ProposedTable struct {
 
 // ReadingStatus defines model for ReadingStatus.
 type ReadingStatus string
+
+// RelationKind Read from fromFile to toFile: from replies to to.
+type RelationKind string
+
+// RelationRun defines model for RelationRun.
+type RelationRun struct {
+	CreatedAt time.Time `json:"createdAt"`
+
+	// Files The files this run reads. Those read before are not read again.
+	Files     int                `json:"files"`
+	FilesDone int                `json:"filesDone"`
+	Id        openapi_types.UUID `json:"id"`
+
+	// NotRead Files it could not read.
+	NotRead []openapi_types.UUID `json:"notRead"`
+	Problem string               `json:"problem"`
+	Status  RelationRunStatus    `json:"status"`
+}
+
+// RelationRunStatus defines model for RelationRun.Status.
+type RelationRunStatus string
 
 // Review defines model for Review.
 type Review string
@@ -3219,6 +3397,14 @@ type SaveFactJSONBody struct {
 	Text    string   `json:"text"`
 }
 
+// DecideRelationJSONBody defines body for DecideRelation for application/json ContentType.
+type DecideRelationJSONBody struct {
+	State DecideRelationJSONBodyState `json:"state"`
+}
+
+// DecideRelationJSONBodyState defines model for DecideRelationJSONBody.State.
+type DecideRelationJSONBodyState string
+
 // FillMatterFormJSONBody defines body for FillMatterForm for application/json ContentType.
 type FillMatterFormJSONBody struct {
 	Description string `json:"description"`
@@ -3260,6 +3446,22 @@ type AddFactJSONBody struct {
 	Text    string   `json:"text"`
 }
 
+// ListRelationsParams defines parameters for ListRelations.
+type ListRelationsParams struct {
+	// FileId Only those of this file.
+	FileId *openapi_types.UUID `form:"fileId,omitempty" json:"fileId,omitempty"`
+}
+
+// AddRelationJSONBody defines body for AddRelation for application/json ContentType.
+type AddRelationJSONBody struct {
+	FromFile openapi_types.UUID `json:"fromFile"`
+	Id       openapi_types.UUID `json:"id"`
+
+	// Kind Read from fromFile to toFile: from replies to to.
+	Kind   RelationKind       `json:"kind"`
+	ToFile openapi_types.UUID `json:"toFile"`
+}
+
 // ExportFindingsParams defines parameters for ExportFindings.
 type ExportFindingsParams struct {
 	As As `form:"as" json:"as"`
@@ -3274,6 +3476,11 @@ type AddPaperJSONBody struct {
 
 // FindProblemsJSONBody defines body for FindProblems for application/json ContentType.
 type FindProblemsJSONBody struct {
+	Id openapi_types.UUID `json:"id"`
+}
+
+// FindRelationsJSONBody defines body for FindRelations for application/json ContentType.
+type FindRelationsJSONBody struct {
 	Id openapi_types.UUID `json:"id"`
 }
 
@@ -3379,6 +3586,9 @@ type WriteDraftJSONRequestBody = DraftWriting
 // SaveFactJSONRequestBody defines body for SaveFact for application/json ContentType.
 type SaveFactJSONRequestBody SaveFactJSONBody
 
+// DecideRelationJSONRequestBody defines body for DecideRelation for application/json ContentType.
+type DecideRelationJSONRequestBody DecideRelationJSONBody
+
 // FillMatterFormJSONRequestBody defines body for FillMatterForm for application/json ContentType.
 type FillMatterFormJSONRequestBody FillMatterFormJSONBody
 
@@ -3400,11 +3610,17 @@ type CreateDraftJSONRequestBody = NewDraft
 // AddFactJSONRequestBody defines body for AddFact for application/json ContentType.
 type AddFactJSONRequestBody AddFactJSONBody
 
+// AddRelationJSONRequestBody defines body for AddRelation for application/json ContentType.
+type AddRelationJSONRequestBody AddRelationJSONBody
+
 // AddPaperJSONRequestBody defines body for AddPaper for application/json ContentType.
 type AddPaperJSONRequestBody AddPaperJSONBody
 
 // FindProblemsJSONRequestBody defines body for FindProblems for application/json ContentType.
 type FindProblemsJSONRequestBody FindProblemsJSONBody
+
+// FindRelationsJSONRequestBody defines body for FindRelations for application/json ContentType.
+type FindRelationsJSONRequestBody FindRelationsJSONBody
 
 // CreateTableJSONRequestBody defines body for CreateTable for application/json ContentType.
 type CreateTableJSONRequestBody = NewTable
@@ -3553,6 +3769,9 @@ type ServerInterface interface {
 	// (PUT /v1/facts/{factId}/threads/{threadId})
 	LeaveFactOut(w http.ResponseWriter, r *http.Request, factId FactId, threadId openapi_types.UUID)
 
+	// (PUT /v1/file-relations/{itemId})
+	DecideRelation(w http.ResponseWriter, r *http.Request, itemId ItemId)
+
 	// (POST /v1/matter-form)
 	FillMatterForm(w http.ResponseWriter, r *http.Request)
 
@@ -3598,6 +3817,12 @@ type ServerInterface interface {
 	// (POST /v1/matters/{matterId}/facts)
 	AddFact(w http.ResponseWriter, r *http.Request, matterId MatterId)
 
+	// (GET /v1/matters/{matterId}/file-relations)
+	ListRelations(w http.ResponseWriter, r *http.Request, matterId MatterId, params ListRelationsParams)
+
+	// (POST /v1/matters/{matterId}/file-relations)
+	AddRelation(w http.ResponseWriter, r *http.Request, matterId MatterId)
+
 	// (GET /v1/matters/{matterId}/findings/export)
 	ExportFindings(w http.ResponseWriter, r *http.Request, matterId MatterId, params ExportFindingsParams)
 
@@ -3612,6 +3837,9 @@ type ServerInterface interface {
 
 	// (POST /v1/matters/{matterId}/problems)
 	FindProblems(w http.ResponseWriter, r *http.Request, matterId MatterId)
+
+	// (POST /v1/matters/{matterId}/relation-runs)
+	FindRelations(w http.ResponseWriter, r *http.Request, matterId MatterId)
 
 	// (GET /v1/matters/{matterId}/tables)
 	ListTables(w http.ResponseWriter, r *http.Request, matterId MatterId)
@@ -3648,6 +3876,9 @@ type ServerInterface interface {
 
 	// (PUT /v1/problems/{itemId}/settle)
 	SettleProblem(w http.ResponseWriter, r *http.Request, itemId ItemId)
+
+	// (POST /v1/relation-runs/{runId}/stop)
+	StopRelations(w http.ResponseWriter, r *http.Request, runId RunId)
 
 	// (GET /v1/steps/{stepId})
 	GetStep(w http.ResponseWriter, r *http.Request, stepId openapi_types.UUID)
@@ -3881,6 +4112,11 @@ func (_ Unimplemented) LeaveFactOut(w http.ResponseWriter, r *http.Request, fact
 	w.WriteHeader(http.StatusNotImplemented)
 }
 
+// (PUT /v1/file-relations/{itemId})
+func (_ Unimplemented) DecideRelation(w http.ResponseWriter, r *http.Request, itemId ItemId) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
 // (POST /v1/matter-form)
 func (_ Unimplemented) FillMatterForm(w http.ResponseWriter, r *http.Request) {
 	w.WriteHeader(http.StatusNotImplemented)
@@ -3956,6 +4192,16 @@ func (_ Unimplemented) AddFact(w http.ResponseWriter, r *http.Request, matterId 
 	w.WriteHeader(http.StatusNotImplemented)
 }
 
+// (GET /v1/matters/{matterId}/file-relations)
+func (_ Unimplemented) ListRelations(w http.ResponseWriter, r *http.Request, matterId MatterId, params ListRelationsParams) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// (POST /v1/matters/{matterId}/file-relations)
+func (_ Unimplemented) AddRelation(w http.ResponseWriter, r *http.Request, matterId MatterId) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
 // (GET /v1/matters/{matterId}/findings/export)
 func (_ Unimplemented) ExportFindings(w http.ResponseWriter, r *http.Request, matterId MatterId, params ExportFindingsParams) {
 	w.WriteHeader(http.StatusNotImplemented)
@@ -3978,6 +4224,11 @@ func (_ Unimplemented) ListProblems(w http.ResponseWriter, r *http.Request, matt
 
 // (POST /v1/matters/{matterId}/problems)
 func (_ Unimplemented) FindProblems(w http.ResponseWriter, r *http.Request, matterId MatterId) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// (POST /v1/matters/{matterId}/relation-runs)
+func (_ Unimplemented) FindRelations(w http.ResponseWriter, r *http.Request, matterId MatterId) {
 	w.WriteHeader(http.StatusNotImplemented)
 }
 
@@ -4038,6 +4289,11 @@ func (_ Unimplemented) ReviewProblem(w http.ResponseWriter, r *http.Request, ite
 
 // (PUT /v1/problems/{itemId}/settle)
 func (_ Unimplemented) SettleProblem(w http.ResponseWriter, r *http.Request, itemId ItemId) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// (POST /v1/relation-runs/{runId}/stop)
+func (_ Unimplemented) StopRelations(w http.ResponseWriter, r *http.Request, runId RunId) {
 	w.WriteHeader(http.StatusNotImplemented)
 }
 
@@ -5063,6 +5319,32 @@ func (siw *ServerInterfaceWrapper) LeaveFactOut(w http.ResponseWriter, r *http.R
 	handler.ServeHTTP(w, r)
 }
 
+// DecideRelation operation middleware
+func (siw *ServerInterfaceWrapper) DecideRelation(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "itemId" -------------
+	var itemId ItemId
+
+	err = runtime.BindStyledParameterWithOptions("simple", "itemId", chi.URLParam(r, "itemId"), &itemId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "itemId", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.DecideRelation(w, r, itemId)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
 // FillMatterForm operation middleware
 func (siw *ServerInterfaceWrapper) FillMatterForm(w http.ResponseWriter, r *http.Request) {
 
@@ -5473,6 +5755,74 @@ func (siw *ServerInterfaceWrapper) AddFact(w http.ResponseWriter, r *http.Reques
 	handler.ServeHTTP(w, r)
 }
 
+// ListRelations operation middleware
+func (siw *ServerInterfaceWrapper) ListRelations(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "matterId" -------------
+	var matterId MatterId
+
+	err = runtime.BindStyledParameterWithOptions("simple", "matterId", chi.URLParam(r, "matterId"), &matterId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "matterId", Err: err})
+		return
+	}
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params ListRelationsParams
+
+	// ------------- Optional query parameter "fileId" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "fileId", r.URL.Query(), &params.FileId, runtime.BindQueryParameterOptions{Type: "string", Format: "uuid"})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "fileId"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "fileId", Err: err})
+		}
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ListRelations(w, r, matterId, params)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// AddRelation operation middleware
+func (siw *ServerInterfaceWrapper) AddRelation(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "matterId" -------------
+	var matterId MatterId
+
+	err = runtime.BindStyledParameterWithOptions("simple", "matterId", chi.URLParam(r, "matterId"), &matterId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "matterId", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.AddRelation(w, r, matterId)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
 // ExportFindings operation middleware
 func (siw *ServerInterfaceWrapper) ExportFindings(w http.ResponseWriter, r *http.Request) {
 
@@ -5610,6 +5960,32 @@ func (siw *ServerInterfaceWrapper) FindProblems(w http.ResponseWriter, r *http.R
 
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		siw.Handler.FindProblems(w, r, matterId)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// FindRelations operation middleware
+func (siw *ServerInterfaceWrapper) FindRelations(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "matterId" -------------
+	var matterId MatterId
+
+	err = runtime.BindStyledParameterWithOptions("simple", "matterId", chi.URLParam(r, "matterId"), &matterId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "matterId", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.FindRelations(w, r, matterId)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -5931,6 +6307,32 @@ func (siw *ServerInterfaceWrapper) SettleProblem(w http.ResponseWriter, r *http.
 
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		siw.Handler.SettleProblem(w, r, itemId)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// StopRelations operation middleware
+func (siw *ServerInterfaceWrapper) StopRelations(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "runId" -------------
+	var runId RunId
+
+	err = runtime.BindStyledParameterWithOptions("simple", "runId", chi.URLParam(r, "runId"), &runId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "runId", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.StopRelations(w, r, runId)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -6852,6 +7254,21 @@ func HandlerWithOptions(si ServerInterface, options ChiServerOptions) http.Handl
 		r.Post(options.BaseURL+"/v1/matters/{matterId}/papers", wrapper.AddPaper)
 	})
 	r.Group(func(r chi.Router) {
+		r.Get(options.BaseURL+"/v1/matters/{matterId}/file-relations", wrapper.ListRelations)
+	})
+	r.Group(func(r chi.Router) {
+		r.Post(options.BaseURL+"/v1/matters/{matterId}/file-relations", wrapper.AddRelation)
+	})
+	r.Group(func(r chi.Router) {
+		r.Post(options.BaseURL+"/v1/matters/{matterId}/relation-runs", wrapper.FindRelations)
+	})
+	r.Group(func(r chi.Router) {
+		r.Post(options.BaseURL+"/v1/relation-runs/{runId}/stop", wrapper.StopRelations)
+	})
+	r.Group(func(r chi.Router) {
+		r.Put(options.BaseURL+"/v1/file-relations/{itemId}", wrapper.DecideRelation)
+	})
+	r.Group(func(r chi.Router) {
 		r.Put(options.BaseURL+"/v1/papers/{itemId}", wrapper.MarkPaper)
 	})
 	r.Group(func(r chi.Router) {
@@ -7547,6 +7964,23 @@ func (response LeaveFactOut204Response) VisitLeaveFactOutResponse(w http.Respons
 	return nil
 }
 
+type DecideRelationRequestObject struct {
+	ItemId ItemId `json:"itemId"`
+	Body   *DecideRelationJSONRequestBody
+}
+
+type DecideRelationResponseObject interface {
+	VisitDecideRelationResponse(w http.ResponseWriter) error
+}
+
+type DecideRelation204Response struct {
+}
+
+func (response DecideRelation204Response) VisitDecideRelationResponse(w http.ResponseWriter) error {
+	w.WriteHeader(204)
+	return nil
+}
+
 type FillMatterFormRequestObject struct {
 	Body *FillMatterFormJSONRequestBody
 }
@@ -7875,6 +8309,46 @@ func (response AddFact200JSONResponse) VisitAddFactResponse(w http.ResponseWrite
 	return err
 }
 
+type ListRelationsRequestObject struct {
+	MatterId MatterId `json:"matterId"`
+	Params   ListRelationsParams
+}
+
+type ListRelationsResponseObject interface {
+	VisitListRelationsResponse(w http.ResponseWriter) error
+}
+
+type ListRelations200JSONResponse FileRelationList
+
+func (response ListRelations200JSONResponse) VisitListRelationsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type AddRelationRequestObject struct {
+	MatterId MatterId `json:"matterId"`
+	Body     *AddRelationJSONRequestBody
+}
+
+type AddRelationResponseObject interface {
+	VisitAddRelationResponse(w http.ResponseWriter) error
+}
+
+type AddRelation204Response struct {
+}
+
+func (response AddRelation204Response) VisitAddRelationResponse(w http.ResponseWriter) error {
+	w.WriteHeader(204)
+	return nil
+}
+
 type ExportFindingsRequestObject struct {
 	MatterId MatterId `json:"matterId"`
 	Params   ExportFindingsParams
@@ -7992,6 +8466,23 @@ type FindProblems202Response struct {
 }
 
 func (response FindProblems202Response) VisitFindProblemsResponse(w http.ResponseWriter) error {
+	w.WriteHeader(202)
+	return nil
+}
+
+type FindRelationsRequestObject struct {
+	MatterId MatterId `json:"matterId"`
+	Body     *FindRelationsJSONRequestBody
+}
+
+type FindRelationsResponseObject interface {
+	VisitFindRelationsResponse(w http.ResponseWriter) error
+}
+
+type FindRelations202Response struct {
+}
+
+func (response FindRelations202Response) VisitFindRelationsResponse(w http.ResponseWriter) error {
 	w.WriteHeader(202)
 	return nil
 }
@@ -8228,6 +8719,22 @@ type SettleProblem204Response struct {
 
 func (response SettleProblem204Response) VisitSettleProblemResponse(w http.ResponseWriter) error {
 	w.WriteHeader(204)
+	return nil
+}
+
+type StopRelationsRequestObject struct {
+	RunId RunId `json:"runId"`
+}
+
+type StopRelationsResponseObject interface {
+	VisitStopRelationsResponse(w http.ResponseWriter) error
+}
+
+type StopRelations202Response struct {
+}
+
+func (response StopRelations202Response) VisitStopRelationsResponse(w http.ResponseWriter) error {
+	w.WriteHeader(202)
 	return nil
 }
 
@@ -8772,6 +9279,9 @@ type StrictServerInterface interface {
 	// (PUT /v1/facts/{factId}/threads/{threadId})
 	LeaveFactOut(ctx context.Context, request LeaveFactOutRequestObject) (LeaveFactOutResponseObject, error)
 
+	// (PUT /v1/file-relations/{itemId})
+	DecideRelation(ctx context.Context, request DecideRelationRequestObject) (DecideRelationResponseObject, error)
+
 	// (POST /v1/matter-form)
 	FillMatterForm(ctx context.Context, request FillMatterFormRequestObject) (FillMatterFormResponseObject, error)
 
@@ -8817,6 +9327,12 @@ type StrictServerInterface interface {
 	// (POST /v1/matters/{matterId}/facts)
 	AddFact(ctx context.Context, request AddFactRequestObject) (AddFactResponseObject, error)
 
+	// (GET /v1/matters/{matterId}/file-relations)
+	ListRelations(ctx context.Context, request ListRelationsRequestObject) (ListRelationsResponseObject, error)
+
+	// (POST /v1/matters/{matterId}/file-relations)
+	AddRelation(ctx context.Context, request AddRelationRequestObject) (AddRelationResponseObject, error)
+
 	// (GET /v1/matters/{matterId}/findings/export)
 	ExportFindings(ctx context.Context, request ExportFindingsRequestObject) (ExportFindingsResponseObject, error)
 
@@ -8831,6 +9347,9 @@ type StrictServerInterface interface {
 
 	// (POST /v1/matters/{matterId}/problems)
 	FindProblems(ctx context.Context, request FindProblemsRequestObject) (FindProblemsResponseObject, error)
+
+	// (POST /v1/matters/{matterId}/relation-runs)
+	FindRelations(ctx context.Context, request FindRelationsRequestObject) (FindRelationsResponseObject, error)
 
 	// (GET /v1/matters/{matterId}/tables)
 	ListTables(ctx context.Context, request ListTablesRequestObject) (ListTablesResponseObject, error)
@@ -8867,6 +9386,9 @@ type StrictServerInterface interface {
 
 	// (PUT /v1/problems/{itemId}/settle)
 	SettleProblem(ctx context.Context, request SettleProblemRequestObject) (SettleProblemResponseObject, error)
+
+	// (POST /v1/relation-runs/{runId}/stop)
+	StopRelations(ctx context.Context, request StopRelationsRequestObject) (StopRelationsResponseObject, error)
 
 	// (GET /v1/steps/{stepId})
 	GetStep(ctx context.Context, request GetStepRequestObject) (GetStepResponseObject, error)
@@ -9941,6 +10463,39 @@ func (sh *strictHandler) LeaveFactOut(w http.ResponseWriter, r *http.Request, fa
 	}
 }
 
+// DecideRelation operation middleware
+func (sh *strictHandler) DecideRelation(w http.ResponseWriter, r *http.Request, itemId ItemId) {
+	var request DecideRelationRequestObject
+
+	request.ItemId = itemId
+
+	var body DecideRelationJSONRequestBody
+	if err := runtime.BindJSONBody(r, &body); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.DecideRelation(ctx, request.(DecideRelationRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "DecideRelation")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(DecideRelationResponseObject); ok {
+		if err := validResponse.VisitDecideRelationResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
 // FillMatterForm operation middleware
 func (sh *strictHandler) FillMatterForm(w http.ResponseWriter, r *http.Request) {
 	var request FillMatterFormRequestObject
@@ -10380,6 +10935,66 @@ func (sh *strictHandler) AddFact(w http.ResponseWriter, r *http.Request, matterI
 	}
 }
 
+// ListRelations operation middleware
+func (sh *strictHandler) ListRelations(w http.ResponseWriter, r *http.Request, matterId MatterId, params ListRelationsParams) {
+	var request ListRelationsRequestObject
+
+	request.MatterId = matterId
+	request.Params = params
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.ListRelations(ctx, request.(ListRelationsRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "ListRelations")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(ListRelationsResponseObject); ok {
+		if err := validResponse.VisitListRelationsResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// AddRelation operation middleware
+func (sh *strictHandler) AddRelation(w http.ResponseWriter, r *http.Request, matterId MatterId) {
+	var request AddRelationRequestObject
+
+	request.MatterId = matterId
+
+	var body AddRelationJSONRequestBody
+	if err := runtime.BindJSONBody(r, &body); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.AddRelation(ctx, request.(AddRelationRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "AddRelation")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(AddRelationResponseObject); ok {
+		if err := validResponse.VisitAddRelationResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
 // ExportFindings operation middleware
 func (sh *strictHandler) ExportFindings(w http.ResponseWriter, r *http.Request, matterId MatterId, params ExportFindingsParams) {
 	var request ExportFindingsRequestObject
@@ -10518,6 +11133,39 @@ func (sh *strictHandler) FindProblems(w http.ResponseWriter, r *http.Request, ma
 		sh.options.ResponseErrorHandlerFunc(w, r, err)
 	} else if validResponse, ok := response.(FindProblemsResponseObject); ok {
 		if err := validResponse.VisitFindProblemsResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// FindRelations operation middleware
+func (sh *strictHandler) FindRelations(w http.ResponseWriter, r *http.Request, matterId MatterId) {
+	var request FindRelationsRequestObject
+
+	request.MatterId = matterId
+
+	var body FindRelationsJSONRequestBody
+	if err := runtime.BindJSONBody(r, &body); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.FindRelations(ctx, request.(FindRelationsRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "FindRelations")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(FindRelationsResponseObject); ok {
+		if err := validResponse.VisitFindRelationsResponse(w); err != nil {
 			sh.options.ResponseErrorHandlerFunc(w, r, err)
 		}
 	} else if response != nil {
@@ -10873,6 +11521,32 @@ func (sh *strictHandler) SettleProblem(w http.ResponseWriter, r *http.Request, i
 		sh.options.ResponseErrorHandlerFunc(w, r, err)
 	} else if validResponse, ok := response.(SettleProblemResponseObject); ok {
 		if err := validResponse.VisitSettleProblemResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// StopRelations operation middleware
+func (sh *strictHandler) StopRelations(w http.ResponseWriter, r *http.Request, runId RunId) {
+	var request StopRelationsRequestObject
+
+	request.RunId = runId
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.StopRelations(ctx, request.(StopRelationsRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "StopRelations")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(StopRelationsResponseObject); ok {
+		if err := validResponse.VisitStopRelationsResponse(w); err != nil {
 			sh.options.ResponseErrorHandlerFunc(w, r, err)
 		}
 	} else if response != nil {

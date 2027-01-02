@@ -4,6 +4,7 @@ import { Link, useNavigate, useParams, useSearch } from "@tanstack/react-router"
 import { type FormEvent, useEffect, useRef, useState } from "react";
 import { withCorrections } from "./differ";
 import { findCited } from "./marks";
+import { RelatedButton, RelatedFiles } from "./relations";
 import { readingsQuery } from "./review";
 import type { Pdf, Sheet } from "./pdf";
 import { Page } from "./shell";
@@ -11,11 +12,16 @@ import { matterQuery } from "./thread";
 import { Button, ErrorNote, Waiting } from "./ui";
 
 /** A file and page, or a cited passage, which knows its own file and page. */
-export type Place = { file?: string; page?: number; passage?: string };
+export type Place = { file?: string; page?: number; passage?: string; related?: boolean };
 export function placeFrom(s: Record<string, unknown>): Place {
   const text = (v: unknown) => (typeof v === "string" && v ? v : undefined),
     n = Number(s.page);
-  return { file: text(s.file), passage: text(s.passage), page: Number.isInteger(n) && n > 0 ? n : undefined };
+  return {
+    file: text(s.file),
+    passage: text(s.passage),
+    page: Number.isInteger(n) && n > 0 ? n : undefined,
+    related: s.related === true || undefined,
+  };
 }
 
 export function FilePage() {
@@ -42,6 +48,14 @@ export function FilePage() {
       place={place}
       onPage={(page) =>
         void go({ to: "/matters/$matterId/file", params: { matterId }, search: { ...place, page }, replace: true })
+      }
+      onRelated={(related) =>
+        void go({
+          to: "/matters/$matterId/file",
+          params: { matterId },
+          search: { ...place, related: related || undefined },
+          replace: true,
+        })
       }
     />
   );
@@ -122,7 +136,18 @@ function useFile(matterId: string, fileId: string | undefined) {
 
 const zooms = [0.75, 1, 1.25, 1.5, 2, 3];
 
-export function FileView({ matter, place, onPage }: { matter: Matter; place: Place; onPage: (page: number) => void }) {
+export function FileView({
+  matter,
+  place,
+  onPage,
+  onRelated,
+}: {
+  matter: Matter;
+  place: Place;
+  onPage: (page: number) => void;
+  /** Opens or closes the panel with the related files. */
+  onRelated: (open: boolean) => void;
+}) {
   const matterId = matter.id;
   const cited = useQuery<FileHit>({
     queryKey: ["place", matterId, place.passage],
@@ -224,45 +249,56 @@ export function FileView({ matter, place, onPage }: { matter: Matter; place: Pla
             )}
           </div>
         )}
-      </header>
-      <main className="min-h-0 flex-1 overflow-auto bg-side px-5 py-6 md:px-8">
-        {cited.error && <ErrorNote error={cited.error} retry={() => void cited.refetch()} />}
-        {error ? <ErrorNote error={error} retry={again} /> : null}
-        {!file && !error && !cited.error && <Waiting>Opening the file…</Waiting>}
-        {(file?.kind === "pdf" || file?.kind === "image") && (
-          <div className={view === "both" ? "grid gap-4 md:grid-cols-2" : undefined}>
-            {view !== "text" && (
-              <div className={view === "both" ? "min-w-0 overflow-auto" : undefined}>
-                {file.kind === "pdf" ? (
-                  <PdfSheet pdf={file.pdf} page={page} zoom={zoom} cited={words} />
-                ) : (
-                  <figure className="m-0 mx-auto max-w-[1100px]">
-                    <img
-                      src={file.url}
-                      alt={file.name}
-                      className="block h-auto max-w-full rounded border border-line bg-page"
-                    />
-                    {words && view === "original" && <Unmarked cited={words} why="The words read from this photo:" />}
-                  </figure>
-                )}
-              </div>
-            )}
-            {view !== "original" && (
-              <PageText
-                page={transcript.data?.find((p) => p.number === page)}
-                pending={transcript.isPending}
-                error={transcript.error}
-                cited={words}
-                corrections={(readings.data?.readings ?? []).filter(
-                  (r) => r.fileId === fileId && r.page === page && r.decision === "corrected",
-                )}
-              />
-            )}
-          </div>
+        {fileId && (
+          <RelatedButton
+            matterId={matterId}
+            fileId={fileId}
+            open={!!place.related}
+            onClick={() => onRelated(!place.related)}
+          />
         )}
-        {file?.kind === "text" && <WordText text={file.text} cited={words} />}
-        {file?.kind === "sheet" && <SheetView sheet={file.sheets[page - 1]} cited={words} />}
-      </main>
+      </header>
+      <div className="flex min-h-0 flex-1">
+        <main className="min-h-0 min-w-0 flex-1 overflow-auto bg-side px-5 py-6 md:px-8">
+          {cited.error && <ErrorNote error={cited.error} retry={() => void cited.refetch()} />}
+          {error ? <ErrorNote error={error} retry={again} /> : null}
+          {!file && !error && !cited.error && <Waiting>Opening the file…</Waiting>}
+          {(file?.kind === "pdf" || file?.kind === "image") && (
+            <div className={view === "both" ? "grid gap-4 md:grid-cols-2" : undefined}>
+              {view !== "text" && (
+                <div className={view === "both" ? "min-w-0 overflow-auto" : undefined}>
+                  {file.kind === "pdf" ? (
+                    <PdfSheet pdf={file.pdf} page={page} zoom={zoom} cited={words} />
+                  ) : (
+                    <figure className="m-0 mx-auto max-w-[1100px]">
+                      <img
+                        src={file.url}
+                        alt={file.name}
+                        className="block h-auto max-w-full rounded border border-line bg-page"
+                      />
+                      {words && view === "original" && <Unmarked cited={words} why="The words read from this photo:" />}
+                    </figure>
+                  )}
+                </div>
+              )}
+              {view !== "original" && (
+                <PageText
+                  page={transcript.data?.find((p) => p.number === page)}
+                  pending={transcript.isPending}
+                  error={transcript.error}
+                  cited={words}
+                  corrections={(readings.data?.readings ?? []).filter(
+                    (r) => r.fileId === fileId && r.page === page && r.decision === "corrected",
+                  )}
+                />
+              )}
+            </div>
+          )}
+          {file?.kind === "text" && <WordText text={file.text} cited={words} />}
+          {file?.kind === "sheet" && <SheetView sheet={file.sheets[page - 1]} cited={words} />}
+        </main>
+        {fileId && place.related && <RelatedFiles matter={matter} fileId={fileId} onClose={() => onRelated(false)} />}
+      </div>
     </div>
   );
 }

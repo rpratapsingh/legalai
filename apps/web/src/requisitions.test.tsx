@@ -40,6 +40,7 @@ const paper = (over: Partial<Paper> = {}): Paper => ({
   sources: [{ passageId: "x", title: "agreement.pdf", page: 2, quote: "as listed in Annexure B" }],
   foundBy: "run",
   state: "needed",
+  mayBe: [],
   ...over,
 });
 const file = (over: Partial<MatterFile> = {}) =>
@@ -185,4 +186,13 @@ test("an empty list never says that every paper is here", async () => {
   serve([]);
   show();
   expect(await screen.findByText(/does not show that every paper is here/)).toBeTruthy();
+});
+
+test("a file that may be the paper is offered, and the lawyer decides", async () => {
+  const sent = serve([paper({ mayBe: ["f"] })], [file({ title: "Annexure B" })]);
+  show();
+  expect(await screen.findByText(/This may be it/)).toBeTruthy();
+  expect(screen.getByRole("link", { name: "Annexure B" })).toBeTruthy();
+  await userEvent.click(screen.getByRole("button", { name: /Yes, this is it/ }));
+  await waitFor(() => expect(sent.at(-1)?.body).toEqual({ state: "given", fileId: "f" }));
 });
