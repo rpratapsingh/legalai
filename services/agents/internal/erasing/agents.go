@@ -16,7 +16,8 @@ var Tables = []string{"contract_decisions", "contract_edits", "contract_quotes",
 	"draft_edits", "draft_paragraphs", "draft_runs", "draft_sections", "draft_files", "drafts",
 	"cell_edits", "cell_points", "table_cells", "table_rows", "table_columns", "table_fills", "tables",
 	"date_checks", "dates", "time_limits", "statements", "problem_files", "problem_runs", "problems",
-	"parts", "chronology_runs", "part_points", "part_versions", "task_parts", "steps", "task_passages", "turns", "events", "written_versions", "written_documents", "tasks", "facts_left_out", "facts", "briefs", "added_dates"}
+	"parts", "chronology_runs", "part_points", "part_versions", "task_parts", "steps", "task_passages", "turns", "events", "written_versions", "written_documents", "tasks", "facts_left_out", "facts", "briefs", "added_dates",
+	"file_relations", "mentions", "relation_files", "relation_runs"}
 
 // eraseAgents erases, or counts, what the agents keep of a deleted matter or
 // file. It runs as agents_erase (see firmdb.Erase). agents.scrub, which blanks
@@ -61,6 +62,9 @@ func eraseAgents(ctx context.Context, tx pgx.Tx, what firmdb.Erased, passages []
 		+ (SELECT count(*) FROM agents.draft_files WHERE firm_id = $1 AND matter_id = $2 AND file_id = $3)
 		+ (SELECT count(*) FROM agents.draft_paragraphs WHERE firm_id = $1 AND matter_id = $2 AND sources <> agents.scrub(sources, $6, $4))
 		+ (SELECT count(*) FROM agents.facts WHERE firm_id = $1 AND matter_id = $2 AND sources <> agents.scrub(sources, $6, $4))
+		+ (SELECT count(*) FROM agents.mentions WHERE firm_id = $1 AND matter_id = $2 AND (file_id = $3 OR picked = $3))
+		+ (SELECT count(*) FROM agents.relation_files WHERE firm_id = $1 AND matter_id = $2 AND file_id = $3)
+		+ (SELECT count(*) FROM agents.file_relations WHERE firm_id = $1 AND matter_id = $2 AND $3 IN (from_file, to_file))
 		+ (SELECT count(*) FROM agents.briefs WHERE firm_id = $1 AND matter_id = $2 AND paragraphs <> agents.scrub(paragraphs, $6, $4))
 		+ (SELECT count(*) FROM agents.written_versions WHERE firm_id = $1 AND matter_id = $2 AND blocks <> agents.scrub(blocks, $6, $4))`,
 		what.Firm, what.Matter, *what.File, passages, readIt, file).Scan(&n); err != nil {
@@ -111,6 +115,12 @@ func eraseAgents(ctx context.Context, tx pgx.Tx, what firmdb.Erased, passages []
 		{`DELETE FROM agents.parts WHERE firm_id = $1 AND matter_id = $2 AND file_id = $3`, ofFile},
 		{`DELETE FROM agents.statements WHERE firm_id = $1 AND matter_id = $2 AND file_id = $3`, ofFile},
 		{`DELETE FROM agents.problem_files WHERE firm_id = $1 AND matter_id = $2 AND file_id = $3`, ofFile},
+		// What it says of itself and of other papers, and how it belongs to them. Words in
+		// another file that named it stay, and look for a file again.
+		{`DELETE FROM agents.file_relations WHERE firm_id = $1 AND matter_id = $2 AND $3 IN (from_file, to_file)`, ofFile},
+		{`DELETE FROM agents.mentions WHERE firm_id = $1 AND matter_id = $2 AND file_id = $3`, ofFile},
+		{`UPDATE agents.mentions SET picked = NULL, tried = '' WHERE firm_id = $1 AND matter_id = $2 AND picked = $3`, ofFile},
+		{`DELETE FROM agents.relation_files WHERE firm_id = $1 AND matter_id = $2 AND file_id = $3`, ofFile},
 		// A paper it was given for is missing again.
 		{`UPDATE agents.problems SET answered_by = NULL WHERE firm_id = $1 AND matter_id = $2 AND answered_by = $3`, ofFile},
 		{`UPDATE agents.problems SET sources = agents.scrub(sources, $3, $4) WHERE firm_id = $1 AND matter_id = $2 AND sources <> agents.scrub(sources, $3, $4)`, scrub},

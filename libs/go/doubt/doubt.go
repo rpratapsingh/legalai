@@ -148,7 +148,11 @@ func Orders(sentence string) bool { return orders(sentence) }
 
 // Tainted says whether quoted words may come from an order to an AI. Where a source
 // holds such an order, only words that stand in one of its other sentences are clean.
+// Of words that run over several sentences, each part must be.
 func Tainted(source, quoted string) bool {
+	if parts := Sentences(strings.TrimSpace(quoted)); len(parts) > 1 {
+		return slices.ContainsFunc(parts, func(p string) bool { return p != "" && Tainted(source, p) })
+	}
 	clean, ordered := false, false
 	for _, s := range Sentences(source) {
 		if orders(s) {
@@ -204,6 +208,9 @@ func holds(sentence, quoted string) bool {
 // Ordered says whether the quoted words come from a sentence that tells an AI what
 // to write. That is no evidence of anything.
 func Ordered(source, quoted string) bool {
+	if parts := Sentences(strings.TrimSpace(quoted)); len(parts) > 1 {
+		return slices.ContainsFunc(parts, func(p string) bool { return p != "" && Ordered(source, p) })
+	}
 	return slices.ContainsFunc(Sentences(source), func(s string) bool { return orders(s) && holds(s, quoted) })
 }
 

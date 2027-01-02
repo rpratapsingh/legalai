@@ -277,3 +277,36 @@ func TestErasingAFileMakesThePaperItAnsweredMissingAgain(t *testing.T) {
 		t.Error("the erased file still answers a paper, or another file no longer does")
 	}
 }
+
+// Erasing a file takes what it says of other papers and every relation on either
+// side. What another file says of it stays, and looks for a file again.
+func TestErasingAFileTakesItsRelations(t *testing.T) {
+	w := setup(t)
+	reply, third := uuid.New(), uuid.New()
+	for _, f := range []uuid.UUID{w.doc, reply, third} {
+		w.sql("INSERT INTO agents.relation_files (firm_id,file_id,matter_id,run_id) VALUES ($1,$2,$3,gen_random_uuid())", w.firm, f, w.matter)
+		w.sql("INSERT INTO agents.mentions (firm_id,id,matter_id,file_id,passage_id,page,quote,kind,paper,picked,tried) VALUES ($1,gen_random_uuid(),$2,$3,gen_random_uuid(),1,'your notice','mentions','notice',$4,'x')", w.firm, w.matter, f, w.doc)
+	}
+	relate := func(from, to uuid.UUID) {
+		w.sql("INSERT INTO agents.file_relations (firm_id,id,matter_id,from_file,to_file,kind,state,found_by,in_file,passage_id,page,quote) VALUES ($1,gen_random_uuid(),$2,$3,$4,'replies_to','exact','run',$3,gen_random_uuid(),1,'your notice')", w.firm, w.matter, from, to)
+	}
+	relate(reply, w.doc)
+	relate(w.doc, third)
+	relate(reply, third)
+	id := w.deletion(&w.doc, "erasing")
+	if n := w.erase(id, nil, true); n != 6 { // three mentions, the file and two relations
+		t.Errorf("counted %d", n)
+	}
+	w.erase(id, nil, false)
+	if n := w.erase(id, nil, true); n != 0 {
+		t.Errorf("%d are left", n)
+	}
+	if n := w.number("SELECT (SELECT count(*) FROM agents.relation_files)*100 + (SELECT count(*) FROM agents.mentions WHERE picked IS NULL AND tried='')*10 + (SELECT count(*) FROM agents.file_relations)"); n != 221 {
+		t.Errorf("left: %d", n)
+	}
+	w.sql("DELETE FROM core.deletions")
+	w.erase(w.deletion(nil, "erasing"), nil, false)
+	if n := w.number("SELECT (SELECT count(*) FROM agents.relation_files) + (SELECT count(*) FROM agents.mentions) + (SELECT count(*) FROM agents.file_relations)"); n != 0 {
+		t.Errorf("%d rows of the matter are left", n)
+	}
+}

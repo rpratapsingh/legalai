@@ -55,7 +55,7 @@ func (s *Server) StartWork(ctx context.Context, in *pb.StartWorkRequest) (*pb.St
 	if errors.Join(e1, e2) != nil {
 		return nil, status.Error(codes.InvalidArgument, "send a work and a matter ID")
 	}
-	if in.Kind != "" && !slices.Contains([]string{"task", "part", "table", "dates", "problems", "draft", "contract", "brief"}, in.Kind) {
+	if in.Kind != "" && !slices.Contains([]string{"task", "part", "table", "dates", "problems", "draft", "contract", "brief", "relations"}, in.Kind) {
 		return nil, status.Error(codes.InvalidArgument, "say what is started")
 	}
 	who := authz.From(ctx)

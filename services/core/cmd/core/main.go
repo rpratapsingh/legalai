@@ -181,7 +181,9 @@ func serve(ctx context.Context) error {
 	corepb.RegisterLibraryServiceServer(forAgents, &work.Library{DB: db})
 	corepb.RegisterDecisionServiceServer(forAgents, &work.Decisions{DB: db})
 	corepb.RegisterOutsideServiceServer(forAgents, &work.Outside{Gate: gate})
-	corepb.RegisterActivityServiceServer(forResearch, &work.Activity{DB: db})
+	activity := &work.Activity{DB: db}
+	corepb.RegisterActivityServiceServer(forResearch, activity)
+	corepb.RegisterActivityServiceServer(forAgents, &work.Readings{Activity: activity})
 	liked := &preferences.Server{DB: db}
 	corepb.RegisterPreferenceServiceServer(forAgents, liked)
 	corepb.RegisterPreferenceServiceServer(forResearch, liked)

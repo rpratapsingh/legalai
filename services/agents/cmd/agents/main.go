@@ -52,6 +52,7 @@ import (
 	"legalai.local/legalai/services/agents/internal/facts"
 	"legalai.local/legalai/services/agents/internal/job"
 	"legalai.local/legalai/services/agents/internal/problems"
+	"legalai.local/legalai/services/agents/internal/relations"
 	"legalai.local/legalai/services/agents/internal/runs"
 	"legalai.local/legalai/services/agents/internal/tables"
 	"legalai.local/legalai/services/agents/internal/tasks"
@@ -247,6 +248,10 @@ func serve(ctx context.Context, web, work bool) error {
 	if err != nil {
 		return err
 	}
+	relationRecipe, err := recipes.LoadRelations()
+	if err != nil {
+		return err
+	}
 	briefRecipe, err := recipes.LoadBrief()
 	if err != nil {
 		return err
@@ -305,9 +310,12 @@ func serve(ctx context.Context, web, work bool) error {
 		w.RegisterWorkflowWithOptions(problems.FindProblems, workflow.RegisterOptions{Name: problems.WorkflowName})
 		w.RegisterActivityWithOptions(&problems.Activities{Base: job.Base{DB: db, Work: corepb.NewWorkServiceClient(links["CORE_GRPC_ADDR"]), Public: key}, Matters: core, Files: spb.NewSearchServiceClient(links["SEARCH_ADDR"]),
 			Models: mpb.NewModelGatewayServiceClient(links["MODELGW_ADDR"]), Recipe: problemRecipe, Batch: sources}, activity.RegisterOptions{Name: problems.Prefix})
+		w.RegisterWorkflowWithOptions(relations.FindRelations, workflow.RegisterOptions{Name: relations.WorkflowName})
+		w.RegisterActivityWithOptions(&relations.Activities{Base: job.Base{DB: db, Work: corepb.NewWorkServiceClient(links["CORE_GRPC_ADDR"]), Public: key}, Matters: core, Readings: corepb.NewActivityServiceClient(links["CORE_GRPC_ADDR"]), Files: spb.NewSearchServiceClient(links["SEARCH_ADDR"]),
+			Models: mpb.NewModelGatewayServiceClient(links["MODELGW_ADDR"]), Recipe: relationRecipe, Batch: sources}, activity.RegisterOptions{Name: relations.Prefix})
 		w.RegisterWorkflowWithOptions(brief.BriefMatter, workflow.RegisterOptions{Name: brief.WorkflowName})
 		w.RegisterActivityWithOptions(&brief.Activities{Base: job.Base{DB: db, Work: corepb.NewWorkServiceClient(links["CORE_GRPC_ADDR"]), Public: key}, Matters: core, Files: spb.NewSearchServiceClient(links["SEARCH_ADDR"]),
-			Models: mpb.NewModelGatewayServiceClient(links["MODELGW_ADDR"]), Recipe: briefRecipe, Chronology: known["chronology"], Problems: problemRecipe}, activity.RegisterOptions{Name: brief.Prefix})
+			Models: mpb.NewModelGatewayServiceClient(links["MODELGW_ADDR"]), Recipe: briefRecipe, Chronology: known["chronology"], Problems: problemRecipe, Relations: relationRecipe}, activity.RegisterOptions{Name: brief.Prefix})
 		w.RegisterActivityWithOptions((&erasing.Eraser{DB: db, Files: spb.NewSearchEraseServiceClient(links["SEARCH_ADDR"]), Threads: rpb.NewThreadEraseServiceClient(links["RESEARCH_GRPC_ADDR"]), Records: mpb.NewRecordEraseServiceClient(links["MODELGW_ADDR"])}).EraseWork, activity.RegisterOptions{Name: erasing.Name})
 		if err := w.Start(); err != nil {
 			return err

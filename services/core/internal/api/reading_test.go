@@ -4,11 +4,14 @@ import (
 	"context"
 	"crypto/ed25519"
 	"encoding/json"
+	"net"
 	"testing"
 	"time"
 
 	"github.com/google/uuid"
+	"google.golang.org/grpc"
 	"google.golang.org/grpc/codes"
+	"google.golang.org/grpc/credentials/insecure"
 	"google.golang.org/grpc/metadata"
 	"google.golang.org/grpc/status"
 
@@ -103,6 +106,41 @@ func TestResearchLearnsWhichLinesAreNotSettled(t *testing.T) {
 	}
 	if got := lines(v.asha, matter); len(got) != 1 || got[0].Page != 3 {
 		t.Errorf("a settled line still counts: %v", got)
+	}
+}
+
+// Agents reach the same list on their own port, and nothing else of that service.
+func TestAgentsReachOnlyTheUnsureLines(t *testing.T) {
+	v := newVault(t)
+	f := v.file(v.matter, "scan.pdf", "indexing")
+	v.progress(f, "ready", func(in *corepb.ReportProgressRequest) {
+		in.Doubts = []*corepb.Doubt{{Page: 2, ReadAs: "Paid Rs. 5,100", Second: "Paid Rs. 5,700"}}
+	})
+	server := grpc.NewServer(grpc.UnaryInterceptor(work.Guard(v.key.Public().(ed25519.PublicKey))))
+	corepb.RegisterActivityServiceServer(server, &work.Readings{Activity: &work.Activity{DB: v.db}})
+	at, err := net.Listen("tcp", "127.0.0.1:0")
+	if err != nil {
+		t.Fatal(err)
+	}
+	go func() { _ = server.Serve(at) }()
+	defer server.Stop()
+	link, err := grpc.NewClient(at.Addr().String(), grpc.WithTransportCredentials(insecure.NewCredentials()))
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer link.Close()
+	agents := corepb.NewActivityServiceClient(link)
+	matter := v.one("SELECT matter_id::text FROM core.files WHERE id=$1", f)
+	if _, err := agents.ListUnsureReadings(t.Context(), &corepb.ListUnsureReadingsRequest{MatterId: matter}); status.Code(err) != codes.Unauthenticated {
+		t.Errorf("without an identity: %v", err)
+	}
+	token, _ := authz.Issue(v.key, v.firm, v.asha, time.Now())
+	ctx := metadata.AppendToOutgoingContext(t.Context(), "x-legalai-scope", token)
+	if got, err := agents.ListUnsureReadings(ctx, &corepb.ListUnsureReadingsRequest{MatterId: matter}); err != nil || len(got.Lines) != 1 {
+		t.Errorf("%v %v", got, err)
+	}
+	if _, err := agents.LogUse(ctx, &corepb.LogUseRequest{MatterId: matter, Action: "question.asked"}); status.Code(err) != codes.Unimplemented {
+		t.Errorf("agents could log a use: %v", err)
 	}
 }
 

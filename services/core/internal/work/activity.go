@@ -83,6 +83,17 @@ func (a *Activity) ListUnsureReadings(ctx context.Context, in *pb.ListUnsureRead
 	return out, nil
 }
 
+// Readings is the part of Activity that agents may reach: which figures still wait
+// for a lawyer. It cannot log what a person asked, which only research may do.
+type Readings struct {
+	pb.UnimplementedActivityServiceServer
+	Activity *Activity
+}
+
+func (r *Readings) ListUnsureReadings(ctx context.Context, in *pb.ListUnsureReadingsRequest) (*pb.ListUnsureReadingsResponse, error) {
+	return r.Activity.ListUnsureReadings(ctx, in)
+}
+
 // CheckFiles does not say which file is unknown.
 func (a *Activity) CheckFiles(ctx context.Context, in *pb.CheckFilesRequest) (*pb.CheckFilesResponse, error) {
 	matter, err := uuid.Parse(in.MatterId)

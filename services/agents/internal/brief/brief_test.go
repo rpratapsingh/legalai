@@ -4,6 +4,7 @@ import (
 	"context"
 	"crypto/ed25519"
 	"encoding/json"
+	"errors"
 	"io"
 	"strings"
 	"sync"
@@ -27,6 +28,7 @@ import (
 	"legalai.local/legalai/recipes"
 	"legalai.local/legalai/services/agents/internal/job"
 	"legalai.local/legalai/services/agents/internal/problems"
+	"legalai.local/legalai/services/agents/internal/relations"
 	"legalai.local/legalai/services/agents/internal/runs"
 	"legalai.local/legalai/services/agents/migrations"
 	coredb "legalai.local/legalai/services/core/migrations"
@@ -52,7 +54,8 @@ func (f *flow) run(t *testing.T, signals func(e *testsuite.TestWorkflowEnvironme
 	e := suite.NewTestWorkflowEnvironment()
 	e.RegisterWorkflowWithOptions(BriefMatter, workflow.RegisterOptions{Name: WorkflowName})
 	e.RegisterWorkflowWithOptions(func(workflow.Context, string) error { return nil }, workflow.RegisterOptions{Name: runs.WorkflowName})
-	e.RegisterWorkflowWithOptions(func(workflow.Context, string, int) error { return nil }, workflow.RegisterOptions{Name: problems.WorkflowName})
+	e.RegisterWorkflowWithOptions(func(workflow.Context, string, int) error { f.note("problems"); return nil }, workflow.RegisterOptions{Name: problems.WorkflowName})
+	e.RegisterWorkflowWithOptions(func(workflow.Context, string, int) error { f.note("relations"); return errors.New("it failed") }, workflow.RegisterOptions{Name: relations.WorkflowName})
 	e.RegisterActivityWithOptions(&Activities{}, activity.RegisterOptions{Name: Prefix})
 	e.OnActivity(Prefix+"Begin", mock.Anything, mock.Anything, mock.Anything).Return(func(_ context.Context, work string, asked bool) (Began, error) {
 		f.mu.Lock()
@@ -67,7 +70,7 @@ func (f *flow) run(t *testing.T, signals func(e *testsuite.TestWorkflowEnvironme
 	})
 	e.OnActivity(Prefix+"Start", mock.Anything, mock.Anything, mock.Anything).Return(func(context.Context, string, bool) (Round, error) {
 		f.note("start")
-		return Round{Chronology: uuid.NewString(), Problems: uuid.NewString(), Parallel: 2}, nil
+		return Round{Chronology: uuid.NewString(), Problems: uuid.NewString(), Parallel: 2, Relations: uuid.NewString(), RelationsParallel: 2}, nil
 	})
 	e.OnActivity(Prefix+"Summarize", mock.Anything, mock.Anything).Return(func(context.Context, string) error { f.note("summarize"); return nil })
 	e.OnActivity(Prefix+"Finish", mock.Anything, mock.Anything, mock.Anything).Return(func(_ context.Context, _, status string) error { f.note("finish " + status); return nil })
@@ -87,7 +90,7 @@ func TestManyFilesStartOneRoundOnceNoneIsBeingRead(t *testing.T) {
 		e.RegisterDelayedCallback(func() { e.SignalWorkflow(Files, "w1") }, time.Minute)
 		e.RegisterDelayedCallback(func() { e.SignalWorkflow(Files, "w2") }, 2*time.Minute) // another colleague's file
 	})
-	if want := "begin w2, begin w2, start, summarize, finish done, end w2"; got != want {
+	if want := "begin w2, begin w2, start, relations, problems, summarize, finish done, end w2"; got != want {
 		t.Errorf("did %q, want %q", got, want)
 	}
 	if f.asked[0] {
@@ -109,7 +112,7 @@ func TestALawyerWhoAsksIsNotKeptWaiting(t *testing.T) {
 	got := f.run(t, func(e *testsuite.TestWorkflowEnvironment) {
 		e.RegisterDelayedCallback(func() { e.SignalWorkflow(Files, "theirs"); e.SignalWorkflow(Now, "mine") }, 0)
 	})
-	if got != "begin mine, start, summarize, finish done, end mine" || !f.asked[0] {
+	if got != "begin mine, start, relations, problems, summarize, finish done, end mine" || !f.asked[0] {
 		t.Errorf("did %q, asked %v", got, f.asked)
 	}
 }
@@ -255,8 +258,12 @@ func TestTheSummaryQuotesTheFilesAndLeavesOutWhatIsNotThere(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
+	together, err := recipes.LoadRelations()
+	if err != nil {
+		t.Fatal(err)
+	}
 	a := &Activities{Base: job.Base{DB: db, Work: w, Public: public}, Matters: matters{world: w}, Files: search{world: w}, Models: model{world: w},
-		Recipe: brief, Chronology: known["chronology"], Problems: found}
+		Recipe: brief, Chronology: known["chronology"], Problems: found, Relations: together}
 	client := uuid.New()
 	sql("INSERT INTO core.firms VALUES ($1,'F')", w.firm)
 	sql("INSERT INTO core.people (id,firm_id,email) VALUES ($1,$2,'asha@example.test')", w.asha, w.firm)
@@ -284,11 +291,11 @@ func TestTheSummaryQuotesTheFilesAndLeavesOutWhatIsNotThere(t *testing.T) {
 	if again != r {
 		t.Errorf("starting again gave other runs: %v", again)
 	}
-	var runs, problemRuns int
-	if err := admin.QueryRow(ctx, `SELECT (SELECT count(*) FROM agents.chronology_runs WHERE id=$1 AND NOT ask_first), (SELECT count(*) FROM agents.problem_runs WHERE id=$2)`, r.Chronology, r.Problems).Scan(&runs, &problemRuns); err != nil || runs != 1 || problemRuns != 1 {
-		t.Errorf("runs %d %d %v", runs, problemRuns, err)
+	var runs, problemRuns, relationRuns int
+	if err := admin.QueryRow(ctx, `SELECT (SELECT count(*) FROM agents.chronology_runs WHERE id=$1 AND NOT ask_first), (SELECT count(*) FROM agents.problem_runs WHERE id=$2), (SELECT count(*) FROM agents.relation_runs WHERE id=$3)`, r.Chronology, r.Problems, r.Relations).Scan(&runs, &problemRuns, &relationRuns); err != nil || runs != 1 || problemRuns != 1 || relationRuns != 1 {
+		t.Errorf("runs %d %d %d %v", runs, problemRuns, relationRuns, err)
 	}
-	if strings.Join(w.started, " ") != "dates problems dates problems" {
+	if strings.Join(w.started, " ") != "relations dates problems relations dates problems" {
 		t.Errorf("work started: %v", w.started)
 	}
 	step(nil, "Summarize", work)

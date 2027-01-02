@@ -321,7 +321,7 @@ func said(action, about string, detail logDetail) string {
 	case "files.searched":
 		return "Searched the files"
 	case "work.started":
-		return map[string]string{"task": "Started a longer task", "part": "Asked a part of a task again", "table": "Started filling a table", "dates": "Started looking for dates", "problems": "Started looking for problems", "draft": "Started writing a draft", "contract": "Started reviewing a contract", "brief": "Asked legalAI to go over the matter"}[detail.Kind] + map[bool]string{true: "Started work", false: ""}[detail.Kind == ""]
+		return map[string]string{"task": "Started a longer task", "part": "Asked a part of a task again", "table": "Started filling a table", "dates": "Started looking for dates", "problems": "Started looking for problems", "draft": "Started writing a draft", "contract": "Started reviewing a contract", "brief": "Asked legalAI to go over the matter", "relations": "Started looking for related files"}[detail.Kind] + map[bool]string{true: "Started work", false: ""}[detail.Kind == ""]
 	case "file.added":
 		if detail.What == "sharepoint" {
 			return "Added a file from SharePoint or OneDrive"
