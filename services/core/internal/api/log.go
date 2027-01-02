@@ -437,7 +437,7 @@ func libraryKind(kind string) string {
 // decided. The log keeps no words of the item, so neither does the sentence.
 func decision(on, how string) string {
 	thing := map[string]string{"date": "a date the AI found", "time_limit": "a time limit the AI found", "date_check": "a date to check", "problem": "a problem the AI found",
-		"cell": "a cell of a table", "edit": "an edit the AI proposed in a contract review", "rule": "a rule of a contract review", "fact": "a case fact"}[on]
+		"cell": "a cell of a table", "edit": "an edit the AI proposed in a contract review", "rule": "a rule of a contract review", "fact": "a case fact", "relation": "how two files belong together"}[on]
 	switch on + "/" + how {
 	case "problem/one_right":
 		return "Settled papers that disagree: one of them is right"
@@ -485,6 +485,12 @@ func decision(on, how string) string {
 		return "Opened a paragraph of a draft again for checking"
 	case "paragraph/added":
 		return "Wrote a paragraph of a draft"
+	case "relation/added":
+		return "Said how two files belong together"
+	case "relation/dismissed":
+		return "Said that two files are not related"
+	case "relation/reopened":
+		return "Took back a decision on how two files belong together"
 	case "fact/saved":
 		return "Saved a case fact"
 	case "fact/edited":

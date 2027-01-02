@@ -90,7 +90,7 @@ func Use(ctx context.Context, tx pgx.Tx, matter *uuid.UUID, action string, item 
 	return Note(ctx, tx, matter, action, detail)
 }
 
-var decidedOn = map[string]bool{"date": true, "time_limit": true, "date_check": true, "problem": true, "cell": true, "rule": true, "edit": true, "draft": true, "section": true, "paragraph": true, "fact": true, "written_document": true}
+var decidedOn = map[string]bool{"date": true, "time_limit": true, "date_check": true, "problem": true, "cell": true, "rule": true, "edit": true, "draft": true, "section": true, "paragraph": true, "fact": true, "written_document": true, "relation": true}
 
 var how = regexp.MustCompile(`^[a-z_]{1,20}$`)
 

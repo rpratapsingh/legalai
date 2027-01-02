@@ -40,6 +40,7 @@ const shots = [
   ["document", `${m}/threads/${d.threads.document}`, null, ["text:Open#last"]],
   ["work", `${m}/work`, "looms"],
   ["files", `${m}/files`, "notice scan.pdf"],
+  ["related", `${m}/file?file=${d.files["supply agreement.docx"]}&related=true`, "Not related"],
   [
     "sharepoint",
     `${m}/files`,

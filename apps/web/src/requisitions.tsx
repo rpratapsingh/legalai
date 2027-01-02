@@ -162,6 +162,7 @@ function Row({
     if (!why) give.mutate(file);
   };
   const file = files?.find((f) => f.id === p.fileId);
+  const maybe = p.mayBe.flatMap((id) => files?.find((f) => f.id === id) ?? []);
   const waiting = p.state === "given" && (!files || (!!file && (reading.has(file.status) || file.status === "ready")));
   const busy = decide.isPending || give.isPending;
   const open = p.state === "needed" || p.state === "given";
@@ -210,6 +211,17 @@ function Row({
             </p>
           ))}
           {p.foundBy === "lawyer" && <p className="m-0 mt-1 text-[13px] text-soft">Added by a lawyer</p>}
+          {p.state === "needed" &&
+            maybe.map((f) => (
+              <p key={f.id} className="m-0 mt-2 flex flex-wrap items-center gap-2 text-[13px]">
+                <span className="wrap-anywhere">This may be it: {link(f.id, f.title || f.name)}</span>
+                {edit && (
+                  <Button quiet disabled={busy} onClick={() => decide.mutate({ state: "given", fileId: f.id })}>
+                    Yes, this is it<span className="sr-only">: {p.title}</span>
+                  </Button>
+                )}
+              </p>
+            ))}
           {note && (
             <p role="status" className="m-0 mt-1 text-[13px]">
               {note}

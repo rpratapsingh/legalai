@@ -91,7 +91,8 @@ FILES = {
     ),
     "amendment.docx": word(
         [
-            "Invented amendment of 20 February 2024 to the supply agreement between Example Textiles and Sample Looms.",
+            "Invented amendment of 20 February 2024 between Example Textiles and Sample Looms.",
+            "This amends the supply agreement dated 9 January 2024.",
             "The buyer pays Rs. 10,50,000 in place of Rs. 12,00,000. Nothing else changes.",
         ]
     ),
@@ -295,6 +296,12 @@ wait(
         in ("finished", "failed", "stopped")
         or None
     ),
+)
+post(base + "/relation-runs", {"id": new()}, 202, 400)  # 400: as below
+wait(
+    "the related files",
+    lambda: nina.call("GET", base + "/file-relations")[1].get("run", {}).get("status", "working") != "working" or None,
+    600,
 )
 post(base + "/problems", {"id": new()}, 202, 400)  # 400: legalAI is going over the matter by itself already
 post(

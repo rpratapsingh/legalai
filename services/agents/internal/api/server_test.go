@@ -97,6 +97,14 @@ func (l *log) StopProblems(context.Context, uuid.UUID) error {
 	l.lines = append(l.lines, "stop problems")
 	return nil
 }
+func (l *log) FindRelations(context.Context, uuid.UUID, int) error {
+	l.lines = append(l.lines, "relations")
+	return nil
+}
+func (l *log) StopRelations(context.Context, uuid.UUID) error {
+	l.lines = append(l.lines, "stop relations")
+	return nil
+}
 func (l *log) StopTable(context.Context, uuid.UUID) error {
 	l.lines = append(l.lines, "stop table")
 	return nil

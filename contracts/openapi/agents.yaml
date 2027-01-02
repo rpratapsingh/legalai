@@ -334,6 +334,35 @@ paths:
       description: "For editors. Puts a paper on the list. Sending the same id again adds it once."
       requestBody: { required: true, content: { application/json: { schema: { type: object, required: [id, title, priority], properties: { id: { type: string, format: uuid }, title: { type: string, minLength: 1, maxLength: 300 }, priority: { $ref: "#/components/schemas/Priority" } } } } } }
       responses: { "204": { description: added } }
+  /v1/matters/{matterId}/file-relations:
+    parameters: [{ $ref: "#/components/parameters/MatterId" }]
+    get:
+      operationId: listRelations
+      description: "How the files of this matter belong together, and the latest run that looked. A relation with a file that cannot be used now, such as one in the trash, is left out."
+      parameters: [{ name: fileId, in: query, required: false, description: Only those of this file., schema: { type: string, format: uuid } }]
+      responses: { "200": { description: ok, content: { application/json: { schema: { $ref: "#/components/schemas/FileRelationList" } } } } }
+    post:
+      operationId: addRelation
+      description: "For editors. A lawyer says how two files belong together. It takes the place of what legalAI found for them. 400 when a lawyer has already said so in another way. Sending the same again adds it once."
+      requestBody: { required: true, content: { application/json: { schema: { type: object, required: [id, fromFile, toFile, kind], properties: { id: { type: string, format: uuid }, fromFile: { type: string, format: uuid }, toFile: { type: string, format: uuid }, kind: { $ref: "#/components/schemas/RelationKind" } } } } } }
+      responses: { "204": { description: added } }
+  /v1/matters/{matterId}/relation-runs:
+    parameters: [{ $ref: "#/components/parameters/MatterId" }]
+    post:
+      operationId: findRelations
+      description: "For editors. Reads the files that were not read for this yet, and looks for what belongs together. 400 while another run works. Sending the same id again starts it once."
+      requestBody: { required: true, content: { application/json: { schema: { type: object, required: [id], properties: { id: { type: string, format: uuid } } } } } }
+      responses: { "202": { description: started } }
+  /v1/relation-runs/{runId}/stop:
+    parameters: [{ $ref: "#/components/parameters/RunId" }]
+    post: { operationId: stopRelations, responses: { "202": { description: stopping } } }
+  /v1/file-relations/{itemId}:
+    parameters: [{ $ref: "#/components/parameters/ItemId" }]
+    put:
+      operationId: decideRelation
+      description: "For editors. Confirms a relation, says that the two files are not related, or takes that back with open. No later run changes a lawyer's decision. open is only for one that legalAI found; it then waits to be checked. 400 when a lawyer has confirmed another relation of the two files."
+      requestBody: { required: true, content: { application/json: { schema: { type: object, required: [state], properties: { state: { type: string, enum: [confirmed, dismissed, open] } } } } } }
+      responses: { "204": { description: saved } }
   /v1/papers/{itemId}:
     parameters: [{ $ref: "#/components/parameters/ItemId" }]
     put:
@@ -655,7 +684,11 @@ components:
     TechnicalTasks: { type: object, required: [tasks, more, figures], properties: { tasks: { type: array, items: { $ref: "#/components/schemas/TechnicalTask" } }, more: { type: boolean }, figures: { type: boolean, description: "Whether the model gateway answered. If not, every list of stages is empty." } } }
     Priority: { type: string, enum: [high, medium, low] }
     PaperState: { type: string, enum: [needed, given, here, not_needed], description: "given: a file was given for it, and is not read yet, could not be read, or is no longer in the matter." }
-    Paper: { type: object, required: [id, title, priority, sources, foundBy, state], properties: { id: { type: string, format: uuid }, title: { type: string }, priority: { $ref: "#/components/schemas/Priority" }, sources: { type: array, description: Where it is named. Empty for one a lawyer added., items: { $ref: "#/components/schemas/ProblemSource" } }, foundBy: { type: string, enum: [run, agent, lawyer] }, state: { $ref: "#/components/schemas/PaperState" }, fileId: { type: string, format: uuid } } }
+    Paper: { type: object, required: [id, title, priority, sources, foundBy, state, mayBe], properties: { id: { type: string, format: uuid }, title: { type: string }, priority: { $ref: "#/components/schemas/Priority" }, sources: { type: array, description: Where it is named. Empty for one a lawyer added., items: { $ref: "#/components/schemas/ProblemSource" } }, foundBy: { type: string, enum: [run, agent, lawyer] }, state: { $ref: "#/components/schemas/PaperState" }, fileId: { type: string, format: uuid }, mayBe: { type: array, description: "Files of the matter that may be this paper, by its kind and its number or date. Only for one that is needed. A lawyer decides.", items: { type: string, format: uuid } } } }
+    RelationKind: { type: string, enum: [replies_to, attached_to, changes, made_under, proves, decides, mentions], description: "Read from fromFile to toFile: from replies to to." }
+    FileRelation: { type: object, required: [id, fromFile, toFile, kind, state, foundBy, quote], properties: { id: { type: string, format: uuid }, fromFile: { type: string, format: uuid }, toFile: { type: string, format: uuid }, kind: { $ref: "#/components/schemas/RelationKind" }, state: { type: string, enum: [exact, unclear, confirmed, dismissed], description: "exact: one file fits by its number or date, and by who it is between. unclear: it waits for a lawyer." }, foundBy: { type: string, enum: [run, lawyer] }, inFile: { type: string, format: uuid, description: Which of the two holds the words. Left out when a lawyer added it. }, passageId: { type: string, format: uuid }, page: { type: integer }, quote: { type: string, description: The words that say so. Empty when a lawyer added it. } } }
+    RelationRun: { type: object, required: [id, status, problem, createdAt, files, filesDone, notRead], properties: { id: { type: string, format: uuid }, status: { type: string, enum: [working, done, stopped, failed] }, problem: { type: string }, createdAt: { type: string, format: date-time }, files: { type: integer, description: The files this run reads. Those read before are not read again. }, filesDone: { type: integer }, notRead: { type: array, description: Files it could not read., items: { type: string, format: uuid } } } }
+    FileRelationList: { type: object, required: [relations], properties: { relations: { type: array, items: { $ref: "#/components/schemas/FileRelation" } }, run: { $ref: "#/components/schemas/RelationRun" } } }
     PaperList: { type: object, required: [looked, papers], properties: { looked: { type: boolean, description: Whether anyone has looked for problems here yet. }, papers: { type: array, items: { $ref: "#/components/schemas/Paper" } } } }
     ProblemList: { type: object, required: [problems], properties: { problems: { type: array, items: { $ref: "#/components/schemas/Problem" } }, run: { $ref: "#/components/schemas/ProblemRun" } } }
     Fact: { type: object, required: [id, text, state, sources, fromAgent, mine, leftOut, changedAt], properties: { id: { type: string, format: uuid }, text: { type: string }, state: { type: string, enum: [proposed, saved] }, sources: { type: array, items: { $ref: "#/components/schemas/FactSource" }, description: "Empty when it is in a lawyer's own words. Such a fact is never cited." }, fromAgent: { type: boolean }, mine: { type: boolean, description: This person saved it last. }, leftOut: { type: boolean }, changedAt: { type: string, format: date-time } } }

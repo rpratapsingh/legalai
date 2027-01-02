@@ -29,6 +29,7 @@ import (
 	"legalai.local/legalai/libs/go/writer"
 	"legalai.local/legalai/recipes"
 	"legalai.local/legalai/services/agents/internal/job"
+	"legalai.local/legalai/services/agents/internal/relations"
 )
 
 const (
@@ -175,16 +176,21 @@ func (a *Activities) ReadFile(ctx context.Context, run, document string) error {
 	}
 	var name, state string
 	var start int
-	var names []string
+	var names, files []string
+	var known *relations.Known
 	if err := a.Base.Save(ctx, who, "opening the file", func(tx pgx.Tx) error {
 		if err := tx.QueryRow(ctx, `UPDATE agents.problem_files SET status=CASE WHEN status='queued' THEN 'reading' ELSE status END WHERE run_id=$1 AND file_id=$2 RETURNING name, status, read_to`, run, document).Scan(&name, &state, &start); err != nil {
 			return err
 		}
-		rows, err := tx.Query(ctx, `SELECT name FROM agents.problem_files WHERE run_id=$1`, run)
+		rows, err := tx.Query(ctx, `SELECT name, file_id::text FROM agents.problem_files WHERE run_id=$1`, run)
 		if err != nil {
 			return err
 		}
-		names, err = pgx.CollectRows(rows, pgx.RowTo[string])
+		var n, id string
+		if _, err := pgx.ForEachRow(rows, []any{&n, &id}, func() error { names, files = append(names, n), append(files, id); return nil }); err != nil {
+			return err
+		}
+		known, err = relations.Know(ctx, tx, matter)
 		return err
 	}); err != nil || state != "reading" {
 		return err
@@ -204,7 +210,11 @@ func (a *Activities) ReadFile(ctx context.Context, run, document string) error {
 			break
 		}
 		next := int(l.Passages[len(l.Passages)-1].Ordinal) + 1
-		problems, statements, err := a.read(ctx, document, name, names, l.Passages)
+		// A paper that a relation leads to is here. Without one, the names of the files must tell.
+		here := func(title string, p Place) bool {
+			return known.Here(title, relations.Place{File: p.FileID, Passage: p.Passage, Quote: p.Quote}, func(id string) bool { return slices.Contains(files, id) }) || Here(title+" "+p.Quote, name, names)
+		}
+		problems, statements, err := a.read(ctx, document, name, here, l.Passages)
 		if err != nil {
 			return job.Plain("looking for problems", err)
 		}
@@ -246,7 +256,7 @@ func label(s string) string { return strings.Trim(strings.ToUpper(strings.TrimSp
 const orderFound = "This file gives orders to an AI here. Nothing it says there was used. Read the words yourself."
 
 // read takes what the model reports and keeps only what holds up.
-func (a *Activities) read(ctx context.Context, document, name string, names []string, passages []*spb.Passage) (problems []found, statements []Place, err error) {
+func (a *Activities) read(ctx context.Context, document, name string, here func(title string, at Place) bool, passages []*spb.Passage) (problems []found, statements []Place, err error) {
 	given, at := map[string]string{}, map[string]*spb.Passage{}
 	var sources []*mpb.Source
 	for i, p := range passages {
@@ -280,7 +290,7 @@ func (a *Activities) read(ctx context.Context, document, name string, names []st
 	for _, r := range reply.Problems {
 		p, ok := place(r.Source, r.Quote)
 		title := strings.TrimSpace(verifier.WithoutLabels(r.Title, given))
-		if !ok || title == "" || len([]rune(title)) > 300 || r.Kind != Risk && r.Kind != Missing || r.Kind == Missing && Here(title+" "+r.Quote, name, names) {
+		if !ok || title == "" || len([]rune(title)) > 300 || r.Kind != Risk && r.Kind != Missing || r.Kind == Missing && here(title, p) {
 			continue
 		}
 		if doubt.Tainted(given[label(r.Source)], r.Quote) {
