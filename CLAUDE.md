@@ -18,6 +18,7 @@ Legal AI for Indian law firms. Order of things: firm → client → matter → t
 10. An error that reaches Temporal or a log says which step failed, never what the document says.
 11. An agent tool only reads, and never takes a matter or a person from the model. Anything that changes something is proposed to a lawyer and saved by our code.
 12. Claude runs on the India route only. Never use a model name that starts with `global.`
+    One exception: the `claude-trial` profile calls Claude directly to judge answers. It runs on a developer's computer only, and modelgw sends it nothing but invented papers and public law.
 13. The text of a real Act is stored only with its source and a written approval. Until then, only invented Acts.
 
 ## Names

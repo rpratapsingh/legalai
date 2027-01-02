@@ -3,7 +3,7 @@
 then after a lawyer joined them as related files.
 
 It ends with an error when joining them makes the answers worse, or when an old figure
-is then shown without a warning.
+is then shown without a warning. `score_related.py -after` asks only once they are joined.
 """
 
 import pathlib
@@ -13,7 +13,7 @@ import uuid
 
 import yaml
 
-from checks import wait
+from checks import keep, wait
 from person import Person
 from samples import add, word
 
@@ -55,6 +55,7 @@ def ask(question):
         f"  {result:6} {question['ask']}{' (with the law)' if 'look_in' in question else ''}\n         {text[:200]!r} {sorted(cited)}",
         flush=True,
     )
+    keep(asha, matter["id"], question["ask"], result, shown)
     for p in shown:
         if p.get("warning"):
             print("         warning: " + p["warning"])
@@ -82,14 +83,14 @@ try:
     ids = {f["name"]: f["id"] for f in files}
     if not SET["reviewed"]:
         print("This set has not been reviewed by a lawyer. Use the scores to compare versions only.\n")
-    before = round_of("before the papers are joined")
+    before = None if "-after" in sys.argv else round_of("before the papers are joined")
     for r in SET["relations"]:
         said = {"id": str(uuid.uuid4()), "fromFile": ids[r["from"]], "toFile": ids[r["to"]], "kind": r["kind"]}
         assert asha.call("POST", agents + "/file-relations", said)[0] == 204
     after = round_of("after")
 finally:
     admin.call("PUT", "/api/core/v1/automatic-work", {"on": was_on})
-worse = after[0] < before[0] or after[1] > before[1] or after[2] > 0
+worse = after[2] > 0 or before is not None and (after[0] < before[0] or after[1] > before[1])
 print(
     "BLOCKED: joining related papers made the answers worse, or an old figure has no warning"
     if worse

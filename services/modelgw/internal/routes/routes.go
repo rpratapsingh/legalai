@@ -45,14 +45,19 @@ type Table struct {
 		Region         string   `yaml:"region"`
 		AllowedRegions []string `yaml:"allowed_regions"`
 		PromptCache    bool     `yaml:"prompt_cache"`
+		MostDollars    float64  `yaml:"most_dollars"` // for a Claude trial: nothing is called past this
 	} `yaml:"defaults"`
 	Routes map[string]Route `yaml:"routes"`
 }
 
+// trial is the direct line to Claude. It leaves India, so it exists for one thing:
+// to judge answers on invented papers and public judgments, on a developer's computer.
+const trial = "claude-trial"
+
 // abilities lists what each provider can do. "docproc" runs inside the document
 // worker and "none" means the job is switched off, so neither is called here.
 var abilities = map[string][]string{
-	"fake": {"tools", "json", "vision"}, "ollama": {"tools", "json"}, "bedrock": {"tools", "json", "vision"},
+	"fake": {"tools", "json", "vision"}, "ollama": {"tools", "json"}, "bedrock": {"tools", "json", "vision"}, trial: {"tools", "json"},
 	"docproc": nil, "none": nil,
 }
 
@@ -102,6 +107,9 @@ func Parse(raw []byte) (*Table, error) {
 		// data in India: "global." can send it anywhere, and no prefix is refused.
 		if route.Provider == "bedrock" && job != "embedding" && route.Model != "" && route.Model != "UNCONFIRMED" && !strings.HasPrefix(route.Model, "in.anthropic.") {
 			bad(job, "model %q is not on the India route; it must start with in.anthropic.", route.Model)
+		}
+		if route.Provider == trial && (table.Profile != trial || table.Defaults.MostDollars <= 0 || route.OutputPrice <= 0) {
+			bad(job, "the direct line to Claude is only for the trial, with a limit in dollars and every price")
 		}
 		if !slices.Contains([]string{"", "low", "medium", "high"}, route.Effort) || route.Thinking != "" && route.Thinking != "off" {
 			bad(job, "effort must be low, medium or high, and thinking can only be off")

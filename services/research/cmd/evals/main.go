@@ -23,6 +23,7 @@ import (
 	"time"
 
 	"github.com/goccy/go-yaml"
+	"github.com/google/uuid"
 	"golang.org/x/sync/errgroup"
 	"google.golang.org/grpc"
 
@@ -30,6 +31,7 @@ import (
 	mpb "legalai.local/legalai/contracts/gen/go/modelgwv1"
 	"legalai.local/legalai/libs/go/guard"
 	"legalai.local/legalai/libs/go/rpc"
+	"legalai.local/legalai/libs/go/usage"
 	"legalai.local/legalai/libs/go/verifier"
 	"legalai.local/legalai/services/research/internal/answer"
 )
@@ -92,7 +94,7 @@ func check(err error) {
 }
 
 func dial(name string) *grpc.ClientConn {
-	c, err := rpc.Dial(os.Getenv(name))
+	c, err := rpc.Dial(os.Getenv(name), usage.DialWork()...)
 	check(err)
 	return c
 }
@@ -101,9 +103,12 @@ func main() {
 	accept := flag.Bool("accept", false, "store these scores as the accepted ones")
 	searchOnly := flag.Bool("search", false, "measure search only")
 	guardOnly := flag.Bool("guard", false, "measure the guardrail only")
+	first := flag.Int("first", 0, "answer only this many questions, and measure nothing else")
+	answersOnly := flag.Bool("answers", false, "measure the answers only")
 	flag.Parse()
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt)
 	defer stop()
+	ctx = usage.Work(ctx, "eval", uuid.New()) // so the model gateway knows that no matter is behind it
 	var rs researchSet
 	var gs guardSet
 	load("evals/research.yaml", &rs)
@@ -113,6 +118,13 @@ func main() {
 	s := Scores{Profile: os.Getenv("MODEL_PROFILE"), Search: map[string]map[string]float64{}}
 	if !rs.Reviewed || !gs.Reviewed {
 		fmt.Println("These sets have not been reviewed by a lawyer. Use the scores to compare versions only.")
+	}
+	if *first > 0 || *answersOnly {
+		if *first > 0 {
+			rs.Questions, rs.Unanswerable = rs.Questions[:min(*first, len(rs.Questions))], nil
+		}
+		answerScores(ctx, law, models, rs, &s)
+		return
 	}
 	if *guardOnly {
 		guardScores(ctx, models, gs, &s)
@@ -247,6 +259,41 @@ func guardScores(ctx context.Context, models mpb.ModelGatewayServiceClient, gs g
 	fmt.Printf("wrongly refused %d, asked to confirm %d, unrelated let through %d\n", refused, asked, let)
 }
 
+// keep adds one answer to the file that ANSWERS_FILE names, for a person to read.
+func keep(ask, result string, blocks []answer.Block) {
+	path := os.Getenv("ANSWERS_FILE")
+	if path == "" {
+		return
+	}
+	type source struct {
+		Title string `json:"title"`
+		Text  string `json:"text"`
+	}
+	type paragraph struct {
+		Text    string   `json:"text"`
+		Warning string   `json:"warning,omitempty"`
+		Sources []source `json:"sources"`
+	}
+	line := struct {
+		Ask        string      `json:"ask"`
+		Result     string      `json:"result"`
+		Paragraphs []paragraph `json:"paragraphs"`
+	}{ask, result, []paragraph{}}
+	for _, b := range blocks {
+		p := paragraph{b.Text, b.Warning, []source{}}
+		for _, s := range b.Sources {
+			p.Sources = append(p.Sources, source{s.Title, s.Text})
+		}
+		line.Paragraphs = append(line.Paragraphs, p)
+	}
+	raw, err := json.Marshal(line)
+	check(err)
+	f, err := os.OpenFile(path, os.O_APPEND|os.O_CREATE|os.O_WRONLY, 0o600)
+	check(err)
+	_, err = f.Write(append(raw, '\n'))
+	check(errors.Join(err, f.Close()))
+}
+
 func answerScores(ctx context.Context, law cpb.CorpusServiceClient, models mpb.ModelGatewayServiceClient, questions researchSet, scores *Scores) {
 	sources, _ := strconv.Atoi(os.Getenv("ANSWER_SOURCES"))
 	e := answer.Engine{Law: law, Models: models, Sources: sources}
@@ -266,12 +313,13 @@ func answerScores(ctx context.Context, law cpb.CorpusServiceClient, models mpb.M
 	reasons := map[verifier.Reason]int{}
 	group, gctx := errgroup.WithContext(ctx)
 	group.SetLimit(2) // the local model runs two at a time; this measures quality, not speed
-	for _, it := range items {
+	for _, asked := range items {
 		group.Go(func() error {
 			var shown []answer.Source
+			var blocks []answer.Block
 			n := 0
-			r, err := e.Run(gctx, answer.Question{Text: it.ask, Confirmed: true}, answer.Out{Status: func(string) error { return nil }, Paragraph: func(b answer.Block) error {
-				shown = append(shown, b.Sources...)
+			r, err := e.Run(gctx, answer.Question{Text: asked.ask, Confirmed: true}, answer.Out{Status: func(string) error { return nil }, Paragraph: func(b answer.Block) error {
+				shown, blocks = append(shown, b.Sources...), append(blocks, b)
 				n++
 				return nil
 			}})
@@ -297,14 +345,25 @@ func answerScores(ctx context.Context, law cpb.CorpusServiceClient, models mpb.M
 			if r.BadReply {
 				badReplies++
 			}
+			cites := slices.ContainsFunc(shown, func(p answer.Source) bool { return slices.Contains(asked.find, p.SourceID) })
+			result := "cites none of the expected cases"
 			switch {
 			case n == 0:
-			case it.find == nil:
+				result = "no answer"
+			case asked.find == nil:
+				result = "answered, though it cannot be"
+			case cites:
+				result = "cites an expected case"
+			}
+			keep(asked.ask, result, blocks)
+			switch {
+			case n == 0:
+			case asked.find == nil:
 				anyway++
-				fmt.Println("  answered, though it cannot be:", it.ask)
+				fmt.Println("  answered, though it cannot be:", asked.ask)
 			default:
 				answered++
-				if slices.ContainsFunc(shown, func(p answer.Source) bool { return slices.Contains(it.find, p.SourceID) }) {
+				if cites {
 					right++
 				}
 			}

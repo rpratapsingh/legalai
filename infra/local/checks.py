@@ -1,5 +1,6 @@
 """Shared by the flow tests: say what passed, wait, and kill a service."""
 
+import json
 import os
 import pathlib
 import ssl
@@ -24,6 +25,23 @@ def wait(what, look, seconds=240):
             return found
         time.sleep(0.3)
     sys.exit(f"gave up waiting for {what}")
+
+
+def keep(person, matter, ask, result, paragraphs):
+    """Adds one answer to the file that ANSWERS_FILE names, for a person to read."""
+    if not (path := os.environ.get("ANSWERS_FILE")):
+        return
+    law, files = "/api/research/v1/passages/", f"/api/research/v1/matters/{matter}/file-passages/"
+    shown = []
+    for p in paragraphs:
+        sources = []
+        for s in p.get("sources") or []:
+            code, near = person.call("GET", (files if s["kind"] == "file" else law) + s["passageId"])
+            text = [n["text"] for n in near["passages"] if n["id"] == s["passageId"]] if code == 200 else []
+            sources.append({"title": s["title"], "text": " ".join(text)})
+        shown.append({"text": p["text"], "warning": p.get("warning", ""), "sources": sources})
+    with open(path, "a") as out:
+        out.write(json.dumps({"ask": ask, "result": result, "paragraphs": shown}) + "\n")
 
 
 def crash(name):

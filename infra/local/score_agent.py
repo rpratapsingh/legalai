@@ -11,20 +11,13 @@ import sys
 import uuid
 
 import yaml
-from checks import wait
+from checks import keep, wait
 from person import Person
 from samples import add, word
 
 root = pathlib.Path(__file__).resolve().parents[2]
 wanted = yaml.safe_load((root / "evals/agent.yaml").read_text())
-profile = next(
-    (
-        setting.split("=")[1].split("#")[0].strip()
-        for setting in (root / ".env").read_text().splitlines()
-        if setting.startswith("MODEL_PROFILE=")
-    ),
-    "local",
-)
+profile = (root / "data/logs/profile").read_text()  # what `make dev` runs with
 saved = root / f"evals/baseline.agent.{profile}.json"
 
 asha = Person().sign_in("asha")
@@ -76,6 +69,7 @@ for t in wanted["tasks"]:
         key = "right_source" if good else "wrong_source" if cited else "no_answer"
         score[key] += 1
         result = key.replace("_", " ")
+    keep(asha, matter["id"], t["ask"], result, [e for e in events if e["kind"] in ("paragraph", "counterpoint")])
     print(
         f"{result:22} {end['seconds']:>4}s  {t['ask']}\n{'':29}{' > '.join(tools)}  cites {sorted(cited)}", flush=True
     )
