@@ -12,7 +12,7 @@ import uuid
 
 import yaml
 
-from checks import wait
+from checks import keep, wait
 from person import Person
 from samples import add, word
 
@@ -61,7 +61,9 @@ for q in SET["questions"]:
     empty += not q["want"] and not shown
     wrong += bool(bad)
     unwarned += len(bad) > len(warned)
-    print(("WRONG  " if bad else "right  " if good else "missed " if not shown else "off    ") + q["ask"])
+    result = "WRONG" if bad else "right" if good else "missed" if not shown else "off"
+    print(f"{result:7}{q['ask']}", flush=True)
+    keep(asha, matter["id"], q["ask"], result, shown)
     for p in shown:
         print(f"         {p['text'][:170]!r}" + (f"\n           warning: {p['warning']}" if p.get("warning") else ""))
 asha.call("POST", agents + "/problems", {"id": str(uuid.uuid4())})

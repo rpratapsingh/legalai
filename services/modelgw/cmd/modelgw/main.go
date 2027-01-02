@@ -13,8 +13,11 @@ import (
 	"net/http"
 	"os"
 	"os/signal"
+	"strings"
 	"syscall"
+	"time"
 
+	"github.com/anthropics/anthropic-sdk-go/option"
 	"github.com/aws/aws-sdk-go-v2/config"
 	"github.com/jackc/pgx/v5/pgxpool"
 	_ "github.com/jackc/pgx/v5/stdlib"
@@ -81,6 +84,26 @@ func run() error {
 			return err
 		}
 		providers["bedrock"] = provider.NewBedrock(aws)
+	}
+	if profile == "claude-trial" {
+		if os.Getenv("LEGALAI_ENV") != "local" {
+			return errors.New("the Claude trial runs on a developer's computer only")
+		}
+		folder, more := "data/claude-trial", []option.RequestOption(nil)
+		if standin := os.Getenv("CLAUDE_STANDIN"); standin != "" { // to try the set-up without Claude, with a folder of its own
+			if !strings.HasPrefix(standin, "http://127.0.0.1:") {
+				return errors.New("a stand-in for Claude must run on this computer")
+			}
+			folder, more = "data/claude-standin", append(more, option.WithBaseURL(standin))
+		}
+		trial, err := provider.NewTrial(folder, table.Defaults.MostDollars, time.Now(), more...)
+		if err != nil {
+			return err
+		}
+		if err := trial.Ready(ctx, table); err != nil {
+			return err
+		}
+		providers["claude-trial"] = trial
 	}
 	g := rpc.NewServer(grpc.MaxRecvMsgSize(8 << 20))
 	core, err := rpc.Dial(os.Getenv("CORE_USAGE_ADDR"))

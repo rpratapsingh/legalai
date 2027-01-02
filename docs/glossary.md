@@ -81,5 +81,7 @@ firm library and its templates, clauses and playbooks, sign-in and usage.
 - "Link" stays a download link, a SharePoint link or a link on a page. Two files that
   belong together have a file relation. Only an exact or confirmed one guides an answer,
   a draft or the agent, through package `related`.
+- The Claude trial is the run that judges answers with Claude directly, on invented papers and public
+  law. Its model profile is `claude-trial`. "Trial" stays a court's trial everywhere else.
 - A new thing gets its name here first, then on screen, in the contracts, the
   database and the code, all the same.

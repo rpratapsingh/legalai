@@ -15,4 +15,6 @@ Lawyers own these files. Engineers may propose items; a lawyer approves them.
 - `related.yaml`: questions that need a paper and the one that changes it, asked before and after the two are joined. `make evals-related` stops when joining them makes the answers worse, or when an old figure is then shown without a warning.
 - `baseline.*.json`: the last accepted scores. `make evals` compares against them.
 
+`infra/local/claude_trial.py` runs the research, related, misleading and agent sets with Claude, within $9.50, and puts its answers beside the local model's. Its own help says how.
+
 Public law and invented facts only. Never a client's words, names or documents.

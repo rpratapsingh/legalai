@@ -1,10 +1,12 @@
 package provider
 
 import (
+	"bytes"
 	"context"
 	"encoding/json"
 	"errors"
 	"fmt"
+	"slices"
 	"strings"
 
 	"github.com/anthropics/anthropic-sdk-go"
@@ -135,11 +137,16 @@ func request(r routes.Route, p Prompt) (anthropic.MessageNewParams, error) {
 		params.Tools = append(params.Tools, anthropic.ToolUnionParam{OfTool: &anthropic.ToolParam{Name: t.Name, Description: anthropic.String(t.Description), InputSchema: shape}})
 	}
 	if p.Schema != nil {
-		var schema map[string]any
-		if err := json.Unmarshal(p.Schema, &schema); err != nil {
+		whole, err := strict(p.Schema)
+		var schema map[string]json.RawMessage
+		if err != nil || json.Unmarshal(whole, &schema) != nil {
 			return params, errors.New("provider: the schema is not readable")
 		}
-		params.OutputConfig.Format = anthropic.JSONOutputFormatParam{Schema: strict(schema).(map[string]any)}
+		parts := make(map[string]any, len(schema)) // raw, because a Go map would sort the fields inside
+		for k, v := range schema {
+			parts[k] = v
+		}
+		params.OutputConfig.Format = anthropic.JSONOutputFormatParam{Schema: parts}
 	}
 	for _, m := range p.Messages {
 		var blocks []anthropic.ContentBlockParamUnion
@@ -180,31 +187,58 @@ func request(r routes.Route, p Prompt) (anthropic.MessageNewParams, error) {
 
 // strict fits a schema to what structured output accepts: every object closed,
 // and no limits on size. Our own code checks the limits afterwards anyway.
-func strict(v any) any {
-	switch x := v.(type) {
-	case map[string]any:
-		out := map[string]any{}
-		for k, y := range x {
-			switch k {
-			case "maxItems", "minItems", "minLength", "maxLength", "minimum", "maximum":
-				if _, named := y.(map[string]any); !named { // a property may have such a name
-					continue
-				}
-			}
-			out[k] = strict(y)
-		}
-		if out["type"] == "object" {
-			out["additionalProperties"] = false
-		}
-		return out
-	case []any:
-		out := make([]any, len(x))
-		for i, y := range x {
-			out[i] = strict(y)
-		}
-		return out
+//
+// Claude writes the fields of a reply in the order of the schema, and our readers
+// take them in that order as they come. So the order must stay as it was given.
+func strict(raw json.RawMessage) (json.RawMessage, error) {
+	d := json.NewDecoder(bytes.NewReader(raw))
+	open, err := d.Token()
+	if err != nil || open != json.Delim('{') && open != json.Delim('[') {
+		return raw, err
 	}
-	return v
+	var parts [][]byte
+	object, closed := open == json.Delim('{'), false
+	for d.More() {
+		var name []byte
+		if object {
+			key, err := d.Token()
+			if err != nil {
+				return nil, err
+			}
+			name, _ = json.Marshal(key)
+		}
+		var value json.RawMessage
+		if err := d.Decode(&value); err != nil {
+			return nil, err
+		}
+		switch string(name) {
+		case `"maxItems"`, `"minItems"`, `"minLength"`, `"maxLength"`, `"minimum"`, `"maximum"`:
+			if value[0] != '{' { // a property may have such a name
+				continue
+			}
+		case `"type"`:
+			closed = string(value) == `"object"`
+		case `"additionalProperties"`:
+			continue
+		}
+		if value, err = strict(value); err != nil {
+			return nil, err
+		}
+		if object {
+			value = slices.Concat(name, []byte(":"), value)
+		}
+		parts = append(parts, value)
+	}
+	if _, err := d.Token(); err != nil {
+		return nil, err
+	}
+	if !object {
+		return slices.Concat([]byte("["), bytes.Join(parts, []byte(",")), []byte("]")), nil
+	}
+	if closed {
+		parts = append(parts, []byte(`"additionalProperties":false`))
+	}
+	return slices.Concat([]byte("{"), bytes.Join(parts, []byte(",")), []byte("}")), nil
 }
 
 // plain keeps the kind of failure and drops the words, which can repeat the prompt.
@@ -214,12 +248,18 @@ func plain(ctx context.Context, err error) error {
 	}
 	var api *anthropic.Error
 	if !errors.As(err, &api) {
-		return fmt.Errorf("%w: cannot reach bedrock", ErrBusy)
+		return fmt.Errorf("%w: cannot reach claude", ErrBusy)
 	}
-	if api.StatusCode == 408 || api.StatusCode == 429 || api.StatusCode >= 500 {
-		return fmt.Errorf("%w: bedrock HTTP %d", ErrBusy, api.StatusCode)
-	}
-	return fmt.Errorf("provider: bedrock HTTP %d", api.StatusCode)
+	return refused{api.StatusCode}
+}
+
+// refused is an error from Claude. From 400 up, the model never read the call, so it cost nothing.
+type refused struct{ status int }
+
+func (r refused) Error() string { return fmt.Sprintf("provider: claude HTTP %d", r.status) }
+
+func (r refused) Is(target error) bool {
+	return target == ErrBusy && (r.status == 408 || r.status == 429 || r.status >= 500)
 }
 
 // Embed is not here yet. Titan has its own request format and needs its own test.

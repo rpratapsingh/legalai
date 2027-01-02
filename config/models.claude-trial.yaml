@@ -1,0 +1,26 @@
+# For judging answers with Claude before Bedrock is ready. Never for a client's work:
+# this line leaves India. modelgw takes it on a developer's computer only, reads the
+# key from data/claude-trial/key, sends nothing of a matter that is older than its own
+# start, and stops for good at most_dollars. See infra/local/claude_trial.py.
+#
+# The models are those intended in models.bedrock.yaml. Prices are in US dollars for a
+# million tokens, from the Claude price list on 2 January 2027.
+profile: claude-trial
+defaults: { provider: claude-trial, prompt_cache: true, timeout_seconds: 300, max_parallel: 2, most_dollars: 9.5 }
+routes:
+  legal_reasoning: { model: claude-opus-5, max_output_tokens: 16000, effort: high, context_tokens: 200000, input_price: 5, cached_price: 0.5, cache_write_price: 6.25, output_price: 25 }
+  research_answer: { model: claude-sonnet-5, max_output_tokens: 12000, effort: medium, context_tokens: 200000, input_price: 2, cached_price: 0.2, cache_write_price: 2.5, output_price: 10 }
+  drafting:        { model: claude-opus-5, max_output_tokens: 16000, effort: high, context_tokens: 200000, input_price: 5, cached_price: 0.5, cache_write_price: 6.25, output_price: 25 }
+  agent_lead:      { model: claude-opus-5, max_output_tokens: 16000, effort: high, context_tokens: 200000, needs: [tools], input_price: 5, cached_price: 0.5, cache_write_price: 6.25, output_price: 25 }
+  bulk_review:     { model: claude-haiku-4-5, max_output_tokens: 4096, context_tokens: 200000, needs: [json], input_price: 1, cached_price: 0.1, cache_write_price: 1.25, output_price: 5 }
+  claim_support:   { model: claude-sonnet-5, max_output_tokens: 256, thinking: "off", needs: [json], input_price: 2, cached_price: 0.2, cache_write_price: 2.5, output_price: 10 }
+  second_reader:   { model: claude-opus-5, max_output_tokens: 8000, effort: medium, context_tokens: 200000, needs: [json], input_price: 5, cached_price: 0.5, cache_write_price: 6.25, output_price: 25 }
+  scope_check:     { model: claude-haiku-4-5, max_output_tokens: 256, needs: [json], input_price: 1, cached_price: 0.1, cache_write_price: 1.25, output_price: 5 }
+  search_check:    { model: claude-haiku-4-5, max_output_tokens: 256, needs: [json], input_price: 1, cached_price: 0.1, cache_write_price: 1.25, output_price: 5 }
+  query_rewrite:   { model: claude-haiku-4-5, max_output_tokens: 1024, needs: [json], input_price: 1, cached_price: 0.1, cache_write_price: 1.25, output_price: 5 }
+  date_sorting:    { model: claude-haiku-4-5, max_output_tokens: 2048, needs: [json], input_price: 1, cached_price: 0.1, cache_write_price: 1.25, output_price: 5 }
+  # The search index was made with this model, so search stays on this computer.
+  embedding:       { provider: ollama, model: "qwen3-embedding:0.6b", dimensions: 1024 }
+  rerank:          { provider: none }
+  ocr:             { provider: docproc, model: rapidocr }
+  vision_ocr:      { provider: none }

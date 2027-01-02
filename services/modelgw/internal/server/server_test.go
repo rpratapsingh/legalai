@@ -240,6 +240,9 @@ func TestSettingsAreCheckedAtStart(t *testing.T) {
 		"lost tools":   "defaults: {provider: fake}\nroutes: {a: {model: x, needs: [tools], fallback: b}, b: {model: y}}",
 		"self":         "defaults: {provider: fake}\nroutes: {a: {model: x, fallback: a}}",
 		"empty":        "profile: x",
+		"trial leaks":  "profile: local\ndefaults: {provider: ollama, most_dollars: 1}\nroutes: {a: {provider: claude-trial, model: x, input_price: 1, cached_price: 1, cache_write_price: 1, output_price: 1}}",
+		"no limit":     "profile: claude-trial\ndefaults: {provider: claude-trial}\nroutes: {a: {model: x, input_price: 1, cached_price: 1, cache_write_price: 1, output_price: 1}}",
+		"no price":     "profile: claude-trial\ndefaults: {provider: claude-trial, most_dollars: 1}\nroutes: {a: {model: x}}",
 		"reads itself": "defaults: {provider: ollama}\nroutes: {research_answer: {model: x}, second_reader: {model: x}}",
 	} {
 		if _, err := routes.Parse([]byte(y)); err == nil {
@@ -247,6 +250,9 @@ func TestSettingsAreCheckedAtStart(t *testing.T) {
 		}
 	}
 	if _, err := routes.Load("../../../../config/models.local.yaml"); err != nil {
+		t.Error(err)
+	}
+	if _, err := routes.Load("../../../../config/models.claude-trial.yaml"); err != nil {
 		t.Error(err)
 	}
 	if _, err := routes.Load("../../../../config/models.bedrock.yaml"); err == nil {

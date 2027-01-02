@@ -22,6 +22,7 @@ import (
 type asked struct {
 	path, auth string
 	body       map[string]any
+	raw        string
 }
 
 // claude answers with recorded events. None of these tests leave the computer.
@@ -30,6 +31,7 @@ func claude(t *testing.T, status int, events ...string) (Bedrock, *asked) {
 	got := &asked{}
 	up := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		raw, _ := io.ReadAll(r.Body)
+		got.raw = string(raw)
 		got.path, got.auth = r.URL.Path, r.Header.Get("Authorization")
 		_ = json.Unmarshal(raw, &got.body)
 		if status != 200 {
@@ -160,5 +162,25 @@ func TestErrorsSayWhetherToTryAgainAndNeverQuote(t *testing.T) {
 		if err == nil || errors.Is(err, ErrBusy) != again || strings.Contains(err.Error(), "secret") {
 			t.Errorf("%d gave %v", status, err)
 		}
+	}
+}
+
+func TestAReplyKeepsTheOrderOfItsSchema(t *testing.T) {
+	b, got := claude(t, 200, begin, opens(0, `{"type":"text","text":""}`), closes(0), ends("end_turn"), over)
+	p := hello
+	p.Schema = json.RawMessage(`{"type":"object","properties":{"paragraphs":{"type":"array","maxItems":12,"items":{"type":"object","properties":{"text":{"type":"string"},"minimum":{"type":"integer"},"quote":{"type":"string"}}}},"ask_next":{"type":"array"}},"required":["paragraphs","ask_next"]}`)
+	if _, _, err := run(b, route, p); err != nil {
+		t.Fatal(err)
+	}
+	at := -1
+	for _, field := range []string{`"paragraphs":{`, `"text":{"type"`, `"minimum":{`, `"quote":{`, `"ask_next":{`} {
+		next := strings.Index(got.raw, field)
+		if next <= at {
+			t.Errorf("%s is missing or came too early in %s", field, got.raw)
+		}
+		at = next
+	}
+	if strings.Contains(got.raw, "maxItems") || strings.Count(got.raw, `"additionalProperties":false`) != 2 {
+		t.Errorf("not strict: %s", got.raw)
 	}
 }

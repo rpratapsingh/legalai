@@ -44,6 +44,9 @@ if load := os.environ.get("LOAD_DB"):
             env[name] = value.replace("/legalai?", f"/{load}?")
     print(f"*** serving the invented load firm in {load}, not your local firms ***", flush=True)
 
+if env["MODEL_PROFILE"] == "claude-trial":
+    env |= {"ANSWER_SOURCES": "8", "TASK_SOURCES": "0"}  # as many passages as Claude gets in the product
+    print("*** the Claude trial: invented papers and public law only ***", flush=True)
 env.setdefault("BRIEF_AFTER", "1m")  # one person at one computer: go over a matter sooner
 
 # With the observe kit running (make observe), every request's trace goes to Jaeger.
@@ -139,6 +142,7 @@ env["SCOPE_PUBLIC_KEY"] = key.stdout.strip()
 
 logs = root / "data" / "logs"
 logs.mkdir(parents=True, exist_ok=True)
+(logs / "profile").write_text(env["MODEL_PROFILE"])  # for the scripts that score
 signal.signal(signal.SIGTERM, lambda *_: sys.exit(0))
 running = {}
 
