@@ -7,6 +7,7 @@
 package brief
 
 import (
+	"cmp"
 	"context"
 	"encoding/json"
 	"errors"
@@ -205,6 +206,7 @@ type Source struct {
 }
 
 // Summarize writes the case summary from the start of each file, newest first.
+// When there are more files than it may read, chosen picks them.
 // Every paragraph passes the same checks as an answer; one that fails is removed.
 func (a *Activities) Summarize(ctx context.Context, work string) error {
 	defer temporalx.KeepAlive(ctx)()
@@ -216,9 +218,7 @@ func (a *Activities) Summarize(ctx context.Context, work string) error {
 	if err != nil {
 		return job.Plain("listing the files", err)
 	}
-	docs := ready.Files
-	slices.Reverse(docs)
-	docs = docs[:min(len(docs), a.Recipe.Limits.Files)]
+	docs := chosen(ready.Files, a.Recipe.Limits.Files)
 	var sources []writer.Source
 	fileOf := map[string]string{}
 	for _, d := range docs {
@@ -255,6 +255,46 @@ func (a *Activities) Summarize(ctx context.Context, work string) error {
 		_, err := tx.Exec(ctx, `UPDATE agents.briefs SET paragraphs=$2, removed=$3 WHERE id=$1`, work, raw, removed)
 		return err
 	})
+}
+
+// chosen picks the files to read, the newest paper first. When there are too many,
+// each kind of paper has its turn, and within a kind the newest and the oldest
+// take turns: forty late letters would hide the agreement they are about.
+func chosen(files []*corepb.ReadyFile, most int) []*corepb.ReadyFile {
+	docs := slices.Clone(files)
+	slices.Reverse(docs) // by upload, for papers without a date
+	slices.SortStableFunc(docs, func(a, b *corepb.ReadyFile) int {
+		if a.Date == "" || b.Date == "" {
+			return cmp.Compare(len(b.Date), len(a.Date))
+		}
+		return strings.Compare(b.Date, a.Date)
+	})
+	if len(docs) <= most {
+		return docs
+	}
+	var kinds []string
+	left := map[string][]*corepb.ReadyFile{}
+	for _, d := range docs {
+		if left[d.Type] == nil {
+			kinds = append(kinds, d.Type)
+		}
+		left[d.Type] = append(left[d.Type], d)
+	}
+	picked := map[string]bool{}
+	for turn := 0; len(picked) < most; turn++ {
+		for _, k := range kinds {
+			of := left[k]
+			if len(of) == 0 || len(picked) == most {
+				continue
+			}
+			if turn%2 == 0 {
+				picked[of[0].Id], left[k] = true, of[1:]
+			} else {
+				picked[of[len(of)-1].Id], left[k] = true, of[:len(of)-1]
+			}
+		}
+	}
+	return slices.DeleteFunc(docs, func(d *corepb.ReadyFile) bool { return !picked[d.Id] })
 }
 
 // Finish marks the round done or failed.

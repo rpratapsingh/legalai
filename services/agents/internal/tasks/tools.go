@@ -119,7 +119,7 @@ func asked(now, done string) func(input) (string, string) {
 }
 
 var tools = map[string]tool{
-	"list_files":   {"List the files in this matter that can be read, with their length.", none, still("Listing the case files", "Listed the case files"), (*Activities).listFiles},
+	"list_files":   {"List the files in this matter that can be read, oldest paper first: length and, where known, title, kind, date and a short summary. Use it to choose what to read.", none, still("Listing the case files", "Listed the case files"), (*Activities).listFiles},
 	"search_files": {"Find passages in this matter's files.", one("query", "A few plain words about one point."), asked("Searching the case files", "Searched the case files"), (*Activities).searchFiles},
 	"read_file": {"Read a file in order, starting at a page. Use it when a passage is cut off or a whole file matters.",
 		`{"type":"object","properties":{"file":{"type":"string","description":"The file's name as listed."},"from_page":{"type":"integer","minimum":1,"description":"Where to start. The first page when left out."}},"required":["file"],"additionalProperties":false}`,
@@ -236,25 +236,6 @@ func (a *Activities) ready(ctx context.Context, c call) ([]*corepb.ReadyFile, er
 		return r.Files, nil
 	}
 	return slices.DeleteFunc(r.Files, func(f *corepb.ReadyFile) bool { return !slices.Contains(c.files, f.Id) }), nil
-}
-
-func (a *Activities) listFiles(ctx context.Context, c call) (outcome, error) {
-	docs, err := a.ready(ctx, c)
-	if err != nil {
-		return outcome{}, err
-	}
-	var b strings.Builder
-	for i, d := range docs {
-		if i == 200 {
-			fmt.Fprintf(&b, "\nand %d more. Search to find them.", len(docs)-i)
-			break
-		}
-		fmt.Fprintf(&b, "\n%s (%s)", d.Name, count(int(d.Pages), "page"))
-	}
-	if len(docs) == 0 {
-		return outcome{text: "There are no files in this matter yet.", summary: "No files yet"}, nil
-	}
-	return outcome{text: count(len(docs), "file") + ":" + b.String(), summary: count(len(docs), "file")}, nil
 }
 
 func fromFile(p *spb.Passage) writer.Source {

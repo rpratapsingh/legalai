@@ -106,6 +106,8 @@ func TestErasingOneFileKeepsAnswersWithoutItsWords(t *testing.T) {
 	passage, otherPassage, otherDoc := uuid.New(), uuid.New(), uuid.New()
 	task := w.fill(w.matter, w.doc, passage)
 	untouched := w.fill(w.matter, otherDoc, otherPassage)
+	// It only listed the files, and the list says what each is about.
+	w.sql("INSERT INTO agents.steps (id,firm_id,matter_id,task_id,turn,position,call_id,tool,input,status,result) VALUES (gen_random_uuid(),$1,$2,$3,1,1,'c','list_files','{}','done','zanzibar.pdf: about zanzibar'),(gen_random_uuid(),$1,$2,$3,1,2,'d','search_files','{}','done','1 passage.')", w.firm, w.matter, untouched)
 	ids := []string{passage.String()}
 	erase := func(id uuid.UUID, count bool) int { return w.erase(id, ids, count) }
 
@@ -142,6 +144,9 @@ func TestErasingOneFileKeepsAnswersWithoutItsWords(t *testing.T) {
 	}
 	if w.number("SELECT count(*) FROM agents.tasks WHERE id=$1 AND status='stopped'", task) != 1 || w.number("SELECT count(*) FROM agents.tasks WHERE id=$1 AND status='waiting'", untouched) != 1 {
 		t.Error("only the task that read the file should stop")
+	}
+	if w.number("SELECT count(*) FROM agents.steps WHERE result LIKE '%zanzibar%'") != 0 || w.number("SELECT count(*) FROM agents.steps WHERE task_id=$1 AND result='1 passage.'", untouched) != 1 {
+		t.Error("a saved list of files should lose its words, and another step should keep its own")
 	}
 	if w.number("SELECT count(*) FROM agents.turns WHERE task_id=$1", untouched) != 1 || w.number("SELECT count(*) FROM agents.dates WHERE file_id=$1", otherDoc) != 1 || w.number("SELECT count(*) FROM agents.task_passages WHERE body='the law'") != 2 {
 		t.Error("another file or the law was touched")
