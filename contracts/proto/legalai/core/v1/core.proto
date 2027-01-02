@@ -317,4 +317,11 @@ message ReadyFile {
   int32 pages = 3;
   repeated int32 unread_pages = 4; // nobody could read these, so nothing can be said about them
   int64 ready_at = 5; // when it was first ready, in microseconds since 1970; 0 when that is not known
+  // What the reading found out about it. Each is empty when that is not known. The
+  // words come from the file, so they help to choose files and are never a source.
+  string title = 6;
+  string date = 7; // the paper's own date, as 2026-03-05
+  string type = 8; // contract, correspondence, evidence, court_order, invoice or other
+  string summary = 9;
+  string part_of = 10; // the ID of the email or zip it came out of
 }

@@ -4,6 +4,7 @@ import (
 	"context"
 	"crypto/ed25519"
 	"fmt"
+	"strings"
 	"testing"
 	"time"
 
@@ -117,10 +118,21 @@ func TestWorkLastsOnlyAsLongAsAccess(t *testing.T) {
 	scan := uuid.New()
 	sql(`INSERT INTO core.files (id,firm_id,matter_id,name,bytes,status,pages,warnings,uploaded_by) VALUES ($1,$2,$3,'scan.pdf',1,'ready',9,'["page 2: hard to read, please check","page 3: could not be read","page 7: could not be read"]',$4)`, scan, firm, matter, asha)
 	sql("INSERT INTO core.file_steps (firm_id,matter_id,file_id,step,at) VALUES ($1,$2,$3,'ready','2027-01-02T03:04:05Z')", firm, matter, scan)
+	email := uuid.New()
+	sql(`INSERT INTO core.files (id,firm_id,matter_id,name,bytes,status,uploaded_by) VALUES ($1,$2,$3,'letter.eml',1,'ready',$4)`, email, firm, matter, asha)
+	sql("UPDATE core.files SET title='Invented notice', doc_date='2026-03-05', doc_type='correspondence', summary='It asks for the rent.', part_of=$2, created_at=now()-interval '1 hour' WHERE id=$1", scan, email)
 	want("the files", as(asha, pb.MatterService_ListReadyFiles_FullMethodName, func(c context.Context) error {
 		r, err := s.ListReadyFiles(c, &pb.ListReadyFilesRequest{MatterId: matter.String()})
 		if err == nil && fmt.Sprint(r.Files[0].UnreadPages) != "[3 7]" {
 			t.Errorf("unread pages %v", r.Files[0].UnreadPages)
+		}
+		if err == nil {
+			about := func(f *pb.ReadyFile) string {
+				return strings.Join([]string{f.Title, f.Date, f.Type, f.Summary, f.PartOf}, "|")
+			}
+			if len(r.Files) != 2 || about(r.Files[0]) != "Invented notice|2026-03-05|correspondence|It asks for the rent.|"+email.String() || about(r.Files[1]) != "||||" {
+				t.Errorf("what is known about the files: %v", r.Files)
+			}
 		}
 		if err == nil && time.UnixMicro(r.Files[0].ReadyAt).UTC().Format(time.RFC3339) != "2027-01-02T03:04:05Z" {
 			t.Errorf("ready at %d", r.Files[0].ReadyAt)

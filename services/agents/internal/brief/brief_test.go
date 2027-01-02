@@ -187,6 +187,34 @@ func (m model) Generate(_ context.Context, in *mpb.GenerateRequest, _ ...grpc.Ca
 	return &stream{text: m.reply}, nil
 }
 
+func TestFilesOfEveryKindAndTimeAreChosen(t *testing.T) {
+	file := func(id, kind, date string) *corepb.ReadyFile {
+		return &corepb.ReadyFile{Id: id, Type: kind, Date: date}
+	}
+	files := []*corepb.ReadyFile{file("agreement", "contract", "2020-01-09"), file("undated", "", "")}
+	for _, day := range []string{"1", "2", "3", "4", "5", "6"} {
+		files = append(files, file("letter"+day, "correspondence", "2026-03-0"+day))
+	}
+	ids := func(most int) string {
+		var out []string
+		for _, f := range chosen(files, most) {
+			out = append(out, f.Id)
+		}
+		return strings.Join(out, " ")
+	}
+	for most, want := range map[int]string{
+		1: "letter6", 3: "letter6 agreement undated", 5: "letter6 letter5 letter1 agreement undated",
+		8: "letter6 letter5 letter4 letter3 letter2 letter1 agreement undated",
+	} {
+		if got := ids(most); got != want {
+			t.Errorf("of %d: %s, want %s", most, got, want)
+		}
+	}
+	if files[0].Id != "agreement" {
+		t.Error("the list it was given was changed")
+	}
+}
+
 func TestTheSummaryQuotesTheFilesAndLeavesOutWhatIsNotThere(t *testing.T) {
 	ctx := context.Background()
 	adminURL, app := testdb.NewWith(t, "app_agents", testdb.Set{Schema: "core", Files: coredb.FS}, testdb.Set{Schema: "agents", Files: migrations.FS})

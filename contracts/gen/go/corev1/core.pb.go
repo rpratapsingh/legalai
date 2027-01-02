@@ -4443,12 +4443,19 @@ func (x *ListReadyFilesResponse) GetFiles() []*ReadyFile {
 }
 
 type ReadyFile struct {
-	state         protoimpl.MessageState `protogen:"open.v1"`
-	Id            string                 `protobuf:"bytes,1,opt,name=id,proto3" json:"id,omitempty"`
-	Name          string                 `protobuf:"bytes,2,opt,name=name,proto3" json:"name,omitempty"`
-	Pages         int32                  `protobuf:"varint,3,opt,name=pages,proto3" json:"pages,omitempty"`
-	UnreadPages   []int32                `protobuf:"varint,4,rep,packed,name=unread_pages,json=unreadPages,proto3" json:"unread_pages,omitempty"` // nobody could read these, so nothing can be said about them
-	ReadyAt       int64                  `protobuf:"varint,5,opt,name=ready_at,json=readyAt,proto3" json:"ready_at,omitempty"`                    // when it was first ready, in microseconds since 1970; 0 when that is not known
+	state       protoimpl.MessageState `protogen:"open.v1"`
+	Id          string                 `protobuf:"bytes,1,opt,name=id,proto3" json:"id,omitempty"`
+	Name        string                 `protobuf:"bytes,2,opt,name=name,proto3" json:"name,omitempty"`
+	Pages       int32                  `protobuf:"varint,3,opt,name=pages,proto3" json:"pages,omitempty"`
+	UnreadPages []int32                `protobuf:"varint,4,rep,packed,name=unread_pages,json=unreadPages,proto3" json:"unread_pages,omitempty"` // nobody could read these, so nothing can be said about them
+	ReadyAt     int64                  `protobuf:"varint,5,opt,name=ready_at,json=readyAt,proto3" json:"ready_at,omitempty"`                    // when it was first ready, in microseconds since 1970; 0 when that is not known
+	// What the reading found out about it. Each is empty when that is not known. The
+	// words come from the file, so they help to choose files and are never a source.
+	Title         string `protobuf:"bytes,6,opt,name=title,proto3" json:"title,omitempty"`
+	Date          string `protobuf:"bytes,7,opt,name=date,proto3" json:"date,omitempty"` // the paper's own date, as 2026-03-05
+	Type          string `protobuf:"bytes,8,opt,name=type,proto3" json:"type,omitempty"` // contract, correspondence, evidence, court_order, invoice or other
+	Summary       string `protobuf:"bytes,9,opt,name=summary,proto3" json:"summary,omitempty"`
+	PartOf        string `protobuf:"bytes,10,opt,name=part_of,json=partOf,proto3" json:"part_of,omitempty"` // the ID of the email or zip it came out of
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -4516,6 +4523,41 @@ func (x *ReadyFile) GetReadyAt() int64 {
 		return x.ReadyAt
 	}
 	return 0
+}
+
+func (x *ReadyFile) GetTitle() string {
+	if x != nil {
+		return x.Title
+	}
+	return ""
+}
+
+func (x *ReadyFile) GetDate() string {
+	if x != nil {
+		return x.Date
+	}
+	return ""
+}
+
+func (x *ReadyFile) GetType() string {
+	if x != nil {
+		return x.Type
+	}
+	return ""
+}
+
+func (x *ReadyFile) GetSummary() string {
+	if x != nil {
+		return x.Summary
+	}
+	return ""
+}
+
+func (x *ReadyFile) GetPartOf() string {
+	if x != nil {
+		return x.PartOf
+	}
+	return ""
 }
 
 var File_legalai_core_v1_core_proto protoreflect.FileDescriptor
@@ -4794,13 +4836,19 @@ const file_legalai_core_v1_core_proto_rawDesc = "" +
 	"\x15ListReadyFilesRequest\x12\x1b\n" +
 	"\tmatter_id\x18\x01 \x01(\tR\bmatterId\"J\n" +
 	"\x16ListReadyFilesResponse\x120\n" +
-	"\x05files\x18\x01 \x03(\v2\x1a.legalai.core.v1.ReadyFileR\x05files\"\x83\x01\n" +
+	"\x05files\x18\x01 \x03(\v2\x1a.legalai.core.v1.ReadyFileR\x05files\"\xf4\x01\n" +
 	"\tReadyFile\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\x12\x12\n" +
 	"\x04name\x18\x02 \x01(\tR\x04name\x12\x14\n" +
 	"\x05pages\x18\x03 \x01(\x05R\x05pages\x12!\n" +
 	"\funread_pages\x18\x04 \x03(\x05R\vunreadPages\x12\x19\n" +
-	"\bready_at\x18\x05 \x01(\x03R\areadyAt2\xfa\x04\n" +
+	"\bready_at\x18\x05 \x01(\x03R\areadyAt\x12\x14\n" +
+	"\x05title\x18\x06 \x01(\tR\x05title\x12\x12\n" +
+	"\x04date\x18\a \x01(\tR\x04date\x12\x12\n" +
+	"\x04type\x18\b \x01(\tR\x04type\x12\x18\n" +
+	"\asummary\x18\t \x01(\tR\asummary\x12\x17\n" +
+	"\apart_of\x18\n" +
+	" \x01(\tR\x06partOf2\xfa\x04\n" +
 	"\x0eFileJobService\x12L\n" +
 	"\aOpenJob\x12\x1f.legalai.core.v1.OpenJobRequest\x1a .legalai.core.v1.OpenJobResponse\x12a\n" +
 	"\x0eReportProgress\x12&.legalai.core.v1.ReportProgressRequest\x1a'.legalai.core.v1.ReportProgressResponse\x12X\n" +

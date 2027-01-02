@@ -125,6 +125,8 @@ func eraseAgents(ctx context.Context, tx pgx.Tx, what firmdb.Erased, passages []
 		// What the tasks that read it kept of its words, blanked.
 		{`DELETE FROM agents.turns WHERE task_id::text = ANY ($1)`, []any{readIt}},
 		{`UPDATE agents.steps SET result = '', input = '{}' WHERE task_id::text = ANY ($1)`, []any{readIt}},
+		// A list of the matter's files says what each is about, also in a task that never read it.
+		{`UPDATE agents.steps SET result = '' WHERE firm_id = $1 AND matter_id = $2 AND tool = 'list_files'`, []any{firm, matter}},
 		{`DELETE FROM agents.events WHERE task_id::text = ANY ($1) AND kind NOT IN ('message', 'paragraph', 'counterpoint', 'written_document')`, []any{readIt}},
 		{`UPDATE agents.events SET data = agents.scrub(data, $2, $3) WHERE task_id::text = ANY ($1)`, []any{readIt, file, passages}},
 		{`UPDATE agents.task_passages SET body = '(erased)', title = 'Erased file' WHERE firm_id = $1 AND matter_id = $2 AND passage_id::text = ANY ($3)`, []any{firm, matter, passages}},

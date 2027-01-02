@@ -2,10 +2,10 @@
 # What legalAI does by itself once a matter's files are read: the chronology and
 # the problem finder run as they always do, and then this summary is written.
 name: case_summary
-version: 1
+version: 2
 job: research_answer
 limits:
-  files: 40          # the files it reads, newest first; the summary says when there are more
+  files: 40          # the files it reads; with more, some of each kind, the newest and the oldest
   passages: 4        # from the start of each file
   paragraphs: 6
 request: |
