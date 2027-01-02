@@ -127,6 +127,12 @@ var tools = map[string]tool{
 			at := fmt.Sprintf("“%s” from page %d", in.File, max(in.FromPage, 1))
 			return "Reading " + at, "Read " + at
 		}, (*Activities).readDocument},
+	"related_files": {"Find out which files belong to one file: what changes it, replies to it, is attached to it or proves it. Use it before you rely on an agreement, an order or a notice, because a later paper may change it.",
+		one("file", "The file's name as listed."),
+		func(in input) (string, string) {
+			at := fmt.Sprintf("which files belong to “%s”", in.File)
+			return "Looking up " + at, "Looked up " + at
+		}, (*Activities).relatedFiles},
 	"search_law":            {"Find passages in judgments of the Supreme Court of India.", one("query", "The legal point in a few plain words."), asked("Searching the judgments", "Searched the judgments"), (*Activities).searchLaw},
 	"read_judgment":         {"Read what comes just before and after a passage from a judgment.", one("source", "The passage's label, such as S3."), still("Reading more of a judgment", "Read more of a judgment"), (*Activities).readJudgment},
 	"check_later_treatment": {"Find out whether later judgments overruled or doubted the judgment a passage comes from.", one("source", "The passage's label, such as S3."), still("Checking what later judgments did", "Checked what later judgments did"), (*Activities).checkTreatment},

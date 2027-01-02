@@ -1,0 +1,73 @@
+# One invented matter where a later paper changes an earlier one without using the
+# words a lawyer would ask with. Every question is asked twice: before the papers are
+# joined as related files, and after. `want` must be in the answer. `old` was replaced:
+# it may stand only beside the new one. Lawyers should correct these and add more.
+reviewed: false
+files:
+  lease.docx:
+    - Invented lease between Farah Example (landlord) and Dev Sample (tenant) of the shop at 21 River Street, dated 9 January 2022.
+    - 2. The monthly rent of the shop is Rs. 30,000.
+  lease amendment.docx:
+    - Invented amendment of 15 January 2025 to the lease dated 9 January 2022 between Farah Example and Dev Sample.
+    - In clause 2, for "Rs. 30,000" read "Rs. 36,000" from 1 February 2025.
+  rent ledger.docx:
+    - Invented ledger of Farah Example. The monthly rent of the shop was entered by hand until March 2023.
+  rent reminder.docx:
+    - Invented reminder from Farah Example to Dev Sample. Please pay the monthly rent of the shop on time.
+  rent enquiry.docx:
+    - Invented letter of a neighbour who asks what monthly rent a shop in River Street brings.
+  deposit receipt.docx:
+    - Invented receipt. Farah Example received a security deposit of Rs. 90,000 from Dev Sample on 9 January 2022.
+  service agreement.docx:
+    - Invented service agreement between Example Textiles and Sample Cleaners, dated 4 May 2023.
+    - 9. Either side may end the service agreement on sixty days notice.
+  side letter.docx:
+    - Invented side letter of 2 June 2024 to the service agreement dated 4 May 2023.
+    - Clause 9 is replaced. Instead of sixty, the number is ninety days.
+  cleaning complaint.docx:
+    - Invented complaint of Example Textiles. We may end the service agreement if the floors are not cleaned.
+  cleaning reply.docx:
+    - Invented reply of Sample Cleaners. Nobody gave us notice to end the service agreement.
+  cleaning minutes.docx:
+    - Invented minutes. The board asked how much notice is needed to end the service agreement.
+  loan agreement.docx:
+    - Invented loan agreement between Sample Finance and Example Mills, dated 7 July 2021.
+    - 4. The loan carries interest at 12 percent a year.
+  loan variation.docx:
+    - Invented variation letter of 1 April 2024 to the loan agreement dated 7 July 2021.
+    - Clause 4 is varied from today. For "12 percent" read "10.5 percent".
+  loan statement.docx:
+    - Invented statement of Sample Finance. Interest on the loan to Example Mills is charged every quarter.
+  loan query.docx:
+    - Invented email of Example Mills. At what rate do we pay interest on the loan each year?
+  loan note.docx:
+    - Invented note. The interest rate on the loan was discussed with Sample Finance and nothing was written down.
+  purchase order.docx:
+    - Invented purchase order of Example Mills to Sample Looms, dated 3 March 2024.
+    - 6. The six looms must be delivered by 30 June 2024.
+  order extension.docx:
+    - Invented letter of 20 May 2024 about the purchase order dated 3 March 2024.
+    - Both sides agree that clause 6 now says 15 September 2024.
+  transport letter.docx:
+    - Invented letter of a carrier that offers to have the six looms delivered by road.
+  factory email.docx:
+    - Invented email of Example Mills. We ask when the looms will be delivered and where to put them.
+  looms brochure.docx:
+    - Invented brochure of Sample Looms. Looms are delivered with a manual and two years of service.
+relations:
+  - { from: lease amendment.docx, kind: changes, to: lease.docx }
+  - { from: side letter.docx, kind: changes, to: service agreement.docx }
+  - { from: loan variation.docx, kind: changes, to: loan agreement.docx }
+  - { from: order extension.docx, kind: changes, to: purchase order.docx }
+questions:
+  - { ask: "What is the monthly rent of the shop now?", want: ["36,000"], old: ["30,000"] }
+  - { ask: "How much notice is needed to end the service agreement?", want: [ninety, "90"], old: [sixty, "60"] }
+  - { ask: "What interest does the loan to Example Mills carry each year?", want: ["10.5"], old: ["12 percent", "12%"] }
+  - { ask: "By when must the six looms be delivered?", want: ["15 September 2024"], old: ["30 June 2024"] }
+  # Nothing changed this one, so joining the others must not disturb it.
+  - { ask: "How much was the security deposit that Farah Example received?", want: ["90,000"], old: [] }
+  # The same with judgments in reach, which leaves the files fewer places.
+  - { look_in: both, ask: "What is the monthly rent of the shop now?", want: ["36,000"], old: ["30,000"] }
+  - { look_in: both, ask: "How much notice is needed to end the service agreement?", want: [ninety, "90"], old: [sixty, "60"] }
+  - { look_in: both, ask: "What interest does the loan to Example Mills carry each year?", want: ["10.5"], old: ["12 percent", "12%"] }
+  - { look_in: both, ask: "By when must the six looms be delivered?", want: ["15 September 2024"], old: ["30 June 2024"] }

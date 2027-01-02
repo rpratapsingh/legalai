@@ -350,6 +350,7 @@ func serve(ctx context.Context, web, work bool) error {
 		}
 		door := rpc.NewServer(grpc.UnaryInterceptor(authz.RequireGRPC(key)))
 		apb.RegisterFactServiceServer(door, &facts.Server{DB: db})
+		apb.RegisterRelationServiceServer(door, &relations.Server{DB: db, Matters: core})
 		defer door.GracefulStop()
 		go func() { errs <- door.Serve(l) }()
 		s := &http.Server{Addr: os.Getenv("AGENTS_ADDR"), Handler: api.New(api.Needs{DB: db, Core: core, Threads: threads, Law: law, Files: spb.NewSearchServiceClient(links["SEARCH_ADDR"]), Jobs: starter{jobs}, Recipes: known, Agents: agents, Table: table, Problems: problemRecipe, Relations: relationRecipe, Models: mpb.NewModelGatewayServiceClient(links["MODELGW_ADDR"]), Records: mpb.NewRecordServiceClient(links["MODELGW_ADDR"]), Draft: draft, Contract: contract, Library: corepb.NewLibraryServiceClient(links["CORE_GRPC_ADDR"]), Decisions: corepb.NewDecisionServiceClient(links["CORE_GRPC_ADDR"]), Preferences: corepb.NewPreferenceServiceClient(links["CORE_GRPC_ADDR"]), Key: key}), ReadHeaderTimeout: 5 * time.Second, ReadTimeout: 15 * time.Second, WriteTimeout: 30 * time.Second, IdleTimeout: 2 * time.Minute}

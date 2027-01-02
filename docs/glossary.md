@@ -79,6 +79,7 @@ firm library and its templates, clauses and playbooks, sign-in and usage.
   lawyer calls a letter. Everywhere else its full name is written document.
 - Words sent to a model may say "document", as a lawyer would; the screen says file.
 - "Link" stays a download link, a SharePoint link or a link on a page. Two files that
-  belong together have a file relation.
+  belong together have a file relation. Only an exact or confirmed one guides an answer,
+  a draft or the agent, through package `related`.
 - A new thing gets its name here first, then on screen, in the contracts, the
   database and the code, all the same.

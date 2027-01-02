@@ -101,6 +101,27 @@ check(
     asha.call("PUT", item, {"state": "confirmed"})[0] == 204 and state(changes[0]["id"]) == "confirmed",
 )
 
+
+def told(only):
+    """What the writer of a quick answer was told of how its papers belong together."""
+    question = {"id": str(uuid.uuid4()), "text": "What is the rent of the shop a month?", "lookIn": "files"}
+    code, started = asha.call(
+        "POST", f"/api/research/v1/matters/{matter}/questions", {**question, "confirmed": True, "fileIds": only}
+    )
+    assert code == 202, (code, started)
+    list(asha.stream(f"/api/research/v1/questions/{started['questionId']}/events"))
+    calls = f"/api/research/v1/matters/{matter}/model-calls"
+    listed = asha.call("GET", f"{calls}?work=question:{question['id']}")[1]["calls"]
+    written = [c["id"] for c in listed if c["job"] == "research_answer"]
+    return str(asha.call("GET", f"{calls}/{written[0]}")[1]["turns"]) if written else ""
+
+
+check(
+    "a quick answer knows that one paper changes the other",
+    "belong together" in (said := told([])) and " changes S" in said,
+)
+check("not when the lawyer chose one file", "belong together" not in told([ids["lease.pdf"]]))
+
 new = {"id": str(uuid.uuid4()), "fromFile": ids["notice.pdf"], "toFile": ids["amendment.pdf"], "kind": "made_under"}
 check("a lawyer adds one", asha.call("POST", path, new)[0] == 204 and state(new["id"]) == "confirmed")
 add(asha, f"/api/core/v1/matters/{other}/files", "other.pdf", typed_pdf(["LEASE DEED dated 9 January 2022", PEOPLE]))

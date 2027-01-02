@@ -7,10 +7,12 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"log/slog"
 	"slices"
 	"strings"
 
 	"golang.org/x/sync/errgroup"
+	"google.golang.org/grpc/status"
 
 	apb "legalai.local/legalai/contracts/gen/go/agentsv1"
 	corepb "legalai.local/legalai/contracts/gen/go/corev1"
@@ -19,6 +21,7 @@ import (
 	spb "legalai.local/legalai/contracts/gen/go/searchv1"
 	"legalai.local/legalai/libs/go/authz"
 	"legalai.local/legalai/libs/go/guard"
+	"legalai.local/legalai/libs/go/related"
 	"legalai.local/legalai/libs/go/verifier"
 	"legalai.local/legalai/libs/go/writer"
 )
@@ -86,7 +89,10 @@ type Engine struct {
 	Readings corepb.ActivityServiceClient
 	// Facts is agents': the case facts the lawyers saved. Preferences is core's: how
 	// this person likes answers written. Either may be missing in a test.
-	Facts       apb.FactServiceClient
+	Facts apb.FactServiceClient
+	// Relations is agents' too: which files belong together. Without it an answer is
+	// written from what the search found.
+	Relations   apb.RelationServiceClient
 	Preferences corepb.PreferenceServiceClient
 	// Sources is how many passages the model reads; 0 means 8. Small models do
 	// better with fewer.
@@ -199,6 +205,15 @@ func (e *Engine) Run(ctx context.Context, asked Question, out Out) (Result, erro
 			})
 		}
 	}
+	belong := make([][]related.Relation, len(matters))
+	for i, m := range matters {
+		if asked.LookIn != "law" && e.Files != nil && e.Relations != nil && m.ID != "" {
+			group.Go(func() error {
+				belong[i] = e.relations(gctx, asked, m.ID)
+				return nil
+			})
+		}
+	}
 	if e.Facts != nil && asked.Matter != "" { // without a matter there are none
 		group.Go(func() (err error) {
 			known, err = e.facts(gctx, asked, int(limit))
@@ -239,7 +254,15 @@ func (e *Engine) Run(ctx context.Context, asked Question, out Out) (Result, erro
 			return err
 		}
 		res.Read = found
-		done, err := w.Compose(ctx, question, found, out.Paragraph)
+		w := w
+		all := slices.Concat(belong...)
+		w.Note = related.Told(all, found)
+		done, err := w.Compose(ctx, question, found, func(b Block) error {
+			if b.Warning == "" && related.Outdated(all, b.Text, b.Sources, found) {
+				b.Warning = related.Changed
+			}
+			return out.Paragraph(b)
+		})
 		res.AskNext, res.BadReply, res.Retried = done.AskNext, done.BadReply, done.Retried
 		res.Removed += done.Removed
 		for why, n := range done.Reasons {
@@ -277,6 +300,15 @@ func (e *Engine) Run(ctx context.Context, asked Question, out Out) (Result, erro
 	found := append(again, share(int(limit)-len(again), inTurn(files), law, fileClose, lawClose)...)
 	if len(found) == 0 {
 		return res, nil
+	}
+	found, err = related.With(e.followed(asked, belong), found, int(limit), func(files []string, most int, changes bool) ([]Source, error) {
+		return e.beside(ctx, asked, belong, closeness, files, most, changes)
+	})
+	if ctx.Err() != nil {
+		return res, ctx.Err()
+	}
+	if err != nil { // what the search found stands
+		slog.WarnContext(ctx, "the related files could not be searched", "code", status.Code(err))
 	}
 	return res, compose(found)
 }

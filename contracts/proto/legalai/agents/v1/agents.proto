@@ -13,3 +13,16 @@ message ListFactsResponse { repeated Fact facts = 1; }
 // passage_ids: where in the matter's files it comes from. None when it is in a
 // lawyer's own words; such a fact guides an answer and is never cited.
 message Fact { string id = 1; string text = 2; repeated string passage_ids = 3; }
+
+// For the research service, so a question that finds one file also looks in those that
+// belong to it. The same identity and the same rule for a hidden matter.
+service RelationService {
+  // Only relations that are exact or that a lawyer confirmed, between files that can be
+  // read now. A relation helps to find a passage and is never a source.
+  rpc ListRelations(ListRelationsRequest) returns (ListRelationsResponse);
+}
+message ListRelationsRequest { string matter_id = 1; }
+message ListRelationsResponse { repeated Relation relations = 1; }
+// It reads "from_file replies to to_file". kind: changes, replies_to, made_under,
+// attached_to, proves, decides or mentions.
+message Relation { string from_file = 1; string to_file = 2; string kind = 3; }

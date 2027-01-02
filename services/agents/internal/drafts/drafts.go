@@ -10,6 +10,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"log/slog"
 	"slices"
 	"strings"
 	"time"
@@ -26,11 +27,13 @@ import (
 	"legalai.local/legalai/libs/go/doubt"
 	"legalai.local/legalai/libs/go/guard"
 	"legalai.local/legalai/libs/go/quote"
+	"legalai.local/legalai/libs/go/related"
 	"legalai.local/legalai/libs/go/temporalx"
 	"legalai.local/legalai/libs/go/verifier"
 	"legalai.local/legalai/libs/go/writer"
 	"legalai.local/legalai/recipes"
 	"legalai.local/legalai/services/agents/internal/job"
+	"legalai.local/legalai/services/agents/internal/relations"
 )
 
 const (
@@ -240,12 +243,12 @@ func (a *Activities) fill(ctx context.Context, run string, matter uuid.UUID, s s
 	if len(names) > 0 {
 		queries := make([]string, len(names))
 		copy(queries, names)
-		found, err := a.search(ctx, run, matter, s.files, queries, false)
+		found, told, err := a.search(ctx, run, matter, s.files, queries, false)
 		if err != nil {
 			return nil, 0, err
 		}
 		if len(found) > 0 {
-			if filled, left, err = a.settle(ctx, s, names, found); err != nil {
+			if filled, left, err = a.settle(ctx, s, names, found, told); err != nil {
 				return nil, 0, err
 			}
 		}
@@ -279,7 +282,7 @@ func (a *Activities) fill(ctx context.Context, run string, matter uuid.UUID, s s
 	return paragraphs, left, nil
 }
 
-func (a *Activities) settle(ctx context.Context, s section, names []string, found []writer.Source) (map[string]filling, int, error) {
+func (a *Activities) settle(ctx context.Context, s section, names []string, found []writer.Source, told string) (map[string]filling, int, error) {
 	given, sources, at := label(found)
 	var texts []string
 	for _, f := range found {
@@ -289,7 +292,7 @@ func (a *Activities) settle(ctx context.Context, s section, names []string, foun
 	for i, n := range names {
 		fmt.Fprintf(&list, "%d. %s\n", i+1, n)
 	}
-	raw, err := writer.Ask(ctx, a.Models, a.Recipe.Job, a.Recipe.Fill, sources, "Document: "+s.title+"\nSection: "+s.heading+"\nWording:\n"+s.template+"\n\nGaps:\n"+list.String(), fillSchema)
+	raw, err := writer.Ask(ctx, a.Models, a.Recipe.Job, a.Recipe.Fill, sources, told+"Document: "+s.title+"\nSection: "+s.heading+"\nWording:\n"+s.template+"\n\nGaps:\n"+list.String(), fillSchema)
 	if err != nil {
 		return nil, 0, err
 	}
@@ -346,11 +349,11 @@ func label(found []writer.Source) (given map[string]string, sources []*mpb.Sourc
 // free writes what the template has no words for.
 func (a *Activities) free(ctx context.Context, run string, matter uuid.UUID, s section) (paragraphs []paragraph, left int, err error) {
 	want := cmp.Or(s.ask, s.heading)
-	found, err := a.search(ctx, run, matter, s.files, []string{s.heading + ". " + want}, true)
+	found, told, err := a.search(ctx, run, matter, s.files, []string{s.heading + ". " + want}, true)
 	if err != nil || len(found) == 0 {
 		return nil, 0, err
 	}
-	w := writer.Writer{Models: a.Models, Job: a.Recipe.Job, Rules: a.Recipe.Write, Unsourced: func(text string) error {
+	w := writer.Writer{Models: a.Models, Job: a.Recipe.Job, Rules: a.Recipe.Write, Note: told, Unsourced: func(text string) error {
 		paragraphs = append(paragraphs, paragraph{kind: "check", text: text, note: "No source was found for this."})
 		return nil
 	}}
@@ -380,13 +383,41 @@ func (a *Activities) free(ctx context.Context, run string, matter uuid.UUID, s s
 	return paragraphs, r.Removed, err
 }
 
-// search gathers passages for several queries in turn, so each has its share.
-func (a *Activities) search(ctx context.Context, run string, matter uuid.UUID, files, queries []string, law bool) ([]writer.Source, error) {
+// search finds passages, and then looks in the files that belong to those found, such
+// as the amendment of a lease. When the lawyer chose the files, nothing else is read.
+// Told says for the writer how the files read belong together.
+func (a *Activities) search(ctx context.Context, run string, matter uuid.UUID, files, queries []string, law bool) (found []writer.Source, told string, err error) {
+	found, err = a.gather(ctx, run, matter, files, queries, law, a.most())
+	if err != nil || len(found) < 2 {
+		return found, "", err
+	}
+	who, _, err := a.Base.Open(ctx, run)
+	if err != nil {
+		return nil, "", err
+	}
+	var all []related.Relation
+	if err := a.Base.DB.Write(ctx, who, func(tx pgx.Tx) (err error) {
+		all, err = relations.Sure(ctx, tx, matter)
+		return err
+	}); err != nil {
+		slog.WarnContext(ctx, "the relations of a matter could not be read", "run", run)
+		return found, "", nil
+	}
+	if len(files) == 0 {
+		found, err = related.With(all, found, a.most(), func(near []string, most int, _ bool) ([]writer.Source, error) {
+			return a.gather(ctx, run, matter, near, queries, false, most)
+		})
+	}
+	return found, related.Told(all, found), err
+}
+
+// gather takes passages for several queries in turn, so each has its share.
+func (a *Activities) gather(ctx context.Context, run string, matter uuid.UUID, files, queries []string, law bool, most int) ([]writer.Source, error) {
 	who, _, err := a.Base.Open(ctx, run)
 	if err != nil {
 		return nil, err
 	}
-	each := max(a.most()/max(len(queries), 1), 3)
+	each := max(most/max(len(queries), 1), 3)
 	var lists [][]writer.Source
 	for i, q := range queries {
 		if i > 0 && i%8 == 0 { // the identity lasts one minute
@@ -401,7 +432,7 @@ func (a *Activities) search(ctx context.Context, run string, matter uuid.UUID, f
 		}
 		var l []writer.Source
 		for _, p := range r.Passages {
-			l = append(l, writer.Source{Kind: writer.File, ID: p.Id, Title: p.FileName, Text: p.Text, Page: int(p.Page)})
+			l = append(l, writer.Source{Kind: writer.File, ID: p.Id, Title: p.FileName, Text: p.Text, Page: int(p.Page), InFile: p.FileId})
 		}
 		lists = append(lists, l)
 		if !law {
@@ -426,12 +457,12 @@ func (a *Activities) search(ctx context.Context, run string, matter uuid.UUID, f
 				continue
 			}
 			more = true
-			if !seen[l[n].ID] && len(out) < a.most() {
+			if !seen[l[n].ID] && len(out) < most {
 				seen[l[n].ID] = true
 				out = append(out, l[n])
 			}
 		}
-		if !more || len(out) >= a.most() {
+		if !more || len(out) >= most {
 			return out, nil
 		}
 	}
@@ -454,7 +485,7 @@ func (a *Activities) FindSource(ctx context.Context, run, id string) error {
 	}); err != nil {
 		return err
 	}
-	found, err := a.search(ctx, run, matter, files, []string{words}, true)
+	found, _, err := a.search(ctx, run, matter, files, []string{words}, true)
 	if err != nil {
 		return job.Plain("looking for a source", err)
 	}

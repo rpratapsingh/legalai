@@ -37,6 +37,7 @@ const tools: Record<string, string> = {
   map_section: "Match old and new sections",
   read_section: "Read a section",
   list_dates: "List the dates",
+  related_files: "Look up related files",
   search_library: "Search the firm library",
   read_library_item: "Read a library item",
   update_plan: "Update the plan",
