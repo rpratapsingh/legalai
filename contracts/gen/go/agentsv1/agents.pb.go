@@ -179,6 +179,156 @@ func (x *Fact) GetPassageIds() []string {
 	return nil
 }
 
+type ListRelationsRequest struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	MatterId      string                 `protobuf:"bytes,1,opt,name=matter_id,json=matterId,proto3" json:"matter_id,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *ListRelationsRequest) Reset() {
+	*x = ListRelationsRequest{}
+	mi := &file_legalai_agents_v1_agents_proto_msgTypes[3]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ListRelationsRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ListRelationsRequest) ProtoMessage() {}
+
+func (x *ListRelationsRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_legalai_agents_v1_agents_proto_msgTypes[3]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ListRelationsRequest.ProtoReflect.Descriptor instead.
+func (*ListRelationsRequest) Descriptor() ([]byte, []int) {
+	return file_legalai_agents_v1_agents_proto_rawDescGZIP(), []int{3}
+}
+
+func (x *ListRelationsRequest) GetMatterId() string {
+	if x != nil {
+		return x.MatterId
+	}
+	return ""
+}
+
+type ListRelationsResponse struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Relations     []*Relation            `protobuf:"bytes,1,rep,name=relations,proto3" json:"relations,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *ListRelationsResponse) Reset() {
+	*x = ListRelationsResponse{}
+	mi := &file_legalai_agents_v1_agents_proto_msgTypes[4]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ListRelationsResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ListRelationsResponse) ProtoMessage() {}
+
+func (x *ListRelationsResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_legalai_agents_v1_agents_proto_msgTypes[4]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ListRelationsResponse.ProtoReflect.Descriptor instead.
+func (*ListRelationsResponse) Descriptor() ([]byte, []int) {
+	return file_legalai_agents_v1_agents_proto_rawDescGZIP(), []int{4}
+}
+
+func (x *ListRelationsResponse) GetRelations() []*Relation {
+	if x != nil {
+		return x.Relations
+	}
+	return nil
+}
+
+// It reads "from_file replies to to_file". kind: changes, replies_to, made_under,
+// attached_to, proves, decides or mentions.
+type Relation struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	FromFile      string                 `protobuf:"bytes,1,opt,name=from_file,json=fromFile,proto3" json:"from_file,omitempty"`
+	ToFile        string                 `protobuf:"bytes,2,opt,name=to_file,json=toFile,proto3" json:"to_file,omitempty"`
+	Kind          string                 `protobuf:"bytes,3,opt,name=kind,proto3" json:"kind,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *Relation) Reset() {
+	*x = Relation{}
+	mi := &file_legalai_agents_v1_agents_proto_msgTypes[5]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *Relation) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*Relation) ProtoMessage() {}
+
+func (x *Relation) ProtoReflect() protoreflect.Message {
+	mi := &file_legalai_agents_v1_agents_proto_msgTypes[5]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use Relation.ProtoReflect.Descriptor instead.
+func (*Relation) Descriptor() ([]byte, []int) {
+	return file_legalai_agents_v1_agents_proto_rawDescGZIP(), []int{5}
+}
+
+func (x *Relation) GetFromFile() string {
+	if x != nil {
+		return x.FromFile
+	}
+	return ""
+}
+
+func (x *Relation) GetToFile() string {
+	if x != nil {
+		return x.ToFile
+	}
+	return ""
+}
+
+func (x *Relation) GetKind() string {
+	if x != nil {
+		return x.Kind
+	}
+	return ""
+}
+
 var File_legalai_agents_v1_agents_proto protoreflect.FileDescriptor
 
 const file_legalai_agents_v1_agents_proto_rawDesc = "" +
@@ -193,9 +343,19 @@ const file_legalai_agents_v1_agents_proto_rawDesc = "" +
 	"\x02id\x18\x01 \x01(\tR\x02id\x12\x12\n" +
 	"\x04text\x18\x02 \x01(\tR\x04text\x12\x1f\n" +
 	"\vpassage_ids\x18\x03 \x03(\tR\n" +
-	"passageIds2e\n" +
+	"passageIds\"3\n" +
+	"\x14ListRelationsRequest\x12\x1b\n" +
+	"\tmatter_id\x18\x01 \x01(\tR\bmatterId\"R\n" +
+	"\x15ListRelationsResponse\x129\n" +
+	"\trelations\x18\x01 \x03(\v2\x1b.legalai.agents.v1.RelationR\trelations\"T\n" +
+	"\bRelation\x12\x1b\n" +
+	"\tfrom_file\x18\x01 \x01(\tR\bfromFile\x12\x17\n" +
+	"\ato_file\x18\x02 \x01(\tR\x06toFile\x12\x12\n" +
+	"\x04kind\x18\x03 \x01(\tR\x04kind2e\n" +
 	"\vFactService\x12V\n" +
-	"\tListFacts\x12#.legalai.agents.v1.ListFactsRequest\x1a$.legalai.agents.v1.ListFactsResponseB:Z8legalai.local/legalai/contracts/gen/go/agentsv1;agentsv1b\x06proto3"
+	"\tListFacts\x12#.legalai.agents.v1.ListFactsRequest\x1a$.legalai.agents.v1.ListFactsResponse2u\n" +
+	"\x0fRelationService\x12b\n" +
+	"\rListRelations\x12'.legalai.agents.v1.ListRelationsRequest\x1a(.legalai.agents.v1.ListRelationsResponseB:Z8legalai.local/legalai/contracts/gen/go/agentsv1;agentsv1b\x06proto3"
 
 var (
 	file_legalai_agents_v1_agents_proto_rawDescOnce sync.Once
@@ -209,21 +369,27 @@ func file_legalai_agents_v1_agents_proto_rawDescGZIP() []byte {
 	return file_legalai_agents_v1_agents_proto_rawDescData
 }
 
-var file_legalai_agents_v1_agents_proto_msgTypes = make([]protoimpl.MessageInfo, 3)
+var file_legalai_agents_v1_agents_proto_msgTypes = make([]protoimpl.MessageInfo, 6)
 var file_legalai_agents_v1_agents_proto_goTypes = []any{
-	(*ListFactsRequest)(nil),  // 0: legalai.agents.v1.ListFactsRequest
-	(*ListFactsResponse)(nil), // 1: legalai.agents.v1.ListFactsResponse
-	(*Fact)(nil),              // 2: legalai.agents.v1.Fact
+	(*ListFactsRequest)(nil),      // 0: legalai.agents.v1.ListFactsRequest
+	(*ListFactsResponse)(nil),     // 1: legalai.agents.v1.ListFactsResponse
+	(*Fact)(nil),                  // 2: legalai.agents.v1.Fact
+	(*ListRelationsRequest)(nil),  // 3: legalai.agents.v1.ListRelationsRequest
+	(*ListRelationsResponse)(nil), // 4: legalai.agents.v1.ListRelationsResponse
+	(*Relation)(nil),              // 5: legalai.agents.v1.Relation
 }
 var file_legalai_agents_v1_agents_proto_depIdxs = []int32{
 	2, // 0: legalai.agents.v1.ListFactsResponse.facts:type_name -> legalai.agents.v1.Fact
-	0, // 1: legalai.agents.v1.FactService.ListFacts:input_type -> legalai.agents.v1.ListFactsRequest
-	1, // 2: legalai.agents.v1.FactService.ListFacts:output_type -> legalai.agents.v1.ListFactsResponse
-	2, // [2:3] is the sub-list for method output_type
-	1, // [1:2] is the sub-list for method input_type
-	1, // [1:1] is the sub-list for extension type_name
-	1, // [1:1] is the sub-list for extension extendee
-	0, // [0:1] is the sub-list for field type_name
+	5, // 1: legalai.agents.v1.ListRelationsResponse.relations:type_name -> legalai.agents.v1.Relation
+	0, // 2: legalai.agents.v1.FactService.ListFacts:input_type -> legalai.agents.v1.ListFactsRequest
+	3, // 3: legalai.agents.v1.RelationService.ListRelations:input_type -> legalai.agents.v1.ListRelationsRequest
+	1, // 4: legalai.agents.v1.FactService.ListFacts:output_type -> legalai.agents.v1.ListFactsResponse
+	4, // 5: legalai.agents.v1.RelationService.ListRelations:output_type -> legalai.agents.v1.ListRelationsResponse
+	4, // [4:6] is the sub-list for method output_type
+	2, // [2:4] is the sub-list for method input_type
+	2, // [2:2] is the sub-list for extension type_name
+	2, // [2:2] is the sub-list for extension extendee
+	0, // [0:2] is the sub-list for field type_name
 }
 
 func init() { file_legalai_agents_v1_agents_proto_init() }
@@ -237,9 +403,9 @@ func file_legalai_agents_v1_agents_proto_init() {
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_legalai_agents_v1_agents_proto_rawDesc), len(file_legalai_agents_v1_agents_proto_rawDesc)),
 			NumEnums:      0,
-			NumMessages:   3,
+			NumMessages:   6,
 			NumExtensions: 0,
-			NumServices:   1,
+			NumServices:   2,
 		},
 		GoTypes:           file_legalai_agents_v1_agents_proto_goTypes,
 		DependencyIndexes: file_legalai_agents_v1_agents_proto_depIdxs,

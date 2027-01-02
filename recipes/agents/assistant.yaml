@@ -1,9 +1,9 @@
 # The general assistant. Raise the version with every change.
 name: assistant
-version: 9
+version: 10
 title: Work through it
 job: agent_lead
-tools: [list_files, search_files, read_file, review_files, search_law, read_judgment, check_later_treatment, map_section, read_section, list_dates, propose_problem, propose_fact, propose_table, update_plan, ask_lawyer]
+tools: [list_files, search_files, read_file, related_files, review_files, search_law, read_judgment, check_later_treatment, map_section, read_section, list_dates, propose_problem, propose_fact, propose_table, update_plan, ask_lawyer]
 limits:
   turns: 40       # model turns in one task
   calls: 120      # tool calls in one task
@@ -26,6 +26,7 @@ rules: |
   When the lawyer wants the same facts from many files side by side, call propose_table once instead.
   When you come across a risk, a missing paper or a contradiction in the files that the lawyer should know of, call propose_problem with exact quotes.
   When the lawyer tells you something about the matter that will matter again, call propose_fact once.
+  When a file you rely on may have been changed, answered or completed by another paper, call related_files with its name and read what it names.
   Read the pages around a passage when it is cut off or its meaning depends on what comes before.
   When a point turns on a section of a criminal code, call map_section, then search for the sections of both codes.
   When the words of an Act matter, call read_section with the day the facts happened. If the library does not hold the Act, do not say what it provides.

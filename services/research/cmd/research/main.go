@@ -99,7 +99,7 @@ func serve(ctx context.Context) error {
 		return err
 	}
 	defer core.Close()
-	// agents' door for research: the matter's case facts.
+	// agents' door for research: the matter's case facts, and which files belong together.
 	agents, err := rpc.Dial(os.Getenv("AGENTS_GRPC_ADDR"), rpc.Patient(apb.FactService_ServiceDesc.ServiceName, time.Minute))
 	if err != nil {
 		return err
@@ -109,7 +109,7 @@ func serve(ctx context.Context) error {
 	library := cpb.NewCorpusServiceClient(law)
 	activity := corepb.NewActivityServiceClient(core)
 	preferences := corepb.NewPreferenceServiceClient(core)
-	t := threads.New(db, &answer.Engine{Law: library, Files: files, Models: mpb.NewModelGatewayServiceClient(models), Readings: activity, Facts: apb.NewFactServiceClient(agents), Preferences: preferences, Sources: sources})
+	t := threads.New(db, &answer.Engine{Law: library, Files: files, Models: mpb.NewModelGatewayServiceClient(models), Readings: activity, Facts: apb.NewFactServiceClient(agents), Relations: apb.NewRelationServiceClient(agents), Preferences: preferences, Sources: sources})
 	t.Activity, t.Skills = activity, preferences
 	s := &http.Server{Addr: os.Getenv("RESEARCH_ADDR"), Handler: api.New(t, library, files, mpb.NewRecordServiceClient(models), mpb.NewModelGatewayServiceClient(models), key), ReadHeaderTimeout: 5 * time.Second, ReadTimeout: 15 * time.Second, WriteTimeout: 30 * time.Second, IdleTimeout: 2 * time.Minute}
 	// For the agents service only. No route from outside leads here.

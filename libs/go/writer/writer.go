@@ -83,6 +83,10 @@ type Writer struct {
 	// Context is told to the model before the question. It is no source, so nothing
 	// can rest on it, and the model that checks each claim never sees it.
 	Context string
+	// Note is told after Context, in our own words: how to read these passages. A
+	// small model at times writes it down as if it were an answer, so code takes its
+	// sentences out of every paragraph before the checks.
+	Note string
 	// Asked is the lawyer's own words, for a question that a model had a part in. An
 	// Act may be named because the lawyer named it, never because a model did. Empty
 	// when the question itself is the lawyer's.
@@ -101,8 +105,10 @@ const mostShort = 2
 // the model is told never changes.
 func (w Writer) prompt(question string) string {
 	p := "Question:\n" + question
-	if w.Context != "" {
-		p = w.Context + "\n\n" + p
+	for _, before := range []string{w.Note, w.Context} {
+		if before = strings.TrimSpace(before); before != "" {
+			p = before + "\n\n" + p
+		}
 	}
 	switch w.Length {
 	case Short:
@@ -230,6 +236,13 @@ func (w Writer) once(ctx context.Context, question string, passages []Source, fo
 			}
 			slices.Sort(sent.Sources)
 			sent.Sources = slices.Compact(sent.Sources)
+			if whole := sent.Text; w.Note != "" {
+				if sent.Text = withoutNote(whole, w.Note); sent.Text == "" && strings.TrimSpace(whole) != "" {
+					res.Removed++
+					res.Reasons[verifier.NotSupported]++
+					continue
+				}
+			}
 			sent.Text = verifier.WithoutLabels(sent.Text, given) // before the check, so what is checked is what is shown
 			sent.Named = papers.named(w.asked(question), sent.Sources...)
 			why, err := verifier.Check(gctx, sent.Paragraph, given, support)
@@ -296,6 +309,18 @@ func (on laid) named(asked string, labels ...string) []string {
 		out = append(out, on.byLabel[l].Title)
 	}
 	return out
+}
+
+// withoutNote takes the sentences of our own note out of a paragraph.
+func withoutNote(text, note string) string {
+	for _, line := range strings.Split(note, "\n") {
+		for _, sentence := range strings.SplitAfter(line, ". ") {
+			if sentence = strings.TrimSpace(sentence); sentence != "" {
+				text = strings.ReplaceAll(text, sentence, "")
+			}
+		}
+	}
+	return strings.TrimSpace(text)
 }
 
 func (w Writer) asked(question string) string { return cmp.Or(w.Asked, question) }

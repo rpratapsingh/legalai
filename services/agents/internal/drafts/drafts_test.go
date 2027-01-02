@@ -6,6 +6,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"slices"
 	"strings"
 	"sync"
 	"testing"
@@ -36,6 +37,7 @@ import (
 )
 
 const lease = "The rent of the shop at 4 Invented Lane is Rs. 25,000 each month under the lease dated 3 March 2020."
+const changed = "From 1 May 2024 the sum in clause 2 is Rs. 31,000 each month."
 
 // world stands in for the other services. The database is real.
 type world struct {
@@ -51,6 +53,7 @@ type world struct {
 	say                     func(prompt string) string
 	locked, broken, ended   bool
 	only                    []string
+	amendment               string // a file that is found only by looking inside it
 }
 type work struct {
 	corepb.WorkServiceClient
@@ -102,6 +105,17 @@ func (w search) SearchMatter(_ context.Context, in *spb.SearchMatterRequest, _ .
 	w.only = in.FileIds
 	if w.broken {
 		return nil, errors.New("a message that repeats " + lease)
+	}
+	if w.amendment != "" {
+		found := &spb.SearchMatterResponse{}
+		if slices.Contains(in.FileIds, w.amendment) {
+			found.Passages = append(found.Passages, &spb.Passage{Id: uuid.NewString(), FileId: w.amendment, FileName: "amendment.pdf", Page: 1, Text: changed})
+		} else {
+			for range 12 {
+				found.Passages = append(found.Passages, &spb.Passage{Id: uuid.NewString(), FileId: w.doc.String(), FileName: "lease.pdf", Page: 2, Text: lease})
+			}
+		}
+		return found, nil
 	}
 	return &spb.SearchMatterResponse{Passages: []*spb.Passage{{Id: w.passage.String(), FileId: w.doc.String(), FileName: "lease.pdf", Page: 2, Text: lease}}}, nil
 }
@@ -420,5 +434,34 @@ func TestAFilledGapThatNeedsALookSaysWhich(t *testing.T) {
 	}
 	if got := w.text("SELECT string_agg(kind||': '||note, '|' ORDER BY position) FROM agents.draft_paragraphs"); got != "check: Something is missing here.|check: “Rs. 25,000”: "+doubt.Far {
 		t.Errorf("the notes: %s", got)
+	}
+}
+
+// The amendment of a lease is read with it, also when its words are not the ones
+// looked for, unless the lawyer chose the files.
+func TestADraftReadsWhatChangesAPaperItFound(t *testing.T) {
+	w := setup(t)
+	w.amendment = uuid.NewString()
+	w.sql(`INSERT INTO agents.file_relations (firm_id,id,matter_id,from_file,to_file,kind,state,found_by,decided_by) VALUES ($1,gen_random_uuid(),$2,$3,$4,'changes','confirmed','lawyer',$5)`, w.firm, w.matter, w.amendment, w.doc, w.asha)
+	var told string
+	w.say = func(prompt string) string {
+		told = prompt
+		return `{"gaps":[]}`
+	}
+	w.section("Lease", "The rent is [[monthly rent]].", "")
+	if _, err := w.write(nil); err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(told, " changes S1,") || len(w.only) != 1 || w.only[0] != w.amendment {
+		t.Errorf("searched last in %v, told %s", w.only, told)
+	}
+	w.sql("INSERT INTO agents.draft_files VALUES ($1,$2,$3,$4,'lease.pdf')", w.draft, w.firm, w.matter, w.doc)
+	w.next()
+	w.section("Rent", "The rent is [[monthly rent]].", "")
+	if _, err := w.write(nil); err != nil {
+		t.Fatal(err)
+	}
+	if strings.Contains(told, "belong together") || w.only[0] != w.doc.String() {
+		t.Errorf("with chosen files: searched last in %v, told %s", w.only, told)
 	}
 }

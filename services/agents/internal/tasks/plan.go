@@ -68,7 +68,7 @@ const planSchema = `{"type":"object","properties":{"steps":{"type":"array","minI
 // effects says what a tool can do. A plan's checks are made from it, and a tool that
 // is not here fails them, so a new tool must be judged before it can run.
 var effects = map[string]string{
-	"list_files": "reads", "search_files": "reads", "read_file": "reads", "review_files": "reads", "list_dates": "reads",
+	"list_files": "reads", "search_files": "reads", "read_file": "reads", "review_files": "reads", "list_dates": "reads", "related_files": "reads",
 	"search_law": "reads", "read_judgment": "reads", "check_later_treatment": "reads", "map_section": "reads", "read_section": "reads",
 	"search_library": "reads", "read_library_item": "reads",
 	"update_plan": "shows", "ask_lawyer": "asks",

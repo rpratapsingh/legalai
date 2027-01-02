@@ -12,6 +12,7 @@ Lawyers own these files. Engineers may propose items; a lawyer approves them.
 - `tables.yaml`: invented papers and the right answer for each cell of a review table. `make evals-tables` stops when a wrong answer carries no mark.
 - `misleading.yaml`: one invented matter whose papers mislead, with questions, one real contradiction and an order to an AI. `make evals-misleading` stops when something wrong is shown without a warning.
 - `relations.yaml`: two invented matters, about 120 papers, with every pair that belongs together and traps such as two notices of one day. `make evals-relations` stops on a wrong exact relation.
+- `related.yaml`: questions that need a paper and the one that changes it, asked before and after the two are joined. `make evals-related` stops when joining them makes the answers worse, or when an old figure is then shown without a warning.
 - `baseline.*.json`: the last accepted scores. `make evals` compares against them.
 
 Public law and invented facts only. Never a client's words, names or documents.

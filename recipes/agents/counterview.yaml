@@ -1,10 +1,10 @@
 # What the other side could argue, with our reply to each point. It only reads.
 # Raise the version with every change.
 name: counterview
-version: 1
+version: 2
 title: Counterview
 job: agent_lead
-tools: [list_files, search_files, read_file, review_files, search_law, read_judgment, check_later_treatment, map_section, read_section, list_dates, update_plan]
+tools: [list_files, search_files, read_file, related_files, review_files, search_law, read_judgment, check_later_treatment, map_section, read_section, list_dates, update_plan]
 limits:
   turns: 25
   calls: 80
@@ -23,6 +23,7 @@ rules: |
   First look in the matter's files for facts, dates, conditions, admissions and gaps that help the other side. Then look for what answers them.
   Then look in the law library for judgments and sections that the other side would rest on, and for those that answer them.
   Search with a few plain words about one point at a time. When a search finds nothing useful, try other words once or twice, then move on.
+  When a file you rely on may have been changed, answered or completed by another paper, call related_files with its name and read what it names.
   Read the pages around a passage when it is cut off or its meaning depends on what comes before.
   Use check_later_treatment on a judgment that decides a point.
   Before a tool call you may write one short sentence about what you are checking. Never name a case or give a citation in it.

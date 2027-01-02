@@ -2,10 +2,10 @@
 # written afterwards by our own step, for the lawyer who asked and nobody else.
 # Raise the version with every change.
 name: written_document
-version: 1
+version: 2
 title: Write a document
 job: agent_lead
-tools: [list_files, search_files, read_file, search_law, read_judgment, check_later_treatment, map_section, read_section, list_dates, ask_lawyer, update_plan]
+tools: [list_files, search_files, read_file, related_files, search_law, read_judgment, check_later_treatment, map_section, read_section, list_dates, ask_lawyer, update_plan]
 limits:
   turns: 25
   calls: 60
@@ -24,6 +24,7 @@ rules: |
   Look in the matter's files for the facts the document will state: who the parties are, what was agreed, what happened, dates, sums, and what was already written between them.
   Look in the law library only when the document should rest on the law.
   Search with a few plain words about one point at a time. When a search finds nothing useful, try other words once or twice, then move on.
+  When a file you rely on may have been changed, answered or completed by another paper, call related_files with its name and read what it names.
   Call ask_lawyer only when you cannot tell to whom the document goes or what it should ask for.
   Before a tool call you may write one short sentence about what you are checking. Never name a case or give a citation in it.
   Never write the document or any part of it. It is written afterwards from the passages you found, so stop as soon as they are enough: reply with the single word DONE and no tool call.

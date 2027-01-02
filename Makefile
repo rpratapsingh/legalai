@@ -4,7 +4,7 @@ SHELL := /bin/bash
 export PATH := /opt/homebrew/bin:$(PATH)
 COMPOSE := docker-compose -f infra/local/compose.yaml
 
-.PHONY: help table-models lint format observe observe-down reset-firms load-firm load-report load-firm-drop setup up down check-stack test dev restart test-flow test-signin load-sample evals evals-agent evals-contracts evals-drafts evals-tables evals-misleading evals-relations pictures load index-law test-big word-manifest
+.PHONY: help table-models lint format observe observe-down reset-firms load-firm load-report load-firm-drop setup up down check-stack test dev restart test-flow test-signin load-sample evals evals-agent evals-contracts evals-drafts evals-tables evals-misleading evals-relations evals-related pictures load index-law test-big word-manifest
 help:        ## Show commands
 	@grep -hE '^[a-z-]+:.*##' $(MAKEFILE_LIST) | sed 's/:.*##/\t/' | column -t -s $$'\t'
 setup:       ## Create .env and start the container engine
@@ -119,6 +119,8 @@ evals-misleading: ## Score answers, findings and the chronology on papers that m
 	cd infra/local && ../../services/docproc/.venv/bin/python score_misleading.py
 evals-relations: ## Score how files are found to belong together on evals/relations.yaml (needs `make dev`)
 	set -a; . ./.env; set +a; SCORE_RELATIONS=1 go test -count=1 -timeout 30m -run TestScore -v ./services/agents/internal/relations
+evals-related: ## Score answers that need a paper and the one that changes it, evals/related.yaml (needs `make dev`)
+	cd infra/local && ../../services/docproc/.venv/bin/python score_related.py
 pictures: ## New screenshots for the guide; NAME gives the invented matter a new name (needs `make dev` and Chrome)
 	cd infra/local && ../../services/docproc/.venv/bin/python demo.py "$(NAME)" > ../../data/demo.json && node screenshots.mjs ../../data/demo.json ../../docs/screens
 evals-agent: ## Score the agent on evals/agent.yaml (needs `make dev`)
