@@ -246,6 +246,36 @@ func LoadProblems() (r Problems, err error) {
 	return r, nil
 }
 
+//go:embed relations/find_relations.yaml
+var relationsFile []byte
+
+// Relations is the recipe that finds how files belong together: one rule for
+// reading which papers a file names, and one for choosing the file that is meant.
+type Relations struct {
+	Name    string          `yaml:"name"`
+	Version int             `yaml:"version"`
+	Job     string          `yaml:"job"`
+	Read    string          `yaml:"read"`
+	Pick    string          `yaml:"pick"`
+	Limits  RelationsLimits `yaml:"limits"`
+}
+
+type RelationsLimits struct {
+	First    int `yaml:"first"`
+	Choices  int `yaml:"choices"`
+	Parallel int `yaml:"parallel"`
+}
+
+func LoadRelations() (r Relations, err error) {
+	if err = yaml.UnmarshalWithOptions(relationsFile, &r, yaml.Strict()); err != nil {
+		return r, fmt.Errorf("recipe find_relations: %w", err)
+	}
+	if r.Name != "find_relations" || r.Version < 1 || r.Job == "" || r.Read == "" || r.Pick == "" || min(r.Limits.First, r.Limits.Choices, r.Limits.Parallel) < 1 {
+		return r, errors.New("recipe find_relations has a missing setting")
+	}
+	return r, nil
+}
+
 //go:embed brief/case_summary.yaml
 var briefFile []byte
 

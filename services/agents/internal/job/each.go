@@ -19,8 +19,9 @@ func Steps(ctx workflow.Context, limit, beat time.Duration, tries int32) workflo
 // Each does one step for every item of a run, some at the same time. An item that
 // fails does not stop the others. It stops on the signal, and when the person who
 // started it loses access. The steps are named prefix + Next (gives the items),
-// Do, Failed, Finish and Abandon, and get only IDs.
-func Each(ctx workflow.Context, prefix, signal, run string, parallel int, longest time.Duration) error {
+// Do, Failed, Finish and Abandon, and get only IDs. Steps named in then run once,
+// after every item and before Finish.
+func Each(ctx workflow.Context, prefix, signal, run string, parallel int, longest time.Duration, then ...string) error {
 	clean, _ := workflow.NewDisconnectedContext(ctx)
 	end := func(status string, cause error) error {
 		var err error
@@ -73,6 +74,11 @@ func Each(ctx workflow.Context, prefix, signal, run string, parallel int, longes
 	all.Wait(clean) // a stop waits for what is being saved
 	if err := cmp.Or(lost, work.Err()); err != nil {
 		return over(err)
+	}
+	for _, step := range then {
+		if err := workflow.ExecuteActivity(Steps(work, longest, temporalx.DeadAfter, 4), prefix+step, run).Get(work, nil); err != nil {
+			return over(err)
+		}
 	}
 	return end("done", nil)
 }

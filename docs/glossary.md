@@ -46,6 +46,8 @@ the code would differ, the screen's word wins.
 | Everything a person can find | Search | `/search`, `/threads/search` | not kept | `Search`, `SearchThreads` |
 | What waits for a person, and what is new for them | the bell, Waiting for you | `/waiting`, `news`, `/waiting/seen` | `agents.waiting_seen` | `News` |
 | What a person sets for themselves | Settings | `/preferences`, `/sessions`, `/auth/password` | `core.preferences`, `core.sessions` | `Settings` |
+| How two files of a matter belong together | Related files, Find related files, Map | `/file-relations`, `/relation-runs/{runId}` | `agents.file_relations`, `relation_runs`, `relation_files` | `FileRelation`, package `relations` |
+| Words in a file that name another paper | not shown by itself | none | `agents.mentions` | `mention` |
 | The law review | Law review | `/law-review`, `/law-review-codes` | `corpus` tables | `LawReview`, package `lawreview` |
 | A firm | firm | firm | firm | package `firmdb` |
 
@@ -76,5 +78,7 @@ firm library and its templates, clauses and playbooks, sign-in and usage.
 - On screen, a document legalAI wrote without a template is a document, because that is what a
   lawyer calls a letter. Everywhere else its full name is written document.
 - Words sent to a model may say "document", as a lawyer would; the screen says file.
+- "Link" stays a download link, a SharePoint link or a link on a page. Two files that
+  belong together have a file relation.
 - A new thing gets its name here first, then on screen, in the contracts, the
   database and the code, all the same.

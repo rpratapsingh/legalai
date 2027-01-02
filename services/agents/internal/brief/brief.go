@@ -1,9 +1,10 @@
 // Package brief goes over a whole matter by itself once its files are read: it
-// runs the chronology and the problem finder as a lawyer would, and then writes
-// a case summary in which every sentence quotes the files. Core starts it, as the
-// person whose file was read last, when the firm lets legalAI work by itself; a
-// lawyer can also ask for it. Each round waits until no file has been read for a
-// while and none is still being read, so a folder of files starts it once.
+// finds how the files belong together, runs the chronology and the problem finder
+// as a lawyer would, and then writes a case summary in which every sentence quotes
+// the files. Core starts it, as the person whose file was read last, when the firm
+// lets legalAI work by itself; a lawyer can also ask for it. Each round waits until
+// no file has been read for a while and none is still being read, so a folder of
+// files starts it once.
 package brief
 
 import (
@@ -30,6 +31,7 @@ import (
 	"legalai.local/legalai/recipes"
 	"legalai.local/legalai/services/agents/internal/job"
 	"legalai.local/legalai/services/agents/internal/problems"
+	"legalai.local/legalai/services/agents/internal/relations"
 	"legalai.local/legalai/services/agents/internal/runs"
 )
 
@@ -57,6 +59,8 @@ type Began struct {
 type Round struct {
 	Chronology, Problems string
 	Parallel             int
+	Relations            string
+	RelationsParallel    int
 }
 
 // BriefMatter runs as "brief-<matter>". quiet is how many seconds must pass with
@@ -126,6 +130,11 @@ func round(ctx workflow.Context, work string, asked bool, wait time.Duration) {
 					ParentClosePolicy: enums.PARENT_CLOSE_POLICY_ABANDON, WorkflowIDReusePolicy: enums.WORKFLOW_ID_REUSE_POLICY_REJECT_DUPLICATE,
 				}), name, args...)
 			}
+			// First, so that what follows can know how the files belong together. Rounds
+			// that began before this existed go on without it.
+			if r.Relations != "" && workflow.GetVersion(ctx, "relations first", workflow.DefaultVersion, 1) == 1 {
+				_ = child("relations-"+r.Relations, relations.WorkflowName, r.Relations, r.RelationsParallel).Get(ctx, nil)
+			}
 			dates := child("run-"+r.Chronology, runs.WorkflowName, r.Chronology)
 			found := child("problems-"+r.Problems, problems.WorkflowName, r.Problems, r.Parallel)
 			_ = dates.Get(ctx, nil) // each run keeps its own state and problem
@@ -148,6 +157,7 @@ type Activities struct {
 	Recipe     recipes.Brief
 	Chronology recipes.Recipe
 	Problems   recipes.Problems
+	Relations  recipes.Relations
 }
 
 // Begin asks core whether the round may begin.
@@ -170,8 +180,9 @@ func (a *Activities) Start(ctx context.Context, work string, asked bool) (Round,
 		return Round{}, err
 	}
 	id := uuid.MustParse(work)
-	r := Round{Chronology: uuid.NewSHA1(id, []byte("chronology")).String(), Problems: uuid.NewSHA1(id, []byte("problems")).String(), Parallel: a.Problems.Limits.Parallel}
-	for _, run := range []struct{ id, kind string }{{r.Chronology, "dates"}, {r.Problems, "problems"}} { // always in this order
+	r := Round{Chronology: uuid.NewSHA1(id, []byte("chronology")).String(), Problems: uuid.NewSHA1(id, []byte("problems")).String(), Parallel: a.Problems.Limits.Parallel,
+		Relations: uuid.NewSHA1(id, []byte("relations")).String(), RelationsParallel: a.Relations.Limits.Parallel}
+	for _, run := range []struct{ id, kind string }{{r.Relations, "relations"}, {r.Chronology, "dates"}, {r.Problems, "problems"}} { // always in this order
 		if _, err := a.Matters.StartWork(authz.Pass(ctx, who), &corepb.StartWorkRequest{WorkId: run.id, MatterId: matter.String(), Kind: run.kind}); err != nil {
 			return Round{}, job.Plain("starting the runs", err)
 		}
@@ -183,6 +194,10 @@ func (a *Activities) Start(ctx context.Context, work string, asked bool) (Round,
 		}
 		if _, err := tx.Exec(ctx, `INSERT INTO agents.chronology_runs (id,firm_id,matter_id,started_by,recipe,recipe_version,ask_first) VALUES ($1,$2,$3,$4,$5,$6,false) ON CONFLICT (id) DO NOTHING`,
 			r.Chronology, who.FirmID(), matter, who.PersonID(), a.Chronology.Name, a.Chronology.Version); err != nil {
+			return err
+		}
+		if _, err := tx.Exec(ctx, `INSERT INTO agents.relation_runs (id,firm_id,matter_id,started_by,recipe_version) VALUES ($1,$2,$3,$4,$5) ON CONFLICT (id) DO NOTHING`,
+			r.Relations, who.FirmID(), matter, who.PersonID(), a.Relations.Version); err != nil {
 			return err
 		}
 		_, err := tx.Exec(ctx, `INSERT INTO agents.problem_runs (id,firm_id,matter_id,started_by,recipe_version) VALUES ($1,$2,$3,$4,$5) ON CONFLICT (id) DO NOTHING`,

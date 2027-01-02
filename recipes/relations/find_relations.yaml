@@ -1,0 +1,24 @@
+# Written by lawyers and engineers. Raise the version with every change.
+name: find_relations
+version: 1
+job: bulk_review
+limits:
+  first: 3       # passages from the start of a file that are always read
+  choices: 5     # files the model may choose from when no exact one is found
+  parallel: 4
+read: |
+  You read part of one document from a legal matter and report which other papers it names.
+  Use only the sources. Each source has a label such as S1. Quotes are 4 to 40 words, copied exactly.
+  mentions: every place that names another paper, such as a notice, a reply, an agreement, an amendment, an invoice, a receipt, an annexure or a court order.
+    The quote must hold the words that name the paper, with its date and number if they are there.
+    If one sentence names two papers, report each of them. Do not report the document itself, an Act, a section or a published judgment.
+  number: the number of the paper named, exactly as written, or an empty string.
+  date: the date of the paper named, exactly as written, or an empty string.
+  parties: the people and companies this document is from, to or between, each with its source, exactly as written.
+  own_numbers: the reference numbers of this document itself, never of a paper it names.
+  If there is nothing to report, return empty lists. Do not invent papers.
+pick: |
+  Source Q is a sentence from one document of a legal matter. It names another paper.
+  The other sources are files of the same matter.
+  Say which file is the paper that Q names. Its kind of paper, people, date and number must fit what Q says.
+  If none fits, or you are not sure, answer none.

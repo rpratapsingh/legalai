@@ -68,7 +68,7 @@ svg rect{fill:var(--bg);stroke:var(--ink);stroke-width:1.3}svg .z{fill:none;stro
 <tr><td><code>DecisionService</code>: LogDecision</td><td>agents</td><td>Log what a lawyer decided about the AI’s work.</td></tr>
 <tr><td><code>OutsideService</code>: ListOutsideSources, CleanSearch, SendSearch</td><td>agents</td><td>Searches that leave the firm.</td></tr>
 <tr><td><code>PreferenceService</code>: ListPreferences, ReadSkill</td><td>agents, research</td><td>How answers should be written.</td></tr>
-<tr><td><code>ActivityService</code>: CheckUsage, LogUse, ListUnsureReadings, CheckFiles, ReadTogether</td><td>research</td><td>Checks before a question, and its entry in the log.</td></tr>
+<tr><td><code>ActivityService</code>: CheckUsage, LogUse, ListUnsureReadings, CheckFiles, ReadTogether</td><td>research. agents reaches only ListUnsureReadings</td><td>Checks before a question, and its entry in the log. agents asks which figures still wait for a lawyer, so that nothing exact rests on them.</td></tr>
 <tr><td><code>UsageService</code>: RecordUsage</td><td>modelgw</td><td>Adds up calls and tokens.</td></tr></tbody></table>
 <p>core starts two jobs itself: <code>ReadFile</code> in ingest and <code>BriefMatter</code> in agents. They receive IDs, and no names or text.</p>
 <p>Our own staff have commands on the same program: add a firm, give it an admin, and set which logins it may use. An admin of the firm can’t change which login proves the firm’s addresses, because whoever runs that login can open its accounts.</p></section>
